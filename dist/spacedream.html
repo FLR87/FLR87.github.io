@@ -56,7 +56,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 <div id="app">
   <header>
     <div class="sec" id="secName">SpaceDream</div>
-    <div class="cr" id="credits">0 cr</div>
+    <div style="text-align:right"><div class="cr" id="credits">0 cr</div><div id="clock" style="font-size:12px;color:var(--dim)"></div></div>
   </header>
   <main>
     <section id="view-map">
@@ -347,7 +347,8 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
   function tick(state, dt) {
     dt = Math.min(CFG.maxTickDt, Math.max(0, Number(dt) || 0));
     const events = [];
-    if (!dt) return events;
+    // Space Rangers rule: the universe only moves while the player does something.
+    if (!dt || !state.act) return events;
     state.time += dt;
 
     for (const k in state.markets) {
@@ -706,6 +707,8 @@ function render() {
   const sec = SD.sectorOf(state);
   $('secName').innerHTML = `${esc(sec.name)}<small>depth ${sec.depth}</small>`;
   $('credits').textContent = Math.floor(state.credits) + ' cr';
+  const t = Math.floor(state.time), mm = String(Math.floor(t / 60)).padStart(2, '0'), ss = String(t % 60).padStart(2, '0');
+  $('clock').textContent = (state.act ? '▶ ' : '❚❚ time paused · ') + 'T+' + mm + ':' + ss;
   $('ava').textContent = COMPANION.initial;
   if (view === 'map') { renderMap(); renderBars(); renderPanel(); }
 }

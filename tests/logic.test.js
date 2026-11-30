@@ -80,8 +80,25 @@ test('cannot start two operations at once', () => {
   assert.strictEqual(SD.startTravel(s, { kind: 'asteroid', id: 1 }).ok, false);
 });
 
+test('time stands still while idle: no oxygen, no market recovery, no clock', () => {
+  const s = SD.newGame(7);
+  s.ship.fuel = 1e6;
+  flyTo(s, { kind: 'asteroid', id: 0 });
+  const snap = JSON.stringify(s);
+  run(s, 600);
+  assert.strictEqual(JSON.stringify(s), snap);
+});
+
+test('oxygen drains only during flight and drilling', () => {
+  const s = SD.newGame(7);
+  SD.startTravel(s, { kind: 'asteroid', id: 0 });
+  run(s, 3);
+  assert.ok(s.ship.o2 < 100);
+});
+
 test('tick cannot be accelerated: one call advances at most 1 second', () => {
   const s = SD.newGame(7);
+  SD.startJump(s, 1);
   SD.tick(s, 99999);
   assert.strictEqual(s.time, 1);
   SD.tick(s, -50);
@@ -112,7 +129,10 @@ test('market saturates when dumping one ore, then recovers over time', () => {
   assert.ok(p1 < p0 * 0.3, `price ${p0} -> ${p1}`);
   assert.ok(r.events[0].earned < 30 * p0 * 0.6, 'bulk sale is penalised');
   run(s, 60 * 20);
-  assert.strictEqual(SD.price(s, 'ferrite'), p0);
+  assert.strictEqual(SD.price(s, 'ferrite'), p1, 'idle time does not heal the market');
+  s.ship.fuel = 1e6;
+  for (let i = 0; i < 20; i++) { SD.startJump(s, i % 2 ? -1 : 1); run(s, SD.CFG.jumpTime + 0.5); }
+  assert.ok(SD.price(s, 'ferrite') > p1, 'market recovers as game time passes');
 });
 
 test('sell preview matches actual sale', () => {
@@ -160,9 +180,11 @@ test('save is tamper-evident', () => {
 
 test('running out of oxygen means a tow: cargo lost, fee paid, no death', () => {
   const s = SD.newGame(3);
+  s.ship.fuel = 1e6;
   flyTo(s, { kind: 'asteroid', id: 0 });
   s.cargo.ice = 5;
   s.ship.o2 = 0.5;
+  SD.startTravel(s, { kind: 'asteroid', id: 1 });
   const ev = run(s, 5);
   assert.ok(ev.some(e => e.type === 'towed' && e.reason === 'oxygen'));
   assert.strictEqual(s.loc.kind, 'station');

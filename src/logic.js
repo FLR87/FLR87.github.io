@@ -263,7 +263,8 @@
   function tick(state, dt) {
     dt = Math.min(CFG.maxTickDt, Math.max(0, Number(dt) || 0));
     const events = [];
-    if (!dt) return events;
+    // Space Rangers rule: the universe only moves while the player does something.
+    if (!dt || !state.act) return events;
     state.time += dt;
 
     for (const k in state.markets) {
