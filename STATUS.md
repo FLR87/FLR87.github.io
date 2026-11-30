@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.1.3** · Stage 1 (core loop) · 2026-12-01
+Build: **0.2.0** · Stage 2 (companion) · 2026-12-01
 Design doc (ТЗ): https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB
 
 ## Stage 1 — DONE
@@ -23,21 +23,39 @@ Design doc (ТЗ): https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB
 - Economy balance is a first guess; needs playtesting.
 - Ore distribution at depth 0 sometimes gives many cobalt rocks (balance to review).
 
-## Next: Stage 2 (0.2.0)
-- AI settings screen: provider (OpenRouter / KoboldCpp / test stub), API key field, model, daily spend limit, 18+ toggle with safeguards.
-- Kira replies through the model, sees game state; game logic stays authoritative.
+## Stage 2 (companion) — DONE in 0.2.0
+- Contract game <-> companion (see design doc): game sends a snapshot (getState), events with importance, relationship; companion returns text + meta (mood, relationship -2..+2, hint). It cannot touch credits, cargo or the ship; extra keys from the model are dropped.
+- Comms: quick reply on the map + full chat tab; she can react on her own to big events (cooldown + daily $ limit).
+- AI settings: test stub / OpenRouter (key, model list with prices, daily limit) / KoboldCpp; language; 18+ toggle with confirmation.
+- Character editor with Kindroid-style fields + "paste from Kindroid"; age must be 18+.
+- Memory like Kindroid: short-term, cascading summaries (level 1 -> 2 -> ...), key memories, keyword journals, auto-extracted facts (pin / delete), all inside the game save. API key is never in the save.
+- Safety: code filter blocks minors in sexual context, bestiality, incest, non-consent in input and output, in any mode.
+- Relationship gain is capped per game day (+6 per stat per 10 min of active play) so idle chatting cannot farm it.
+- Old 0.1.x saves migrate automatically.
+- Tests: 20 logic + 19 companion + 2 browser tests (one with a mocked OpenRouter).
+
+## Stage 2 — NOT DONE / to check
+- Not yet tried against the real OpenRouter (the build machine has no internet); first real chat = first real test.
+- Relationship stages are basic; full relationship system is stage 3.
+- No character export/import as a separate file yet (it travels inside the save).
+
+## Next: Stage 3 — relationships
 
 ## How to build
 ```
 node tests/logic.test.js     # logic tests
+node tests/companion.test.js # companion + contract tests
 node build.js                # -> dist/spacedream-v<BUILD>.html
-node tests/ui.smoke.js       # optional browser test
+node tests/ui.smoke.js       # optional browser test (game loop)
+node tests/ui.companion.js   # optional browser test (companion, mocked OpenRouter)
 ```
 Version lives in one place: `BUILD` in `src/logic.js`.
 
 ## Files
 - `src/logic.js` — game rules (no UI, no AI)
-- `src/index.html` — interface; `/*LOGIC*/` is replaced by logic.js at build
+- `src/companion.js` — companion: memory, prompts, LLM providers, safety (no UI)
+- `src/ui-companion.js` — comms, character editor, memory screen, AI settings
+- `src/index.html` — interface; placeholders are replaced by the JS files at build
 - `build.js` — makes the single playable HTML file
 - `tests/` — automated tests
 - `dist/` — playable builds

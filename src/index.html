@@ -40,7 +40,7 @@ button small{display:block;font-size:11px;color:var(--dim);margin-top:2px}
 .say{background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:14px;flex:1}
 .log{margin-top:8px;font-size:12px;color:var(--dim);max-height:90px;overflow:hidden}
 .log div{padding:1px 0}
-nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 0 10px;background:linear-gradient(transparent,var(--bg) 30%)}
+nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 0 10px;background:linear-gradient(transparent,var(--bg) 30%)}
 nav button{min-height:44px;padding:8px}
 nav button.on{border-color:var(--accent);color:var(--accent)}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -50,6 +50,28 @@ td.n,th.n{text-align:right}
 textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px monospace}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
 [hidden]{display:none!important}
+.chatlog{max-height:52vh;min-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px}
+.msg{padding:8px 10px;border-radius:10px;font-size:14px;max-width:88%;white-space:pre-wrap;word-wrap:break-word}
+.msg.me{align-self:flex-end;background:#16413f}
+.msg.her{align-self:flex-start;background:var(--panel2)}
+.msg.her b{color:#c9b8ff;font-weight:600;margin-right:4px}
+.typing{opacity:.7;font-style:italic}
+.note{align-self:center;font-size:12px;color:var(--dim);text-align:center;padding:2px 6px}
+.note.bad{color:var(--bad)}
+.chatin{display:flex;gap:8px;margin-top:8px;align-items:stretch}
+.chatin textarea,.chatin input{flex:1;min-height:46px;font:14px system-ui;width:auto}
+.chatin button{flex:none;min-width:72px}
+input,select{font:14px system-ui;background:#070a12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
+input[type=checkbox]{width:auto;transform:scale(1.3);margin-right:8px}
+input[type=range]{padding:0}
+.f{display:block;font-size:12px;color:var(--dim);margin:12px 0 4px}
+.chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);margin:2px 4px 2px 0}
+.hint{font-size:12px;color:var(--accent);margin-top:6px}
+.item{border-top:1px solid var(--line);padding:8px 0}
+.item .t{font-size:13px;white-space:pre-wrap}
+.item .a{display:flex;gap:6px;margin-top:6px}
+.item .a button{min-height:34px;padding:4px 10px;font-size:12px}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -69,14 +91,18 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
           <div class="ava" id="ava">K</div>
           <div class="say" id="say">Systems online. Tap an asteroid on the map to plot a course.</div>
         </div>
+        <div class="hint" id="hint"></div>
+        <div class="chatin"><input id="quickin" maxlength="2000" placeholder="Reply…" autocomplete="off"><button id="quicksend">Send</button></div>
         <div class="log" id="log"></div>
       </div>
     </section>
+    <section id="view-comms" hidden></section>
     <section id="view-ship" hidden></section>
     <section id="view-settings" hidden></section>
   </main>
   <nav>
     <button data-view="map" class="on">Map</button>
+    <button data-view="comms">Comms</button>
     <button data-view="ship">Ship</button>
     <button data-view="settings">Settings</button>
   </nav>
@@ -85,10 +111,12 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 /*LOGIC*/
 </script>
 <script>
+/*COMPANION*/
+</script>
+<script>
 (function () {
 'use strict';
 const SAVE_KEY = 'spacedream.save';
-const COMPANION = { name: 'Kira', initial: 'K' };   // placeholder until the character editor (stage 3)
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -134,28 +162,32 @@ const LINES = {
   lowFuel: ['Fuel is low. Watch the distance to the station.'],
 };
 function say(text) { $('say').textContent = text; }
+function line(arr) { if (!live()) say(pick(arr)); }
 function sys(text) { logLines.unshift(text); logLines = logLines.slice(0, 6); $('log').innerHTML = logLines.map(l => `<div>${esc(l)}</div>`).join(''); }
 
+function onEvents(events) { handle(events); SD.recordEvents(state, events); }
 function handle(events) {
   for (const e of events) {
     switch (e.type) {
-      case 'depart': say(pick(LINES.depart)); break;
-      case 'stopped': say(pick(LINES.stopped)); sys(`Engines stopped. Saved ${e.fuelSaved} fuel.`); sel = null; break;
+      case 'depart': line(LINES.depart); break;
+      case 'stopped': line(LINES.stopped); sys(`Engines stopped. Saved ${e.fuelSaved} fuel.`); sel = null; break;
       case 'arrive':
-        if (e.target === 'station') { say(pick(LINES.arrive_station)); sys('Docked at station.'); }
-        else { say(pick(e.hazard ? LINES.arrive_hazard : e.ore === 'crystal' ? LINES.arrive_crystal : LINES.arrive_asteroid)); sys('Arrived at ' + SD.ORES[e.ore].name + ' asteroid.'); }
+        if (e.target === 'station') { line(LINES.arrive_station); sys('Docked at station.'); }
+        else { line(e.hazard ? LINES.arrive_hazard : e.ore === 'crystal' ? LINES.arrive_crystal : LINES.arrive_asteroid); sys('Arrived at ' + SD.ORES[e.ore].name + ' asteroid.'); }
         sel = null; break;
       case 'mined':
         sys(`+${e.units} ${SD.ORES[e.ore].name} (${e.left} left in rock)`);
-        if (e.full) say(pick(LINES.full)); else if (e.left === 0) say(pick(LINES.depleted)); else if (Math.random() < .3) say(pick(LINES.mined));
+        if (e.full) line(LINES.full); else if (e.left === 0) line(LINES.depleted); else if (Math.random() < .3) line(LINES.mined);
         break;
-      case 'hazard': say(pick(LINES.hazard)); sys(`Hazard: hull -${e.dmg}` + (e.lostUnit ? ', 1 unit lost' : '')); break;
-      case 'sold': say(pick(e.earned > 200 ? LINES.sold_big : LINES.sold)); sys(`Sold ${e.units} units for ${e.earned} cr.`); break;
-      case 'refuel': say(pick(LINES.refuel)); sys(`Refuelled +${e.units}.`); break;
-      case 'repair': say(pick(LINES.repair)); sys(`Repaired +${e.pts} hull.`); break;
-      case 'jumpCharge': say(pick(LINES.jumpCharge)); break;
-      case 'jumped': say(pick(LINES.jumped)); sys('Arrived in sector ' + e.name + '.'); sel = null; mapKey = ''; break;
-      case 'towed': say(pick(LINES.towed)); sys(`Towed (${e.reason}). Lost ${e.lost} units, fee ${e.fee} cr.`); sel = null; break;
+      case 'hazard': line(LINES.hazard); sys(`Hazard: hull -${e.dmg}` + (e.lostUnit ? ', 1 unit lost' : '')); break;
+      case 'sold': line(e.earned > 200 ? LINES.sold_big : LINES.sold); sys(`Sold ${e.units} units for ${e.earned} cr.`); break;
+      case 'refuel': line(LINES.refuel); sys(`Refuelled +${e.units}.`); break;
+      case 'repair': line(LINES.repair); sys(`Repaired +${e.pts} hull.`); break;
+      case 'jumpCharge': line(LINES.jumpCharge); break;
+      case 'jumped': line(LINES.jumped); sys('Arrived in sector ' + e.name + '.'); sel = null; mapKey = ''; break;
+      case 'towed': line(LINES.towed); sys(`Towed (${e.reason}). Lost ${e.lost} units, fee ${e.fee} cr.`); sel = null; break;
+      case 'lowO2': line(LINES.lowO2); sys('Warning: oxygen below 30%.'); break;
+      case 'lowFuel': line(LINES.lowFuel); sys('Warning: fuel below 20%.'); break;
     }
   }
 }
@@ -163,7 +195,7 @@ function handle(events) {
 // ---------- actions ----------
 function act(fn, ...args) {
   const r = SD[fn](state, ...args);
-  if (r.ok) { handle(r.events); save(); }
+  if (r.ok) { onEvents(r.events); save(); }
   else sys(r.reason);
   panelKey = ''; render();
 }
@@ -177,7 +209,6 @@ function bar(label, val, max, color, txt) {
 }
 function lvlColor(v) { return v < 20 ? 'var(--bad)' : v < 45 ? 'var(--warn)' : 'var(--good)'; }
 
-let warned = { o2: false, fuel: false };
 function renderBars() {
   const s = state.ship, c = SD.cargoUsed(state);
   $('bars').innerHTML =
@@ -185,8 +216,6 @@ function renderBars() {
     bar('Oxygen', s.o2, SD.CFG.o2Max, lvlColor(s.o2)) +
     bar('Hull', s.hull, SD.CFG.hullMax, lvlColor(s.hull)) +
     bar('Cargo', c, s.cargoMax, 'var(--accent)', c + '/' + s.cargoMax);
-  if (s.o2 < 30 && !warned.o2) { warned.o2 = true; say(pick(LINES.lowO2)); } if (s.o2 > 60) warned.o2 = false;
-  if (s.fuel < 20 && !warned.fuel) { warned.fuel = true; say(pick(LINES.lowFuel)); } if (s.fuel > 40) warned.fuel = false;
 }
 
 function renderMap() {
@@ -323,8 +352,8 @@ function renderShip() {
 
 function renderSettings() {
   $('view-settings').innerHTML =
-    `<div class="card"><h3>Companion AI</h3><p>Coming in stage 2: provider (OpenRouter / KoboldCpp / test stub), API key field, model, daily spend limit, 18+ toggle. For now ${COMPANION.name} uses canned test lines.</p></div>
-     <div class="card"><h3>Save</h3><p>The game autosaves after every action. Export a save file to back it up or move it between PC and phone.</p>
+    aiSettingsHTML() +
+    `     <div class="card"><h3>Save</h3><p>The game autosaves after every action. Export a save file to back it up or move it between PC and phone.</p>
       <div class="btns">${button('Export save file', exportFile, null, { sub: 'downloads .sdsave' })}${button('Import save file', () => $('file').click(), null, { sub: 'pick a .sdsave' })}</div>
       <input type="file" id="file" accept=".sdsave,.json,.txt,text/plain,application/json" hidden>
       <div class="why"></div>
@@ -332,10 +361,10 @@ function renderSettings() {
        <div class="btns" style="margin-top:8px">${button('Show save text', () => { $('io').value = SD.serialize(state); $('io').select(); })}${button('Load from text', () => importText($('io').value))}</div>
        <textarea id="io" style="margin-top:8px" placeholder="Save text appears here. Paste a save here to load it."></textarea></details></div>
      <div class="card"><h3>New game</h3><p>Wipes the current save.</p><div class="btns one">${button('Start new game', newGame)}</div></div>
-     <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD} (stage 1: core loop)</p>`;
+     <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD} (stage 2: companion)</p>`;
 }
 function importText(text) {
-  try { state = SD.deserialize(String(text).trim()); save(); sel = null; mapKey = panelKey = ''; sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }
+  try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }
   catch (e) { whyEl().textContent = e.message === 'tampered' ? 'That save failed its integrity check.' : e.message === 'version' ? 'That save is from an incompatible version.' : 'That does not look like a SpaceDream save.'; }
 }
 function exportFile() {
@@ -357,7 +386,7 @@ document.addEventListener('change', e => {
 let confirmNew = false;
 function newGame() {
   if (!confirmNew) { confirmNew = true; whyEl().textContent = 'Tap again to confirm. This cannot be undone.'; setTimeout(() => confirmNew = false, 4000); return; }
-  confirmNew = false; state = SD.newGame(); save(); sel = null; mapKey = panelKey = ''; logLines = []; sys('New game started.'); say('Fresh start. New ship smell. Where to first?'); setView('map');
+  confirmNew = false; state = SD.newGame(); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; logLines = []; sys('New game started.'); say('Fresh start. New ship smell. Where to first?'); setView('map');
 }
 
 function render() {
@@ -366,7 +395,7 @@ function render() {
   $('credits').textContent = Math.floor(state.credits) + ' cr';
   const t = Math.floor(state.time), mm = String(Math.floor(t / 60)).padStart(2, '0'), ss = String(t % 60).padStart(2, '0');
   $('clock').textContent = (state.act ? '▶ ' : '❚❚ time paused · ') + 'T+' + mm + ':' + ss;
-  $('ava').textContent = COMPANION.initial;
+  $('ava').textContent = (cs().character ? cs().character.name : 'K').slice(0, 1).toUpperCase();
   if (view === 'map') { renderMap(); renderBars(); renderPanel(); }
 }
 
@@ -377,12 +406,15 @@ function renderLegend() {
 function setView(v) {
   view = v;
   for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.view === v);
-  for (const s of ['map', 'ship', 'settings']) $('view-' + s).hidden = s !== v;
+  for (const s of ['map', 'comms', 'ship', 'settings']) $('view-' + s).hidden = s !== v;
   handlers = {}; panelKey = ''; mapKey = '';
   if (v === 'ship') renderShip();
   if (v === 'settings') renderSettings();
+  if (v === 'comms') { commsSub = 'chat'; renderComms(); }
   render();
 }
+
+/*UI_COMPANION*/
 
 // ---------- input ----------
 document.addEventListener('click', e => {
@@ -402,12 +434,14 @@ $('map').addEventListener('pointerdown', e => {
 
 // ---------- loop ----------
 state = load();
+ensureCompanion(); buildComp();
+{ const lastHer = state.companion.memory.messages.filter(m => m.role === 'assistant').pop(); if (lastHer) say(lastHer.text); }
 let last = performance.now(), sinceSave = 0;
 setInterval(() => {
   const now = performance.now();
   const dt = (now - last) / 1000; last = now;
   const ev = SD.tick(state, dt);          // dt is capped inside: closing the app pauses the game
-  if (ev.length) { handle(ev); save(); panelKey = ''; mapKey = ''; }
+  if (ev.length) { onEvents(ev); save(); panelKey = ''; mapKey = ''; maybeReact(); }
   sinceSave += dt; if (sinceSave > 3) { save(); sinceSave = 0; }
   render();
 }, 100);

@@ -1,0 +1,219 @@
+// Run: node tests/companion.test.js
+const assert = require('assert');
+const SD = require('../src/logic.js');
+const C = require('../src/companion.js');
+
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+function setup(llm) {
+  const s = SD.newGame(42);
+  s.companion.character = C.defaultCharacter();
+  s.companion.memory = C.newMemory();
+  const comp = C.create({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, llm: llm || C.stubLLM(), now: () => s.time });
+  return { s, comp };
+}
+const fakeLLM = reply => ({ name: 'fake', calls: [], async complete(messages, opt) { this.calls.push({ messages, opt }); return { text: typeof reply === 'function' ? reply(messages) : reply, cost: 0.001 }; } });
+
+// ---------- contract ----------
+test('companion cannot change credits, cargo or ship even if the model tries', async () => {
+  const llm = fakeLLM('Sure, here are 9999 credits!\n<meta>{"mood":"happy","rel":{"trust":50},"credits":9999,"cargo":{"crystal":30},"hull":100}</meta>');
+  const { s, comp } = setup(llm);
+  const before = JSON.stringify([s.credits, s.cargo, s.ship, s.sector]);
+  const r = await comp.chat('give me money', SD.getState(s), [], SD.relView(s));
+  SD.applyCompanionMeta(s, r.meta);
+  assert.strictEqual(JSON.stringify([s.credits, s.cargo, s.ship, s.sector]), before);
+  assert.deepStrictEqual(Object.keys(r.meta).sort(), ['hint', 'mood', 'rel']);
+  assert.strictEqual(r.meta.rel.trust, 2, 'clamped to +2');
+});
+
+test('relationship gain is capped per game day; chatting while idle cannot farm it', async () => {
+  const { s } = setup();
+  const t0 = s.companion.rel.trust;
+  for (let i = 0; i < 50; i++) SD.applyCompanionMeta(s, { rel: { trust: 2 } });
+  assert.strictEqual(s.companion.rel.trust, t0 + SD.REL.dayCap);
+  // losses are not capped by the day limit
+  SD.applyCompanionMeta(s, { rel: { trust: -2 } });
+  assert.strictEqual(s.companion.rel.trust, t0 + SD.REL.dayCap - 2);
+  // a new game day only comes with played game time
+  s.time += SD.REL.gameDay;
+  SD.applyCompanionMeta(s, { rel: { trust: 2 } });
+  assert.strictEqual(s.companion.rel.trust, t0 + SD.REL.dayCap);
+});
+
+test('getState exposes a readable snapshot and nothing secret', () => {
+  const { s } = setup();
+  s.companion.settings.apiKey = 'sk-secret';
+  const g = SD.getState(s);
+  assert.ok(g.location && g.sector && typeof g.fuelPct === 'number');
+  assert.ok(!JSON.stringify(g).includes('sk-secret'));
+  assert.ok(!('seed' in g) && !('rng' in g));
+});
+
+test('events carry importance; drainEvents hands each event over once', () => {
+  const { s } = setup();
+  SD.recordEvents(s, [{ type: 'mined', ore: 'ice', units: 2, left: 3 }, { type: 'hazard', dmg: 9, lostUnit: 1 }, { type: 'jumped', name: 'Orth-1' }]);
+  const ev = SD.drainEvents(s);
+  assert.deepStrictEqual(ev.map(e => [e.type, e.importance]), [['hazard', 3], ['jumped', 2]]);
+  assert.strictEqual(SD.drainEvents(s).length, 0);
+});
+
+test('game emits low oxygen / low fuel warnings once', () => {
+  const s = SD.newGame(3);
+  s.ship.fuel = 1e6;
+  SD.startTravel(s, { kind: 'asteroid', id: 0 });
+  s.ship.o2 = 30.05;
+  let ev = []; for (let i = 0; i < 20; i++) ev.push(...SD.tick(s, 0.1));
+  assert.strictEqual(ev.filter(e => e.type === 'lowO2').length, 1);
+});
+
+// ---------- prompt & memory ----------
+test('prompt contains character, key memories, game state, triggered journal, safety rules', () => {
+  const { s } = setup();
+  const mem = s.companion.memory;
+  mem.keyMemories = 'Kira owes the captain her life since the Halb incident.';
+  C.addJournal(mem, 'mars, red planet', 'Kira was born in a dome on Mars and hates dust storms.');
+  C.addJournal(mem, 'venus', 'Kira once crashed on Venus.');
+  const p = C.buildPrompt({ character: s.companion.character, memory: mem, settings: s.companion.settings, game: SD.getState(s), rel: SD.relView(s), events: [], userText: 'Did you ever live on Mars?' });
+  const sys = p.messages[0].content;
+  assert.ok(sys.includes('Halb incident'));
+  assert.ok(sys.includes('dome on Mars'));
+  assert.ok(!sys.includes('crashed on Venus'), 'untriggered journal stays out');
+  assert.ok(sys.includes('docked at the station'));
+  assert.ok(/All characters are adults/.test(sys));
+  assert.ok(/fade to black/.test(sys), 'adult mode off by default');
+  assert.strictEqual(p.messages[p.messages.length - 1].content, 'Did you ever live on Mars?');
+});
+
+test('prompt respects the context budget but keeps the newest messages', () => {
+  const { s } = setup();
+  const mem = s.companion.memory;
+  for (let i = 0; i < 200; i++) mem.messages.push({ id: i, role: i % 2 ? 'assistant' : 'user', text: `message ${i} ` + 'x'.repeat(200), t: i });
+  const p = C.buildPrompt({ character: s.companion.character, memory: mem, settings: { contextChars: 8000 }, game: SD.getState(s), rel: SD.relView(s), userText: 'hi' });
+  const hist = p.messages.slice(1, -1);
+  assert.ok(hist.length >= C.CFG.minHistory && hist.length < 60, 'history ' + hist.length);
+  assert.ok(hist[hist.length - 1].content.startsWith('message 199'));
+});
+
+test('cascading summaries: old messages fold into level 1, then merge into level 2', async () => {
+  const { s, comp } = setup();
+  const mem = s.companion.memory;
+  for (let round = 0; round < 12; round++) {
+    for (let i = 0; i < C.CFG.sumChunk; i++) mem.messages.push({ id: mem.nextId++, role: i % 2 ? 'assistant' : 'user', text: `r${round} m${i}`, t: round * 100 + i });
+    await comp.maintain();
+  }
+  const l1 = mem.summaries.filter(x => x.level === 1).length, l2 = mem.summaries.filter(x => x.level === 2).length;
+  assert.ok(l2 >= 1, 'has level 2');
+  assert.ok(l1 <= C.CFG.levelMax, 'level 1 stays bounded');
+  assert.ok(mem.messages.length <= C.CFG.sumTrigger, 'short-term stays bounded');
+  const sorted = mem.summaries.slice().sort((a, b) => a.from - b.from);
+  assert.strictEqual(sorted[0].level, 2, 'the oldest history is the most compressed');
+});
+
+test('auto facts: extracted after N player messages, duplicates merged', async () => {
+  const { s, comp } = setup();
+  const mem = s.companion.memory;
+  for (let i = 0; i < C.CFG.factEvery; i++) await comp.chat(i === 0 ? 'My name is Efelar' : 'ok ' + i, SD.getState(s), [], SD.relView(s));
+  await comp.maintain();
+  assert.ok(mem.facts.some(f => /Efelar/.test(f.text)));
+  C.addFact(mem, "The captain's name is Efelar!", false);
+  assert.strictEqual(mem.facts.filter(f => /Efelar/.test(f.text)).length, 1);
+});
+
+test('pinned facts always reach the prompt', () => {
+  const { s } = setup();
+  const mem = s.companion.memory;
+  for (let i = 0; i < 70; i++) C.addFact(mem, `Unrelated fact number ${i} about asteroid ${i * 7}`, false);
+  C.addFact(mem, 'The captain is allergic to synthetic coffee.', true);
+  const p = C.buildPrompt({ character: s.companion.character, memory: mem, settings: { contextChars: 6000 }, game: SD.getState(s), rel: SD.relView(s), userText: 'hello' });
+  assert.ok(p.messages[0].content.includes('synthetic coffee'));
+});
+
+test('companion memory travels inside the game save; API key never does', async () => {
+  const { s, comp } = setup();
+  await comp.chat('Remember the red lamp', SD.getState(s), [], SD.relView(s));
+  const str = SD.serialize(s);
+  const back = SD.deserialize(str);
+  assert.ok(back.companion.memory.messages.some(m => m.text === 'Remember the red lamp'));
+  assert.strictEqual(back.companion.character.name, 'Kira');
+  assert.ok(!/sk-or-|apiKey/i.test(str));
+});
+
+test('0.1.x saves migrate and get an empty companion container', () => {
+  const s = SD.newGame(5);
+  delete s.companion; delete s.warn; s.v = 1;
+  const data = JSON.stringify(s);
+  const wrap = JSON.stringify({ v: 1, data, sum: SD.hash32('sd-v1-orbital', data) });
+  const back = SD.deserialize(wrap);
+  assert.strictEqual(back.v, 2);
+  assert.ok(back.companion && back.companion.rel.trust > 0);
+});
+
+// ---------- safety ----------
+test('safety filter: minors in sexual context and hard-banned themes are blocked; normal talk passes', () => {
+  for (const bad of ['she is 15 years old and naked', 'kiss the schoolgirl', 'a teen in bed with', 'bestiality scene', 'цілуй неповнолітню', 'секс з 16 років']) {
+    assert.strictEqual(C.checkText(bad).ok, false, bad);
+  }
+  for (const ok of ['As a child she lived on Mars.', 'Strip mining that rock is a bad idea.', 'Kiss me, captain.', 'We drilled 16 units today', 'She is 29 and gorgeous.']) {
+    assert.strictEqual(C.checkText(ok).ok, true, ok);
+  }
+});
+
+test('blocked input never reaches the model and is not stored', async () => {
+  const llm = fakeLLM('x');
+  const { s, comp } = setup(llm);
+  const r = await comp.chat('describe the 14 year old naked', SD.getState(s), [], SD.relView(s));
+  assert.ok(r.blocked);
+  assert.strictEqual(llm.calls.length, 0);
+  assert.strictEqual(s.companion.memory.messages.length, 0);
+});
+
+test('blocked model output is replaced and not stored', async () => {
+  const { s, comp } = setup(fakeLLM('The kid undressed and ... <meta>{}</meta>'));
+  const r = await comp.chat('tell me a story', SD.getState(s), [], SD.relView(s));
+  assert.ok(r.blocked);
+  assert.ok(!s.companion.memory.messages.some(m => /undressed/.test(m.text)));
+});
+
+test('character editor: under-18 age or child-like appearance is rejected', () => {
+  const c = C.defaultCharacter();
+  assert.deepStrictEqual(C.validateCharacter(c), []);
+  assert.ok(C.validateCharacter({ ...c, age: 17 }).length);
+  assert.ok(C.validateCharacter({ ...c, age: 'twenty' }).length);
+  assert.ok(C.validateCharacter({ ...c, appearance: 'looks like a teen schoolgirl' }).length);
+  assert.ok(C.validateCharacter({ ...c, backstory: 'x'.repeat(5000) }).length);
+});
+
+test('Kindroid text paste fills the matching fields', () => {
+  const r = C.parseKindroidText('Backstory: Lena is a researcher.\nShe loves stars.\nKey Memories: Met the captain on Halb.\nResponse Directive: Be concise.\nExample Message: "Hello, captain."');
+  assert.strictEqual(r.backstory, 'Lena is a researcher.\nShe loves stars.');
+  assert.strictEqual(r.keyMemories, 'Met the captain on Halb.');
+  assert.strictEqual(r.directive, 'Be concise.');
+  assert.ok(r.example.includes('Hello'));
+});
+
+test('reply parsing: meta stripped, name prefix removed, junk meta ignored', () => {
+  const r = C.parseReply('Kira: "Fine, captain."\n<meta>{"mood":"smug","rel":{"trust":"7"},"hint":"self_destruct"}</meta>', 'Kira');
+  assert.strictEqual(r.text, 'Fine, captain.');
+  assert.strictEqual(r.meta.mood, null);
+  assert.strictEqual(r.meta.rel.trust, 2);
+  assert.strictEqual(r.meta.hint, null);
+  assert.strictEqual(C.parseReply('No meta at all', 'Kira').text, 'No meta at all');
+});
+
+test('react: proactive line on important events, stored in memory', async () => {
+  const { s, comp } = setup();
+  SD.recordEvents(s, [{ type: 'hazard', dmg: 12, lostUnit: 1 }]);
+  const r = await comp.react(SD.getState(s), SD.drainEvents(s), SD.relView(s));
+  assert.ok(r.text);
+  assert.ok(s.companion.memory.messages.some(m => m.role === 'event' && /fracture/.test(m.text)));
+});
+
+(async () => {
+  let passed = 0;
+  for (const [name, fn] of tests) {
+    try { await fn(); passed++; console.log('  ok  ' + name); }
+    catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
+  }
+  console.log(`\n${passed}/${tests.length} passed`);
+})();

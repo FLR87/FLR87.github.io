@@ -2,8 +2,8 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 1;          // save format version
-  const BUILD = '0.1.3';      // game build, shown in-game and in the file name
+  const VERSION = 2;          // save format version
+  const BUILD = '0.2.0';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -109,7 +109,123 @@
       mined: {},                          // "sector:astId" -> units taken
       markets: {},                        // sector -> { ore: saturation }
       stats: { mined: 0, trips: 0, earned: 0, tows: 0 },
+      warn: { o2: false, fuel: false },
+      companion: newCompanionState(),
     };
+  }
+
+  // ---------- companion container (lives in the save; the companion module fills character/memory) ----------
+  const REL_KEYS = ['trust', 'affinity', 'intimacy'];
+  const REL = { step: 2, dayCap: 6, gameDay: 600 };   // max +6 per stat per 10 minutes of active play
+  const STAGE_START = { acquaintances: [30, 25, 5], friends: [55, 50, 15], close: [70, 70, 40] };
+  function newCompanionState() {
+    return {
+      character: null, memory: null,
+      settings: { provider: 'stub', model: '', koboldUrl: 'http://localhost:5001', lang: 'English', adult: false, dailyLimit: 0.5, react: true },
+      rel: { trust: 30, affinity: 25, intimacy: 5, day: 0, gained: { trust: 0, affinity: 0, intimacy: 0 } },
+      mood: 'calm', events: [], seq: 0, seen: 0, lastReact: -1e9,
+    };
+  }
+  function setStartStage(state, stage) {
+    const v = STAGE_START[stage] || STAGE_START.acquaintances;
+    const r = state.companion.rel;
+    r.trust = v[0]; r.affinity = v[1]; r.intimacy = v[2];
+  }
+  function relStage(rel) {
+    const avg = (rel.trust + rel.affinity + rel.intimacy) / 3;
+    return avg >= 75 ? 'devoted' : avg >= 55 ? 'close' : avg >= 35 ? 'friends' : avg >= 15 ? 'acquaintances' : 'strangers';
+  }
+  function relView(state) {
+    const r = state.companion.rel;
+    return { trust: Math.round(r.trust), affinity: Math.round(r.affinity), intimacy: Math.round(r.intimacy), stage: relStage(r), mood: state.companion.mood };
+  }
+
+  // Contract: the only thing the companion can change. Everything is clamped; other keys are ignored.
+  function applyCompanionMeta(state, meta) {
+    const c = state.companion, r = c.rel;
+    const day = Math.floor(state.time / REL.gameDay);
+    if (r.day !== day) { r.day = day; r.gained = { trust: 0, affinity: 0, intimacy: 0 }; }
+    const applied = {};
+    const rel = meta && meta.rel && typeof meta.rel === 'object' ? meta.rel : {};
+    for (const k of REL_KEYS) {
+      let d = Math.round(Number(rel[k]) || 0);
+      d = Math.max(-REL.step, Math.min(REL.step, d));
+      if (d > 0) d = Math.min(d, Math.max(0, REL.dayCap - r.gained[k]));
+      if (d > 0) r.gained[k] += d;
+      const before = r[k];
+      r[k] = Math.max(0, Math.min(100, r[k] + d));
+      if (r[k] !== before) applied[k] = r[k] - before;
+    }
+    const MOODS = ['calm', 'happy', 'playful', 'focused', 'excited', 'tender', 'worried', 'annoyed', 'sad', 'tired'];
+    if (meta && MOODS.includes(meta.mood)) c.mood = meta.mood;
+    const HINTS = ['return_to_station', 'refuel', 'repair', 'sell_cargo', 'avoid_hazard', 'explore', 'rest'];
+    const hint = meta && HINTS.includes(meta.hint) ? meta.hint : null;
+    return { applied, mood: c.mood, hint };
+  }
+
+  // Contract: snapshot the companion is allowed to see.
+  function getState(state) {
+    const sec = sectorOf(state), a = state.act;
+    let location = state.loc.kind === 'station' ? 'docked at the station' : state.loc.kind === 'asteroid' ? 'clamped to an asteroid' : 'drifting in open space';
+    let target = '', danger = '';
+    if (a && a.type === 'travel') { location = 'in flight'; target = a.target.kind === 'station' ? 'heading to the station' : 'heading to an asteroid'; }
+    if (a && a.type === 'drill') location = 'drilling an asteroid';
+    if (a && a.type === 'jump') location = 'charging the FTL jump';
+    if (state.loc.kind === 'asteroid') {
+      const ast = sec.asteroids[state.loc.id];
+      target = `${ORES[ast.ore].name}, ${asteroidLeft(state, sec, ast)} units left`;
+      if (ast.hazard) danger = 'this asteroid is cracked; drilling can damage the hull';
+    }
+    const cargo = {};
+    for (const k of ORE_KEYS) if (state.cargo[k]) cargo[ORES[k].name] = state.cargo[k];
+    return {
+      location, target, sector: sec.name, depth: sec.depth, danger,
+      fuelPct: Math.round(state.ship.fuel / CFG.fuelMax * 100), o2Pct: Math.round(state.ship.o2 / CFG.o2Max * 100),
+      hullPct: Math.round(state.ship.hull / CFG.hullMax * 100), cargo, cargoUsed: cargoUsed(state), cargoMax: state.ship.cargoMax,
+      credits: Math.floor(state.credits), gameTime: Math.floor(state.time),
+    };
+  }
+
+  // Contract: events with importance 0-3 and a plain-language line.
+  function eventInfo(e) {
+    switch (e.type) {
+      case 'depart': return [1, e.target === 'station' ? 'We set course back to the station.' : 'We left for an asteroid.'];
+      case 'stopped': return [1, 'The captain cut the engines mid-flight; we are drifting.'];
+      case 'arrive':
+        if (e.target === 'station') return [1, 'We docked at the station.'];
+        if (e.hazard) return [2, `We reached a cracked, hazardous ${ORES[e.ore].name} asteroid.`];
+        return [e.ore === 'crystal' ? 2 : 1, `We reached a ${ORES[e.ore].name} asteroid.`];
+      case 'mined': return e.full ? [2, 'The cargo hold is full.'] : [0, `Drilled ${e.units} ${ORES[e.ore].name}.`];
+      case 'hazard': return [3, `A fracture burst hit the ship: hull -${e.dmg}` + (e.lostUnit ? ', some ore lost.' : '.')];
+      case 'sold': return [e.earned >= 200 ? 2 : 1, `Sold ${e.units} units of ore for ${e.earned} credits.`];
+      case 'refuel': return [0, 'Refuelled at the station.'];
+      case 'repair': return [1, 'Repaired the hull at the station.'];
+      case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
+      case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
+      case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
+      case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
+      case 'lowFuel': return [2, 'Fuel dropped below 20%.'];
+      default: return [0, e.type];
+    }
+  }
+  function recordEvents(state, events) {
+    const c = state.companion;
+    for (const e of events) {
+      const [importance, text] = eventInfo(e);
+      if (importance <= 0) continue;
+      c.events.push({ seq: ++c.seq, type: e.type, importance, text, time: Math.floor(state.time) });
+    }
+    if (c.events.length > 20) c.events.splice(0, c.events.length - 20);
+  }
+  function drainEvents(state) {
+    const c = state.companion;
+    const out = c.events.filter(e => e.seq > c.seen);
+    c.seen = c.seq;
+    return out;
+  }
+  function peekEvents(state, minImportance) {
+    const c = state.companion;
+    return c.events.filter(e => e.seq > c.seen && e.importance >= (minImportance || 1));
   }
 
   function sectorOf(state) { return genSector(state.seed, state.sector); }
@@ -310,6 +426,11 @@
       }
     }
 
+    if (!state.warn) state.warn = { o2: false, fuel: false };
+    if (state.ship.o2 < 30 && !state.warn.o2) { state.warn.o2 = true; events.push({ type: 'lowO2' }); }
+    if (state.ship.o2 > 60) state.warn.o2 = false;
+    if (state.ship.fuel < 20 && !state.warn.fuel) { state.warn.fuel = true; events.push({ type: 'lowFuel' }); }
+    if (state.ship.fuel > 40) state.warn.fuel = false;
     if (state.ship.o2 <= 0) events.push(...tow(state, 'oxygen').events);
     else if (state.ship.hull <= 0) events.push(...tow(state, 'hull').events);
     return events;
@@ -349,6 +470,14 @@
     if (!wrap || typeof wrap.data !== 'string') throw new Error('corrupt');
     if (hash32(SALT, wrap.data) !== wrap.sum) throw new Error('tampered');
     const state = JSON.parse(wrap.data);
+    return migrate(state);
+  }
+  function migrate(state) {
+    if (state.v === 1) {               // 0.1.x saves: add the companion container
+      state.companion = newCompanionState();
+      state.warn = { o2: false, fuel: false };
+      state.v = 2;
+    }
     if (state.v !== VERSION) throw new Error('version');
     return state;
   }
@@ -359,6 +488,7 @@
     price, sellPreview, travelCost, stranded,
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
     serialize, deserialize,
+    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SD = api;

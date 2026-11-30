@@ -1,0 +1,318 @@
+// ---------- companion runtime (UI side of the contract) ----------
+const KEY_KEY = 'spacedream.apikey', SPEND_KEY = 'spacedream.spend';
+let comp = null, pending = false, lastReactReal = 0, notes = [], commsSub = 'chat', models = [], optimistic = null, adultConfirm = false, clearConfirm = false;
+const HINT_TEXT = { return_to_station: 'head back to the station', refuel: 'refuel', repair: 'repair the hull', sell_cargo: 'sell the cargo', avoid_hazard: 'stay away from cracked rocks', explore: 'explore further out', rest: 'take a break' };
+
+function cs() { return state.companion; }
+function ensureCompanion() {
+  const c = cs();
+  if (!c.character) c.character = Companion.defaultCharacter();
+  if (!c.memory) c.memory = Companion.newMemory();
+}
+function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
+function setKey(k) { try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) {} }
+function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function spent() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? Number(j.usd) || 0 : 0; } catch (e) { return 0; } }
+function addSpend(c) { if (!c) return; try { localStorage.setItem(SPEND_KEY, JSON.stringify({ date: today(), usd: spent() + c })); } catch (e) {} }
+function live() { return !!(state && state.companion && state.companion.settings.provider !== 'stub'); }
+function canSpend() { const st = cs().settings; return st.provider !== 'openrouter' || spent() < (Number(st.dailyLimit) || 0); }
+function makeLLM() {
+  const st = cs().settings;
+  if (st.provider === 'openrouter') return Companion.openRouterLLM({ key: getKey(), model: st.model });
+  if (st.provider === 'kobold') return Companion.koboldLLM({ url: st.koboldUrl });
+  return Companion.stubLLM(cs().character.name);
+}
+function buildComp() {
+  ensureCompanion();
+  const c = cs();
+  comp = Companion.create({ character: c.character, memory: c.memory, settings: c.settings, llm: makeLLM(), now: () => state.time });
+}
+function note(text, cls) { notes.push({ text, cls }); notes = notes.slice(-4); renderAllChat(); }
+function showHint(h) { $('hint').textContent = h ? `${cs().character.name} suggests: ${HINT_TEXT[h]}` : ''; }
+
+async function sendChat(text, inputEl) {
+  text = String(text || '').trim();
+  if (!text || pending) return;
+  if (live() && !canSpend()) { note('Daily AI spending limit reached. Raise it in Settings or switch to the test stub.', 'bad'); return; }
+  if (!comp) buildComp();
+  if (inputEl) inputEl.value = '';
+  pending = true; notes = []; optimistic = text; renderAllChat();
+  let failed = false;
+  try {
+    const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state));
+    addSpend(r.cost);
+    if (r.blocked) note(r.text, 'bad');
+    else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; }
+    else { const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint); }
+    save();
+    if (!r.blocked && !r.error) {
+      comp.maintain().then(m => { addSpend(m.cost); save(); renderAllChat(); }).catch(e => note('Memory upkeep failed: ' + e.message, 'bad'));
+    }
+  } catch (e) { note('Comms down: ' + e.message, 'bad'); failed = true; }
+  finally {
+    pending = false; optimistic = null;
+    if (failed && inputEl && !inputEl.value) inputEl.value = text;
+    renderAllChat();
+  }
+}
+
+async function maybeReact() {
+  const c = cs();
+  if (!live() || !c.settings.react || pending) return;
+  if (!SD.peekEvents(state, 2).length) return;
+  if (state.time - c.lastReact < 45 || Date.now() - lastReactReal < 20000 || !canSpend()) return;
+  if (!comp) buildComp();
+  c.lastReact = state.time; lastReactReal = Date.now();
+  pending = true; renderAllChat();
+  try {
+    const r = await comp.react(SD.getState(state), SD.drainEvents(state), SD.relView(state));
+    addSpend(r.cost);
+    if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint); }
+    save();
+  } catch (e) { note('Comms down: ' + e.message, 'bad'); }
+  finally { pending = false; renderAllChat(); }
+}
+
+// ---------- comms view ----------
+function relBar(label, v) { return `<div class="bar"><div class="row"><span>${label}</span><span>${v}</span></div><div class="track"><div class="fill" style="width:${v}%;background:#9b7de0"></div></div></div>`; }
+function renderRel() {
+  const el = $('relbox'); if (!el) return;
+  const r = SD.relView(state);
+  el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>`;
+}
+function renderChatLog() {
+  const el = $('chatlog'); if (!el) return;
+  const c = cs().character, mem = cs().memory;
+  let h = '';
+  if (mem.summaries.length) h += `<div class="note">Older conversations are kept in long-term memory (${mem.summaries.length} summaries, see Memory).</div>`;
+  if (!mem.messages.length && !optimistic) h += `<div class="note">Say hi to ${esc(c.name)}. She sees the ship's state and remembers what you talk about.</div>`;
+  for (const m of mem.messages.slice(-80)) {
+    if (m.role === 'user') h += `<div class="msg me">${esc(m.text)}</div>`;
+    else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b>${esc(m.text)}</div>`;
+    else h += `<div class="note">${esc(m.text)}</div>`;
+  }
+  if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
+  for (const n of notes) h += `<div class="note ${n.cls || ''}">${esc(n.text)}</div>`;
+  if (pending) h += `<div class="msg her typing"><b>${esc(c.name)}</b>is typing…</div>`;
+  el.innerHTML = h;
+  el.scrollTop = el.scrollHeight;
+}
+function renderAllChat() {
+  if (view === 'comms' && commsSub === 'chat') { renderChatLog(); renderRel(); renderChatStatus(); }
+  const qs = $('quicksend'); if (qs) qs.textContent = pending ? '…' : 'Send';
+}
+function renderChatStatus() {
+  const el = $('chatstatus'); if (!el) return;
+  const st = cs().settings;
+  const prov = st.provider === 'openrouter' ? `OpenRouter · ${st.model || 'no model set'} · today $${spent().toFixed(3)} of $${Number(st.dailyLimit).toFixed(2)}`
+    : st.provider === 'kobold' ? `KoboldCpp · ${st.koboldUrl}` : 'Test stub (free, canned replies). Connect a real AI in Settings.';
+  el.textContent = prov;
+}
+
+function renderComms() {
+  ensureCompanion();
+  const v = $('view-comms');
+  if (commsSub === 'character') return renderCharacter(v);
+  if (commsSub === 'memory') return renderMemory(v);
+  const c = cs().character;
+  v.innerHTML =
+    `<div class="card"><div class="comms"><div class="ava">${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b>${esc(c.name)}</b> <span style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div>
+      <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div></div>
+     <div class="card"><div id="chatlog" class="chatlog"></div>
+      <div class="chatin"><textarea id="chatin" rows="2" maxlength="2000" placeholder="Say something to ${esc(c.name)}…"></textarea><button id="chatsend" class="primary">Send</button></div>
+      <div style="font-size:11px;color:var(--dim);margin-top:6px" id="chatstatus"></div></div>`;
+  renderAllChat();
+}
+
+// ---------- character editor ----------
+function renderCharacter(v) {
+  const c = cs().character, L = Companion.LIMITS, sl = c.sliders || {};
+  const ta = (id, label, val, max, rows) => `<label class="f" for="ce-${id}">${label} <span style="float:right">${String(val || '').length}/${max}</span></label><textarea id="ce-${id}" rows="${rows || 4}" maxlength="${max}">${esc(val || '')}</textarea>`;
+  const sld = (id, label, val) => `<label class="f">${label}: <b id="ce-${id}-v">${val}</b></label><input type="range" id="ce-${id}" min="0" max="10" step="1" value="${val}" oninput="document.getElementById('ce-${id}-v').textContent=this.value">`;
+  v.innerHTML =
+    `<div class="card"><h3>Character</h3><p>Fields work like Kindroid. Everything is saved inside your game save.</p>
+     <details><summary style="color:var(--accent);font-size:13px">Paste from Kindroid</summary>
+      <p style="margin-top:8px">Paste text with headings like "Backstory:", "Key Memories:", "Response Directive:", "Example Message:".</p>
+      <textarea id="ce-paste" rows="5"></textarea><div class="btns one" style="margin-top:8px">${button('Fill fields from text', fillFromPaste)}</div></details>
+     <label class="f" for="ce-name">Name</label><input id="ce-name" maxlength="${L.name}" value="${esc(c.name)}">
+     <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><div><label class="f" for="ce-age">Age (18+)</label><input id="ce-age" type="number" min="18" step="1" value="${esc(c.age)}"></div>
+     <div><label class="f" for="ce-role">Role aboard</label><input id="ce-role" maxlength="${L.role}" value="${esc(c.role || '')}"></div></div>
+     ${ta('appearance', 'Appearance (avatar description)', c.appearance, L.appearance, 3)}
+     ${ta('backstory', 'Backstory', c.backstory, L.backstory, 7)}
+     ${ta('keyMemories', 'Key memories (always remembered)', cs().memory.keyMemories, L.keyMemories, 4)}
+     ${ta('directive', 'Response directive', c.directive, L.directive, 2)}
+     ${ta('example', 'Example message', c.example, L.example, 3)}
+     ${ta('player', 'Who you are (player persona)', c.player, L.player, 3)}
+     ${sld('sarcasm', 'Sarcasm', sl.sarcasm ?? 5)}${sld('openness', 'Openness', sl.openness ?? 5)}${sld('jealousy', 'Jealousy', sl.jealousy ?? 2)}
+     <label class="f" for="ce-stage">Starting relationship (applies only while the chat is empty)</label>
+     <select id="ce-stage">${['acquaintances', 'friends', 'close'].map(x => `<option ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+     <div class="why"></div>
+     <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back to chat', () => { commsSub = 'chat'; renderComms(); })}</div>
+     <div class="btns one" style="margin-top:8px">${button('Reset to default Kira', () => { fillForm(Companion.defaultCharacter()); whyEl().textContent = 'Default loaded into the form. Tap Save to keep it.'; })}</div></div>`;
+}
+function fillForm(o) {
+  for (const k of ['name', 'age', 'role', 'appearance', 'backstory', 'keyMemories', 'directive', 'example', 'player']) {
+    if (o[k] != null && $('ce-' + k)) $('ce-' + k).value = o[k];
+  }
+  if (o.sliders) for (const k of ['sarcasm', 'openness', 'jealousy']) { $('ce-' + k).value = o.sliders[k]; $('ce-' + k + '-v').textContent = o.sliders[k]; }
+}
+function fillFromPaste() {
+  const r = Companion.parseKindroidText($('ce-paste').value || '');
+  const n = Object.keys(r).length;
+  fillForm(r);
+  whyEl().textContent = n ? `Filled ${n} field(s). Check them and tap Save.` : 'No known headings found in the text.';
+}
+function saveCharacter() {
+  const c = cs().character, val = id => $('ce-' + id).value;
+  const next = {
+    name: val('name').trim(), age: Number(val('age')), role: val('role').trim(), appearance: val('appearance'), backstory: val('backstory'),
+    directive: val('directive'), example: val('example'), player: val('player'),
+    sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy') }, startStage: val('stage'),
+  };
+  const errs = Companion.validateCharacter(next);
+  const km = val('keyMemories');
+  if (!Companion.checkText(km).ok) errs.push('Key memories contain content that is not allowed.');
+  if (errs.length) { whyEl().textContent = errs.join(' '); return; }
+  const stageChanged = next.startStage !== c.startStage;
+  Object.assign(c, next);
+  cs().memory.keyMemories = km;
+  if (stageChanged && !cs().memory.messages.length) SD.setStartStage(state, next.startStage);
+  save(); buildComp();
+  whyEl().textContent = 'Saved.';
+  $('ava').textContent = c.name.slice(0, 1).toUpperCase();
+}
+
+// ---------- memory screen ----------
+function renderMemory(v) {
+  const mem = cs().memory, L = Companion.LIMITS;
+  const kb = (new Blob([JSON.stringify(mem)]).size / 1024).toFixed(1);
+  const journals = mem.journals.map(j => `<div class="item"><div>${j.keys.map(k => `<span class="chip">${esc(k)}</span>`).join('')}${j.enabled === false ? '<span class="chip">off</span>' : ''}</div><div class="t">${esc(j.text)}</div>
+     <div class="a"><button data-mem="jtoggle" data-id="${j.id}">${j.enabled === false ? 'Turn on' : 'Turn off'}</button><button data-mem="jdel" data-id="${j.id}">Delete</button></div></div>`).join('') || '<p>No entries yet.</p>';
+  const facts = mem.facts.map(f => `<div class="item"><div class="t">${f.pinned ? '📌 ' : ''}${esc(f.text)}</div>
+     <div class="a"><button data-mem="fpin" data-id="${f.id}">${f.pinned ? 'Unpin' : 'Pin'}</button><button data-mem="fdel" data-id="${f.id}">Delete</button></div></div>`).join('') || '<p>None yet. They appear automatically as you talk.</p>';
+  const sums = mem.summaries.slice().sort((a, b) => a.from - b.from).map(s2 => `<div class="item"><div><span class="chip">level ${s2.level}</span><span class="chip">${s2.n || '?'} messages</span></div><div class="t">${esc(s2.text)}</div>
+     <div class="a"><button data-mem="sdel" data-id="${s2.id}">Delete</button></div></div>`).join('') || '<p>None yet. Old messages are folded into summaries automatically.</p>';
+  v.innerHTML =
+    `<div class="card"><h3>Memory</h3><p>Everything here is part of your game save (${kb} KB). Older layers are smaller summaries of newer ones.</p>
+      <div class="btns one">${button('Back to chat', () => { commsSub = 'chat'; renderComms(); })}</div></div>
+     <div class="card"><h3>Key memories</h3><p>Always included. Edit freely.</p><textarea id="mem-key" rows="4" maxlength="${L.keyMemories}">${esc(mem.keyMemories)}</textarea>
+      <div class="btns one" style="margin-top:8px">${button('Save key memories', () => { const t = $('mem-key').value; if (!Companion.checkText(t).ok) { whyEl().textContent = 'Not allowed.'; return; } mem.keyMemories = t; save(); whyEl().textContent = 'Saved.'; })}</div><div class="why"></div></div>
+     <div class="card"><h3>Journal</h3><p>Entries are recalled when one of their keywords comes up in the chat or in ship events.</p>${journals}
+      <label class="f" for="mem-jk">Keywords (comma separated)</label><input id="mem-jk" placeholder="mars, red planet">
+      <label class="f" for="mem-jt">Entry</label><textarea id="mem-jt" rows="3" maxlength="${L.journalText}"></textarea>
+      <div class="btns one" style="margin-top:8px">${button('Add journal entry', () => { const r = Companion.addJournal(mem, $('mem-jk').value, $('mem-jt').value); if (r.error) { $('mem-jerr').textContent = r.error; return; } save(); renderComms(); })}</div><div class="why" id="mem-jerr"></div></div>
+     <div class="card"><h3>Learned facts</h3><p>${esc(cs().character.name)} extracts these from your talks. Pinned facts are always remembered.</p>${facts}
+      <div class="chatin"><input id="mem-f" maxlength="${L.factText}" placeholder="Add a fact by hand"><button data-mem="fadd">Add</button></div></div>
+     <div class="card"><h3>Long-term summaries</h3>${sums}</div>
+     <div class="card"><h3>Recent messages</h3><p>${mem.messages.length} messages kept word for word.</p>
+      <div class="btns one">${button(clearConfirm ? 'Tap again to clear everything' : 'Clear chat and all memory', clearMemory)}</div></div>`;
+}
+function clearMemory() {
+  if (!clearConfirm) { clearConfirm = true; renderComms(); setTimeout(() => { clearConfirm = false; if (view === 'comms' && commsSub === 'memory') renderComms(); }, 4000); return; }
+  clearConfirm = false;
+  cs().memory = Companion.newMemory();
+  save(); buildComp(); commsSub = 'chat'; renderComms();
+}
+function memAction(act, id) {
+  const mem = cs().memory;
+  id = Number(id);
+  if (act === 'jtoggle') { const j = mem.journals.find(x => x.id === id); if (j) j.enabled = j.enabled === false; }
+  if (act === 'jdel') mem.journals = mem.journals.filter(x => x.id !== id);
+  if (act === 'fpin') { const f = mem.facts.find(x => x.id === id); if (f) f.pinned = !f.pinned; }
+  if (act === 'fdel') mem.facts = mem.facts.filter(x => x.id !== id);
+  if (act === 'sdel') mem.summaries = mem.summaries.filter(x => x.id !== id);
+  if (act === 'fadd') { const t = $('mem-f').value; if (t.trim()) Companion.addFact(mem, t, true); }
+  save(); renderComms();
+}
+
+// ---------- AI settings ----------
+function aiSettingsHTML() {
+  const st = cs().settings;
+  const opt = (v, label) => `<option value="${v}" ${st.provider === v ? 'selected' : ''}>${label}</option>`;
+  const m = models.find(x => x.id === st.model);
+  return `<div class="card"><h3>Companion AI</h3>
+    <label class="f" for="ai-prov">Provider</label>
+    <select id="ai-prov">${opt('stub', 'Test stub (free, offline, canned)')}${opt('openrouter', 'OpenRouter')}${opt('kobold', 'KoboldCpp (local PC)')}</select>
+    <div id="ai-or" ${st.provider === 'openrouter' ? '' : 'hidden'}>
+      <label class="f" for="ai-key">OpenRouter API key</label>
+      <div class="chatin" style="margin-top:0"><input id="ai-key" type="password" autocomplete="off" value="${esc(getKey())}" placeholder="sk-or-…"><button id="ai-keyshow" type="button">Show</button></div>
+      <p style="margin-top:4px">Stored only on this device. Never included in save files.</p>
+      <label class="f" for="ai-model">Model</label>
+      <input id="ai-model" list="ai-models" value="${esc(st.model)}" placeholder="pick from the list or type a model id">
+      <datalist id="ai-models">${models.map(x => `<option value="${esc(x.id)}">${esc(x.name)} · $${x.inPerM.toFixed(2)}/$${x.outPerM.toFixed(2)} per 1M</option>`).join('')}</datalist>
+      <p id="ai-price" style="margin-top:4px">${m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''}</p>
+      <div class="btns one">${button(models.length ? `Reload model list (${models.length})` : 'Load model list', loadModels)}</div>
+      <label class="f" for="ai-limit">Daily spending limit, USD</label><input id="ai-limit" type="number" min="0" step="0.1" value="${esc(st.dailyLimit)}">
+      <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>
+    </div>
+    <div id="ai-kb" ${st.provider === 'kobold' ? '' : 'hidden'}>
+      <label class="f" for="ai-url">KoboldCpp address</label><input id="ai-url" value="${esc(st.koboldUrl)}">
+      <p style="margin-top:4px">Works when the game runs on the same PC as KoboldCpp, or on a phone in the same Wi-Fi with the PC's address.</p>
+    </div>
+    <label class="f" for="ai-lang">Conversation language</label><input id="ai-lang" value="${esc(st.lang)}" placeholder="English">
+    <label class="f"><input type="checkbox" id="ai-react" ${st.react ? 'checked' : ''}>Let her react to big events on her own (costs a little)</label>
+    <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
+    <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
+    <div class="why"></div>
+    <div class="btns" style="margin-top:8px">${button('Save AI settings', saveAISettings, null, { primary: true })}${button('Test connection', testConnection)}</div></div>`;
+}
+function readAIForm() {
+  return {
+    provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
+    lang: $('ai-lang').value.trim() || 'English', react: $('ai-react').checked, adult: $('ai-adult').checked,
+    dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
+  };
+}
+function saveAISettings() {
+  const st = cs().settings, next = readAIForm();
+  if (next.adult && !st.adult && !adultConfirm) {
+    adultConfirm = true;
+    whyEl().textContent = 'Adult content: tap Save again to confirm you are 18 or older.';
+    setTimeout(() => adultConfirm = false, 6000);
+    return;
+  }
+  adultConfirm = false;
+  Object.assign(st, next);
+  setKey($('ai-key').value.trim());
+  save(); buildComp();
+  whyEl().textContent = 'Saved.';
+}
+async function testConnection() {
+  const st = cs().settings, tmp = Object.assign({}, st, readAIForm());
+  const llm = tmp.provider === 'openrouter' ? Companion.openRouterLLM({ key: $('ai-key').value.trim(), model: tmp.model })
+    : tmp.provider === 'kobold' ? Companion.koboldLLM({ url: tmp.koboldUrl }) : Companion.stubLLM();
+  whyEl().textContent = 'Testing…';
+  try {
+    const r = await llm.complete([{ role: 'system', content: 'Reply with one word: ready' }, { role: 'user', content: 'ping' }], { maxTokens: 5, temperature: 0 });
+    addSpend(r.cost);
+    whyEl().textContent = 'Connected. The model answered: ' + String(r.text).slice(0, 40);
+  } catch (e) { whyEl().textContent = 'Failed: ' + e.message; }
+}
+async function loadModels() {
+  whyEl().textContent = 'Loading models…';
+  try {
+    models = (await Companion.listOpenRouterModels()).sort((a, b) => a.inPerM + a.outPerM - b.inPerM - b.outPerM);
+    const keep = readAIForm(); const key = $('ai-key').value;
+    renderSettings();
+    $('ai-model').value = keep.model; $('ai-key').value = key;
+    whyEl().textContent = `Loaded ${models.length} models, cheapest first. Start typing in the Model field to search.`;
+  } catch (e) { whyEl().textContent = 'Could not load models: ' + e.message; }
+}
+
+// ---------- companion input wiring ----------
+document.addEventListener('click', e => {
+  if (e.target.id === 'chatsend') sendChat($('chatin').value, $('chatin'));
+  if (e.target.id === 'quicksend') sendChat($('quickin').value, $('quickin'));
+  if (e.target.id === 'ai-keyshow') { const k = $('ai-key'); k.type = k.type === 'password' ? 'text' : 'password'; e.target.textContent = k.type === 'password' ? 'Show' : 'Hide'; }
+  const mb = e.target.closest('[data-mem]');
+  if (mb) memAction(mb.dataset.mem, mb.dataset.id);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.shiftKey) return;
+  if (e.target.id === 'chatin') { e.preventDefault(); sendChat(e.target.value, e.target); }
+  if (e.target.id === 'quickin') { e.preventDefault(); sendChat(e.target.value, e.target); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'ai-prov') { $('ai-or').hidden = e.target.value !== 'openrouter'; $('ai-kb').hidden = e.target.value !== 'kobold'; }
+  if (e.target.id === 'ai-model') { const m = models.find(x => x.id === e.target.value); $('ai-price').textContent = m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''; }
+});

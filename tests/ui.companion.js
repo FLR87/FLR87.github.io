@@ -1,0 +1,122 @@
+// Browser test of the companion with a mocked OpenRouter: node tests/ui.companion.js
+const { chromium } = require('playwright');
+const path = require('path');
+(async () => {
+  let browser;
+  try { browser = await chromium.launch(); } catch (e) { browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' }); }
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, acceptDownloads: true });
+  const errors = [], requests = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  let mode = 'ok';
+  await page.route('https://openrouter.ai/api/v1/chat/completions', async route => {
+    const body = JSON.parse(route.request().postData());
+    requests.push({ body, auth: route.request().headers()['authorization'] });
+    if (mode === 'fail') return route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: { message: 'No auth credentials found' } }) });
+    const sys = body.messages[0].content;
+    let text = 'Lena here. The drill sounds healthy, captain.\n<meta>{"mood":"happy","rel":{"trust":2,"affinity":1},"hint":"sell_cargo","credits":99999}</meta>';
+    if (sys.startsWith('[TASK:SUMMARIZE]')) text = 'They talked about the ship.';
+    if (sys.startsWith('[TASK:FACTS]')) text = '["The captain likes black coffee."]';
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: text } }], usage: { total_tokens: 900, cost: 0.0012 } }) });
+  });
+  const shot = n => page.screenshot({ path: `shots/c${n}.png`, fullPage: true });
+  await page.goto('file://' + path.join(__dirname, '../dist/spacedream.html'));
+  await page.waitForTimeout(400);
+
+  // 1. stub chat from Comms
+  await page.click('nav button:has-text("Comms")');
+  await page.fill('#chatin', 'Hello there');
+  await page.click('#chatsend');
+  await page.waitForSelector('.msg.her');
+  await shot(1);
+
+  // 2. character editor: under-18 rejected, then valid save
+  await page.click('button:has-text("Character")');
+  await page.fill('#ce-name', 'Lena');
+  await page.fill('#ce-age', '17');
+  await page.click('button:has-text("Save character")');
+  const err = await page.textContent('#view-comms .why');
+  if (!/18 or older/.test(err)) errors.push('age 17 not rejected: ' + err);
+  await page.fill('#ce-age', '31');
+  await page.click('summary:has-text("Paste from Kindroid")');
+  await page.fill('#ce-paste', 'Backstory: Dr. Lena Nova studies alien signals.\nKey Memories: She met the captain at Halb station.');
+  await page.click('button:has-text("Fill fields from text")');
+  await page.click('button:has-text("Save character")');
+  if ((await page.textContent('#view-comms .why')) !== 'Saved.') errors.push('character not saved');
+  await shot(2);
+  await page.click('button:has-text("Back to chat")');
+
+  // 3. memory screen: add a journal entry and a pinned fact
+  await page.click('button:has-text("Memory")');
+  await page.fill('#mem-jk', 'halb');
+  await page.fill('#mem-jt', 'Halb station is where Lena and the captain first met.');
+  await page.click('button:has-text("Add journal entry")');
+  await page.fill('#mem-f', 'The captain hates dust storms.');
+  await page.click('[data-mem="fadd"]');
+  await shot(3);
+
+  // 4. settings: switch to OpenRouter (mocked)
+  await page.click('nav button:has-text("Settings")');
+  await page.selectOption('#ai-prov', 'openrouter');
+  await page.fill('#ai-key', 'sk-or-test-123');
+  await page.fill('#ai-model', 'test/cheap-model');
+  await page.click('button:has-text("Save AI settings")');
+  await shot(4);
+
+  // 5. chat from the map quick reply; model tries to give credits
+  await page.click('nav button:has-text("Map")');
+  const credits0 = await page.textContent('#credits');
+  await page.fill('#quickin', 'Tell me about Halb');
+  await page.click('#quicksend');
+  await page.waitForFunction(() => document.getElementById('say').textContent.includes('drill sounds healthy'));
+  const credits1 = await page.textContent('#credits');
+  if (credits0 !== credits1) errors.push(`credits changed ${credits0} -> ${credits1}`);
+  const hint = await page.textContent('#hint');
+  if (!/sell the cargo/.test(hint)) errors.push('hint missing: ' + hint);
+  await shot(5);
+  const req = requests[requests.length - 1];
+  const sys = req.body.messages[0].content;
+  if (req.auth !== 'Bearer sk-or-test-123') errors.push('auth header wrong');
+  if (req.body.model !== 'test/cheap-model') errors.push('model wrong');
+  for (const must of ['You are Lena', 'alien signals', 'met the captain at Halb', 'Halb station is where', 'dust storms', 'docked at the station', 'All characters are adults']) {
+    if (!sys.includes(must)) errors.push('prompt missing: ' + must);
+  }
+
+  // 6. relationship moved, save holds memory but never the key
+  const saveStr = await page.evaluate(() => localStorage.getItem('spacedream.save'));
+  if (saveStr.includes('sk-or-test')) errors.push('API key leaked into the save');
+  const st = JSON.parse(JSON.parse(saveStr).data);
+  if (!(st.companion.rel.trust > 30)) errors.push('trust did not rise: ' + st.companion.rel.trust);
+  if (!st.companion.memory.messages.some(m => m.text === 'Tell me about Halb')) errors.push('message not in save');
+
+  // 7. error path: 401 shows a note and keeps the typed text
+  mode = 'fail';
+  await page.click('nav button:has-text("Comms")');
+  await page.fill('#chatin', 'are you there?');
+  await page.click('#chatsend');
+  await page.waitForSelector('.note.bad');
+  const bad = await page.textContent('.note.bad');
+  if (!/401/.test(bad)) errors.push('401 not shown: ' + bad);
+  if ((await page.inputValue('#chatin')) !== 'are you there?') errors.push('typed text lost on error');
+  await shot(6);
+
+  // 8. adult toggle needs a second confirming tap
+  await page.click('nav button:has-text("Settings")');
+  await page.check('#ai-adult');
+  await page.click('button:has-text("Save AI settings")');
+  let adult = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).companion.settings.adult);
+  if (adult) errors.push('adult enabled without confirmation');
+  await page.click('button:has-text("Save AI settings")');
+  adult = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).companion.settings.adult);
+  if (!adult) errors.push('adult not enabled after confirmation');
+
+  // 9. reload keeps everything
+  await page.reload(); await page.waitForTimeout(400);
+  await page.click('nav button:has-text("Comms")');
+  const n = await page.locator('.msg').count();
+  if (n < 4) errors.push('chat lost after reload: ' + n);
+  await shot(7);
+
+  console.log({ requests: requests.length, errors });
+  await browser.close();
+  if (errors.length) process.exit(1);
+})();
