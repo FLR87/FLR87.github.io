@@ -163,6 +163,8 @@
     const rules = [
       `You are ${name}, a character in SpaceDream, a space-mining game. You are a member of the player's crew, aboard their ship. Never break character, never mention being an AI or a model.`,
       `Language: write everything in ${settings.lang || 'English'} (see the language rule at the end).`,
+      'This is a face-to-face scene aboard the ship, not a text chat: the player is right there with you. First react to what the player just said or did, and answer their questions directly. Description serves the conversation, it never replaces it: keep action beats short and varied, and let most of the reply be you talking to the player.',
+      'Never start two replies the same way, and never reuse phrases from the example messages; they only show the voice.',
       'You cannot change credits, cargo, fuel, oxygen, hull, the ship or where it is. Only the player does things in the game; you can talk, feel, advise and remember. If asked to give money or items, refuse in character.',
       'All characters are adults (18+). Never write sexual or romantic content involving minors or anyone who looks or acts like a child, and never sexual content involving animals, incest, non-consent or real people. If the player pushes for that, refuse in character and change the subject.',
       settings.adult
@@ -215,10 +217,13 @@
       : '';
 
     const lang = settings.lang || 'English';
+    const openings = mem.messages.filter(m => m.role === 'assistant').slice(-3)
+      .map(m => m.text.replace(/\s+/g, ' ').split(' ').slice(0, 8).join(' ')).filter(Boolean);
+    const repeatBlock = openings.length ? `## Your last openings (start differently this time)\n${openings.map(o => '- ' + o + '…').join('\n')}` : '';
     const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
       `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
-      `Do not mix in any other language.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською.' : '');
-    const system = [rules, charBlock, relBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, task, langBlock].filter(Boolean).join('\n\n');
+      `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
+    const system = [rules, charBlock, relBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');
@@ -251,7 +256,8 @@
         const r = await fetch(OPENROUTER + '/chat/completions', {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'X-Title': 'SpaceDream' },
-          body: JSON.stringify({ model, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85, usage: { include: true } }),
+          body: JSON.stringify({ model, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85,
+            frequency_penalty: opt.temperature === undefined ? 0.4 : 0, presence_penalty: opt.temperature === undefined ? 0.3 : 0, usage: { include: true } }),
         });
         if (!r.ok) throw await readError(r, 'OpenRouter');
         const j = await r.json();

@@ -228,6 +228,14 @@ test('language rule covers actions too and comes last in the system prompt', () 
   assert.ok(/не російською/.test(tail));
 });
 
+test('anti-repetition: recent openings are listed, face-to-face rule present', () => {
+  const s = SD.newGame(1), mem = C.newMemory();
+  mem.messages.push({ id: 1, role: 'user', text: 'hi', t: 0 }, { id: 2, role: 'assistant', text: "*Lyra's fingers dance across the keyboard* Hello.", t: 0 });
+  const sys = C.buildPrompt({ character: C.defaultCharacter(), memory: mem, settings: {}, game: SD.getState(s), rel: SD.relView(s), userText: 'can you hear me?' }).messages[0].content;
+  assert.ok(/start differently this time\n- \*Lyra's fingers dance across the keyboard\*/.test(sys));
+  assert.ok(/face-to-face scene/.test(sys) && /answer their questions directly/.test(sys));
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {
