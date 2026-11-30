@@ -2,7 +2,8 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 1;
+  const VERSION = 1;          // save format version
+  const BUILD = '0.1.2';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -353,7 +354,7 @@
   }
 
   const api = {
-    VERSION, ORES, ORE_KEYS, CFG,
+    VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
     price, sellPreview, travelCost, stranded,
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,

@@ -6,5 +6,9 @@ const logic = fs.readFileSync(path.join(__dirname, 'src/logic.js'), 'utf8');
 if (!html.includes('/*LOGIC*/')) throw new Error('placeholder missing');
 const out = html.replace('/*LOGIC*/', () => logic);
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
-fs.writeFileSync(path.join(__dirname, 'dist/spacedream.html'), out);
-console.log('built dist/spacedream.html', (out.length / 1024).toFixed(1) + ' KB');
+const build = (logic.match(/BUILD = '([^']+)'/) || [])[1];
+if (!build) throw new Error('BUILD constant missing in logic.js');
+const name = `spacedream-v${build}.html`;
+fs.writeFileSync(path.join(__dirname, 'dist', name), out);
+fs.writeFileSync(path.join(__dirname, 'dist/spacedream.html'), out);   // stable name for tests
+console.log('built dist/' + name, (out.length / 1024).toFixed(1) + ' KB');

@@ -327,7 +327,7 @@ function renderSettings() {
       <div class="btns">${button('Export save', () => { $('io').value = SD.serialize(state); $('io').select(); sys('Save exported to the box below. Copy it.'); })}${button('Import save', importSave)}</div>
       <textarea id="io" placeholder="Exported save appears here. Paste a save here to import."></textarea><div class="why" id="why"></div></div>
      <div class="card"><h3>New game</h3><p>Wipes the current save.</p><div class="btns one">${button('Start new game', newGame)}</div></div>
-     <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build 0.1 (stage 1: core loop)</p>`;
+     <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD} (stage 1: core loop)</p>`;
 }
 function importSave() {
   try { state = SD.deserialize($('io').value.trim()); save(); sel = null; mapKey = panelKey = ''; sys('Save imported.'); setView('map'); }
