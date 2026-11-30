@@ -236,6 +236,33 @@ test('anti-repetition: recent openings are listed, face-to-face rule present', (
   assert.ok(/face-to-face scene/.test(sys) && /answer their questions directly/.test(sys));
 });
 
+test('example message is used only until her voice is established', () => {
+  const s = SD.newGame(1), mem = C.newMemory(), ch = C.defaultCharacter();
+  const sysFor = () => C.buildPrompt({ character: ch, memory: mem, settings: {}, game: SD.getState(s), rel: SD.relView(s), userText: 'x' }).messages[0].content;
+  assert.ok(sysFor().includes('mechanical keyboard'));
+  for (let i = 0; i < 4; i++) mem.messages.push({ id: i * 2, role: 'user', text: 'q' + i, t: 0 }, { id: i * 2 + 1, role: 'assistant', text: 'Reply number ' + i + ' about drones', t: 0 });
+  assert.ok(!sysFor().includes('mechanical keyboard'));
+});
+
+test('overused phrases are detected and banned in the prompt', () => {
+  const mem = C.newMemory();
+  for (const t of ["Lyra's fingers glide over the keyboard, eyes on data.", 'Hmm. Lyra\'s fingers glide over the keyboard again.', 'Something new entirely.'])
+    mem.messages.push({ id: mem.nextId++, role: 'assistant', text: t, t: 0 });
+  const o = C.overusedPhrases(mem);
+  assert.ok(o.includes('lyra fingers glide over') || o.includes('fingers glide over the'), JSON.stringify(o));
+});
+
+test('a reply that repeats a recent opening is regenerated once', async () => {
+  let n = 0;
+  const llm = { async complete(msgs, opt) { n++; return { text: n === 1 ? "*Lyra's fingers glide over the keyboard* Data looks odd." : 'Hey. You look tired, captain.', cost: 0.001 }; } };
+  const { s, comp } = setup(llm);
+  s.companion.memory.messages.push({ id: 99, role: 'assistant', text: "*Lyra's fingers glide over the keyboard* Morning.", t: 0 });
+  const r = await comp.chat('hi', SD.getState(s), [], SD.relView(s));
+  assert.strictEqual(n, 2);
+  assert.strictEqual(r.text, 'Hey. You look tired, captain.');
+  assert.ok(Math.abs(r.cost - 0.002) < 1e-9, 'both calls are counted');
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

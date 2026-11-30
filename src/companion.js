@@ -139,6 +139,26 @@
     return out;
   }
 
+  // ---------- anti-repetition ----------
+  const opening = t => words(t).slice(0, 6);
+  function recentOpenings(mem, n) { return mem.messages.filter(m => m.role === 'assistant').slice(-(n || 3)).map(m => opening(m.text)); }
+  function repeatsOpening(text, openings) {
+    const a = opening(text);
+    if (a.length < 3) return false;
+    return openings.some(b => { let same = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] === b[i]) same++; return same >= 4; });
+  }
+  // 4-word phrases that already showed up in two or more of her recent replies
+  function overusedPhrases(mem, max) {
+    const replies = mem.messages.filter(m => m.role === 'assistant').slice(-6).map(m => words(m.text));
+    const seen = new Map();
+    replies.forEach((w, ri) => {
+      const local = new Set();
+      for (let i = 0; i + 4 <= w.length; i++) local.add(w.slice(i, i + 4).join(' '));
+      for (const g of local) seen.set(g, (seen.get(g) || 0) + 1);
+    });
+    return [...seen].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([g]) => g).slice(0, max || 10);
+  }
+
   function sortedSummaries(mem) { return mem.summaries.slice().sort((a, b) => a.from - b.from || b.level - a.level); }
 
   // ---------- prompt ----------
@@ -164,7 +184,7 @@
       `You are ${name}, a character in SpaceDream, a space-mining game. You are a member of the player's crew, aboard their ship. Never break character, never mention being an AI or a model.`,
       `Language: write everything in ${settings.lang || 'English'} (see the language rule at the end).`,
       'This is a face-to-face scene aboard the ship, not a text chat: the player is right there with you. First react to what the player just said or did, and answer their questions directly. Description serves the conversation, it never replaces it: keep action beats short and varied, and let most of the reply be you talking to the player.',
-      'Never start two replies the same way, and never reuse phrases from the example messages; they only show the voice.',
+      'Never start two replies the same way, and never reuse phrases from the example messages; they only show the voice. Vary how replies end too: a statement, an action, a joke, a question; do not end every reply by watching the player and waiting for an answer.',
       'You cannot change credits, cargo, fuel, oxygen, hull, the ship or where it is. Only the player does things in the game; you can talk, feel, advise and remember. If asked to give money or items, refuse in character.',
       'All characters are adults (18+). Never write sexual or romantic content involving minors or anyone who looks or acts like a child, and never sexual content involving animals, incest, non-consent or real people. If the player pushes for that, refuse in character and change the subject.',
       settings.adult
@@ -182,7 +202,7 @@
       c.backstory ? `Backstory: ${c.backstory}` : '',
       `Temperament (0-10): sarcasm ${sl.sarcasm ?? 5}, openness ${sl.openness ?? 5}, jealousy ${sl.jealousy ?? 2}.`,
       c.directive ? `How to respond: ${c.directive}` : '',
-      c.example ? `Example of your voice (copy the style, not the language): ${c.example}` : '',
+      c.example && mem.messages.filter(m => m.role === 'assistant').length < 4 ? `Example of your voice (copy the style, not the language or the exact phrases): ${c.example}` : '',
       c.player ? `## The player\n${c.player}` : '',
     ].filter(Boolean).join('\n');
 
@@ -219,7 +239,9 @@
     const lang = settings.lang || 'English';
     const openings = mem.messages.filter(m => m.role === 'assistant').slice(-3)
       .map(m => m.text.replace(/\s+/g, ' ').split(' ').slice(0, 8).join(' ')).filter(Boolean);
-    const repeatBlock = openings.length ? `## Your last openings (start differently this time)\n${openings.map(o => '- ' + o + '…').join('\n')}` : '';
+    const overused = overusedPhrases(mem, 10);
+    const repeatBlock = (openings.length ? `## Your last openings (start differently this time)\n${openings.map(o => '- ' + o + '…').join('\n')}` : '') +
+      (overused.length ? `\n## Overused phrases (do not use these words in this order)\n${overused.map(o => '- "' + o + '"').join('\n')}` : '');
     const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
       `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
       `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
@@ -331,8 +353,18 @@
 
     async function talk(mode, userText, game, rel, events) {
       const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText });
-      const res = await llm.complete(built.messages, { maxTokens: CFG.replyTokens });
-      const parsed = parseReply(res.text, c.name);
+      let res = await llm.complete(built.messages, { maxTokens: CFG.replyTokens });
+      let parsed = parseReply(res.text, c.name);
+      const recent = recentOpenings(mem, 3);
+      if (parsed.text && repeatsOpening(parsed.text, recent)) {
+        const retry = built.messages.slice();
+        retry[0] = { role: 'system', content: retry[0].content + `\n\nYour draft started exactly like a previous reply ("${parsed.text.split(/\s+/).slice(0, 6).join(' ')}…"). Write a new reply that starts in a completely different way.` };
+        const res2 = await llm.complete(retry, { maxTokens: CFG.replyTokens, temperature: 1.0 });
+        const p2 = parseReply(res2.text, c.name);
+        const cost = (res.cost || 0) + (res2.cost || 0);
+        if (p2.text) { parsed = p2; res = Object.assign({}, res2, { cost }); } else res = Object.assign({}, res, { cost });
+        built.stats.retried = true;
+      }
       return { parsed, res, stats: built.stats };
     }
 
@@ -460,7 +492,7 @@
   const api = {
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
-    buildPrompt, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
+    buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
     openRouterLLM, koboldLLM, stubLLM, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

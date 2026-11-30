@@ -89,12 +89,12 @@ function renderChatLog() {
   if (!mem.messages.length && !optimistic) h += `<div class="note">Say hi to ${esc(c.name)}. She sees the ship's state and remembers what you talk about.</div>`;
   for (const m of mem.messages.slice(-80)) {
     if (m.role === 'user') h += `<div class="msg me">${fmt(m.text)}</div>`;
-    else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b>${fmt(m.text)}</div>`;
+    else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b> ${fmt(m.text)}</div>`;
     else h += `<div class="note">${esc(m.text)}</div>`;
   }
   if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
   for (const n of notes) h += `<div class="note ${n.cls || ''}">${esc(n.text)}</div>`;
-  if (pending) h += `<div class="msg her typing"><b>${esc(c.name)}</b>is typing…</div>`;
+  if (pending) h += `<div class="msg her typing"><b>${esc(c.name)}</b> is typing…</div>`;
   el.innerHTML = h;
   el.scrollTop = el.scrollHeight;
 }
