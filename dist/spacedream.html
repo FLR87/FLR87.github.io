@@ -87,7 +87,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
   'use strict';
 
   const VERSION = 1;          // save format version
-  const BUILD = '0.1.2';      // game build, shown in-game and in the file name
+  const BUILD = '0.1.3';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -532,6 +532,7 @@ function act(fn, ...args) {
   else sys(r.reason);
   panelKey = ''; render();
 }
+function whyEl() { return document.querySelector('#view-' + view + ' .why') || { set textContent(v) { sys(v); } }; }
 function why(fn, ...args) { const r = SD[fn](clone(state), ...args); return r.ok ? null : r.reason; }
 
 // ---------- rendering ----------
@@ -592,7 +593,7 @@ function renderMap() {
 
 function button(label, onclick, reason, opts = {}) {
   const id = 'b' + Math.random().toString(36).slice(2, 8);
-  handlers[id] = reason ? () => { $('why').textContent = reason; } : onclick;
+  handlers[id] = reason ? () => { whyEl().textContent = reason; } : onclick;
   return `<button data-h="${id}" class="${reason ? 'off' : ''} ${opts.primary && !reason ? 'primary' : ''}">${label}${opts.sub ? `<small>${opts.sub}</small>` : ''}</button>`;
 }
 let handlers = {};
@@ -621,7 +622,7 @@ function renderPanel() {
     h += `<div class="card"><h3>${title}</h3><p>${info}</p><div class="btns">` +
       button('Fly here', () => { act('startTravel', sel); }, why('startTravel', sel), { primary: true, sub: `${c.fuel} fuel · ~${Math.ceil(c.time)}s` }) +
       button('Cancel', () => { sel = null; panelKey = ''; mapKey = ''; render(); }) +
-      `</div><div class="why" id="why"></div></div>`;
+      `</div><div class="why"></div></div>`;
   } else if (state.loc.kind === 'station') {
     const preview = SD.sellPreview(state);
     const fuelNeed = Math.floor(SD.CFG.fuelMax - state.ship.fuel), hullNeed = Math.floor(SD.CFG.hullMax - state.ship.hull);
@@ -638,14 +639,14 @@ function renderPanel() {
         button('◀ Inward', () => { jumpMenu = false; act('startJump', -1); }, why('startJump', -1), { sub: prev ? prev.name + ` · depth ${prev.depth}` : 'home sector' }) +
         button('Outward ▶', () => { jumpMenu = false; act('startJump', 1); }, why('startJump', 1), { sub: next.name + ` · depth ${next.depth}` }) + `</div>`;
     }
-    h += `<div class="why" id="why"></div></div>`;
+    h += `<div class="why"></div></div>`;
   } else if (state.loc.kind === 'space') {
     const back = SD.travelCost(state, { kind: 'station' });
     h += `<div class="card"><h3>Drifting in open space</h3><p>Engines idle. Tap any target on the map to set a new course.</p><div class="btns one">` +
       (SD.stranded(state)
         ? button('Request tow', () => act('requestTow'), null, { sub: `lose cargo · ${SD.CFG.towFee} cr` })
         : button('Return to station', () => act('startTravel', { kind: 'station' }), why('startTravel', { kind: 'station' }), { primary: true, sub: `${back.fuel} fuel · ~${Math.ceil(back.time)}s` })) +
-      `</div><div class="why" id="why"></div></div>`;
+      `</div><div class="why"></div></div>`;
   } else if (state.loc.kind === 'asteroid') {
     const t = sec.asteroids[state.loc.id], left = SD.asteroidLeft(state, sec, t);
     const back = SD.travelCost(state, { kind: 'station' });
@@ -654,7 +655,7 @@ function renderPanel() {
       (SD.stranded(state)
         ? button('Request tow', () => act('requestTow'), null, { sub: `lose cargo · ${SD.CFG.towFee} cr` })
         : button('Return to station', () => act('startTravel', { kind: 'station' }), why('startTravel', { kind: 'station' }), { sub: `${back.fuel} fuel · ~${Math.ceil(back.time)}s` })) +
-      `</div><div class="why" id="why"></div></div>`;
+      `</div><div class="why"></div></div>`;
   }
   $('panel').innerHTML = h;
   updateProgress();
@@ -688,19 +689,39 @@ function renderShip() {
 function renderSettings() {
   $('view-settings').innerHTML =
     `<div class="card"><h3>Companion AI</h3><p>Coming in stage 2: provider (OpenRouter / KoboldCpp / test stub), API key field, model, daily spend limit, 18+ toggle. For now ${COMPANION.name} uses canned test lines.</p></div>
-     <div class="card"><h3>Save</h3><p>The game autosaves after every action. Export to move your save between PC and phone.</p>
-      <div class="btns">${button('Export save', () => { $('io').value = SD.serialize(state); $('io').select(); sys('Save exported to the box below. Copy it.'); })}${button('Import save', importSave)}</div>
-      <textarea id="io" placeholder="Exported save appears here. Paste a save here to import."></textarea><div class="why" id="why"></div></div>
+     <div class="card"><h3>Save</h3><p>The game autosaves after every action. Export a save file to back it up or move it between PC and phone.</p>
+      <div class="btns">${button('Export save file', exportFile, null, { sub: 'downloads .sdsave' })}${button('Import save file', () => $('file').click(), null, { sub: 'pick a .sdsave' })}</div>
+      <input type="file" id="file" accept=".sdsave,.json,.txt,text/plain,application/json" hidden>
+      <div class="why"></div>
+      <details style="margin-top:10px"><summary style="color:var(--dim);font-size:13px">Backup option: copy and paste as text</summary>
+       <div class="btns" style="margin-top:8px">${button('Show save text', () => { $('io').value = SD.serialize(state); $('io').select(); })}${button('Load from text', () => importText($('io').value))}</div>
+       <textarea id="io" style="margin-top:8px" placeholder="Save text appears here. Paste a save here to load it."></textarea></details></div>
      <div class="card"><h3>New game</h3><p>Wipes the current save.</p><div class="btns one">${button('Start new game', newGame)}</div></div>
      <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD} (stage 1: core loop)</p>`;
 }
-function importSave() {
-  try { state = SD.deserialize($('io').value.trim()); save(); sel = null; mapKey = panelKey = ''; sys('Save imported.'); setView('map'); }
-  catch (e) { $('why').textContent = e.message === 'tampered' ? 'That save failed its integrity check.' : 'That does not look like a SpaceDream save.'; }
+function importText(text) {
+  try { state = SD.deserialize(String(text).trim()); save(); sel = null; mapKey = panelKey = ''; sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }
+  catch (e) { whyEl().textContent = e.message === 'tampered' ? 'That save failed its integrity check.' : e.message === 'version' ? 'That save is from an incompatible version.' : 'That does not look like a SpaceDream save.'; }
 }
+function exportFile() {
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  const name = `spacedream-save-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.sdsave`;
+  const url = URL.createObjectURL(new Blob([SD.serialize(state)], { type: 'application/octet-stream' }));
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  whyEl().textContent = 'Saved as ' + name;
+}
+document.addEventListener('change', e => {
+  if (e.target.id !== 'file' || !e.target.files[0]) return;
+  const f = e.target.files[0];
+  if (f.size > 5e6) { whyEl().textContent = 'That file is too large to be a save.'; return; }
+  f.text().then(importText);
+  e.target.value = '';
+});
 let confirmNew = false;
 function newGame() {
-  if (!confirmNew) { confirmNew = true; $('why').textContent = 'Tap again to confirm. This cannot be undone.'; setTimeout(() => confirmNew = false, 4000); return; }
+  if (!confirmNew) { confirmNew = true; whyEl().textContent = 'Tap again to confirm. This cannot be undone.'; setTimeout(() => confirmNew = false, 4000); return; }
   confirmNew = false; state = SD.newGame(); save(); sel = null; mapKey = panelKey = ''; logLines = []; sys('New game started.'); say('Fresh start. New ship smell. Where to first?'); setView('map');
 }
 
