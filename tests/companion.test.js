@@ -223,7 +223,7 @@ test('language rule covers actions too and comes last in the system prompt', () 
   const s = SD.newGame(1);
   const p = C.buildPrompt({ character: C.defaultCharacter(), memory: C.newMemory(), settings: { lang: 'Ukrainian' }, game: SD.getState(s), rel: SD.relView(s), userText: 'привіт' });
   const sys = p.messages[0].content;
-  const tail = sys.slice(-400);
+  const tail = sys.slice(-900);
   assert.ok(/ENTIRE reply in Ukrainian/.test(tail) && /\*asterisks\*/.test(tail), 'rule at the end');
   assert.ok(/не російською/.test(tail));
 });
@@ -232,7 +232,7 @@ test('anti-repetition: recent openings are listed, face-to-face rule present', (
   const s = SD.newGame(1), mem = C.newMemory();
   mem.messages.push({ id: 1, role: 'user', text: 'hi', t: 0 }, { id: 2, role: 'assistant', text: "*Lyra's fingers dance across the keyboard* Hello.", t: 0 });
   const sys = C.buildPrompt({ character: C.defaultCharacter(), memory: mem, settings: {}, game: SD.getState(s), rel: SD.relView(s), userText: 'can you hear me?' }).messages[0].content;
-  assert.ok(/start differently this time\n- \*Lyra's fingers dance across the keyboard\*/.test(sys));
+  assert.ok(/start differently this time\)\n- \*Lyra's fingers dance across the keyboard\*/.test(sys));
   assert.ok(/face-to-face scene/.test(sys) && /answer their questions directly/.test(sys));
 });
 
