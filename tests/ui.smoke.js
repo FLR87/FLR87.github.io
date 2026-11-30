@@ -23,6 +23,11 @@ const path = require('path');
   await page.click('button:has-text("Fly here")');
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'shots/3-flying.png', fullPage: true });
+  await page.click('button:has-text("Stop engines")');
+  await page.waitForSelector('text=Drifting in open space');
+  await page.screenshot({ path: 'shots/3b-drifting.png', fullPage: true });
+  await page.dispatchEvent(`g[data-kind="asteroid"][data-id="${id}"]`, 'pointerdown');
+  await page.click('button:has-text("Fly here")');
   await page.waitForSelector('button:has-text("Drill")', { timeout: 40000 });
   for (let i = 0; i < 3; i++) {
     await page.click('button:has-text("Drill")');

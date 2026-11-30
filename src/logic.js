@@ -147,12 +147,20 @@
     const c = travelCost(state, target);
     if (!c) return fail('Unknown target.');
     if (state.ship.fuel < c.fuel) return fail(`Not enough fuel (${c.fuel} needed).`);
-    state.ship.fuel -= c.fuel;
     const p = targetPos(state, target);
+    // Fuel burns gradually during the flight; the whole trip must still be covered before departure.
     state.act = { type: 'travel', from: { ...state.pos }, to: p, target: { kind: target.kind, id: target.id },
-      elapsed: 0, duration: Math.max(1, c.time) };
+      elapsed: 0, duration: Math.max(1, c.time), fuelTotal: c.fuel, fuelSpent: 0 };
     state.loc = { kind: 'space' };
     return { ok: true, events: [{ type: 'depart', target: target.kind }] };
+  }
+
+  function stopTravel(state) {
+    const a = state.act;
+    if (!a || a.type !== 'travel') return fail('Not flying.');
+    state.act = null;
+    state.loc = { kind: 'space' };
+    return { ok: true, events: [{ type: 'stopped', fuelSaved: Math.round(a.fuelTotal - a.fuelSpent) }] };
   }
 
   function startDrill(state) {
@@ -273,6 +281,9 @@
       if (act.type === 'travel') {
         const t = act.elapsed / act.duration;
         state.pos = { x: act.from.x + (act.to.x - act.from.x) * t, y: act.from.y + (act.to.y - act.from.y) * t };
+        const burn = act.fuelTotal * t - act.fuelSpent;
+        act.fuelSpent += burn;
+        state.ship.fuel = Math.max(0, state.ship.fuel - burn);
       }
       if (act.elapsed >= act.duration) {
         state.act = null;
@@ -344,7 +355,7 @@
     VERSION, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
     price, sellPreview, travelCost, stranded,
-    startTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
+    startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
     serialize, deserialize,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

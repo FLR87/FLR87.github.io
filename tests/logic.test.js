@@ -35,11 +35,43 @@ test('travel costs fuel upfront and takes real game time', () => {
   const fuel0 = s.ship.fuel;
   const r = SD.startTravel(s, { kind: 'asteroid', id: 0 });
   assert.ok(r.ok);
-  assert.ok(s.ship.fuel < fuel0);
   run(s, 0.5);
+  assert.ok(s.ship.fuel < fuel0);
   assert.strictEqual(s.loc.kind, 'space');
   run(s, 60);
   assert.strictEqual(s.loc.kind, 'asteroid');
+});
+
+test('fuel burns gradually in flight; stopping halfway keeps the rest', () => {
+  const s = SD.newGame(7);
+  const fuel0 = s.ship.fuel;
+  const cost = SD.travelCost(s, { kind: 'asteroid', id: 0 }).fuel;
+  SD.startTravel(s, { kind: 'asteroid', id: 0 });
+  assert.strictEqual(s.ship.fuel, fuel0, 'nothing burned at departure');
+  run(s, s.act.duration / 2);
+  const mid = s.ship.fuel;
+  assert.ok(mid < fuel0 && mid > fuel0 - cost, `mid-flight fuel ${mid}`);
+  const r = SD.stopTravel(s);
+  assert.ok(r.ok);
+  assert.strictEqual(s.loc.kind, 'space');
+  assert.ok(Math.abs(s.ship.fuel - (fuel0 - cost / 2)) < 1.5, 'about half the trip fuel used');
+  run(s, 5);
+  assert.strictEqual(s.ship.fuel, mid, 'no burn while drifting');
+  assert.ok(SD.startTravel(s, { kind: 'station' }).ok, 'can set a new course from open space');
+});
+
+test('full trip burns exactly the quoted fuel', () => {
+  const s = SD.newGame(7);
+  const cost = SD.travelCost(s, { kind: 'asteroid', id: 2 }).fuel;
+  flyTo(s, { kind: 'asteroid', id: 2 });
+  assert.ok(Math.abs(s.ship.fuel - (100 - cost)) < 1e-9);
+});
+
+test('cannot depart without fuel for the whole trip', () => {
+  const s = SD.newGame(7);
+  const cost = SD.travelCost(s, { kind: 'asteroid', id: 0 }).fuel;
+  s.ship.fuel = cost - 1;
+  assert.strictEqual(SD.startTravel(s, { kind: 'asteroid', id: 0 }).ok, false);
 });
 
 test('cannot start two operations at once', () => {

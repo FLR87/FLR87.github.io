@@ -115,6 +115,7 @@ function load() {
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const LINES = {
   depart: ['Course plotted. Engines warm.', 'Leaving the dock. Try not to scratch the paint.', 'Burn started. I have the helm telemetry.'],
+  stopped: ['All stop. We are drifting. Where to now?', 'Engines cut. Just say the word.'],
   arrive_asteroid: ['Matching rotation. Drill is ready when you are.', 'We are on station. Looks solid.', 'Clamped on. Your call, miner.'],
   arrive_hazard: ['Sensors are flagging micro-fractures here. Careful with the drill.', 'I do not like this rock. Debris field all around it.'],
   arrive_crystal: ['Crystal signature. If it is real, dinner is on me.'],
@@ -139,6 +140,7 @@ function handle(events) {
   for (const e of events) {
     switch (e.type) {
       case 'depart': say(pick(LINES.depart)); break;
+      case 'stopped': say(pick(LINES.stopped)); sys(`Engines stopped. Saved ${e.fuelSaved} fuel.`); sel = null; break;
       case 'arrive':
         if (e.target === 'station') { say(pick(LINES.arrive_station)); sys('Docked at station.'); }
         else { say(pick(e.hazard ? LINES.arrive_hazard : e.ore === 'crystal' ? LINES.arrive_crystal : LINES.arrive_asteroid)); sys('Arrived at ' + SD.ORES[e.ore].name + ' asteroid.'); }
@@ -232,7 +234,7 @@ let handlers = {};
 
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
-  const key = JSON.stringify([state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, SD.stranded(state), view]);
+  const key = JSON.stringify([state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, SD.stranded(state), view]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
@@ -240,7 +242,8 @@ function renderPanel() {
   if (a) {
     const label = a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : 'En route to asteroid')
       : a.type === 'drill' ? 'Drilling' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
-    h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p></div>`;
+    h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
+      (a.type === 'travel' ? `<div class="btns one">${button('Stop engines', () => act('stopTravel'), null, { sub: 'halt here, keep unused fuel' })}</div>` : '') + `</div>`;
   } else if (sel) {
     const c = SD.travelCost(state, sel);
     let title, info;
@@ -271,6 +274,13 @@ function renderPanel() {
         button('Outward ▶', () => { jumpMenu = false; act('startJump', 1); }, why('startJump', 1), { sub: next.name + ` · depth ${next.depth}` }) + `</div>`;
     }
     h += `<div class="why" id="why"></div></div>`;
+  } else if (state.loc.kind === 'space') {
+    const back = SD.travelCost(state, { kind: 'station' });
+    h += `<div class="card"><h3>Drifting in open space</h3><p>Engines idle. Tap any target on the map to set a new course.</p><div class="btns one">` +
+      (SD.stranded(state)
+        ? button('Request tow', () => act('requestTow'), null, { sub: `lose cargo · ${SD.CFG.towFee} cr` })
+        : button('Return to station', () => act('startTravel', { kind: 'station' }), why('startTravel', { kind: 'station' }), { primary: true, sub: `${back.fuel} fuel · ~${Math.ceil(back.time)}s` })) +
+      `</div><div class="why" id="why"></div></div>`;
   } else if (state.loc.kind === 'asteroid') {
     const t = sec.asteroids[state.loc.id], left = SD.asteroidLeft(state, sec, t);
     const back = SD.travelCost(state, { kind: 'station' });
