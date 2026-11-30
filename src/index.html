@@ -161,7 +161,7 @@ const LINES = {
   lowO2: ['Oxygen is getting low. We should head back soon.'],
   lowFuel: ['Fuel is low. Watch the distance to the station.'],
 };
-function say(text) { $('say').textContent = text; }
+function say(text) { $('say').innerHTML = esc(text).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>'); }
 function line(arr) { if (!live()) say(pick(arr)); }
 function sys(text) { logLines.unshift(text); logLines = logLines.slice(0, 6); $('log').innerHTML = logLines.map(l => `<div>${esc(l)}</div>`).join(''); }
 

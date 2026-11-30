@@ -113,6 +113,7 @@ const path = require('path');
   await page.reload(); await page.waitForTimeout(400);
   await page.click('nav button:has-text("Comms")');
   const n = await page.locator('.msg').count();
+  const html = await page.innerHTML('#chatlog');
   if (n < 4) errors.push('chat lost after reload: ' + n);
   await shot(7);
 

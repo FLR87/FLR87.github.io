@@ -4,6 +4,7 @@ let comp = null, pending = false, lastReactReal = 0, notes = [], commsSub = 'cha
 const HINT_TEXT = { return_to_station: 'head back to the station', refuel: 'refuel', repair: 'repair the hull', sell_cargo: 'sell the cargo', avoid_hazard: 'stay away from cracked rocks', explore: 'explore further out', rest: 'take a break' };
 
 function cs() { return state.companion; }
+function fmt(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>'); }
 function ensureCompanion() {
   const c = cs();
   if (!c.character) c.character = Companion.defaultCharacter();
@@ -87,8 +88,8 @@ function renderChatLog() {
   if (mem.summaries.length) h += `<div class="note">Older conversations are kept in long-term memory (${mem.summaries.length} summaries, see Memory).</div>`;
   if (!mem.messages.length && !optimistic) h += `<div class="note">Say hi to ${esc(c.name)}. She sees the ship's state and remembers what you talk about.</div>`;
   for (const m of mem.messages.slice(-80)) {
-    if (m.role === 'user') h += `<div class="msg me">${esc(m.text)}</div>`;
-    else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b>${esc(m.text)}</div>`;
+    if (m.role === 'user') h += `<div class="msg me">${fmt(m.text)}</div>`;
+    else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b>${fmt(m.text)}</div>`;
     else h += `<div class="note">${esc(m.text)}</div>`;
   }
   if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
@@ -148,7 +149,7 @@ function renderCharacter(v) {
      <select id="ce-stage">${['acquaintances', 'friends', 'close'].map(x => `<option ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
      <div class="why"></div>
      <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back to chat', () => { commsSub = 'chat'; renderComms(); })}</div>
-     <div class="btns one" style="margin-top:8px">${button('Reset to default Kira', () => { fillForm(Companion.defaultCharacter()); whyEl().textContent = 'Default loaded into the form. Tap Save to keep it.'; })}</div></div>`;
+     <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
 }
 function fillForm(o) {
   for (const k of ['name', 'age', 'role', 'appearance', 'backstory', 'keyMemories', 'directive', 'example', 'player']) {

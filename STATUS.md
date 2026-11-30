@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.2.0** · Stage 2 (companion) · 2026-12-01
+Build: **0.2.1** · Stage 2 (companion) · 2026-12-01
 Design doc (ТЗ): https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB
 
 ## Stage 1 — DONE
@@ -27,7 +27,7 @@ Design doc (ТЗ): https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB
 - Contract game <-> companion (see design doc): game sends a snapshot (getState), events with importance, relationship; companion returns text + meta (mood, relationship -2..+2, hint). It cannot touch credits, cargo or the ship; extra keys from the model are dropped.
 - Comms: quick reply on the map + full chat tab; she can react on her own to big events (cooldown + daily $ limit).
 - AI settings: test stub / OpenRouter (key, model list with prices, daily limit) / KoboldCpp; language; 18+ toggle with confirmation.
-- Character editor with Kindroid-style fields + "paste from Kindroid"; age must be 18+.
+- Character editor with Kindroid-style fields + "paste from Kindroid"; age must be 18+. Default character: Lyra (0.2.1). *Actions* in replies show in italics.
 - Memory like Kindroid: short-term, cascading summaries (level 1 -> 2 -> ...), key memories, keyword journals, auto-extracted facts (pin / delete), all inside the game save. API key is never in the save.
 - Safety: code filter blocks minors in sexual context, bestiality, incest, non-consent in input and output, in any mode.
 - Relationship gain is capped per game day (+6 per stat per 10 min of active play) so idle chatting cannot farm it.

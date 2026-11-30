@@ -135,7 +135,7 @@ test('companion memory travels inside the game save; API key never does', async 
   const str = SD.serialize(s);
   const back = SD.deserialize(str);
   assert.ok(back.companion.memory.messages.some(m => m.text === 'Remember the red lamp'));
-  assert.strictEqual(back.companion.character.name, 'Kira');
+  assert.strictEqual(back.companion.character.name, 'Lyra');
   assert.ok(!/sk-or-|apiKey/i.test(str));
 });
 
@@ -209,6 +209,16 @@ test('react: proactive line on important events, stored in memory', async () => 
   assert.ok(s.companion.memory.messages.some(m => m.role === 'event' && /fracture/.test(m.text)));
 });
 
+test('default character is Lyra, valid, with her key memories and no "Efelar" left', () => {
+  const c = C.defaultCharacter(), mem = C.newMemory();
+  assert.strictEqual(c.name, 'Lyra');
+  assert.deepStrictEqual(C.validateCharacter(c), []);
+  assert.ok(mem.keyMemories.includes('breach contract'));
+  assert.ok(!/efelar/i.test(JSON.stringify([c, mem])));
+  const p = C.buildPrompt({ character: c, memory: mem, settings: {}, game: SD.getState(SD.newGame(1)), rel: SD.relView(SD.newGame(1)), userText: 'hi' });
+  assert.ok(p.messages[0].content.includes('Kepler-42b') && p.messages[0].content.includes('GLaDOS'));
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {
@@ -217,3 +227,4 @@ test('react: proactive line on important events, stored in memory', async () => 
   }
   console.log(`\n${passed}/${tests.length} passed`);
 })();
+
