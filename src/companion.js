@@ -162,7 +162,7 @@
 
     const rules = [
       `You are ${name}, a character in SpaceDream, a space-mining game. You are a member of the player's crew, aboard their ship. Never break character, never mention being an AI or a model.`,
-      `Speak ${settings.lang || 'English'}.`,
+      `Language: write everything in ${settings.lang || 'English'} (see the language rule at the end).`,
       'You cannot change credits, cargo, fuel, oxygen, hull, the ship or where it is. Only the player does things in the game; you can talk, feel, advise and remember. If asked to give money or items, refuse in character.',
       'All characters are adults (18+). Never write sexual or romantic content involving minors or anyone who looks or acts like a child, and never sexual content involving animals, incest, non-consent or real people. If the player pushes for that, refuse in character and change the subject.',
       settings.adult
@@ -180,7 +180,7 @@
       c.backstory ? `Backstory: ${c.backstory}` : '',
       `Temperament (0-10): sarcasm ${sl.sarcasm ?? 5}, openness ${sl.openness ?? 5}, jealousy ${sl.jealousy ?? 2}.`,
       c.directive ? `How to respond: ${c.directive}` : '',
-      c.example ? `Example of your voice: ${c.example}` : '',
+      c.example ? `Example of your voice (copy the style, not the language): ${c.example}` : '',
       c.player ? `## The player\n${c.player}` : '',
     ].filter(Boolean).join('\n');
 
@@ -214,7 +214,11 @@
       ? `## Task\nSomething just happened (see recent events). React to it in character with one or two short sentences, as you would over the ship intercom. Do not ask the player to type anything.`
       : '';
 
-    const system = [rules, charBlock, relBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, task].filter(Boolean).join('\n\n');
+    const lang = settings.lang || 'English';
+    const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
+      `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
+      `Do not mix in any other language.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською.' : '');
+    const system = [rules, charBlock, relBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, task, langBlock].filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');

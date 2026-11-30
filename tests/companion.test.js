@@ -219,6 +219,15 @@ test('default character is Lyra, valid, with her key memories and no "Efelar" le
   assert.ok(p.messages[0].content.includes('Kepler-42b') && p.messages[0].content.includes('GLaDOS'));
 });
 
+test('language rule covers actions too and comes last in the system prompt', () => {
+  const s = SD.newGame(1);
+  const p = C.buildPrompt({ character: C.defaultCharacter(), memory: C.newMemory(), settings: { lang: 'Ukrainian' }, game: SD.getState(s), rel: SD.relView(s), userText: 'привіт' });
+  const sys = p.messages[0].content;
+  const tail = sys.slice(-400);
+  assert.ok(/ENTIRE reply in Ukrainian/.test(tail) && /\*asterisks\*/.test(tail), 'rule at the end');
+  assert.ok(/не російською/.test(tail));
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {
