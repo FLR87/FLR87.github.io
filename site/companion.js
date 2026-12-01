@@ -501,6 +501,13 @@
     function remember(role, text, extra) {
       mem.messages.push(Object.assign({ id: nid(mem), role, text: String(text), t: now() }, extra || {}));
     }
+    // Game events go into her memory; a new relationship stage is a milestone she always keeps (pinned fact).
+    function rememberEvents(events) {
+      for (const e of events || []) {
+        remember('event', e.text, { importance: e.importance });
+        if (e.type === 'stage' && e.fact) addFact(mem, e.fact, true);
+      }
+    }
 
     async function talk(mode, userText, game, rel, events, check) {
       const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check });
@@ -546,7 +553,7 @@
           if (d.rel) rel = d.rel;
         }
       }
-      for (const e of events || []) remember('event', e.text, { importance: e.importance });
+      rememberEvents(events);
       const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check);
       const cost = (res.cost || 0) + extraCost;
       const classified = cls ? { attempt: cls.attempt, tokens: cls.tokens, cost: cls.cost } : null;
@@ -565,7 +572,7 @@
 
     async function react(game, events, rel) {
       if (!events || !events.length) return { error: 'no events' };
-      for (const e of events) remember('event', e.text, { importance: e.importance });
+      rememberEvents(events);
       const { parsed, res } = await talk('react', '', game, rel, events);
       if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reaction', cost: res.cost };
       remember('assistant', parsed.text, { react: true });

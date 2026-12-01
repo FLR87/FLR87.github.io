@@ -59,6 +59,8 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .note{align-self:center;font-size:12px;color:var(--dim);text-align:center;padding:2px 6px}
 .note.bad{color:var(--bad)}
 .note.roll{color:#c9b8ff;font-variant-numeric:tabular-nums}
+.note.rel{color:#8fd3c7}
+.note.stage{color:#ffd27a;font-weight:600}
 .chatin{display:flex;gap:8px;margin-top:8px;align-items:stretch}
 .chatin textarea,.chatin input{flex:1;min-height:46px;font:14px system-ui;width:auto}
 .chatin button{flex:none;min-width:72px}
@@ -108,8 +110,8 @@ input[type=range]{padding:0}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="logic.js?v=0.4.3.10"></script>
-<script src="companion.js?v=0.4.3.10"></script>
+<script src="logic.js?v=0.4.4.11"></script>
+<script src="companion.js?v=0.4.4.11"></script>
 <script>
 (function () {
 'use strict';
@@ -582,6 +584,9 @@ function renderChatLog() {
     else if (m.role === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(m.text)}</div>`; }
     else h += `<div class="note">${esc(m.text)}</div>`;
   }
+  // relationship changes and stage changes show at once; they move into her memory with the next message
+  for (const e of state.companion.events.filter(e => e.seq > state.companion.seen && (e.type === 'rel' || e.type === 'stage')))
+    h += `<div class="note rel${e.type === 'stage' ? ' stage' : ''}">${esc(e.type === 'stage' ? `${cs().character.name} and you: ${e.from} → ${e.to}` : e.text)}</div>`;
   if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
   for (const n of notes) h += `<div class="note ${n.cls || ''}">${esc(n.text)}</div>`;
   if (pending) h += `<div class="msg her typing"><b>${esc(c.name)}</b> is typing…</div>`;

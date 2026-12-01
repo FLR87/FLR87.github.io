@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.4.3';      // game build, shown in-game and in the file name
+  const BUILD = '0.4.4';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -124,7 +124,7 @@
       character: null, memory: null,
       settings: { provider: 'stub', model: '', koboldUrl: 'http://localhost:5001', lang: 'English', adult: false, dailyLimit: 0.5, react: true, showRolls: true },
       rel: { trust: 30, affinity: 25, intimacy: 5, day: 0, gained: { trust: 0, affinity: 0, intimacy: 0 } },
-      mood: 'calm', events: [], seq: 0, seen: 0, lastReact: -1e9,
+      mood: 'calm', events: [], seq: 0, seen: 0, lastReact: -1e9, stage: 'acquaintances', sectorsSeen: [0],
       cond: { energy: 80, stress: 15 },   // computed by the game from events; nobody can talk it away
       owned: [],                           // keepsakes she was given: [{ item, t }]
       gifts: [],                           // gift log for diminishing returns: [{ item, t }]
@@ -136,14 +136,46 @@
     const r = state.companion.rel;
     r.trust = v[0]; r.affinity = v[1]; r.intimacy = v[2];
     r.gained = { trust: 0, affinity: 0, intimacy: 0 };
+    state.companion.stage = relStage(r);
   }
   function relStage(rel) {
     const avg = (rel.trust + rel.affinity + rel.intimacy) / 3;
     return avg >= 75 ? 'devoted' : avg >= 55 ? 'close' : avg >= 35 ? 'friends' : avg >= 15 ? 'acquaintances' : 'strangers';
   }
+  const STAGES = ['strangers', 'acquaintances', 'friends', 'close', 'devoted'];
+  const STAGE_AT = { acquaintances: 15, friends: 35, close: 55, devoted: 75 };
+  const STAGE_SLACK = 2;   // a stage is lost only when the average falls 2 below its threshold: no flicker at the edge
+  const STAGE_FACT = {
+    strangers: 'The captain and I are strangers again; whatever we had is gone.',
+    acquaintances: 'The captain and I are acquaintances: we work together and are getting to know each other.',
+    friends: 'The captain and I became real friends.',
+    close: 'The captain and I grew close; there is attraction between us.',
+    devoted: 'The captain and I are deeply bonded, together in all but name.',
+  };
+  // Re-check the stage after any relationship change. A change is an event she reacts to and remembers.
+  function updateStage(state) {
+    const c = state.companion, r = c.rel;
+    const avg = (r.trust + r.affinity + r.intimacy) / 3;
+    let i = STAGES.indexOf(c.stage || relStage(r));
+    if (i < 0) i = STAGES.indexOf(relStage(r));
+    const from = STAGES[i];
+    while (i < STAGES.length - 1 && avg >= STAGE_AT[STAGES[i + 1]]) i++;
+    while (i > 0 && avg < STAGE_AT[STAGES[i]] - STAGE_SLACK) i--;
+    c.stage = STAGES[i];
+    if (c.stage !== from) {
+      const up = STAGES.indexOf(c.stage) > STAGES.indexOf(from);
+      pushCompanionEvent(state, 'stage', 3, `Your relationship with the captain has changed: ${up ? 'you grew closer and are now' : 'you drifted apart and are now'} ${c.stage} (before: ${from}).`, { from, to: c.stage, fact: STAGE_FACT[c.stage] });
+    }
+    return c.stage;
+  }
+  function pushCompanionEvent(state, type, importance, text, extra) {
+    const c = state.companion;
+    c.events.push(Object.assign({ seq: ++c.seq, type, importance, text, time: Math.floor(state.time) }, extra || {}));
+    if (c.events.length > 20) c.events.splice(0, c.events.length - 20);
+  }
   function relView(state) {
-    const r = state.companion.rel;
-    return { trust: Math.round(r.trust), affinity: Math.round(r.affinity), intimacy: Math.round(r.intimacy), stage: relStage(r), mood: state.companion.mood };
+    const c = state.companion, r = c.rel;
+    return { trust: Math.round(r.trust), affinity: Math.round(r.affinity), intimacy: Math.round(r.intimacy), stage: c.stage || relStage(r), mood: c.mood };
   }
 
   // Contract: the only thing the companion can change. Everything is clamped; other keys are ignored.
@@ -166,6 +198,10 @@
     if (meta && MOODS.includes(meta.mood)) c.mood = meta.mood;
     const HINTS = ['return_to_station', 'refuel', 'repair', 'sell_cargo', 'avoid_hazard', 'explore', 'rest'];
     const hint = meta && HINTS.includes(meta.hint) ? meta.hint : null;
+    if (Object.keys(applied).length) {
+      pushCompanionEvent(state, 'rel', 1, 'Relationship: ' + Object.entries(applied).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ') + ' (how the talk went)');
+      updateStage(state);
+    }
     return { applied, mood: c.mood, hint };
   }
 
@@ -223,6 +259,7 @@
     c.gifts.push({ item: id, t: state.time });
     if (c.gifts.length > 40) c.gifts.splice(0, c.gifts.length - 40);
     if (it.kind === 'keepsake') { if (!c.owned) c.owned = []; c.owned.push({ item: id, t: Math.floor(state.time) }); }
+    updateStage(state);
     return { ok: true, events: [{ type: 'gift', item: id, repeat: same }] };
   }
 
@@ -245,7 +282,8 @@
       persuade: { trust: 0.6, affinity: 0.4 }, request: { affinity: 0.6, trust: 0.4 }, intimacy: { intimacy: 0.6, affinity: 0.4 },
       risk: { trust: 1 }, comfort: { affinity: 0.5, intimacy: 0.5 },
     },
-    main: { persuade: 'trust', request: 'affinity', intimacy: 'intimacy', risk: 'trust', comfort: 'affinity' },
+    main: { persuade: 'trust', request: 'affinity', intimacy: 'intimacy', risk: 'trust', comfort: 'affinity' },   // also what a success grows
+    grow: { words: 1, act: 2, crit: 1 },   // success: words +1, acts / bigger asks +2, natural 20 +1 more (daily cap applies)
     stages: ['strangers', 'acquaintances', 'friends', 'close', 'devoted'],
     stageMod: { strangers: -6, acquaintances: -4, friends: -2, close: 0, devoted: 2 },   // intimacy only
     stageNeed: { 1: 'friends', 2: 'close', 3: 'devoted' },                              // intimacy: 2 stages short = no roll
@@ -365,7 +403,8 @@
     let noticed = false, hurt = false;
     if (outcome === 'success') {
       setPressure(state, a.goal, 0, words);
-      if (crit === 'success') noted(main, gainCapped(state, main, 1));
+      const n = (a.size === 1 ? CHECK.grow.words : CHECK.grow.act) + (crit === 'success' ? CHECK.grow.crit : 0);
+      noted(main, gainCapped(state, main, n));
     } else {
       noticed = pg >= pr.noticeAt;
       hurt = pg >= pr.hurtAt || (crit === 'fail' && pg >= pr.noticeAt);
@@ -387,8 +426,11 @@
     const line = gated
       ? `🎲 ${what}: too early for this (${stage}) — refused`
       : `🎲 ${what}: ${d20}${mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${word}`;
+    const changeText = Object.entries(changes).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ');
+    const fullLine = changeText ? `${line} · ${changeText}` : line;
+    if (Object.keys(changes).length) updateStage(state);
     ck.n = (ck.n || 0) + 1;
-    const check = { id: ck.n, type: a.type, size: a.size, goal: a.goal, d20, dc, total, mods, outcome, crit, gated, noticed, hurt, changes, reasons, line, t: Math.floor(state.time) };
+    const check = { id: ck.n, type: a.type, size: a.size, goal: a.goal, d20, dc, total, mods, outcome, crit, gated, noticed, hurt, changes, reasons, line: fullLine, t: Math.floor(state.time) };
     ck.pending = check;
     return check;
   }
@@ -453,14 +495,48 @@
       default: return [0, e.type];
     }
   }
+  // Shared life changes how she feels; capped per game day like everything else.
+  const LIFE = {
+    sold:        { min: 100, trust: 1, why: 'a good run together' },
+    assistAvoid: { trust: 1, why: 'you relied on her drones and they saved the ship' },
+    jumpedNew:   { affinity: 1, why: 'a new sector, explored together' },
+    rested:      { affinity: 1, why: 'downtime together' },
+    hazard:      { trust: -1, why: 'the ship got hit' },
+    towed:       { trust: -2, why: 'we ended up towed back' },
+  };
+  function lifeEffect(state, e) {
+    const c = state.companion;
+    let rule = null;
+    if (e.type === 'sold' && e.earned >= LIFE.sold.min) rule = LIFE.sold;
+    else if (e.type === 'assistAvoid') rule = LIFE.assistAvoid;
+    else if (e.type === 'hazard') rule = LIFE.hazard;
+    else if (e.type === 'towed') rule = LIFE.towed;
+    else if (e.type === 'jumped') {
+      if (!c.sectorsSeen) c.sectorsSeen = [0];
+      if (!c.sectorsSeen.includes(state.sector)) { c.sectorsSeen.push(state.sector); rule = LIFE.jumpedNew; }
+    } else if (e.type === 'rested') {
+      const day = Math.floor(state.time / REL.gameDay);
+      if (c.restDay !== day) { c.restDay = day; rule = LIFE.rested; }
+    }
+    if (!rule) return;
+    const changes = [];
+    for (const k of REL_KEYS) {
+      if (!rule[k]) continue;
+      const d = rule[k] > 0 ? gainCapped(state, k, rule[k]) : lose(state, k, -rule[k]);
+      if (d) changes.push(`${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`);
+    }
+    if (changes.length) {
+      pushCompanionEvent(state, 'rel', 1, `Relationship: ${changes.join(', ')} (${rule.why})`);
+      updateStage(state);
+    }
+  }
   function recordEvents(state, events) {
     const c = state.companion;
     for (const e of events) {
       const [importance, text] = eventInfo(e);
-      if (importance <= 0) continue;
-      c.events.push({ seq: ++c.seq, type: e.type, importance, text, time: Math.floor(state.time) });
+      if (importance > 0) pushCompanionEvent(state, e.type, importance, text);
+      lifeEffect(state, e);
     }
-    if (c.events.length > 20) c.events.splice(0, c.events.length - 20);
   }
   function drainEvents(state) {
     const c = state.companion;
@@ -764,6 +840,8 @@
     if (!c.gifts) c.gifts = [];
     checks(state);
     if (c.settings && c.settings.showRolls === undefined) c.settings.showRolls = true;
+    if (!c.stage) c.stage = relStage(c.rel);
+    if (!c.sectorsSeen) c.sectorsSeen = [state.sector || 0];
     return state;
   }
 
@@ -775,7 +853,7 @@
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
-    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL,
+    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL, updateStage, LIFE,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SD = api;

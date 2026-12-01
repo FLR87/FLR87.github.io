@@ -139,6 +139,9 @@ function renderChatLog() {
     else if (m.role === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(m.text)}</div>`; }
     else h += `<div class="note">${esc(m.text)}</div>`;
   }
+  // relationship changes and stage changes show at once; they move into her memory with the next message
+  for (const e of state.companion.events.filter(e => e.seq > state.companion.seen && (e.type === 'rel' || e.type === 'stage')))
+    h += `<div class="note rel${e.type === 'stage' ? ' stage' : ''}">${esc(e.type === 'stage' ? `${cs().character.name} and you: ${e.from} → ${e.to}` : e.text)}</div>`;
   if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
   for (const n of notes) h += `<div class="note ${n.cls || ''}">${esc(n.text)}</div>`;
   if (pending) h += `<div class="msg her typing"><b>${esc(c.name)}</b> is typing…</div>`;

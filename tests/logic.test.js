@@ -480,7 +480,7 @@ test('dice: success clears pressure; a natural 20 raises her main stat, a natura
   const i0 = s.companion.rel.intimacy;
   const c = SD.resolveAttempt(s, flirt);
   assert.strictEqual(c.outcome, 'success'); assert.strictEqual(c.crit, 'success');
-  assert.strictEqual(s.companion.rel.intimacy, i0 + 1);
+  assert.strictEqual(s.companion.rel.intimacy, i0 + 2, 'words success +1, natural 20 +1 more');
   assert.strictEqual(SD.pressureView(s).length, 0);
   // her condition and the moment matter
   const t = SD.newGame(2); SD.setStartStage(t, 'close');
@@ -496,6 +496,82 @@ test('dice: old saves get the checks container and dice lines on by default', ()
   const back = SD.deserialize(SD.serialize(s));
   assert.ok(back.companion.checks && back.companion.checks.goals);
   assert.strictEqual(back.companion.settings.showRolls, true);
+});
+
+// ---------- living relationship (0.4.4) ----------
+function seedFor(attempt, stage, pred) {
+  for (let seed = 1; seed < 5000; seed++) {
+    const s = SD.newGame(seed); SD.setStartStage(s, stage);
+    const r0 = Object.assign({}, s.companion.rel);
+    const c = SD.resolveAttempt(s, attempt);
+    if (pred(c)) return { s, c, r0 };
+  }
+  throw new Error('no seed');
+}
+test('a successful attempt grows the relationship: words +1, acts +2, natural 20 +1 more; the roll line says so', () => {
+  const w = seedFor(flirt, 'close', c => c.outcome === 'success' && !c.crit);
+  assert.strictEqual(w.s.companion.rel.intimacy, w.r0.intimacy + 1);
+  assert.ok(/ — success · intimacy \+1$/.test(w.c.line), w.c.line);
+  const h = seedFor(hug, 'close', c => c.outcome === 'success' && !c.crit);
+  assert.strictEqual(h.s.companion.rel.intimacy, h.r0.intimacy + 2);
+  const p = seedFor({ attempt: true, type: 'persuade', size: 2, goal: 'route' }, 'friends', c => c.outcome === 'success' && !c.crit);
+  assert.strictEqual(p.s.companion.rel.trust, p.r0.trust + 2, 'persuasion grows trust');
+  const n = seedFor(flirt, 'close', c => c.outcome === 'partial');
+  assert.deepStrictEqual(n.s.companion.rel, Object.assign({}, n.r0, { day: n.s.companion.rel.day, gained: n.s.companion.rel.gained }), '"not now" changes nothing');
+});
+
+test('success growth respects the daily cap (no farming in a frozen-time chat)', () => {
+  const s = SD.newGame(1); SD.setStartStage(s, 'devoted');
+  const i0 = s.companion.rel.intimacy;
+  for (let i = 0; i < 40; i++) { SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 1, goal: 'g' + i }); SD.commitAttempt(s); }
+  assert.ok(s.companion.rel.intimacy - i0 <= SD.REL.dayCap, `gained ${s.companion.rel.intimacy - i0}`);
+});
+
+test('shared life changes how she feels: good runs, saves, new sectors, rest; hits and tows cost trust', () => {
+  const s = SD.newGame(2);
+  const r = () => Object.assign({}, s.companion.rel);
+  let b = r(); SD.recordEvents(s, [{ type: 'sold', units: 3, earned: 50 }]); assert.strictEqual(s.companion.rel.trust, b.trust, 'a tiny sale is no "good run"');
+  b = r(); SD.recordEvents(s, [{ type: 'sold', units: 9, earned: 240 }]); assert.strictEqual(s.companion.rel.trust, b.trust + 1);
+  b = r(); SD.recordEvents(s, [{ type: 'assistAvoid' }]); assert.strictEqual(s.companion.rel.trust, b.trust + 1);
+  b = r(); SD.recordEvents(s, [{ type: 'hazard', dmg: 8 }]); assert.strictEqual(s.companion.rel.trust, b.trust - 1);
+  b = r(); SD.recordEvents(s, [{ type: 'towed', reason: 'out of fuel', lost: 3, fee: 50 }]); assert.strictEqual(s.companion.rel.trust, b.trust - 2);
+  s.sector = 3;
+  b = r(); SD.recordEvents(s, [{ type: 'jumped', name: 'X' }]); assert.strictEqual(s.companion.rel.affinity, b.affinity + 1, 'new sector');
+  s.sector = 0; SD.recordEvents(s, [{ type: 'jumped', name: 'home' }]); s.sector = 3;
+  b = r(); SD.recordEvents(s, [{ type: 'jumped', name: 'X' }]); assert.strictEqual(s.companion.rel.affinity, b.affinity, 'not new any more');
+  b = r(); SD.recordEvents(s, [{ type: 'rested' }]); assert.strictEqual(s.companion.rel.affinity, b.affinity + 1);
+  b = r(); SD.recordEvents(s, [{ type: 'rested' }]); assert.strictEqual(s.companion.rel.affinity, b.affinity, 'rest counts once per game day');
+  const lines = SD.drainEvents(s).filter(e => e.type === 'rel').map(e => e.text);
+  assert.ok(lines.includes('Relationship: trust +1 (a good run together)'), lines.join(' | '));
+  assert.ok(lines.includes('Relationship: trust −2 (we ended up towed back)'));
+});
+
+test('stage changes are events, with a margin so they do not flicker at the edge', () => {
+  const s = SD.newGame(4);
+  const set = (t, a, i) => { Object.assign(s.companion.rel, { trust: t, affinity: a, intimacy: i }); return SD.updateStage(s); };
+  SD.drainEvents(s);
+  assert.strictEqual(set(40, 40, 25), 'friends');                     // avg 35
+  const up = SD.drainEvents(s).find(e => e.type === 'stage');
+  assert.ok(up && up.from === 'acquaintances' && up.to === 'friends' && up.importance === 3 && /grew closer/.test(up.text));
+  assert.ok(/real friends/.test(up.fact));
+  assert.strictEqual(set(40, 40, 22), 'friends', 'avg 34: still friends (margin)');
+  assert.strictEqual(SD.drainEvents(s).filter(e => e.type === 'stage').length, 0);
+  assert.strictEqual(set(38, 38, 22), 'acquaintances', 'avg 32.7: below 35 - 2');
+  assert.ok(/drifted apart/.test(SD.drainEvents(s).find(e => e.type === 'stage').text));
+  assert.strictEqual(SD.relView(s).stage, 'acquaintances');
+  // a talk that moves the stats re-checks the stage too
+  Object.assign(s.companion.rel, { trust: 40, affinity: 40, intimacy: 23 });
+  SD.applyCompanionMeta(s, { rel: { intimacy: 2 } });
+  assert.strictEqual(SD.relView(s).stage, 'friends');
+  assert.ok(SD.drainEvents(s).some(e => e.type === 'rel' && /intimacy \+2 \(how the talk went\)/.test(e.text)));
+});
+
+test('old saves get a stage and the list of seen sectors', () => {
+  const s = SD.newGame(5); SD.setStartStage(s, 'close');
+  delete s.companion.stage; delete s.companion.sectorsSeen;
+  const back = SD.deserialize(SD.serialize(s));
+  assert.strictEqual(back.companion.stage, 'close');
+  assert.deepStrictEqual(back.companion.sectorsSeen, [0]);
 });
 
 for (const [name, fn] of tests) {

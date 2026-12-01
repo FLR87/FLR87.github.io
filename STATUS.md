@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.4.3** · No invented events; fuel tops up to 100 · 2026-12-01
+Build: **0.4.4** · Living relationship: stats move with success and shared life · 2026-12-01
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,15 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.4.4 — living relationship
+- Problem: stats barely moved (a whole evening at 30 / 26 / 5). Since 0.4.0 the model's rel is ignored on attempt turns and a success gave nothing (only a natural 20), and game events never touched the relationship although the design doc says they should.
+- Success grows the relationship (game-side, daily cap +6 per stat per game day): words +1, acts / bigger asks +2, natural 20 +1 more; intimacy → intimacy, request / comfort → affinity, persuade / risk → trust. "Not now" gives nothing. The roll line ends with the change ("— success · intimacy +1").
+- Shared life (`LIFE` in src/logic.js): sale ≥ 100 cr trust +1, drone save trust +1, new sector by jump affinity +1, rest together affinity +1 (once per game day), hull hit trust −1, tow trust −2.
+- Stage keeps a 2-point margin before it is lost; a stage change is an importance-3 event (she reacts), shown in chat ("Lyra and you: acquaintances → friends"), and becomes a pinned fact in her memory.
+- Every change shows in chat at once: "Relationship: trust +1 (a good run together)".
+- Pace: acquaintances → friends needs about +45 points in total, i.e. at least ~30 min of active play together, realistically 1-2 hours.
+- Tests: 45 logic + 51 companion + 3 browser tests.
 
 ## 0.4.3 — no invented events; fuel tops up to 100
 - Playtest: after rest + a repeated gift (docked) her reaction invented an alarm and an object approaching the hull, more than once. The rules banned inventing money / items / discoveries, but not events; high initiative ("carry the scene forward") plus a tiny reason to react filled the gap with drama.
@@ -112,7 +121,7 @@ Full rules: docs/TZ.md, section «Кубик».
 1. (done in 0.4.0) Dice checks with pressure / anti brute force.
 2. (done in 0.3.1) Automatic build number: build.js adds .N from build-number.txt; file name keeps x.y.z.
 3. (done) Publishing: every push to main runs tests, builds and deploys site/ to GitHub Pages (.github/workflows/pages.yml).
-4. NEXT PRIORITY — meaning layer 2 + relationships: she is proactive, not waiting — she asks, wants, begs, insists (mirror of the dice rules); her wants as tasks with real cost; promises; refusing risky orders at low trust; discoveries checked by dice. Dice follow-ups: checkable arguments (true facts +2, made-up −2), consequences of a persuaded risk, memory of being pushed.
+4. NEXT PRIORITY — meaning layer 2 + relationships (versions stay 0.4.x while this is about her and the relationship): she is proactive, not waiting — she asks, wants, begs, insists (mirror of the dice rules); her wants as tasks with real cost; promises; refusing risky orders at low trust; discoveries checked by dice. Dice follow-ups: checkable arguments (true facts +2, made-up −2), consequences of a persuaded risk, memory of being pushed.
 
 ## How to publish a new build
 Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js` and `node tests/companion.test.js`, then `node build.js`, and deploys `site/` to Pages; if a test fails nothing is published. Live in 1-2 minutes; a phone may keep showing the old build for up to ~10 more minutes (browser cache), then a refresh picks it up. Note: CI does not commit build-number.txt back, so the live build number is the repo value + 1.

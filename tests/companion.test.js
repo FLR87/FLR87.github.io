@@ -54,7 +54,7 @@ test('events carry importance; drainEvents hands each event over once', () => {
   const { s } = setup();
   SD.recordEvents(s, [{ type: 'mined', ore: 'ice', units: 2, left: 3 }, { type: 'hazard', dmg: 9, lostUnit: 1 }, { type: 'jumped', name: 'Orth-1' }]);
   const ev = SD.drainEvents(s);
-  assert.deepStrictEqual(ev.map(e => [e.type, e.importance]), [['hazard', 3], ['jumped', 2]]);
+  assert.deepStrictEqual(ev.map(e => [e.type, e.importance]), [['hazard', 3], ['rel', 1], ['jumped', 2]], 'the hit also cost a little trust');
   assert.strictEqual(SD.drainEvents(s).length, 0);
 });
 
@@ -548,6 +548,16 @@ test('0.4.3: the model may not invent world events; initiative is personal; reac
   assert.ok(/Initiative is about you as a person .* never about creating events in the world/.test(chat));
   const react = C.buildPrompt(Object.assign({ mode: 'react', events: [{ text: 'You rested at the station and feel better.' }] }, ctx)).messages[0].content;
   assert.ok(/only to the listed events: do not add new ones/.test(react));
+});
+
+test('0.4.4: a new relationship stage becomes a pinned memory she always keeps', async () => {
+  const { s, comp } = setup(fakeLLM('Oh. Friends, then.\n<meta>{"mood":"happy","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>'));
+  Object.assign(s.companion.rel, { trust: 40, affinity: 40, intimacy: 25 });
+  SD.updateStage(s);
+  await comp.react(SD.getState(s), SD.drainEvents(s), SD.relView(s));
+  const f = s.companion.memory.facts.find(x => /became real friends/.test(x.text));
+  assert.ok(f && f.pinned);
+  assert.ok(s.companion.memory.messages.some(m => m.role === 'event' && /are now friends/.test(m.text)));
 });
 
 test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {
