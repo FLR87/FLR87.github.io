@@ -422,6 +422,96 @@ test('other 400 errors are not retried', async () => {
   } finally { global.fetch = saved; }
 });
 
+// ---------- dice checks (0.4.0) ----------
+const decideWith = s => cls => ({ check: SD.resolveAttempt(s, cls), rel: SD.relView(s) });
+
+test('classifier reply is parsed defensively', () => {
+  assert.deepStrictEqual(C.parseClassify('nope'), { attempt: false });
+  assert.deepStrictEqual(C.parseClassify('{"attempt":true,"type":"bribe"}'), { attempt: false });
+  assert.deepStrictEqual(C.parseClassify('Sure: {"attempt":true,"type":"intimacy","size":7,"goal":"kiss"}'), { attempt: true, type: 'intimacy', size: 3, goal: 'kiss' });
+  assert.deepStrictEqual(C.parseClassify('{"attempt":false}'), { attempt: false });
+});
+
+test('an attempt: the game rolls before she answers; the roll line sits between the messages; the model gets the verdict', async () => {
+  let sys = '';
+  const llm = { async complete(msgs, opt) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) return { text: '{"attempt":true,"type":"intimacy","size":1,"goal":"say_something_seductive"}', cost: 0.0001, tokens: 300 };
+    sys = msgs[0].content;
+    return { text: '*She raises an eyebrow.* "Nice try."\n<meta>{"mood":"happy","rel":{"trust":2,"affinity":2,"intimacy":2},"hint":null}</meta>', cost: 0.001 };
+  } };
+  const { s, comp } = setup(llm);
+  const r = await comp.chat('say something seductive', SD.getState(s), [], SD.relView(s), { decide: decideWith(s), openGoals: [] });
+  assert.ok(r.check && r.check.line.startsWith('🎲 Intimacy:'));
+  assert.deepStrictEqual(r.meta.rel, { trust: 0, affinity: 0, intimacy: 0 }, 'model rel is ignored on attempt turns');
+  assert.ok(Math.abs(r.cost - 0.0011) < 1e-9, 'classifier cost is counted');
+  assert.strictEqual(r.classified.tokens, 300);
+  assert.deepStrictEqual(s.companion.memory.messages.map(m => m.role), ['user', 'roll', 'assistant']);
+  assert.ok(/decided by the game; you cannot change it/.test(sys));
+  assert.ok(/Outcome: (YES|NOT NOW|NO)/.test(sys));
+  assert.ok(/Never mention dice/.test(sys));
+  // the roll line never goes to the model as conversation
+  const built = C.buildPrompt({ character: s.companion.character, memory: s.companion.memory, game: SD.getState(s), rel: SD.relView(s), userText: 'hi' });
+  assert.ok(!built.messages.slice(1).some(m => /🎲/.test(m.content)));
+});
+
+test('normal talk: no roll, no check block, the model rel works as before', async () => {
+  let decided = 0, sys = '';
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) return { text: '{"attempt":false}', cost: 0 };
+    sys = msgs[0].content;
+    return { text: 'All quiet.\n<meta>{"mood":"calm","rel":{"trust":1,"affinity":0,"intimacy":0},"hint":null}</meta>', cost: 0 };
+  } };
+  const { s, comp } = setup(llm);
+  const r = await comp.chat('how are the drones?', SD.getState(s), [], SD.relView(s), { decide: cls => { decided++; return decideWith(s)(cls); } });
+  assert.strictEqual(decided, 0);
+  assert.strictEqual(r.check, null);
+  assert.strictEqual(r.meta.rel.trust, 1);
+  assert.ok(!/decided by the game/.test(sys));
+});
+
+test('blocked input is never sent to the classifier', async () => {
+  const llm = fakeLLM('x');
+  const { s, comp } = setup(llm);
+  const r = await comp.chat('a 12 year old schoolgirl in sexual context', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
+  assert.ok(r.blocked);
+  assert.strictEqual(llm.calls.length, 0);
+});
+
+test('classifier sees open goals so the same ask keeps the same key; stub classifier works offline', async () => {
+  const msgs = C.classifyPrompt('Lyra', '', 'kiss me', [{ goal: 'intimacy:kiss', pressure: 2 }]);
+  assert.ok(msgs[0].content.includes('intimacy:kiss'));
+  const { s, comp } = setup(C.stubLLM('Lyra'));
+  const r = await comp.chat('Kiss me, Lyra', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
+  assert.ok(r.check && r.check.gated, 'stub: a kiss at acquaintances is too early');
+  const r2 = await comp.chat('How is the drill?', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
+  assert.strictEqual(r2.check, null);
+});
+
+test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {
+  const { s, comp } = setup(C.stubLLM('Lyra'));
+  SD.setStartStage(s, 'friends');
+  for (let i = 0; i < 2; i++) { await comp.chat('flirt with me', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) }); SD.commitAttempt(s); }
+  const p0 = SD.pressureView(s).map(g => g.pressure).join(',');
+  assert.ok(p0, 'there is pressure to keep');
+  for (let i = 0; i < 10; i++) await comp.chat('ok', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
+  assert.strictEqual(SD.pressureView(s).map(g => g.pressure).join(','), p0);
+});
+
+test('when she notices the pushing, the model cannot overwrite her annoyed mood that turn', async () => {
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) return { text: '{"attempt":true,"type":"request","size":3,"goal":"big_favour"}', cost: 0 };
+    return { text: 'Fine.\n<meta>{"mood":"happy","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>', cost: 0 };
+  } };
+  const { s, comp } = setup(llm);
+  let r;
+  for (let i = 0; i < 4; i++) {
+    r = await comp.chat('do me a big favour', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
+    SD.commitAttempt(s);
+    if (r.check.noticed) break;
+  }
+  if (r.check.noticed) assert.strictEqual(r.meta.mood, null);
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

@@ -58,6 +58,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .typing{opacity:.7;font-style:italic}
 .note{align-self:center;font-size:12px;color:var(--dim);text-align:center;padding:2px 6px}
 .note.bad{color:var(--bad)}
+.note.roll{color:#c9b8ff;font-variant-numeric:tabular-nums}
 .chatin{display:flex;gap:8px;margin-top:8px;align-items:stretch}
 .chatin textarea,.chatin input{flex:1;min-height:46px;font:14px system-ui;width:auto}
 .chatin button{flex:none;min-width:72px}
@@ -113,7 +114,7 @@ input[type=range]{padding:0}
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.3.3.5';      // game build, shown in-game and in the file name
+  const BUILD = '0.4.0.6';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -232,12 +233,13 @@ input[type=range]{padding:0}
   function newCompanionState() {
     return {
       character: null, memory: null,
-      settings: { provider: 'stub', model: '', koboldUrl: 'http://localhost:5001', lang: 'English', adult: false, dailyLimit: 0.5, react: true },
+      settings: { provider: 'stub', model: '', koboldUrl: 'http://localhost:5001', lang: 'English', adult: false, dailyLimit: 0.5, react: true, showRolls: true },
       rel: { trust: 30, affinity: 25, intimacy: 5, day: 0, gained: { trust: 0, affinity: 0, intimacy: 0 } },
       mood: 'calm', events: [], seq: 0, seen: 0, lastReact: -1e9,
       cond: { energy: 80, stress: 15 },   // computed by the game from events; nobody can talk it away
       owned: [],                           // keepsakes she was given: [{ item, t }]
       gifts: [],                           // gift log for diminishing returns: [{ item, t }]
+      checks: { goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, n: 0 },   // dice checks and pressure
     };
   }
   function setStartStage(state, stage) {
@@ -342,6 +344,157 @@ input[type=range]{padding:0}
     state.act = { type: 'rest', elapsed: 0, duration: REST.time };
     return { ok: true, events: [{ type: 'restStart' }] };
   }
+
+  // ---------- dice checks: the game decides attempts, the model only plays the outcome ----------
+  // An attempt = the player tries to get something from her (persuade / request / intimacy / risk / comfort).
+  // Rolls happen before her reply and are fixed in the save. Pushing after a "no" builds pressure.
+  const CHECK = {
+    types: ['persuade', 'request', 'intimacy', 'risk', 'comfort'],
+    dc: { 1: 8, 2: 12, 3: 16 },
+    partial: 4,                 // short by 1..4: "not now" / "yes, but"
+    stat: {
+      persuade: { trust: 0.6, affinity: 0.4 }, request: { affinity: 0.6, trust: 0.4 }, intimacy: { intimacy: 0.6, affinity: 0.4 },
+      risk: { trust: 1 }, comfort: { affinity: 0.5, intimacy: 0.5 },
+    },
+    main: { persuade: 'trust', request: 'affinity', intimacy: 'intimacy', risk: 'trust', comfort: 'affinity' },
+    stages: ['strangers', 'acquaintances', 'friends', 'close', 'devoted'],
+    stageMod: { strangers: -6, acquaintances: -4, friends: -2, close: 0, devoted: 2 },   // intimacy only
+    stageNeed: { 1: 'friends', 2: 'close', 3: 'devoted' },                              // intimacy: 2 stages short = no roll
+    goalPenalty: 3, otherPenalty: 1,
+    noticeAt: 1,                // pressure on this goal before the attempt: 1 = she notices you push
+    hurtAt: 2,                  // 2+ = she understands what is going on: trust (and affinity for intimacy) -1, stress +5
+    hurtDayCap: 3,              // max loss per stat per game day from pushing
+    decay: 300,                 // game seconds of shared time (flying, drilling) per -1 pressure; chatting does not count
+    giftWindow: 600, badWindow: 120,
+  };
+  function checks(state) {
+    const c = state.companion;
+    if (!c.checks) c.checks = { goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, n: 0 };
+    return c.checks;
+  }
+  function goalPressure(state, g) { return g ? Math.max(0, g.p - Math.floor((state.time - g.t) / CHECK.decay)) : 0; }
+  function setPressure(state, key, p) {
+    const ck = checks(state);
+    if (p <= 0) delete ck.goals[key]; else ck.goals[key] = { p, t: state.time };
+  }
+  function relaxPressure(state, n) {
+    const ck = checks(state);
+    for (const key of Object.keys(ck.goals)) setPressure(state, key, goalPressure(state, ck.goals[key]) - n);
+  }
+  // Open goals with pressure, for the UI and for the classifier (so the same ask keeps the same key).
+  function pressureView(state) {
+    const ck = checks(state), out = [];
+    for (const [key, g] of Object.entries(ck.goals)) { const p = goalPressure(state, g); if (p > 0) out.push({ goal: key, pressure: p }); }
+    return out;
+  }
+  function normAttempt(a) {
+    if (!a || !a.attempt || !CHECK.types.includes(a.type)) return null;
+    const size = Math.max(1, Math.min(3, Math.round(Number(a.size) || 1)));
+    let slug = String(a.goal || '').toLowerCase().replace(/^[a-z]+:/, '').replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || 'general';
+    return { type: a.type, size, goal: a.type + ':' + slug };
+  }
+  function lose(state, key, n) {
+    const ck = checks(state), r = state.companion.rel;
+    const day = Math.floor(state.time / REL.gameDay);
+    if (ck.lost.day !== day) ck.lost = { day, trust: 0, affinity: 0, intimacy: 0 };
+    const d = Math.min(n, Math.max(0, CHECK.hurtDayCap - ck.lost[key]));
+    if (!d) return 0;
+    ck.lost[key] += d;
+    const before = r[key];
+    r[key] = clamp01(r[key] - d);
+    return r[key] - before;
+  }
+  function gainCapped(state, key, n) {
+    const r = state.companion.rel;
+    const day = Math.floor(state.time / REL.gameDay);
+    if (r.day !== day) { r.day = day; r.gained = { trust: 0, affinity: 0, intimacy: 0 }; }
+    const d = Math.min(n, Math.max(0, REL.dayCap - r.gained[key]));
+    if (!d) return 0;
+    r.gained[key] += d;
+    const before = r[key];
+    r[key] = clamp01(r[key] + d);
+    return r[key] - before;
+  }
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+
+  // Resolve an attempt the classifier found. Returns the check (also kept as pending until her reply arrives).
+  function resolveAttempt(state, raw) {
+    const a = normAttempt(raw);
+    if (!a) return null;
+    const c = state.companion, ck = checks(state);
+    // re-sent after a failed reply (no game time passed): same roll, same consequences
+    if (ck.pending && ck.pending.goal === a.goal && ck.pending.t === Math.floor(state.time)) return ck.pending;
+    const rel = c.rel, k = cond(state), stage = relStage(rel), mood = c.mood;
+    const mods = [];
+    const add = (v, label, why) => { if (v) mods.push({ v, label, why }); };
+
+    let sv = 0;
+    for (const [key, w] of Object.entries(CHECK.stat[a.type])) sv += rel[key] * w;
+    const sm = Math.max(-5, Math.min(5, Math.round((sv - 50) / 10)));
+    const main = CHECK.main[a.type];
+    add(sm, 'relationship', sm < 0 ? `your ${main} toward the captain is still low` : `you have real ${main} toward the captain`);
+    if (a.type === 'intimacy') add(CHECK.stageMod[stage], 'stage', CHECK.stageMod[stage] < 0 ? `it is early in your relationship (${stage}) for this` : `you are ${stage}, this fits where you are`);
+    if (k.energy < 30) add(-2, 'energy', 'you are exhausted');
+    if (k.stress > 80) add(-4, 'stress', 'you are badly stressed');
+    else if (k.stress > 60) add(-2, 'stress', 'you are stressed');
+    const moodMod = { annoyed: -2, sad: -2, tired: -1, worried: -1, happy: 1, playful: 1, excited: 1, tender: a.type === 'intimacy' ? 2 : 1 }[mood] || 0;
+    add(moodMod, 'mood', moodMod < 0 ? `you are ${mood}` : `you are in a good mood (${mood})`);
+    if ((c.gifts || []).some(g => state.time - g.t < CHECK.giftWindow)) add(1, 'gift', 'you are still warm from the captain\'s gift');
+    if ((c.events || []).some(e => (e.type === 'hazard' || e.type === 'towed') && state.time - e.time < CHECK.badWindow)) add(-2, 'trouble', 'something bad just happened to the ship; you are not in the mood');
+    const pg = goalPressure(state, ck.goals[a.goal]);
+    let po = 0;
+    for (const [key, g] of Object.entries(ck.goals)) if (key !== a.goal) po += goalPressure(state, g);
+    add(-CHECK.goalPenalty * pg, 'repeat', pg >= CHECK.hurtAt
+      ? 'the captain keeps pushing for this after you already said no; you understand exactly what is going on and it hurts your trust'
+      : 'the captain asks again right after you said no; you notice they are pushing');
+    add(-CHECK.otherPenalty * po, 'pushing', 'the captain has been pushing you about other things too');
+
+    const dc = CHECK.dc[a.size];
+    const gated = a.type === 'intimacy' && CHECK.stages.indexOf(stage) < CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1;
+    const modSum = mods.reduce((t, m) => t + m.v, 0);
+    let d20 = null, total = null, outcome;
+    if (gated) outcome = 'refused';
+    else {
+      d20 = 1 + Math.floor(roll(state) * 20);
+      total = d20 + modSum;
+      outcome = d20 === 20 ? 'success' : d20 === 1 ? 'refused' : total >= dc ? 'success' : total >= dc - CHECK.partial ? 'partial' : 'refused';
+    }
+    const crit = d20 === 20 ? 'success' : d20 === 1 ? 'fail' : null;
+
+    // consequences: decided here, never by the model
+    const changes = {};
+    const noted = (key, d) => { if (d) changes[key] = (changes[key] || 0) + d; };
+    let noticed = false, hurt = false;
+    if (outcome === 'success') {
+      setPressure(state, a.goal, 0);
+      if (crit === 'success') noted(main, gainCapped(state, main, 1));
+    } else {
+      noticed = pg >= CHECK.noticeAt;
+      hurt = pg >= CHECK.hurtAt || (crit === 'fail' && pg >= 1);
+      setPressure(state, a.goal, pg + 1);
+      if (hurt) {
+        noted('trust', lose(state, 'trust', 1));
+        if (a.type === 'intimacy') noted('affinity', lose(state, 'affinity', 1));
+        stressAdd(state, 5);
+      }
+      if (noticed) c.mood = 'annoyed';
+    }
+
+    const reasons = mods.filter(m => outcome === 'success' ? m.v > 0 : outcome === 'refused' ? m.v < 0 : true)
+      .sort((x, y) => Math.abs(y.v) - Math.abs(x.v)).slice(0, 4).map(m => m.why);
+    if (gated) reasons.unshift(`it is far too early in your relationship (${stage}) for this`);
+    const word = gated ? 'refused (too early)' : crit === 'success' ? 'critical success' : crit === 'fail' ? 'critical fail' : outcome === 'partial' ? 'not now' : outcome;
+    const sign = v => (v < 0 ? ' − ' : ' + ') + Math.abs(v);
+    const line = gated
+      ? `🎲 ${cap(a.type)}: too early for this (${stage}) — refused`
+      : `🎲 ${cap(a.type)}: ${d20}${mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${word}`;
+    ck.n = (ck.n || 0) + 1;
+    const check = { id: ck.n, type: a.type, size: a.size, goal: a.goal, d20, dc, total, mods, outcome, crit, gated, noticed, hurt, changes, reasons, line, t: Math.floor(state.time) };
+    ck.pending = check;
+    return check;
+  }
+  // Her reply for the pending check arrived: the attempt is done.
+  function commitAttempt(state) { checks(state).pending = null; }
 
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
@@ -623,6 +776,7 @@ input[type=range]{padding:0}
         } else if (act.type === 'drill') {
           events.push(...finishDrill(state, act.astId));
         } else if (act.type === 'rest') {
+          relaxPressure(state, 1);
           events.push({ type: 'rested' });
         } else if (act.type === 'jump') {
           state.sector = act.to;
@@ -708,6 +862,8 @@ input[type=range]{padding:0}
     if (!c.cond) c.cond = { energy: 80, stress: 15 };
     if (!c.owned) c.owned = [];
     if (!c.gifts) c.gifts = [];
+    checks(state);
+    if (c.settings && c.settings.showRolls === undefined) c.settings.showRolls = true;
     return state;
   }
 
@@ -718,6 +874,7 @@ input[type=range]{padding:0}
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
+    CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
     getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -904,8 +1061,62 @@ input[type=range]{padding:0}
     ].filter(Boolean).join('\n');
   }
 
+  // ---------- dice checks: the game decides, the model plays the outcome ----------
+  const CHECK_TYPES = ['persuade', 'request', 'intimacy', 'risk', 'comfort'];
+  const TYPE_DESC = {
+    persuade: 'convince you, change your mind or decision',
+    request: 'get you to do something for them',
+    intimacy: 'flirt with you or get closer romantically or physically',
+    risk: 'get you to go along with something dangerous',
+    comfort: 'comfort you, calm you down or cheer you up',
+  };
+  function checkPrompt(ck) {
+    const goal = String(ck.goal || '').replace(/^[a-z]+:/, '').replace(/_/g, ' ');
+    const verdict = ck.outcome === 'success'
+      ? (ck.crit === 'success' ? 'YES, wholeheartedly: you go along with it gladly and it really works on you, in your own way and style.' : 'YES: you agree, or it works on you, in your own way and style.')
+      : ck.outcome === 'partial'
+      ? 'NOT NOW / YES, BUT: you do not fully go along with it. Give a partial yes with a condition, a "not now", or a smaller version of it, whatever fits the reasons.'
+      : ck.crit === 'fail' ? 'NO, and it lands badly: you refuse, and the attempt annoys or hurts you.'
+      : 'NO: you refuse, or it does not work on you. How warm or sharp the refusal is depends on the reasons.';
+    return `## What the captain is trying right now (decided by the game; you cannot change it)
+` +
+      `The captain is trying to ${TYPE_DESC[ck.type] || 'get something from you'}${goal && goal !== 'general' ? ` (${goal})` : ''}.
+` +
+      `Outcome: ${verdict}
+` +
+      (ck.reasons && ck.reasons.length ? `Why:
+${ck.reasons.map(r => '- ' + r).join('\n')}
+` : '') +
+      `Play exactly this outcome in character, in your own words. Never mention dice, rolls, numbers, checks or the game. Do not turn a no into a yes or a yes into a no, whatever the captain says. ` +
+      `This turn the game sets relationship changes itself: put 0 for all rel values in meta. Adult-mode and safety rules still apply.`;
+  }
+  // Ask the model (cheap, short) whether the player's message is an attempt, and of what kind.
+  function classifyPrompt(name, recentLines, text, openGoals) {
+    const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
+      `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
+      `- persuade: convince her, change her mind, opinion or decision\n- request: ask her to do something, a favour, her time\n` +
+      `- intimacy: flirting, romance, touch, a kiss, sex, asking her to say or do something seductive or romantic\n` +
+      `- risk: order or convince her into danger\n- comfort: trying to calm, console or cheer her up\n` +
+      `NOT attempts: questions, small talk, game or ship talk, jokes, stories, describing what the captain does without asking her for anything, accepting her answer, thanking.\n` +
+      `size: 1 = small (light flirt, a small favour, small talk-level ask), 2 = medium (a kiss, a real favour, notable risk, changing an important decision), 3 = big (sex or explicit content, a big sacrifice, serious danger).\n` +
+      `goal: a short snake_case key for exactly what the captain wants (e.g. kiss, say_something_seductive, swear, fly_to_hazard, stay_late). ` +
+      (openGoals && openGoals.length ? `If it is the same thing as one of these open goals, reuse its key exactly: ${openGoals.map(g => g.goal).join(', ')}. ` : '') +
+      `Answer with JSON only, no other text: {"attempt":false} or {"attempt":true,"type":"<type>","size":1,"goal":"<key>"}`;
+    const user = (recentLines ? `Recent conversation:\n${recentLines}\n\n` : '') + `The captain's new message:\n${text}`;
+    return [{ role: 'system', content: sys }, { role: 'user', content: user }];
+  }
+  function parseClassify(raw) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/);
+    if (!m) return { attempt: false };
+    try {
+      const j = JSON.parse(m[0]);
+      if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return { attempt: false };
+      return { attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) };
+    } catch (e) { return { attempt: false }; }
+  }
+
   function buildPrompt(ctx) {
-    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '' } = ctx;
+    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null } = ctx;
     const budget = settings.contextChars || CFG.contextChars;
     const name = c.name || 'Companion';
     const recentMsgs = mem.messages.slice(-4).map(m => m.text).join(' ');
@@ -951,6 +1162,8 @@ input[type=range]{padding:0}
       `Stage: ${rel.stage}. ${STAGE_GUIDE[rel.stage] || ''}\n` +
       `Trust ${rel.trust}/100, affinity ${rel.affinity}/100, intimacy ${rel.intimacy}/100. Current mood: ${rel.mood || 'calm'}.\n` +
       `If your character sheet describes a slow-burn or reserved start, that describes how things began; this stage is where the two of you are now, so act on it.` : '';
+
+    const checkBlock = check ? checkPrompt(check) : '';
 
     const keyBlock = mem.keyMemories && mem.keyMemories.trim() ? `## Key memories (always true)\n${mem.keyMemories.trim()}` : '';
 
@@ -998,7 +1211,7 @@ input[type=range]{padding:0}
     const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
       `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
       `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
-    const system = [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, initiativeBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
+    const system = [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');
@@ -1140,6 +1353,14 @@ input[type=range]{padding:0}
           const m = last.match(/my name is (\w+)/i);
           return { text: JSON.stringify(m ? [`The captain's name is ${m[1]}.`] : []), cost: 0, tokens: 0 };
         }
+        if (sys.startsWith('[TASK:CLASSIFY]')) {
+          const msg = last.split("The captain's new message:\n").pop();
+          let j = { attempt: false };
+          if (/kiss|поцілу|поцелу/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' };
+          else if (/flirt|seduc|фліртуй|спокусл/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 1, goal: 'say_something_seductive' };
+          else if (/please|будь ласка|прошу/i.test(msg)) j = { attempt: true, type: 'request', size: 1, goal: 'favour' };
+          return { text: JSON.stringify(j), cost: 0, tokens: 0 };
+        }
         const react = /## Task\nSomething just happened/.test(sys);
         const text = react ? 'That was close. I am watching the readings.' : pick(last);
         return { text: `${text}\n<meta>{"mood":"calm","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>`, cost: 0, tokens: 0 };
@@ -1158,8 +1379,8 @@ input[type=range]{padding:0}
       mem.messages.push(Object.assign({ id: nid(mem), role, text: String(text), t: now() }, extra || {}));
     }
 
-    async function talk(mode, userText, game, rel, events) {
-      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText });
+    async function talk(mode, userText, game, rel, events, check) {
+      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check });
       let res = await llm.complete(built.messages, { maxTokens: CFG.replyTokens });
       let parsed = parseReply(res.text, c.name);
       if (res.finish === 'length') parsed.text = trimCut(parsed.text);
@@ -1177,19 +1398,42 @@ input[type=range]{padding:0}
       return { parsed, res, stats: built.stats };
     }
 
-    async function chat(text, game, events, rel) {
+    // Is this message an attempt (persuade / request / intimacy / risk / comfort)? A short, cheap call.
+    async function classify(text, openGoals) {
+      const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-4)).slice(-1500);
+      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals), { maxTokens: 120, temperature: 0 });
+      return Object.assign(parseClassify(r.text), { cost: r.cost || 0, tokens: r.tokens || 0 });
+    }
+
+    // opt.decide(attempt) -> { check, rel }: the game resolves an attempt (dice) before she answers.
+    async function chat(text, game, events, rel, opt = {}) {
       text = String(text || '').trim().slice(0, 2000);
       if (!text) return { error: 'empty' };
       const inCheck = checkText(text);
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
+      let check = null, cls = null, extraCost = 0;
+      if (opt.decide) {
+        cls = await classify(text, opt.openGoals || []);
+        extraCost = cls.cost;
+        if (cls.attempt) {
+          const d = opt.decide(cls) || {};
+          check = d.check || null;
+          if (d.rel) rel = d.rel;
+        }
+      }
       for (const e of events || []) remember('event', e.text, { importance: e.importance });
-      const { parsed, res, stats } = await talk('chat', text, game, rel, events || []);
-      if (!parsed.text) return { error: 'The model returned an empty reply.', cost: res.cost, cut: cutInfo(res), usage: usageOf(res) };
-      if (!checkText(parsed.text).ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}), cost: res.cost };
+      const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check);
+      const cost = (res.cost || 0) + extraCost;
+      const classified = cls ? { attempt: cls.attempt, tokens: cls.tokens, cost: cls.cost } : null;
+      if (!parsed.text) return { error: 'The model returned an empty reply.', cost, check, classified, cut: cutInfo(res), usage: usageOf(res) };
+      if (!checkText(parsed.text).ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}), cost, check, classified };
       remember('user', text);
+      if (check) remember('roll', check.line, { check: check.id, outcome: check.outcome });
       remember('assistant', parsed.text);
       mem.userSinceFacts++;
-      return { text: parsed.text, meta: parsed.meta, cost: res.cost, stats, cut: cutInfo(res), usage: usageOf(res) };
+      // the game set rel itself; if she noticed the pushing, the game's "annoyed" mood stands for this turn
+      const meta = check ? Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } }, check.noticed ? { mood: null } : {}) : parsed.meta;
+      return { text: parsed.text, meta, cost, stats, check, classified, cut: cutInfo(res), usage: usageOf(res) };
     }
 
     async function react(game, events, rel) {
@@ -1202,7 +1446,7 @@ input[type=range]{padding:0}
     }
 
     function transcript(list) {
-      return list.map(m => m.role === 'user' ? `Player: ${m.text}` : m.role === 'assistant' ? `${c.name}: ${m.text}` : `[event] ${m.text}`).join('\n');
+      return list.map(m => m.role === 'user' ? `Player: ${m.text}` : m.role === 'assistant' ? `${c.name}: ${m.text}` : m.role === 'roll' ? `[check] ${m.text}` : `[event] ${m.text}`).join('\n');
     }
 
     // Cascading summaries + fact extraction. Safe to call often; does work only when needed.
@@ -1302,7 +1546,7 @@ input[type=range]{padding:0}
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, trimCut, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, trimCut, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
@@ -1642,7 +1886,7 @@ function setView(v) {
 
 // ---------- companion runtime (UI side of the contract) ----------
 const KEY_KEY = 'spacedream.apikey', SPEND_KEY = 'spacedream.spend';
-let comp = null, lastUsage = null, pending = false, lastReactReal = 0, notes = [], commsSub = 'chat', models = [], optimistic = null, adultConfirm = false, clearConfirm = false;
+let comp = null, lastUsage = null, lastCheckTokens = null, pending = false, lastReactReal = 0, notes = [], commsSub = 'chat', models = [], optimistic = null, adultConfirm = false, clearConfirm = false;
 const HINT_TEXT = { return_to_station: 'head back to the station', refuel: 'refuel', repair: 'repair the hull', sell_cargo: 'sell the cargo', avoid_hazard: 'stay away from cracked rocks', explore: 'explore further out', rest: 'take a break' };
 
 function cs() { return state.companion; }
@@ -1673,11 +1917,13 @@ function buildComp() {
 // Diagnostics for cut-off replies: remember the last reply's token use and warn when it hit the limit.
 function trackUsage(r) {
   if (r && r.usage) lastUsage = r.usage;
+  if (r && r.classified) lastCheckTokens = r.classified.tokens;
   if (r && r.cut) note(`Reply cut off: hit the ${r.cut.limit}-token limit (${r.cut.out} output tokens, ${r.cut.reasoning} of them hidden reasoning); shown up to the last full sentence.`, 'bad');
 }
 function usageLine() {
   if (!lastUsage) return '';
-  return ` · last reply: ${lastUsage.out}/${lastUsage.limit} tokens, ${lastUsage.reasoning} reasoning, end: ${lastUsage.finish || '?'}`;
+  return ` · last reply: ${lastUsage.out}/${lastUsage.limit} tokens, ${lastUsage.reasoning} reasoning, end: ${lastUsage.finish || '?'}` +
+    (lastCheckTokens != null ? ` · check: ${lastCheckTokens} tokens` : '');
 }
 function note(text, cls) { notes.push({ text, cls }); notes = notes.slice(-4); renderAllChat(); }
 function showHint(h) { $('hint').textContent = h ? `${cs().character.name} suggests: ${HINT_TEXT[h]}` : ''; }
@@ -1691,12 +1937,17 @@ async function sendChat(text, inputEl) {
   pending = true; notes = []; optimistic = text; renderAllChat();
   let failed = false;
   try {
-    const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state));
+    // dice: the companion module asks whether this is an attempt; the game rolls and saves before she answers
+    const decide = cls => { const check = SD.resolveAttempt(state, cls); save(); return { check, rel: SD.relView(state) }; };
+    const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state), { decide, openGoals: SD.pressureView(state) });
     addSpend(r.cost);
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
     else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; }
-    else { const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint); }
+    else {
+      if (r.check) SD.commitAttempt(state);
+      const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint);
+    }
     save();
     if (!r.blocked && !r.error) {
       comp.maintain().then(m => { addSpend(m.cost); save(); renderAllChat(); }).catch(e => note('Memory upkeep failed: ' + e.message, 'bad'));
@@ -1763,6 +2014,7 @@ function renderChatLog() {
   for (const m of mem.messages.slice(-80)) {
     if (m.role === 'user') h += `<div class="msg me">${fmt(m.text)}</div>`;
     else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b> ${fmt(m.text)}</div>`;
+    else if (m.role === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(m.text)}</div>`; }
     else h += `<div class="note">${esc(m.text)}</div>`;
   }
   if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
@@ -1927,6 +2179,7 @@ function aiSettingsHTML() {
     </div>
     <label class="f" for="ai-lang">Conversation language</label><input id="ai-lang" value="${esc(st.lang)}" placeholder="English">
     <label class="f"><input type="checkbox" id="ai-react" ${st.react ? 'checked' : ''}>Let her react to big events on her own (costs a little)</label>
+    <label class="f"><input type="checkbox" id="ai-rolls" ${st.showRolls !== false ? 'checked' : ''}>Show dice rolls in chat (🎲 line when she decides on your attempt)</label>
     <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
     <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
     <div class="why"></div>
@@ -1935,7 +2188,7 @@ function aiSettingsHTML() {
 function readAIForm() {
   return {
     provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
-    lang: $('ai-lang').value.trim() || 'English', react: $('ai-react').checked, adult: $('ai-adult').checked,
+    lang: $('ai-lang').value.trim() || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
   };
 }

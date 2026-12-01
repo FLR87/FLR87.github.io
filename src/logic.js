@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.3.3';      // game build, shown in-game and in the file name
+  const BUILD = '0.4.0';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -122,12 +122,13 @@
   function newCompanionState() {
     return {
       character: null, memory: null,
-      settings: { provider: 'stub', model: '', koboldUrl: 'http://localhost:5001', lang: 'English', adult: false, dailyLimit: 0.5, react: true },
+      settings: { provider: 'stub', model: '', koboldUrl: 'http://localhost:5001', lang: 'English', adult: false, dailyLimit: 0.5, react: true, showRolls: true },
       rel: { trust: 30, affinity: 25, intimacy: 5, day: 0, gained: { trust: 0, affinity: 0, intimacy: 0 } },
       mood: 'calm', events: [], seq: 0, seen: 0, lastReact: -1e9,
       cond: { energy: 80, stress: 15 },   // computed by the game from events; nobody can talk it away
       owned: [],                           // keepsakes she was given: [{ item, t }]
       gifts: [],                           // gift log for diminishing returns: [{ item, t }]
+      checks: { goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, n: 0 },   // dice checks and pressure
     };
   }
   function setStartStage(state, stage) {
@@ -232,6 +233,157 @@
     state.act = { type: 'rest', elapsed: 0, duration: REST.time };
     return { ok: true, events: [{ type: 'restStart' }] };
   }
+
+  // ---------- dice checks: the game decides attempts, the model only plays the outcome ----------
+  // An attempt = the player tries to get something from her (persuade / request / intimacy / risk / comfort).
+  // Rolls happen before her reply and are fixed in the save. Pushing after a "no" builds pressure.
+  const CHECK = {
+    types: ['persuade', 'request', 'intimacy', 'risk', 'comfort'],
+    dc: { 1: 8, 2: 12, 3: 16 },
+    partial: 4,                 // short by 1..4: "not now" / "yes, but"
+    stat: {
+      persuade: { trust: 0.6, affinity: 0.4 }, request: { affinity: 0.6, trust: 0.4 }, intimacy: { intimacy: 0.6, affinity: 0.4 },
+      risk: { trust: 1 }, comfort: { affinity: 0.5, intimacy: 0.5 },
+    },
+    main: { persuade: 'trust', request: 'affinity', intimacy: 'intimacy', risk: 'trust', comfort: 'affinity' },
+    stages: ['strangers', 'acquaintances', 'friends', 'close', 'devoted'],
+    stageMod: { strangers: -6, acquaintances: -4, friends: -2, close: 0, devoted: 2 },   // intimacy only
+    stageNeed: { 1: 'friends', 2: 'close', 3: 'devoted' },                              // intimacy: 2 stages short = no roll
+    goalPenalty: 3, otherPenalty: 1,
+    noticeAt: 1,                // pressure on this goal before the attempt: 1 = she notices you push
+    hurtAt: 2,                  // 2+ = she understands what is going on: trust (and affinity for intimacy) -1, stress +5
+    hurtDayCap: 3,              // max loss per stat per game day from pushing
+    decay: 300,                 // game seconds of shared time (flying, drilling) per -1 pressure; chatting does not count
+    giftWindow: 600, badWindow: 120,
+  };
+  function checks(state) {
+    const c = state.companion;
+    if (!c.checks) c.checks = { goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, n: 0 };
+    return c.checks;
+  }
+  function goalPressure(state, g) { return g ? Math.max(0, g.p - Math.floor((state.time - g.t) / CHECK.decay)) : 0; }
+  function setPressure(state, key, p) {
+    const ck = checks(state);
+    if (p <= 0) delete ck.goals[key]; else ck.goals[key] = { p, t: state.time };
+  }
+  function relaxPressure(state, n) {
+    const ck = checks(state);
+    for (const key of Object.keys(ck.goals)) setPressure(state, key, goalPressure(state, ck.goals[key]) - n);
+  }
+  // Open goals with pressure, for the UI and for the classifier (so the same ask keeps the same key).
+  function pressureView(state) {
+    const ck = checks(state), out = [];
+    for (const [key, g] of Object.entries(ck.goals)) { const p = goalPressure(state, g); if (p > 0) out.push({ goal: key, pressure: p }); }
+    return out;
+  }
+  function normAttempt(a) {
+    if (!a || !a.attempt || !CHECK.types.includes(a.type)) return null;
+    const size = Math.max(1, Math.min(3, Math.round(Number(a.size) || 1)));
+    let slug = String(a.goal || '').toLowerCase().replace(/^[a-z]+:/, '').replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || 'general';
+    return { type: a.type, size, goal: a.type + ':' + slug };
+  }
+  function lose(state, key, n) {
+    const ck = checks(state), r = state.companion.rel;
+    const day = Math.floor(state.time / REL.gameDay);
+    if (ck.lost.day !== day) ck.lost = { day, trust: 0, affinity: 0, intimacy: 0 };
+    const d = Math.min(n, Math.max(0, CHECK.hurtDayCap - ck.lost[key]));
+    if (!d) return 0;
+    ck.lost[key] += d;
+    const before = r[key];
+    r[key] = clamp01(r[key] - d);
+    return r[key] - before;
+  }
+  function gainCapped(state, key, n) {
+    const r = state.companion.rel;
+    const day = Math.floor(state.time / REL.gameDay);
+    if (r.day !== day) { r.day = day; r.gained = { trust: 0, affinity: 0, intimacy: 0 }; }
+    const d = Math.min(n, Math.max(0, REL.dayCap - r.gained[key]));
+    if (!d) return 0;
+    r.gained[key] += d;
+    const before = r[key];
+    r[key] = clamp01(r[key] + d);
+    return r[key] - before;
+  }
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+
+  // Resolve an attempt the classifier found. Returns the check (also kept as pending until her reply arrives).
+  function resolveAttempt(state, raw) {
+    const a = normAttempt(raw);
+    if (!a) return null;
+    const c = state.companion, ck = checks(state);
+    // re-sent after a failed reply (no game time passed): same roll, same consequences
+    if (ck.pending && ck.pending.goal === a.goal && ck.pending.t === Math.floor(state.time)) return ck.pending;
+    const rel = c.rel, k = cond(state), stage = relStage(rel), mood = c.mood;
+    const mods = [];
+    const add = (v, label, why) => { if (v) mods.push({ v, label, why }); };
+
+    let sv = 0;
+    for (const [key, w] of Object.entries(CHECK.stat[a.type])) sv += rel[key] * w;
+    const sm = Math.max(-5, Math.min(5, Math.round((sv - 50) / 10)));
+    const main = CHECK.main[a.type];
+    add(sm, 'relationship', sm < 0 ? `your ${main} toward the captain is still low` : `you have real ${main} toward the captain`);
+    if (a.type === 'intimacy') add(CHECK.stageMod[stage], 'stage', CHECK.stageMod[stage] < 0 ? `it is early in your relationship (${stage}) for this` : `you are ${stage}, this fits where you are`);
+    if (k.energy < 30) add(-2, 'energy', 'you are exhausted');
+    if (k.stress > 80) add(-4, 'stress', 'you are badly stressed');
+    else if (k.stress > 60) add(-2, 'stress', 'you are stressed');
+    const moodMod = { annoyed: -2, sad: -2, tired: -1, worried: -1, happy: 1, playful: 1, excited: 1, tender: a.type === 'intimacy' ? 2 : 1 }[mood] || 0;
+    add(moodMod, 'mood', moodMod < 0 ? `you are ${mood}` : `you are in a good mood (${mood})`);
+    if ((c.gifts || []).some(g => state.time - g.t < CHECK.giftWindow)) add(1, 'gift', 'you are still warm from the captain\'s gift');
+    if ((c.events || []).some(e => (e.type === 'hazard' || e.type === 'towed') && state.time - e.time < CHECK.badWindow)) add(-2, 'trouble', 'something bad just happened to the ship; you are not in the mood');
+    const pg = goalPressure(state, ck.goals[a.goal]);
+    let po = 0;
+    for (const [key, g] of Object.entries(ck.goals)) if (key !== a.goal) po += goalPressure(state, g);
+    add(-CHECK.goalPenalty * pg, 'repeat', pg >= CHECK.hurtAt
+      ? 'the captain keeps pushing for this after you already said no; you understand exactly what is going on and it hurts your trust'
+      : 'the captain asks again right after you said no; you notice they are pushing');
+    add(-CHECK.otherPenalty * po, 'pushing', 'the captain has been pushing you about other things too');
+
+    const dc = CHECK.dc[a.size];
+    const gated = a.type === 'intimacy' && CHECK.stages.indexOf(stage) < CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1;
+    const modSum = mods.reduce((t, m) => t + m.v, 0);
+    let d20 = null, total = null, outcome;
+    if (gated) outcome = 'refused';
+    else {
+      d20 = 1 + Math.floor(roll(state) * 20);
+      total = d20 + modSum;
+      outcome = d20 === 20 ? 'success' : d20 === 1 ? 'refused' : total >= dc ? 'success' : total >= dc - CHECK.partial ? 'partial' : 'refused';
+    }
+    const crit = d20 === 20 ? 'success' : d20 === 1 ? 'fail' : null;
+
+    // consequences: decided here, never by the model
+    const changes = {};
+    const noted = (key, d) => { if (d) changes[key] = (changes[key] || 0) + d; };
+    let noticed = false, hurt = false;
+    if (outcome === 'success') {
+      setPressure(state, a.goal, 0);
+      if (crit === 'success') noted(main, gainCapped(state, main, 1));
+    } else {
+      noticed = pg >= CHECK.noticeAt;
+      hurt = pg >= CHECK.hurtAt || (crit === 'fail' && pg >= 1);
+      setPressure(state, a.goal, pg + 1);
+      if (hurt) {
+        noted('trust', lose(state, 'trust', 1));
+        if (a.type === 'intimacy') noted('affinity', lose(state, 'affinity', 1));
+        stressAdd(state, 5);
+      }
+      if (noticed) c.mood = 'annoyed';
+    }
+
+    const reasons = mods.filter(m => outcome === 'success' ? m.v > 0 : outcome === 'refused' ? m.v < 0 : true)
+      .sort((x, y) => Math.abs(y.v) - Math.abs(x.v)).slice(0, 4).map(m => m.why);
+    if (gated) reasons.unshift(`it is far too early in your relationship (${stage}) for this`);
+    const word = gated ? 'refused (too early)' : crit === 'success' ? 'critical success' : crit === 'fail' ? 'critical fail' : outcome === 'partial' ? 'not now' : outcome;
+    const sign = v => (v < 0 ? ' − ' : ' + ') + Math.abs(v);
+    const line = gated
+      ? `🎲 ${cap(a.type)}: too early for this (${stage}) — refused`
+      : `🎲 ${cap(a.type)}: ${d20}${mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${word}`;
+    ck.n = (ck.n || 0) + 1;
+    const check = { id: ck.n, type: a.type, size: a.size, goal: a.goal, d20, dc, total, mods, outcome, crit, gated, noticed, hurt, changes, reasons, line, t: Math.floor(state.time) };
+    ck.pending = check;
+    return check;
+  }
+  // Her reply for the pending check arrived: the attempt is done.
+  function commitAttempt(state) { checks(state).pending = null; }
 
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
@@ -513,6 +665,7 @@
         } else if (act.type === 'drill') {
           events.push(...finishDrill(state, act.astId));
         } else if (act.type === 'rest') {
+          relaxPressure(state, 1);
           events.push({ type: 'rested' });
         } else if (act.type === 'jump') {
           state.sector = act.to;
@@ -598,6 +751,8 @@
     if (!c.cond) c.cond = { energy: 80, stress: 15 };
     if (!c.owned) c.owned = [];
     if (!c.gifts) c.gifts = [];
+    checks(state);
+    if (c.settings && c.settings.showRolls === undefined) c.settings.showRolls = true;
     return state;
   }
 
@@ -608,6 +763,7 @@
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
+    CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
     getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

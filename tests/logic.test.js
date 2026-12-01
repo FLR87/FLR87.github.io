@@ -333,6 +333,138 @@ test('gift importance: first keepsake matters more than snacks or a repeat', () 
   assert.strictEqual(imp({ type: 'gift', item: 'vinyl', repeat: 1 }), 2);
 });
 
+// ---------- dice checks (0.4.0) ----------
+const flirt = { attempt: true, type: 'intimacy', size: 1, goal: 'say_something_seductive' };
+const ask = (s, a) => { const c = SD.resolveAttempt(s, a); SD.commitAttempt(s); return c; };
+function seedWhere(pred) {   // find a game whose first d20 satisfies pred
+  for (let seed = 1; seed < 5000; seed++) {
+    const s = SD.newGame(seed); SD.setStartStage(s, 'close');
+    const c = SD.resolveAttempt(s, flirt);
+    if (pred(c)) return seed;
+  }
+  throw new Error('no seed found');
+}
+
+test('dice: the roll is fixed in the save; re-sending after a failed reply reuses it, reload cannot re-roll', () => {
+  const s = SD.newGame(7);
+  const c1 = SD.resolveAttempt(s, flirt);
+  const back = SD.deserialize(SD.serialize(s));                  // reload before her reply arrived
+  const c2 = SD.resolveAttempt(back, flirt);
+  assert.strictEqual(c2.d20, c1.d20);
+  assert.strictEqual(c2.id, c1.id, 'same pending check, consequences not applied twice');
+  assert.deepStrictEqual(back.companion.rel, s.companion.rel);
+  SD.commitAttempt(back);
+  const c3 = SD.resolveAttempt(back, flirt);
+  assert.notStrictEqual(c3.id, c1.id, 'after her reply a new attempt is a new roll');
+  // the same seed and history give the same roll
+  const t = SD.newGame(7);
+  assert.strictEqual(SD.resolveAttempt(t, flirt).d20, c1.d20);
+});
+
+test('dice: classifier output is normalized; non-attempts and unknown types are ignored', () => {
+  const s = SD.newGame(1);
+  assert.strictEqual(SD.resolveAttempt(s, { attempt: false }), null);
+  assert.strictEqual(SD.resolveAttempt(s, { attempt: true, type: 'bribe', size: 1, goal: 'x' }), null);
+  const c = SD.resolveAttempt(s, { attempt: true, type: 'request', size: 9, goal: 'Stay Late!' });
+  assert.strictEqual(c.size, 3);
+  assert.strictEqual(c.goal, 'request:stay_late');
+  assert.strictEqual(c.dc, 16);
+});
+
+test('dice: brute force — every push lowers the odds, she notices, then it costs a little trust (capped)', () => {
+  const s = SD.newGame(3);
+  SD.setStartStage(s, 'friends');
+  const before = Object.assign({}, s.companion.rel);
+  const checks = [];
+  for (let i = 0; i < 10; i++) {
+    const c = ask(s, flirt);
+    checks.push(c);
+    if (c.outcome === 'success') break;
+  }
+  const refused = checks.filter(c => c.outcome !== 'success');
+  assert.ok(refused.length >= 3, 'friends + flirt should not pass 3 pushes in a row on this seed: ' + checks.map(c => c.line).join(' | '));
+  const sum = c => c.mods.reduce((t, m) => t + m.v, 0);
+  for (let i = 1; i < refused.length; i++) assert.ok(sum(refused[i]) < sum(refused[i - 1]), 'odds drop with every push');
+  assert.ok(!refused[0].noticed && refused[1].noticed, 'second try: she notices');
+  assert.ok(!refused[1].hurt && refused[2].hurt, 'third try: it costs trust');
+  assert.strictEqual(refused[2].changes.trust, -1);
+  assert.strictEqual(refused[2].changes.affinity, -1, 'intimacy pushes also cost affinity');
+  assert.ok(before.trust - s.companion.rel.trust <= 3, 'loss is capped per game day');
+  assert.ok(before.affinity - s.companion.rel.affinity <= 3);
+  assert.strictEqual(s.companion.mood, 'annoyed');
+  assert.ok(refused.every(c => c.line.startsWith('🎲 Intimacy:')));
+});
+
+test('dice: pushing costs trust for every type, not only intimacy', () => {
+  const s = SD.newGame(11);
+  const risky = { attempt: true, type: 'risk', size: 3, goal: 'fly_to_hazard' };
+  let last;
+  for (let i = 0; i < 3; i++) last = ask(s, risky);
+  if (last.outcome !== 'success') { assert.ok(last.hurt); assert.strictEqual(last.changes.trust, -1); assert.ok(!last.changes.affinity); }
+});
+
+test('dice: chatting does not cool pressure down; shared game time and rest do', () => {
+  const s = SD.newGame(3);
+  for (let i = 0; i < 3; i++) ask(s, { attempt: true, type: 'request', size: 3, goal: 'big_favour' });
+  const p0 = SD.pressureView(s)[0].pressure;
+  assert.ok(p0 >= 1);
+  // ten "ok" messages: no game time passes while talking
+  assert.strictEqual(SD.pressureView(s)[0].pressure, p0);
+  s.time += SD.CHECK.decay;                                         // five minutes of flying / drilling
+  assert.strictEqual(SD.pressureView(s)[0].pressure, p0 - 1);
+  assert.ok(SD.startRest(s).ok);
+  run(s, SD.REST.time + 1);
+  const left = SD.pressureView(s).length ? SD.pressureView(s)[0].pressure : 0;
+  assert.strictEqual(left, Math.max(0, p0 - 2), 'rest takes one more point off');
+});
+
+test('dice: other goals count too, so switching wording or goals does not dodge pressure', () => {
+  const s = SD.newGame(5);
+  for (let i = 0; i < 2; i++) ask(s, { attempt: true, type: 'request', size: 3, goal: 'a' });
+  const c = SD.resolveAttempt(s, { attempt: true, type: 'persuade', size: 1, goal: 'b' });
+  const pushing = c.mods.find(m => m.label === 'pushing');
+  assert.ok(pushing && pushing.v < 0, 'pressure on other goals gives a minus: ' + c.line);
+});
+
+test('dice: intimacy far beyond the stage is refused without a roll', () => {
+  const s = SD.newGame(9);                                            // acquaintances
+  const rng0 = s.rng;
+  const kiss = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' });
+  assert.ok(kiss.gated && kiss.outcome === 'refused' && kiss.d20 === null);
+  assert.strictEqual(s.rng, rng0, 'no dice consumed');
+  assert.ok(/too early/.test(kiss.line));
+  SD.commitAttempt(s);
+  const light = SD.resolveAttempt(s, flirt);                           // one stage early: allowed, with a minus
+  assert.ok(!light.gated && light.d20 >= 1);
+  assert.ok(light.mods.some(m => m.label === 'stage' && m.v === -4));
+  const t = SD.newGame(9); SD.setStartStage(t, 'close');
+  assert.ok(!SD.resolveAttempt(t, { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' }).gated);
+});
+
+test('dice: success clears pressure; a natural 20 raises her main stat, a natural 1 after a no hurts', () => {
+  const seed20 = seedWhere(c => c.d20 === 20);
+  const s = SD.newGame(seed20); SD.setStartStage(s, 'close');
+  const i0 = s.companion.rel.intimacy;
+  const c = SD.resolveAttempt(s, flirt);
+  assert.strictEqual(c.outcome, 'success'); assert.strictEqual(c.crit, 'success');
+  assert.strictEqual(s.companion.rel.intimacy, i0 + 1);
+  assert.strictEqual(SD.pressureView(s).length, 0);
+  // her condition and the moment matter
+  const t = SD.newGame(2); SD.setStartStage(t, 'close');
+  t.companion.cond.energy = 10; t.companion.cond.stress = 90; t.companion.mood = 'sad';
+  const tired = SD.resolveAttempt(t, flirt);
+  for (const l of ['energy', 'stress', 'mood']) assert.ok(tired.mods.some(m => m.label === l && m.v < 0), l);
+  assert.ok(tired.reasons.length > 0 || tired.outcome === 'success');
+});
+
+test('dice: old saves get the checks container and dice lines on by default', () => {
+  const s = SD.newGame(5);
+  delete s.companion.checks; delete s.companion.settings.showRolls;
+  const back = SD.deserialize(SD.serialize(s));
+  assert.ok(back.companion.checks && back.companion.checks.goals);
+  assert.strictEqual(back.companion.settings.showRolls, true);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

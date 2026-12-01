@@ -15,8 +15,8 @@ SpaceDream is a single-player "space miner" simulator with an AI companion (defa
 - API key is never stored in the save.
 
 ## Files
-- `src/logic.js` — game rules, no UI, no AI. Exports via `module.exports` for tests. **Version lives here: `const BUILD = 'x.y.z'`.**
-- `src/companion.js` — companion: memory (Kindroid-style layers), prompts, LLM providers, safety filter. No DOM.
+- `src/logic.js` — game rules, no UI, no AI. Exports via `module.exports` for tests. **Version lives here: `const BUILD = 'x.y.z'`.** Dice checks and pressure (`CHECK`, `resolveAttempt`) live here too.
+- `src/companion.js` — companion: memory (Kindroid-style layers), prompts, attempt classifier (`[TASK:CLASSIFY]`), LLM providers, safety filter. No DOM.
 - `src/ui-companion.js` — Comms, character editor, memory screen, AI settings (inlined into the page script).
 - `src/index.html` — UI; contains placeholders `/*LOGIC*/`, `/*COMPANION*/`, `/*UI_COMPANION*/` that `build.js` fills.
 - `build.js` — builds `dist/spacedream-v<x.y.z>.html` + `dist/spacedream.html` (one file) and `site/` (split files for Pages).

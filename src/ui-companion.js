@@ -1,6 +1,6 @@
 // ---------- companion runtime (UI side of the contract) ----------
 const KEY_KEY = 'spacedream.apikey', SPEND_KEY = 'spacedream.spend';
-let comp = null, lastUsage = null, pending = false, lastReactReal = 0, notes = [], commsSub = 'chat', models = [], optimistic = null, adultConfirm = false, clearConfirm = false;
+let comp = null, lastUsage = null, lastCheckTokens = null, pending = false, lastReactReal = 0, notes = [], commsSub = 'chat', models = [], optimistic = null, adultConfirm = false, clearConfirm = false;
 const HINT_TEXT = { return_to_station: 'head back to the station', refuel: 'refuel', repair: 'repair the hull', sell_cargo: 'sell the cargo', avoid_hazard: 'stay away from cracked rocks', explore: 'explore further out', rest: 'take a break' };
 
 function cs() { return state.companion; }
@@ -31,11 +31,13 @@ function buildComp() {
 // Diagnostics for cut-off replies: remember the last reply's token use and warn when it hit the limit.
 function trackUsage(r) {
   if (r && r.usage) lastUsage = r.usage;
+  if (r && r.classified) lastCheckTokens = r.classified.tokens;
   if (r && r.cut) note(`Reply cut off: hit the ${r.cut.limit}-token limit (${r.cut.out} output tokens, ${r.cut.reasoning} of them hidden reasoning); shown up to the last full sentence.`, 'bad');
 }
 function usageLine() {
   if (!lastUsage) return '';
-  return ` · last reply: ${lastUsage.out}/${lastUsage.limit} tokens, ${lastUsage.reasoning} reasoning, end: ${lastUsage.finish || '?'}`;
+  return ` · last reply: ${lastUsage.out}/${lastUsage.limit} tokens, ${lastUsage.reasoning} reasoning, end: ${lastUsage.finish || '?'}` +
+    (lastCheckTokens != null ? ` · check: ${lastCheckTokens} tokens` : '');
 }
 function note(text, cls) { notes.push({ text, cls }); notes = notes.slice(-4); renderAllChat(); }
 function showHint(h) { $('hint').textContent = h ? `${cs().character.name} suggests: ${HINT_TEXT[h]}` : ''; }
@@ -49,12 +51,17 @@ async function sendChat(text, inputEl) {
   pending = true; notes = []; optimistic = text; renderAllChat();
   let failed = false;
   try {
-    const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state));
+    // dice: the companion module asks whether this is an attempt; the game rolls and saves before she answers
+    const decide = cls => { const check = SD.resolveAttempt(state, cls); save(); return { check, rel: SD.relView(state) }; };
+    const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state), { decide, openGoals: SD.pressureView(state) });
     addSpend(r.cost);
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
     else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; }
-    else { const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint); }
+    else {
+      if (r.check) SD.commitAttempt(state);
+      const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint);
+    }
     save();
     if (!r.blocked && !r.error) {
       comp.maintain().then(m => { addSpend(m.cost); save(); renderAllChat(); }).catch(e => note('Memory upkeep failed: ' + e.message, 'bad'));
@@ -121,6 +128,7 @@ function renderChatLog() {
   for (const m of mem.messages.slice(-80)) {
     if (m.role === 'user') h += `<div class="msg me">${fmt(m.text)}</div>`;
     else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b> ${fmt(m.text)}</div>`;
+    else if (m.role === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(m.text)}</div>`; }
     else h += `<div class="note">${esc(m.text)}</div>`;
   }
   if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
@@ -285,6 +293,7 @@ function aiSettingsHTML() {
     </div>
     <label class="f" for="ai-lang">Conversation language</label><input id="ai-lang" value="${esc(st.lang)}" placeholder="English">
     <label class="f"><input type="checkbox" id="ai-react" ${st.react ? 'checked' : ''}>Let her react to big events on her own (costs a little)</label>
+    <label class="f"><input type="checkbox" id="ai-rolls" ${st.showRolls !== false ? 'checked' : ''}>Show dice rolls in chat (🎲 line when she decides on your attempt)</label>
     <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
     <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
     <div class="why"></div>
@@ -293,7 +302,7 @@ function aiSettingsHTML() {
 function readAIForm() {
   return {
     provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
-    lang: $('ai-lang').value.trim() || 'English', react: $('ai-react').checked, adult: $('ai-adult').checked,
+    lang: $('ai-lang').value.trim() || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
   };
 }

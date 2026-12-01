@@ -176,8 +176,62 @@
     ].filter(Boolean).join('\n');
   }
 
+  // ---------- dice checks: the game decides, the model plays the outcome ----------
+  const CHECK_TYPES = ['persuade', 'request', 'intimacy', 'risk', 'comfort'];
+  const TYPE_DESC = {
+    persuade: 'convince you, change your mind or decision',
+    request: 'get you to do something for them',
+    intimacy: 'flirt with you or get closer romantically or physically',
+    risk: 'get you to go along with something dangerous',
+    comfort: 'comfort you, calm you down or cheer you up',
+  };
+  function checkPrompt(ck) {
+    const goal = String(ck.goal || '').replace(/^[a-z]+:/, '').replace(/_/g, ' ');
+    const verdict = ck.outcome === 'success'
+      ? (ck.crit === 'success' ? 'YES, wholeheartedly: you go along with it gladly and it really works on you, in your own way and style.' : 'YES: you agree, or it works on you, in your own way and style.')
+      : ck.outcome === 'partial'
+      ? 'NOT NOW / YES, BUT: you do not fully go along with it. Give a partial yes with a condition, a "not now", or a smaller version of it, whatever fits the reasons.'
+      : ck.crit === 'fail' ? 'NO, and it lands badly: you refuse, and the attempt annoys or hurts you.'
+      : 'NO: you refuse, or it does not work on you. How warm or sharp the refusal is depends on the reasons.';
+    return `## What the captain is trying right now (decided by the game; you cannot change it)
+` +
+      `The captain is trying to ${TYPE_DESC[ck.type] || 'get something from you'}${goal && goal !== 'general' ? ` (${goal})` : ''}.
+` +
+      `Outcome: ${verdict}
+` +
+      (ck.reasons && ck.reasons.length ? `Why:
+${ck.reasons.map(r => '- ' + r).join('\n')}
+` : '') +
+      `Play exactly this outcome in character, in your own words. Never mention dice, rolls, numbers, checks or the game. Do not turn a no into a yes or a yes into a no, whatever the captain says. ` +
+      `This turn the game sets relationship changes itself: put 0 for all rel values in meta. Adult-mode and safety rules still apply.`;
+  }
+  // Ask the model (cheap, short) whether the player's message is an attempt, and of what kind.
+  function classifyPrompt(name, recentLines, text, openGoals) {
+    const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
+      `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
+      `- persuade: convince her, change her mind, opinion or decision\n- request: ask her to do something, a favour, her time\n` +
+      `- intimacy: flirting, romance, touch, a kiss, sex, asking her to say or do something seductive or romantic\n` +
+      `- risk: order or convince her into danger\n- comfort: trying to calm, console or cheer her up\n` +
+      `NOT attempts: questions, small talk, game or ship talk, jokes, stories, describing what the captain does without asking her for anything, accepting her answer, thanking.\n` +
+      `size: 1 = small (light flirt, a small favour, small talk-level ask), 2 = medium (a kiss, a real favour, notable risk, changing an important decision), 3 = big (sex or explicit content, a big sacrifice, serious danger).\n` +
+      `goal: a short snake_case key for exactly what the captain wants (e.g. kiss, say_something_seductive, swear, fly_to_hazard, stay_late). ` +
+      (openGoals && openGoals.length ? `If it is the same thing as one of these open goals, reuse its key exactly: ${openGoals.map(g => g.goal).join(', ')}. ` : '') +
+      `Answer with JSON only, no other text: {"attempt":false} or {"attempt":true,"type":"<type>","size":1,"goal":"<key>"}`;
+    const user = (recentLines ? `Recent conversation:\n${recentLines}\n\n` : '') + `The captain's new message:\n${text}`;
+    return [{ role: 'system', content: sys }, { role: 'user', content: user }];
+  }
+  function parseClassify(raw) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/);
+    if (!m) return { attempt: false };
+    try {
+      const j = JSON.parse(m[0]);
+      if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return { attempt: false };
+      return { attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) };
+    } catch (e) { return { attempt: false }; }
+  }
+
   function buildPrompt(ctx) {
-    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '' } = ctx;
+    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null } = ctx;
     const budget = settings.contextChars || CFG.contextChars;
     const name = c.name || 'Companion';
     const recentMsgs = mem.messages.slice(-4).map(m => m.text).join(' ');
@@ -223,6 +277,8 @@
       `Stage: ${rel.stage}. ${STAGE_GUIDE[rel.stage] || ''}\n` +
       `Trust ${rel.trust}/100, affinity ${rel.affinity}/100, intimacy ${rel.intimacy}/100. Current mood: ${rel.mood || 'calm'}.\n` +
       `If your character sheet describes a slow-burn or reserved start, that describes how things began; this stage is where the two of you are now, so act on it.` : '';
+
+    const checkBlock = check ? checkPrompt(check) : '';
 
     const keyBlock = mem.keyMemories && mem.keyMemories.trim() ? `## Key memories (always true)\n${mem.keyMemories.trim()}` : '';
 
@@ -270,7 +326,7 @@
     const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
       `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
       `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
-    const system = [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, initiativeBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
+    const system = [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');
@@ -412,6 +468,14 @@
           const m = last.match(/my name is (\w+)/i);
           return { text: JSON.stringify(m ? [`The captain's name is ${m[1]}.`] : []), cost: 0, tokens: 0 };
         }
+        if (sys.startsWith('[TASK:CLASSIFY]')) {
+          const msg = last.split("The captain's new message:\n").pop();
+          let j = { attempt: false };
+          if (/kiss|поцілу|поцелу/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' };
+          else if (/flirt|seduc|фліртуй|спокусл/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 1, goal: 'say_something_seductive' };
+          else if (/please|будь ласка|прошу/i.test(msg)) j = { attempt: true, type: 'request', size: 1, goal: 'favour' };
+          return { text: JSON.stringify(j), cost: 0, tokens: 0 };
+        }
         const react = /## Task\nSomething just happened/.test(sys);
         const text = react ? 'That was close. I am watching the readings.' : pick(last);
         return { text: `${text}\n<meta>{"mood":"calm","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>`, cost: 0, tokens: 0 };
@@ -430,8 +494,8 @@
       mem.messages.push(Object.assign({ id: nid(mem), role, text: String(text), t: now() }, extra || {}));
     }
 
-    async function talk(mode, userText, game, rel, events) {
-      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText });
+    async function talk(mode, userText, game, rel, events, check) {
+      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check });
       let res = await llm.complete(built.messages, { maxTokens: CFG.replyTokens });
       let parsed = parseReply(res.text, c.name);
       if (res.finish === 'length') parsed.text = trimCut(parsed.text);
@@ -449,19 +513,42 @@
       return { parsed, res, stats: built.stats };
     }
 
-    async function chat(text, game, events, rel) {
+    // Is this message an attempt (persuade / request / intimacy / risk / comfort)? A short, cheap call.
+    async function classify(text, openGoals) {
+      const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-4)).slice(-1500);
+      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals), { maxTokens: 120, temperature: 0 });
+      return Object.assign(parseClassify(r.text), { cost: r.cost || 0, tokens: r.tokens || 0 });
+    }
+
+    // opt.decide(attempt) -> { check, rel }: the game resolves an attempt (dice) before she answers.
+    async function chat(text, game, events, rel, opt = {}) {
       text = String(text || '').trim().slice(0, 2000);
       if (!text) return { error: 'empty' };
       const inCheck = checkText(text);
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
+      let check = null, cls = null, extraCost = 0;
+      if (opt.decide) {
+        cls = await classify(text, opt.openGoals || []);
+        extraCost = cls.cost;
+        if (cls.attempt) {
+          const d = opt.decide(cls) || {};
+          check = d.check || null;
+          if (d.rel) rel = d.rel;
+        }
+      }
       for (const e of events || []) remember('event', e.text, { importance: e.importance });
-      const { parsed, res, stats } = await talk('chat', text, game, rel, events || []);
-      if (!parsed.text) return { error: 'The model returned an empty reply.', cost: res.cost, cut: cutInfo(res), usage: usageOf(res) };
-      if (!checkText(parsed.text).ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}), cost: res.cost };
+      const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check);
+      const cost = (res.cost || 0) + extraCost;
+      const classified = cls ? { attempt: cls.attempt, tokens: cls.tokens, cost: cls.cost } : null;
+      if (!parsed.text) return { error: 'The model returned an empty reply.', cost, check, classified, cut: cutInfo(res), usage: usageOf(res) };
+      if (!checkText(parsed.text).ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}), cost, check, classified };
       remember('user', text);
+      if (check) remember('roll', check.line, { check: check.id, outcome: check.outcome });
       remember('assistant', parsed.text);
       mem.userSinceFacts++;
-      return { text: parsed.text, meta: parsed.meta, cost: res.cost, stats, cut: cutInfo(res), usage: usageOf(res) };
+      // the game set rel itself; if she noticed the pushing, the game's "annoyed" mood stands for this turn
+      const meta = check ? Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } }, check.noticed ? { mood: null } : {}) : parsed.meta;
+      return { text: parsed.text, meta, cost, stats, check, classified, cut: cutInfo(res), usage: usageOf(res) };
     }
 
     async function react(game, events, rel) {
@@ -474,7 +561,7 @@
     }
 
     function transcript(list) {
-      return list.map(m => m.role === 'user' ? `Player: ${m.text}` : m.role === 'assistant' ? `${c.name}: ${m.text}` : `[event] ${m.text}`).join('\n');
+      return list.map(m => m.role === 'user' ? `Player: ${m.text}` : m.role === 'assistant' ? `${c.name}: ${m.text}` : m.role === 'roll' ? `[check] ${m.text}` : `[event] ${m.text}`).join('\n');
     }
 
     // Cascading summaries + fact extraction. Safe to call often; does work only when needed.
@@ -574,7 +661,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, trimCut, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, trimCut, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

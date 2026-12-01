@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.3.3** · Fix for cut-off replies · 2026-12-01
+Build: **0.4.0** · Dice checks + pressure (anti brute force) · 2026-12-01
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -56,6 +56,17 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
 
+## Dice checks (0.4.0) — DONE, needs playtest
+Full rules: docs/TZ.md, section «Кубик».
+- Each chat message first goes to a short classifier call (`[TASK:CLASSIFY]`, max 120 tokens, temperature 0): attempt or not, type (persuade / request / intimacy / risk / comfort), size 1-3, goal key. Normal talk gets no roll.
+- The game rolls before her reply (`resolveAttempt` in `src/logic.js`): d20 + relationship stat (−5..+5) + stage (intimacy only) + energy / stress / mood / recent gift / recent trouble − pressure, vs DC 8 / 12 / 16. Success / not now (short by 1-4) / refused; natural 20 / 1 are crits. The roll is saved at once; a re-send after a failed reply (no game time passed) reuses it.
+- Intimacy two stages beyond the current one (flirt needs friends, kiss close, explicit devoted) is refused without a roll.
+- Pressure per goal: +1 for each no / not now; −3 per point on the same goal, −1 per point on other goals. 2nd try: she notices (mood annoyed); 3rd+: trust −1 (intimacy: affinity −1 too), stress +5, max −3 per stat per game day. Decays only with shared game time (−1 per 5 min of flying / drilling) and rest (−1); chat messages do not count. Success clears it.
+- The model gets the verdict and reasons and only plays it out; on attempt turns its meta rel is ignored (and its mood too when she noticed the pushing).
+- Chat shows "🎲 Intimacy: 9 + 2 (relationship) − 4 (stage) − 3 (repeat) = 4 vs 8 — not now"; Settings → "Show dice rolls in chat" (on by default). Status line shows "check: N tokens" for the classifier.
+- Tests: 38 logic + 45 companion + 3 browser tests (ui.companion covers the roll line and the Settings toggle).
+- To check in play: classifier accuracy (false attempts / missed attempts), token cost of the classifier, whether the odds feel right (numbers are a first guess).
+
 ## 0.3.3 — fix for cut-off replies
 - Confirmed on the phone with 0.3.2 diagnostics: "700 output tokens, 499 of them hidden reasoning" — deepseek-v4-flash reasoning ate the token budget.
 - OpenRouter requests now send `reasoning: { enabled: false }` (also for summaries / facts). If a model says reasoning is mandatory (400 mentioning reasoning), the game retries once without it and stops sending it for that session.
@@ -74,10 +85,11 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Settings footer no longer says "(stage 2: companion)"; it shows just the build.
 
 ## Next
-1. Dice checks (d20 + her stats vs difficulty; types persuade / request / intimacy / risk / comfort; visible roll line; repeat-attempt penalty).
+0. Playtest 0.4.0 dice: classifier accuracy, token cost, odds; tune CHECK numbers in src/logic.js.
+1. (done in 0.4.0) Dice checks with pressure / anti brute force.
 2. (done in 0.3.1) Automatic build number: build.js adds .N from build-number.txt; file name keeps x.y.z.
 3. (done) Publishing: every push to main runs tests, builds and deploys site/ to GitHub Pages (.github/workflows/pages.yml).
-4. Meaning layer 2 + relationships: her wants as tasks with real cost, promises, refusing risky orders at low trust, discoveries checked by dice.
+4. NEXT PRIORITY — meaning layer 2 + relationships: she is proactive, not waiting — she asks, wants, begs, insists (mirror of the dice rules); her wants as tasks with real cost; promises; refusing risky orders at low trust; discoveries checked by dice. Dice follow-ups: checkable arguments (true facts +2, made-up −2), consequences of a persuaded risk, memory of being pushed.
 
 ## How to publish a new build
 Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js` and `node tests/companion.test.js`, then `node build.js`, and deploys `site/` to Pages; if a test fails nothing is published. Live in 1-2 minutes; a phone may keep showing the old build for up to ~10 more minutes (browser cache), then a refresh picks it up. Note: CI does not commit build-number.txt back, so the live build number is the repo value + 1.

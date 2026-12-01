@@ -16,6 +16,7 @@ const path = require('path');
     let text = 'Lena here. The drill sounds healthy, captain.\n<meta>{"mood":"happy","rel":{"trust":2,"affinity":1},"hint":"sell_cargo","credits":99999}</meta>';
     if (sys.startsWith('[TASK:SUMMARIZE]')) text = 'They talked about the ship.';
     if (sys.startsWith('[TASK:FACTS]')) text = '["The captain likes black coffee."]';
+    if (sys.startsWith('[TASK:CLASSIFY]')) text = mode === 'dice' ? '{"attempt":true,"type":"intimacy","size":1,"goal":"say_something_seductive"}' : '{"attempt":false}';
     if (mode === 'cut' && !sys.startsWith('[TASK:')) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: '*She sighs.* "Fine, if it is for science... If' }, finish_reason: 'length' }],
         usage: { total_tokens: 3000, cost: 0.002, completion_tokens: 700, completion_tokens_details: { reasoning_tokens: 520 } } }) });
@@ -118,6 +119,29 @@ const path = require('path');
   const status = await page.textContent('#chatstatus');
   if (!/last reply: 700\/1500 tokens, 520 reasoning, end: length/.test(status)) errors.push('status line lacks usage: ' + status);
   await shot('6b');
+  mode = 'ok';
+
+  // 7c. dice: an attempt gets a roll line between the messages; Settings can hide it
+  mode = 'dice';
+  await page.fill('#chatin', 'say something seductive');
+  await page.click('#chatsend');
+  await page.waitForSelector('#chatlog .note.roll');
+  const rollLine = await page.textContent('#chatlog .note.roll');
+  if (!/^🎲 Intimacy: .* vs 8 — /.test(rollLine)) errors.push('roll line wrong: ' + rollLine);
+  const order = await page.evaluate(() => [...document.querySelectorAll('#chatlog > div')].map(d => d.className).slice(-3).join(' | '));
+  if (!/msg me \| note roll \| msg her/.test(order)) errors.push('roll line not between messages: ' + order);
+  const st7 = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).companion);
+  if (st7.checks.pending) errors.push('pending check not committed after her reply');
+  if (!/check: \d+ tokens/.test(await page.textContent('#chatstatus'))) errors.push('status line lacks classifier tokens');
+  await shot('6c');
+  await page.click('nav button:has-text("Settings")');
+  await page.uncheck('#ai-rolls');
+  await page.click('button:has-text("Save AI settings")');
+  await page.click('nav button:has-text("Comms")');
+  if (await page.locator('#chatlog .note.roll').count()) errors.push('roll line still shown when hidden in Settings');
+  await page.click('nav button:has-text("Settings")');
+  await page.check('#ai-rolls');
+  await page.click('button:has-text("Save AI settings")');
   mode = 'ok';
 
   // 8. adult toggle needs a second confirming tap
