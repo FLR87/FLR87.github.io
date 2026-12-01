@@ -61,7 +61,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - OpenRouter requests now send `reasoning: { enabled: false }` (also for summaries / facts). If a model says reasoning is mandatory (400 mentioning reasoning), the game retries once without it and stops sending it for that session.
 - `replyTokens` 700 -> 1500 (headroom only; you pay for tokens actually generated).
 - Fallback: a reply that still hits the limit is shown up to the last full sentence (or trails off with "…" at the last whole word), with open *action* / «quote» closed. The red note and the "last reply" line stay for diagnostics.
-- Not yet checked against the real OpenRouter: watch the "last reply" line — reasoning should now be 0.
+- Checked on the phone with the real OpenRouter (deepseek-v4-flash): a long reply came in whole — "last reply: 311/1500 tokens, 0 reasoning, end: stop". `reasoning: { enabled: false }` works for this model.
 - Tests: 29 logic + 38 companion + 3 browser tests.
 
 ## 0.3.2 — diagnostics for cut-off replies
@@ -74,7 +74,6 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Settings footer no longer says "(stage 2: companion)"; it shows just the build.
 
 ## Next
-0. Playtest 0.3.3 with the real model: check that "last reply" shows 0 reasoning and replies are no longer cut; check reply quality without reasoning.
 1. Dice checks (d20 + her stats vs difficulty; types persuade / request / intimacy / risk / comfort; visible roll line; repeat-attempt penalty).
 2. (done in 0.3.1) Automatic build number: build.js adds .N from build-number.txt; file name keeps x.y.z.
 3. (done) Publishing: every push to main runs tests, builds and deploys site/ to GitHub Pages (.github/workflows/pages.yml).
