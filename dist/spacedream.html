@@ -116,7 +116,7 @@ input[type=range]{padding:0}
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.4.4.11';      // game build, shown in-game and in the file name
+  const BUILD = '0.4.5.12';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1288,7 +1288,7 @@ input[type=range]{padding:0}
       (events.length ? `\nRecent events (oldest first):\n${events.map(e => '- ' + e.text).join('\n')}` : '');
 
     const task = mode === 'react'
-      ? `## Task\nSomething just happened (see recent events). React to it in character, and only to the listed events: do not add new ones (no alarms, readings or surprises). Match the length to how much it matters: small or repeated things get one short line; meaningful moments (a personal gift, a first time, real danger) deserve a fuller reaction of a few sentences. If you are not in the same room (for example the player is on comms), speak as over the ship intercom. Do not ask the player to type anything.`
+      ? `## Task\nSomething just happened (see recent events). React to it in character, and only to the listed events: do not add new ones (no alarms, readings or surprises). Match the length to how much it matters: small or repeated things get one short line; meaningful moments (a personal gift, a first time, real danger) deserve a fuller reaction of a few sentences. You are right there with the player. Do not ask the player to type anything.`
       : '';
 
     const ini = Number((c.sliders || {}).initiative ?? 5);
@@ -1323,8 +1323,21 @@ input[type=range]{padding:0}
     }
     const messages = [{ role: 'system', content: system }, ...history];
     if (mode === 'chat') messages.push({ role: 'user', content: userText });
-    else messages.push({ role: 'user', content: '(ship event)' });
+    // a bare "(ship event)" here made the model invent alarms and sensor contacts; tell it exactly what happened
+    else messages.push({ role: 'user', content: `(What just happened, and nothing else: ${events.map(e => e.text).join(' ') || 'nothing new'})` });
     return { messages, stats: { chars: used, history: history.length, summaries: sums.length, facts: facts.length, journals: js.map(j => j.id) } };
+  }
+
+  // ---------- guard: the model must not invent world events ----------
+  // Prompt rules alone did not stop it (alarms, scanner contacts, debris after a gift while docked), so the code checks too.
+  const INVENTED = /(alarm|alert|sensor|scanner|radar|proximity|incoming|blip|distress|debris|тривог|сигнал|сканер|радар|датчик|індикатор|наближа|уламк|уламок|об['’ʼ]?єкт|аварійн|тревог|объект|обломк|приближа)/i;
+  const DANGER_EVENTS = ['hazard', 'towed', 'lowO2', 'lowFuel', 'assistAvoid', 'stopped'];
+  // True when the reply mentions alarms / contacts while nothing dangerous is going on (docked, or a reaction to calm events).
+  function inventsEvent(text, ctx) {
+    const { game, events = [], mode } = ctx;
+    const calm = !(game && game.danger) && !events.some(e => DANGER_EVENTS.includes(e.type));
+    const quietPlace = mode === 'react' || (game && /docked/.test(game.location || ''));
+    return calm && quietPlace && INVENTED.test(String(text || ''));
   }
 
   // ---------- LLM providers ----------
@@ -1490,6 +1503,16 @@ input[type=range]{padding:0}
       let res = await llm.complete(built.messages, { maxTokens: CFG.replyTokens });
       let parsed = parseReply(res.text, c.name);
       if (res.finish === 'length') parsed.text = trimCut(parsed.text);
+      if (parsed.text && inventsEvent(parsed.text, { game, events, mode })) {
+        const fix = built.messages.slice();
+        fix[0] = { role: 'system', content: fix[0].content + '\n\nYour draft invented an event (an alarm, a sensor or scanner contact, an object or debris nearby, a signal). That did not happen: nothing is going on with the ship. Write the reply again without any of it, reacting only to what actually happened.' };
+        const resF = await llm.complete(fix, { maxTokens: CFG.replyTokens });
+        const pF = parseReply(resF.text, c.name);
+        if (resF.finish === 'length') pF.text = trimCut(pF.text);
+        const cost = (res.cost || 0) + (resF.cost || 0);
+        if (pF.text) { parsed = pF; res = Object.assign({}, resF, { cost }); } else res = Object.assign({}, res, { cost });
+        built.stats.inventedRetry = true;
+      }
       const recent = recentOpenings(mem, 3);
       if (parsed.text && repeatsOpening(parsed.text, recent)) {
         const retry = built.messages.slice();
@@ -1656,7 +1679,7 @@ input[type=range]{padding:0}
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, trimCut, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

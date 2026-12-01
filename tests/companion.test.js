@@ -560,6 +560,42 @@ test('0.4.4: a new relationship stage becomes a pinned memory she always keeps',
   assert.ok(s.companion.memory.messages.some(m => m.role === 'event' && /are now friends/.test(m.text)));
 });
 
+test('0.4.5: a reaction tells the model exactly what happened, not a bare "(ship event)"', () => {
+  const s = SD.newGame(1); s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory();
+  const b = C.buildPrompt({ character: s.companion.character, memory: s.companion.memory, game: SD.getState(s), rel: SD.relView(s), mode: 'react',
+    events: [{ type: 'gift', text: 'The captain gave you a gift: Vintage vinyl record (you already got this recently; react briefly).' }] });
+  const last = b.messages[b.messages.length - 1].content;
+  assert.ok(/^\(What just happened, and nothing else: The captain gave you a gift: Vintage vinyl record/.test(last), last);
+  assert.ok(!b.messages.some(m => m.content === '(ship event)'));
+  assert.ok(!/intercom/.test(b.messages[0].content));
+});
+
+test('0.4.5: an invented alarm while docked is caught by code and rewritten once', async () => {
+  const calls = [];
+  const llm = { async complete(msgs) {
+    calls.push(msgs[0].content);
+    return { text: calls.length === 1
+      ? '*Ліра різко випростується, коли на консолі блимає жовтий індикатор.* «Сканер показує невеликий об\'єкт на нашому курсі.»'
+      : '*Вона крутить платівку в руках.* «Ще одна? Ти мене балуєш.»', cost: 0.001 };
+  } };
+  const { s, comp } = setup(llm);
+  const ev = [{ type: 'gift', importance: 2, text: 'The captain gave you a gift: Vintage vinyl record (you already got this recently; react briefly).' }];
+  const r = await comp.react(SD.getState(s), ev, SD.relView(s));
+  assert.strictEqual(calls.length, 2);
+  assert.ok(/Your draft invented an event/.test(calls[1]));
+  assert.ok(/балуєш/.test(r.text));
+  assert.ok(Math.abs(r.cost - 0.002) < 1e-9, 'both calls are paid for');
+});
+
+test('0.4.5: the guard stays quiet when danger is real or the talk is normal', () => {
+  const docked = { location: 'docked at the station', danger: '' };
+  assert.ok(C.inventsEvent('Сканер показує об\'єкт', { game: docked, events: [], mode: 'chat' }));
+  assert.ok(!C.inventsEvent('Сканер показує тріщину', { game: { location: 'clamped to an asteroid', danger: 'this asteroid is cracked' }, events: [], mode: 'react' }));
+  assert.ok(!C.inventsEvent('That hit rattled the sensors', { game: docked, events: [{ type: 'hazard' }], mode: 'react' }));
+  assert.ok(!C.inventsEvent('The scanner suite needs a firmware update', { game: { location: 'in flight', danger: '' }, events: [], mode: 'chat' }), 'normal talk in flight is not checked');
+  assert.ok(!C.inventsEvent('Ще одна платівка? Ти мене балуєш.', { game: docked, events: [], mode: 'react' }));
+});
+
 test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {
   const { s, comp } = setup(C.stubLLM('Lyra'));
   SD.setStartStage(s, 'friends');

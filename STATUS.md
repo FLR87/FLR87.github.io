@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.4.4** · Living relationship: stats move with success and shared life · 2026-12-01
+Build: **0.4.5** · Invented-event fix: real cause + code guard · 2026-12-01
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,12 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.4.5 — invented events: the real cause and a code guard
+- Playtest on 0.4.4: after a (repeated) gift, docked, she again saw "a yellow indicator… the scanner shows an object on our course". The 0.4.3 prompt rule was not enough.
+- Real cause: in react mode the last user message sent to the model was a bare "(ship event)", which reads as "something happened to the ship"; with a tiny reason to react (repeated gift, "react briefly") the model invented one. Now the last message is "(What just happened, and nothing else: <event lines>)". The "speak over the ship intercom" hint is gone from the react task.
+- Code guard (`inventsEvent` in src/companion.js): when docked or reacting, with no danger in the game state or events, a reply that mentions alarms / sensors / scanner / signal / object / debris / "approaching" (EN, UK, RU) is rewritten once with a note that nothing happened. Costs one extra call only when it fires; normal talk in flight is not checked.
+- Tests: 45 logic + 54 companion + 3 browser tests.
 
 ## 0.4.4 — living relationship
 - Problem: stats barely moved (a whole evening at 30 / 26 / 5). Since 0.4.0 the model's rel is ignored on attempt turns and a success gave nothing (only a natural 20), and game events never touched the relationship although the design doc says they should.
