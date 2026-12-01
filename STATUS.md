@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.3.0** · Stage 2 (companion) · 2026-12-01
+Build: **0.3.0** · Meaning layer 1 · 2026-12-01
 Design doc (ТЗ): https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io, index.html = latest build; Pages is automatic for this repo name)
 Local project: X:\GamesOther\_SpaceDreamProject  (src, tests, dist, backup with full git history, publish\index.html)
