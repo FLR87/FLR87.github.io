@@ -300,7 +300,7 @@ function renderPanel() {
       `</div><div class="why"></div></div>`;
   } else if (state.loc.kind === 'station') {
     const preview = SD.sellPreview(state);
-    const fuelNeed = Math.floor(SD.CFG.fuelMax - state.ship.fuel), hullNeed = Math.floor(SD.CFG.hullMax - state.ship.hull);
+    const fuelNeed = Math.ceil(SD.CFG.fuelMax - state.ship.fuel - 1e-9), hullNeed = Math.ceil(SD.CFG.hullMax - state.ship.hull - 1e-9);
     h += `<div class="card"><h3>Station · ${esc(sec.name)}</h3><p>Docked. Oxygen refilled. Tap an asteroid on the map to head out.</p><div class="btns">` +
       button('Sell cargo', () => act('sellAll'), why('sellAll'), { primary: true, sub: preview ? `+${preview} cr` : 'hold empty' }) +
       button('Refuel', () => act('refuel'), why('refuel'), { sub: fuelNeed ? `${fuelNeed * SD.CFG.fuelPrice} cr` : 'full' }) +

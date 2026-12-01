@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.4.2** · Words are not a siege; she remembers pushing · 2026-12-01
+Build: **0.4.3** · No invented events; fuel tops up to 100 · 2026-12-01
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,12 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.4.3 — no invented events; fuel tops up to 100
+- Playtest: after rest + a repeated gift (docked) her reaction invented an alarm and an object approaching the hull, more than once. The rules banned inventing money / items / discoveries, but not events; high initiative ("carry the scene forward") plus a tiny reason to react filled the gap with drama.
+- Prompt: only the game creates events (no alarms, sensor contacts, debris, malfunctions, damage, distress signals, strangers); docked = safe and quiet. Initiative is personal (words, feelings, plans, moves toward the player), never world events. Reactions answer only the listed events.
+- Fuel stuck at 99: fuel burns in fractions (e.g. 37.4) and refuel bought floor(62.6) = 62 units -> 99.4, then "already full". Refuel and repair now round the need up and cap at max; the station button shows the rounded-up price.
+- Tests: 40 logic + 50 companion + 3 browser tests.
 
 ## 0.4.2 — words are not a siege
 - Playtest on 0.4.1: "Ти розумниця" rolled 16 (a success without pressure) but −3 repeat −3 pushing from earlier compliments made it a refusal; then the model played the refusal like a success ("the ice melted a little", stepping closer).

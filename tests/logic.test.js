@@ -213,6 +213,16 @@ test('FTL jump: only from station, costs fuel, takes time, changes sector', () =
   assert.strictEqual(s.ship.fuel, SD.CFG.fuelMax - SD.CFG.jumpFuel);
 });
 
+test('refuel tops the tank up to exactly 100 even after fractional burn (0.4.3)', () => {
+  const s = SD.newGame(1); s.credits = 1000;
+  s.ship.fuel = 37.4; s.ship.hull = 62.5;
+  assert.ok(SD.refuel(s).ok); assert.ok(SD.repair(s).ok);
+  assert.strictEqual(s.ship.fuel, SD.CFG.fuelMax);
+  assert.strictEqual(s.ship.hull, SD.CFG.hullMax);
+  assert.strictEqual(s.credits, 1000 - 63 * SD.CFG.fuelPrice - 38 * SD.CFG.repairPrice);
+  assert.strictEqual(SD.refuel(s).ok, false, 'now it is really full');
+});
+
 test('station services: refuel and repair cost credits and cap at max', () => {
   const s = SD.newGame(8);
   s.ship.fuel = 50; s.ship.hull = 80; s.credits = 1000;

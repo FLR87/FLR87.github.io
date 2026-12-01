@@ -539,6 +539,17 @@ test('0.4.2: after pushing has cost trust, she remembers it as a fact (once per 
   else assert.strictEqual(facts.length, 0);
 });
 
+test('0.4.3: the model may not invent world events; initiative is personal; reactions stick to the listed events', () => {
+  const s = SD.newGame(1); s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory();
+  const ctx = { character: s.companion.character, memory: s.companion.memory, game: SD.getState(s), rel: SD.relView(s) };
+  const chat = C.buildPrompt(Object.assign({ userText: 'hi' }, ctx)).messages[0].content;
+  assert.ok(/Only the game creates events\. Never invent alarms, sensor readings/.test(chat));
+  assert.ok(/While docked, the ship is safe and quiet/.test(chat));
+  assert.ok(/Initiative is about you as a person .* never about creating events in the world/.test(chat));
+  const react = C.buildPrompt(Object.assign({ mode: 'react', events: [{ text: 'You rested at the station and feel better.' }] }, ctx)).messages[0].content;
+  assert.ok(/only to the listed events: do not add new ones/.test(react));
+});
+
 test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {
   const { s, comp } = setup(C.stubLLM('Lyra'));
   SD.setStartStage(s, 'friends');

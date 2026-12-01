@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.4.2';      // game build, shown in-game and in the file name
+  const BUILD = '0.4.3';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -580,22 +580,23 @@
 
   function refuel(state) {
     if (!docked(state)) return fail('Dock at a station to refuel.');
-    const need = Math.floor(CFG.fuelMax - state.ship.fuel);
+    // fuel burns in fractions (99.4 is possible): round the need up, or the tank could never be topped up to 100
+    const need = Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9);
     if (need <= 0) return fail('Tank is already full.');
     const units = Math.min(need, Math.floor(state.credits / CFG.fuelPrice));
     if (units <= 0) return fail('Not enough credits.');
-    state.ship.fuel += units;
+    state.ship.fuel = Math.min(CFG.fuelMax, state.ship.fuel + units);
     state.credits -= units * CFG.fuelPrice;
     return { ok: true, events: [{ type: 'refuel', units }] };
   }
 
   function repair(state) {
     if (!docked(state)) return fail('Dock at a station to repair.');
-    const need = Math.floor(CFG.hullMax - state.ship.hull);
+    const need = Math.ceil(CFG.hullMax - state.ship.hull - 1e-9);
     if (need <= 0) return fail('Hull is intact.');
     const pts = Math.min(need, Math.floor(state.credits / CFG.repairPrice));
     if (pts <= 0) return fail('Not enough credits.');
-    state.ship.hull += pts;
+    state.ship.hull = Math.min(CFG.hullMax, state.ship.hull + pts);
     state.credits -= pts * CFG.repairPrice;
     return { ok: true, events: [{ type: 'repair', pts }] };
   }
