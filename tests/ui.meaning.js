@@ -10,6 +10,7 @@ const path = require('path');
   await page.route('https://openrouter.ai/api/v1/chat/completions', route => {
     const body = JSON.parse(route.request().postData());
     prompts.push(body.messages[0].content);
+    page.evaluate(n => { window.__calls = n; }, prompts.length).catch(() => {});
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: '*She turns the coffee bag in her hands.* "Real beans? You remembered."\n<meta>{"mood":"happy","rel":{"affinity":1},"hint":null}</meta>' } }], usage: { cost: 0.0005 } }) });
   });
   await page.goto('file://' + path.join(__dirname, '../dist/spacedream.html'));
@@ -40,12 +41,28 @@ const path = require('path');
   if (!/Your own condition: energy \d+%/.test(sys)) errors.push('condition not in prompt');
   await page.screenshot({ path: 'shots/m2-gift.png', fullPage: true });
 
+  // two quick gifts in a row: the second reaction must be queued, not dropped
+  await page.click('nav button:has-text("Map")');
+  if (!(await page.isVisible('button:has-text("Station snacks")'))) await page.click('button:has-text("Shop")');
+  await page.click('button:has-text("Station snacks")');
+  await page.click('button:has-text("Station snacks")');
+  await page.click('nav button:has-text("Comms")');
+  const before = prompts.length;
+  await page.click('[data-give="snacks"]');
+  await page.click('[data-give="snacks"]');
+  await page.waitForFunction(n => window.__calls >= n, before + 2, { timeout: 8000 }).catch(() => {});
+  if (prompts.length < before + 2) errors.push(`second gift got no reaction (${prompts.length - before} calls)`);
+
   // rest
   await page.click('nav button:has-text("Map")');
   await page.click('button:has-text("Rest in quarters")');
   await page.waitForSelector('text=Resting in the station quarters');
   await page.waitForSelector('button:has-text("Sell cargo")', { timeout: 30000 });
-  if ((await page.textContent('#credits')) !== '45 cr') errors.push('rest did not cost 30');
+  if ((await page.textContent('#credits')) !== '25 cr') errors.push('rest did not cost 30: ' + await page.textContent('#credits'));
+
+  // docked after the rest: oxygen must be full
+  const o2 = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).ship.o2);
+  if (o2 !== 100) errors.push('oxygen not full while docked: ' + o2);
 
   // crew card on the ship tab
   await page.click('nav button:has-text("Ship")');

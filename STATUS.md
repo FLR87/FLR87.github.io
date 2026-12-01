@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.3.0** · Meaning layer 1 · 2026-12-01
+Build: **0.3.1** · Meaning layer 1 + fixes · 2026-12-01
 Design doc (ТЗ): https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io, index.html = latest build; Pages is automatic for this repo name)
 Local project: X:\GamesOther\_SpaceDreamProject  (src, tests, dist, backup with full git history, publish\index.html)
@@ -58,7 +58,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 
 ## Next
 1. Dice checks (d20 + her stats vs difficulty; types persuade / request / intimacy / risk / comfort; visible roll line; repeat-attempt penalty).
-2. Automatic build number: version x.y.z.b, b grows with every build; file name keeps x.y.z.
+2. (done in 0.3.1) Automatic build number: build.js adds .N from build-number.txt; file name keeps x.y.z.
 3. Easier publishing of new builds to GitHub Pages (connector cannot create repos and sends files only as text).
 4. Meaning layer 2 + relationships: her wants as tasks with real cost, promises, refusing risky orders at low trust, discoveries checked by dice.
 

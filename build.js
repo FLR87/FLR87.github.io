@@ -11,7 +11,13 @@ const out = html.replace('/*LOGIC*/', () => logic).replace('/*COMPANION*/', () =
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
 const build = (logic.match(/BUILD = '([^']+)'/) || [])[1];
 if (!build) throw new Error('BUILD constant missing in logic.js');
+const counterFile = path.join(__dirname, 'build-number.txt');
+const n = (parseInt(fs.existsSync(counterFile) ? fs.readFileSync(counterFile, 'utf8') : '0', 10) || 0) + 1;
+fs.writeFileSync(counterFile, String(n));
+const full = `${build}.${n}`;
+const stamped = out.replace(`BUILD = '${build}'`, `BUILD = '${full}'`);
 const name = `spacedream-v${build}.html`;
-fs.writeFileSync(path.join(__dirname, 'dist', name), out);
-fs.writeFileSync(path.join(__dirname, 'dist/spacedream.html'), out);   // stable name for tests
+fs.writeFileSync(path.join(__dirname, 'dist', name), stamped);
+fs.writeFileSync(path.join(__dirname, 'dist/spacedream.html'), stamped);
+console.log('build', full);
 console.log('built dist/' + name, (out.length / 1024).toFixed(1) + ' KB');

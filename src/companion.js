@@ -169,6 +169,7 @@
       `Location: ${g.location}${g.target ? ' (' + g.target + ')' : ''}. Sector ${g.sector} (depth ${g.depth}).`,
       `Fuel ${g.fuelPct}%, oxygen ${g.o2Pct}%, hull ${g.hullPct}%. Cargo ${g.cargoUsed}/${g.cargoMax}: ${cargo}. Credits: ${g.credits}.`,
       g.danger ? `Danger: ${g.danger}.` : '',
+      /docked/.test(g.location) ? 'Docked: the station supplies air and power, so the ship is safe here; do not worry about oxygen while docked.' : '',
       g.energy != null ? `Your own condition: energy ${g.energy}%, stress ${g.stress}%. This is real and set by what happened; let it show (low energy: shorter, slower, yawning; high stress: tense, snappy). Words alone cannot change it.` : '',
       g.locker ? `Personal items aboard (ship locker): ${g.locker.length ? g.locker.join(', ') : 'nothing'}.` : '',
       g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
@@ -248,7 +249,7 @@
       (events.length ? `\nRecent events (oldest first):\n${events.map(e => '- ' + e.text).join('\n')}` : '');
 
     const task = mode === 'react'
-      ? `## Task\nSomething just happened (see recent events). React to it in character with one or two short sentences, as you would over the ship intercom. Do not ask the player to type anything.`
+      ? `## Task\nSomething just happened (see recent events). React to it in character. Match the length to how much it matters: small or repeated things get one short line; meaningful moments (a personal gift, a first time, real danger) deserve a fuller reaction of a few sentences. If you are not in the same room (for example the player is on comms), speak as over the ship intercom. Do not ask the player to type anything.`
       : '';
 
     const ini = Number((c.sliders || {}).initiative ?? 5);

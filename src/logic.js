@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.3.0';      // game build, shown in-game and in the file name
+  const BUILD = '0.3.1';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -277,7 +277,10 @@
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
       case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
-      case 'gift': return [2, `The captain gave you a gift: ${ITEMS[e.item].name}` + (e.repeat ? ' (you already got this recently).' : '.')];
+      case 'gift': {
+        const it = ITEMS[e.item], big = it.kind === 'keepsake' && !e.repeat;
+        return [big ? 3 : 2, `The captain gave you a gift: ${it.name}` + (e.repeat ? ' (you already got this recently; react briefly).' : big ? ' (a keepsake, something personal and meaningful; this matters to you).' : ' (a small everyday thing; a short reaction is enough).')];
+      }
       case 'bought': return [0, `Bought ${ITEMS[e.item].name}.`];
       case 'assistAvoid': return [2, 'Your drone spotted a fracture in time; the drill stopped before it burst. No damage.'];
       case 'assistBonus': return [1, 'Your drone recovered an extra unit of ore.'];
@@ -308,6 +311,10 @@
     return c.events.filter(e => e.seq > c.seen && e.importance >= (minImportance || 1));
   }
 
+  function dockRefill(state) {
+    state.ship.o2 = CFG.o2Max;
+    if (state.warn) state.warn.o2 = false;
+  }
   function sectorOf(state) { return genSector(state.seed, state.sector); }
   function asteroidLeft(state, sec, a) { return Math.max(0, a.amount - (state.mined[sec.id + ':' + a.id] || 0)); }
   function cargoUsed(state) { return ORE_KEYS.reduce((s, k) => s + (state.cargo[k] || 0), 0); }
@@ -446,7 +453,8 @@
     state.act = null;
     state.loc = { kind: 'station' };
     state.pos = { x: CFG.station.x, y: CFG.station.y };
-    state.ship.o2 = Math.max(state.ship.o2, 25);
+    state.ship.o2 = CFG.o2Max;
+    if (state.warn) state.warn.o2 = false;
     state.ship.fuel = Math.max(state.ship.fuel, 10);
     state.ship.hull = Math.max(state.ship.hull, 10);
     state.stats.tows++;
@@ -494,6 +502,7 @@
         if (act.type === 'travel') {
           state.pos = { ...act.to };
           state.loc = { kind: act.target.kind, id: act.target.id };
+          if (act.target.kind === 'station') dockRefill(state);
           state.stats.trips++;
           const ev = { type: 'arrive', target: act.target.kind };
           if (act.target.kind === 'asteroid') {
@@ -509,6 +518,7 @@
           state.sector = act.to;
           state.loc = { kind: 'station' };
           state.pos = { x: CFG.station.x, y: CFG.station.y };
+          dockRefill(state);
           events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name });
         }
       }
@@ -583,6 +593,7 @@
     }
     if (state.v !== VERSION) throw new Error('version');
     if (!state.locker) state.locker = {};
+    if (state.loc && state.loc.kind === 'station' && !state.act) dockRefill(state);
     const c = state.companion;
     if (!c.cond) c.cond = { energy: 80, stress: 15 };
     if (!c.owned) c.owned = [];

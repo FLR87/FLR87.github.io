@@ -54,12 +54,15 @@ async function sendChat(text, inputEl) {
     pending = false; optimistic = null;
     if (failed && inputEl && !inputEl.value) inputEl.value = text;
     renderAllChat();
+    runQueuedReact();
   }
 }
 
+let reactQueued = false;
 async function maybeReact(force) {
   const c = cs();
-  if (!live() || (!c.settings.react && !force) || pending) return;
+  if (!live() || (!c.settings.react && !force)) return;
+  if (pending) { if (force) reactQueued = true; return; }
   if (!SD.peekEvents(state, 2).length) return;
   if (!force && (state.time - c.lastReact < 45 || Date.now() - lastReactReal < 20000)) return;
   if (!canSpend()) return;
@@ -72,8 +75,9 @@ async function maybeReact(force) {
     if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint); }
     save();
   } catch (e) { note('Comms down: ' + e.message, 'bad'); }
-  finally { pending = false; renderAllChat(); }
+  finally { pending = false; renderAllChat(); runQueuedReact(); }
 }
+function runQueuedReact() { if (reactQueued) { reactQueued = false; setTimeout(() => maybeReact(true), 50); } }
 
 // ---------- comms view ----------
 function relBar(label, v) { return `<div class="bar"><div class="row"><span>${label}</span><span>${v}</span></div><div class="track"><div class="fill" style="width:${v}%;background:#9b7de0"></div></div></div>`; }
@@ -95,7 +99,7 @@ function giveGift(id) {
   if (!r.ok) { note(r.reason, 'bad'); return; }
   onEvents(r.events); save();
   renderAllChat();
-  maybeReact(true);
+  if (live()) maybeReact(true);
 }
 function renderChatLog() {
   const el = $('chatlog'); if (!el) return;

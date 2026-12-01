@@ -113,7 +113,7 @@ input[type=range]{padding:0}
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.3.0';      // game build, shown in-game and in the file name
+  const BUILD = '0.3.1.1';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -387,7 +387,10 @@ input[type=range]{padding:0}
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
       case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
-      case 'gift': return [2, `The captain gave you a gift: ${ITEMS[e.item].name}` + (e.repeat ? ' (you already got this recently).' : '.')];
+      case 'gift': {
+        const it = ITEMS[e.item], big = it.kind === 'keepsake' && !e.repeat;
+        return [big ? 3 : 2, `The captain gave you a gift: ${it.name}` + (e.repeat ? ' (you already got this recently; react briefly).' : big ? ' (a keepsake, something personal and meaningful; this matters to you).' : ' (a small everyday thing; a short reaction is enough).')];
+      }
       case 'bought': return [0, `Bought ${ITEMS[e.item].name}.`];
       case 'assistAvoid': return [2, 'Your drone spotted a fracture in time; the drill stopped before it burst. No damage.'];
       case 'assistBonus': return [1, 'Your drone recovered an extra unit of ore.'];
@@ -418,6 +421,10 @@ input[type=range]{padding:0}
     return c.events.filter(e => e.seq > c.seen && e.importance >= (minImportance || 1));
   }
 
+  function dockRefill(state) {
+    state.ship.o2 = CFG.o2Max;
+    if (state.warn) state.warn.o2 = false;
+  }
   function sectorOf(state) { return genSector(state.seed, state.sector); }
   function asteroidLeft(state, sec, a) { return Math.max(0, a.amount - (state.mined[sec.id + ':' + a.id] || 0)); }
   function cargoUsed(state) { return ORE_KEYS.reduce((s, k) => s + (state.cargo[k] || 0), 0); }
@@ -556,7 +563,8 @@ input[type=range]{padding:0}
     state.act = null;
     state.loc = { kind: 'station' };
     state.pos = { x: CFG.station.x, y: CFG.station.y };
-    state.ship.o2 = Math.max(state.ship.o2, 25);
+    state.ship.o2 = CFG.o2Max;
+    if (state.warn) state.warn.o2 = false;
     state.ship.fuel = Math.max(state.ship.fuel, 10);
     state.ship.hull = Math.max(state.ship.hull, 10);
     state.stats.tows++;
@@ -604,6 +612,7 @@ input[type=range]{padding:0}
         if (act.type === 'travel') {
           state.pos = { ...act.to };
           state.loc = { kind: act.target.kind, id: act.target.id };
+          if (act.target.kind === 'station') dockRefill(state);
           state.stats.trips++;
           const ev = { type: 'arrive', target: act.target.kind };
           if (act.target.kind === 'asteroid') {
@@ -619,6 +628,7 @@ input[type=range]{padding:0}
           state.sector = act.to;
           state.loc = { kind: 'station' };
           state.pos = { x: CFG.station.x, y: CFG.station.y };
+          dockRefill(state);
           events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name });
         }
       }
@@ -693,6 +703,7 @@ input[type=range]{padding:0}
     }
     if (state.v !== VERSION) throw new Error('version');
     if (!state.locker) state.locker = {};
+    if (state.loc && state.loc.kind === 'station' && !state.act) dockRefill(state);
     const c = state.companion;
     if (!c.cond) c.cond = { energy: 80, stress: 15 };
     if (!c.owned) c.owned = [];
@@ -886,6 +897,7 @@ input[type=range]{padding:0}
       `Location: ${g.location}${g.target ? ' (' + g.target + ')' : ''}. Sector ${g.sector} (depth ${g.depth}).`,
       `Fuel ${g.fuelPct}%, oxygen ${g.o2Pct}%, hull ${g.hullPct}%. Cargo ${g.cargoUsed}/${g.cargoMax}: ${cargo}. Credits: ${g.credits}.`,
       g.danger ? `Danger: ${g.danger}.` : '',
+      /docked/.test(g.location) ? 'Docked: the station supplies air and power, so the ship is safe here; do not worry about oxygen while docked.' : '',
       g.energy != null ? `Your own condition: energy ${g.energy}%, stress ${g.stress}%. This is real and set by what happened; let it show (low energy: shorter, slower, yawning; high stress: tense, snappy). Words alone cannot change it.` : '',
       g.locker ? `Personal items aboard (ship locker): ${g.locker.length ? g.locker.join(', ') : 'nothing'}.` : '',
       g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
@@ -965,7 +977,7 @@ input[type=range]{padding:0}
       (events.length ? `\nRecent events (oldest first):\n${events.map(e => '- ' + e.text).join('\n')}` : '');
 
     const task = mode === 'react'
-      ? `## Task\nSomething just happened (see recent events). React to it in character with one or two short sentences, as you would over the ship intercom. Do not ask the player to type anything.`
+      ? `## Task\nSomething just happened (see recent events). React to it in character. Match the length to how much it matters: small or repeated things get one short line; meaningful moments (a personal gift, a first time, real danger) deserve a fuller reaction of a few sentences. If you are not in the same room (for example the player is on comms), speak as over the ship intercom. Do not ask the player to type anything.`
       : '';
 
     const ini = Number((c.sliders || {}).initiative ?? 5);
@@ -1628,12 +1640,15 @@ async function sendChat(text, inputEl) {
     pending = false; optimistic = null;
     if (failed && inputEl && !inputEl.value) inputEl.value = text;
     renderAllChat();
+    runQueuedReact();
   }
 }
 
+let reactQueued = false;
 async function maybeReact(force) {
   const c = cs();
-  if (!live() || (!c.settings.react && !force) || pending) return;
+  if (!live() || (!c.settings.react && !force)) return;
+  if (pending) { if (force) reactQueued = true; return; }
   if (!SD.peekEvents(state, 2).length) return;
   if (!force && (state.time - c.lastReact < 45 || Date.now() - lastReactReal < 20000)) return;
   if (!canSpend()) return;
@@ -1646,8 +1661,9 @@ async function maybeReact(force) {
     if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint); }
     save();
   } catch (e) { note('Comms down: ' + e.message, 'bad'); }
-  finally { pending = false; renderAllChat(); }
+  finally { pending = false; renderAllChat(); runQueuedReact(); }
 }
+function runQueuedReact() { if (reactQueued) { reactQueued = false; setTimeout(() => maybeReact(true), 50); } }
 
 // ---------- comms view ----------
 function relBar(label, v) { return `<div class="bar"><div class="row"><span>${label}</span><span>${v}</span></div><div class="track"><div class="fill" style="width:${v}%;background:#9b7de0"></div></div></div>`; }
@@ -1669,7 +1685,7 @@ function giveGift(id) {
   if (!r.ok) { note(r.reason, 'bad'); return; }
   onEvents(r.events); save();
   renderAllChat();
-  maybeReact(true);
+  if (live()) maybeReact(true);
 }
 function renderChatLog() {
   const el = $('chatlog'); if (!el) return;

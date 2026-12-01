@@ -309,6 +309,30 @@ test('a stressed, exhausted companion helps less', () => {
   assert.ok(SD.crewHelp(s) < good - 0.4);
 });
 
+test('docking refills oxygen at once, even though time stands still while docked', () => {
+  const s = SD.newGame(7);
+  flyTo(s, { kind: 'asteroid', id: 0 });
+  flyTo(s, { kind: 'station' });
+  assert.strictEqual(s.ship.o2, SD.CFG.o2Max);
+  assert.strictEqual(s.warn.o2, false);
+});
+
+test('FTL arrival and tows also refill oxygen; stuck saves are repaired on load', () => {
+  const s = SD.newGame(7); s.ship.fuel = 1e6;
+  SD.startJump(s, 1); run(s, SD.CFG.jumpTime + 1);
+  assert.strictEqual(s.ship.o2, SD.CFG.o2Max);
+  s.ship.o2 = 77;                         // a save from 0.3.0 stuck at the station
+  const back = SD.deserialize(SD.serialize(s));
+  assert.strictEqual(back.ship.o2, SD.CFG.o2Max);
+});
+
+test('gift importance: first keepsake matters more than snacks or a repeat', () => {
+  const imp = e => SD.eventInfo(e)[0];
+  assert.strictEqual(imp({ type: 'gift', item: 'vinyl', repeat: 0 }), 3);
+  assert.strictEqual(imp({ type: 'gift', item: 'snacks', repeat: 0 }), 2);
+  assert.strictEqual(imp({ type: 'gift', item: 'vinyl', repeat: 1 }), 2);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
