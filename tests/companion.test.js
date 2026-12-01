@@ -274,6 +274,12 @@ test('each stage maps to its own behaviour, and the stage block overrides a slow
   }
 });
 
+test('player actions are narrated only on explicit request', () => {
+  const s = SD.newGame(1);
+  const sys = C.buildPrompt({ character: C.defaultCharacter(), memory: C.newMemory(), settings: {}, game: SD.getState(s), rel: SD.relView(s), userText: 'x' }).messages[0].content;
+  assert.ok(/Do not narrate what the player does, says or feels, unless the player explicitly asks/.test(sys));
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

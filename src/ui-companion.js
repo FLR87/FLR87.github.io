@@ -4,7 +4,7 @@ let comp = null, pending = false, lastReactReal = 0, notes = [], commsSub = 'cha
 const HINT_TEXT = { return_to_station: 'head back to the station', refuel: 'refuel', repair: 'repair the hull', sell_cargo: 'sell the cargo', avoid_hazard: 'stay away from cracked rocks', explore: 'explore further out', rest: 'take a break' };
 
 function cs() { return state.companion; }
-function fmt(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>'); }
+function fmt(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>').replace(/\*/g, ''); }
 function ensureCompanion() {
   const c = cs();
   if (!c.character) c.character = Companion.defaultCharacter();

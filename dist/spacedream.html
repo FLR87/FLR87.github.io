@@ -113,7 +113,7 @@ input[type=range]{padding:0}
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.2.5';      // game build, shown in-game and in the file name
+  const BUILD = '0.2.6';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -793,6 +793,7 @@ input[type=range]{padding:0}
       `You are ${name}, a character in SpaceDream, a space-mining game. You are a member of the player's crew, aboard their ship. Never break character, never mention being an AI or a model.`,
       `Language: write everything in ${settings.lang || 'English'} (see the language rule at the end).`,
       'This is a face-to-face scene aboard the ship, not a text chat: the player is right there with you. First react to what the player just said or did, and answer their questions directly. Description serves the conversation, it never replaces it: keep action beats short and varied, and let most of the reply be you talking to the player.',
+      'Describe only your own actions, words, thoughts and feelings. Do not narrate what the player does, says or feels, unless the player explicitly asks you to describe the scene or their actions; then do it for that reply only.',
       'Never start two replies the same way, and never reuse phrases from the example messages; they only show the voice. Vary how replies end too: a statement, an action, a joke, a question; do not end every reply by watching the player and waiting for an answer.',
       'You cannot change credits, cargo, fuel, oxygen, hull, the ship or where it is. Only the player does things in the game; you can talk, feel, advise and remember. If asked to give money or items, refuse in character.',
       'All characters are adults (18+). Never write sexual or romantic content involving minors or anyone who looks or acts like a child, and never sexual content involving animals, incest, non-consent or real people. If the player pushes for that, refuse in character and change the subject.',
@@ -1167,7 +1168,7 @@ const LINES = {
   lowO2: ['Oxygen is getting low. We should head back soon.'],
   lowFuel: ['Fuel is low. Watch the distance to the station.'],
 };
-function say(text) { $('say').innerHTML = esc(text).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>'); }
+function say(text) { $('say').innerHTML = esc(text).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>').replace(/\*/g, ''); }
 function line(arr) { if (!live()) say(pick(arr)); }
 function sys(text) { logLines.unshift(text); logLines = logLines.slice(0, 6); $('log').innerHTML = logLines.map(l => `<div>${esc(l)}</div>`).join(''); }
 
@@ -1426,7 +1427,7 @@ let comp = null, pending = false, lastReactReal = 0, notes = [], commsSub = 'cha
 const HINT_TEXT = { return_to_station: 'head back to the station', refuel: 'refuel', repair: 'repair the hull', sell_cargo: 'sell the cargo', avoid_hazard: 'stay away from cracked rocks', explore: 'explore further out', rest: 'take a break' };
 
 function cs() { return state.companion; }
-function fmt(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>'); }
+function fmt(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>').replace(/\*/g, ''); }
 function ensureCompanion() {
   const c = cs();
   if (!c.character) c.character = Companion.defaultCharacter();
