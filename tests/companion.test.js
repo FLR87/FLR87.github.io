@@ -263,6 +263,17 @@ test('a reply that repeats a recent opening is regenerated once', async () => {
   assert.ok(Math.abs(r.cost - 0.002) < 1e-9, 'both calls are counted');
 });
 
+test('each stage maps to its own behaviour, and the stage block overrides a slow-burn sheet', () => {
+  for (const [stage, expect, word] of [['acquaintances', 'acquaintances', 'do not flirt'], ['friends', 'friends', 'inside jokes'], ['close', 'close', 'flirt openly'], ['devoted', 'devoted', 'romantic couple']]) {
+    const s = SD.newGame(1);
+    SD.setStartStage(s, stage);
+    assert.strictEqual(SD.relView(s).stage, expect, stage);
+    const sys = C.buildPrompt({ character: C.defaultCharacter(), memory: C.newMemory(), settings: {}, game: SD.getState(s), rel: SD.relView(s), userText: 'x' }).messages[0].content;
+    assert.ok(sys.includes(word), stage + ' -> ' + word);
+    assert.ok(sys.indexOf('relationship with the player right now') > sys.indexOf('Kepler-42b'), 'relationship comes after the sheet');
+  }
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

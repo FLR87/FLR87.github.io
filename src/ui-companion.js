@@ -145,8 +145,8 @@ function renderCharacter(v) {
      ${ta('example', 'Example message', c.example, L.example, 3)}
      ${ta('player', 'Who you are (player persona)', c.player, L.player, 3)}
      ${sld('sarcasm', 'Sarcasm', sl.sarcasm ?? 5)}${sld('openness', 'Openness', sl.openness ?? 5)}${sld('jealousy', 'Jealousy', sl.jealousy ?? 2)}
-     <label class="f" for="ce-stage">Starting relationship (applies only while the chat is empty)</label>
-     <select id="ce-stage">${['acquaintances', 'friends', 'close'].map(x => `<option ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+     <label class="f" for="ce-stage">Relationship stage (saving a new stage sets trust, affinity and intimacy right away; clearing memory returns to it)</label>
+     <select id="ce-stage">${['acquaintances', 'friends', 'close', 'devoted'].map(x => `<option ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
      <div class="why"></div>
      <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back to chat', () => { commsSub = 'chat'; renderComms(); })}</div>
      <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
@@ -177,7 +177,7 @@ function saveCharacter() {
   const stageChanged = next.startStage !== c.startStage;
   Object.assign(c, next);
   cs().memory.keyMemories = km;
-  if (stageChanged && !cs().memory.messages.length) SD.setStartStage(state, next.startStage);
+  if (stageChanged) SD.setStartStage(state, next.startStage);
   save(); buildComp();
   whyEl().textContent = 'Saved.';
   $('ava').textContent = c.name.slice(0, 1).toUpperCase();
@@ -206,12 +206,14 @@ function renderMemory(v) {
       <div class="chatin"><input id="mem-f" maxlength="${L.factText}" placeholder="Add a fact by hand"><button data-mem="fadd">Add</button></div></div>
      <div class="card"><h3>Long-term summaries</h3>${sums}</div>
      <div class="card"><h3>Recent messages</h3><p>${mem.messages.length} messages kept word for word.</p>
-      <div class="btns one">${button(clearConfirm ? 'Tap again to clear everything' : 'Clear chat and all memory', clearMemory)}</div></div>`;
+      <div class="btns one">${button(clearConfirm ? 'Tap again to clear everything' : 'Clear chat and all memory', clearMemory, null, { sub: 'relationship goes back to the chosen stage' })}</div></div>`;
 }
 function clearMemory() {
   if (!clearConfirm) { clearConfirm = true; renderComms(); setTimeout(() => { clearConfirm = false; if (view === 'comms' && commsSub === 'memory') renderComms(); }, 4000); return; }
   clearConfirm = false;
   cs().memory = Companion.newMemory();
+  SD.setStartStage(state, cs().character.startStage || 'acquaintances');
+  cs().mood = 'calm';
   save(); buildComp(); commsSub = 'chat'; renderComms();
 }
 function memAction(act, id) {

@@ -206,7 +206,17 @@
       c.player ? `## The player\n${c.player}` : '',
     ].filter(Boolean).join('\n');
 
-    const relBlock = rel ? `## Your relationship with the player\nTrust ${rel.trust}/100, affinity ${rel.affinity}/100, intimacy ${rel.intimacy}/100 (stage: ${rel.stage}). Current mood: ${rel.mood || 'calm'}. Let these numbers shape how open and warm you are.` : '';
+    const STAGE_GUIDE = {
+      strangers: 'You barely know the player. Polite, guarded, professional; you keep personal topics and feelings to yourself.',
+      acquaintances: 'You work together and are getting to know each other. Friendly but reserved; light teasing at most; you rarely share anything personal and you do not flirt.',
+      friends: 'You are real friends. Relaxed, open, playful teasing, inside jokes; you share personal worries and memories, you enjoy their company and show it. Occasional light flirting is possible, nothing more.',
+      close: 'You are emotionally close and attracted to each other. Warm and affectionate: you seek their company, touch comes naturally (a hand on the shoulder, leaning in), you flirt openly, say what you feel, and get protective. Romance is on the table when the moment fits.',
+      devoted: 'You are deeply bonded, a romantic couple in all but name or truly together. Tender, intimate, trusting completely; you are open about love, longing and desire when the moment fits.',
+    };
+    const relBlock = rel ? `## Your relationship with the player right now (more important than the starting point in your sheet)\n` +
+      `Stage: ${rel.stage}. ${STAGE_GUIDE[rel.stage] || ''}\n` +
+      `Trust ${rel.trust}/100, affinity ${rel.affinity}/100, intimacy ${rel.intimacy}/100. Current mood: ${rel.mood || 'calm'}.\n` +
+      `If your character sheet describes a slow-burn or reserved start, that describes how things began; this stage is where the two of you are now, so act on it.` : '';
 
     const keyBlock = mem.keyMemories && mem.keyMemories.trim() ? `## Key memories (always true)\n${mem.keyMemories.trim()}` : '';
 
@@ -245,7 +255,7 @@
     const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
       `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
       `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
-    const system = [rules, charBlock, relBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
+    const system = [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');

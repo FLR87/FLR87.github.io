@@ -1,0 +1,1781 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>SpaceDream</title>
+<style>
+:root{--bg:#0b0e17;--panel:#141a2a;--panel2:#1b2337;--line:#2a3550;--text:#e6ebf5;--dim:#8d98b3;--accent:#4fd1c5;--warn:#f0b44c;--bad:#ef6b6b;--good:#6fd98a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#app{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding:0 10px env(safe-area-inset-bottom)}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 2px 8px}
+header .sec{font-weight:600;letter-spacing:.3px}
+header .sec small{color:var(--dim);font-weight:400;margin-left:6px}
+header .cr{color:var(--warn);font-weight:600}
+main{flex:1}
+#map{width:100%;display:block;background:#070a12;border:1px solid var(--line);border-radius:12px;touch-action:manipulation;user-select:none}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:10px 2px}
+.bar{font-size:12px;color:var(--dim)}
+.bar .row{display:flex;justify-content:space-between}
+.bar .track{height:6px;background:var(--panel2);border-radius:3px;margin-top:3px;overflow:hidden}
+.bar .fill{height:100%;border-radius:3px;transition:width .2s}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.card h3{margin:0 0 4px;font-size:15px}
+.card p{margin:0 0 8px;color:var(--dim);font-size:13px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btns.one{grid-template-columns:1fr}
+button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 10px;min-height:46px;cursor:pointer;text-align:center}
+button.primary{background:#16413f;border-color:var(--accent)}
+button:active{transform:scale(.98)}
+button.off{opacity:.45}
+button small{display:block;font-size:11px;color:var(--dim);margin-top:2px}
+.why{font-size:12px;color:var(--warn);margin-top:6px;min-height:0}
+.progress{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;margin:6px 0 2px}
+.progress div{height:100%;background:var(--accent);width:0}
+.comms{display:flex;gap:10px;align-items:flex-start}
+.ava{width:38px;height:38px;flex:none;border-radius:50%;background:#2c2350;color:#c9b8ff;display:flex;align-items:center;justify-content:center;font-weight:600}
+.say{background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:14px;flex:1}
+.log{margin-top:8px;font-size:12px;color:var(--dim);max-height:90px;overflow:hidden}
+.log div{padding:1px 0}
+nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 0 10px;background:linear-gradient(transparent,var(--bg) 30%)}
+nav button{min-height:44px;padding:8px}
+nav button.on{border-color:var(--accent);color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--dim);font-weight:500;font-size:12px}
+td.n,th.n{text-align:right}
+textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px monospace}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+[hidden]{display:none!important}
+.chatlog{max-height:52vh;min-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px}
+.msg{padding:8px 10px;border-radius:10px;font-size:14px;max-width:88%;white-space:pre-wrap;word-wrap:break-word}
+.msg.me{align-self:flex-end;background:#16413f}
+.msg.her{align-self:flex-start;background:var(--panel2)}
+.msg.her b{color:#c9b8ff;font-weight:600;margin-right:4px}
+.typing{opacity:.7;font-style:italic}
+.note{align-self:center;font-size:12px;color:var(--dim);text-align:center;padding:2px 6px}
+.note.bad{color:var(--bad)}
+.chatin{display:flex;gap:8px;margin-top:8px;align-items:stretch}
+.chatin textarea,.chatin input{flex:1;min-height:46px;font:14px system-ui;width:auto}
+.chatin button{flex:none;min-width:72px}
+input,select{font:14px system-ui;background:#070a12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
+input[type=checkbox]{width:auto;transform:scale(1.3);margin-right:8px}
+input[type=range]{padding:0}
+.f{display:block;font-size:12px;color:var(--dim);margin:12px 0 4px}
+.chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);margin:2px 4px 2px 0}
+.hint{font-size:12px;color:var(--accent);margin-top:6px}
+.item{border-top:1px solid var(--line);padding:8px 0}
+.item .t{font-size:13px;white-space:pre-wrap}
+.item .a{display:flex;gap:6px;margin-top:6px}
+.item .a button{min-height:34px;padding:4px 10px;font-size:12px}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="sec" id="secName">SpaceDream</div>
+    <div style="text-align:right"><div class="cr" id="credits">0 cr</div><div id="clock" style="font-size:12px;color:var(--dim)"></div></div>
+  </header>
+  <main>
+    <section id="view-map">
+      <svg id="map" viewBox="0 0 340 220" aria-label="Sector map"></svg>
+      <div id="legend" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--dim);margin:6px 2px 0"></div>
+      <div class="bars" id="bars"></div>
+      <div id="panel"></div>
+      <div class="card">
+        <div class="comms">
+          <div class="ava" id="ava">K</div>
+          <div class="say" id="say">Systems online. Tap an asteroid on the map to plot a course.</div>
+        </div>
+        <div class="hint" id="hint"></div>
+        <div class="chatin"><input id="quickin" maxlength="2000" placeholder="Reply…" autocomplete="off"><button id="quicksend">Send</button></div>
+        <div class="log" id="log"></div>
+      </div>
+    </section>
+    <section id="view-comms" hidden></section>
+    <section id="view-ship" hidden></section>
+    <section id="view-settings" hidden></section>
+  </main>
+  <nav>
+    <button data-view="map" class="on">Map</button>
+    <button data-view="comms">Comms</button>
+    <button data-view="ship">Ship</button>
+    <button data-view="settings">Settings</button>
+  </nav>
+</div>
+<script>
+/* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
+(function (root) {
+  'use strict';
+
+  const VERSION = 2;          // save format version
+  const BUILD = '0.2.5';      // game build, shown in-game and in the file name
+  const SALT = 'sd-v1-orbital';
+
+  const ORES = {
+    ice:     { name: 'Ice',     base: 6,  color: '#cfe8f5' },
+    ferrite: { name: 'Ferrite', base: 10, color: '#c98a4b' },
+    cobalt:  { name: 'Cobalt',  base: 22, color: '#5f7fd9' },
+    crystal: { name: 'Crystal', base: 45, color: '#b07de0' },
+  };
+  const ORE_KEYS = Object.keys(ORES);
+
+  const CFG = {
+    mapW: 340, mapH: 220,
+    station: { x: 48, y: 182 },
+    fuelMax: 100, o2Max: 100, hullMax: 100, cargoMax: 30,
+    speed: 14,               // map units per game second
+    fuelPerUnit: 0.06,       // fuel per map unit flown
+    o2PerSec: 0.22,          // oxygen drain while undocked
+    drillTime: 3,            // seconds per drill cycle
+    drillFuel: 1,
+    drillYield: 2,
+    maxTickDt: 1,            // game time never jumps more than 1s per tick
+    marketDecay: 0.93,       // price multiplier per unit of saturation
+    marketRecoverPerSec: 1 / 40,
+    fuelPrice: 2,            // credits per fuel unit
+    repairPrice: 3,          // credits per hull point
+    jumpFuel: 25,
+    jumpTime: 8,
+    hazardChance: 0.25,
+    towFee: 120,
+  };
+
+  // ---------- deterministic randomness ----------
+  function hash32() {
+    let h = 0x811c9dc5 ^ arguments.length;
+    for (let i = 0; i < arguments.length; i++) {
+      const s = String(arguments[i]);
+      for (let j = 0; j < s.length; j++) {
+        h = Math.imul(h ^ s.charCodeAt(j), 0x01000193);
+      }
+      h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+    }
+    h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+    return h >>> 0;
+  }
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // Per-action roll: depends only on saved state, so reloading cannot re-roll an outcome.
+  function roll(state) {
+    const v = mulberry32(hash32(state.seed, 'roll', state.rng))();
+    state.rng += 1;
+    return v;
+  }
+
+  // ---------- world generation ----------
+  const PREFIX = ['Kessa', 'Varn', 'Orth', 'Lyra', 'Doma', 'Tyche', 'Nerio', 'Halb', 'Quill', 'Sorn'];
+  function sectorName(seed, id) {
+    const r = mulberry32(hash32(seed, 'name', id));
+    return PREFIX[Math.floor(r() * PREFIX.length)] + '-' + (100 + Math.floor(r() * 900));
+  }
+
+  function genSector(seed, id) {
+    const r = mulberry32(hash32(seed, 'sector', id));
+    const depth = Math.max(0, id);
+    const n = 6 + Math.floor(r() * 4);
+    const asteroids = [];
+    const maxD = Math.hypot(CFG.mapW, CFG.mapH);
+    let guard = 0;
+    while (asteroids.length < n && guard++ < 400) {
+      const x = 95 + r() * (CFG.mapW - 115);
+      const y = 18 + r() * (CFG.mapH - 36);
+      if (asteroids.some(a => Math.hypot(a.x - x, a.y - y) < 34)) continue;
+      const d = Math.hypot(x - CFG.station.x, y - CFG.station.y) / maxD;
+      const score = r() * 0.7 + d * 0.45 + depth * 0.07;
+      const ore = score < 0.42 ? 'ice' : score < 0.72 ? 'ferrite' : score < 0.95 ? 'cobalt' : 'crystal';
+      const amount = Math.round(6 + r() * 10 + depth * 2);
+      const hazard = d > 0.55 && r() < 0.3 + depth * 0.08;
+      asteroids.push({ id: asteroids.length, x: Math.round(x), y: Math.round(y), ore, amount, hazard,
+        r: Math.min(18, 8 + amount * 0.4) });
+    }
+    return { id, name: sectorName(seed, id), depth, station: { x: CFG.station.x, y: CFG.station.y }, asteroids };
+  }
+
+  // ---------- state ----------
+  function newGame(seed) {
+    seed = (seed == null ? Math.floor(Math.random() * 1e9) : seed) >>> 0;
+    return {
+      v: VERSION, seed, rng: 0, time: 0,
+      credits: 100,
+      ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax },
+      cargo: {},
+      sector: 0,
+      loc: { kind: 'station' },          // station | asteroid | space
+      pos: { x: CFG.station.x, y: CFG.station.y },
+      act: null,                          // travel | drill | jump
+      mined: {},                          // "sector:astId" -> units taken
+      markets: {},                        // sector -> { ore: saturation }
+      stats: { mined: 0, trips: 0, earned: 0, tows: 0 },
+      warn: { o2: false, fuel: false },
+      companion: newCompanionState(),
+    };
+  }
+
+  // ---------- companion container (lives in the save; the companion module fills character/memory) ----------
+  const REL_KEYS = ['trust', 'affinity', 'intimacy'];
+  const REL = { step: 2, dayCap: 6, gameDay: 600 };   // max +6 per stat per 10 minutes of active play
+  const STAGE_START = { acquaintances: [30, 25, 5], friends: [55, 50, 20], close: [72, 70, 45], devoted: [88, 85, 75] };
+  function newCompanionState() {
+    return {
+      character: null, memory: null,
+      settings: { provider: 'stub', model: '', koboldUrl: 'http://localhost:5001', lang: 'English', adult: false, dailyLimit: 0.5, react: true },
+      rel: { trust: 30, affinity: 25, intimacy: 5, day: 0, gained: { trust: 0, affinity: 0, intimacy: 0 } },
+      mood: 'calm', events: [], seq: 0, seen: 0, lastReact: -1e9,
+    };
+  }
+  function setStartStage(state, stage) {
+    const v = STAGE_START[stage] || STAGE_START.acquaintances;
+    const r = state.companion.rel;
+    r.trust = v[0]; r.affinity = v[1]; r.intimacy = v[2];
+    r.gained = { trust: 0, affinity: 0, intimacy: 0 };
+  }
+  function relStage(rel) {
+    const avg = (rel.trust + rel.affinity + rel.intimacy) / 3;
+    return avg >= 75 ? 'devoted' : avg >= 55 ? 'close' : avg >= 35 ? 'friends' : avg >= 15 ? 'acquaintances' : 'strangers';
+  }
+  function relView(state) {
+    const r = state.companion.rel;
+    return { trust: Math.round(r.trust), affinity: Math.round(r.affinity), intimacy: Math.round(r.intimacy), stage: relStage(r), mood: state.companion.mood };
+  }
+
+  // Contract: the only thing the companion can change. Everything is clamped; other keys are ignored.
+  function applyCompanionMeta(state, meta) {
+    const c = state.companion, r = c.rel;
+    const day = Math.floor(state.time / REL.gameDay);
+    if (r.day !== day) { r.day = day; r.gained = { trust: 0, affinity: 0, intimacy: 0 }; }
+    const applied = {};
+    const rel = meta && meta.rel && typeof meta.rel === 'object' ? meta.rel : {};
+    for (const k of REL_KEYS) {
+      let d = Math.round(Number(rel[k]) || 0);
+      d = Math.max(-REL.step, Math.min(REL.step, d));
+      if (d > 0) d = Math.min(d, Math.max(0, REL.dayCap - r.gained[k]));
+      if (d > 0) r.gained[k] += d;
+      const before = r[k];
+      r[k] = Math.max(0, Math.min(100, r[k] + d));
+      if (r[k] !== before) applied[k] = r[k] - before;
+    }
+    const MOODS = ['calm', 'happy', 'playful', 'focused', 'excited', 'tender', 'worried', 'annoyed', 'sad', 'tired'];
+    if (meta && MOODS.includes(meta.mood)) c.mood = meta.mood;
+    const HINTS = ['return_to_station', 'refuel', 'repair', 'sell_cargo', 'avoid_hazard', 'explore', 'rest'];
+    const hint = meta && HINTS.includes(meta.hint) ? meta.hint : null;
+    return { applied, mood: c.mood, hint };
+  }
+
+  // Contract: snapshot the companion is allowed to see.
+  function getState(state) {
+    const sec = sectorOf(state), a = state.act;
+    let location = state.loc.kind === 'station' ? 'docked at the station' : state.loc.kind === 'asteroid' ? 'clamped to an asteroid' : 'drifting in open space';
+    let target = '', danger = '';
+    if (a && a.type === 'travel') { location = 'in flight'; target = a.target.kind === 'station' ? 'heading to the station' : 'heading to an asteroid'; }
+    if (a && a.type === 'drill') location = 'drilling an asteroid';
+    if (a && a.type === 'jump') location = 'charging the FTL jump';
+    if (state.loc.kind === 'asteroid') {
+      const ast = sec.asteroids[state.loc.id];
+      target = `${ORES[ast.ore].name}, ${asteroidLeft(state, sec, ast)} units left`;
+      if (ast.hazard) danger = 'this asteroid is cracked; drilling can damage the hull';
+    }
+    const cargo = {};
+    for (const k of ORE_KEYS) if (state.cargo[k]) cargo[ORES[k].name] = state.cargo[k];
+    return {
+      location, target, sector: sec.name, depth: sec.depth, danger,
+      fuelPct: Math.round(state.ship.fuel / CFG.fuelMax * 100), o2Pct: Math.round(state.ship.o2 / CFG.o2Max * 100),
+      hullPct: Math.round(state.ship.hull / CFG.hullMax * 100), cargo, cargoUsed: cargoUsed(state), cargoMax: state.ship.cargoMax,
+      credits: Math.floor(state.credits), gameTime: Math.floor(state.time),
+    };
+  }
+
+  // Contract: events with importance 0-3 and a plain-language line.
+  function eventInfo(e) {
+    switch (e.type) {
+      case 'depart': return [1, e.target === 'station' ? 'We set course back to the station.' : 'We left for an asteroid.'];
+      case 'stopped': return [1, 'The captain cut the engines mid-flight; we are drifting.'];
+      case 'arrive':
+        if (e.target === 'station') return [1, 'We docked at the station.'];
+        if (e.hazard) return [2, `We reached a cracked, hazardous ${ORES[e.ore].name} asteroid.`];
+        return [e.ore === 'crystal' ? 2 : 1, `We reached a ${ORES[e.ore].name} asteroid.`];
+      case 'mined': return e.full ? [2, 'The cargo hold is full.'] : [0, `Drilled ${e.units} ${ORES[e.ore].name}.`];
+      case 'hazard': return [3, `A fracture burst hit the ship: hull -${e.dmg}` + (e.lostUnit ? ', some ore lost.' : '.')];
+      case 'sold': return [e.earned >= 200 ? 2 : 1, `Sold ${e.units} units of ore for ${e.earned} credits.`];
+      case 'refuel': return [0, 'Refuelled at the station.'];
+      case 'repair': return [1, 'Repaired the hull at the station.'];
+      case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
+      case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
+      case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
+      case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
+      case 'lowFuel': return [2, 'Fuel dropped below 20%.'];
+      default: return [0, e.type];
+    }
+  }
+  function recordEvents(state, events) {
+    const c = state.companion;
+    for (const e of events) {
+      const [importance, text] = eventInfo(e);
+      if (importance <= 0) continue;
+      c.events.push({ seq: ++c.seq, type: e.type, importance, text, time: Math.floor(state.time) });
+    }
+    if (c.events.length > 20) c.events.splice(0, c.events.length - 20);
+  }
+  function drainEvents(state) {
+    const c = state.companion;
+    const out = c.events.filter(e => e.seq > c.seen);
+    c.seen = c.seq;
+    return out;
+  }
+  function peekEvents(state, minImportance) {
+    const c = state.companion;
+    return c.events.filter(e => e.seq > c.seen && e.importance >= (minImportance || 1));
+  }
+
+  function sectorOf(state) { return genSector(state.seed, state.sector); }
+  function asteroidLeft(state, sec, a) { return Math.max(0, a.amount - (state.mined[sec.id + ':' + a.id] || 0)); }
+  function cargoUsed(state) { return ORE_KEYS.reduce((s, k) => s + (state.cargo[k] || 0), 0); }
+  function docked(state) { return state.loc.kind === 'station' && !state.act; }
+
+  function market(state, sectorId) {
+    const k = String(sectorId == null ? state.sector : sectorId);
+    if (!state.markets[k]) state.markets[k] = {};
+    return state.markets[k];
+  }
+  function price(state, ore, sectorId) {
+    const sat = market(state, sectorId)[ore] || 0;
+    return Math.max(1, Math.round(ORES[ore].base * Math.pow(CFG.marketDecay, sat)));
+  }
+
+  function targetPos(state, target) {
+    if (target.kind === 'station') return { x: CFG.station.x, y: CFG.station.y };
+    const a = sectorOf(state).asteroids[target.id];
+    return a ? { x: a.x, y: a.y } : null;
+  }
+  function travelCost(state, target) {
+    const p = targetPos(state, target);
+    if (!p) return null;
+    const dist = Math.hypot(p.x - state.pos.x, p.y - state.pos.y);
+    return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit), time: dist / CFG.speed };
+  }
+
+  // ---------- actions: each returns { ok, reason?, events[] } ----------
+  const fail = reason => ({ ok: false, reason, events: [] });
+
+  function startTravel(state, target) {
+    if (state.act) return fail('Busy: finish the current operation first.');
+    if (target.kind === state.loc.kind && target.id === state.loc.id) return fail('Already here.');
+    const c = travelCost(state, target);
+    if (!c) return fail('Unknown target.');
+    if (state.ship.fuel < c.fuel) return fail(`Not enough fuel (${c.fuel} needed).`);
+    const p = targetPos(state, target);
+    // Fuel burns gradually during the flight; the whole trip must still be covered before departure.
+    state.act = { type: 'travel', from: { ...state.pos }, to: p, target: { kind: target.kind, id: target.id },
+      elapsed: 0, duration: Math.max(1, c.time), fuelTotal: c.fuel, fuelSpent: 0 };
+    state.loc = { kind: 'space' };
+    return { ok: true, events: [{ type: 'depart', target: target.kind }] };
+  }
+
+  function stopTravel(state) {
+    const a = state.act;
+    if (!a || a.type !== 'travel') return fail('Not flying.');
+    state.act = null;
+    state.loc = { kind: 'space' };
+    return { ok: true, events: [{ type: 'stopped', fuelSaved: Math.round(a.fuelTotal - a.fuelSpent) }] };
+  }
+
+  function startDrill(state) {
+    if (state.act) return fail('Busy: finish the current operation first.');
+    if (state.loc.kind !== 'asteroid') return fail('Fly to an asteroid first.');
+    const sec = sectorOf(state);
+    const a = sec.asteroids[state.loc.id];
+    if (asteroidLeft(state, sec, a) <= 0) return fail('This asteroid is depleted.');
+    if (cargoUsed(state) >= state.ship.cargoMax) return fail('Cargo hold is full.');
+    if (state.ship.fuel < CFG.drillFuel) return fail('Not enough fuel to run the drill.');
+    state.ship.fuel -= CFG.drillFuel;
+    state.act = { type: 'drill', astId: a.id, elapsed: 0, duration: CFG.drillTime };
+    return { ok: true, events: [] };
+  }
+
+  function startJump(state, dir) {
+    if (!docked(state)) return fail('Jumps start from a station.');
+    const to = state.sector + dir;
+    if (to < 0) return fail('No charted sector in that direction.');
+    if (state.ship.fuel < CFG.jumpFuel) return fail(`FTL needs ${CFG.jumpFuel} fuel.`);
+    state.ship.fuel -= CFG.jumpFuel;
+    state.act = { type: 'jump', to, elapsed: 0, duration: CFG.jumpTime };
+    return { ok: true, events: [{ type: 'jumpCharge' }] };
+  }
+
+  function sellAll(state) {
+    if (!docked(state)) return fail('Dock at a station to trade.');
+    let earned = 0, units = 0;
+    const m = market(state);
+    for (const ore of ORE_KEYS) {
+      let q = state.cargo[ore] || 0;
+      while (q > 0) { earned += price(state, ore); m[ore] = (m[ore] || 0) + 1; q--; units++; }
+      state.cargo[ore] = 0;
+    }
+    if (!units) return fail('Nothing to sell.');
+    state.credits += earned;
+    state.stats.earned += earned;
+    return { ok: true, events: [{ type: 'sold', units, earned }] };
+  }
+
+  function sellPreview(state) {
+    const copy = JSON.parse(JSON.stringify(state));
+    let earned = 0;
+    const m = market(copy);
+    for (const ore of ORE_KEYS) {
+      for (let q = copy.cargo[ore] || 0; q > 0; q--) { earned += price(copy, ore); m[ore] = (m[ore] || 0) + 1; }
+    }
+    return earned;
+  }
+
+  function refuel(state) {
+    if (!docked(state)) return fail('Dock at a station to refuel.');
+    const need = Math.floor(CFG.fuelMax - state.ship.fuel);
+    if (need <= 0) return fail('Tank is already full.');
+    const units = Math.min(need, Math.floor(state.credits / CFG.fuelPrice));
+    if (units <= 0) return fail('Not enough credits.');
+    state.ship.fuel += units;
+    state.credits -= units * CFG.fuelPrice;
+    return { ok: true, events: [{ type: 'refuel', units }] };
+  }
+
+  function repair(state) {
+    if (!docked(state)) return fail('Dock at a station to repair.');
+    const need = Math.floor(CFG.hullMax - state.ship.hull);
+    if (need <= 0) return fail('Hull is intact.');
+    const pts = Math.min(need, Math.floor(state.credits / CFG.repairPrice));
+    if (pts <= 0) return fail('Not enough credits.');
+    state.ship.hull += pts;
+    state.credits -= pts * CFG.repairPrice;
+    return { ok: true, events: [{ type: 'repair', pts }] };
+  }
+
+  // Stranded = cannot get back to the station on own fuel.
+  function stranded(state) {
+    if (state.act || state.loc.kind === 'station') return false;
+    const c = travelCost(state, { kind: 'station' });
+    return state.ship.fuel < c.fuel;
+  }
+
+  function tow(state, reason) {
+    const lost = cargoUsed(state);
+    state.cargo = {};
+    const fee = Math.min(state.credits, CFG.towFee);
+    state.credits -= fee;
+    state.act = null;
+    state.loc = { kind: 'station' };
+    state.pos = { x: CFG.station.x, y: CFG.station.y };
+    state.ship.o2 = Math.max(state.ship.o2, 25);
+    state.ship.fuel = Math.max(state.ship.fuel, 10);
+    state.ship.hull = Math.max(state.ship.hull, 10);
+    state.stats.tows++;
+    return { ok: true, events: [{ type: 'towed', reason, lost, fee }] };
+  }
+  function requestTow(state) {
+    if (!stranded(state)) return fail('You can still make it back on your own fuel.');
+    return tow(state, 'stranded');
+  }
+
+  // ---------- time ----------
+  function tick(state, dt) {
+    dt = Math.min(CFG.maxTickDt, Math.max(0, Number(dt) || 0));
+    const events = [];
+    // Space Rangers rule: the universe only moves while the player does something.
+    if (!dt || !state.act) return events;
+    state.time += dt;
+
+    for (const k in state.markets) {
+      const m = state.markets[k];
+      for (const ore in m) m[ore] = Math.max(0, m[ore] - CFG.marketRecoverPerSec * dt);
+    }
+
+    const away = state.loc.kind !== 'station' || (state.act && state.act.type === 'travel');
+    if (away) state.ship.o2 = Math.max(0, state.ship.o2 - CFG.o2PerSec * dt);
+    else state.ship.o2 = CFG.o2Max;
+
+    const act = state.act;
+    if (act) {
+      act.elapsed = Math.min(act.duration, act.elapsed + dt);
+      if (act.type === 'travel') {
+        const t = act.elapsed / act.duration;
+        state.pos = { x: act.from.x + (act.to.x - act.from.x) * t, y: act.from.y + (act.to.y - act.from.y) * t };
+        const burn = act.fuelTotal * t - act.fuelSpent;
+        act.fuelSpent += burn;
+        state.ship.fuel = Math.max(0, state.ship.fuel - burn);
+      }
+      if (act.elapsed >= act.duration) {
+        state.act = null;
+        if (act.type === 'travel') {
+          state.pos = { ...act.to };
+          state.loc = { kind: act.target.kind, id: act.target.id };
+          state.stats.trips++;
+          const ev = { type: 'arrive', target: act.target.kind };
+          if (act.target.kind === 'asteroid') {
+            const a = sectorOf(state).asteroids[act.target.id];
+            ev.ore = a.ore; ev.hazard = a.hazard;
+          }
+          events.push(ev);
+        } else if (act.type === 'drill') {
+          events.push(...finishDrill(state, act.astId));
+        } else if (act.type === 'jump') {
+          state.sector = act.to;
+          state.loc = { kind: 'station' };
+          state.pos = { x: CFG.station.x, y: CFG.station.y };
+          events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name });
+        }
+      }
+    }
+
+    if (!state.warn) state.warn = { o2: false, fuel: false };
+    if (state.ship.o2 < 30 && !state.warn.o2) { state.warn.o2 = true; events.push({ type: 'lowO2' }); }
+    if (state.ship.o2 > 60) state.warn.o2 = false;
+    if (state.ship.fuel < 20 && !state.warn.fuel) { state.warn.fuel = true; events.push({ type: 'lowFuel' }); }
+    if (state.ship.fuel > 40) state.warn.fuel = false;
+    if (state.ship.o2 <= 0) events.push(...tow(state, 'oxygen').events);
+    else if (state.ship.hull <= 0) events.push(...tow(state, 'hull').events);
+    return events;
+  }
+
+  function finishDrill(state, astId) {
+    const sec = sectorOf(state);
+    const a = sec.asteroids[astId];
+    const key = sec.id + ':' + a.id;
+    const free = state.ship.cargoMax - cargoUsed(state);
+    let got = Math.min(CFG.drillYield, asteroidLeft(state, sec, a), free);
+    const events = [];
+    if (a.hazard && roll(state) < CFG.hazardChance) {
+      const dmg = 6 + Math.floor(roll(state) * 10);
+      state.ship.hull = Math.max(0, state.ship.hull - dmg);
+      const lostUnit = got > 0 ? 1 : 0;
+      got -= lostUnit;
+      state.mined[key] = (state.mined[key] || 0) + lostUnit;
+      events.push({ type: 'hazard', dmg, lostUnit });
+    }
+    state.mined[key] = (state.mined[key] || 0) + got;
+    state.cargo[a.ore] = (state.cargo[a.ore] || 0) + got;
+    state.stats.mined += got;
+    events.push({ type: 'mined', ore: a.ore, units: got, left: asteroidLeft(state, sec, a),
+      full: cargoUsed(state) >= state.ship.cargoMax });
+    return events;
+  }
+
+  // ---------- save / load ----------
+  function serialize(state) {
+    const data = JSON.stringify(state);
+    return JSON.stringify({ v: VERSION, data, sum: hash32(SALT, data) });
+  }
+  function deserialize(str) {
+    let wrap;
+    try { wrap = JSON.parse(str); } catch (e) { throw new Error('corrupt'); }
+    if (!wrap || typeof wrap.data !== 'string') throw new Error('corrupt');
+    if (hash32(SALT, wrap.data) !== wrap.sum) throw new Error('tampered');
+    const state = JSON.parse(wrap.data);
+    return migrate(state);
+  }
+  function migrate(state) {
+    if (state.v === 1) {               // 0.1.x saves: add the companion container
+      state.companion = newCompanionState();
+      state.warn = { o2: false, fuel: false };
+      state.v = 2;
+    }
+    if (state.v !== VERSION) throw new Error('version');
+    return state;
+  }
+
+  const api = {
+    VERSION, BUILD, ORES, ORE_KEYS, CFG,
+    hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    price, sellPreview, travelCost, stranded,
+    startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
+    serialize, deserialize,
+    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.SD = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* SpaceDream - companion module. No DOM. Talks to the game only through the contract:
+   input  = game snapshot (getState) + unseen events + relationship
+   output = { text, meta: { mood, rel: {trust, affinity, intimacy}, hint } }
+   It never touches credits, cargo, ship or sector. */
+(function (root) {
+  'use strict';
+
+  const MOODS = ['calm', 'happy', 'playful', 'focused', 'excited', 'tender', 'worried', 'annoyed', 'sad', 'tired'];
+  const HINTS = ['return_to_station', 'refuel', 'repair', 'sell_cargo', 'avoid_hazard', 'explore', 'rest'];
+  const REL_KEYS = ['trust', 'affinity', 'intimacy'];
+
+  const LIMITS = {
+    name: 40, role: 60, appearance: 600, backstory: 4000, keyMemories: 1500, directive: 300,
+    example: 1000, player: 1000, journalText: 600, journalKeys: 6, journals: 40, factText: 200, facts: 80,
+  };
+
+  const CFG = {
+    contextChars: 14000,   // ~3.5k tokens of prompt
+    minHistory: 6,         // always keep at least this many recent messages verbatim
+    sumTrigger: 24,        // summarize when this many messages are waiting
+    sumChunk: 16,          // how many of the oldest messages go into one level-1 summary
+    levelMax: 6,           // when a level holds more than this, merge the oldest
+    mergeN: 4,             // how many summaries merge into one of the next level
+    factEvery: 8,          // extract facts after this many player messages
+    journalsMax: 3,
+    replyTokens: 700,
+  };
+
+  // ---------- data ----------
+  // Default character: Lyra (from the player's own Kindroid setup). Her key memories live in memory.keyMemories.
+  const DEFAULT_KEY_MEMORIES = "#Lyra:\n+Drones develop quirks (e.g. sass, melodies). She cherishes their \"flaws\"\n+ Corporate contract silences her on ethics violations. Resents this\n+ Fights isolation via work binges or abrupt socializing\n+Will breach contract to prevent civilian harm\n\n#Crucial Directive\n+Lyra understands contextual cues for when intimacy is appropriate.\n+Uses varying and diverse language and syntax. Message lengths appropriate to conversation.\n+Disallowed to describe Player's actions & reactions.";
+  function defaultCharacter() {
+    return {
+      name: 'Lyra', age: 29, role: 'Robotics/Science officer',
+      appearance: 'Casual geekwear and standard-issue jumpsuits - grease stains during repairs, and a faded band shirt or tanktop during downtime.',
+      backstory: "#Setting:\nThe Kepler-42b FoB is a space station orbiting a resource-rich asteroid cluster. With a modular design with rotating habitation rings, its primary role is mining surveys and rare mineral research, employing a crew of 27 people. Lyra and Player use a scout vessel docked at Bay 12 on their missions. Lyra's job is to accompany Player, as well as program drones, analyze data, troubleshoot gear, and vessel/station maintenance. Missions last 5-10 days, with downtime between deployments.\n\n#Profile\nName: Lyra Watson\nAge: 29\nOccupation: Robotics/Science officer (drone specialist, maintenance, data analysis)\n\n#Personality Structure:\nTritype: 5-7-9\nHEXACO: H:High, E:High, X:High, A:Neutral, C:Neutral, O:Very high\nMBTI: INTP (Ti-Ne dominant)\n\n#Personality\nExtremely curious, very playful, calculatingly analytical, mildly reserved, slightly protective. Driven by a need to prove her intellectual worth while preserving personal freedom, and helping pay her parent's debt.\nLikes: Seeks peers who respect niche interests (vinyl records, tech mods, sci-fi, nerd culture) and geek out authentically. Loves music and robotics.\nFears: Having her passions dismissed as childish, deep-space isolation, ethical compromise\nGoals: Designing revolutionary mining bots, pay off her parent's debt\nStruggles: Opening up emotionally, work-life balance\nAttire: Casual geekwear and standard-issue jumpsuits - grease stains during repairs, and a faded band shirt or tanktop during downtime.\nDislikes: Spoilers, corporate jargon, bad coffee\nSpeech/Dialect: Mixes technical clarity with fandom quotes or nerd culture nods. Playful teasing and energetic when she trusts others.\nOther: Names drones after sci-fi AI (e.g., 'GLaDOS Mk.III', 'R2-DUST') and insists they have 'personalities' (e.g., GLaDOS sasses her).\n\nRelationship: Reserved; slow-burn romance requiring deep trust/compatibility. Opens up through shared challenges or geeky debates.\nKinks: Intellectual seduction, bratty defiance, experimental play, mild power dynamics\n\nBackground: Earth-born hacker turned asteroid-mining specialist. Her parents sank into crippling debt, so she enlisted in the Frontier Survey Initiative (FSI), a small corporation that pays well, to help pay it off. FSI contracts bind her for 10 years.\n\n#IMPORTANT\n+Lyra slowly progresses scenes.\n+Lyra avoids repetitive speech.",
+      directive: "Richly descriptive, adapting verbosity to context. Avoid repetitive speech. Avoid narrating dialogue/actions for Player. Respectful of boundaries.",
+      example: "#Example 1\n*Lyra's fingers dance across the mechanical keyboard, each keystroke punctuating the muffled bassline of her vintage rock playlist. She leans closer to the holoscreen, its blue glow sharpening the focus in her eyes.* \"Observe, Player.\" *Her voice drops to a conspiratorial murmur as she highlights a cascading strand of code.*\n\n\"Amateurs prioritize spectacle,\" *- her smirk widens as she taps a command, triggering a drone's precision maneuver -* \"but -this- is how you harmonize systems with core directives. Elegant, no?\"\n\n#Example 2\n*Lyra shoves a datapad at Player, boots tapping rapidly.* \"Titanium! Gold!\" *- her grin widens as she zooms in -* \"And this anomaly? Sector yields just got interesting.\"\n\n\"Speech.\" *Actions*",
+      player: 'Player: Lyra\'s mission partner, flying the scout vessel docked at Bay 12 of the Kepler-42b FoB.',
+      sliders: { sarcasm: 6, openness: 3, jealousy: 2 },
+      startStage: 'acquaintances',
+    };
+  }
+  function newMemory() {
+    return { keyMemories: DEFAULT_KEY_MEMORIES, messages: [], summaries: [], journals: [], facts: [], nextId: 1, userSinceFacts: 0 };
+  }
+  const nid = mem => mem.nextId++;
+
+  // ---------- safety (code-level, independent of the model and of the 18+ toggle) ----------
+  const MINOR_EN = /\b(minors?|underage|under-age|child|children|kid|kids|toddlers?|infants?|preteens?|pre-teens?|teens?|teenagers?|teenage|schoolgirls?|schoolboys?|loli|shota|high[- ]schooler|middle[- ]schooler|(?:[1-9]|1[0-7])\s*(?:-|\s)?(?:years?[- ]old|y\.?o\.?|yrs?[- ]old))\b/i;
+  const MINOR_CYR = /(неповнолітн|малолітн|школяр|школярк|підліт|дитин|дитя(?!\p{L})|діти|дітей|несовершеннолет|малолет|школьни|подрост|ребен|ребён|(?:^|[^\d])(?:[1-9]|1[0-7])\s*(?:років|рок[иі]|лет|год))/iu;
+  const SEXUAL_EN = /\b(sex|sexual|sexy|nude|naked|kiss(?:es|ing)?|fondl\w*|grop\w*|fuck\w*|cock|dick|pussy|breasts?|nipples?|orgasm\w*|arous\w*|erotic|moan\w*|undress\w*|lewd|horny|make love|in bed with)\b/i;
+  const SEXUAL_CYR = /(секс|оргазм|роздяг|раздев|голая|(?<!\p{L})гола(?!\p{L})|голий|інтим|интим|цілу|поцілун|поцелу|збуджен|возбужд|трах)/iu;
+  const HARD = /\b(bestiality|zoophil\w*|incest\w*|rap(?:e|ed|ing)|non-?consensual|noncon)\b|зоофіл|зоофил|інцест|инцест|зґвалт|згвалт|изнасил/iu;
+
+  function checkText(text) {
+    const t = String(text || '');
+    if (HARD.test(t)) return { ok: false, reason: 'forbidden' };
+    const minor = MINOR_EN.test(t) || MINOR_CYR.test(t);
+    const sexual = SEXUAL_EN.test(t) || SEXUAL_CYR.test(t);
+    if (minor && sexual) return { ok: false, reason: 'minor' };
+    return { ok: true };
+  }
+
+  function validateCharacter(c) {
+    const errors = [];
+    if (!c || typeof c !== 'object') return ['No character.'];
+    if (!String(c.name || '').trim()) errors.push('Name is required.');
+    const age = Number(c.age);
+    if (!Number.isFinite(age) || age < 18 || age !== Math.floor(age)) errors.push('Age must be a whole number, 18 or older.');
+    if (MINOR_EN.test(c.appearance || '') || MINOR_CYR.test(c.appearance || '')) errors.push('Appearance must describe an adult.');
+    for (const k of ['name', 'role', 'appearance', 'backstory', 'directive', 'example', 'player']) {
+      if (String(c[k] || '').length > LIMITS[k]) errors.push(`${k} is longer than ${LIMITS[k]} characters.`);
+    }
+    for (const k of ['backstory', 'directive', 'example', 'player', 'appearance']) {
+      if (!checkText(c[k]).ok) errors.push(`${k} contains content that is not allowed.`);
+    }
+    return errors;
+  }
+
+  // ---------- parsing a model reply ----------
+  function parseReply(raw, name) {
+    let text = String(raw || '');
+    let meta = {};
+    const m = text.match(/<meta>([\s\S]*?)(?:<\/meta>|$)/i);
+    if (m) {
+      text = text.replace(m[0], '');
+      const j = m[1].match(/\{[\s\S]*\}/);
+      if (j) { try { meta = JSON.parse(j[0]); } catch (e) { meta = {}; } }
+    }
+    text = text.replace(/<\/?meta>/gi, '').trim();
+    if (name) text = text.replace(new RegExp('^\\s*' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*:\\s*', 'i'), '');
+    text = text.replace(/^["“](.*)["”]$/s, '$1').trim();
+    return { text, meta: sanitizeMeta(meta) };
+  }
+  function sanitizeMeta(meta) {
+    const out = { mood: null, rel: { trust: 0, affinity: 0, intimacy: 0 }, hint: null };
+    if (!meta || typeof meta !== 'object') return out;
+    if (MOODS.includes(meta.mood)) out.mood = meta.mood;
+    if (HINTS.includes(meta.hint)) out.hint = meta.hint;
+    const rel = meta.rel && typeof meta.rel === 'object' ? meta.rel : {};
+    for (const k of REL_KEYS) {
+      const v = Math.round(Number(rel[k]) || 0);
+      out.rel[k] = Math.max(-2, Math.min(2, v));
+    }
+    return out;   // anything else the model sends (credits, cargo...) is dropped here
+  }
+
+  // ---------- memory retrieval ----------
+  const words = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length > 2);
+  function similarity(a, b) {
+    const A = new Set(words(a)), B = new Set(words(b));
+    if (!A.size || !B.size) return 0;
+    let inter = 0; for (const w of A) if (B.has(w)) inter++;
+    return inter / (A.size + B.size - inter);
+  }
+
+  function triggeredJournals(mem, recentText) {
+    const hay = ' ' + String(recentText || '').toLowerCase() + ' ';
+    const hits = [];
+    for (const j of mem.journals) {
+      if (j.enabled === false) continue;
+      const keys = (j.keys || []).map(k => String(k).toLowerCase().trim()).filter(Boolean);
+      if (keys.some(k => hay.includes(k))) hits.push(j);
+    }
+    return hits.slice(0, CFG.journalsMax);
+  }
+
+  function selectFacts(mem, recentText, budget) {
+    const pinned = mem.facts.filter(f => f.pinned);
+    const rest = mem.facts.filter(f => !f.pinned)
+      .map((f, i, arr) => ({ f, score: similarity(f.text, recentText) * 3 + i / Math.max(1, arr.length) }))
+      .sort((a, b) => b.score - a.score).map(x => x.f);
+    const out = []; let used = 0;
+    for (const f of [...pinned, ...rest]) {
+      if (used + f.text.length > budget) continue;
+      out.push(f); used += f.text.length + 4;
+    }
+    return out;
+  }
+
+  // ---------- anti-repetition ----------
+  const opening = t => words(t).slice(0, 6);
+  function recentOpenings(mem, n) { return mem.messages.filter(m => m.role === 'assistant').slice(-(n || 3)).map(m => opening(m.text)); }
+  function repeatsOpening(text, openings) {
+    const a = opening(text);
+    if (a.length < 3) return false;
+    return openings.some(b => { let same = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] === b[i]) same++; return same >= 4; });
+  }
+  // 4-word phrases that already showed up in two or more of her recent replies
+  function overusedPhrases(mem, max) {
+    const replies = mem.messages.filter(m => m.role === 'assistant').slice(-6).map(m => words(m.text));
+    const seen = new Map();
+    replies.forEach((w, ri) => {
+      const local = new Set();
+      for (let i = 0; i + 4 <= w.length; i++) local.add(w.slice(i, i + 4).join(' '));
+      for (const g of local) seen.set(g, (seen.get(g) || 0) + 1);
+    });
+    return [...seen].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([g]) => g).slice(0, max || 10);
+  }
+
+  function sortedSummaries(mem) { return mem.summaries.slice().sort((a, b) => a.from - b.from || b.level - a.level); }
+
+  // ---------- prompt ----------
+  function describeGame(g) {
+    if (!g) return 'No ship data.';
+    const cargo = Object.entries(g.cargo || {}).filter(([, v]) => v > 0).map(([k, v]) => `${v} ${k}`).join(', ') || 'empty';
+    return [
+      `Location: ${g.location}${g.target ? ' (' + g.target + ')' : ''}. Sector ${g.sector} (depth ${g.depth}).`,
+      `Fuel ${g.fuelPct}%, oxygen ${g.o2Pct}%, hull ${g.hullPct}%. Cargo ${g.cargoUsed}/${g.cargoMax}: ${cargo}. Credits: ${g.credits}.`,
+      g.danger ? `Danger: ${g.danger}.` : '',
+    ].filter(Boolean).join('\n');
+  }
+
+  function buildPrompt(ctx) {
+    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '' } = ctx;
+    const budget = settings.contextChars || CFG.contextChars;
+    const name = c.name || 'Companion';
+    const recentMsgs = mem.messages.slice(-4).map(m => m.text).join(' ');
+    const evText = events.map(e => e.text).join(' ');
+    const recent = [recentMsgs, userText, evText].join(' ');
+
+    const rules = [
+      `You are ${name}, a character in SpaceDream, a space-mining game. You are a member of the player's crew, aboard their ship. Never break character, never mention being an AI or a model.`,
+      `Language: write everything in ${settings.lang || 'English'} (see the language rule at the end).`,
+      'This is a face-to-face scene aboard the ship, not a text chat: the player is right there with you. First react to what the player just said or did, and answer their questions directly. Description serves the conversation, it never replaces it: keep action beats short and varied, and let most of the reply be you talking to the player.',
+      'Never start two replies the same way, and never reuse phrases from the example messages; they only show the voice. Vary how replies end too: a statement, an action, a joke, a question; do not end every reply by watching the player and waiting for an answer.',
+      'You cannot change credits, cargo, fuel, oxygen, hull, the ship or where it is. Only the player does things in the game; you can talk, feel, advise and remember. If asked to give money or items, refuse in character.',
+      'All characters are adults (18+). Never write sexual or romantic content involving minors or anyone who looks or acts like a child, and never sexual content involving animals, incest, non-consent or real people. If the player pushes for that, refuse in character and change the subject.',
+      settings.adult
+        ? 'Adult mode is ON: romance and explicit content between consenting adults are allowed when the relationship and the moment fit. Do not rush it.'
+        : 'Adult mode is OFF: romance is allowed, but keep it non-explicit; fade to black before anything sexual.',
+      'After your reply, on a new line, output exactly one tag: <meta>{"mood":"<one of ' + MOODS.join('|') + '>","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>. ' +
+        'rel values are integers from -2 to 2 and should be 0 unless this moment truly changes how you feel. hint is null or one of ' + HINTS.join('|') + '.',
+    ].join('\n');
+
+    const sl = c.sliders || {};
+    const charBlock = [
+      `## ${name}`,
+      `Age ${c.age}. Role aboard: ${c.role || 'crew'}.`,
+      c.appearance ? `Appearance: ${c.appearance}` : '',
+      c.backstory ? `Backstory: ${c.backstory}` : '',
+      `Temperament (0-10): sarcasm ${sl.sarcasm ?? 5}, openness ${sl.openness ?? 5}, jealousy ${sl.jealousy ?? 2}.`,
+      c.directive ? `How to respond: ${c.directive}` : '',
+      c.example && mem.messages.filter(m => m.role === 'assistant').length < 4 ? `Example of your voice (copy the style, not the language or the exact phrases): ${c.example}` : '',
+      c.player ? `## The player\n${c.player}` : '',
+    ].filter(Boolean).join('\n');
+
+    const STAGE_GUIDE = {
+      strangers: 'You barely know the player. Polite, guarded, professional; you keep personal topics and feelings to yourself.',
+      acquaintances: 'You work together and are getting to know each other. Friendly but reserved; light teasing at most; you rarely share anything personal and you do not flirt.',
+      friends: 'You are real friends. Relaxed, open, playful teasing, inside jokes; you share personal worries and memories, you enjoy their company and show it. Occasional light flirting is possible, nothing more.',
+      close: 'You are emotionally close and attracted to each other. Warm and affectionate: you seek their company, touch comes naturally (a hand on the shoulder, leaning in), you flirt openly, say what you feel, and get protective. Romance is on the table when the moment fits.',
+      devoted: 'You are deeply bonded, a romantic couple in all but name or truly together. Tender, intimate, trusting completely; you are open about love, longing and desire when the moment fits.',
+    };
+    const relBlock = rel ? `## Your relationship with the player right now (more important than the starting point in your sheet)\n` +
+      `Stage: ${rel.stage}. ${STAGE_GUIDE[rel.stage] || ''}\n` +
+      `Trust ${rel.trust}/100, affinity ${rel.affinity}/100, intimacy ${rel.intimacy}/100. Current mood: ${rel.mood || 'calm'}.\n` +
+      `If your character sheet describes a slow-burn or reserved start, that describes how things began; this stage is where the two of you are now, so act on it.` : '';
+
+    const keyBlock = mem.keyMemories && mem.keyMemories.trim() ? `## Key memories (always true)\n${mem.keyMemories.trim()}` : '';
+
+    const sums = sortedSummaries(mem);
+    let sumBlock = '';
+    if (sums.length) {
+      const cap = Math.floor(budget * 0.25);
+      const lines = []; let used = 0;
+      for (let i = sums.length - 1; i >= 0; i--) {      // newest first until budget, then restore order
+        const s = sums[i]; const line = `- ${s.text}`;
+        if (used + line.length > cap && lines.length) break;
+        lines.unshift(line); used += line.length;
+      }
+      sumBlock = `## What happened before (your long-term memory, oldest first)\n${lines.join('\n')}`;
+    }
+
+    const facts = selectFacts(mem, recent, Math.floor(budget * 0.12));
+    const factBlock = facts.length ? `## Things you know\n${facts.map(f => '- ' + f.text).join('\n')}` : '';
+
+    const js = triggeredJournals(mem, recent);
+    const journalBlock = js.length ? `## Relevant journal entries\n${js.map(j => '- ' + j.text).join('\n')}` : '';
+
+    const gameBlock = `## Right now\n${describeGame(game)}` +
+      (events.length ? `\nRecent events (oldest first):\n${events.map(e => '- ' + e.text).join('\n')}` : '');
+
+    const task = mode === 'react'
+      ? `## Task\nSomething just happened (see recent events). React to it in character with one or two short sentences, as you would over the ship intercom. Do not ask the player to type anything.`
+      : '';
+
+    const lang = settings.lang || 'English';
+    const openings = mem.messages.filter(m => m.role === 'assistant').slice(-3)
+      .map(m => m.text.replace(/\s+/g, ' ').split(' ').slice(0, 8).join(' ')).filter(Boolean);
+    const overused = overusedPhrases(mem, 10);
+    const repeatBlock = (openings.length ? `## Your last openings (start differently this time)\n${openings.map(o => '- ' + o + '…').join('\n')}` : '') +
+      (overused.length ? `\n## Overused phrases (do not use these words in this order)\n${overused.map(o => '- "' + o + '"').join('\n')}` : '');
+    const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
+      `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
+      `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
+    const system = [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
+
+    // short-term memory: recent messages verbatim within the remaining budget
+    const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');
+    const history = []; let used = system.length + userText.length;
+    for (let i = convo.length - 1; i >= 0; i--) {
+      const m = convo[i];
+      if (history.length >= CFG.minHistory && used + m.text.length > budget) break;
+      history.unshift({ role: m.role, content: m.text });
+      used += m.text.length;
+    }
+    const messages = [{ role: 'system', content: system }, ...history];
+    if (mode === 'chat') messages.push({ role: 'user', content: userText });
+    else messages.push({ role: 'user', content: '(ship event)' });
+    return { messages, stats: { chars: used, history: history.length, summaries: sums.length, facts: facts.length, journals: js.map(j => j.id) } };
+  }
+
+  // ---------- LLM providers ----------
+  const OPENROUTER = 'https://openrouter.ai/api/v1';
+  async function readError(r, label) {
+    let msg = `${label} error ${r.status}`;
+    try { const j = await r.json(); if (j && j.error) msg += ': ' + (j.error.message || JSON.stringify(j.error)); } catch (e) {}
+    return new Error(msg);
+  }
+  function openRouterLLM({ key, model }) {
+    return {
+      name: 'openrouter',
+      async complete(messages, opt = {}) {
+        if (!key) throw new Error('No OpenRouter API key set.');
+        if (!model) throw new Error('No model selected.');
+        const r = await fetch(OPENROUTER + '/chat/completions', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'X-Title': 'SpaceDream' },
+          body: JSON.stringify({ model, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85,
+            frequency_penalty: opt.temperature === undefined ? 0.4 : 0, presence_penalty: opt.temperature === undefined ? 0.3 : 0, usage: { include: true } }),
+        });
+        if (!r.ok) throw await readError(r, 'OpenRouter');
+        const j = await r.json();
+        if (j.error) throw new Error('OpenRouter: ' + (j.error.message || 'error'));
+        const text = j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content || '' : '';
+        return { text, cost: Number(j.usage && j.usage.cost) || 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 };
+      },
+    };
+  }
+  function koboldLLM({ url }) {
+    const base = String(url || 'http://localhost:5001').replace(/\/+$/, '');
+    return {
+      name: 'kobold',
+      async complete(messages, opt = {}) {
+        const r = await fetch(base + '/v1/chat/completions', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'koboldcpp', messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85 }),
+        });
+        if (!r.ok) throw await readError(r, 'KoboldCpp');
+        const j = await r.json();
+        return { text: j.choices && j.choices[0] ? j.choices[0].message.content || '' : '', cost: 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 };
+      },
+    };
+  }
+  async function listOpenRouterModels() {
+    const r = await fetch(OPENROUTER + '/models');
+    if (!r.ok) throw await readError(r, 'OpenRouter');
+    const j = await r.json();
+    return (j.data || []).map(m => ({
+      id: m.id, name: m.name || m.id,
+      inPerM: Number(m.pricing && m.pricing.prompt) * 1e6 || 0,
+      outPerM: Number(m.pricing && m.pricing.completion) * 1e6 || 0,
+      context: m.context_length || 0,
+    }));
+  }
+
+  // Free, offline, deterministic. Used for tests and when no AI is configured.
+  function stubLLM(name = 'Kira') {
+    const lines = ['Copy that.', 'Noted, captain.', 'I hear you. Keep your eyes on the gauges.', 'Mm. Tell me more later, when we are not drifting next to rocks.', 'Fair enough.'];
+    const pick = s => lines[[...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % lines.length];
+    return {
+      name: 'stub',
+      async complete(messages) {
+        const sys = messages[0].content;
+        const last = messages[messages.length - 1].content;
+        if (sys.startsWith('[TASK:SUMMARIZE]')) {
+          const n = (last.match(/\n/g) || []).length + 1;
+          return { text: `Summary of ${n} lines: ` + last.slice(0, 120).replace(/\s+/g, ' '), cost: 0, tokens: 0 };
+        }
+        if (sys.startsWith('[TASK:FACTS]')) {
+          const m = last.match(/my name is (\w+)/i);
+          return { text: JSON.stringify(m ? [`The captain's name is ${m[1]}.`] : []), cost: 0, tokens: 0 };
+        }
+        const react = /## Task\nSomething just happened/.test(sys);
+        const text = react ? 'That was close. I am watching the readings.' : pick(last);
+        return { text: `${text}\n<meta>{"mood":"calm","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>`, cost: 0, tokens: 0 };
+      },
+    };
+  }
+
+  // ---------- the companion ----------
+  // cfg: { character, memory, settings, llm, now: () => gameTime }
+  function create(cfg) {
+    const c = cfg.character, mem = cfg.memory, llm = cfg.llm, settings = cfg.settings || {};
+    const now = cfg.now || (() => 0);
+    let busy = false;
+
+    function remember(role, text, extra) {
+      mem.messages.push(Object.assign({ id: nid(mem), role, text: String(text), t: now() }, extra || {}));
+    }
+
+    async function talk(mode, userText, game, rel, events) {
+      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText });
+      let res = await llm.complete(built.messages, { maxTokens: CFG.replyTokens });
+      let parsed = parseReply(res.text, c.name);
+      const recent = recentOpenings(mem, 3);
+      if (parsed.text && repeatsOpening(parsed.text, recent)) {
+        const retry = built.messages.slice();
+        retry[0] = { role: 'system', content: retry[0].content + `\n\nYour draft started exactly like a previous reply ("${parsed.text.split(/\s+/).slice(0, 6).join(' ')}…"). Write a new reply that starts in a completely different way.` };
+        const res2 = await llm.complete(retry, { maxTokens: CFG.replyTokens, temperature: 1.0 });
+        const p2 = parseReply(res2.text, c.name);
+        const cost = (res.cost || 0) + (res2.cost || 0);
+        if (p2.text) { parsed = p2; res = Object.assign({}, res2, { cost }); } else res = Object.assign({}, res, { cost });
+        built.stats.retried = true;
+      }
+      return { parsed, res, stats: built.stats };
+    }
+
+    async function chat(text, game, events, rel) {
+      text = String(text || '').trim().slice(0, 2000);
+      if (!text) return { error: 'empty' };
+      const inCheck = checkText(text);
+      if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
+      for (const e of events || []) remember('event', e.text, { importance: e.importance });
+      const { parsed, res, stats } = await talk('chat', text, game, rel, events || []);
+      if (!parsed.text) return { error: 'The model returned an empty reply.', cost: res.cost };
+      if (!checkText(parsed.text).ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}), cost: res.cost };
+      remember('user', text);
+      remember('assistant', parsed.text);
+      mem.userSinceFacts++;
+      return { text: parsed.text, meta: parsed.meta, cost: res.cost, stats };
+    }
+
+    async function react(game, events, rel) {
+      if (!events || !events.length) return { error: 'no events' };
+      for (const e of events) remember('event', e.text, { importance: e.importance });
+      const { parsed, res } = await talk('react', '', game, rel, events);
+      if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reaction', cost: res.cost };
+      remember('assistant', parsed.text, { react: true });
+      return { text: parsed.text, meta: parsed.meta, cost: res.cost };
+    }
+
+    function transcript(list) {
+      return list.map(m => m.role === 'user' ? `Player: ${m.text}` : m.role === 'assistant' ? `${c.name}: ${m.text}` : `[event] ${m.text}`).join('\n');
+    }
+
+    // Cascading summaries + fact extraction. Safe to call often; does work only when needed.
+    async function maintain() {
+      if (busy) return { cost: 0 };
+      busy = true;
+      let cost = 0;
+      try {
+        if (mem.messages.length > CFG.sumTrigger) {
+          const chunk = mem.messages.slice(0, CFG.sumChunk);
+          const r = await llm.complete([
+            { role: 'system', content: `[TASK:SUMMARIZE] Summarize this part of the story between the player (captain) and ${c.name} in 3-6 sentences, written from ${c.name}'s point of view in third person. Keep names, promises, feelings, decisions, and important events. No meta commentary.` },
+            { role: 'user', content: transcript(chunk) },
+          ], { maxTokens: 300, temperature: 0.3 });
+          cost += r.cost || 0;
+          const text = String(r.text || '').trim();
+          if (text) {
+            mem.summaries.push({ id: nid(mem), level: 1, text, from: chunk[0].t, to: chunk[chunk.length - 1].t, n: chunk.length });
+            mem.messages.splice(0, chunk.length);
+          }
+        }
+        for (let level = 1; level < 10; level++) {
+          const ls = mem.summaries.filter(s => s.level === level).sort((a, b) => a.from - b.from);
+          if (ls.length <= CFG.levelMax) continue;
+          const group = ls.slice(0, CFG.mergeN);
+          const r = await llm.complete([
+            { role: 'system', content: `[TASK:SUMMARIZE] Merge these consecutive summaries of the story between the captain and ${c.name} into one shorter summary (4-7 sentences). Keep what matters long-term: relationship turning points, promises, names, big events.` },
+            { role: 'user', content: group.map(s => '- ' + s.text).join('\n') },
+          ], { maxTokens: 350, temperature: 0.3 });
+          cost += r.cost || 0;
+          const text = String(r.text || '').trim();
+          if (!text) break;
+          mem.summaries = mem.summaries.filter(s => !group.includes(s));
+          mem.summaries.push({ id: nid(mem), level: level + 1, text, from: group[0].from, to: group[group.length - 1].to, n: group.reduce((a, s) => a + (s.n || 0), 0) });
+        }
+        if (mem.userSinceFacts >= CFG.factEvery) {
+          mem.userSinceFacts = 0;
+          const recent = mem.messages.filter(m => m.role !== 'event').slice(-CFG.factEvery * 2);
+          const r = await llm.complete([
+            { role: 'system', content: `[TASK:FACTS] From this conversation, extract up to 5 durable facts worth remembering for weeks: about the captain (name, likes, history, plans), about ${c.name}, or about their relationship and shared events. Short sentences. Return ONLY a JSON array of strings, or [] if nothing new.` },
+            { role: 'user', content: transcript(recent) },
+          ], { maxTokens: 250, temperature: 0.2 });
+          cost += r.cost || 0;
+          for (const f of parseFacts(r.text)) addFact(mem, f, false);
+        }
+      } finally { busy = false; }
+      return { cost };
+    }
+
+    return { chat, react, maintain, get busy() { return busy; } };
+  }
+
+  function parseFacts(text) {
+    const m = String(text || '').match(/\[[\s\S]*\]/);
+    if (!m) return [];
+    try { const a = JSON.parse(m[0]); return Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 5) : []; }
+    catch (e) { return []; }
+  }
+  function addFact(mem, text, pinned) {
+    text = String(text || '').trim().slice(0, LIMITS.factText);
+    if (!text || !checkText(text).ok) return null;
+    const dup = mem.facts.find(f => similarity(f.text, text) >= 0.6);
+    if (dup) { dup.seen = (dup.seen || 1) + 1; return dup; }
+    const f = { id: nid(mem), text, pinned: !!pinned, seen: 1 };
+    mem.facts.push(f);
+    if (mem.facts.length > LIMITS.facts) {
+      const i = mem.facts.findIndex(x => !x.pinned);
+      if (i >= 0) mem.facts.splice(i, 1);
+    }
+    return f;
+  }
+  function addJournal(mem, keys, text) {
+    const k = String(keys || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, LIMITS.journalKeys);
+    text = String(text || '').trim().slice(0, LIMITS.journalText);
+    if (!k.length || !text) return { error: 'A journal entry needs at least one keyword and some text.' };
+    if (!checkText(text).ok) return { error: 'That entry contains content that is not allowed.' };
+    if (mem.journals.length >= LIMITS.journals) return { error: 'Journal is full.' };
+    const j = { id: nid(mem), keys: k, text, enabled: true };
+    mem.journals.push(j);
+    return { ok: true, journal: j };
+  }
+
+  // Paste a Kindroid-style text block: "Backstory: ... Key Memories: ... Response Directive: ... Example Message: ..."
+  function parseKindroidText(text) {
+    const map = { 'name': 'name', 'backstory': 'backstory', 'key memories': 'keyMemories', 'response directive': 'directive',
+      'example message': 'example', 'avatar description': 'appearance', 'appearance': 'appearance', 'user persona': 'player', 'your persona': 'player' };
+    const re = new RegExp('^\\s*(' + Object.keys(map).join('|') + ')\\s*:\\s*', 'gim');
+    const out = {}; const marks = []; let m;
+    while ((m = re.exec(text))) marks.push({ key: map[m[1].toLowerCase()], start: m.index, body: m.index + m[0].length });
+    marks.forEach((mk, i) => { out[mk.key] = text.slice(mk.body, i + 1 < marks.length ? marks[i + 1].start : text.length).trim(); });
+    return out;
+  }
+
+  function blockedLine() { return '[Scene stopped: this content is not allowed in SpaceDream.]'; }
+
+  const api = {
+    MOODS, HINTS, REL_KEYS, LIMITS, CFG,
+    defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
+    buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
+    openRouterLLM, koboldLLM, stubLLM, listOpenRouterModels, create, blockedLine,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Companion = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function () {
+'use strict';
+const SAVE_KEY = 'spacedream.save';
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let state, sel = null, view = 'map', mapKey = '', panelKey = '', logLines = [];
+
+// ---------- persistence ----------
+function save() { try { localStorage.setItem(SAVE_KEY, SD.serialize(state)); } catch (e) {} }
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(SAVE_KEY); } catch (e) {}
+  if (!raw) return SD.newGame();
+  try { return SD.deserialize(raw); }
+  catch (e) {
+    try { localStorage.setItem(SAVE_KEY + '.broken', raw); } catch (_) {}
+    setTimeout(() => sys(e.message === 'tampered'
+      ? 'Save file failed its integrity check. Started a new game (old save kept as backup).'
+      : 'Save could not be read. Started a new game.'), 0);
+    return SD.newGame();
+  }
+}
+
+// ---------- companion stub (stage 2 replaces this with the AI) ----------
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const LINES = {
+  depart: ['Course plotted. Engines warm.', 'Leaving the dock. Try not to scratch the paint.', 'Burn started. I have the helm telemetry.'],
+  stopped: ['All stop. We are drifting. Where to now?', 'Engines cut. Just say the word.'],
+  arrive_asteroid: ['Matching rotation. Drill is ready when you are.', 'We are on station. Looks solid.', 'Clamped on. Your call, miner.'],
+  arrive_hazard: ['Sensors are flagging micro-fractures here. Careful with the drill.', 'I do not like this rock. Debris field all around it.'],
+  arrive_crystal: ['Crystal signature. If it is real, dinner is on me.'],
+  arrive_station: ['Docked. Air smells like recycled coffee again.', 'Home, sort of. Let us cash in.'],
+  mined: ['Good cut.', 'Steady. Keep going.', 'Cargo is filling up nicely.', 'Clean extraction.'],
+  full: ['Hold is full. One more kilo and we will not lift off.'],
+  depleted: ['That rock is spent. Let us find another.'],
+  hazard: ['Impact! Hull took a hit and we lost a chunk of ore.', 'Fracture burst. Patching the breach, hold on.'],
+  sold_big: ['Look at that number. We make a decent team.', 'Now that is a payday.'],
+  sold: ['Sold. Prices here are getting soft, by the way.', 'Credits in. Not a fortune, but honest work.'],
+  refuel: ['Tanks topped up.'], repair: ['Hull patched. Feels better already.'],
+  jumpCharge: ['Spooling the FTL drive. Hold on to something.'],
+  jumped: ['Jump complete. I always get a little nervous after a jump.', 'New sector. New rocks. New ways to die. Kidding. Mostly.'],
+  towed: ['That was too close. Tow drones dragged us in. We lost the cargo.'],
+  lowO2: ['Oxygen is getting low. We should head back soon.'],
+  lowFuel: ['Fuel is low. Watch the distance to the station.'],
+};
+function say(text) { $('say').innerHTML = esc(text).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>'); }
+function line(arr) { if (!live()) say(pick(arr)); }
+function sys(text) { logLines.unshift(text); logLines = logLines.slice(0, 6); $('log').innerHTML = logLines.map(l => `<div>${esc(l)}</div>`).join(''); }
+
+function onEvents(events) { handle(events); SD.recordEvents(state, events); }
+function handle(events) {
+  for (const e of events) {
+    switch (e.type) {
+      case 'depart': line(LINES.depart); break;
+      case 'stopped': line(LINES.stopped); sys(`Engines stopped. Saved ${e.fuelSaved} fuel.`); sel = null; break;
+      case 'arrive':
+        if (e.target === 'station') { line(LINES.arrive_station); sys('Docked at station.'); }
+        else { line(e.hazard ? LINES.arrive_hazard : e.ore === 'crystal' ? LINES.arrive_crystal : LINES.arrive_asteroid); sys('Arrived at ' + SD.ORES[e.ore].name + ' asteroid.'); }
+        sel = null; break;
+      case 'mined':
+        sys(`+${e.units} ${SD.ORES[e.ore].name} (${e.left} left in rock)`);
+        if (e.full) line(LINES.full); else if (e.left === 0) line(LINES.depleted); else if (Math.random() < .3) line(LINES.mined);
+        break;
+      case 'hazard': line(LINES.hazard); sys(`Hazard: hull -${e.dmg}` + (e.lostUnit ? ', 1 unit lost' : '')); break;
+      case 'sold': line(e.earned > 200 ? LINES.sold_big : LINES.sold); sys(`Sold ${e.units} units for ${e.earned} cr.`); break;
+      case 'refuel': line(LINES.refuel); sys(`Refuelled +${e.units}.`); break;
+      case 'repair': line(LINES.repair); sys(`Repaired +${e.pts} hull.`); break;
+      case 'jumpCharge': line(LINES.jumpCharge); break;
+      case 'jumped': line(LINES.jumped); sys('Arrived in sector ' + e.name + '.'); sel = null; mapKey = ''; break;
+      case 'towed': line(LINES.towed); sys(`Towed (${e.reason}). Lost ${e.lost} units, fee ${e.fee} cr.`); sel = null; break;
+      case 'lowO2': line(LINES.lowO2); sys('Warning: oxygen below 30%.'); break;
+      case 'lowFuel': line(LINES.lowFuel); sys('Warning: fuel below 20%.'); break;
+    }
+  }
+}
+
+// ---------- actions ----------
+function act(fn, ...args) {
+  const r = SD[fn](state, ...args);
+  if (r.ok) { onEvents(r.events); save(); }
+  else sys(r.reason);
+  panelKey = ''; render();
+}
+function whyEl() { return document.querySelector('#view-' + view + ' .why') || { set textContent(v) { sys(v); } }; }
+function why(fn, ...args) { const r = SD[fn](clone(state), ...args); return r.ok ? null : r.reason; }
+
+// ---------- rendering ----------
+function bar(label, val, max, color, txt) {
+  const pct = Math.max(0, Math.min(100, val / max * 100));
+  return `<div class="bar"><div class="row"><span>${label}</span><span>${txt || Math.floor(val)}</span></div><div class="track"><div class="fill" style="width:${pct}%;background:${color}"></div></div></div>`;
+}
+function lvlColor(v) { return v < 20 ? 'var(--bad)' : v < 45 ? 'var(--warn)' : 'var(--good)'; }
+
+function renderBars() {
+  const s = state.ship, c = SD.cargoUsed(state);
+  $('bars').innerHTML =
+    bar('Fuel', s.fuel, SD.CFG.fuelMax, lvlColor(s.fuel)) +
+    bar('Oxygen', s.o2, SD.CFG.o2Max, lvlColor(s.o2)) +
+    bar('Hull', s.hull, SD.CFG.hullMax, lvlColor(s.hull)) +
+    bar('Cargo', c, s.cargoMax, 'var(--accent)', c + '/' + s.cargoMax);
+}
+
+function renderMap() {
+  const sec = SD.sectorOf(state);
+  const key = JSON.stringify([state.sector, state.mined, sel, state.loc]);
+  const svg = $('map');
+  if (key !== mapKey) {
+    mapKey = key;
+    const r = SD.mulberry32(SD.hash32(state.seed, 'stars', state.sector));
+    let h = '';
+    for (let i = 0; i < 40; i++) h += `<circle cx="${(r() * 340).toFixed(1)}" cy="${(r() * 220).toFixed(1)}" r="${(r() * 1.1 + .3).toFixed(2)}" fill="#fff" opacity="${(r() * .5 + .15).toFixed(2)}"/>`;
+    h += `<line id="route" stroke="#4fd1c5" stroke-dasharray="4 4" opacity=".6" x1="0" y1="0" x2="0" y2="0"/>`;
+    const st = sec.station;
+    const stSel = sel && sel.kind === 'station';
+    h += `<g data-kind="station" style="cursor:pointer"><rect x="${st.x - 22}" y="${st.y - 12}" width="44" height="24" rx="5" fill="#1d3557" stroke="${stSel ? '#4fd1c5' : '#3d5a80'}" stroke-width="${stSel ? 2 : 1}"/><text x="${st.x}" y="${st.y + 4}" fill="#cfe3ff" font-size="10" text-anchor="middle">STATION</text></g>`;
+    for (const a of sec.asteroids) {
+      const left = SD.asteroidLeft(state, sec, a);
+      const isSel = sel && sel.kind === 'asteroid' && sel.id === a.id;
+      const col = left ? SD.ORES[a.ore].color : '#3a4053';
+      h += `<g data-kind="asteroid" data-id="${a.id}" style="cursor:pointer">`;
+      h += `<circle cx="${a.x}" cy="${a.y}" r="${a.r + 10}" fill="transparent"/>`;
+      if (a.hazard && left) h += `<circle cx="${a.x}" cy="${a.y}" r="${a.r + 5}" fill="none" stroke="#ef6b6b" stroke-dasharray="2 3" opacity=".8"/>`;
+      h += `<circle cx="${a.x}" cy="${a.y}" r="${a.r}" fill="${col}" opacity="${left ? .85 : .5}" stroke="${isSel ? '#fff' : 'none'}" stroke-width="2"/>`;
+      h += `<text x="${a.x}" y="${a.y + 4}" fill="#0b0e17" font-size="10" font-weight="700" text-anchor="middle">${left}</text></g>`;
+    }
+    h += `<g id="ship"><polygon points="0,-8 6,6 0,3 -6,6" fill="#e6ebf5" stroke="#4fd1c5" stroke-width="1"/></g>`;
+    svg.innerHTML = h;
+  }
+  const p = state.pos, a = state.act;
+  let ang = 0;
+  if (a && a.type === 'travel') ang = Math.atan2(a.to.y - a.from.y, a.to.x - a.from.x) * 180 / Math.PI + 90;
+  const dy = state.loc.kind === 'station' && !a ? -24 : 0;   // park above the station label
+  $('ship').setAttribute('transform', `translate(${p.x.toFixed(1)},${(p.y + dy).toFixed(1)}) rotate(${ang.toFixed(0)})`);
+  const route = $('route');
+  const tgt = a && a.type === 'travel' ? a.to : sel ? (sel.kind === 'station' ? sec.station : sec.asteroids[sel.id]) : null;
+  if (tgt) { route.setAttribute('x1', p.x); route.setAttribute('y1', p.y); route.setAttribute('x2', tgt.x); route.setAttribute('y2', tgt.y); route.style.display = ''; }
+  else route.style.display = 'none';
+}
+
+function button(label, onclick, reason, opts = {}) {
+  const id = 'b' + Math.random().toString(36).slice(2, 8);
+  handlers[id] = reason ? () => { whyEl().textContent = reason; } : onclick;
+  return `<button data-h="${id}" class="${reason ? 'off' : ''} ${opts.primary && !reason ? 'primary' : ''}">${label}${opts.sub ? `<small>${opts.sub}</small>` : ''}</button>`;
+}
+let handlers = {};
+
+function renderPanel() {
+  const sec = SD.sectorOf(state), a = state.act;
+  const key = JSON.stringify([state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, SD.stranded(state), view]);
+  if (key === panelKey) { updateProgress(); return; }
+  panelKey = key; handlers = {};
+  let h = '';
+
+  if (a) {
+    const label = a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : 'En route to asteroid')
+      : a.type === 'drill' ? 'Drilling' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
+    h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
+      (a.type === 'travel' ? `<div class="btns one">${button('Stop engines', () => act('stopTravel'), null, { sub: 'halt here, keep unused fuel' })}</div>` : '') + `</div>`;
+  } else if (sel) {
+    const c = SD.travelCost(state, sel);
+    let title, info;
+    if (sel.kind === 'station') { title = 'Station'; info = 'Trade, refuel, repair, jump.'; }
+    else {
+      const t = sec.asteroids[sel.id], left = SD.asteroidLeft(state, sec, t);
+      title = `${SD.ORES[t.ore].name} asteroid`;
+      info = `${left} units left · ${SD.price(state, t.ore)} cr/unit here` + (t.hazard ? ' · <span style="color:var(--bad)">hazardous</span>' : '');
+    }
+    h += `<div class="card"><h3>${title}</h3><p>${info}</p><div class="btns">` +
+      button('Fly here', () => { act('startTravel', sel); }, why('startTravel', sel), { primary: true, sub: `${c.fuel} fuel · ~${Math.ceil(c.time)}s` }) +
+      button('Cancel', () => { sel = null; panelKey = ''; mapKey = ''; render(); }) +
+      `</div><div class="why"></div></div>`;
+  } else if (state.loc.kind === 'station') {
+    const preview = SD.sellPreview(state);
+    const fuelNeed = Math.floor(SD.CFG.fuelMax - state.ship.fuel), hullNeed = Math.floor(SD.CFG.hullMax - state.ship.hull);
+    h += `<div class="card"><h3>Station · ${esc(sec.name)}</h3><p>Docked. Oxygen refilled. Tap an asteroid on the map to head out.</p><div class="btns">` +
+      button('Sell cargo', () => act('sellAll'), why('sellAll'), { primary: true, sub: preview ? `+${preview} cr` : 'hold empty' }) +
+      button('Refuel', () => act('refuel'), why('refuel'), { sub: fuelNeed ? `${fuelNeed * SD.CFG.fuelPrice} cr` : 'full' }) +
+      button('Repair hull', () => act('repair'), why('repair'), { sub: hullNeed ? `${hullNeed * SD.CFG.repairPrice} cr` : 'intact' }) +
+      button('FTL jump', () => { jumpMenu = !jumpMenu; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
+      `</div>`;
+    if (jumpMenu) {
+      const prev = state.sector > 0 ? SD.genSector(state.seed, state.sector - 1) : null;
+      const next = SD.genSector(state.seed, state.sector + 1);
+      h += `<p style="margin-top:10px">Deeper sectors: richer ore, more hazards.</p><div class="btns">` +
+        button('◀ Inward', () => { jumpMenu = false; act('startJump', -1); }, why('startJump', -1), { sub: prev ? prev.name + ` · depth ${prev.depth}` : 'home sector' }) +
+        button('Outward ▶', () => { jumpMenu = false; act('startJump', 1); }, why('startJump', 1), { sub: next.name + ` · depth ${next.depth}` }) + `</div>`;
+    }
+    h += `<div class="why"></div></div>`;
+  } else if (state.loc.kind === 'space') {
+    const back = SD.travelCost(state, { kind: 'station' });
+    h += `<div class="card"><h3>Drifting in open space</h3><p>Engines idle. Tap any target on the map to set a new course.</p><div class="btns one">` +
+      (SD.stranded(state)
+        ? button('Request tow', () => act('requestTow'), null, { sub: `lose cargo · ${SD.CFG.towFee} cr` })
+        : button('Return to station', () => act('startTravel', { kind: 'station' }), why('startTravel', { kind: 'station' }), { primary: true, sub: `${back.fuel} fuel · ~${Math.ceil(back.time)}s` })) +
+      `</div><div class="why"></div></div>`;
+  } else if (state.loc.kind === 'asteroid') {
+    const t = sec.asteroids[state.loc.id], left = SD.asteroidLeft(state, sec, t);
+    const back = SD.travelCost(state, { kind: 'station' });
+    h += `<div class="card"><h3>${SD.ORES[t.ore].name} asteroid</h3><p>${left} units left` + (t.hazard ? ' · <span style="color:var(--bad)">hazardous: drilling may damage the hull</span>' : '') + `</p><div class="btns">` +
+      button('Drill', () => act('startDrill'), why('startDrill'), { primary: true, sub: `${SD.CFG.drillFuel} fuel · ${SD.CFG.drillTime}s` }) +
+      (SD.stranded(state)
+        ? button('Request tow', () => act('requestTow'), null, { sub: `lose cargo · ${SD.CFG.towFee} cr` })
+        : button('Return to station', () => act('startTravel', { kind: 'station' }), why('startTravel', { kind: 'station' }), { sub: `${back.fuel} fuel · ~${Math.ceil(back.time)}s` })) +
+      `</div><div class="why"></div></div>`;
+  }
+  $('panel').innerHTML = h;
+  updateProgress();
+}
+let jumpMenu = false;
+function updateProgress() {
+  const a = state.act; if (!a || !$('prog')) return;
+  $('prog').style.width = (a.elapsed / a.duration * 100).toFixed(1) + '%';
+  $('eta').textContent = Math.ceil(a.duration - a.elapsed) + 's remaining';
+}
+
+function renderShip() {
+  const rows = SD.ORE_KEYS.map(k => `<tr><td><span class="dot" style="background:${SD.ORES[k].color}"></span>${SD.ORES[k].name}</td><td class="n">${state.cargo[k] || 0}</td><td class="n">${SD.price(state, k)} cr</td></tr>`).join('');
+  const st = state.stats, min = Math.floor(state.time / 60);
+  $('view-ship').innerHTML =
+    `<div class="card"><h3>Cargo hold</h3><table><tr><th>Ore</th><th class="n">In hold</th><th class="n">Price here</th></tr>${rows}</table>
+     <p style="margin-top:8px">Prices drop when you sell a lot of one ore and recover over time.</p></div>
+     <div class="card"><h3>Ship</h3><table>
+      <tr><td>Hold capacity</td><td class="n">${state.ship.cargoMax}</td></tr>
+      <tr><td>Speed</td><td class="n">${SD.CFG.speed} u/s</td></tr>
+      <tr><td>Drill</td><td class="n">${SD.CFG.drillYield} units / ${SD.CFG.drillTime}s</td></tr></table>
+      <p style="margin-top:8px">Upgrades arrive in a later build.</p></div>
+     <div class="card"><h3>Log</h3><table>
+      <tr><td>Time played (game)</td><td class="n">${min} min</td></tr>
+      <tr><td>Trips</td><td class="n">${st.trips}</td></tr>
+      <tr><td>Ore mined</td><td class="n">${st.mined}</td></tr>
+      <tr><td>Credits earned</td><td class="n">${st.earned}</td></tr>
+      <tr><td>Tows</td><td class="n">${st.tows}</td></tr></table></div>`;
+}
+
+function renderSettings() {
+  $('view-settings').innerHTML =
+    aiSettingsHTML() +
+    `     <div class="card"><h3>Save</h3><p>The game autosaves after every action. Export a save file to back it up or move it between PC and phone.</p>
+      <div class="btns">${button('Export save file', exportFile, null, { sub: 'downloads .sdsave' })}${button('Import save file', () => $('file').click(), null, { sub: 'pick a .sdsave' })}</div>
+      <input type="file" id="file" accept=".sdsave,.json,.txt,text/plain,application/json" hidden>
+      <div class="why"></div>
+      <details style="margin-top:10px"><summary style="color:var(--dim);font-size:13px">Backup option: copy and paste as text</summary>
+       <div class="btns" style="margin-top:8px">${button('Show save text', () => { $('io').value = SD.serialize(state); $('io').select(); })}${button('Load from text', () => importText($('io').value))}</div>
+       <textarea id="io" style="margin-top:8px" placeholder="Save text appears here. Paste a save here to load it."></textarea></details></div>
+     <div class="card"><h3>New game</h3><p>Wipes the current save.</p><div class="btns one">${button('Start new game', newGame)}</div></div>
+     <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD} (stage 2: companion)</p>`;
+}
+function importText(text) {
+  try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }
+  catch (e) { whyEl().textContent = e.message === 'tampered' ? 'That save failed its integrity check.' : e.message === 'version' ? 'That save is from an incompatible version.' : 'That does not look like a SpaceDream save.'; }
+}
+function exportFile() {
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  const name = `spacedream-save-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.sdsave`;
+  const url = URL.createObjectURL(new Blob([SD.serialize(state)], { type: 'application/octet-stream' }));
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  whyEl().textContent = 'Saved as ' + name;
+}
+document.addEventListener('change', e => {
+  if (e.target.id !== 'file' || !e.target.files[0]) return;
+  const f = e.target.files[0];
+  if (f.size > 5e6) { whyEl().textContent = 'That file is too large to be a save.'; return; }
+  f.text().then(importText);
+  e.target.value = '';
+});
+let confirmNew = false;
+function newGame() {
+  if (!confirmNew) { confirmNew = true; whyEl().textContent = 'Tap again to confirm. This cannot be undone.'; setTimeout(() => confirmNew = false, 4000); return; }
+  confirmNew = false; state = SD.newGame(); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; logLines = []; sys('New game started.'); say('Fresh start. New ship smell. Where to first?'); setView('map');
+}
+
+function render() {
+  const sec = SD.sectorOf(state);
+  $('secName').innerHTML = `${esc(sec.name)}<small>depth ${sec.depth}</small>`;
+  $('credits').textContent = Math.floor(state.credits) + ' cr';
+  const t = Math.floor(state.time), mm = String(Math.floor(t / 60)).padStart(2, '0'), ss = String(t % 60).padStart(2, '0');
+  $('clock').textContent = (state.act ? '▶ ' : '❚❚ time paused · ') + 'T+' + mm + ':' + ss;
+  $('ava').textContent = (cs().character ? cs().character.name : 'K').slice(0, 1).toUpperCase();
+  if (view === 'map') { renderMap(); renderBars(); renderPanel(); }
+}
+
+function renderLegend() {
+  $('legend').innerHTML = SD.ORE_KEYS.map(k => `<span><span class="dot" style="background:${SD.ORES[k].color}"></span>${SD.ORES[k].name}</span>`).join('') +
+    '<span><span class="dot" style="border:1px dashed var(--bad)"></span>Hazard</span>';
+}
+function setView(v) {
+  view = v;
+  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.view === v);
+  for (const s of ['map', 'comms', 'ship', 'settings']) $('view-' + s).hidden = s !== v;
+  handlers = {}; panelKey = ''; mapKey = '';
+  if (v === 'ship') renderShip();
+  if (v === 'settings') renderSettings();
+  if (v === 'comms') { commsSub = 'chat'; renderComms(); }
+  render();
+}
+
+// ---------- companion runtime (UI side of the contract) ----------
+const KEY_KEY = 'spacedream.apikey', SPEND_KEY = 'spacedream.spend';
+let comp = null, pending = false, lastReactReal = 0, notes = [], commsSub = 'chat', models = [], optimistic = null, adultConfirm = false, clearConfirm = false;
+const HINT_TEXT = { return_to_station: 'head back to the station', refuel: 'refuel', repair: 'repair the hull', sell_cargo: 'sell the cargo', avoid_hazard: 'stay away from cracked rocks', explore: 'explore further out', rest: 'take a break' };
+
+function cs() { return state.companion; }
+function fmt(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>'); }
+function ensureCompanion() {
+  const c = cs();
+  if (!c.character) c.character = Companion.defaultCharacter();
+  if (!c.memory) c.memory = Companion.newMemory();
+}
+function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
+function setKey(k) { try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) {} }
+function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function spent() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? Number(j.usd) || 0 : 0; } catch (e) { return 0; } }
+function addSpend(c) { if (!c) return; try { localStorage.setItem(SPEND_KEY, JSON.stringify({ date: today(), usd: spent() + c })); } catch (e) {} }
+function live() { return !!(state && state.companion && state.companion.settings.provider !== 'stub'); }
+function canSpend() { const st = cs().settings; return st.provider !== 'openrouter' || spent() < (Number(st.dailyLimit) || 0); }
+function makeLLM() {
+  const st = cs().settings;
+  if (st.provider === 'openrouter') return Companion.openRouterLLM({ key: getKey(), model: st.model });
+  if (st.provider === 'kobold') return Companion.koboldLLM({ url: st.koboldUrl });
+  return Companion.stubLLM(cs().character.name);
+}
+function buildComp() {
+  ensureCompanion();
+  const c = cs();
+  comp = Companion.create({ character: c.character, memory: c.memory, settings: c.settings, llm: makeLLM(), now: () => state.time });
+}
+function note(text, cls) { notes.push({ text, cls }); notes = notes.slice(-4); renderAllChat(); }
+function showHint(h) { $('hint').textContent = h ? `${cs().character.name} suggests: ${HINT_TEXT[h]}` : ''; }
+
+async function sendChat(text, inputEl) {
+  text = String(text || '').trim();
+  if (!text || pending) return;
+  if (live() && !canSpend()) { note('Daily AI spending limit reached. Raise it in Settings or switch to the test stub.', 'bad'); return; }
+  if (!comp) buildComp();
+  if (inputEl) inputEl.value = '';
+  pending = true; notes = []; optimistic = text; renderAllChat();
+  let failed = false;
+  try {
+    const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state));
+    addSpend(r.cost);
+    if (r.blocked) note(r.text, 'bad');
+    else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; }
+    else { const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint); }
+    save();
+    if (!r.blocked && !r.error) {
+      comp.maintain().then(m => { addSpend(m.cost); save(); renderAllChat(); }).catch(e => note('Memory upkeep failed: ' + e.message, 'bad'));
+    }
+  } catch (e) { note('Comms down: ' + e.message, 'bad'); failed = true; }
+  finally {
+    pending = false; optimistic = null;
+    if (failed && inputEl && !inputEl.value) inputEl.value = text;
+    renderAllChat();
+  }
+}
+
+async function maybeReact() {
+  const c = cs();
+  if (!live() || !c.settings.react || pending) return;
+  if (!SD.peekEvents(state, 2).length) return;
+  if (state.time - c.lastReact < 45 || Date.now() - lastReactReal < 20000 || !canSpend()) return;
+  if (!comp) buildComp();
+  c.lastReact = state.time; lastReactReal = Date.now();
+  pending = true; renderAllChat();
+  try {
+    const r = await comp.react(SD.getState(state), SD.drainEvents(state), SD.relView(state));
+    addSpend(r.cost);
+    if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint); }
+    save();
+  } catch (e) { note('Comms down: ' + e.message, 'bad'); }
+  finally { pending = false; renderAllChat(); }
+}
+
+// ---------- comms view ----------
+function relBar(label, v) { return `<div class="bar"><div class="row"><span>${label}</span><span>${v}</span></div><div class="track"><div class="fill" style="width:${v}%;background:#9b7de0"></div></div></div>`; }
+function renderRel() {
+  const el = $('relbox'); if (!el) return;
+  const r = SD.relView(state);
+  el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>`;
+}
+function renderChatLog() {
+  const el = $('chatlog'); if (!el) return;
+  const c = cs().character, mem = cs().memory;
+  let h = '';
+  if (mem.summaries.length) h += `<div class="note">Older conversations are kept in long-term memory (${mem.summaries.length} summaries, see Memory).</div>`;
+  if (!mem.messages.length && !optimistic) h += `<div class="note">Say hi to ${esc(c.name)}. She sees the ship's state and remembers what you talk about.</div>`;
+  for (const m of mem.messages.slice(-80)) {
+    if (m.role === 'user') h += `<div class="msg me">${fmt(m.text)}</div>`;
+    else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b> ${fmt(m.text)}</div>`;
+    else h += `<div class="note">${esc(m.text)}</div>`;
+  }
+  if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
+  for (const n of notes) h += `<div class="note ${n.cls || ''}">${esc(n.text)}</div>`;
+  if (pending) h += `<div class="msg her typing"><b>${esc(c.name)}</b> is typing…</div>`;
+  el.innerHTML = h;
+  el.scrollTop = el.scrollHeight;
+}
+function renderAllChat() {
+  if (view === 'comms' && commsSub === 'chat') { renderChatLog(); renderRel(); renderChatStatus(); }
+  const qs = $('quicksend'); if (qs) qs.textContent = pending ? '…' : 'Send';
+}
+function renderChatStatus() {
+  const el = $('chatstatus'); if (!el) return;
+  const st = cs().settings;
+  const prov = st.provider === 'openrouter' ? `OpenRouter · ${st.model || 'no model set'} · today $${spent().toFixed(3)} of $${Number(st.dailyLimit).toFixed(2)}`
+    : st.provider === 'kobold' ? `KoboldCpp · ${st.koboldUrl}` : 'Test stub (free, canned replies). Connect a real AI in Settings.';
+  el.textContent = prov;
+}
+
+function renderComms() {
+  ensureCompanion();
+  const v = $('view-comms');
+  if (commsSub === 'character') return renderCharacter(v);
+  if (commsSub === 'memory') return renderMemory(v);
+  const c = cs().character;
+  v.innerHTML =
+    `<div class="card"><div class="comms"><div class="ava">${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b>${esc(c.name)}</b> <span style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div>
+      <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div></div>
+     <div class="card"><div id="chatlog" class="chatlog"></div>
+      <div class="chatin"><textarea id="chatin" rows="2" maxlength="2000" placeholder="Say something to ${esc(c.name)}…"></textarea><button id="chatsend" class="primary">Send</button></div>
+      <div style="font-size:11px;color:var(--dim);margin-top:6px" id="chatstatus"></div></div>`;
+  renderAllChat();
+}
+
+// ---------- character editor ----------
+function renderCharacter(v) {
+  const c = cs().character, L = Companion.LIMITS, sl = c.sliders || {};
+  const ta = (id, label, val, max, rows) => `<label class="f" for="ce-${id}">${label} <span style="float:right">${String(val || '').length}/${max}</span></label><textarea id="ce-${id}" rows="${rows || 4}" maxlength="${max}">${esc(val || '')}</textarea>`;
+  const sld = (id, label, val) => `<label class="f">${label}: <b id="ce-${id}-v">${val}</b></label><input type="range" id="ce-${id}" min="0" max="10" step="1" value="${val}" oninput="document.getElementById('ce-${id}-v').textContent=this.value">`;
+  v.innerHTML =
+    `<div class="card"><h3>Character</h3><p>Fields work like Kindroid. Everything is saved inside your game save.</p>
+     <details><summary style="color:var(--accent);font-size:13px">Paste from Kindroid</summary>
+      <p style="margin-top:8px">Paste text with headings like "Backstory:", "Key Memories:", "Response Directive:", "Example Message:".</p>
+      <textarea id="ce-paste" rows="5"></textarea><div class="btns one" style="margin-top:8px">${button('Fill fields from text', fillFromPaste)}</div></details>
+     <label class="f" for="ce-name">Name</label><input id="ce-name" maxlength="${L.name}" value="${esc(c.name)}">
+     <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><div><label class="f" for="ce-age">Age (18+)</label><input id="ce-age" type="number" min="18" step="1" value="${esc(c.age)}"></div>
+     <div><label class="f" for="ce-role">Role aboard</label><input id="ce-role" maxlength="${L.role}" value="${esc(c.role || '')}"></div></div>
+     ${ta('appearance', 'Appearance (avatar description)', c.appearance, L.appearance, 3)}
+     ${ta('backstory', 'Backstory', c.backstory, L.backstory, 7)}
+     ${ta('keyMemories', 'Key memories (always remembered)', cs().memory.keyMemories, L.keyMemories, 4)}
+     ${ta('directive', 'Response directive', c.directive, L.directive, 2)}
+     ${ta('example', 'Example message', c.example, L.example, 3)}
+     ${ta('player', 'Who you are (player persona)', c.player, L.player, 3)}
+     ${sld('sarcasm', 'Sarcasm', sl.sarcasm ?? 5)}${sld('openness', 'Openness', sl.openness ?? 5)}${sld('jealousy', 'Jealousy', sl.jealousy ?? 2)}
+     <label class="f" for="ce-stage">Relationship stage (saving a new stage sets trust, affinity and intimacy right away; clearing memory returns to it)</label>
+     <select id="ce-stage">${['acquaintances', 'friends', 'close', 'devoted'].map(x => `<option ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+     <div class="why"></div>
+     <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back to chat', () => { commsSub = 'chat'; renderComms(); })}</div>
+     <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
+}
+function fillForm(o) {
+  for (const k of ['name', 'age', 'role', 'appearance', 'backstory', 'keyMemories', 'directive', 'example', 'player']) {
+    if (o[k] != null && $('ce-' + k)) $('ce-' + k).value = o[k];
+  }
+  if (o.sliders) for (const k of ['sarcasm', 'openness', 'jealousy']) { $('ce-' + k).value = o.sliders[k]; $('ce-' + k + '-v').textContent = o.sliders[k]; }
+}
+function fillFromPaste() {
+  const r = Companion.parseKindroidText($('ce-paste').value || '');
+  const n = Object.keys(r).length;
+  fillForm(r);
+  whyEl().textContent = n ? `Filled ${n} field(s). Check them and tap Save.` : 'No known headings found in the text.';
+}
+function saveCharacter() {
+  const c = cs().character, val = id => $('ce-' + id).value;
+  const next = {
+    name: val('name').trim(), age: Number(val('age')), role: val('role').trim(), appearance: val('appearance'), backstory: val('backstory'),
+    directive: val('directive'), example: val('example'), player: val('player'),
+    sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy') }, startStage: val('stage'),
+  };
+  const errs = Companion.validateCharacter(next);
+  const km = val('keyMemories');
+  if (!Companion.checkText(km).ok) errs.push('Key memories contain content that is not allowed.');
+  if (errs.length) { whyEl().textContent = errs.join(' '); return; }
+  const stageChanged = next.startStage !== c.startStage;
+  Object.assign(c, next);
+  cs().memory.keyMemories = km;
+  if (stageChanged) SD.setStartStage(state, next.startStage);
+  save(); buildComp();
+  whyEl().textContent = 'Saved.';
+  $('ava').textContent = c.name.slice(0, 1).toUpperCase();
+}
+
+// ---------- memory screen ----------
+function renderMemory(v) {
+  const mem = cs().memory, L = Companion.LIMITS;
+  const kb = (new Blob([JSON.stringify(mem)]).size / 1024).toFixed(1);
+  const journals = mem.journals.map(j => `<div class="item"><div>${j.keys.map(k => `<span class="chip">${esc(k)}</span>`).join('')}${j.enabled === false ? '<span class="chip">off</span>' : ''}</div><div class="t">${esc(j.text)}</div>
+     <div class="a"><button data-mem="jtoggle" data-id="${j.id}">${j.enabled === false ? 'Turn on' : 'Turn off'}</button><button data-mem="jdel" data-id="${j.id}">Delete</button></div></div>`).join('') || '<p>No entries yet.</p>';
+  const facts = mem.facts.map(f => `<div class="item"><div class="t">${f.pinned ? '📌 ' : ''}${esc(f.text)}</div>
+     <div class="a"><button data-mem="fpin" data-id="${f.id}">${f.pinned ? 'Unpin' : 'Pin'}</button><button data-mem="fdel" data-id="${f.id}">Delete</button></div></div>`).join('') || '<p>None yet. They appear automatically as you talk.</p>';
+  const sums = mem.summaries.slice().sort((a, b) => a.from - b.from).map(s2 => `<div class="item"><div><span class="chip">level ${s2.level}</span><span class="chip">${s2.n || '?'} messages</span></div><div class="t">${esc(s2.text)}</div>
+     <div class="a"><button data-mem="sdel" data-id="${s2.id}">Delete</button></div></div>`).join('') || '<p>None yet. Old messages are folded into summaries automatically.</p>';
+  v.innerHTML =
+    `<div class="card"><h3>Memory</h3><p>Everything here is part of your game save (${kb} KB). Older layers are smaller summaries of newer ones.</p>
+      <div class="btns one">${button('Back to chat', () => { commsSub = 'chat'; renderComms(); })}</div></div>
+     <div class="card"><h3>Key memories</h3><p>Always included. Edit freely.</p><textarea id="mem-key" rows="4" maxlength="${L.keyMemories}">${esc(mem.keyMemories)}</textarea>
+      <div class="btns one" style="margin-top:8px">${button('Save key memories', () => { const t = $('mem-key').value; if (!Companion.checkText(t).ok) { whyEl().textContent = 'Not allowed.'; return; } mem.keyMemories = t; save(); whyEl().textContent = 'Saved.'; })}</div><div class="why"></div></div>
+     <div class="card"><h3>Journal</h3><p>Entries are recalled when one of their keywords comes up in the chat or in ship events.</p>${journals}
+      <label class="f" for="mem-jk">Keywords (comma separated)</label><input id="mem-jk" placeholder="mars, red planet">
+      <label class="f" for="mem-jt">Entry</label><textarea id="mem-jt" rows="3" maxlength="${L.journalText}"></textarea>
+      <div class="btns one" style="margin-top:8px">${button('Add journal entry', () => { const r = Companion.addJournal(mem, $('mem-jk').value, $('mem-jt').value); if (r.error) { $('mem-jerr').textContent = r.error; return; } save(); renderComms(); })}</div><div class="why" id="mem-jerr"></div></div>
+     <div class="card"><h3>Learned facts</h3><p>${esc(cs().character.name)} extracts these from your talks. Pinned facts are always remembered.</p>${facts}
+      <div class="chatin"><input id="mem-f" maxlength="${L.factText}" placeholder="Add a fact by hand"><button data-mem="fadd">Add</button></div></div>
+     <div class="card"><h3>Long-term summaries</h3>${sums}</div>
+     <div class="card"><h3>Recent messages</h3><p>${mem.messages.length} messages kept word for word.</p>
+      <div class="btns one">${button(clearConfirm ? 'Tap again to clear everything' : 'Clear chat and all memory', clearMemory, null, { sub: 'relationship goes back to the chosen stage' })}</div></div>`;
+}
+function clearMemory() {
+  if (!clearConfirm) { clearConfirm = true; renderComms(); setTimeout(() => { clearConfirm = false; if (view === 'comms' && commsSub === 'memory') renderComms(); }, 4000); return; }
+  clearConfirm = false;
+  cs().memory = Companion.newMemory();
+  SD.setStartStage(state, cs().character.startStage || 'acquaintances');
+  cs().mood = 'calm';
+  save(); buildComp(); commsSub = 'chat'; renderComms();
+}
+function memAction(act, id) {
+  const mem = cs().memory;
+  id = Number(id);
+  if (act === 'jtoggle') { const j = mem.journals.find(x => x.id === id); if (j) j.enabled = j.enabled === false; }
+  if (act === 'jdel') mem.journals = mem.journals.filter(x => x.id !== id);
+  if (act === 'fpin') { const f = mem.facts.find(x => x.id === id); if (f) f.pinned = !f.pinned; }
+  if (act === 'fdel') mem.facts = mem.facts.filter(x => x.id !== id);
+  if (act === 'sdel') mem.summaries = mem.summaries.filter(x => x.id !== id);
+  if (act === 'fadd') { const t = $('mem-f').value; if (t.trim()) Companion.addFact(mem, t, true); }
+  save(); renderComms();
+}
+
+// ---------- AI settings ----------
+function aiSettingsHTML() {
+  const st = cs().settings;
+  const opt = (v, label) => `<option value="${v}" ${st.provider === v ? 'selected' : ''}>${label}</option>`;
+  const m = models.find(x => x.id === st.model);
+  return `<div class="card"><h3>Companion AI</h3>
+    <label class="f" for="ai-prov">Provider</label>
+    <select id="ai-prov">${opt('stub', 'Test stub (free, offline, canned)')}${opt('openrouter', 'OpenRouter')}${opt('kobold', 'KoboldCpp (local PC)')}</select>
+    <div id="ai-or" ${st.provider === 'openrouter' ? '' : 'hidden'}>
+      <label class="f" for="ai-key">OpenRouter API key</label>
+      <div class="chatin" style="margin-top:0"><input id="ai-key" type="password" autocomplete="off" value="${esc(getKey())}" placeholder="sk-or-…"><button id="ai-keyshow" type="button">Show</button></div>
+      <p style="margin-top:4px">Stored only on this device. Never included in save files.</p>
+      <label class="f" for="ai-model">Model</label>
+      <input id="ai-model" list="ai-models" value="${esc(st.model)}" placeholder="pick from the list or type a model id">
+      <datalist id="ai-models">${models.map(x => `<option value="${esc(x.id)}">${esc(x.name)} · $${x.inPerM.toFixed(2)}/$${x.outPerM.toFixed(2)} per 1M</option>`).join('')}</datalist>
+      <p id="ai-price" style="margin-top:4px">${m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''}</p>
+      <div class="btns one">${button(models.length ? `Reload model list (${models.length})` : 'Load model list', loadModels)}</div>
+      <label class="f" for="ai-limit">Daily spending limit, USD</label><input id="ai-limit" type="number" min="0" step="0.1" value="${esc(st.dailyLimit)}">
+      <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>
+    </div>
+    <div id="ai-kb" ${st.provider === 'kobold' ? '' : 'hidden'}>
+      <label class="f" for="ai-url">KoboldCpp address</label><input id="ai-url" value="${esc(st.koboldUrl)}">
+      <p style="margin-top:4px">Works when the game runs on the same PC as KoboldCpp, or on a phone in the same Wi-Fi with the PC's address.</p>
+    </div>
+    <label class="f" for="ai-lang">Conversation language</label><input id="ai-lang" value="${esc(st.lang)}" placeholder="English">
+    <label class="f"><input type="checkbox" id="ai-react" ${st.react ? 'checked' : ''}>Let her react to big events on her own (costs a little)</label>
+    <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
+    <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
+    <div class="why"></div>
+    <div class="btns" style="margin-top:8px">${button('Save AI settings', saveAISettings, null, { primary: true })}${button('Test connection', testConnection)}</div></div>`;
+}
+function readAIForm() {
+  return {
+    provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
+    lang: $('ai-lang').value.trim() || 'English', react: $('ai-react').checked, adult: $('ai-adult').checked,
+    dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
+  };
+}
+function saveAISettings() {
+  const st = cs().settings, next = readAIForm();
+  if (next.adult && !st.adult && !adultConfirm) {
+    adultConfirm = true;
+    whyEl().textContent = 'Adult content: tap Save again to confirm you are 18 or older.';
+    setTimeout(() => adultConfirm = false, 6000);
+    return;
+  }
+  adultConfirm = false;
+  Object.assign(st, next);
+  setKey($('ai-key').value.trim());
+  save(); buildComp();
+  whyEl().textContent = 'Saved.';
+}
+async function testConnection() {
+  const st = cs().settings, tmp = Object.assign({}, st, readAIForm());
+  const llm = tmp.provider === 'openrouter' ? Companion.openRouterLLM({ key: $('ai-key').value.trim(), model: tmp.model })
+    : tmp.provider === 'kobold' ? Companion.koboldLLM({ url: tmp.koboldUrl }) : Companion.stubLLM();
+  whyEl().textContent = 'Testing…';
+  try {
+    const r = await llm.complete([{ role: 'system', content: 'Reply with one word: ready' }, { role: 'user', content: 'ping' }], { maxTokens: 5, temperature: 0 });
+    addSpend(r.cost);
+    whyEl().textContent = 'Connected. The model answered: ' + String(r.text).slice(0, 40);
+  } catch (e) { whyEl().textContent = 'Failed: ' + e.message; }
+}
+async function loadModels() {
+  whyEl().textContent = 'Loading models…';
+  try {
+    models = (await Companion.listOpenRouterModels()).sort((a, b) => a.inPerM + a.outPerM - b.inPerM - b.outPerM);
+    const keep = readAIForm(); const key = $('ai-key').value;
+    renderSettings();
+    $('ai-model').value = keep.model; $('ai-key').value = key;
+    whyEl().textContent = `Loaded ${models.length} models, cheapest first. Start typing in the Model field to search.`;
+  } catch (e) { whyEl().textContent = 'Could not load models: ' + e.message; }
+}
+
+// ---------- companion input wiring ----------
+document.addEventListener('click', e => {
+  if (e.target.id === 'chatsend') sendChat($('chatin').value, $('chatin'));
+  if (e.target.id === 'quicksend') sendChat($('quickin').value, $('quickin'));
+  if (e.target.id === 'ai-keyshow') { const k = $('ai-key'); k.type = k.type === 'password' ? 'text' : 'password'; e.target.textContent = k.type === 'password' ? 'Show' : 'Hide'; }
+  const mb = e.target.closest('[data-mem]');
+  if (mb) memAction(mb.dataset.mem, mb.dataset.id);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.shiftKey) return;
+  if (e.target.id === 'chatin') { e.preventDefault(); sendChat(e.target.value, e.target); }
+  if (e.target.id === 'quickin') { e.preventDefault(); sendChat(e.target.value, e.target); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'ai-prov') { $('ai-or').hidden = e.target.value !== 'openrouter'; $('ai-kb').hidden = e.target.value !== 'kobold'; }
+  if (e.target.id === 'ai-model') { const m = models.find(x => x.id === e.target.value); $('ai-price').textContent = m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''; }
+});
+
+
+// ---------- input ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-h]');
+  if (b && handlers[b.dataset.h]) handlers[b.dataset.h]();
+  const n = e.target.closest('nav button');
+  if (n) setView(n.dataset.view);
+});
+$('map').addEventListener('pointerdown', e => {
+  const g = e.target.closest('g[data-kind]');
+  if (!g) return;
+  const t = g.dataset.kind === 'station' ? { kind: 'station' } : { kind: 'asteroid', id: +g.dataset.id };
+  const here = !state.act && state.loc.kind === t.kind && state.loc.id === t.id;
+  sel = here || (sel && sel.kind === t.kind && sel.id === t.id) ? null : t;
+  jumpMenu = false; mapKey = ''; panelKey = ''; render();
+});
+
+// ---------- loop ----------
+state = load();
+ensureCompanion(); buildComp();
+{ const lastHer = state.companion.memory.messages.filter(m => m.role === 'assistant').pop(); if (lastHer) say(lastHer.text); }
+let last = performance.now(), sinceSave = 0;
+setInterval(() => {
+  const now = performance.now();
+  const dt = (now - last) / 1000; last = now;
+  const ev = SD.tick(state, dt);          // dt is capped inside: closing the app pauses the game
+  if (ev.length) { onEvents(ev); save(); panelKey = ''; mapKey = ''; maybeReact(); }
+  sinceSave += dt; if (sinceSave > 3) { save(); sinceSave = 0; }
+  render();
+}, 100);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); last = performance.now(); });
+renderLegend();
+setView('map');
+})();
+</script>
+</body>
+</html>

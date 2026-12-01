@@ -113,7 +113,7 @@ input[type=range]{padding:0}
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.2.4';      // game build, shown in-game and in the file name
+  const BUILD = '0.2.5';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -227,7 +227,7 @@ input[type=range]{padding:0}
   // ---------- companion container (lives in the save; the companion module fills character/memory) ----------
   const REL_KEYS = ['trust', 'affinity', 'intimacy'];
   const REL = { step: 2, dayCap: 6, gameDay: 600 };   // max +6 per stat per 10 minutes of active play
-  const STAGE_START = { acquaintances: [30, 25, 5], friends: [55, 50, 15], close: [70, 70, 40] };
+  const STAGE_START = { acquaintances: [30, 25, 5], friends: [55, 50, 20], close: [72, 70, 45], devoted: [88, 85, 75] };
   function newCompanionState() {
     return {
       character: null, memory: null,
@@ -240,6 +240,7 @@ input[type=range]{padding:0}
     const v = STAGE_START[stage] || STAGE_START.acquaintances;
     const r = state.companion.rel;
     r.trust = v[0]; r.affinity = v[1]; r.intimacy = v[2];
+    r.gained = { trust: 0, affinity: 0, intimacy: 0 };
   }
   function relStage(rel) {
     const avg = (rel.trust + rel.affinity + rel.intimacy) / 3;
@@ -814,7 +815,17 @@ input[type=range]{padding:0}
       c.player ? `## The player\n${c.player}` : '',
     ].filter(Boolean).join('\n');
 
-    const relBlock = rel ? `## Your relationship with the player\nTrust ${rel.trust}/100, affinity ${rel.affinity}/100, intimacy ${rel.intimacy}/100 (stage: ${rel.stage}). Current mood: ${rel.mood || 'calm'}. Let these numbers shape how open and warm you are.` : '';
+    const STAGE_GUIDE = {
+      strangers: 'You barely know the player. Polite, guarded, professional; you keep personal topics and feelings to yourself.',
+      acquaintances: 'You work together and are getting to know each other. Friendly but reserved; light teasing at most; you rarely share anything personal and you do not flirt.',
+      friends: 'You are real friends. Relaxed, open, playful teasing, inside jokes; you share personal worries and memories, you enjoy their company and show it. Occasional light flirting is possible, nothing more.',
+      close: 'You are emotionally close and attracted to each other. Warm and affectionate: you seek their company, touch comes naturally (a hand on the shoulder, leaning in), you flirt openly, say what you feel, and get protective. Romance is on the table when the moment fits.',
+      devoted: 'You are deeply bonded, a romantic couple in all but name or truly together. Tender, intimate, trusting completely; you are open about love, longing and desire when the moment fits.',
+    };
+    const relBlock = rel ? `## Your relationship with the player right now (more important than the starting point in your sheet)\n` +
+      `Stage: ${rel.stage}. ${STAGE_GUIDE[rel.stage] || ''}\n` +
+      `Trust ${rel.trust}/100, affinity ${rel.affinity}/100, intimacy ${rel.intimacy}/100. Current mood: ${rel.mood || 'calm'}.\n` +
+      `If your character sheet describes a slow-burn or reserved start, that describes how things began; this stage is where the two of you are now, so act on it.` : '';
 
     const keyBlock = mem.keyMemories && mem.keyMemories.trim() ? `## Key memories (always true)\n${mem.keyMemories.trim()}` : '';
 
@@ -853,7 +864,7 @@ input[type=range]{padding:0}
     const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
       `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
       `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
-    const system = [rules, charBlock, relBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
+    const system = [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');
@@ -1556,8 +1567,8 @@ function renderCharacter(v) {
      ${ta('example', 'Example message', c.example, L.example, 3)}
      ${ta('player', 'Who you are (player persona)', c.player, L.player, 3)}
      ${sld('sarcasm', 'Sarcasm', sl.sarcasm ?? 5)}${sld('openness', 'Openness', sl.openness ?? 5)}${sld('jealousy', 'Jealousy', sl.jealousy ?? 2)}
-     <label class="f" for="ce-stage">Starting relationship (applies only while the chat is empty)</label>
-     <select id="ce-stage">${['acquaintances', 'friends', 'close'].map(x => `<option ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+     <label class="f" for="ce-stage">Relationship stage (saving a new stage sets trust, affinity and intimacy right away; clearing memory returns to it)</label>
+     <select id="ce-stage">${['acquaintances', 'friends', 'close', 'devoted'].map(x => `<option ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
      <div class="why"></div>
      <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back to chat', () => { commsSub = 'chat'; renderComms(); })}</div>
      <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
@@ -1588,7 +1599,7 @@ function saveCharacter() {
   const stageChanged = next.startStage !== c.startStage;
   Object.assign(c, next);
   cs().memory.keyMemories = km;
-  if (stageChanged && !cs().memory.messages.length) SD.setStartStage(state, next.startStage);
+  if (stageChanged) SD.setStartStage(state, next.startStage);
   save(); buildComp();
   whyEl().textContent = 'Saved.';
   $('ava').textContent = c.name.slice(0, 1).toUpperCase();
@@ -1617,12 +1628,14 @@ function renderMemory(v) {
       <div class="chatin"><input id="mem-f" maxlength="${L.factText}" placeholder="Add a fact by hand"><button data-mem="fadd">Add</button></div></div>
      <div class="card"><h3>Long-term summaries</h3>${sums}</div>
      <div class="card"><h3>Recent messages</h3><p>${mem.messages.length} messages kept word for word.</p>
-      <div class="btns one">${button(clearConfirm ? 'Tap again to clear everything' : 'Clear chat and all memory', clearMemory)}</div></div>`;
+      <div class="btns one">${button(clearConfirm ? 'Tap again to clear everything' : 'Clear chat and all memory', clearMemory, null, { sub: 'relationship goes back to the chosen stage' })}</div></div>`;
 }
 function clearMemory() {
   if (!clearConfirm) { clearConfirm = true; renderComms(); setTimeout(() => { clearConfirm = false; if (view === 'comms' && commsSub === 'memory') renderComms(); }, 4000); return; }
   clearConfirm = false;
   cs().memory = Companion.newMemory();
+  SD.setStartStage(state, cs().character.startStage || 'acquaintances');
+  cs().mood = 'calm';
   save(); buildComp(); commsSub = 'chat'; renderComms();
 }
 function memAction(act, id) {

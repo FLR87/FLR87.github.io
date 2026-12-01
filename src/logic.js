@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.2.4';      // game build, shown in-game and in the file name
+  const BUILD = '0.2.5';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -117,7 +117,7 @@
   // ---------- companion container (lives in the save; the companion module fills character/memory) ----------
   const REL_KEYS = ['trust', 'affinity', 'intimacy'];
   const REL = { step: 2, dayCap: 6, gameDay: 600 };   // max +6 per stat per 10 minutes of active play
-  const STAGE_START = { acquaintances: [30, 25, 5], friends: [55, 50, 15], close: [70, 70, 40] };
+  const STAGE_START = { acquaintances: [30, 25, 5], friends: [55, 50, 20], close: [72, 70, 45], devoted: [88, 85, 75] };
   function newCompanionState() {
     return {
       character: null, memory: null,
@@ -130,6 +130,7 @@
     const v = STAGE_START[stage] || STAGE_START.acquaintances;
     const r = state.companion.rel;
     r.trust = v[0]; r.affinity = v[1]; r.intimacy = v[2];
+    r.gained = { trust: 0, affinity: 0, intimacy: 0 };
   }
   function relStage(rel) {
     const avg = (rel.trust + rel.affinity + rel.intimacy) / 3;

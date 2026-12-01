@@ -37,11 +37,14 @@ const path = require('path');
   const err = await page.textContent('#view-comms .why');
   if (!/18 or older/.test(err)) errors.push('age 17 not rejected: ' + err);
   await page.fill('#ce-age', '31');
+  await page.selectOption('#ce-stage', 'close');
   await page.click('summary:has-text("Paste from Kindroid")');
   await page.fill('#ce-paste', 'Backstory: Dr. Lena Nova studies alien signals.\nKey Memories: She met the captain at Halb station.');
   await page.click('button:has-text("Fill fields from text")');
   await page.click('button:has-text("Save character")');
   if ((await page.textContent('#view-comms .why')) !== 'Saved.') errors.push('character not saved');
+  const relAfter = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).companion.rel);
+  if (relAfter.trust !== 72) errors.push('stage close not applied even though chat has messages: ' + relAfter.trust);
   await shot(2);
   await page.click('button:has-text("Back to chat")');
 
@@ -85,7 +88,7 @@ const path = require('path');
   const saveStr = await page.evaluate(() => localStorage.getItem('spacedream.save'));
   if (saveStr.includes('sk-or-test')) errors.push('API key leaked into the save');
   const st = JSON.parse(JSON.parse(saveStr).data);
-  if (!(st.companion.rel.trust > 30)) errors.push('trust did not rise: ' + st.companion.rel.trust);
+  if (!(st.companion.rel.trust > 72)) errors.push('trust did not rise: ' + st.companion.rel.trust);
   if (!st.companion.memory.messages.some(m => m.text === 'Tell me about Halb')) errors.push('message not in save');
 
   // 7. error path: 401 shows a note and keeps the typed text
