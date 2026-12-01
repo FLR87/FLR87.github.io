@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.3.2** · Diagnostics for cut-off replies · 2026-12-01
+Build: **0.3.3** · Fix for cut-off replies · 2026-12-01
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -56,6 +56,14 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
 
+## 0.3.3 — fix for cut-off replies
+- Confirmed on the phone with 0.3.2 diagnostics: "700 output tokens, 499 of them hidden reasoning" — deepseek-v4-flash reasoning ate the token budget.
+- OpenRouter requests now send `reasoning: { enabled: false }` (also for summaries / facts). If a model says reasoning is mandatory (400 mentioning reasoning), the game retries once without it and stops sending it for that session.
+- `replyTokens` 700 -> 1500 (headroom only; you pay for tokens actually generated).
+- Fallback: a reply that still hits the limit is shown up to the last full sentence (or trails off with "…" at the last whole word), with open *action* / «quote» closed. The red note and the "last reply" line stay for diagnostics.
+- Not yet checked against the real OpenRouter: watch the "last reply" line — reasoning should now be 0.
+- Tests: 29 logic + 38 companion + 3 browser tests.
+
 ## 0.3.2 — diagnostics for cut-off replies
 - Bug seen on a phone: Lyra's reply sometimes stops mid-word (e.g. "Якщ"). The game does not trim replies; the model hits `max_tokens` (`replyTokens: 700` in `src/companion.js`).
 - Suspected cause (not yet confirmed): deepseek/deepseek-v4-flash-0731 spends part of the 700 tokens on hidden reasoning, which OpenRouter counts toward `max_tokens`. Tricky requests mean longer reasoning, so it happens "sometimes". The `<meta>` tag at the end gets cut too, so such replies give no mood / relationship change.
@@ -66,7 +74,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Settings footer no longer says "(stage 2: companion)"; it shows just the build.
 
 ## Next
-0. Playtest 0.3.2 with the real model and read the "last reply" line / cut note; then fix cut-off replies (see 0.3.2).
+0. Playtest 0.3.3 with the real model: check that "last reply" shows 0 reasoning and replies are no longer cut; check reply quality without reasoning.
 1. Dice checks (d20 + her stats vs difficulty; types persuade / request / intimacy / risk / comfort; visible roll line; repeat-attempt penalty).
 2. (done in 0.3.1) Automatic build number: build.js adds .N from build-number.txt; file name keeps x.y.z.
 3. (done) Publishing: every push to main runs tests, builds and deploys site/ to GitHub Pages (.github/workflows/pages.yml).

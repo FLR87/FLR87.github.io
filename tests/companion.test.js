@@ -334,7 +334,7 @@ test('OpenRouter reply cut by max_tokens is reported with its reasoning tokens',
   try {
     const { comp } = setup(C.openRouterLLM({ key: 'test', model: 'x/y' }));
     const r = await comp.chat('Swear for the test, please', {}, [], null);
-    assert.ok(r.text, 'the cut text is still shown');
+    assert.strictEqual(r.text, '*She sighs.* "Fine, if it is for science..."', 'cut text is kept up to the last full sentence');
     assert.deepStrictEqual(r.cut, { limit: C.CFG.replyTokens, out: 700, reasoning: 520 });
     assert.deepStrictEqual(r.usage, { finish: 'length', out: 700, reasoning: 520, limit: C.CFG.replyTokens });
   } finally { global.fetch = saved; }
@@ -357,6 +357,69 @@ test('a complete reply is not flagged as cut; stub replies carry no usage', asyn
   const r2 = await stubComp.chat('Hi', {}, [], null);
   assert.strictEqual(r2.cut, null);
   assert.strictEqual(r2.usage, null);
+});
+
+test('trimCut: ends a cut reply cleanly, closes open *actions* and «quotes»', () => {
+  assert.strictEqual(C.trimCut('*Вона бере платівку.* «Тож тримай.» *Вона робить паузу, ніби збир'), '*Вона бере платівку.* «Тож тримай.»');
+  assert.strictEqual(C.trimCut('«От халепа, цей конвертер знову вирішив, що він — художник, і малює перебої просто посеред калібрування. Якщ'),
+    '«От халепа, цей конвертер знову вирішив, що він — художник, і малює перебої просто посеред калібрування.»');
+  // last full sentence too far back: trail off at the last whole word
+  assert.strictEqual(C.trimCut('*Вона сміється.* «Слухай, я знаю. Спокуса — це коли двоє опиняються в одному просторі, і раптом стає тісно,'),
+    '*Вона сміється.* «Слухай, я знаю. Спокуса — це коли двоє опиняються в одному просторі, і раптом стає тісно…»');
+  assert.strictEqual(C.trimCut('Hello there captain how'), 'Hello there captain…');
+  assert.strictEqual(C.trimCut('Single'), 'Single');
+});
+
+// fetch mock that records request bodies and answers with a list of {status, body}
+function scriptedFetch(answers) {
+  const bodies = [];
+  const f = async (url, init) => {
+    bodies.push(JSON.parse(init.body));
+    const a = answers[Math.min(bodies.length - 1, answers.length - 1)];
+    return { ok: a.status === 200, status: a.status, json: async () => a.body };
+  };
+  f.bodies = bodies;
+  return f;
+}
+const okBody = { choices: [{ message: { content: 'Sure.' }, finish_reason: 'stop' }], usage: { cost: 0.001, completion_tokens: 5 } };
+
+test('OpenRouter requests ask for no hidden reasoning and leave token headroom', async () => {
+  const saved = global.fetch;
+  global.fetch = scriptedFetch([{ status: 200, body: okBody }]);
+  try {
+    const llm = C.openRouterLLM({ key: 'test', model: 'x/y' });
+    await llm.complete([{ role: 'user', content: 'hi' }]);
+    const b = global.fetch.bodies[0];
+    assert.deepStrictEqual(b.reasoning, { enabled: false });
+    assert.ok(b.max_tokens >= 1500, 'max_tokens ' + b.max_tokens);
+  } finally { global.fetch = saved; }
+});
+
+test('a model with mandatory reasoning: retry without the reasoning switch, then stop sending it', async () => {
+  const saved = global.fetch;
+  global.fetch = scriptedFetch([
+    { status: 400, body: { error: { message: 'Reasoning is mandatory for this endpoint and cannot be disabled.' } } },
+    { status: 200, body: okBody },
+  ]);
+  try {
+    const llm = C.openRouterLLM({ key: 'test', model: 'x/y' });
+    const r = await llm.complete([{ role: 'user', content: 'hi' }]);
+    assert.strictEqual(r.text, 'Sure.');
+    await llm.complete([{ role: 'user', content: 'again' }]);
+    const bs = global.fetch.bodies;
+    assert.strictEqual(bs.length, 3);
+    assert.ok(bs[0].reasoning && !bs[1].reasoning && !bs[2].reasoning);
+  } finally { global.fetch = saved; }
+});
+
+test('other 400 errors are not retried', async () => {
+  const saved = global.fetch;
+  global.fetch = scriptedFetch([{ status: 400, body: { error: { message: 'Invalid model id' } } }]);
+  try {
+    const llm = C.openRouterLLM({ key: 'test', model: 'x/y' });
+    await assert.rejects(() => llm.complete([{ role: 'user', content: 'hi' }]), /Invalid model id/);
+    assert.strictEqual(global.fetch.bodies.length, 1);
+  } finally { global.fetch = saved; }
 });
 
 (async () => {

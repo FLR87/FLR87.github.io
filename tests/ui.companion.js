@@ -113,9 +113,10 @@ const path = require('path');
   await page.waitForFunction(() => /Reply cut off/.test(document.getElementById('chatlog').textContent));
   const cutNote = await page.textContent('#chatlog');
   if (!/520 of them hidden reasoning/.test(cutNote)) errors.push('cut note lacks reasoning tokens');
-  if (!/if it is for science/.test(cutNote)) errors.push('cut reply not shown');
+  if (!/if it is for science\.\.\."/.test(cutNote)) errors.push('cut reply not shown up to the last full sentence');
+  if (/science\.\.\. If/.test(cutNote)) errors.push('unfinished sentence still shown');
   const status = await page.textContent('#chatstatus');
-  if (!/last reply: 700\/700 tokens, 520 reasoning, end: length/.test(status)) errors.push('status line lacks usage: ' + status);
+  if (!/last reply: 700\/1500 tokens, 520 reasoning, end: length/.test(status)) errors.push('status line lacks usage: ' + status);
   await shot('6b');
   mode = 'ok';
 

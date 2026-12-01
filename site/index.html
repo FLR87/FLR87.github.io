@@ -107,8 +107,8 @@ input[type=range]{padding:0}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="logic.js?v=0.3.2.4"></script>
-<script src="companion.js?v=0.3.2.4"></script>
+<script src="logic.js?v=0.3.3.5"></script>
+<script src="companion.js?v=0.3.3.5"></script>
 <script>
 (function () {
 'use strict';
@@ -473,7 +473,7 @@ function buildComp() {
 // Diagnostics for cut-off replies: remember the last reply's token use and warn when it hit the limit.
 function trackUsage(r) {
   if (r && r.usage) lastUsage = r.usage;
-  if (r && r.cut) note(`Reply cut off: hit the ${r.cut.limit}-token limit (${r.cut.out} output tokens, ${r.cut.reasoning} of them hidden reasoning).`, 'bad');
+  if (r && r.cut) note(`Reply cut off: hit the ${r.cut.limit}-token limit (${r.cut.out} output tokens, ${r.cut.reasoning} of them hidden reasoning); shown up to the last full sentence.`, 'bad');
 }
 function usageLine() {
   if (!lastUsage) return '';

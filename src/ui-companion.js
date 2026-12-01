@@ -31,7 +31,7 @@ function buildComp() {
 // Diagnostics for cut-off replies: remember the last reply's token use and warn when it hit the limit.
 function trackUsage(r) {
   if (r && r.usage) lastUsage = r.usage;
-  if (r && r.cut) note(`Reply cut off: hit the ${r.cut.limit}-token limit (${r.cut.out} output tokens, ${r.cut.reasoning} of them hidden reasoning).`, 'bad');
+  if (r && r.cut) note(`Reply cut off: hit the ${r.cut.limit}-token limit (${r.cut.out} output tokens, ${r.cut.reasoning} of them hidden reasoning); shown up to the last full sentence.`, 'bad');
 }
 function usageLine() {
   if (!lastUsage) return '';

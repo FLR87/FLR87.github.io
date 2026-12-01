@@ -113,7 +113,7 @@ input[type=range]{padding:0}
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.3.2.4';      // game build, shown in-game and in the file name
+  const BUILD = '0.3.3.5';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -751,7 +751,7 @@ input[type=range]{padding:0}
     mergeN: 4,             // how many summaries merge into one of the next level
     factEvery: 8,          // extract facts after this many player messages
     journalsMax: 3,
-    replyTokens: 700,
+    replyTokens: 1500,     // headroom: you pay only for tokens actually generated
   };
 
   // ---------- data ----------
@@ -1038,23 +1038,56 @@ input[type=range]{padding:0}
     if (!res || (res.finish == null && !res.outTokens)) return null;
     return { finish: res.finish || null, out: res.outTokens || 0, reasoning: res.reasoningTokens || 0, limit: res.maxTokens || CFG.replyTokens };
   }
+  // A reply cut by max_tokens ends mid-word. Keep it up to the last finished sentence and close an open *action* or «quote».
+  function trimCut(text) {
+    const t = String(text || '');
+    let end = -1;
+    const re = /[.!?…]+["»”*)]*(?=\s|$)/g;
+    let m;
+    while ((m = re.exec(t))) end = m.index + m[0].length;
+    let out;
+    if (end >= t.length * 0.5) out = t.slice(0, end).trim();
+    else {
+      // the last full sentence is too far back: trail off at the last clause break or whole word instead
+      const tt = t.trimEnd();
+      const body = /[,;:—–]$/.test(tt) ? tt : tt.replace(/\S*$/, '').trimEnd();   // drop the unfinished word
+      if (!body) return t.trim();
+      out = body.replace(/[\s,;:—–-]+$/, '') + '…';
+    }
+    if ((out.match(/\*/g) || []).length % 2) out += '*';
+    const open = (out.match(/«/g) || []).length - (out.match(/»/g) || []).length;
+    if (open > 0) out += '»';
+    if ((out.match(/"/g) || []).length % 2) out += '"';
+    return out;
+  }
   // Non-null when the model hit max_tokens, i.e. the reply was cut off mid-way.
   function cutInfo(res) {
     if (!res || res.finish !== 'length') return null;
     return { limit: res.maxTokens || CFG.replyTokens, out: res.outTokens || 0, reasoning: res.reasoningTokens || 0 };
   }
   function openRouterLLM({ key, model }) {
+    // Hidden reasoning counts toward max_tokens and cut replies mid-word (0.3.2 diagnostics: 499 of 700 tokens were reasoning).
+    // Chat does not need it, so ask for none; models where reasoning is mandatory reject that, then we stop asking.
+    let noReasoning = true;
     return {
       name: 'openrouter',
       async complete(messages, opt = {}) {
         if (!key) throw new Error('No OpenRouter API key set.');
         if (!model) throw new Error('No model selected.');
-        const r = await fetch(OPENROUTER + '/chat/completions', {
+        const send = () => fetch(OPENROUTER + '/chat/completions', {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'X-Title': 'SpaceDream' },
-          body: JSON.stringify({ model, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85,
-            frequency_penalty: opt.temperature === undefined ? 0.4 : 0, presence_penalty: opt.temperature === undefined ? 0.3 : 0, usage: { include: true } }),
+          body: JSON.stringify(Object.assign({ model, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85,
+            frequency_penalty: opt.temperature === undefined ? 0.4 : 0, presence_penalty: opt.temperature === undefined ? 0.3 : 0, usage: { include: true } },
+            noReasoning ? { reasoning: { enabled: false } } : {})),
         });
+        let r = await send();
+        if (!r.ok && noReasoning && r.status === 400) {
+          const err = await readError(r, 'OpenRouter');
+          if (!/reason/i.test(err.message)) throw err;
+          noReasoning = false;
+          r = await send();
+        }
         if (!r.ok) throw await readError(r, 'OpenRouter');
         const j = await r.json();
         if (j.error) throw new Error('OpenRouter: ' + (j.error.message || 'error'));
@@ -1129,12 +1162,14 @@ input[type=range]{padding:0}
       const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText });
       let res = await llm.complete(built.messages, { maxTokens: CFG.replyTokens });
       let parsed = parseReply(res.text, c.name);
+      if (res.finish === 'length') parsed.text = trimCut(parsed.text);
       const recent = recentOpenings(mem, 3);
       if (parsed.text && repeatsOpening(parsed.text, recent)) {
         const retry = built.messages.slice();
         retry[0] = { role: 'system', content: retry[0].content + `\n\nYour draft started exactly like a previous reply ("${parsed.text.split(/\s+/).slice(0, 6).join(' ')}…"). Write a new reply that starts in a completely different way.` };
         const res2 = await llm.complete(retry, { maxTokens: CFG.replyTokens, temperature: 1.0 });
         const p2 = parseReply(res2.text, c.name);
+        if (res2.finish === 'length') p2.text = trimCut(p2.text);
         const cost = (res.cost || 0) + (res2.cost || 0);
         if (p2.text) { parsed = p2; res = Object.assign({}, res2, { cost }); } else res = Object.assign({}, res, { cost });
         built.stats.retried = true;
@@ -1267,7 +1302,7 @@ input[type=range]{padding:0}
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, trimCut, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
@@ -1638,7 +1673,7 @@ function buildComp() {
 // Diagnostics for cut-off replies: remember the last reply's token use and warn when it hit the limit.
 function trackUsage(r) {
   if (r && r.usage) lastUsage = r.usage;
-  if (r && r.cut) note(`Reply cut off: hit the ${r.cut.limit}-token limit (${r.cut.out} output tokens, ${r.cut.reasoning} of them hidden reasoning).`, 'bad');
+  if (r && r.cut) note(`Reply cut off: hit the ${r.cut.limit}-token limit (${r.cut.out} output tokens, ${r.cut.reasoning} of them hidden reasoning); shown up to the last full sentence.`, 'bad');
 }
 function usageLine() {
   if (!lastUsage) return '';
