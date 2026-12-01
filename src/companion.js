@@ -24,6 +24,7 @@
     factEvery: 8,          // extract facts after this many player messages
     journalsMax: 3,
     replyTokens: 1500,     // headroom: you pay only for tokens actually generated
+    smallReactTokens: 350, // reactions to small things stay short (cut cleanly at a sentence if needed)
   };
 
   // ---------- data ----------
@@ -39,6 +40,11 @@
       player: 'Player: Lyra\'s mission partner, flying the scout vessel docked at Bay 12 of the Kepler-42b FoB.',
       sliders: { sarcasm: 6, openness: 3, jealousy: 2, initiative: 7 },
       startStage: 'acquaintances',
+      // game hooks for her personal wants (any character gets these from the sheet; see extractInterests)
+      interests: [
+        { hook: 'ore:crystal', why: 'for her drone prototype' }, { hook: 'item:tech', why: 'mods for her drones' },
+        { hook: 'item:music', why: 'she lives for vinyl and music' }, { hook: 'place:new_sector', why: 'she is endlessly curious' },
+      ],
     };
   }
   function newMemory() {
@@ -173,6 +179,7 @@
       g.energy != null ? `Your own condition: energy ${g.energy}%, stress ${g.stress}%. This is real and set by what happened; let it show (low energy: shorter, slower, yawning; high stress: tense, snappy). Words alone cannot change it.` : '',
       g.locker ? `Personal items aboard (ship locker): ${g.locker.length ? g.locker.join(', ') : 'nothing'}.` : '',
       g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
+      g.wants && g.wants.length ? `Your own wishes right now (things you want from the captain; the game tracks them): ${g.wants.map(w => w.desc + ['', ' (you already asked once)', ' (you asked twice; you are getting impatient)'][w.level || 0]).join('; ')}.` : '',
     ].filter(Boolean).join('\n');
   }
 
@@ -209,7 +216,7 @@
       'This turn the game sets relationship changes itself: put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
   }
   // Ask the model (cheap, short) whether the player's message is an attempt, and of what kind.
-  function classifyPrompt(name, recentLines, text, openGoals) {
+  function classifyPrompt(name, recentLines, text, openGoals, wishes) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
       `- persuade: convince her, change her mind, opinion or decision\n- request: ask her to do something, a favour, her time\n` +
@@ -222,6 +229,7 @@
       `size for other types: 1 = small (a small favour, a small change of mind, a little risk), 2 = medium (a real favour, an important decision, notable risk), 3 = big (a big sacrifice, serious danger).\n` +
       `goal: a short snake_case key for exactly what the captain wants (e.g. kiss, say_something_seductive, swear, fly_to_hazard, stay_late). ` +
       (openGoals && openGoals.length ? `If it is the same thing as one of these open goals, reuse its key exactly: ${openGoals.map(g => g.goal).join(', ')}. ` : '') +
+      (wishes && wishes.length ? `${name}'s current wishes: ${wishes.map(w => `[${w.id}] ${w.desc}`).join('; ')}. If the captain clearly says no to one of them (not "later", a real no), add "declines":"<id>". ` : '') +
       `Answer with JSON only, no other text: {"attempt":false} or {"attempt":true,"type":"<type>","size":1,"goal":"<key>"}`;
     const user = (recentLines ? `Recent conversation:\n${recentLines}\n\n` : '') + `The captain's new message:\n${text}`;
     return [{ role: 'system', content: sys }, { role: 'user', content: user }];
@@ -231,9 +239,41 @@
     if (!m) return { attempt: false };
     try {
       const j = JSON.parse(m[0]);
-      if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return { attempt: false };
-      return { attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) };
+      const declines = j && typeof j.declines === 'string' && /^w\d+$/.test(j.declines) ? { declines: j.declines } : {};
+      if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return Object.assign({ attempt: false }, declines);
+      return Object.assign({ attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) }, declines);
     } catch (e) { return { attempt: false }; }
+  }
+  // ---------- interests: map any character sheet onto the game's hook catalog (for her personal wants) ----------
+  function interestsPrompt(character, hooks) {
+    const sheet = [character.backstory, character.appearance, character.directive, character.role].filter(Boolean).join('\n').slice(0, 3500);
+    return [
+      { role: 'system', content: `[TASK:INTERESTS] Read the character sheet of ${character.name || 'the companion'} and pick what they would personally want during a space-mining game, ONLY from this list of hooks: ${hooks.join(', ')}. ` +
+        'Pick 2 to 4 hooks that really fit this person (their hobbies, work, goals, tastes), and for each give a short reason in English, at most 8 words, in third person (e.g. "for her drone prototype"). ' +
+        'Answer with JSON only: [{"hook":"<hook>","why":"<reason>"}]' },
+      { role: 'user', content: sheet || '(empty sheet)' },
+    ];
+  }
+  function parseInterests(raw, hooks) {
+    const m = String(raw || '').match(/\[[\s\S]*\]/);
+    if (!m) return [];
+    try {
+      const a = JSON.parse(m[0]);
+      const seen = new Set();
+      return (Array.isArray(a) ? a : []).filter(x => x && hooks.includes(x.hook) && !seen.has(x.hook) && seen.add(x.hook))
+        .slice(0, 4).map(x => ({ hook: x.hook, why: String(x.why || '').replace(/\s+/g, ' ').trim().slice(0, 80) }));
+    } catch (e) { return []; }
+  }
+  // Editor text: one "hook — why" per line.
+  function interestsToText(list) { return (list || []).map(x => x.why ? `${x.hook} — ${x.why}` : x.hook).join('\n'); }
+  function interestsFromText(text, hooks) {
+    const out = [], bad = [];
+    for (const line of String(text || '').split('\n').map(l => l.trim()).filter(Boolean)) {
+      const m = line.match(/^([a-z]+:[a-z_]+)\s*(?:[—–-]+\s*(.*))?$/);
+      if (m && hooks.includes(m[1]) && !out.some(x => x.hook === m[1])) out.push({ hook: m[1], why: String(m[2] || '').slice(0, 80) });
+      else bad.push(line);
+    }
+    return { list: out.slice(0, 4), bad };
   }
 
   function buildPrompt(ctx) {
@@ -489,6 +529,15 @@
           const m = last.match(/my name is (\w+)/i);
           return { text: JSON.stringify(m ? [`The captain's name is ${m[1]}.`] : []), cost: 0, tokens: 0 };
         }
+        if (sys.startsWith('[TASK:INTERESTS]')) {
+          const t = last.toLowerCase(), out = [];
+          const kw = [['music|vinyl|song|музик|платів', 'item:music', 'loves music'], ['book|novel|read|книж|книг|читат', 'item:books', 'loves to read'],
+            ['drone|robot|tech|engineer|hack|дрон|техн|інженер', 'item:tech', 'likes tech'], ['crystal|кристал', 'ore:crystal', 'needs crystals'],
+            ['garden|plant|botan|ice|оранжер|рослин', 'ore:ice', 'for the greenhouse'], ['curious|explor|adventur|допитл|пригод', 'place:new_sector', 'loves exploring'],
+            ['coffee|cook|food|кав|їж', 'item:food', 'likes good food']];
+          for (const [re, hook, why] of kw) if (new RegExp(re).test(t) && out.length < 4) out.push({ hook, why });
+          return { text: JSON.stringify(out), cost: 0, tokens: 0 };
+        }
         if (sys.startsWith('[TASK:CLASSIFY]')) {
           const msg = last.split("The captain's new message:\n").pop();
           let j = { attempt: false };
@@ -517,20 +566,23 @@
     // Game events go into her memory; a new relationship stage is a milestone she always keeps (pinned fact).
     function rememberEvents(events) {
       for (const e of events || []) {
-        remember('event', e.text, { importance: e.importance });
-        if (e.type === 'stage' && e.fact) addFact(mem, e.fact, true);
+        remember('event', e.text, Object.assign({ importance: e.importance }, e.note ? { note: e.note } : {}));
+        if (e.fact) addFact(mem, e.fact, e.type === 'stage');   // a new stage is a pinned milestone
       }
     }
 
     async function talk(mode, userText, game, rel, events, check) {
       const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check });
-      let res = await llm.complete(built.messages, { maxTokens: CFG.replyTokens });
+      // small things (a repeated gift, routine events) get a short reaction: the cap enforces what the prompt asks
+      const small = mode === 'react' && !(events || []).some(e => e.importance >= 3);
+      const maxTokens = small ? CFG.smallReactTokens : CFG.replyTokens;
+      let res = await llm.complete(built.messages, { maxTokens });
       let parsed = parseReply(res.text, c.name);
       if (res.finish === 'length') parsed.text = trimCut(parsed.text);
       if (parsed.text && inventsEvent(parsed.text, { game, events, mode })) {
         const fix = built.messages.slice();
         fix[0] = { role: 'system', content: fix[0].content + '\n\nYour draft invented an event (an alarm, a sensor or scanner contact, an object or debris nearby, a signal). That did not happen: nothing is going on with the ship. Write the reply again without any of it, reacting only to what actually happened.' };
-        const resF = await llm.complete(fix, { maxTokens: CFG.replyTokens });
+        const resF = await llm.complete(fix, { maxTokens });
         const pF = parseReply(resF.text, c.name);
         if (resF.finish === 'length') pF.text = trimCut(pF.text);
         const cost = (res.cost || 0) + (resF.cost || 0);
@@ -541,7 +593,7 @@
       if (parsed.text && repeatsOpening(parsed.text, recent)) {
         const retry = built.messages.slice();
         retry[0] = { role: 'system', content: retry[0].content + `\n\nYour draft started exactly like a previous reply ("${parsed.text.split(/\s+/).slice(0, 6).join(' ')}…"). Write a new reply that starts in a completely different way.` };
-        const res2 = await llm.complete(retry, { maxTokens: CFG.replyTokens, temperature: 1.0 });
+        const res2 = await llm.complete(retry, { maxTokens, temperature: 1.0 });
         const p2 = parseReply(res2.text, c.name);
         if (res2.finish === 'length') p2.text = trimCut(p2.text);
         const cost = (res.cost || 0) + (res2.cost || 0);
@@ -551,12 +603,17 @@
       return { parsed, res, stats: built.stats };
     }
 
+    async function extractInterests(hooks) {
+      const r = await llm.complete(interestsPrompt(c, hooks), { maxTokens: 250, temperature: 0.2 });
+      return { list: parseInterests(r.text, hooks), cost: r.cost || 0 };
+    }
+
     // Is this message an attempt (persuade / request / intimacy / risk / comfort)? A short, cheap call.
-    async function classify(text, openGoals) {
+    async function classify(text, openGoals, wishes) {
       // six recent lines, each cut to 300 chars: enough to know what words refer to, at about the same token cost
       const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-6)
         .map(m => Object.assign({}, m, { text: m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text })));
-      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals), { maxTokens: 120, temperature: 0 });
+      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes), { maxTokens: 120, temperature: 0 });
       return Object.assign(parseClassify(r.text), { cost: r.cost || 0, tokens: r.tokens || 0 });
     }
 
@@ -568,8 +625,9 @@
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
       let check = null, cls = null, extraCost = 0;
       if (opt.decide) {
-        cls = await classify(text, opt.openGoals || []);
+        cls = await classify(text, opt.openGoals || [], opt.wishes || []);
         extraCost = cls.cost;
+        if (cls.declines && opt.onDecline) opt.onDecline(cls.declines);
         if (cls.attempt) {
           const d = opt.decide(cls) || {};
           check = d.check || null;
@@ -653,7 +711,7 @@
       return { cost };
     }
 
-    return { chat, react, maintain, get busy() { return busy; } };
+    return { chat, react, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -703,7 +761,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

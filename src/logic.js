@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.4.5';      // game build, shown in-game and in the file name
+  const BUILD = '0.4.6';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -129,6 +129,7 @@
       owned: [],                           // keepsakes she was given: [{ item, t }]
       gifts: [],                           // gift log for diminishing returns: [{ item, t }]
       checks: { goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, n: 0 },   // dice checks and pressure
+      wants: { active: [], next: 240, history: [], seq: 0, lastTalk: 0, lastNew: 0 },                     // her wants (see WANT)
     };
   }
   function setStartStage(state, stage) {
@@ -207,11 +208,11 @@
 
   // ---------- meaning layer: things that exist, her condition, her real help ----------
   const ITEMS = {
-    snacks:  { name: 'Station snacks',        price: 10,  kind: 'consumable', desc: 'Small energy boost.',              fx: { energy: 8,  stress: -3 } },
-    coffee:  { name: 'Real coffee beans',     price: 25,  kind: 'consumable', desc: 'Good coffee. Energy up.',          fx: { energy: 22, stress: -6 } },
-    scifi:   { name: 'Sci-fi novel datachip', price: 40,  kind: 'keepsake',   desc: 'Something to read in downtime.',   fx: { stress: -15, affinity: 2 } },
-    modkit:  { name: 'Drone mod kit',         price: 90,  kind: 'keepsake',   desc: 'Toys for her drones.',             fx: { stress: -10, trust: 2 } },
-    vinyl:   { name: 'Vintage vinyl record',  price: 120, kind: 'keepsake',   desc: 'Rare record. She would love it.',  fx: { stress: -25, affinity: 3, intimacy: 1 } },
+    snacks:  { name: 'Station snacks',        price: 10,  cat: 'food',  kind: 'consumable', desc: 'Small energy boost.',              fx: { energy: 8,  stress: -3 } },
+    coffee:  { name: 'Real coffee beans',     price: 25,  cat: 'food',  kind: 'consumable', desc: 'Good coffee. Energy up.',          fx: { energy: 22, stress: -6 } },
+    scifi:   { name: 'Sci-fi novel datachip', price: 40,  cat: 'books', kind: 'keepsake',   desc: 'Something to read in downtime.',   fx: { stress: -15, affinity: 2 } },
+    modkit:  { name: 'Drone mod kit',         price: 90,  cat: 'tech',  kind: 'keepsake',   desc: 'Toys for her drones.',             fx: { stress: -10, trust: 2 } },
+    vinyl:   { name: 'Vintage vinyl record',  price: 120, cat: 'music', kind: 'keepsake',   desc: 'Rare record. She would love it.',  fx: { stress: -25, affinity: 3, intimacy: 1 } },
   };
   const REST = { price: 30, time: 15 };
   const GIFT_WINDOW = 1800;   // game seconds; repeated gifts of the same kind inside it count for less
@@ -437,6 +438,184 @@
   // Her reply for the pending check arrived: the attempt is done.
   function commitAttempt(state) { checks(state).pending = null; }
 
+  // ---------- her wants: she is proactive. The game creates wants from state and checks fulfilment; ----------
+  // ---------- the model only voices them. Kept per companion, nothing tied to one character's story. ----------
+  const WANT = {
+    every: 240,           // game seconds between new wants (owner chose "often": ~4 min of active play)
+    due: 480,             // after this she feels ignored
+    max: 2,
+    cooldown: 720,        // the same want does not come back right away
+    attentionAfter: 240,  // game seconds of activity without a word from the captain
+    giftAfter: 900, newPlaceAfter: 600,   // short on purpose: early on a character without hooks would want nothing
+    oreNeed: 4, drillNeed: 6,
+  };
+  // Personal wants come only from this catalog: things the game can verify. The model picks hooks from the character sheet.
+  const HOOKS = {
+    'ore:ice': 'Ice ore', 'ore:ferrite': 'Ferrite ore', 'ore:cobalt': 'Cobalt ore', 'ore:crystal': 'Crystal ore',
+    'item:music': 'music', 'item:books': 'books', 'item:tech': 'tech', 'item:food': 'food and drinks',
+    'place:new_sector': 'new sectors', 'place:deep_sector': 'deep sectors',
+    'act:rest': 'downtime', 'act:drill': 'mining runs', 'act:risk': 'risky work on cracked rocks',
+  };
+  const HOOK_KEYS = Object.keys(HOOKS);
+  const UNIVERSAL = ['rest', 'calm', 'attention', 'together', 'date', 'newPlace', 'gift'];
+
+  function wants(state) {
+    const c = state.companion;
+    if (!c.wants) c.wants = { active: [], next: Math.max(state.time, 0) + WANT.every, history: [], seq: 0, lastTalk: state.time, lastNew: state.time };
+    return c.wants;
+  }
+  function interests(state) {
+    const ch = state.companion.character;
+    return ((ch && ch.interests) || []).filter(x => x && HOOKS[x.hook]).slice(0, 4);
+  }
+  function wantKey(w) { return w.hook || w.kind; }
+  function wantDesc(w) {
+    const why = w.why ? ` (${w.why})` : '';
+    switch (w.kind) {
+      case 'rest': return 'a rest in the station quarters';
+      case 'calm': return 'some quiet to unwind: rest, or something like music or a book';
+      case 'attention': return 'the captain\'s attention: just talk to her';
+      case 'together': return 'downtime together after the run (rest together at the station)';
+      case 'date': return 'a date: downtime together at the station';
+      case 'newPlace': return 'to see a new sector (an FTL jump somewhere new)';
+      case 'gift': return 'a small gift from the captain';
+    }
+    const [k, v] = String(w.hook || '').split(':');
+    if (k === 'ore') return `${ORES[v].name} ore: mine ${w.need} units${why}`;
+    if (k === 'item') return `a gift: ${{ music: 'something with music', books: 'a book', tech: 'some tech', food: 'something to eat or drink' }[v]}${why}`;
+    if (v === 'new_sector') return `to see a new sector${why}`;
+    if (v === 'deep_sector') return `to go to a deeper sector (depth 2 or more)${why}`;
+    if (v === 'rest') return `downtime together at the station${why}`;
+    if (v === 'drill') return `a proper mining run: drill ${w.need} units${why}`;
+    if (v === 'risk') return `to drill a cracked, hazardous asteroid${why}`;
+    return 'something';
+  }
+  function wantShort(w) {
+    if (w.kind !== 'hook') return { rest: 'rest', calm: 'some quiet', attention: 'your attention', together: 'time together', date: 'a date', newPlace: 'a new sector', gift: 'a gift' }[w.kind];
+    const [k, v] = w.hook.split(':');
+    if (k === 'ore') return `${ORES[v].name} ×${w.need}` + (w.got ? ` (${w.got}/${w.need})` : '');
+    if (k === 'item') return `a gift: ${v}`;
+    return { new_sector: 'a new sector', deep_sector: 'a deep sector', rest: 'downtime together', drill: `a mining run (${w.got || 0}/${w.need})`, risk: 'a risky rock' }[v];
+  }
+  function wantsView(state) {
+    const W = wants(state);
+    return W.active.map(w => ({ id: w.id, kind: w.kind, hook: w.hook || null, short: wantShort(w), desc: wantDesc(w), level: w.level, left: Math.max(0, Math.round(w.due - state.time)) }));
+  }
+  function inDanger(state) {
+    const sh = state.ship;
+    return sh.hull < 40 || sh.o2 < 30 || sh.fuel < 15 || stranded(state);
+  }
+  function wantCandidates(state) {
+    const c = state.companion, W = wants(state), k = cond(state);
+    const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel));
+    const lastGift = (c.gifts || []).reduce((t, g) => Math.max(t, g.t), 0);
+    const busy = new Set(W.active.map(wantKey));
+    const recent = key => W.history.some(h => h.key === key && state.time - h.t < WANT.cooldown);
+    const needs = [], wishes = [];
+    const add = (list, w) => { if (!busy.has(wantKey(w)) && !recent(wantKey(w))) list.push(w); };
+    if (k.energy < 35) add(needs, { kind: 'rest' });
+    if (k.stress > 55) add(needs, { kind: 'calm' });
+    if (state.time - W.lastTalk > WANT.attentionAfter) add(needs, { kind: 'attention' });
+    if (stage >= 3) add(wishes, { kind: 'date' });
+    else if (stage === 2) add(wishes, { kind: 'together' });
+    if (state.time - W.lastNew > WANT.newPlaceAfter) add(wishes, { kind: 'newPlace' });
+    if (state.time - lastGift > WANT.giftAfter) add(wishes, { kind: 'gift' });
+    for (const it of interests(state)) {
+      const w = { kind: 'hook', hook: it.hook, why: String(it.why || '').slice(0, 80) };
+      if (it.hook.startsWith('ore:')) w.need = WANT.oreNeed;
+      if (it.hook === 'act:drill') w.need = WANT.drillNeed;
+      add(wishes, w); add(wishes, w);   // personal wants weigh double
+    }
+    return { needs, wishes };
+  }
+  function wantEvent(state, stage, w, extra) {
+    return Object.assign({ type: 'want', stage, want: { id: w.id, kind: w.kind, hook: w.hook || null, desc: wantDesc(w), short: wantShort(w) } }, extra || {});
+  }
+  // Called every tick: new wants appear, waiting wants escalate, ignored ones expire.
+  function wantsTick(state) {
+    const W = wants(state), c = state.companion, events = [];
+    for (const w of W.active.slice()) {
+      const frac = (state.time - w.born) / (w.due - w.born);
+      const lvl = frac >= 1 ? 3 : frac >= 2 / 3 ? 2 : frac >= 1 / 3 ? 1 : 0;
+      if (lvl <= w.level) continue;
+      w.level = lvl;
+      if (lvl < 3) { events.push(wantEvent(state, lvl === 1 ? 'ask' : 'insist', w)); continue; }
+      W.active.splice(W.active.indexOf(w), 1);
+      W.history.push({ key: wantKey(w), outcome: 'ignored', t: state.time });
+      const ch = [];
+      const da = lose(state, 'affinity', 2); if (da) ch.push(`affinity −${-da}`);
+      const dt = lose(state, 'trust', 1); if (dt) ch.push(`trust −${-dt}`);
+      c.mood = 'sad';
+      stressAdd(state, 8);
+      events.push(wantEvent(state, 'ignored', w, { changes: ch }));
+    }
+    if (W.history.length > 30) W.history.splice(0, W.history.length - 30);
+    if (state.time >= W.next) {
+      W.next = state.time + 30;   // nothing fitting right now: look again soon
+      if (W.active.length < WANT.max && !inDanger(state)) {
+        const { needs, wishes } = wantCandidates(state);
+        const pool = needs.length ? needs : wishes;
+        if (pool.length) {
+          const pick = pool[Math.floor(roll(state) * pool.length)];
+          const w = Object.assign({ id: 'w' + (++W.seq), born: state.time, due: state.time + WANT.due, level: 0, got: 0 }, pick);
+          W.active.push(w);
+          W.next = state.time + WANT.every;
+          events.push(wantEvent(state, 'new', w));
+        }
+      }
+    }
+    return events;
+  }
+  function fulfilWant(state, w, why) {
+    const W = wants(state), c = state.companion;
+    W.active.splice(W.active.indexOf(w), 1);
+    W.history.push({ key: wantKey(w), outcome: 'done', t: state.time });
+    const ch = [];
+    const d = gainCapped(state, 'affinity', 2); if (d) ch.push(`affinity +${d}`);
+    stressAdd(state, -10);
+    if (c.mood === 'sad' || c.mood === 'annoyed') c.mood = 'happy';
+    pushCompanionEvent(state, 'want', 2, `The captain did what you wanted: ${wantDesc(w)}. You are glad, and it means something to you.`, { stage: 'done', note: `Done: ${wantShort(w)}` + (ch.length ? ` · ${ch.join(', ')}` : '') });
+    if (ch.length) updateStage(state);
+  }
+  // Does this game event fulfil one of her wants?
+  function wantsOnEvent(state, e, ctx) {
+    const W = wants(state);
+    for (const w of W.active.slice()) {
+      const h = w.hook || '';
+      let done = false;
+      if (e.type === 'rested') done = ['rest', 'calm', 'together', 'date'].includes(w.kind) || h === 'act:rest';
+      else if (e.type === 'gift') {
+        const cat = ITEMS[e.item] && ITEMS[e.item].cat;
+        done = w.kind === 'gift' || w.kind === 'calm' || h === 'item:' + cat;
+      } else if (e.type === 'mined') {
+        if (h === 'ore:' + e.ore || h === 'act:drill') { w.got = (w.got || 0) + e.units; done = w.got >= w.need; }
+        if (h === 'act:risk' && e.hazard) done = true;
+      } else if (e.type === 'jumped') {
+        if (ctx.newSector) done = w.kind === 'newPlace' || h === 'place:new_sector';
+        if (h === 'place:deep_sector' && sectorOf(state).depth >= 2) done = true;
+      }
+      if (done) fulfilWant(state, w);
+    }
+  }
+  // The captain spoke to her (UI calls this on every chat message).
+  function noteTalk(state) {
+    const W = wants(state);
+    W.lastTalk = state.time;
+    for (const w of W.active.slice()) if (w.kind === 'attention') fulfilWant(state, w);
+  }
+  // The captain said no to a want (the classifier noticed). Softer than ignoring it.
+  function declineWant(state, id) {
+    const W = wants(state);
+    const w = W.active.find(x => x.id === id);
+    if (!w) return false;
+    W.active.splice(W.active.indexOf(w), 1);
+    W.history.push({ key: wantKey(w), outcome: 'declined', t: state.time });
+    const d = lose(state, 'affinity', 1);
+    pushCompanionEvent(state, 'want', 1, `The captain said no to your wish (${wantDesc(w)}). You are a bit disappointed, but you understand.`, { stage: 'declined', note: `Said no: ${wantShort(w)}` + (d ? ` · affinity −${-d}` : '') });
+    updateStage(state);
+    return true;
+  }
+
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
@@ -460,6 +639,7 @@
       energy: Math.round(cond(state).energy), stress: Math.round(cond(state).stress),
       locker: Object.entries(state.locker || {}).map(([k, n]) => `${n} x ${ITEMS[k].name}`),
       herThings: (state.companion.owned || []).map(o => ITEMS[o.item].name),
+      wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       help: crewEffects(state),
     };
   }
@@ -490,6 +670,14 @@
       case 'assistBonus': return [1, 'Your drone recovered an extra unit of ore.'];
       case 'restStart': return [1, 'You both went to the station quarters to rest.'];
       case 'rested': return [1, 'You rested at the station and feel better.'];
+      case 'want': {
+        const d = e.want.desc;
+        if (e.stage === 'new') return [2, `You want something: ${d}. Bring it up yourself now, in your own words, like a person (not like a quest or a menu).`];
+        if (e.stage === 'ask') return [2, `You already mentioned that you want ${d}, and nothing has happened yet. Ask the captain again, more directly.`];
+        if (e.stage === 'insist') return [2, `You asked for ${d} twice and still nothing. Insist; you are getting frustrated.`];
+        if (e.stage === 'ignored') return [3, `The captain ignored your wish (${d}) until you gave up on it. You are hurt and disappointed; show it.`];
+        return [1, d];
+      }
       case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
       case 'lowFuel': return [2, 'Fuel dropped below 20%.'];
       default: return [0, e.type];
@@ -530,12 +718,22 @@
       updateStage(state);
     }
   }
+  const WANT_NOTE = { new: 'wants', ask: 'is still waiting for', insist: 'insists on', ignored: 'feels ignored about' };
   function recordEvents(state, events) {
     const c = state.companion;
     for (const e of events) {
       const [importance, text] = eventInfo(e);
-      if (importance > 0) pushCompanionEvent(state, e.type, importance, text);
+      let extra;
+      if (e.type === 'want') {
+        const name = (c.character && c.character.name) || 'She';
+        extra = { stage: e.stage, note: `${name} ${WANT_NOTE[e.stage] || ''}: ${e.want.short}` + (e.changes && e.changes.length ? ` · ${e.changes.join(', ')}` : '') };
+        if (e.stage === 'ignored') extra.fact = `I wanted ${e.want.desc}, and the captain ignored it.`;
+      }
+      if (importance > 0) pushCompanionEvent(state, e.type, importance, text, extra);
+      const newSector = e.type === 'jumped' && !(c.sectorsSeen || [0]).includes(state.sector);
+      if (newSector) wants(state).lastNew = state.time;
       lifeEffect(state, e);
+      if (e.type !== 'want') wantsOnEvent(state, e, { newSector });
     }
   }
   function drainEvents(state) {
@@ -771,6 +969,7 @@
     if (state.ship.fuel > 40) state.warn.fuel = false;
     if (state.ship.o2 <= 0) events.push(...tow(state, 'oxygen').events);
     else if (state.ship.hull <= 0) events.push(...tow(state, 'hull').events);
+    if (state.companion) events.push(...wantsTick(state));
     for (const e of events) {
       if (e.type === 'hazard') stressAdd(state, 12);
       if (e.type === 'lowO2' || e.type === 'lowFuel') stressAdd(state, 6);
@@ -807,7 +1006,7 @@
     state.mined[key] = (state.mined[key] || 0) + got;
     state.cargo[a.ore] = (state.cargo[a.ore] || 0) + got;
     state.stats.mined += got;
-    events.push({ type: 'mined', ore: a.ore, units: got, left: asteroidLeft(state, sec, a),
+    events.push({ type: 'mined', ore: a.ore, units: got, hazard: !!a.hazard, left: asteroidLeft(state, sec, a),
       full: cargoUsed(state) >= state.ship.cargoMax });
     return events;
   }
@@ -842,6 +1041,7 @@
     if (c.settings && c.settings.showRolls === undefined) c.settings.showRolls = true;
     if (!c.stage) c.stage = relStage(c.rel);
     if (!c.sectorsSeen) c.sectorsSeen = [state.sector || 0];
+    wants(state);
     return state;
   }
 
@@ -854,6 +1054,7 @@
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
     getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL, updateStage, LIFE,
+    WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, noteTalk, declineWant, wants,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SD = api;

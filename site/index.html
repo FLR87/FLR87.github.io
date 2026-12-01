@@ -61,6 +61,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .note.roll{color:#c9b8ff;font-variant-numeric:tabular-nums}
 .note.rel{color:#8fd3c7}
 .note.stage{color:#ffd27a;font-weight:600}
+.note.want{color:#ffd27a}
 .chatin{display:flex;gap:8px;margin-top:8px;align-items:stretch}
 .chatin textarea,.chatin input{flex:1;min-height:46px;font:14px system-ui;width:auto}
 .chatin button{flex:none;min-width:72px}
@@ -110,8 +111,8 @@ input[type=range]{padding:0}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="logic.js?v=0.4.5.12"></script>
-<script src="companion.js?v=0.4.5.12"></script>
+<script src="logic.js?v=0.4.6.14"></script>
+<script src="companion.js?v=0.4.6.14"></script>
 <script>
 (function () {
 'use strict';
@@ -472,6 +473,20 @@ function buildComp() {
   ensureCompanion();
   const c = cs();
   comp = Companion.create({ character: c.character, memory: c.memory, settings: c.settings, llm: makeLLM(), now: () => state.time });
+  if (!Array.isArray(c.character.interests)) readInterests();
+}
+// Map the character sheet onto the game's hook catalog (her personal wants). One small call; the stub uses keywords.
+let interestsBusy = false;
+async function readInterests(fillEditor) {
+  if (interestsBusy || !comp || (live() && !canSpend())) return;
+  interestsBusy = true;
+  try {
+    const r = await comp.extractInterests(SD.HOOK_KEYS);
+    addSpend(r.cost);
+    if (fillEditor && $('ce-interests')) { $('ce-interests').value = Companion.interestsToText(r.list); whyEl().textContent = r.list.length ? 'Suggested from the sheet. Check them and tap Save.' : 'Nothing fitting found in the sheet.'; }
+    else { cs().character.interests = r.list; save(); renderAllChat(); }
+  } catch (e) { if (fillEditor) whyEl().textContent = 'Could not read interests: ' + e.message; }
+  finally { interestsBusy = false; }
 }
 // Diagnostics for cut-off replies: remember the last reply's token use and warn when it hit the limit.
 function trackUsage(r) {
@@ -498,7 +513,10 @@ async function sendChat(text, inputEl) {
   try {
     // dice: the companion module asks whether this is an attempt; the game rolls and saves before she answers
     const decide = cls => { const check = SD.resolveAttempt(state, cls); save(); return { check, rel: SD.relView(state) }; };
-    const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state), { decide, openGoals: SD.pressureView(state) });
+    const onDecline = id => { SD.declineWant(state, id); save(); };
+    SD.noteTalk(state);   // talking to her is the "attention" she may want
+    const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
+      { decide, onDecline, openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })) });
     addSpend(r.cost);
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
@@ -550,13 +568,20 @@ function renderRel() {
   const r = SD.relView(state), k = state.companion.cond;
   el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
     `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>` +
-    pressureLine();
+    wantsLine() + pressureLine();
   const g = $('giftbox'); if (!g) return;
   const have = Object.entries(state.locker || {});
   g.innerHTML = have.length
     ? `<div style="font-size:12px;color:var(--dim);margin:8px 0 4px">Give from the ship locker:</div><div style="display:flex;flex-wrap:wrap;gap:6px">` +
       have.map(([id, q]) => `<button data-give="${id}" style="min-height:36px;padding:6px 10px;font-size:13px">${esc(SD.ITEMS[id].name)} ×${q}</button>`).join('') + `</div>`
     : `<div style="font-size:12px;color:var(--dim);margin-top:8px">No gifts aboard. Station → Shop.</div>`;
+}
+// Her wants, with how long she will wait (game time moves only on missions).
+function wantsLine() {
+  const w = SD.wantsView(state);
+  if (!w.length) return '';
+  const list = w.map(x => `${esc(x.short)}${x.level ? ' (' + ['', 'asked', 'insists'][x.level] + ')' : ''} · ~${Math.max(1, Math.ceil(x.left / 60))} min`).join('; ');
+  return `<div id="wants" style="font-size:12px;color:#ffd27a;margin-top:6px">${esc(cs().character.name)} wants: ${list}</div>`;
 }
 // Transparency: which asks she feels pushed about, and how that cools down.
 function pressureLine() {
@@ -581,12 +606,14 @@ function renderChatLog() {
   for (const m of mem.messages.slice(-80)) {
     if (m.role === 'user') h += `<div class="msg me">${fmt(m.text)}</div>`;
     else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b> ${fmt(m.text)}</div>`;
+    else if (m.role === 'event' && m.note) h += `<div class="note want">${esc(m.note)}</div>`;
     else if (m.role === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(m.text)}</div>`; }
     else h += `<div class="note">${esc(m.text)}</div>`;
   }
   // relationship changes and stage changes show at once; they move into her memory with the next message
-  for (const e of state.companion.events.filter(e => e.seq > state.companion.seen && (e.type === 'rel' || e.type === 'stage')))
-    h += `<div class="note rel${e.type === 'stage' ? ' stage' : ''}">${esc(e.type === 'stage' ? `${cs().character.name} and you: ${e.from} → ${e.to}` : e.text)}</div>`;
+  for (const e of state.companion.events.filter(e => e.seq > state.companion.seen && (e.type === 'rel' || e.type === 'stage' || (e.type === 'want' && e.note))))
+    h += e.type === 'want' ? `<div class="note want">${esc(e.note)}</div>`
+      : `<div class="note rel${e.type === 'stage' ? ' stage' : ''}">${esc(e.type === 'stage' ? `${cs().character.name} and you: ${e.from} → ${e.to}` : e.text)}</div>`;
   if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
   for (const n of notes) h += `<div class="note ${n.cls || ''}">${esc(n.text)}</div>`;
   if (pending) h += `<div class="msg her typing"><b>${esc(c.name)}</b> is typing…</div>`;
@@ -640,6 +667,9 @@ function renderCharacter(v) {
      ${ta('example', 'Example message', c.example, L.example, 3)}
      ${ta('player', 'Who you are (player persona)', c.player, L.player, 3)}
      ${sld('sarcasm', 'Sarcasm', sl.sarcasm ?? 5)}${sld('openness', 'Openness', sl.openness ?? 5)}${sld('jealousy', 'Jealousy', sl.jealousy ?? 2)}${sld('initiative', 'Initiative (0 = follows your lead, 10 = acts first)', sl.initiative ?? 5)}
+     <label class="f" for="ce-interests">Interests → personal wants (one per line: hook — why). Hooks: ${SD.HOOK_KEYS.join(', ')}</label>
+     <textarea id="ce-interests" rows="4" placeholder="ore:crystal — for her drone prototype">${esc(Companion.interestsToText(c.interests))}</textarea>
+     <div class="btns one" style="margin-top:6px">${button('Suggest from the character sheet', () => readInterests(true))}</div>
      <label class="f" for="ce-stage">Relationship stage (saving a new stage sets trust, affinity and intimacy right away; clearing memory returns to it)</label>
      <select id="ce-stage">${['acquaintances', 'friends', 'close', 'devoted'].map(x => `<option ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
      <div class="why"></div>
@@ -650,6 +680,7 @@ function fillForm(o) {
   for (const k of ['name', 'age', 'role', 'appearance', 'backstory', 'keyMemories', 'directive', 'example', 'player']) {
     if (o[k] != null && $('ce-' + k)) $('ce-' + k).value = o[k];
   }
+  if (Array.isArray(o.interests) && $('ce-interests')) $('ce-interests').value = Companion.interestsToText(o.interests);
   if (o.sliders) for (const k of ['sarcasm', 'openness', 'jealousy', 'initiative']) { if (o.sliders[k] == null) continue; $('ce-' + k).value = o.sliders[k]; $('ce-' + k + '-v').textContent = o.sliders[k]; }
 }
 function fillFromPaste() {
@@ -665,7 +696,10 @@ function saveCharacter() {
     directive: val('directive'), example: val('example'), player: val('player'),
     sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy'), initiative: +val('initiative') }, startStage: val('stage'),
   };
+  const ints = Companion.interestsFromText(val('interests'), SD.HOOK_KEYS);
+  next.interests = ints.list;
   const errs = Companion.validateCharacter(next);
+  if (ints.bad.length) errs.push('Unknown interest line(s): ' + ints.bad.join(' | ') + '. Use one of the listed hooks.');
   const km = val('keyMemories');
   if (!Companion.checkText(km).ok) errs.push('Key memories contain content that is not allowed.');
   if (errs.length) { whyEl().textContent = errs.join(' '); return; }

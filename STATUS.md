@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.4.5** · Invented-event fix: real cause + code guard · 2026-12-01
+Build: **0.4.6** · Her wants: she is proactive · 2026-12-01
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,18 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.4.6 — her wants: she is proactive
+Full design: docs/TZ.md, section «Її бажання» (also: plan for custom characters and several companions, shop by categories, money wants deferred).
+- 0.4.5 confirmed in play: no more invented alarms after gifts (the reaction was still long → now capped, see below).
+- Wants are created by the game (`wantsTick` in src/logic.js), voiced by the model, fulfilment checked by code. About one new want per 4 min of active play (owner chose "often"), at most 2 active, none while the ship is in trouble, the same one not right away.
+- Two layers so it works for any character: universal wants from state (rest, quiet, attention, time together at friends+, a date at close+, a new sector, a gift) and personal wants from a fixed hook catalog (`HOOKS`: ore, item category, place, activity). A small model call maps any character sheet onto hooks (stub: keywords); Lyra ships with crystal / tech / music / new sectors. Hooks are visible and editable in the character editor ("Suggest from the character sheet").
+- She brings a want up herself, then asks, insists, and after ~8 min of play feels ignored: affinity −2, trust −1, sad, a memory fact. Fulfilled: affinity +2, stress −10, glad. A clear "no" (the classifier sees her wishes) is softer: affinity −1.
+- Visible: card line "Lyra wants: your attention · ~6 min"; chat notes "Lyra wants: …", "Done: …", "Lyra feels ignored about: … · affinity −2, trust −1". She knows her wishes through the game state in every prompt.
+- Reactions to small things are capped at 350 tokens (cut cleanly at a sentence); big moments keep 1500.
+- Item categories added to the shop (music, books, tech, food) for gift hooks.
+- Next (0.4.x): promises; consequences when you overrule her refusal of a risk; persuading her to wait.
+- Tests: 52 logic + 57 companion + 3 browser tests.
 
 ## 0.4.5 — invented events: the real cause and a code guard
 - Playtest on 0.4.4: after a (repeated) gift, docked, she again saw "a yellow indicator… the scanner shows an object on our course". The 0.4.3 prompt rule was not enough.

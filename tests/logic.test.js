@@ -574,6 +574,110 @@ test('old saves get a stage and the list of seen sectors', () => {
   assert.deepStrictEqual(back.companion.sectorsSeen, [0]);
 });
 
+// ---------- her wants (0.4.6) ----------
+const busy = (s, secs) => { s.act = { type: 'wait', elapsed: 0, duration: 1e9 }; const ev = run(s, secs); s.act = null; return ev; };
+const wantEvents = ev => ev.filter(e => e.type === 'want');
+const withChar = (seed, interests) => { const s = SD.newGame(seed); s.companion.character = { name: 'Mira', interests }; return s; };
+
+test('wants: a new one about every 4 min of activity, never while just chatting; at most 2', () => {
+  const s = withChar(1, []);
+  assert.strictEqual(wantEvents(busy(s, 200)).length, 0, 'not before ~4 min');
+  const first = wantEvents(busy(s, 60));
+  assert.strictEqual(first.filter(e => e.stage === 'new').length, 1);
+  // chatting: no game time, nothing new
+  assert.strictEqual(SD.wantsView(s).length, 1);
+  busy(s, 250);
+  assert.ok(SD.wantsView(s).length <= 2);
+});
+
+test('wants: needs come first (tired -> rest), and resting fulfils it: affinity up, stress down, a note', () => {
+  const s = withChar(2, [{ hook: 'ore:crystal', why: 'for her sculptures' }]);
+  s.companion.cond.energy = 20; s.companion.cond.stress = 30;
+  SD.wants(s).lastTalk = 100;                       // the captain talked to her recently: no attention need
+  busy(s, 241);
+  const w = SD.wantsView(s)[0];
+  assert.strictEqual(w.kind, 'rest');
+  s.companion.cond.energy = 20;
+  const a0 = s.companion.rel.affinity, st0 = s.companion.cond.stress;
+  SD.recordEvents(s, [{ type: 'rested' }]);
+  assert.strictEqual(SD.wantsView(s).length, 0);
+  assert.ok(s.companion.rel.affinity >= a0 + 2, 'fulfilled (+2) plus rest together (+1)');
+  assert.ok(s.companion.cond.stress < st0);
+  const done = SD.drainEvents(s).find(e => e.type === 'want' && e.stage === 'done');
+  assert.ok(done && /^Done: rest/.test(done.note) && /did what you wanted/.test(done.text));
+});
+
+test('wants: she mentions, asks, insists, then feels ignored — affinity -2, trust -1, sad, remembered', () => {
+  const s = withChar(3, []);
+  s.companion.cond.energy = 20;
+  busy(s, 241);
+  const r0 = Object.assign({}, s.companion.rel);
+  const stages = wantEvents(busy(s, 500)).filter(e => e.want.kind === 'rest').map(e => e.stage);
+  assert.deepStrictEqual(stages, ['ask', 'insist', 'ignored']);
+  assert.strictEqual(s.companion.rel.affinity, r0.affinity - 2);
+  assert.strictEqual(s.companion.rel.trust, r0.trust - 1);
+  assert.strictEqual(s.companion.mood, 'sad');
+});
+
+test('wants: ignored and fulfilled wants become chat notes; an ignored one becomes a memory fact', () => {
+  const s = withChar(3, []);
+  s.companion.cond.energy = 20;
+  SD.recordEvents(s, busy(s, 241));
+  SD.recordEvents(s, busy(s, 500));
+  const ev = SD.drainEvents(s).filter(e => e.type === 'want');
+  assert.ok(ev.find(e => e.stage === 'new' && /^Mira wants: rest$/.test(e.note)));
+  const ig = ev.find(e => e.stage === 'ignored');
+  assert.ok(ig && /^Mira feels ignored about: rest · affinity −2, trust −1$/.test(ig.note), ig && ig.note);
+  assert.ok(/the captain ignored it/.test(ig.fact));
+  assert.strictEqual(ig.importance, 3);
+});
+
+test('wants: personal hooks only from the catalog; ore, gift category, new sector and mining are checked by the game', () => {
+  const s = withChar(4, [{ hook: 'ore:crystal', why: 'x' }, { hook: 'bogus:thing' }, { hook: 'item:music' }]);
+  const W = SD.wants(s);
+  const mk = (o) => { const w = Object.assign({ id: 'w' + (++W.seq), born: s.time, due: s.time + 480, level: 0, got: 0 }, o); W.active.push(w); return w; };
+  mk({ kind: 'hook', hook: 'ore:crystal', need: 4 });
+  SD.recordEvents(s, [{ type: 'mined', ore: 'crystal', units: 2 }]);
+  assert.ok(SD.wantsView(s)[0].short.includes('(2/4)'));
+  SD.recordEvents(s, [{ type: 'mined', ore: 'ice', units: 2 }, { type: 'mined', ore: 'crystal', units: 2 }]);
+  assert.strictEqual(SD.wantsView(s).length, 0);
+  mk({ kind: 'hook', hook: 'item:music' });
+  SD.recordEvents(s, [{ type: 'gift', item: 'coffee' }]);
+  assert.strictEqual(SD.wantsView(s).length, 1, 'coffee is not music');
+  SD.recordEvents(s, [{ type: 'gift', item: 'vinyl' }]);
+  assert.strictEqual(SD.wantsView(s).length, 0);
+  mk({ kind: 'newPlace' });
+  s.sector = 5; SD.recordEvents(s, [{ type: 'jumped', name: 'X' }]);
+  assert.strictEqual(SD.wantsView(s).length, 0);
+  // candidates: bogus hook never appears
+  for (let i = 0; i < 20; i++) busy(s, 250);
+  assert.ok(SD.wants(s).history.every(h => h.key !== 'bogus:thing'));
+});
+
+test('wants: talking is the attention she wanted; a clear "no" is softer than ignoring', () => {
+  const s = withChar(5, []);
+  const W = SD.wants(s);
+  W.active.push({ id: 'w1', kind: 'attention', born: 0, due: 480, level: 0, got: 0 }, { id: 'w2', kind: 'gift', born: 0, due: 480, level: 0, got: 0 });
+  SD.noteTalk(s);
+  assert.deepStrictEqual(SD.wantsView(s).map(w => w.id), ['w2']);
+  const a0 = s.companion.rel.affinity;
+  assert.ok(SD.declineWant(s, 'w2'));
+  assert.strictEqual(s.companion.rel.affinity, a0 - 1);
+  assert.strictEqual(SD.declineWant(s, 'w2'), false);
+  assert.ok(SD.drainEvents(s).some(e => e.type === 'want' && e.stage === 'declined' && /understand/.test(e.text)));
+});
+
+test('wants: none in danger; she knows her wishes through getState', () => {
+  const s = withChar(6, []);
+  s.ship.hull = 20;
+  busy(s, 300);
+  assert.strictEqual(SD.wantsView(s).length, 0, 'no wants while the ship is in trouble');
+  s.ship.hull = 100;
+  busy(s, 300);
+  assert.ok(SD.getState(s).wants.length >= 1);
+  assert.ok(typeof SD.getState(s).wants[0].desc === 'string');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

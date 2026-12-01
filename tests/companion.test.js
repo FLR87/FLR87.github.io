@@ -596,6 +596,50 @@ test('0.4.5: the guard stays quiet when danger is real or the talk is normal', (
   assert.ok(!C.inventsEvent('Ще одна платівка? Ти мене балуєш.', { game: docked, events: [], mode: 'react' }));
 });
 
+test('0.4.6: any character sheet maps onto the hook catalog; junk is dropped; the editor text round-trips', async () => {
+  const hooks = SD.HOOK_KEYS;
+  assert.deepStrictEqual(C.parseInterests('[{"hook":"ore:ice","why":"for her greenhouse"},{"hook":"money:lots"},{"hook":"ore:ice"}]', hooks), [{ hook: 'ore:ice', why: 'for her greenhouse' }]);
+  assert.ok(/ONLY from this list of hooks: ore:ice/.test(C.interestsPrompt({ name: 'Mira', backstory: 'botanist' }, hooks)[0].content));
+  const t = C.interestsToText([{ hook: 'ore:crystal', why: 'for her drone prototype' }, { hook: 'item:music', why: '' }]);
+  assert.strictEqual(t, 'ore:crystal — for her drone prototype\nitem:music');
+  const back = C.interestsFromText(t + '\nfly:moon — nope', hooks);
+  assert.deepStrictEqual(back.list, [{ hook: 'ore:crystal', why: 'for her drone prototype' }, { hook: 'item:music', why: '' }]);
+  assert.deepStrictEqual(back.bad, ['fly:moon — nope']);
+  // a different character gets different wants (stub reads keywords offline)
+  const { comp } = setup(C.stubLLM('Mira'));
+  const botanist = C.create({ character: { name: 'Mira', backstory: 'A botanist who keeps a tiny greenhouse and reads old paper books.' }, memory: C.newMemory(), llm: C.stubLLM('Mira') });
+  const r = await botanist.extractInterests(hooks);
+  assert.deepStrictEqual(r.list.map(x => x.hook).sort(), ['item:books', 'ore:ice']);
+  assert.ok(C.defaultCharacter().interests.some(x => x.hook === 'ore:crystal'), 'Lyra ships with her own hooks');
+});
+
+test('0.4.6: she knows her wishes; the classifier sees them and a clear "no" declines one', async () => {
+  const s = SD.newGame(1); s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory();
+  SD.wants(s).active.push({ id: 'w3', kind: 'together', born: 0, due: 480, level: 1, got: 0 });
+  const sys = C.buildPrompt({ character: s.companion.character, memory: s.companion.memory, game: SD.getState(s), rel: SD.relView(s), userText: 'hi' }).messages[0].content;
+  assert.ok(/Your own wishes right now .*downtime together.*\(you already asked once\)/.test(sys));
+  let cls = '';
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) { cls = msgs[0].content; return { text: '{"attempt":false,"declines":"w3"}', cost: 0 }; }
+    return { text: 'Fine. Another time.', cost: 0 };
+  } };
+  const comp = C.create({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, llm, now: () => s.time });
+  await comp.chat('No, not today, I am too tired.', SD.getState(s), [], SD.relView(s), {
+    decide: decideWith(s), wishes: SD.wantsView(s).map(w => ({ id: w.id, desc: w.desc })), onDecline: id => SD.declineWant(s, id) });
+  assert.ok(/\[w3\] downtime together/.test(cls));
+  assert.strictEqual(SD.wantsView(s).length, 0);
+  assert.deepStrictEqual(C.parseClassify('{"attempt":false,"declines":"drop table"}'), { attempt: false });
+});
+
+test('0.4.6: reactions to small things are capped short; big moments keep room', async () => {
+  const caps = [];
+  const llm = { async complete(msgs, opt) { caps.push(opt.maxTokens); return { text: 'Thanks.', cost: 0 }; } };
+  const { s, comp } = setup(llm);
+  await comp.react(SD.getState(s), [{ type: 'gift', importance: 2, text: 'The captain gave you a gift: Real coffee beans (you already got this recently; react briefly).' }], SD.relView(s));
+  await comp.react(SD.getState(s), [{ type: 'gift', importance: 3, text: 'The captain gave you a gift: Vintage vinyl record (a keepsake).' }], SD.relView(s));
+  assert.deepStrictEqual(caps, [C.CFG.smallReactTokens, C.CFG.replyTokens]);
+});
+
 test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {
   const { s, comp } = setup(C.stubLLM('Lyra'));
   SD.setStartStage(s, 'friends');
