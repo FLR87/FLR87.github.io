@@ -113,7 +113,7 @@ input[type=range]{padding:0}
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.3.1.2';      // game build, shown in-game and in the file name
+  const BUILD = '0.3.2.3';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1022,6 +1022,27 @@ input[type=range]{padding:0}
     try { const j = await r.json(); if (j && j.error) msg += ': ' + (j.error.message || JSON.stringify(j.error)); } catch (e) {}
     return new Error(msg);
   }
+  // Diagnostics: why a reply ended and where its output tokens went (reasoning models spend part of max_tokens thinking).
+  function usageInfo(j, opt) {
+    const ch = j.choices && j.choices[0] || {};
+    const u = j.usage || {};
+    const det = u.completion_tokens_details || {};
+    return {
+      finish: ch.finish_reason || ch.native_finish_reason || null,
+      outTokens: Number(u.completion_tokens) || 0,
+      reasoningTokens: Number(det.reasoning_tokens) || 0,
+      maxTokens: (opt && opt.maxTokens) || CFG.replyTokens,
+    };
+  }
+  function usageOf(res) {
+    if (!res || (res.finish == null && !res.outTokens)) return null;
+    return { finish: res.finish || null, out: res.outTokens || 0, reasoning: res.reasoningTokens || 0, limit: res.maxTokens || CFG.replyTokens };
+  }
+  // Non-null when the model hit max_tokens, i.e. the reply was cut off mid-way.
+  function cutInfo(res) {
+    if (!res || res.finish !== 'length') return null;
+    return { limit: res.maxTokens || CFG.replyTokens, out: res.outTokens || 0, reasoning: res.reasoningTokens || 0 };
+  }
   function openRouterLLM({ key, model }) {
     return {
       name: 'openrouter',
@@ -1038,7 +1059,7 @@ input[type=range]{padding:0}
         const j = await r.json();
         if (j.error) throw new Error('OpenRouter: ' + (j.error.message || 'error'));
         const text = j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content || '' : '';
-        return { text, cost: Number(j.usage && j.usage.cost) || 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 };
+        return Object.assign({ text, cost: Number(j.usage && j.usage.cost) || 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 }, usageInfo(j, opt));
       },
     };
   }
@@ -1053,7 +1074,7 @@ input[type=range]{padding:0}
         });
         if (!r.ok) throw await readError(r, 'KoboldCpp');
         const j = await r.json();
-        return { text: j.choices && j.choices[0] ? j.choices[0].message.content || '' : '', cost: 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 };
+        return Object.assign({ text: j.choices && j.choices[0] ? j.choices[0].message.content || '' : '', cost: 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 }, usageInfo(j, opt));
       },
     };
   }
@@ -1128,12 +1149,12 @@ input[type=range]{padding:0}
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
       for (const e of events || []) remember('event', e.text, { importance: e.importance });
       const { parsed, res, stats } = await talk('chat', text, game, rel, events || []);
-      if (!parsed.text) return { error: 'The model returned an empty reply.', cost: res.cost };
+      if (!parsed.text) return { error: 'The model returned an empty reply.', cost: res.cost, cut: cutInfo(res), usage: usageOf(res) };
       if (!checkText(parsed.text).ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}), cost: res.cost };
       remember('user', text);
       remember('assistant', parsed.text);
       mem.userSinceFacts++;
-      return { text: parsed.text, meta: parsed.meta, cost: res.cost, stats };
+      return { text: parsed.text, meta: parsed.meta, cost: res.cost, stats, cut: cutInfo(res), usage: usageOf(res) };
     }
 
     async function react(game, events, rel) {
@@ -1142,7 +1163,7 @@ input[type=range]{padding:0}
       const { parsed, res } = await talk('react', '', game, rel, events);
       if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reaction', cost: res.cost };
       remember('assistant', parsed.text, { react: true });
-      return { text: parsed.text, meta: parsed.meta, cost: res.cost };
+      return { text: parsed.text, meta: parsed.meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res) };
     }
 
     function transcript(list) {
@@ -1246,7 +1267,7 @@ input[type=range]{padding:0}
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
@@ -1586,7 +1607,7 @@ function setView(v) {
 
 // ---------- companion runtime (UI side of the contract) ----------
 const KEY_KEY = 'spacedream.apikey', SPEND_KEY = 'spacedream.spend';
-let comp = null, pending = false, lastReactReal = 0, notes = [], commsSub = 'chat', models = [], optimistic = null, adultConfirm = false, clearConfirm = false;
+let comp = null, lastUsage = null, pending = false, lastReactReal = 0, notes = [], commsSub = 'chat', models = [], optimistic = null, adultConfirm = false, clearConfirm = false;
 const HINT_TEXT = { return_to_station: 'head back to the station', refuel: 'refuel', repair: 'repair the hull', sell_cargo: 'sell the cargo', avoid_hazard: 'stay away from cracked rocks', explore: 'explore further out', rest: 'take a break' };
 
 function cs() { return state.companion; }
@@ -1614,6 +1635,15 @@ function buildComp() {
   const c = cs();
   comp = Companion.create({ character: c.character, memory: c.memory, settings: c.settings, llm: makeLLM(), now: () => state.time });
 }
+// Diagnostics for cut-off replies: remember the last reply's token use and warn when it hit the limit.
+function trackUsage(r) {
+  if (r && r.usage) lastUsage = r.usage;
+  if (r && r.cut) note(`Reply cut off: hit the ${r.cut.limit}-token limit (${r.cut.out} output tokens, ${r.cut.reasoning} of them hidden reasoning).`, 'bad');
+}
+function usageLine() {
+  if (!lastUsage) return '';
+  return ` · last reply: ${lastUsage.out}/${lastUsage.limit} tokens, ${lastUsage.reasoning} reasoning, end: ${lastUsage.finish || '?'}`;
+}
 function note(text, cls) { notes.push({ text, cls }); notes = notes.slice(-4); renderAllChat(); }
 function showHint(h) { $('hint').textContent = h ? `${cs().character.name} suggests: ${HINT_TEXT[h]}` : ''; }
 
@@ -1628,6 +1658,7 @@ async function sendChat(text, inputEl) {
   try {
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state));
     addSpend(r.cost);
+    trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
     else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; }
     else { const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint); }
@@ -1658,6 +1689,7 @@ async function maybeReact(force) {
   try {
     const r = await comp.react(SD.getState(state), SD.drainEvents(state), SD.relView(state));
     addSpend(r.cost);
+    trackUsage(r);
     if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint); }
     save();
   } catch (e) { note('Comms down: ' + e.message, 'bad'); }
@@ -1711,8 +1743,8 @@ function renderAllChat() {
 function renderChatStatus() {
   const el = $('chatstatus'); if (!el) return;
   const st = cs().settings;
-  const prov = st.provider === 'openrouter' ? `OpenRouter · ${st.model || 'no model set'} · today $${spent().toFixed(3)} of $${Number(st.dailyLimit).toFixed(2)}`
-    : st.provider === 'kobold' ? `KoboldCpp · ${st.koboldUrl}` : 'Test stub (free, canned replies). Connect a real AI in Settings.';
+  const prov = st.provider === 'openrouter' ? `OpenRouter · ${st.model || 'no model set'} · today $${spent().toFixed(3)} of $${Number(st.dailyLimit).toFixed(2)}${usageLine()}`
+    : st.provider === 'kobold' ? `KoboldCpp · ${st.koboldUrl}${usageLine()}` : 'Test stub (free, canned replies). Connect a real AI in Settings.';
   el.textContent = prov;
 }
 

@@ -16,6 +16,10 @@ const path = require('path');
     let text = 'Lena here. The drill sounds healthy, captain.\n<meta>{"mood":"happy","rel":{"trust":2,"affinity":1},"hint":"sell_cargo","credits":99999}</meta>';
     if (sys.startsWith('[TASK:SUMMARIZE]')) text = 'They talked about the ship.';
     if (sys.startsWith('[TASK:FACTS]')) text = '["The captain likes black coffee."]';
+    if (mode === 'cut' && !sys.startsWith('[TASK:')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: '*She sighs.* "Fine, if it is for science... If' }, finish_reason: 'length' }],
+        usage: { total_tokens: 3000, cost: 0.002, completion_tokens: 700, completion_tokens_details: { reasoning_tokens: 520 } } }) });
+    }
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: text } }], usage: { total_tokens: 900, cost: 0.0012 } }) });
   });
   const shot = n => page.screenshot({ path: `shots/c${n}.png`, fullPage: true });
@@ -101,6 +105,19 @@ const path = require('path');
   if (!/401/.test(bad)) errors.push('401 not shown: ' + bad);
   if ((await page.inputValue('#chatin')) !== 'are you there?') errors.push('typed text lost on error');
   await shot(6);
+
+  // 7b. a reply cut by max_tokens is shown, flagged with a note, and the status line shows token use
+  mode = 'cut';
+  await page.fill('#chatin', 'swear for the test');
+  await page.click('#chatsend');
+  await page.waitForFunction(() => /Reply cut off/.test(document.getElementById('chatlog').textContent));
+  const cutNote = await page.textContent('#chatlog');
+  if (!/520 of them hidden reasoning/.test(cutNote)) errors.push('cut note lacks reasoning tokens');
+  if (!/if it is for science/.test(cutNote)) errors.push('cut reply not shown');
+  const status = await page.textContent('#chatstatus');
+  if (!/last reply: 700\/700 tokens, 520 reasoning, end: length/.test(status)) errors.push('status line lacks usage: ' + status);
+  await shot('6b');
+  mode = 'ok';
 
   // 8. adult toggle needs a second confirming tap
   await page.click('nav button:has-text("Settings")');

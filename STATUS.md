@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.3.1** · Meaning layer 1 + fixes · 2026-12-01
+Build: **0.3.2** · Diagnostics for cut-off replies · 2026-12-01
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -56,7 +56,15 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
 
+## 0.3.2 — diagnostics for cut-off replies
+- Bug seen on a phone: Lyra's reply sometimes stops mid-word (e.g. "Якщ"). The game does not trim replies; the model hits `max_tokens` (`replyTokens: 700` in `src/companion.js`).
+- Suspected cause (not yet confirmed): deepseek/deepseek-v4-flash-0731 spends part of the 700 tokens on hidden reasoning, which OpenRouter counts toward `max_tokens`. Tricky requests mean longer reasoning, so it happens "sometimes". The `<meta>` tag at the end gets cut too, so such replies give no mood / relationship change.
+- Added: the game reads `finish_reason` and `usage.completion_tokens_details.reasoning_tokens`. A cut reply shows a red note "Reply cut off: hit the 700-token limit (N output tokens, M of them hidden reasoning)"; the line under the chat input shows the last reply's token use ("last reply: out/limit tokens, R reasoning, end: stop|length").
+- To do after playtest: if reasoning eats the tokens, turn reasoning off for chat (`reasoning: { enabled: false }`), raise the token headroom, and drop an unfinished last sentence as a fallback.
+- Tests: 29 logic + 34 companion + 3 browser tests (ui.companion now covers a cut reply).
+
 ## Next
+0. Playtest 0.3.2 with the real model and read the "last reply" line / cut note; then fix cut-off replies (see 0.3.2).
 1. Dice checks (d20 + her stats vs difficulty; types persuade / request / intimacy / risk / comfort; visible roll line; repeat-attempt penalty).
 2. (done in 0.3.1) Automatic build number: build.js adds .N from build-number.txt; file name keeps x.y.z.
 3. (done) Publishing: every push to main runs tests, builds and deploys site/ to GitHub Pages (.github/workflows/pages.yml).

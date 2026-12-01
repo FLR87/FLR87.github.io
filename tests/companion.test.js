@@ -323,6 +323,42 @@ test('v2 saves from 0.2.x get condition and locker on load', () => {
   assert.ok(back.locker && back.companion.cond.energy === 80 && Array.isArray(back.companion.owned));
 });
 
+// ---------- diagnostics: cut-off replies ----------
+const fakeFetch = body => async () => ({ ok: true, json: async () => body });
+test('OpenRouter reply cut by max_tokens is reported with its reasoning tokens', async () => {
+  const saved = global.fetch;
+  global.fetch = fakeFetch({
+    choices: [{ message: { content: '*She sighs.* "Fine, if it is for science... If' }, finish_reason: 'length' }],
+    usage: { cost: 0.002, total_tokens: 3000, completion_tokens: 700, completion_tokens_details: { reasoning_tokens: 520 } },
+  });
+  try {
+    const { comp } = setup(C.openRouterLLM({ key: 'test', model: 'x/y' }));
+    const r = await comp.chat('Swear for the test, please', {}, [], null);
+    assert.ok(r.text, 'the cut text is still shown');
+    assert.deepStrictEqual(r.cut, { limit: C.CFG.replyTokens, out: 700, reasoning: 520 });
+    assert.deepStrictEqual(r.usage, { finish: 'length', out: 700, reasoning: 520, limit: C.CFG.replyTokens });
+  } finally { global.fetch = saved; }
+});
+
+test('a complete reply is not flagged as cut; stub replies carry no usage', async () => {
+  const saved = global.fetch;
+  global.fetch = fakeFetch({
+    choices: [{ message: { content: 'All good, captain.\n<meta>{"mood":"calm","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>' }, finish_reason: 'stop' }],
+    usage: { cost: 0.001, total_tokens: 1200, completion_tokens: 60, completion_tokens_details: { reasoning_tokens: 0 } },
+  });
+  try {
+    const { comp } = setup(C.openRouterLLM({ key: 'test', model: 'x/y' }));
+    const r = await comp.chat('Status?', {}, [], null);
+    assert.strictEqual(r.cut, null);
+    assert.strictEqual(r.usage.finish, 'stop');
+    assert.strictEqual(r.usage.out, 60);
+  } finally { global.fetch = saved; }
+  const { comp: stubComp } = setup();
+  const r2 = await stubComp.chat('Hi', {}, [], null);
+  assert.strictEqual(r2.cut, null);
+  assert.strictEqual(r2.usage, null);
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

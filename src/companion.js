@@ -294,6 +294,27 @@
     try { const j = await r.json(); if (j && j.error) msg += ': ' + (j.error.message || JSON.stringify(j.error)); } catch (e) {}
     return new Error(msg);
   }
+  // Diagnostics: why a reply ended and where its output tokens went (reasoning models spend part of max_tokens thinking).
+  function usageInfo(j, opt) {
+    const ch = j.choices && j.choices[0] || {};
+    const u = j.usage || {};
+    const det = u.completion_tokens_details || {};
+    return {
+      finish: ch.finish_reason || ch.native_finish_reason || null,
+      outTokens: Number(u.completion_tokens) || 0,
+      reasoningTokens: Number(det.reasoning_tokens) || 0,
+      maxTokens: (opt && opt.maxTokens) || CFG.replyTokens,
+    };
+  }
+  function usageOf(res) {
+    if (!res || (res.finish == null && !res.outTokens)) return null;
+    return { finish: res.finish || null, out: res.outTokens || 0, reasoning: res.reasoningTokens || 0, limit: res.maxTokens || CFG.replyTokens };
+  }
+  // Non-null when the model hit max_tokens, i.e. the reply was cut off mid-way.
+  function cutInfo(res) {
+    if (!res || res.finish !== 'length') return null;
+    return { limit: res.maxTokens || CFG.replyTokens, out: res.outTokens || 0, reasoning: res.reasoningTokens || 0 };
+  }
   function openRouterLLM({ key, model }) {
     return {
       name: 'openrouter',
@@ -310,7 +331,7 @@
         const j = await r.json();
         if (j.error) throw new Error('OpenRouter: ' + (j.error.message || 'error'));
         const text = j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content || '' : '';
-        return { text, cost: Number(j.usage && j.usage.cost) || 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 };
+        return Object.assign({ text, cost: Number(j.usage && j.usage.cost) || 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 }, usageInfo(j, opt));
       },
     };
   }
@@ -325,7 +346,7 @@
         });
         if (!r.ok) throw await readError(r, 'KoboldCpp');
         const j = await r.json();
-        return { text: j.choices && j.choices[0] ? j.choices[0].message.content || '' : '', cost: 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 };
+        return Object.assign({ text: j.choices && j.choices[0] ? j.choices[0].message.content || '' : '', cost: 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 }, usageInfo(j, opt));
       },
     };
   }
@@ -400,12 +421,12 @@
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
       for (const e of events || []) remember('event', e.text, { importance: e.importance });
       const { parsed, res, stats } = await talk('chat', text, game, rel, events || []);
-      if (!parsed.text) return { error: 'The model returned an empty reply.', cost: res.cost };
+      if (!parsed.text) return { error: 'The model returned an empty reply.', cost: res.cost, cut: cutInfo(res), usage: usageOf(res) };
       if (!checkText(parsed.text).ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}), cost: res.cost };
       remember('user', text);
       remember('assistant', parsed.text);
       mem.userSinceFacts++;
-      return { text: parsed.text, meta: parsed.meta, cost: res.cost, stats };
+      return { text: parsed.text, meta: parsed.meta, cost: res.cost, stats, cut: cutInfo(res), usage: usageOf(res) };
     }
 
     async function react(game, events, rel) {
@@ -414,7 +435,7 @@
       const { parsed, res } = await talk('react', '', game, rel, events);
       if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reaction', cost: res.cost };
       remember('assistant', parsed.text, { react: true });
-      return { text: parsed.text, meta: parsed.meta, cost: res.cost };
+      return { text: parsed.text, meta: parsed.meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res) };
     }
 
     function transcript(list) {
@@ -518,7 +539,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
