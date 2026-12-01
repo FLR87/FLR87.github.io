@@ -1,0 +1,53 @@
+# CLAUDE.md — SpaceDream
+
+Context for future Claude sessions. Read this first, then `STATUS.md` (current state + next steps) and `docs/TZ.md` (design doc, in Ukrainian; the live version is the claude.ai artifact linked from STATUS.md).
+
+## What the game is
+SpaceDream is a single-player "space miner" simulator with an AI companion (default character: Lyra). The player flies a small ship through procedural sectors, drills asteroids, sells ore at stations, jumps between sectors. The core mechanic is the relationship with the companion, which reacts to game events, not just chat. It is played from a phone in the browser, works offline as one self-contained HTML file; the AI runs through OpenRouter (or KoboldCpp, or a free test stub).
+
+## Core principles (check every change against them)
+- **No "god mode".** Only what exists in game state exists (credits, cargo, locker items, events). Words never create items or loot. Her condition (energy, stress) is computed by the game from events; neither the player nor the model can change it by talking. Relationship has mechanical effects (help with hazards, bonus ore).
+- **Game state is changed only by code, never by the model.** The companion returns text + meta (mood, relationship delta −2..+2, hint); the game clamps it to limits and daily caps. Extra keys from the model are dropped.
+- **No visual novel.** No scripted dialogue branches, "correct answers" or hidden flags. Story emerges from systems: ship state, her state, relationship, memory, events, dice. A new mechanic must allow several ways to reach a goal, and it must be clear why the outcome happened.
+- **Dice decide attempts.** Persuade / request / intimacy / risk / comfort: d20 + her stats vs difficulty, rolled by the game, fixed in the save (no re-roll by reload). The model only plays out the result in character.
+- **Anti-abuse:** asteroid depletion, market saturation, capped relationship gain per game day, diminishing returns on gifts, tamper-evident save, game time (not phone clock). Time moves only while flying / drilling / jumping (Space Rangers style).
+- **Safety filter is code, not just prompt:** all characters 18+, hard bans (minors, bestiality, incest, non-consent, real people) in every mode. Do not weaken it.
+- API key is never stored in the save.
+
+## Files
+- `src/logic.js` — game rules, no UI, no AI. Exports via `module.exports` for tests. **Version lives here: `const BUILD = 'x.y.z'`.**
+- `src/companion.js` — companion: memory (Kindroid-style layers), prompts, LLM providers, safety filter. No DOM.
+- `src/ui-companion.js` — Comms, character editor, memory screen, AI settings (inlined into the page script).
+- `src/index.html` — UI; contains placeholders `/*LOGIC*/`, `/*COMPANION*/`, `/*UI_COMPANION*/` that `build.js` fills.
+- `build.js` — builds `dist/spacedream-v<x.y.z>.html` + `dist/spacedream.html` (one file) and `site/` (split files for Pages).
+- `build-number.txt` — auto build counter `b` in version `x.y.z.b`; `build.js` increments it on every run.
+- `tests/logic.test.js`, `tests/companion.test.js` — Node tests, no dependencies.
+- `tests/ui.*.js` — optional Playwright browser tests (`ui.smoke`, `ui.companion` with mocked OpenRouter, `ui.meaning`); they use `dist/spacedream.html` or `SD_PAGE`, screenshots go to `shots/` (git-ignored).
+- `dist/`, `site/` — build output (tracked in git; CI rebuilds `site/` anyway).
+- `docs/TZ.md` — design doc (Ukrainian). `STATUS.md` — project status (English).
+- `.github/workflows/pages.yml` — CI: tests → build → deploy to Pages.
+
+## Build and test
+```
+node tests/logic.test.js      # logic tests
+node tests/companion.test.js  # companion + contract tests
+node build.js                 # -> dist/ and site/, bumps build-number.txt
+node tests/ui.smoke.js        # optional, needs Playwright
+node tests/ui.companion.js    # optional
+node tests/ui.meaning.js      # optional
+```
+Note: `node build.js` modifies tracked files (`build-number.txt`, `dist/`, `site/`). Don't run it just to check something unless those changes are meant to be committed.
+
+## Versioning
+Format `x.y.z.b`: `y` = new big layer (0.3 = meaning layer), `z` = fixes within a layer, `b` = build number (auto from `build-number.txt`). The only place to change the version is `BUILD` in `src/logic.js`. File name keeps `x.y.z`; the full number shows in Settings. CI does not commit `build-number.txt` back, so the live build number is repo value + 1.
+
+## Publishing
+Push to `main` → GitHub Actions runs both Node test suites, `node build.js`, and deploys `site/` to GitHub Pages: https://flr87.github.io/ (live in 1–2 min). If a test fails, nothing is published.
+
+## Working with the owner
+- Reply to the owner in **Ukrainian**. Code, comments, commit messages and repo docs stay in **English**.
+- Explain step by step: what you're going to do, what you did, what came out.
+- **Before every push, run `node tests/logic.test.js` and `node tests/companion.test.js`** and make sure both pass (a push to main publishes the game).
+- **After every finished change, update `STATUS.md`** (build number, what's done, next steps, test counts).
+- Move in small steps; each step should end in a playable version.
+- New gameplay changes: add/adjust tests in `tests/`, keep logic out of the UI and the model.
