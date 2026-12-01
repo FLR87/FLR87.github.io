@@ -2,8 +2,8 @@
 
 Build: **0.3.1** · Meaning layer 1 + fixes · 2026-12-01
 Design doc (ТЗ): https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB
-Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io, index.html = latest build; Pages is automatic for this repo name)
-Local project: X:\GamesOther\_SpaceDreamProject  (src, tests, dist, backup with full git history, publish\index.html)
+Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
+Local project: X:GamesOther_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
 Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistral 24B was too weak).
 
 ## Principles (see design doc)
@@ -59,11 +59,11 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 ## Next
 1. Dice checks (d20 + her stats vs difficulty; types persuade / request / intimacy / risk / comfort; visible roll line; repeat-attempt penalty).
 2. (done in 0.3.1) Automatic build number: build.js adds .N from build-number.txt; file name keeps x.y.z.
-3. Easier publishing of new builds to GitHub Pages (connector cannot create repos and sends files only as text).
+3. (done) Publishing: every push to main runs tests, builds and deploys site/ to GitHub Pages (.github/workflows/pages.yml).
 4. Meaning layer 2 + relationships: her wants as tasks with real cost, promises, refusing risky orders at low trust, discoveries checked by dice.
 
-## How to publish a new build (for now, manual)
-Upload dist/spacedream-vX.Y.Z.html renamed to index.html into github.com/FLR87/FLR87.github.io (Add file -> Upload files -> Commit). Live in 1-2 minutes.
+## How to publish a new build
+Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js` and `node tests/companion.test.js`, then `node build.js`, and deploys `site/` to Pages; if a test fails nothing is published. Live in 1-2 minutes. Note: CI does not commit build-number.txt back, so the live build number is the repo value + 1.
 
 ## How to build
 ```
