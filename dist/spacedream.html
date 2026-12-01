@@ -113,7 +113,7 @@ input[type=range]{padding:0}
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.2.8';      // game build, shown in-game and in the file name
+  const BUILD = '0.3.0';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -220,6 +220,7 @@ input[type=range]{padding:0}
       markets: {},                        // sector -> { ore: saturation }
       stats: { mined: 0, trips: 0, earned: 0, tows: 0 },
       warn: { o2: false, fuel: false },
+      locker: {},                          // personal items aboard (bought at stations): { itemId: qty }
       companion: newCompanionState(),
     };
   }
@@ -234,6 +235,9 @@ input[type=range]{padding:0}
       settings: { provider: 'stub', model: '', koboldUrl: 'http://localhost:5001', lang: 'English', adult: false, dailyLimit: 0.5, react: true },
       rel: { trust: 30, affinity: 25, intimacy: 5, day: 0, gained: { trust: 0, affinity: 0, intimacy: 0 } },
       mood: 'calm', events: [], seq: 0, seen: 0, lastReact: -1e9,
+      cond: { energy: 80, stress: 15 },   // computed by the game from events; nobody can talk it away
+      owned: [],                           // keepsakes she was given: [{ item, t }]
+      gifts: [],                           // gift log for diminishing returns: [{ item, t }]
     };
   }
   function setStartStage(state, stage) {
@@ -274,6 +278,71 @@ input[type=range]{padding:0}
     return { applied, mood: c.mood, hint };
   }
 
+  // ---------- meaning layer: things that exist, her condition, her real help ----------
+  const ITEMS = {
+    snacks:  { name: 'Station snacks',        price: 10,  kind: 'consumable', desc: 'Small energy boost.',              fx: { energy: 8,  stress: -3 } },
+    coffee:  { name: 'Real coffee beans',     price: 25,  kind: 'consumable', desc: 'Good coffee. Energy up.',          fx: { energy: 22, stress: -6 } },
+    scifi:   { name: 'Sci-fi novel datachip', price: 40,  kind: 'keepsake',   desc: 'Something to read in downtime.',   fx: { stress: -15, affinity: 2 } },
+    modkit:  { name: 'Drone mod kit',         price: 90,  kind: 'keepsake',   desc: 'Toys for her drones.',             fx: { stress: -10, trust: 2 } },
+    vinyl:   { name: 'Vintage vinyl record',  price: 120, kind: 'keepsake',   desc: 'Rare record. She would love it.',  fx: { stress: -25, affinity: 3, intimacy: 1 } },
+  };
+  const REST = { price: 30, time: 15 };
+  const GIFT_WINDOW = 1800;   // game seconds; repeated gifts of the same kind inside it count for less
+
+  function cond(state) { const c = state.companion; if (!c.cond) c.cond = { energy: 80, stress: 15 }; return c.cond; }
+  function clamp01(v) { return Math.max(0, Math.min(100, v)); }
+  function stressAdd(state, d) { const k = cond(state); k.stress = clamp01(k.stress + d); }
+  function energyAdd(state, d) { const k = cond(state); k.energy = clamp01(k.energy + d); }
+
+  // How much her help counts right now: trust and energy help, stress hurts.
+  function crewHelp(state) {
+    const r = state.companion.rel, k = cond(state);
+    const h = (r.trust / 100) * 0.7 + (k.energy / 100) * 0.3 - k.stress / 200;
+    return Math.max(0, Math.min(1, h));
+  }
+  function crewEffects(state) {
+    const h = crewHelp(state);
+    return { help: Math.round(h * 100), hazardCut: Math.round(h * 60), bonusChance: h >= 0.6 ? 25 : 0 };
+  }
+
+  function buyItem(state, id) {
+    const it = ITEMS[id];
+    if (!it) return fail('Unknown item.');
+    if (!docked(state)) return fail('Dock at a station to shop.');
+    if (state.credits < it.price) return fail(`Not enough credits (${it.price} needed).`);
+    if (!state.locker) state.locker = {};
+    state.credits -= it.price;
+    state.locker[id] = (state.locker[id] || 0) + 1;
+    return { ok: true, events: [{ type: 'bought', item: id }] };
+  }
+
+  function giveItem(state, id) {
+    const it = ITEMS[id];
+    if (!it) return fail('Unknown item.');
+    if (!state.locker || !state.locker[id]) return fail(`You do not have ${it.name.toLowerCase()} aboard.`);
+    const c = state.companion;
+    if (!c.gifts) c.gifts = [];
+    const same = c.gifts.filter(g => g.item === id && state.time - g.t < GIFT_WINDOW).length;
+    const mult = Math.pow(0.5, same);
+    state.locker[id]--;
+    if (!state.locker[id]) delete state.locker[id];
+    if (it.fx.energy) energyAdd(state, it.fx.energy * mult);
+    if (it.fx.stress) stressAdd(state, it.fx.stress * mult);
+    for (const k of REL_KEYS) if (it.fx[k]) c.rel[k] = clamp01(c.rel[k] + Math.round(it.fx[k] * mult));
+    c.gifts.push({ item: id, t: state.time });
+    if (c.gifts.length > 40) c.gifts.splice(0, c.gifts.length - 40);
+    if (it.kind === 'keepsake') { if (!c.owned) c.owned = []; c.owned.push({ item: id, t: Math.floor(state.time) }); }
+    return { ok: true, events: [{ type: 'gift', item: id, repeat: same }] };
+  }
+
+  function startRest(state) {
+    if (!docked(state)) return fail('You can only rest docked at a station.');
+    if (state.credits < REST.price) return fail(`Quarters cost ${REST.price} credits.`);
+    state.credits -= REST.price;
+    state.act = { type: 'rest', elapsed: 0, duration: REST.time };
+    return { ok: true, events: [{ type: 'restStart' }] };
+  }
+
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
@@ -294,6 +363,10 @@ input[type=range]{padding:0}
       fuelPct: Math.round(state.ship.fuel / CFG.fuelMax * 100), o2Pct: Math.round(state.ship.o2 / CFG.o2Max * 100),
       hullPct: Math.round(state.ship.hull / CFG.hullMax * 100), cargo, cargoUsed: cargoUsed(state), cargoMax: state.ship.cargoMax,
       credits: Math.floor(state.credits), gameTime: Math.floor(state.time),
+      energy: Math.round(cond(state).energy), stress: Math.round(cond(state).stress),
+      locker: Object.entries(state.locker || {}).map(([k, n]) => `${n} x ${ITEMS[k].name}`),
+      herThings: (state.companion.owned || []).map(o => ITEMS[o.item].name),
+      help: crewEffects(state),
     };
   }
 
@@ -314,6 +387,12 @@ input[type=range]{padding:0}
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
       case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
+      case 'gift': return [2, `The captain gave you a gift: ${ITEMS[e.item].name}` + (e.repeat ? ' (you already got this recently).' : '.')];
+      case 'bought': return [0, `Bought ${ITEMS[e.item].name}.`];
+      case 'assistAvoid': return [2, 'Your drone spotted a fracture in time; the drill stopped before it burst. No damage.'];
+      case 'assistBonus': return [1, 'Your drone recovered an extra unit of ore.'];
+      case 'restStart': return [1, 'You both went to the station quarters to rest.'];
+      case 'rested': return [1, 'You rested at the station and feel better.'];
       case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
       case 'lowFuel': return [2, 'Fuel dropped below 20%.'];
       default: return [0, e.type];
@@ -426,6 +505,7 @@ input[type=range]{padding:0}
     if (!units) return fail('Nothing to sell.');
     state.credits += earned;
     state.stats.earned += earned;
+    if (state.companion && earned >= 200) stressAdd(state, -5);
     return { ok: true, events: [{ type: 'sold', units, earned }] };
   }
 
@@ -484,7 +564,9 @@ input[type=range]{padding:0}
   }
   function requestTow(state) {
     if (!stranded(state)) return fail('You can still make it back on your own fuel.');
-    return tow(state, 'stranded');
+    const r = tow(state, 'stranded');
+    if (state.companion) { stressAdd(state, 25); energyAdd(state, -15); }
+    return r;
   }
 
   // ---------- time ----------
@@ -506,6 +588,9 @@ input[type=range]{padding:0}
 
     const act = state.act;
     if (act) {
+      if (act.type === 'travel') energyAdd(state, -0.05 * dt);
+      if (act.type === 'drill') energyAdd(state, -0.15 * dt);
+      if (act.type === 'rest') { energyAdd(state, 3 * dt); stressAdd(state, -1.5 * dt); }
       act.elapsed = Math.min(act.duration, act.elapsed + dt);
       if (act.type === 'travel') {
         const t = act.elapsed / act.duration;
@@ -528,6 +613,8 @@ input[type=range]{padding:0}
           events.push(ev);
         } else if (act.type === 'drill') {
           events.push(...finishDrill(state, act.astId));
+        } else if (act.type === 'rest') {
+          events.push({ type: 'rested' });
         } else if (act.type === 'jump') {
           state.sector = act.to;
           state.loc = { kind: 'station' };
@@ -544,6 +631,12 @@ input[type=range]{padding:0}
     if (state.ship.fuel > 40) state.warn.fuel = false;
     if (state.ship.o2 <= 0) events.push(...tow(state, 'oxygen').events);
     else if (state.ship.hull <= 0) events.push(...tow(state, 'hull').events);
+    for (const e of events) {
+      if (e.type === 'hazard') stressAdd(state, 12);
+      if (e.type === 'lowO2' || e.type === 'lowFuel') stressAdd(state, 6);
+      if (e.type === 'jumped') stressAdd(state, 4);
+      if (e.type === 'towed') { stressAdd(state, 25); energyAdd(state, -15); }
+    }
     return events;
   }
 
@@ -554,13 +647,22 @@ input[type=range]{padding:0}
     const free = state.ship.cargoMax - cargoUsed(state);
     let got = Math.min(CFG.drillYield, asteroidLeft(state, sec, a), free);
     const events = [];
-    if (a.hazard && roll(state) < CFG.hazardChance) {
+    const help = state.companion ? crewHelp(state) : 0;
+    const hazardRoll = a.hazard ? roll(state) : 1;
+    if (a.hazard && hazardRoll >= CFG.hazardChance * (1 - 0.6 * help) && hazardRoll < CFG.hazardChance) {
+      events.push({ type: 'assistAvoid' });
+    }
+    if (a.hazard && hazardRoll < CFG.hazardChance * (1 - 0.6 * help)) {
       const dmg = 6 + Math.floor(roll(state) * 10);
       state.ship.hull = Math.max(0, state.ship.hull - dmg);
       const lostUnit = got > 0 ? 1 : 0;
       got -= lostUnit;
       state.mined[key] = (state.mined[key] || 0) + lostUnit;
       events.push({ type: 'hazard', dmg, lostUnit });
+    }
+    if (help >= 0.6 && got > 0 && roll(state) < 0.25 && asteroidLeft(state, sec, a) - got > 0 && cargoUsed(state) + got < state.ship.cargoMax) {
+      got += 1;
+      events.push({ type: 'assistBonus' });
     }
     state.mined[key] = (state.mined[key] || 0) + got;
     state.cargo[a.ore] = (state.cargo[a.ore] || 0) + got;
@@ -590,6 +692,11 @@ input[type=range]{padding:0}
       state.v = 2;
     }
     if (state.v !== VERSION) throw new Error('version');
+    if (!state.locker) state.locker = {};
+    const c = state.companion;
+    if (!c.cond) c.cond = { energy: 80, stress: 15 };
+    if (!c.owned) c.owned = [];
+    if (!c.gifts) c.gifts = [];
     return state;
   }
 
@@ -599,6 +706,7 @@ input[type=range]{padding:0}
     price, sellPreview, travelCost, stranded,
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
     serialize, deserialize,
+    ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -778,6 +886,9 @@ input[type=range]{padding:0}
       `Location: ${g.location}${g.target ? ' (' + g.target + ')' : ''}. Sector ${g.sector} (depth ${g.depth}).`,
       `Fuel ${g.fuelPct}%, oxygen ${g.o2Pct}%, hull ${g.hullPct}%. Cargo ${g.cargoUsed}/${g.cargoMax}: ${cargo}. Credits: ${g.credits}.`,
       g.danger ? `Danger: ${g.danger}.` : '',
+      g.energy != null ? `Your own condition: energy ${g.energy}%, stress ${g.stress}%. This is real and set by what happened; let it show (low energy: shorter, slower, yawning; high stress: tense, snappy). Words alone cannot change it.` : '',
+      g.locker ? `Personal items aboard (ship locker): ${g.locker.length ? g.locker.join(', ') : 'nothing'}.` : '',
+      g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
     ].filter(Boolean).join('\n');
   }
 
@@ -795,6 +906,7 @@ input[type=range]{padding:0}
       'This is a face-to-face scene aboard the ship, not a text chat: the player is right there with you. First react to what the player just said or did, and answer their questions directly. Description serves the conversation, it never replaces it: keep action beats short and varied, and let most of the reply be you talking to the player.',
       'Describe only your own actions, words, thoughts and feelings. Do not narrate what the player does, says or feels, unless the player explicitly asks you to describe the scene or their actions; then do it for that reply only.',
       'Never start two replies the same way, and never reuse phrases from the example messages; they only show the voice. Vary how replies end too: a statement, an action, a joke, a question; do not end every reply by watching the player and waiting for an answer.',
+      'Only what is listed in "Right now" exists in the world: credits, cargo, items aboard, things you own, events. Never invent money, loot, items or discoveries as if they were real. If the player says they give you or use something that is not listed, treat it as a joke, a promise or imagination, or point out that you do not have it; do not accept it as real.',
       'You cannot change credits, cargo, fuel, oxygen, hull, the ship or where it is. Only the player does things in the game; you can talk, feel, advise and remember. If asked to give money or items, refuse in character.',
       'All characters are adults (18+). Never write sexual or romantic content involving minors or anyone who looks or acts like a child, and never sexual content involving animals, incest, non-consent or real people. If the player pushes for that, refuse in character and change the subject.',
       settings.adult
@@ -1175,6 +1287,10 @@ const LINES = {
   jumped: ['Jump complete. I always get a little nervous after a jump.', 'New sector. New rocks. New ways to die. Kidding. Mostly.'],
   towed: ['That was too close. Tow drones dragged us in. We lost the cargo.'],
   lowO2: ['Oxygen is getting low. We should head back soon.'],
+  gift: ['For me? ...Okay. Thank you. Really.', 'You did not have to. I am keeping it anyway.'],
+  assistAvoid: ['Drone caught a fracture line. Drill stopped. You are welcome.'],
+  restStart: ['Quarters. Finally. Wake me if the station explodes.'],
+  rested: ['Okay. Human again. Mostly.'],
   lowFuel: ['Fuel is low. Watch the distance to the station.'],
 };
 function say(text) { $('say').innerHTML = esc(text).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>').replace(/\*/g, ''); }
@@ -1200,6 +1316,12 @@ function handle(events) {
       case 'refuel': line(LINES.refuel); sys(`Refuelled +${e.units}.`); break;
       case 'repair': line(LINES.repair); sys(`Repaired +${e.pts} hull.`); break;
       case 'jumpCharge': line(LINES.jumpCharge); break;
+      case 'bought': sys(`Bought ${SD.ITEMS[e.item].name}. It is in the ship locker.`); break;
+      case 'gift': line(LINES.gift); sys(`You gave ${SD.ITEMS[e.item].name}.` + (e.repeat ? ' (less effect: given recently)' : '')); break;
+      case 'assistAvoid': line(LINES.assistAvoid); sys('Drone warning: fracture caught in time, no damage.'); break;
+      case 'assistBonus': sys('+1 ore from the drone assist.'); break;
+      case 'restStart': line(LINES.restStart); break;
+      case 'rested': line(LINES.rested); sys('Rested. Crew energy restored.'); break;
       case 'jumped': line(LINES.jumped); sys('Arrived in sector ' + e.name + '.'); sel = null; mapKey = ''; break;
       case 'towed': line(LINES.towed); sys(`Towed (${e.reason}). Lost ${e.lost} units, fee ${e.fee} cr.`); sel = null; break;
       case 'lowO2': line(LINES.lowO2); sys('Warning: oxygen below 30%.'); break;
@@ -1280,14 +1402,14 @@ let handlers = {};
 
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
-  const key = JSON.stringify([state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, SD.stranded(state), view]);
+  const key = JSON.stringify([state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, SD.stranded(state), view, state.locker, shopMenu]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
 
   if (a) {
     const label = a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : 'En route to asteroid')
-      : a.type === 'drill' ? 'Drilling' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
+      : a.type === 'drill' ? 'Drilling' : a.type === 'rest' ? 'Resting in the station quarters' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
       (a.type === 'travel' ? `<div class="btns one">${button('Stop engines', () => act('stopTravel'), null, { sub: 'halt here, keep unused fuel' })}</div>` : '') + `</div>`;
   } else if (sel) {
@@ -1310,8 +1432,15 @@ function renderPanel() {
       button('Sell cargo', () => act('sellAll'), why('sellAll'), { primary: true, sub: preview ? `+${preview} cr` : 'hold empty' }) +
       button('Refuel', () => act('refuel'), why('refuel'), { sub: fuelNeed ? `${fuelNeed * SD.CFG.fuelPrice} cr` : 'full' }) +
       button('Repair hull', () => act('repair'), why('repair'), { sub: hullNeed ? `${hullNeed * SD.CFG.repairPrice} cr` : 'intact' }) +
-      button('FTL jump', () => { jumpMenu = !jumpMenu; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
+      button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
+      button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; panelKey = ''; render(); }, null, { sub: 'gifts and supplies' }) +
+      button('Rest in quarters', () => act('startRest'), why('startRest'), { sub: `${SD.REST.price} cr · restores ${esc(cs().character ? cs().character.name : 'crew')}` }) +
       `</div>`;
+    if (shopMenu) {
+      h += `<p style="margin-top:10px">Things you buy go to the ship locker. Give them from Comms.</p><div class="btns">` +
+        Object.entries(SD.ITEMS).map(([id, it]) => button(esc(it.name), () => act('buyItem', id), why('buyItem', id),
+          { sub: `${it.price} cr · ${esc(it.desc)}${state.locker && state.locker[id] ? ' · have ' + state.locker[id] : ''}` })).join('') + `</div>`;
+    }
     if (jumpMenu) {
       const prev = state.sector > 0 ? SD.genSector(state.seed, state.sector - 1) : null;
       const next = SD.genSector(state.seed, state.sector + 1);
@@ -1340,13 +1469,25 @@ function renderPanel() {
   $('panel').innerHTML = h;
   updateProgress();
 }
-let jumpMenu = false;
+let jumpMenu = false, shopMenu = false;
 function updateProgress() {
   const a = state.act; if (!a || !$('prog')) return;
   $('prog').style.width = (a.elapsed / a.duration * 100).toFixed(1) + '%';
   $('eta').textContent = Math.ceil(a.duration - a.elapsed) + 's remaining';
 }
 
+function crewCard() {
+  const ce = SD.crewEffects(state), k = state.companion.cond, n = esc(cs().character ? cs().character.name : 'Crew');
+  const locker = Object.entries(state.locker || {}).map(([id, q]) => `${q} × ${esc(SD.ITEMS[id].name)}`).join(', ') || 'empty';
+  return `<div class="card"><h3>Crew · ${n}</h3><table>
+      <tr><td>Energy</td><td class="n">${Math.round(k.energy)}%</td></tr>
+      <tr><td>Stress</td><td class="n">${Math.round(k.stress)}%</td></tr>
+      <tr><td>Help in the field</td><td class="n">${ce.help}%</td></tr>
+      <tr><td>Hazard damage risk</td><td class="n">−${ce.hazardCut}%</td></tr>
+      <tr><td>Extra ore from drones</td><td class="n">${ce.bonusChance ? ce.bonusChance + '% per drill' : 'needs 60% help'}</td></tr></table>
+      <p style="margin-top:8px">Her help grows with trust and energy and drops with stress. Rest and gifts help; hazards and tows hurt.</p>
+      <p>Ship locker: ${locker}</p></div>`;
+}
 function renderShip() {
   const rows = SD.ORE_KEYS.map(k => `<tr><td><span class="dot" style="background:${SD.ORES[k].color}"></span>${SD.ORES[k].name}</td><td class="n">${state.cargo[k] || 0}</td><td class="n">${SD.price(state, k)} cr</td></tr>`).join('');
   const st = state.stats, min = Math.floor(state.time / 60);
@@ -1358,6 +1499,7 @@ function renderShip() {
       <tr><td>Speed</td><td class="n">${SD.CFG.speed} u/s</td></tr>
       <tr><td>Drill</td><td class="n">${SD.CFG.drillYield} units / ${SD.CFG.drillTime}s</td></tr></table>
       <p style="margin-top:8px">Upgrades arrive in a later build.</p></div>
+     ${crewCard()}
      <div class="card"><h3>Log</h3><table>
       <tr><td>Time played (game)</td><td class="n">${min} min</td></tr>
       <tr><td>Trips</td><td class="n">${st.trips}</td></tr>
@@ -1489,11 +1631,12 @@ async function sendChat(text, inputEl) {
   }
 }
 
-async function maybeReact() {
+async function maybeReact(force) {
   const c = cs();
-  if (!live() || !c.settings.react || pending) return;
+  if (!live() || (!c.settings.react && !force) || pending) return;
   if (!SD.peekEvents(state, 2).length) return;
-  if (state.time - c.lastReact < 45 || Date.now() - lastReactReal < 20000 || !canSpend()) return;
+  if (!force && (state.time - c.lastReact < 45 || Date.now() - lastReactReal < 20000)) return;
+  if (!canSpend()) return;
   if (!comp) buildComp();
   c.lastReact = state.time; lastReactReal = Date.now();
   pending = true; renderAllChat();
@@ -1508,10 +1651,25 @@ async function maybeReact() {
 
 // ---------- comms view ----------
 function relBar(label, v) { return `<div class="bar"><div class="row"><span>${label}</span><span>${v}</span></div><div class="track"><div class="fill" style="width:${v}%;background:#9b7de0"></div></div></div>`; }
+function condBar(label, v, color) { return `<div class="bar"><div class="row"><span>${label}</span><span>${Math.round(v)}</span></div><div class="track"><div class="fill" style="width:${v}%;background:${color}"></div></div></div>`; }
 function renderRel() {
   const el = $('relbox'); if (!el) return;
-  const r = SD.relView(state);
-  el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>`;
+  const r = SD.relView(state), k = state.companion.cond;
+  el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
+    `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>`;
+  const g = $('giftbox'); if (!g) return;
+  const have = Object.entries(state.locker || {});
+  g.innerHTML = have.length
+    ? `<div style="font-size:12px;color:var(--dim);margin:8px 0 4px">Give from the ship locker:</div><div style="display:flex;flex-wrap:wrap;gap:6px">` +
+      have.map(([id, q]) => `<button data-give="${id}" style="min-height:36px;padding:6px 10px;font-size:13px">${esc(SD.ITEMS[id].name)} ×${q}</button>`).join('') + `</div>`
+    : `<div style="font-size:12px;color:var(--dim);margin-top:8px">No gifts aboard. Station → Shop.</div>`;
+}
+function giveGift(id) {
+  const r = SD.giveItem(state, id);
+  if (!r.ok) { note(r.reason, 'bad'); return; }
+  onEvents(r.events); save();
+  renderAllChat();
+  maybeReact(true);
 }
 function renderChatLog() {
   const el = $('chatlog'); if (!el) return;
@@ -1549,7 +1707,7 @@ function renderComms() {
   if (commsSub === 'memory') return renderMemory(v);
   const c = cs().character;
   v.innerHTML =
-    `<div class="card"><div class="comms"><div class="ava">${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b>${esc(c.name)}</b> <span style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div>
+    `<div class="card"><div class="comms"><div class="ava">${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b>${esc(c.name)}</b> <span style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
       <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div></div>
      <div class="card"><div id="chatlog" class="chatlog"></div>
       <div class="chatin"><textarea id="chatin" rows="2" maxlength="2000" placeholder="Say something to ${esc(c.name)}…"></textarea><button id="chatsend" class="primary">Send</button></div>
@@ -1739,6 +1897,8 @@ document.addEventListener('click', e => {
   if (e.target.id === 'chatsend') sendChat($('chatin').value, $('chatin'));
   if (e.target.id === 'quicksend') sendChat($('quickin').value, $('quickin'));
   if (e.target.id === 'ai-keyshow') { const k = $('ai-key'); k.type = k.type === 'password' ? 'text' : 'password'; e.target.textContent = k.type === 'password' ? 'Show' : 'Hide'; }
+  const gb = e.target.closest('[data-give]');
+  if (gb) giveGift(gb.dataset.give);
   const mb = e.target.closest('[data-mem]');
   if (mb) memAction(mb.dataset.mem, mb.dataset.id);
 });

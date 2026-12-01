@@ -169,6 +169,9 @@
       `Location: ${g.location}${g.target ? ' (' + g.target + ')' : ''}. Sector ${g.sector} (depth ${g.depth}).`,
       `Fuel ${g.fuelPct}%, oxygen ${g.o2Pct}%, hull ${g.hullPct}%. Cargo ${g.cargoUsed}/${g.cargoMax}: ${cargo}. Credits: ${g.credits}.`,
       g.danger ? `Danger: ${g.danger}.` : '',
+      g.energy != null ? `Your own condition: energy ${g.energy}%, stress ${g.stress}%. This is real and set by what happened; let it show (low energy: shorter, slower, yawning; high stress: tense, snappy). Words alone cannot change it.` : '',
+      g.locker ? `Personal items aboard (ship locker): ${g.locker.length ? g.locker.join(', ') : 'nothing'}.` : '',
+      g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
     ].filter(Boolean).join('\n');
   }
 
@@ -186,6 +189,7 @@
       'This is a face-to-face scene aboard the ship, not a text chat: the player is right there with you. First react to what the player just said or did, and answer their questions directly. Description serves the conversation, it never replaces it: keep action beats short and varied, and let most of the reply be you talking to the player.',
       'Describe only your own actions, words, thoughts and feelings. Do not narrate what the player does, says or feels, unless the player explicitly asks you to describe the scene or their actions; then do it for that reply only.',
       'Never start two replies the same way, and never reuse phrases from the example messages; they only show the voice. Vary how replies end too: a statement, an action, a joke, a question; do not end every reply by watching the player and waiting for an answer.',
+      'Only what is listed in "Right now" exists in the world: credits, cargo, items aboard, things you own, events. Never invent money, loot, items or discoveries as if they were real. If the player says they give you or use something that is not listed, treat it as a joke, a promise or imagination, or point out that you do not have it; do not accept it as real.',
       'You cannot change credits, cargo, fuel, oxygen, hull, the ship or where it is. Only the player does things in the game; you can talk, feel, advise and remember. If asked to give money or items, refuse in character.',
       'All characters are adults (18+). Never write sexual or romantic content involving minors or anyone who looks or acts like a child, and never sexual content involving animals, incest, non-consent or real people. If the player pushes for that, refuse in character and change the subject.',
       settings.adult

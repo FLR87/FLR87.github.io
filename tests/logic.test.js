@@ -238,6 +238,77 @@ test('full loop is profitable but not trivially so', () => {
   assert.ok(s.credits < start + 600, 'one run should not make you rich');
 });
 
+test('items: buying costs credits, giving needs the item, repeated gifts count for less', () => {
+  const s = SD.newGame(4);
+  s.credits = 500;
+  assert.strictEqual(SD.giveItem(s, 'vinyl').ok, false, 'cannot give what you do not have');
+  assert.ok(SD.buyItem(s, 'vinyl').ok && SD.buyItem(s, 'vinyl').ok);
+  assert.strictEqual(s.credits, 500 - 2 * SD.ITEMS.vinyl.price);
+  s.companion.cond.stress = 80;
+  SD.giveItem(s, 'vinyl');
+  const drop1 = 80 - s.companion.cond.stress;
+  const st = s.companion.cond.stress;
+  SD.giveItem(s, 'vinyl');
+  const drop2 = st - s.companion.cond.stress;
+  assert.ok(drop1 === 25 && drop2 === 12.5, `${drop1} ${drop2}`);
+  assert.strictEqual(s.companion.owned.length, 2);
+  assert.ok(!s.locker.vinyl);
+});
+
+test('shopping only when docked', () => {
+  const s = SD.newGame(4);
+  SD.startTravel(s, { kind: 'asteroid', id: 0 });
+  assert.strictEqual(SD.buyItem(s, 'coffee').ok, false);
+});
+
+test('rest costs credits and game time, restores her', () => {
+  const s = SD.newGame(4);
+  s.companion.cond = { energy: 20, stress: 70 };
+  assert.ok(SD.startRest(s).ok);
+  assert.strictEqual(s.credits, 100 - SD.REST.price);
+  run(s, SD.REST.time + 1);
+  assert.ok(s.companion.cond.energy >= 60 && s.companion.cond.stress <= 50, JSON.stringify(s.companion.cond));
+  assert.ok(s.time >= SD.REST.time);
+});
+
+test('her condition only changes through game events, never while idle', () => {
+  const s = SD.newGame(4);
+  s.ship.fuel = 1e6;
+  const e0 = s.companion.cond.energy;
+  flyTo(s, { kind: 'asteroid', id: 0 });
+  assert.ok(s.companion.cond.energy < e0, 'flying tires her');
+  const snap = JSON.stringify(s.companion.cond);
+  run(s, 300);
+  assert.strictEqual(JSON.stringify(s.companion.cond), snap);
+});
+
+test('trust matters mechanically: high trust means fewer hazard hits', () => {
+  let seed = 1, a;
+  while (!(a = SD.genSector(seed, 0).asteroids.find(x => x.hazard))) seed++;
+  const hits = trust => {
+    const s = SD.newGame(seed); s.ship.fuel = 1e6;
+    flyTo(s, { kind: 'asteroid', id: a.id });
+    let n = 0;
+    for (let i = 0; i < 300; i++) {
+      s.cargo = {}; s.mined = {}; s.ship.hull = 100; s.companion.rel.trust = trust; s.companion.cond = { energy: 90, stress: 5 };
+      SD.startDrill(s);
+      if (run(s, SD.CFG.drillTime + 0.2).some(e => e.type === 'hazard')) n++;
+    }
+    return n;
+  };
+  const low = hits(5), high = hits(95);
+  assert.ok(high < low * 0.6, `low trust ${low} hits, high trust ${high}`);
+});
+
+test('a stressed, exhausted companion helps less', () => {
+  const s = SD.newGame(4);
+  s.companion.rel.trust = 80;
+  s.companion.cond = { energy: 90, stress: 0 };
+  const good = SD.crewHelp(s);
+  s.companion.cond = { energy: 5, stress: 95 };
+  assert.ok(SD.crewHelp(s) < good - 0.4);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

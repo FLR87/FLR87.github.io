@@ -298,6 +298,31 @@ test('no option menus: she decides with her own will', () => {
   }
 });
 
+test('grounding: the prompt lists what exists and forbids inventing it', () => {
+  const s = SD.newGame(1);
+  s.credits = 500; SD.buyItem(s, 'coffee'); SD.buyItem(s, 'vinyl'); SD.giveItem(s, 'vinyl');
+  s.companion.cond = { energy: 12, stress: 77 };
+  const sys = C.buildPrompt({ character: C.defaultCharacter(), memory: C.newMemory(), settings: {}, game: SD.getState(s), rel: SD.relView(s), userText: 'I give you a diamond ring' }).messages[0].content;
+  assert.ok(/Never invent money, loot, items/.test(sys));
+  assert.ok(sys.includes('1 x Real coffee beans'), 'locker listed');
+  assert.ok(sys.includes('Things you own that the captain gave you: Vintage vinyl record'));
+  assert.ok(sys.includes('energy 12%, stress 77%'));
+});
+
+test('the model cannot change her condition or items through meta', () => {
+  const s = SD.newGame(1);
+  const before = JSON.stringify([s.companion.cond, s.locker, s.companion.owned]);
+  SD.applyCompanionMeta(s, { mood: 'happy', rel: { trust: 1 }, cond: { energy: 100, stress: 0 }, locker: { vinyl: 9 }, owned: ['yacht'] });
+  assert.strictEqual(JSON.stringify([s.companion.cond, s.locker, s.companion.owned]), before);
+});
+
+test('v2 saves from 0.2.x get condition and locker on load', () => {
+  const s = SD.newGame(5);
+  delete s.locker; delete s.companion.cond; delete s.companion.owned; delete s.companion.gifts;
+  const back = SD.deserialize(SD.serialize(s));
+  assert.ok(back.locker && back.companion.cond.energy === 80 && Array.isArray(back.companion.owned));
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

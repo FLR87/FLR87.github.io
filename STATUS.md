@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.2.1** · Stage 2 (companion) · 2026-12-01
+Build: **0.3.0** · Stage 2 (companion) · 2026-12-01
 Design doc (ТЗ): https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB
 
 ## Stage 1 — DONE
@@ -39,7 +39,16 @@ Design doc (ТЗ): https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB
 - Relationship stages are basic; full relationship system is stage 3.
 - No character export/import as a separate file yet (it travels inside the save).
 
-## Next: Stage 3 — relationships
+## Meaning layer 1 (no "god mode") — DONE in 0.3.0
+- Only what exists in the game exists: the prompt lists credits, cargo, locker items, her keepsakes; invented items/loot are treated as imaginary.
+- Her condition (energy, stress) is computed by the game: flights and drilling tire her, hazards/tows/warnings stress her, rest and gifts restore. Words cannot change it; model meta cannot either.
+- Shop at stations (snacks, coffee, sci-fi datachip, drone mod kit, vinyl) -> ship locker -> give from Comms. Real credits; repeated gifts of one kind count for less; keepsakes stay with her.
+- Rest in quarters: costs credits and game time, restores her.
+- Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
+- Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
+- Tests: 26 logic + 32 companion + 3 browser tests.
+
+## Next: Stage 3 — relationships (+ meaning layer 2: her wants/requests with real cost, promises, refusing risky orders at low trust)
 
 ## How to build
 ```
@@ -48,6 +57,7 @@ node tests/companion.test.js # companion + contract tests
 node build.js                # -> dist/spacedream-v<BUILD>.html
 node tests/ui.smoke.js       # optional browser test (game loop)
 node tests/ui.companion.js   # optional browser test (companion, mocked OpenRouter)
+node tests/ui.meaning.js     # optional browser test (shop, gift, rest, crew)
 ```
 Version lives in one place: `BUILD` in `src/logic.js`.
 

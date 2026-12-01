@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.2.8';      // game build, shown in-game and in the file name
+  const BUILD = '0.3.0';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -110,6 +110,7 @@
       markets: {},                        // sector -> { ore: saturation }
       stats: { mined: 0, trips: 0, earned: 0, tows: 0 },
       warn: { o2: false, fuel: false },
+      locker: {},                          // personal items aboard (bought at stations): { itemId: qty }
       companion: newCompanionState(),
     };
   }
@@ -124,6 +125,9 @@
       settings: { provider: 'stub', model: '', koboldUrl: 'http://localhost:5001', lang: 'English', adult: false, dailyLimit: 0.5, react: true },
       rel: { trust: 30, affinity: 25, intimacy: 5, day: 0, gained: { trust: 0, affinity: 0, intimacy: 0 } },
       mood: 'calm', events: [], seq: 0, seen: 0, lastReact: -1e9,
+      cond: { energy: 80, stress: 15 },   // computed by the game from events; nobody can talk it away
+      owned: [],                           // keepsakes she was given: [{ item, t }]
+      gifts: [],                           // gift log for diminishing returns: [{ item, t }]
     };
   }
   function setStartStage(state, stage) {
@@ -164,6 +168,71 @@
     return { applied, mood: c.mood, hint };
   }
 
+  // ---------- meaning layer: things that exist, her condition, her real help ----------
+  const ITEMS = {
+    snacks:  { name: 'Station snacks',        price: 10,  kind: 'consumable', desc: 'Small energy boost.',              fx: { energy: 8,  stress: -3 } },
+    coffee:  { name: 'Real coffee beans',     price: 25,  kind: 'consumable', desc: 'Good coffee. Energy up.',          fx: { energy: 22, stress: -6 } },
+    scifi:   { name: 'Sci-fi novel datachip', price: 40,  kind: 'keepsake',   desc: 'Something to read in downtime.',   fx: { stress: -15, affinity: 2 } },
+    modkit:  { name: 'Drone mod kit',         price: 90,  kind: 'keepsake',   desc: 'Toys for her drones.',             fx: { stress: -10, trust: 2 } },
+    vinyl:   { name: 'Vintage vinyl record',  price: 120, kind: 'keepsake',   desc: 'Rare record. She would love it.',  fx: { stress: -25, affinity: 3, intimacy: 1 } },
+  };
+  const REST = { price: 30, time: 15 };
+  const GIFT_WINDOW = 1800;   // game seconds; repeated gifts of the same kind inside it count for less
+
+  function cond(state) { const c = state.companion; if (!c.cond) c.cond = { energy: 80, stress: 15 }; return c.cond; }
+  function clamp01(v) { return Math.max(0, Math.min(100, v)); }
+  function stressAdd(state, d) { const k = cond(state); k.stress = clamp01(k.stress + d); }
+  function energyAdd(state, d) { const k = cond(state); k.energy = clamp01(k.energy + d); }
+
+  // How much her help counts right now: trust and energy help, stress hurts.
+  function crewHelp(state) {
+    const r = state.companion.rel, k = cond(state);
+    const h = (r.trust / 100) * 0.7 + (k.energy / 100) * 0.3 - k.stress / 200;
+    return Math.max(0, Math.min(1, h));
+  }
+  function crewEffects(state) {
+    const h = crewHelp(state);
+    return { help: Math.round(h * 100), hazardCut: Math.round(h * 60), bonusChance: h >= 0.6 ? 25 : 0 };
+  }
+
+  function buyItem(state, id) {
+    const it = ITEMS[id];
+    if (!it) return fail('Unknown item.');
+    if (!docked(state)) return fail('Dock at a station to shop.');
+    if (state.credits < it.price) return fail(`Not enough credits (${it.price} needed).`);
+    if (!state.locker) state.locker = {};
+    state.credits -= it.price;
+    state.locker[id] = (state.locker[id] || 0) + 1;
+    return { ok: true, events: [{ type: 'bought', item: id }] };
+  }
+
+  function giveItem(state, id) {
+    const it = ITEMS[id];
+    if (!it) return fail('Unknown item.');
+    if (!state.locker || !state.locker[id]) return fail(`You do not have ${it.name.toLowerCase()} aboard.`);
+    const c = state.companion;
+    if (!c.gifts) c.gifts = [];
+    const same = c.gifts.filter(g => g.item === id && state.time - g.t < GIFT_WINDOW).length;
+    const mult = Math.pow(0.5, same);
+    state.locker[id]--;
+    if (!state.locker[id]) delete state.locker[id];
+    if (it.fx.energy) energyAdd(state, it.fx.energy * mult);
+    if (it.fx.stress) stressAdd(state, it.fx.stress * mult);
+    for (const k of REL_KEYS) if (it.fx[k]) c.rel[k] = clamp01(c.rel[k] + Math.round(it.fx[k] * mult));
+    c.gifts.push({ item: id, t: state.time });
+    if (c.gifts.length > 40) c.gifts.splice(0, c.gifts.length - 40);
+    if (it.kind === 'keepsake') { if (!c.owned) c.owned = []; c.owned.push({ item: id, t: Math.floor(state.time) }); }
+    return { ok: true, events: [{ type: 'gift', item: id, repeat: same }] };
+  }
+
+  function startRest(state) {
+    if (!docked(state)) return fail('You can only rest docked at a station.');
+    if (state.credits < REST.price) return fail(`Quarters cost ${REST.price} credits.`);
+    state.credits -= REST.price;
+    state.act = { type: 'rest', elapsed: 0, duration: REST.time };
+    return { ok: true, events: [{ type: 'restStart' }] };
+  }
+
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
@@ -184,6 +253,10 @@
       fuelPct: Math.round(state.ship.fuel / CFG.fuelMax * 100), o2Pct: Math.round(state.ship.o2 / CFG.o2Max * 100),
       hullPct: Math.round(state.ship.hull / CFG.hullMax * 100), cargo, cargoUsed: cargoUsed(state), cargoMax: state.ship.cargoMax,
       credits: Math.floor(state.credits), gameTime: Math.floor(state.time),
+      energy: Math.round(cond(state).energy), stress: Math.round(cond(state).stress),
+      locker: Object.entries(state.locker || {}).map(([k, n]) => `${n} x ${ITEMS[k].name}`),
+      herThings: (state.companion.owned || []).map(o => ITEMS[o.item].name),
+      help: crewEffects(state),
     };
   }
 
@@ -204,6 +277,12 @@
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
       case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
+      case 'gift': return [2, `The captain gave you a gift: ${ITEMS[e.item].name}` + (e.repeat ? ' (you already got this recently).' : '.')];
+      case 'bought': return [0, `Bought ${ITEMS[e.item].name}.`];
+      case 'assistAvoid': return [2, 'Your drone spotted a fracture in time; the drill stopped before it burst. No damage.'];
+      case 'assistBonus': return [1, 'Your drone recovered an extra unit of ore.'];
+      case 'restStart': return [1, 'You both went to the station quarters to rest.'];
+      case 'rested': return [1, 'You rested at the station and feel better.'];
       case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
       case 'lowFuel': return [2, 'Fuel dropped below 20%.'];
       default: return [0, e.type];
@@ -316,6 +395,7 @@
     if (!units) return fail('Nothing to sell.');
     state.credits += earned;
     state.stats.earned += earned;
+    if (state.companion && earned >= 200) stressAdd(state, -5);
     return { ok: true, events: [{ type: 'sold', units, earned }] };
   }
 
@@ -374,7 +454,9 @@
   }
   function requestTow(state) {
     if (!stranded(state)) return fail('You can still make it back on your own fuel.');
-    return tow(state, 'stranded');
+    const r = tow(state, 'stranded');
+    if (state.companion) { stressAdd(state, 25); energyAdd(state, -15); }
+    return r;
   }
 
   // ---------- time ----------
@@ -396,6 +478,9 @@
 
     const act = state.act;
     if (act) {
+      if (act.type === 'travel') energyAdd(state, -0.05 * dt);
+      if (act.type === 'drill') energyAdd(state, -0.15 * dt);
+      if (act.type === 'rest') { energyAdd(state, 3 * dt); stressAdd(state, -1.5 * dt); }
       act.elapsed = Math.min(act.duration, act.elapsed + dt);
       if (act.type === 'travel') {
         const t = act.elapsed / act.duration;
@@ -418,6 +503,8 @@
           events.push(ev);
         } else if (act.type === 'drill') {
           events.push(...finishDrill(state, act.astId));
+        } else if (act.type === 'rest') {
+          events.push({ type: 'rested' });
         } else if (act.type === 'jump') {
           state.sector = act.to;
           state.loc = { kind: 'station' };
@@ -434,6 +521,12 @@
     if (state.ship.fuel > 40) state.warn.fuel = false;
     if (state.ship.o2 <= 0) events.push(...tow(state, 'oxygen').events);
     else if (state.ship.hull <= 0) events.push(...tow(state, 'hull').events);
+    for (const e of events) {
+      if (e.type === 'hazard') stressAdd(state, 12);
+      if (e.type === 'lowO2' || e.type === 'lowFuel') stressAdd(state, 6);
+      if (e.type === 'jumped') stressAdd(state, 4);
+      if (e.type === 'towed') { stressAdd(state, 25); energyAdd(state, -15); }
+    }
     return events;
   }
 
@@ -444,13 +537,22 @@
     const free = state.ship.cargoMax - cargoUsed(state);
     let got = Math.min(CFG.drillYield, asteroidLeft(state, sec, a), free);
     const events = [];
-    if (a.hazard && roll(state) < CFG.hazardChance) {
+    const help = state.companion ? crewHelp(state) : 0;
+    const hazardRoll = a.hazard ? roll(state) : 1;
+    if (a.hazard && hazardRoll >= CFG.hazardChance * (1 - 0.6 * help) && hazardRoll < CFG.hazardChance) {
+      events.push({ type: 'assistAvoid' });
+    }
+    if (a.hazard && hazardRoll < CFG.hazardChance * (1 - 0.6 * help)) {
       const dmg = 6 + Math.floor(roll(state) * 10);
       state.ship.hull = Math.max(0, state.ship.hull - dmg);
       const lostUnit = got > 0 ? 1 : 0;
       got -= lostUnit;
       state.mined[key] = (state.mined[key] || 0) + lostUnit;
       events.push({ type: 'hazard', dmg, lostUnit });
+    }
+    if (help >= 0.6 && got > 0 && roll(state) < 0.25 && asteroidLeft(state, sec, a) - got > 0 && cargoUsed(state) + got < state.ship.cargoMax) {
+      got += 1;
+      events.push({ type: 'assistBonus' });
     }
     state.mined[key] = (state.mined[key] || 0) + got;
     state.cargo[a.ore] = (state.cargo[a.ore] || 0) + got;
@@ -480,6 +582,11 @@
       state.v = 2;
     }
     if (state.v !== VERSION) throw new Error('version');
+    if (!state.locker) state.locker = {};
+    const c = state.companion;
+    if (!c.cond) c.cond = { energy: 80, stress: 15 };
+    if (!c.owned) c.owned = [];
+    if (!c.gifts) c.gifts = [];
     return state;
   }
 
@@ -489,6 +596,7 @@
     price, sellPreview, travelCost, stranded,
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
     serialize, deserialize,
+    ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

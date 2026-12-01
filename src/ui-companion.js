@@ -57,11 +57,12 @@ async function sendChat(text, inputEl) {
   }
 }
 
-async function maybeReact() {
+async function maybeReact(force) {
   const c = cs();
-  if (!live() || !c.settings.react || pending) return;
+  if (!live() || (!c.settings.react && !force) || pending) return;
   if (!SD.peekEvents(state, 2).length) return;
-  if (state.time - c.lastReact < 45 || Date.now() - lastReactReal < 20000 || !canSpend()) return;
+  if (!force && (state.time - c.lastReact < 45 || Date.now() - lastReactReal < 20000)) return;
+  if (!canSpend()) return;
   if (!comp) buildComp();
   c.lastReact = state.time; lastReactReal = Date.now();
   pending = true; renderAllChat();
@@ -76,10 +77,25 @@ async function maybeReact() {
 
 // ---------- comms view ----------
 function relBar(label, v) { return `<div class="bar"><div class="row"><span>${label}</span><span>${v}</span></div><div class="track"><div class="fill" style="width:${v}%;background:#9b7de0"></div></div></div>`; }
+function condBar(label, v, color) { return `<div class="bar"><div class="row"><span>${label}</span><span>${Math.round(v)}</span></div><div class="track"><div class="fill" style="width:${v}%;background:${color}"></div></div></div>`; }
 function renderRel() {
   const el = $('relbox'); if (!el) return;
-  const r = SD.relView(state);
-  el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>`;
+  const r = SD.relView(state), k = state.companion.cond;
+  el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
+    `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>`;
+  const g = $('giftbox'); if (!g) return;
+  const have = Object.entries(state.locker || {});
+  g.innerHTML = have.length
+    ? `<div style="font-size:12px;color:var(--dim);margin:8px 0 4px">Give from the ship locker:</div><div style="display:flex;flex-wrap:wrap;gap:6px">` +
+      have.map(([id, q]) => `<button data-give="${id}" style="min-height:36px;padding:6px 10px;font-size:13px">${esc(SD.ITEMS[id].name)} ×${q}</button>`).join('') + `</div>`
+    : `<div style="font-size:12px;color:var(--dim);margin-top:8px">No gifts aboard. Station → Shop.</div>`;
+}
+function giveGift(id) {
+  const r = SD.giveItem(state, id);
+  if (!r.ok) { note(r.reason, 'bad'); return; }
+  onEvents(r.events); save();
+  renderAllChat();
+  maybeReact(true);
 }
 function renderChatLog() {
   const el = $('chatlog'); if (!el) return;
@@ -117,7 +133,7 @@ function renderComms() {
   if (commsSub === 'memory') return renderMemory(v);
   const c = cs().character;
   v.innerHTML =
-    `<div class="card"><div class="comms"><div class="ava">${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b>${esc(c.name)}</b> <span style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div>
+    `<div class="card"><div class="comms"><div class="ava">${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b>${esc(c.name)}</b> <span style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
       <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div></div>
      <div class="card"><div id="chatlog" class="chatlog"></div>
       <div class="chatin"><textarea id="chatin" rows="2" maxlength="2000" placeholder="Say something to ${esc(c.name)}…"></textarea><button id="chatsend" class="primary">Send</button></div>
@@ -307,6 +323,8 @@ document.addEventListener('click', e => {
   if (e.target.id === 'chatsend') sendChat($('chatin').value, $('chatin'));
   if (e.target.id === 'quicksend') sendChat($('quickin').value, $('quickin'));
   if (e.target.id === 'ai-keyshow') { const k = $('ai-key'); k.type = k.type === 'password' ? 'text' : 'password'; e.target.textContent = k.type === 'password' ? 'Show' : 'Hide'; }
+  const gb = e.target.closest('[data-give]');
+  if (gb) giveGift(gb.dataset.give);
   const mb = e.target.closest('[data-mem]');
   if (mb) memAction(mb.dataset.mem, mb.dataset.id);
 });
