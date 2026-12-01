@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.4.1** · Dice polish after first playtest · 2026-12-01
+Build: **0.4.2** · Words are not a siege; she remembers pushing · 2026-12-01
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,15 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.4.2 — words are not a siege
+- Playtest on 0.4.1: "Ти розумниця" rolled 16 (a success without pressure) but −3 repeat −3 pushing from earlier compliments made it a refusal; then the model played the refusal like a success ("the ice melted a little", stepping closer).
+- Words (intimacy size 1: compliments, flirting, confessions): repeat −1 instead of −3; noticed from the 3rd refused try, trust loss from the 5th; words neither give nor take "pushing" with other goals. Acts, requests, persuasion and risk keep the strict rules.
+- Prompt says how each outcome shows for words: success = it lands (warmth, blush, closer); not now = flattered but deflects; refused = polite, may thank, but no blush / melting / stepping closer.
+- She remembers being pushed: when pushing costs trust, a fact "The captain kept pushing me about X after I had said no." is added (near-duplicates merge).
+- Her card shows "Feels pushed: compliment ×2, kiss ×1 · cools down with time on missions or rest".
+- Not changed on purpose: the +1 gift bonus lasts while you keep talking (game time stands still in chat), mirroring pressure.
+- Tests: 39 logic + 49 companion + 3 browser tests.
 
 ## 0.4.1 — dice polish after the first playtest
 - Playtest (phone, deepseek-v4-flash): outcomes are played well (success → she blushes; too early → gentle no with an in-world reason); repeat / pushing modifiers showed up in live chat; classifier ~1000 tokens per message, whole day $0.037.

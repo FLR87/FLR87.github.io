@@ -193,7 +193,12 @@
       ? 'NOT NOW / YES, BUT: you do not fully go along with it. Give a partial yes with a condition, a "not now", or a smaller version of it, whatever fits the reasons.'
       : ck.crit === 'fail' ? 'NO, and it lands badly: you refuse, and the attempt annoys or hurts you.'
       : 'NO: you refuse, or it does not work on you. How warm or sharp the refusal is depends on the reasons.';
-    const noRule = ck.outcome === 'refused'
+    const words = ck.type === 'intimacy' && ck.size === 1;   // compliments, flirting, confessions: "no" means it does not land
+    const noRule = words
+      ? (ck.outcome === 'success' ? ' It lands: let it show (warmth, a blush, a smile you cannot hide, stepping closer, flirting back).'
+        : ck.outcome === 'partial' ? ' You are a little flattered but you deflect it: a joke, a dry remark or a change of subject; it does not melt you.'
+        : ' It does not move you. You may stay polite and even say thanks, but show no blush, no melting, no stepping closer, no "the ice cracked", no flirting back; a little wary or dry is fine.')
+      : ck.outcome === 'refused'
       ? ' You may joke, tease or play along in words, but you do not give or do what was asked, not even "with a condition" or "later, if…".'
       : ck.outcome === 'partial' ? ' Not the full thing now: a condition, a delay or a smaller version.' : '';
     return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
@@ -549,6 +554,8 @@
       if (check) remember('roll', check.line, { check: check.id, outcome: check.outcome });
       remember('assistant', parsed.text);
       mem.userSinceFacts++;
+      // she remembers being worn down (one fact per goal; addFact merges near-duplicates)
+      if (check && check.hurt) addFact(mem, `The captain kept pushing me about "${String(check.goal).replace(/^[a-z]+:/, '').replace(/_/g, ' ')}" after I had said no.`);
       // the game set rel itself; if she noticed the pushing, the game's "annoyed" mood stands for this turn
       const meta = check ? Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } }, check.noticed ? { mood: null } : {}) : parsed.meta;
       return { text: parsed.text, meta, cost, stats, check, classified, cut: cutInfo(res), usage: usageOf(res) };

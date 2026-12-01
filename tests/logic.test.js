@@ -371,13 +371,14 @@ test('dice: classifier output is normalized; non-attempts and unknown types are 
   assert.strictEqual(c.dc, 16);
 });
 
+const hug = { attempt: true, type: 'intimacy', size: 2, goal: 'hug' };
 test('dice: brute force — every push lowers the odds, she notices, then it costs a little trust (capped)', () => {
   const s = SD.newGame(3);
   SD.setStartStage(s, 'friends');
   const before = Object.assign({}, s.companion.rel);
   const checks = [];
   for (let i = 0; i < 10; i++) {
-    const c = ask(s, flirt);
+    const c = ask(s, hug);
     checks.push(c);
     if (c.outcome === 'success') break;
   }
@@ -392,7 +393,29 @@ test('dice: brute force — every push lowers the odds, she notices, then it cos
   assert.ok(before.trust - s.companion.rel.trust <= 3, 'loss is capped per game day');
   assert.ok(before.affinity - s.companion.rel.affinity <= 3);
   assert.strictEqual(s.companion.mood, 'annoyed');
-  assert.ok(refused.every(c => c.line.startsWith('🎲 Intimacy (say something seductive): ')));
+  assert.ok(refused.every(c => c.line.startsWith('🎲 Intimacy (hug): ')));
+});
+
+test('dice: words (compliments, flirting) are not a siege — softer pressure, apart from other goals', () => {
+  const s = SD.newGame(3);
+  const compliment = { attempt: true, type: 'intimacy', size: 1, goal: 'compliment' };
+  const sum = c => c.mods.reduce((t, m) => t + m.v, 0);
+  const cs = [];
+  for (let i = 0; i < 6; i++) { const c = ask(s, compliment); if (c.outcome === 'success') break; cs.push(c); }
+  assert.ok(cs.length >= 5, 'acquaintances: compliments mostly do not land on this seed: ' + cs.map(c => c.line).join(' | '));
+  assert.strictEqual(sum(cs[0]) - sum(cs[1]), 1, 'a repeated compliment costs -1, not -3');
+  assert.ok(!cs[1].noticed && cs[2].noticed, 'she notices on the 3rd');
+  assert.ok(!cs[3].hurt && cs[4].hurt, 'it costs trust only from the 5th');
+  assert.ok(!cs[3].changes.trust && cs[4].changes.trust === -1);
+  // refused words do not count as "pushing" for other asks, and other refusals do not hit words
+  const req = SD.resolveAttempt(s, { attempt: true, type: 'request', size: 1, goal: 'coffee' });
+  assert.ok(!req.mods.some(m => m.label === 'pushing'), req.line);
+  SD.commitAttempt(s);
+  const t = SD.newGame(4);
+  for (let i = 0; i < 2; i++) ask(t, { attempt: true, type: 'request', size: 3, goal: 'big_favour' });
+  const w = SD.resolveAttempt(t, compliment);
+  assert.ok(!w.mods.some(m => m.label === 'pushing'), w.line);
+  assert.ok(SD.pressureView(s).some(g => g.goal === 'intimacy:compliment' && g.words));
 });
 
 test('dice: pushing costs trust for every type, not only intimacy', () => {

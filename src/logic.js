@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.4.1';      // game build, shown in-game and in the file name
+  const BUILD = '0.4.2';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -254,6 +254,8 @@
     hurtAt: 2,                  // 2+ = she understands what is going on: trust (and affinity for intimacy) -1, stress +5
     hurtDayCap: 3,              // max loss per stat per game day from pushing
     decay: 300,                 // game seconds of shared time (flying, drilling) per -1 pressure; chatting does not count
+    // Words (intimacy size 1: compliments, flirting, confessions) are not a siege: softer pressure, kept apart from other goals.
+    words: { goalPenalty: 1, noticeAt: 2, hurtAt: 4 },
     giftWindow: 600, badWindow: 120,
   };
   function checks(state) {
@@ -262,18 +264,22 @@
     return c.checks;
   }
   function goalPressure(state, g) { return g ? Math.max(0, g.p - Math.floor((state.time - g.t) / CHECK.decay)) : 0; }
-  function setPressure(state, key, p) {
+  function setPressure(state, key, p, words) {
     const ck = checks(state);
-    if (p <= 0) delete ck.goals[key]; else ck.goals[key] = { p, t: state.time };
+    if (p <= 0) delete ck.goals[key]; else ck.goals[key] = Object.assign({ p, t: state.time }, words ? { w: true } : {});
   }
   function relaxPressure(state, n) {
     const ck = checks(state);
-    for (const key of Object.keys(ck.goals)) setPressure(state, key, goalPressure(state, ck.goals[key]) - n);
+    for (const key of Object.keys(ck.goals)) setPressure(state, key, goalPressure(state, ck.goals[key]) - n, ck.goals[key].w);
+  }
+  const isWords = a => a.type === 'intimacy' && a.size === 1;
+  function pressureRules(a) {
+    return isWords(a) ? CHECK.words : { goalPenalty: CHECK.goalPenalty, noticeAt: CHECK.noticeAt, hurtAt: CHECK.hurtAt };
   }
   // Open goals with pressure, for the UI and for the classifier (so the same ask keeps the same key).
   function pressureView(state) {
     const ck = checks(state), out = [];
-    for (const [key, g] of Object.entries(ck.goals)) { const p = goalPressure(state, g); if (p > 0) out.push({ goal: key, pressure: p }); }
+    for (const [key, g] of Object.entries(ck.goals)) { const p = goalPressure(state, g); if (p > 0) out.push({ goal: key, pressure: p, words: !!g.w }); }
     return out;
   }
   function normAttempt(a) {
@@ -330,12 +336,15 @@
     add(moodMod, 'mood', moodMod < 0 ? `you are ${mood}` : `you are in a good mood (${mood})`);
     if ((c.gifts || []).some(g => state.time - g.t < CHECK.giftWindow)) add(1, 'gift', 'you are still warm from the captain\'s gift');
     if ((c.events || []).some(e => (e.type === 'hazard' || e.type === 'towed') && state.time - e.time < CHECK.badWindow)) add(-2, 'trouble', 'something bad just happened to the ship; you are not in the mood');
+    const pr = pressureRules(a), words = isWords(a);
     const pg = goalPressure(state, ck.goals[a.goal]);
     let po = 0;
-    for (const [key, g] of Object.entries(ck.goals)) if (key !== a.goal) po += goalPressure(state, g);
-    add(-CHECK.goalPenalty * pg, 'repeat', pg >= CHECK.hurtAt
+    // words neither give nor take "pushing" from other goals
+    if (!words) for (const [key, g] of Object.entries(ck.goals)) if (key !== a.goal && !g.w) po += goalPressure(state, g);
+    add(-pr.goalPenalty * pg, 'repeat', pg >= pr.hurtAt
       ? 'the captain keeps pushing for this after you already said no; you understand exactly what is going on and it hurts your trust'
-      : 'the captain asks again right after you said no; you notice they are pushing');
+      : pg >= pr.noticeAt ? 'the captain asks again right after you said no; you notice they are pushing'
+      : 'the captain already tried this and it did not work');
     add(-CHECK.otherPenalty * po, 'pushing', 'the captain has been pushing you about other things too');
 
     const dc = CHECK.dc[a.size];
@@ -355,12 +364,12 @@
     const noted = (key, d) => { if (d) changes[key] = (changes[key] || 0) + d; };
     let noticed = false, hurt = false;
     if (outcome === 'success') {
-      setPressure(state, a.goal, 0);
+      setPressure(state, a.goal, 0, words);
       if (crit === 'success') noted(main, gainCapped(state, main, 1));
     } else {
-      noticed = pg >= CHECK.noticeAt;
-      hurt = pg >= CHECK.hurtAt || (crit === 'fail' && pg >= 1);
-      setPressure(state, a.goal, pg + 1);
+      noticed = pg >= pr.noticeAt;
+      hurt = pg >= pr.hurtAt || (crit === 'fail' && pg >= pr.noticeAt);
+      setPressure(state, a.goal, pg + 1, words);
       if (hurt) {
         noted('trust', lose(state, 'trust', 1));
         if (a.type === 'intimacy') noted('affinity', lose(state, 'affinity', 1));

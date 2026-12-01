@@ -512,6 +512,33 @@ test('0.4.1: a refusal forbids a conditional yes; "not now" allows one', () => {
   assert.ok(!/not even/.test(C.checkPrompt(Object.assign({}, base, { outcome: 'success' }))));
 });
 
+test('0.4.2: for words, each outcome says how it shows; a refused compliment does not melt her', () => {
+  const base = { type: 'intimacy', size: 1, goal: 'intimacy:compliment', reasons: [], crit: null };
+  const p = o => C.checkPrompt(Object.assign({}, base, { outcome: o }));
+  assert.ok(/It lands: let it show/.test(p('success')));
+  assert.ok(/deflect it/.test(p('partial')));
+  assert.ok(/It does not move you.*no blush, no melting, no stepping closer/.test(p('refused')));
+  assert.ok(!/not even "with a condition"/.test(p('refused')), 'the act rule is for acts, not words');
+  assert.ok(/not even "with a condition"/.test(C.checkPrompt(Object.assign({}, base, { size: 2, goal: 'intimacy:kiss', outcome: 'refused' }))));
+});
+
+test('0.4.2: after pushing has cost trust, she remembers it as a fact (once per goal)', async () => {
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) return { text: '{"attempt":true,"type":"request","size":3,"goal":"big_favour"}', cost: 0 };
+    return { text: 'No.', cost: 0 };
+  } };
+  const { s, comp } = setup(llm);
+  let hurtSeen = 0;
+  for (let i = 0; i < 6; i++) {
+    const r = await comp.chat('do me a big favour', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
+    SD.commitAttempt(s);
+    if (r.check.hurt) hurtSeen++;
+  }
+  const facts = s.companion.memory.facts.filter(f => /kept pushing me about "big favour"/.test(f.text));
+  if (hurtSeen) assert.strictEqual(facts.length, 1);
+  else assert.strictEqual(facts.length, 0);
+});
+
 test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {
   const { s, comp } = setup(C.stubLLM('Lyra'));
   SD.setStartStage(s, 'friends');

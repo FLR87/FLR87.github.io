@@ -108,8 +108,8 @@ input[type=range]{padding:0}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="logic.js?v=0.4.1.7"></script>
-<script src="companion.js?v=0.4.1.7"></script>
+<script src="logic.js?v=0.4.2.9"></script>
+<script src="companion.js?v=0.4.2.9"></script>
 <script>
 (function () {
 'use strict';
@@ -547,13 +547,21 @@ function renderRel() {
   const el = $('relbox'); if (!el) return;
   const r = SD.relView(state), k = state.companion.cond;
   el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
-    `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>`;
+    `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>` +
+    pressureLine();
   const g = $('giftbox'); if (!g) return;
   const have = Object.entries(state.locker || {});
   g.innerHTML = have.length
     ? `<div style="font-size:12px;color:var(--dim);margin:8px 0 4px">Give from the ship locker:</div><div style="display:flex;flex-wrap:wrap;gap:6px">` +
       have.map(([id, q]) => `<button data-give="${id}" style="min-height:36px;padding:6px 10px;font-size:13px">${esc(SD.ITEMS[id].name)} ×${q}</button>`).join('') + `</div>`
     : `<div style="font-size:12px;color:var(--dim);margin-top:8px">No gifts aboard. Station → Shop.</div>`;
+}
+// Transparency: which asks she feels pushed about, and how that cools down.
+function pressureLine() {
+  const p = SD.pressureView(state);
+  if (!p.length) return '';
+  const list = p.map(g => `${esc(g.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' '))} ×${g.pressure}`).join(', ');
+  return `<div id="pressure" style="font-size:12px;color:var(--warn);margin-top:6px">Feels pushed: ${list} · cools down with time on missions or rest</div>`;
 }
 function giveGift(id) {
   const r = SD.giveItem(state, id);
