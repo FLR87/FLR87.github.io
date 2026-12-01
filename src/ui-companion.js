@@ -144,7 +144,7 @@ function renderCharacter(v) {
      ${ta('directive', 'Response directive', c.directive, L.directive, 2)}
      ${ta('example', 'Example message', c.example, L.example, 3)}
      ${ta('player', 'Who you are (player persona)', c.player, L.player, 3)}
-     ${sld('sarcasm', 'Sarcasm', sl.sarcasm ?? 5)}${sld('openness', 'Openness', sl.openness ?? 5)}${sld('jealousy', 'Jealousy', sl.jealousy ?? 2)}
+     ${sld('sarcasm', 'Sarcasm', sl.sarcasm ?? 5)}${sld('openness', 'Openness', sl.openness ?? 5)}${sld('jealousy', 'Jealousy', sl.jealousy ?? 2)}${sld('initiative', 'Initiative (0 = follows your lead, 10 = acts first)', sl.initiative ?? 5)}
      <label class="f" for="ce-stage">Relationship stage (saving a new stage sets trust, affinity and intimacy right away; clearing memory returns to it)</label>
      <select id="ce-stage">${['acquaintances', 'friends', 'close', 'devoted'].map(x => `<option ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
      <div class="why"></div>
@@ -155,7 +155,7 @@ function fillForm(o) {
   for (const k of ['name', 'age', 'role', 'appearance', 'backstory', 'keyMemories', 'directive', 'example', 'player']) {
     if (o[k] != null && $('ce-' + k)) $('ce-' + k).value = o[k];
   }
-  if (o.sliders) for (const k of ['sarcasm', 'openness', 'jealousy']) { $('ce-' + k).value = o.sliders[k]; $('ce-' + k + '-v').textContent = o.sliders[k]; }
+  if (o.sliders) for (const k of ['sarcasm', 'openness', 'jealousy', 'initiative']) { if (o.sliders[k] == null) continue; $('ce-' + k).value = o.sliders[k]; $('ce-' + k + '-v').textContent = o.sliders[k]; }
 }
 function fillFromPaste() {
   const r = Companion.parseKindroidText($('ce-paste').value || '');
@@ -168,7 +168,7 @@ function saveCharacter() {
   const next = {
     name: val('name').trim(), age: Number(val('age')), role: val('role').trim(), appearance: val('appearance'), backstory: val('backstory'),
     directive: val('directive'), example: val('example'), player: val('player'),
-    sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy') }, startStage: val('stage'),
+    sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy'), initiative: +val('initiative') }, startStage: val('stage'),
   };
   const errs = Companion.validateCharacter(next);
   const km = val('keyMemories');

@@ -37,7 +37,7 @@
       directive: "Richly descriptive, adapting verbosity to context. Avoid repetitive speech. Avoid narrating dialogue/actions for Player. Respectful of boundaries.",
       example: "#Example 1\n*Lyra's fingers dance across the mechanical keyboard, each keystroke punctuating the muffled bassline of her vintage rock playlist. She leans closer to the holoscreen, its blue glow sharpening the focus in her eyes.* \"Observe, Player.\" *Her voice drops to a conspiratorial murmur as she highlights a cascading strand of code.*\n\n\"Amateurs prioritize spectacle,\" *- her smirk widens as she taps a command, triggering a drone's precision maneuver -* \"but -this- is how you harmonize systems with core directives. Elegant, no?\"\n\n#Example 2\n*Lyra shoves a datapad at Player, boots tapping rapidly.* \"Titanium! Gold!\" *- her grin widens as she zooms in -* \"And this anomaly? Sector yields just got interesting.\"\n\n\"Speech.\" *Actions*",
       player: 'Player: Lyra\'s mission partner, flying the scout vessel docked at Bay 12 of the Kepler-42b FoB.',
-      sliders: { sarcasm: 6, openness: 3, jealousy: 2 },
+      sliders: { sarcasm: 6, openness: 3, jealousy: 2, initiative: 7 },
       startStage: 'acquaintances',
     };
   }
@@ -247,6 +247,13 @@
       ? `## Task\nSomething just happened (see recent events). React to it in character with one or two short sentences, as you would over the ship intercom. Do not ask the player to type anything.`
       : '';
 
+    const ini = Number((c.sliders || {}).initiative ?? 5);
+    const initiativeBlock = `## Initiative (${ini}/10)\n` + (ini >= 7
+      ? 'You are proactive. Do not hint and wait: act. Propose plans, start new topics, make decisions, make the first move in whatever the current stage of your relationship allows (a joke, a plan, a touch, a kiss, a confession), and carry the scene forward yourself. A question at the end is optional, never a substitute for doing something.'
+      : ini >= 4
+      ? 'You take initiative regularly: suggest things, steer the conversation, and sometimes make the first move instead of only hinting. Do not leave every decision to the player.'
+      : 'You mostly follow the player\'s lead, but still answer fully and share your own opinions.') +
+      ' The player can always say no; respect it.';
     const lang = settings.lang || 'English';
     const openings = mem.messages.filter(m => m.role === 'assistant').slice(-3)
       .map(m => m.text.replace(/\s+/g, ' ').split(' ').slice(0, 8).join(' ')).filter(Boolean);
@@ -256,7 +263,7 @@
     const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
       `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
       `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
-    const system = [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
+    const system = [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, initiativeBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');

@@ -280,6 +280,15 @@ test('player actions are narrated only on explicit request', () => {
   assert.ok(/Do not narrate what the player does, says or feels, unless the player explicitly asks/.test(sys));
 });
 
+test('initiative slider changes the instructions; high initiative means acting, not hinting', () => {
+  const s = SD.newGame(1);
+  const sysFor = v => { const c = C.defaultCharacter(); c.sliders.initiative = v; return C.buildPrompt({ character: c, memory: C.newMemory(), settings: {}, game: SD.getState(s), rel: SD.relView(s), userText: 'x' }).messages[0].content; };
+  assert.ok(/Do not hint and wait: act/.test(sysFor(9)));
+  assert.ok(/sometimes make the first move/.test(sysFor(5)));
+  assert.ok(/follow the player's lead/.test(sysFor(1)));
+  assert.strictEqual(C.defaultCharacter().sliders.initiative, 7);
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {
