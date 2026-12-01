@@ -62,6 +62,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Added: the game reads `finish_reason` and `usage.completion_tokens_details.reasoning_tokens`. A cut reply shows a red note "Reply cut off: hit the 700-token limit (N output tokens, M of them hidden reasoning)"; the line under the chat input shows the last reply's token use ("last reply: out/limit tokens, R reasoning, end: stop|length").
 - To do after playtest: if reasoning eats the tokens, turn reasoning off for chat (`reasoning: { enabled: false }`), raise the token headroom, and drop an unfinished last sentence as a fallback.
 - Tests: 29 logic + 34 companion + 3 browser tests (ui.companion now covers a cut reply).
+- Pages cache fix: site/index.html loads `logic.js?v=<build>` and `companion.js?v=<build>`, so a fresh page never runs with old JS from the browser cache (Pages lets browsers cache files ~10 min; after a deploy the phone showed the old build). The page itself may still be cached for up to ~10 min.
+- Settings footer no longer says "(stage 2: companion)"; it shows just the build.
 
 ## Next
 0. Playtest 0.3.2 with the real model and read the "last reply" line / cut note; then fix cut-off replies (see 0.3.2).
@@ -71,7 +73,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 4. Meaning layer 2 + relationships: her wants as tasks with real cost, promises, refusing risky orders at low trust, discoveries checked by dice.
 
 ## How to publish a new build
-Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js` and `node tests/companion.test.js`, then `node build.js`, and deploys `site/` to Pages; if a test fails nothing is published. Live in 1-2 minutes. Note: CI does not commit build-number.txt back, so the live build number is the repo value + 1.
+Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js` and `node tests/companion.test.js`, then `node build.js`, and deploys `site/` to Pages; if a test fails nothing is published. Live in 1-2 minutes; a phone may keep showing the old build for up to ~10 more minutes (browser cache), then a refresh picks it up. Note: CI does not commit build-number.txt back, so the live build number is the repo value + 1.
 
 ## How to build
 ```

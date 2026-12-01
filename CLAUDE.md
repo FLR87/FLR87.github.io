@@ -42,7 +42,7 @@ Note: `node build.js` modifies tracked files (`build-number.txt`, `dist/`, `site
 Format `x.y.z.b`: `y` = new big layer (0.3 = meaning layer), `z` = fixes within a layer, `b` = build number (auto from `build-number.txt`). The only place to change the version is `BUILD` in `src/logic.js`. File name keeps `x.y.z`; the full number shows in Settings. CI does not commit `build-number.txt` back, so the live build number is repo value + 1.
 
 ## Publishing
-Push to `main` → GitHub Actions runs both Node test suites, `node build.js`, and deploys `site/` to GitHub Pages: https://flr87.github.io/ (live in 1–2 min). If a test fails, nothing is published.
+Push to `main` → GitHub Actions runs both Node test suites, `node build.js`, and deploys `site/` to GitHub Pages: https://flr87.github.io/ (live in 1–2 min; browsers may cache the old page ~10 min more). If a test fails, nothing is published. `site/index.html` loads its JS as `logic.js?v=<build>` so a new page never runs with old cached JS.
 
 ## Working with the owner
 - Reply to the owner in **Ukrainian**. Code, comments, commit messages and repo docs stay in **English**.

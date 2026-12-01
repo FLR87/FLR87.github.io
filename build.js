@@ -27,8 +27,9 @@ const site = path.join(__dirname, 'site');
 fs.mkdirSync(site, { recursive: true });
 const logicStamped = logic.replace(`BUILD = '${build}'`, `BUILD = '${full}'`);
 const page = html
-  .replace('<script>\n/*LOGIC*/\n</script>', '<script src="logic.js"></script>')
-  .replace('<script>\n/*COMPANION*/\n</script>', '<script src="companion.js"></script>')
+  // ?v=<build> makes the browser fetch fresh JS with a fresh page (Pages caches files for ~10 min, mixed versions could break)
+  .replace('<script>\n/*LOGIC*/\n</script>', `<script src="logic.js?v=${full}"></script>`)
+  .replace('<script>\n/*COMPANION*/\n</script>', `<script src="companion.js?v=${full}"></script>`)
   .replace('/*UI_COMPANION*/', '/* companion UI: ui-companion.js */');
 if (page.includes('/*LOGIC*/') || page.includes('/*COMPANION*/')) throw new Error('site split failed');
 // the companion UI code lives inside the main page script (it shares its scope), so it stays inline

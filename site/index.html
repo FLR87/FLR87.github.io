@@ -107,8 +107,8 @@ input[type=range]{padding:0}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="logic.js"></script>
-<script src="companion.js"></script>
+<script src="logic.js?v=0.3.2.4"></script>
+<script src="companion.js?v=0.3.2.4"></script>
 <script>
 (function () {
 'use strict';
@@ -387,7 +387,7 @@ function renderSettings() {
        <div class="btns" style="margin-top:8px">${button('Show save text', () => { $('io').value = SD.serialize(state); $('io').select(); })}${button('Load from text', () => importText($('io').value))}</div>
        <textarea id="io" style="margin-top:8px" placeholder="Save text appears here. Paste a save here to load it."></textarea></details></div>
      <div class="card"><h3>New game</h3><p>Wipes the current save.</p><div class="btns one">${button('Start new game', newGame)}</div></div>
-     <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD} (stage 2: companion)</p>`;
+     <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD}</p>`;
 }
 function importText(text) {
   try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }
