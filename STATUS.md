@@ -3,7 +3,7 @@
 Build: **0.3.1** · Meaning layer 1 + fixes · 2026-12-01
 Design doc (ТЗ): https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
-Local project: X:GamesOther_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
+Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
 Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistral 24B was too weak).
 
 ## Principles (see design doc)
