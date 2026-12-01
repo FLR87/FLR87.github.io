@@ -21,3 +21,18 @@ fs.writeFileSync(path.join(__dirname, 'dist', name), stamped);
 fs.writeFileSync(path.join(__dirname, 'dist/spacedream.html'), stamped);
 console.log('build', full);
 console.log('built dist/' + name, (out.length / 1024).toFixed(1) + ' KB');
+
+// ---- site/ : the same game split into files for GitHub Pages (only changed files need to be pushed) ----
+const site = path.join(__dirname, 'site');
+fs.mkdirSync(site, { recursive: true });
+const logicStamped = logic.replace(`BUILD = '${build}'`, `BUILD = '${full}'`);
+const page = html
+  .replace('<script>\n/*LOGIC*/\n</script>', '<script src="logic.js"></script>')
+  .replace('<script>\n/*COMPANION*/\n</script>', '<script src="companion.js"></script>')
+  .replace('/*UI_COMPANION*/', '/* companion UI: ui-companion.js */');
+if (page.includes('/*LOGIC*/') || page.includes('/*COMPANION*/')) throw new Error('site split failed');
+// the companion UI code lives inside the main page script (it shares its scope), so it stays inline
+fs.writeFileSync(path.join(site, 'index.html'), page.replace('/* companion UI: ui-companion.js */', () => uiCompanion));
+fs.writeFileSync(path.join(site, 'logic.js'), logicStamped);
+fs.writeFileSync(path.join(site, 'companion.js'), companion);
+console.log('site/ written');

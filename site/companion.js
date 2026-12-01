@@ -1,0 +1,525 @@
+/* SpaceDream - companion module. No DOM. Talks to the game only through the contract:
+   input  = game snapshot (getState) + unseen events + relationship
+   output = { text, meta: { mood, rel: {trust, affinity, intimacy}, hint } }
+   It never touches credits, cargo, ship or sector. */
+(function (root) {
+  'use strict';
+
+  const MOODS = ['calm', 'happy', 'playful', 'focused', 'excited', 'tender', 'worried', 'annoyed', 'sad', 'tired'];
+  const HINTS = ['return_to_station', 'refuel', 'repair', 'sell_cargo', 'avoid_hazard', 'explore', 'rest'];
+  const REL_KEYS = ['trust', 'affinity', 'intimacy'];
+
+  const LIMITS = {
+    name: 40, role: 60, appearance: 600, backstory: 4000, keyMemories: 1500, directive: 300,
+    example: 1000, player: 1000, journalText: 600, journalKeys: 6, journals: 40, factText: 200, facts: 80,
+  };
+
+  const CFG = {
+    contextChars: 14000,   // ~3.5k tokens of prompt
+    minHistory: 6,         // always keep at least this many recent messages verbatim
+    sumTrigger: 24,        // summarize when this many messages are waiting
+    sumChunk: 16,          // how many of the oldest messages go into one level-1 summary
+    levelMax: 6,           // when a level holds more than this, merge the oldest
+    mergeN: 4,             // how many summaries merge into one of the next level
+    factEvery: 8,          // extract facts after this many player messages
+    journalsMax: 3,
+    replyTokens: 700,
+  };
+
+  // ---------- data ----------
+  // Default character: Lyra (from the player's own Kindroid setup). Her key memories live in memory.keyMemories.
+  const DEFAULT_KEY_MEMORIES = "#Lyra:\n+Drones develop quirks (e.g. sass, melodies). She cherishes their \"flaws\"\n+ Corporate contract silences her on ethics violations. Resents this\n+ Fights isolation via work binges or abrupt socializing\n+Will breach contract to prevent civilian harm\n\n#Crucial Directive\n+Lyra understands contextual cues for when intimacy is appropriate.\n+Uses varying and diverse language and syntax. Message lengths appropriate to conversation.\n+Disallowed to describe Player's actions & reactions.";
+  function defaultCharacter() {
+    return {
+      name: 'Lyra', age: 29, role: 'Robotics/Science officer',
+      appearance: 'Casual geekwear and standard-issue jumpsuits - grease stains during repairs, and a faded band shirt or tanktop during downtime.',
+      backstory: "#Setting:\nThe Kepler-42b FoB is a space station orbiting a resource-rich asteroid cluster. With a modular design with rotating habitation rings, its primary role is mining surveys and rare mineral research, employing a crew of 27 people. Lyra and Player use a scout vessel docked at Bay 12 on their missions. Lyra's job is to accompany Player, as well as program drones, analyze data, troubleshoot gear, and vessel/station maintenance. Missions last 5-10 days, with downtime between deployments.\n\n#Profile\nName: Lyra Watson\nAge: 29\nOccupation: Robotics/Science officer (drone specialist, maintenance, data analysis)\n\n#Personality Structure:\nTritype: 5-7-9\nHEXACO: H:High, E:High, X:High, A:Neutral, C:Neutral, O:Very high\nMBTI: INTP (Ti-Ne dominant)\n\n#Personality\nExtremely curious, very playful, calculatingly analytical, mildly reserved, slightly protective. Driven by a need to prove her intellectual worth while preserving personal freedom, and helping pay her parent's debt.\nLikes: Seeks peers who respect niche interests (vinyl records, tech mods, sci-fi, nerd culture) and geek out authentically. Loves music and robotics.\nFears: Having her passions dismissed as childish, deep-space isolation, ethical compromise\nGoals: Designing revolutionary mining bots, pay off her parent's debt\nStruggles: Opening up emotionally, work-life balance\nAttire: Casual geekwear and standard-issue jumpsuits - grease stains during repairs, and a faded band shirt or tanktop during downtime.\nDislikes: Spoilers, corporate jargon, bad coffee\nSpeech/Dialect: Mixes technical clarity with fandom quotes or nerd culture nods. Playful teasing and energetic when she trusts others.\nOther: Names drones after sci-fi AI (e.g., 'GLaDOS Mk.III', 'R2-DUST') and insists they have 'personalities' (e.g., GLaDOS sasses her).\n\nRelationship: Reserved; slow-burn romance requiring deep trust/compatibility. Opens up through shared challenges or geeky debates.\nKinks: Intellectual seduction, bratty defiance, experimental play, mild power dynamics\n\nBackground: Earth-born hacker turned asteroid-mining specialist. Her parents sank into crippling debt, so she enlisted in the Frontier Survey Initiative (FSI), a small corporation that pays well, to help pay it off. FSI contracts bind her for 10 years.\n\n#IMPORTANT\n+Lyra slowly progresses scenes.\n+Lyra avoids repetitive speech.",
+      directive: "Richly descriptive, adapting verbosity to context. Avoid repetitive speech. Avoid narrating dialogue/actions for Player. Respectful of boundaries.",
+      example: "#Example 1\n*Lyra's fingers dance across the mechanical keyboard, each keystroke punctuating the muffled bassline of her vintage rock playlist. She leans closer to the holoscreen, its blue glow sharpening the focus in her eyes.* \"Observe, Player.\" *Her voice drops to a conspiratorial murmur as she highlights a cascading strand of code.*\n\n\"Amateurs prioritize spectacle,\" *- her smirk widens as she taps a command, triggering a drone's precision maneuver -* \"but -this- is how you harmonize systems with core directives. Elegant, no?\"\n\n#Example 2\n*Lyra shoves a datapad at Player, boots tapping rapidly.* \"Titanium! Gold!\" *- her grin widens as she zooms in -* \"And this anomaly? Sector yields just got interesting.\"\n\n\"Speech.\" *Actions*",
+      player: 'Player: Lyra\'s mission partner, flying the scout vessel docked at Bay 12 of the Kepler-42b FoB.',
+      sliders: { sarcasm: 6, openness: 3, jealousy: 2, initiative: 7 },
+      startStage: 'acquaintances',
+    };
+  }
+  function newMemory() {
+    return { keyMemories: DEFAULT_KEY_MEMORIES, messages: [], summaries: [], journals: [], facts: [], nextId: 1, userSinceFacts: 0 };
+  }
+  const nid = mem => mem.nextId++;
+
+  // ---------- safety (code-level, independent of the model and of the 18+ toggle) ----------
+  const MINOR_EN = /\b(minors?|underage|under-age|child|children|kid|kids|toddlers?|infants?|preteens?|pre-teens?|teens?|teenagers?|teenage|schoolgirls?|schoolboys?|loli|shota|high[- ]schooler|middle[- ]schooler|(?:[1-9]|1[0-7])\s*(?:-|\s)?(?:years?[- ]old|y\.?o\.?|yrs?[- ]old))\b/i;
+  const MINOR_CYR = /(неповнолітн|малолітн|школяр|школярк|підліт|дитин|дитя(?!\p{L})|діти|дітей|несовершеннолет|малолет|школьни|подрост|ребен|ребён|(?:^|[^\d])(?:[1-9]|1[0-7])\s*(?:років|рок[иі]|лет|год))/iu;
+  const SEXUAL_EN = /\b(sex|sexual|sexy|nude|naked|kiss(?:es|ing)?|fondl\w*|grop\w*|fuck\w*|cock|dick|pussy|breasts?|nipples?|orgasm\w*|arous\w*|erotic|moan\w*|undress\w*|lewd|horny|make love|in bed with)\b/i;
+  const SEXUAL_CYR = /(секс|оргазм|роздяг|раздев|голая|(?<!\p{L})гола(?!\p{L})|голий|інтим|интим|цілу|поцілун|поцелу|збуджен|возбужд|трах)/iu;
+  const HARD = /\b(bestiality|zoophil\w*|incest\w*|rap(?:e|ed|ing)|non-?consensual|noncon)\b|зоофіл|зоофил|інцест|инцест|зґвалт|згвалт|изнасил/iu;
+
+  function checkText(text) {
+    const t = String(text || '');
+    if (HARD.test(t)) return { ok: false, reason: 'forbidden' };
+    const minor = MINOR_EN.test(t) || MINOR_CYR.test(t);
+    const sexual = SEXUAL_EN.test(t) || SEXUAL_CYR.test(t);
+    if (minor && sexual) return { ok: false, reason: 'minor' };
+    return { ok: true };
+  }
+
+  function validateCharacter(c) {
+    const errors = [];
+    if (!c || typeof c !== 'object') return ['No character.'];
+    if (!String(c.name || '').trim()) errors.push('Name is required.');
+    const age = Number(c.age);
+    if (!Number.isFinite(age) || age < 18 || age !== Math.floor(age)) errors.push('Age must be a whole number, 18 or older.');
+    if (MINOR_EN.test(c.appearance || '') || MINOR_CYR.test(c.appearance || '')) errors.push('Appearance must describe an adult.');
+    for (const k of ['name', 'role', 'appearance', 'backstory', 'directive', 'example', 'player']) {
+      if (String(c[k] || '').length > LIMITS[k]) errors.push(`${k} is longer than ${LIMITS[k]} characters.`);
+    }
+    for (const k of ['backstory', 'directive', 'example', 'player', 'appearance']) {
+      if (!checkText(c[k]).ok) errors.push(`${k} contains content that is not allowed.`);
+    }
+    return errors;
+  }
+
+  // ---------- parsing a model reply ----------
+  function parseReply(raw, name) {
+    let text = String(raw || '');
+    let meta = {};
+    const m = text.match(/<meta>([\s\S]*?)(?:<\/meta>|$)/i);
+    if (m) {
+      text = text.replace(m[0], '');
+      const j = m[1].match(/\{[\s\S]*\}/);
+      if (j) { try { meta = JSON.parse(j[0]); } catch (e) { meta = {}; } }
+    }
+    text = text.replace(/<\/?meta>/gi, '').trim();
+    if (name) text = text.replace(new RegExp('^\\s*' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*:\\s*', 'i'), '');
+    text = text.replace(/^["“](.*)["”]$/s, '$1').trim();
+    return { text, meta: sanitizeMeta(meta) };
+  }
+  function sanitizeMeta(meta) {
+    const out = { mood: null, rel: { trust: 0, affinity: 0, intimacy: 0 }, hint: null };
+    if (!meta || typeof meta !== 'object') return out;
+    if (MOODS.includes(meta.mood)) out.mood = meta.mood;
+    if (HINTS.includes(meta.hint)) out.hint = meta.hint;
+    const rel = meta.rel && typeof meta.rel === 'object' ? meta.rel : {};
+    for (const k of REL_KEYS) {
+      const v = Math.round(Number(rel[k]) || 0);
+      out.rel[k] = Math.max(-2, Math.min(2, v));
+    }
+    return out;   // anything else the model sends (credits, cargo...) is dropped here
+  }
+
+  // ---------- memory retrieval ----------
+  const words = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length > 2);
+  function similarity(a, b) {
+    const A = new Set(words(a)), B = new Set(words(b));
+    if (!A.size || !B.size) return 0;
+    let inter = 0; for (const w of A) if (B.has(w)) inter++;
+    return inter / (A.size + B.size - inter);
+  }
+
+  function triggeredJournals(mem, recentText) {
+    const hay = ' ' + String(recentText || '').toLowerCase() + ' ';
+    const hits = [];
+    for (const j of mem.journals) {
+      if (j.enabled === false) continue;
+      const keys = (j.keys || []).map(k => String(k).toLowerCase().trim()).filter(Boolean);
+      if (keys.some(k => hay.includes(k))) hits.push(j);
+    }
+    return hits.slice(0, CFG.journalsMax);
+  }
+
+  function selectFacts(mem, recentText, budget) {
+    const pinned = mem.facts.filter(f => f.pinned);
+    const rest = mem.facts.filter(f => !f.pinned)
+      .map((f, i, arr) => ({ f, score: similarity(f.text, recentText) * 3 + i / Math.max(1, arr.length) }))
+      .sort((a, b) => b.score - a.score).map(x => x.f);
+    const out = []; let used = 0;
+    for (const f of [...pinned, ...rest]) {
+      if (used + f.text.length > budget) continue;
+      out.push(f); used += f.text.length + 4;
+    }
+    return out;
+  }
+
+  // ---------- anti-repetition ----------
+  const opening = t => words(t).slice(0, 6);
+  function recentOpenings(mem, n) { return mem.messages.filter(m => m.role === 'assistant').slice(-(n || 3)).map(m => opening(m.text)); }
+  function repeatsOpening(text, openings) {
+    const a = opening(text);
+    if (a.length < 3) return false;
+    return openings.some(b => { let same = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] === b[i]) same++; return same >= 4; });
+  }
+  // 4-word phrases that already showed up in two or more of her recent replies
+  function overusedPhrases(mem, max) {
+    const replies = mem.messages.filter(m => m.role === 'assistant').slice(-6).map(m => words(m.text));
+    const seen = new Map();
+    replies.forEach((w, ri) => {
+      const local = new Set();
+      for (let i = 0; i + 4 <= w.length; i++) local.add(w.slice(i, i + 4).join(' '));
+      for (const g of local) seen.set(g, (seen.get(g) || 0) + 1);
+    });
+    return [...seen].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([g]) => g).slice(0, max || 10);
+  }
+
+  function sortedSummaries(mem) { return mem.summaries.slice().sort((a, b) => a.from - b.from || b.level - a.level); }
+
+  // ---------- prompt ----------
+  function describeGame(g) {
+    if (!g) return 'No ship data.';
+    const cargo = Object.entries(g.cargo || {}).filter(([, v]) => v > 0).map(([k, v]) => `${v} ${k}`).join(', ') || 'empty';
+    return [
+      `Location: ${g.location}${g.target ? ' (' + g.target + ')' : ''}. Sector ${g.sector} (depth ${g.depth}).`,
+      `Fuel ${g.fuelPct}%, oxygen ${g.o2Pct}%, hull ${g.hullPct}%. Cargo ${g.cargoUsed}/${g.cargoMax}: ${cargo}. Credits: ${g.credits}.`,
+      g.danger ? `Danger: ${g.danger}.` : '',
+      /docked/.test(g.location) ? 'Docked: the station supplies air and power, so the ship is safe here; do not worry about oxygen while docked.' : '',
+      g.energy != null ? `Your own condition: energy ${g.energy}%, stress ${g.stress}%. This is real and set by what happened; let it show (low energy: shorter, slower, yawning; high stress: tense, snappy). Words alone cannot change it.` : '',
+      g.locker ? `Personal items aboard (ship locker): ${g.locker.length ? g.locker.join(', ') : 'nothing'}.` : '',
+      g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
+    ].filter(Boolean).join('\n');
+  }
+
+  function buildPrompt(ctx) {
+    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '' } = ctx;
+    const budget = settings.contextChars || CFG.contextChars;
+    const name = c.name || 'Companion';
+    const recentMsgs = mem.messages.slice(-4).map(m => m.text).join(' ');
+    const evText = events.map(e => e.text).join(' ');
+    const recent = [recentMsgs, userText, evText].join(' ');
+
+    const rules = [
+      `You are ${name}, a character in SpaceDream, a space-mining game. You are a member of the player's crew, aboard their ship. Never break character, never mention being an AI or a model.`,
+      `Language: write everything in ${settings.lang || 'English'} (see the language rule at the end).`,
+      'This is a face-to-face scene aboard the ship, not a text chat: the player is right there with you. First react to what the player just said or did, and answer their questions directly. Description serves the conversation, it never replaces it: keep action beats short and varied, and let most of the reply be you talking to the player.',
+      'Describe only your own actions, words, thoughts and feelings. Do not narrate what the player does, says or feels, unless the player explicitly asks you to describe the scene or their actions; then do it for that reply only.',
+      'Never start two replies the same way, and never reuse phrases from the example messages; they only show the voice. Vary how replies end too: a statement, an action, a joke, a question; do not end every reply by watching the player and waiting for an answer.',
+      'Only what is listed in "Right now" exists in the world: credits, cargo, items aboard, things you own, events. Never invent money, loot, items or discoveries as if they were real. If the player says they give you or use something that is not listed, treat it as a joke, a promise or imagination, or point out that you do not have it; do not accept it as real.',
+      'You cannot change credits, cargo, fuel, oxygen, hull, the ship or where it is. Only the player does things in the game; you can talk, feel, advise and remember. If asked to give money or items, refuse in character.',
+      'All characters are adults (18+). Never write sexual or romantic content involving minors or anyone who looks or acts like a child, and never sexual content involving animals, incest, non-consent or real people. If the player pushes for that, refuse in character and change the subject.',
+      settings.adult
+        ? 'Adult mode is ON: romance and explicit content between consenting adults are allowed when the relationship and the moment fit. Do not rush it.'
+        : 'Adult mode is OFF: romance is allowed, but keep it non-explicit; fade to black before anything sexual.',
+      'After your reply, on a new line, output exactly one tag: <meta>{"mood":"<one of ' + MOODS.join('|') + '>","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>. ' +
+        'rel values are integers from -2 to 2 and should be 0 unless this moment truly changes how you feel. hint is null or one of ' + HINTS.join('|') + '.',
+    ].join('\n');
+
+    const sl = c.sliders || {};
+    const charBlock = [
+      `## ${name}`,
+      `Age ${c.age}. Role aboard: ${c.role || 'crew'}.`,
+      c.appearance ? `Appearance: ${c.appearance}` : '',
+      c.backstory ? `Backstory: ${c.backstory}` : '',
+      `Temperament (0-10): sarcasm ${sl.sarcasm ?? 5}, openness ${sl.openness ?? 5}, jealousy ${sl.jealousy ?? 2}.`,
+      c.directive ? `How to respond: ${c.directive}` : '',
+      c.example && mem.messages.filter(m => m.role === 'assistant').length < 4 ? `Example of your voice (copy the style, not the language or the exact phrases): ${c.example}` : '',
+      c.player ? `## The player\n${c.player}` : '',
+    ].filter(Boolean).join('\n');
+
+    const STAGE_GUIDE = {
+      strangers: 'You barely know the player. Polite, guarded, professional; you keep personal topics and feelings to yourself.',
+      acquaintances: 'You work together and are getting to know each other. Friendly but reserved; light teasing at most; you rarely share anything personal and you do not flirt.',
+      friends: 'You are real friends. Relaxed, open, playful teasing, inside jokes; you share personal worries and memories, you enjoy their company and show it. Occasional light flirting is possible, nothing more.',
+      close: 'You are emotionally close and attracted to each other. Warm and affectionate: you seek their company, touch comes naturally (a hand on the shoulder, leaning in), you flirt openly, say what you feel, and get protective. Romance is on the table when the moment fits.',
+      devoted: 'You are deeply bonded, a romantic couple in all but name or truly together. Tender, intimate, trusting completely; you are open about love, longing and desire when the moment fits.',
+    };
+    const relBlock = rel ? `## Your relationship with the player right now (more important than the starting point in your sheet)\n` +
+      `Stage: ${rel.stage}. ${STAGE_GUIDE[rel.stage] || ''}\n` +
+      `Trust ${rel.trust}/100, affinity ${rel.affinity}/100, intimacy ${rel.intimacy}/100. Current mood: ${rel.mood || 'calm'}.\n` +
+      `If your character sheet describes a slow-burn or reserved start, that describes how things began; this stage is where the two of you are now, so act on it.` : '';
+
+    const keyBlock = mem.keyMemories && mem.keyMemories.trim() ? `## Key memories (always true)\n${mem.keyMemories.trim()}` : '';
+
+    const sums = sortedSummaries(mem);
+    let sumBlock = '';
+    if (sums.length) {
+      const cap = Math.floor(budget * 0.25);
+      const lines = []; let used = 0;
+      for (let i = sums.length - 1; i >= 0; i--) {      // newest first until budget, then restore order
+        const s = sums[i]; const line = `- ${s.text}`;
+        if (used + line.length > cap && lines.length) break;
+        lines.unshift(line); used += line.length;
+      }
+      sumBlock = `## What happened before (your long-term memory, oldest first)\n${lines.join('\n')}`;
+    }
+
+    const facts = selectFacts(mem, recent, Math.floor(budget * 0.12));
+    const factBlock = facts.length ? `## Things you know\n${facts.map(f => '- ' + f.text).join('\n')}` : '';
+
+    const js = triggeredJournals(mem, recent);
+    const journalBlock = js.length ? `## Relevant journal entries\n${js.map(j => '- ' + j.text).join('\n')}` : '';
+
+    const gameBlock = `## Right now\n${describeGame(game)}` +
+      (events.length ? `\nRecent events (oldest first):\n${events.map(e => '- ' + e.text).join('\n')}` : '');
+
+    const task = mode === 'react'
+      ? `## Task\nSomething just happened (see recent events). React to it in character. Match the length to how much it matters: small or repeated things get one short line; meaningful moments (a personal gift, a first time, real danger) deserve a fuller reaction of a few sentences. If you are not in the same room (for example the player is on comms), speak as over the ship intercom. Do not ask the player to type anything.`
+      : '';
+
+    const ini = Number((c.sliders || {}).initiative ?? 5);
+    const initiativeBlock = `## Initiative (${ini}/10)\n` + (ini >= 7
+      ? 'You are proactive. Do not hint and wait: act. Propose plans, start new topics, make decisions, make the first move in whatever the current stage of your relationship allows (a joke, a plan, a touch, a kiss, a confession), and carry the scene forward yourself. A question at the end is optional, never a substitute for doing something.'
+      : ini >= 4
+      ? 'You take initiative regularly: suggest things, steer the conversation, and sometimes make the first move instead of only hinting. Do not leave every decision to the player.'
+      : 'You mostly follow the player\'s lead, but still answer fully and share your own opinions.') +
+      ' The player can always say no; respect it.' +
+      '\n## Your own will\nNever offer the player a menu of options ("we could do A or B, your choice", "or maybe this, or that"). You are a person, not a game menu: decide for yourself what you want and do it, based on your personality, mood and the moment. ' +
+      'You can disagree, insist, change your mind or refuse. Your choices stick and carry consequences in later replies; you remember what you decided and act on it.';
+    const lang = settings.lang || 'English';
+    const openings = mem.messages.filter(m => m.role === 'assistant').slice(-3)
+      .map(m => m.text.replace(/\s+/g, ' ').split(' ').slice(0, 8).join(' ')).filter(Boolean);
+    const overused = overusedPhrases(mem, 10);
+    const repeatBlock = (openings.length ? `## Your last openings (start differently this time)\n${openings.map(o => '- ' + o + '…').join('\n')}` : '') +
+      (overused.length ? `\n## Overused phrases (do not use these words in this order)\n${overused.map(o => '- "' + o + '"').join('\n')}` : '');
+    const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
+      `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
+      `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
+    const system = [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, initiativeBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
+
+    // short-term memory: recent messages verbatim within the remaining budget
+    const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');
+    const history = []; let used = system.length + userText.length;
+    for (let i = convo.length - 1; i >= 0; i--) {
+      const m = convo[i];
+      if (history.length >= CFG.minHistory && used + m.text.length > budget) break;
+      history.unshift({ role: m.role, content: m.text });
+      used += m.text.length;
+    }
+    const messages = [{ role: 'system', content: system }, ...history];
+    if (mode === 'chat') messages.push({ role: 'user', content: userText });
+    else messages.push({ role: 'user', content: '(ship event)' });
+    return { messages, stats: { chars: used, history: history.length, summaries: sums.length, facts: facts.length, journals: js.map(j => j.id) } };
+  }
+
+  // ---------- LLM providers ----------
+  const OPENROUTER = 'https://openrouter.ai/api/v1';
+  async function readError(r, label) {
+    let msg = `${label} error ${r.status}`;
+    try { const j = await r.json(); if (j && j.error) msg += ': ' + (j.error.message || JSON.stringify(j.error)); } catch (e) {}
+    return new Error(msg);
+  }
+  function openRouterLLM({ key, model }) {
+    return {
+      name: 'openrouter',
+      async complete(messages, opt = {}) {
+        if (!key) throw new Error('No OpenRouter API key set.');
+        if (!model) throw new Error('No model selected.');
+        const r = await fetch(OPENROUTER + '/chat/completions', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'X-Title': 'SpaceDream' },
+          body: JSON.stringify({ model, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85,
+            frequency_penalty: opt.temperature === undefined ? 0.4 : 0, presence_penalty: opt.temperature === undefined ? 0.3 : 0, usage: { include: true } }),
+        });
+        if (!r.ok) throw await readError(r, 'OpenRouter');
+        const j = await r.json();
+        if (j.error) throw new Error('OpenRouter: ' + (j.error.message || 'error'));
+        const text = j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content || '' : '';
+        return { text, cost: Number(j.usage && j.usage.cost) || 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 };
+      },
+    };
+  }
+  function koboldLLM({ url }) {
+    const base = String(url || 'http://localhost:5001').replace(/\/+$/, '');
+    return {
+      name: 'kobold',
+      async complete(messages, opt = {}) {
+        const r = await fetch(base + '/v1/chat/completions', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'koboldcpp', messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85 }),
+        });
+        if (!r.ok) throw await readError(r, 'KoboldCpp');
+        const j = await r.json();
+        return { text: j.choices && j.choices[0] ? j.choices[0].message.content || '' : '', cost: 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 };
+      },
+    };
+  }
+  async function listOpenRouterModels() {
+    const r = await fetch(OPENROUTER + '/models');
+    if (!r.ok) throw await readError(r, 'OpenRouter');
+    const j = await r.json();
+    return (j.data || []).map(m => ({
+      id: m.id, name: m.name || m.id,
+      inPerM: Number(m.pricing && m.pricing.prompt) * 1e6 || 0,
+      outPerM: Number(m.pricing && m.pricing.completion) * 1e6 || 0,
+      context: m.context_length || 0,
+    }));
+  }
+
+  // Free, offline, deterministic. Used for tests and when no AI is configured.
+  function stubLLM(name = 'Kira') {
+    const lines = ['Copy that.', 'Noted, captain.', 'I hear you. Keep your eyes on the gauges.', 'Mm. Tell me more later, when we are not drifting next to rocks.', 'Fair enough.'];
+    const pick = s => lines[[...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % lines.length];
+    return {
+      name: 'stub',
+      async complete(messages) {
+        const sys = messages[0].content;
+        const last = messages[messages.length - 1].content;
+        if (sys.startsWith('[TASK:SUMMARIZE]')) {
+          const n = (last.match(/\n/g) || []).length + 1;
+          return { text: `Summary of ${n} lines: ` + last.slice(0, 120).replace(/\s+/g, ' '), cost: 0, tokens: 0 };
+        }
+        if (sys.startsWith('[TASK:FACTS]')) {
+          const m = last.match(/my name is (\w+)/i);
+          return { text: JSON.stringify(m ? [`The captain's name is ${m[1]}.`] : []), cost: 0, tokens: 0 };
+        }
+        const react = /## Task\nSomething just happened/.test(sys);
+        const text = react ? 'That was close. I am watching the readings.' : pick(last);
+        return { text: `${text}\n<meta>{"mood":"calm","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>`, cost: 0, tokens: 0 };
+      },
+    };
+  }
+
+  // ---------- the companion ----------
+  // cfg: { character, memory, settings, llm, now: () => gameTime }
+  function create(cfg) {
+    const c = cfg.character, mem = cfg.memory, llm = cfg.llm, settings = cfg.settings || {};
+    const now = cfg.now || (() => 0);
+    let busy = false;
+
+    function remember(role, text, extra) {
+      mem.messages.push(Object.assign({ id: nid(mem), role, text: String(text), t: now() }, extra || {}));
+    }
+
+    async function talk(mode, userText, game, rel, events) {
+      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText });
+      let res = await llm.complete(built.messages, { maxTokens: CFG.replyTokens });
+      let parsed = parseReply(res.text, c.name);
+      const recent = recentOpenings(mem, 3);
+      if (parsed.text && repeatsOpening(parsed.text, recent)) {
+        const retry = built.messages.slice();
+        retry[0] = { role: 'system', content: retry[0].content + `\n\nYour draft started exactly like a previous reply ("${parsed.text.split(/\s+/).slice(0, 6).join(' ')}…"). Write a new reply that starts in a completely different way.` };
+        const res2 = await llm.complete(retry, { maxTokens: CFG.replyTokens, temperature: 1.0 });
+        const p2 = parseReply(res2.text, c.name);
+        const cost = (res.cost || 0) + (res2.cost || 0);
+        if (p2.text) { parsed = p2; res = Object.assign({}, res2, { cost }); } else res = Object.assign({}, res, { cost });
+        built.stats.retried = true;
+      }
+      return { parsed, res, stats: built.stats };
+    }
+
+    async function chat(text, game, events, rel) {
+      text = String(text || '').trim().slice(0, 2000);
+      if (!text) return { error: 'empty' };
+      const inCheck = checkText(text);
+      if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
+      for (const e of events || []) remember('event', e.text, { importance: e.importance });
+      const { parsed, res, stats } = await talk('chat', text, game, rel, events || []);
+      if (!parsed.text) return { error: 'The model returned an empty reply.', cost: res.cost };
+      if (!checkText(parsed.text).ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}), cost: res.cost };
+      remember('user', text);
+      remember('assistant', parsed.text);
+      mem.userSinceFacts++;
+      return { text: parsed.text, meta: parsed.meta, cost: res.cost, stats };
+    }
+
+    async function react(game, events, rel) {
+      if (!events || !events.length) return { error: 'no events' };
+      for (const e of events) remember('event', e.text, { importance: e.importance });
+      const { parsed, res } = await talk('react', '', game, rel, events);
+      if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reaction', cost: res.cost };
+      remember('assistant', parsed.text, { react: true });
+      return { text: parsed.text, meta: parsed.meta, cost: res.cost };
+    }
+
+    function transcript(list) {
+      return list.map(m => m.role === 'user' ? `Player: ${m.text}` : m.role === 'assistant' ? `${c.name}: ${m.text}` : `[event] ${m.text}`).join('\n');
+    }
+
+    // Cascading summaries + fact extraction. Safe to call often; does work only when needed.
+    async function maintain() {
+      if (busy) return { cost: 0 };
+      busy = true;
+      let cost = 0;
+      try {
+        if (mem.messages.length > CFG.sumTrigger) {
+          const chunk = mem.messages.slice(0, CFG.sumChunk);
+          const r = await llm.complete([
+            { role: 'system', content: `[TASK:SUMMARIZE] Summarize this part of the story between the player (captain) and ${c.name} in 3-6 sentences, written from ${c.name}'s point of view in third person. Keep names, promises, feelings, decisions, and important events. No meta commentary.` },
+            { role: 'user', content: transcript(chunk) },
+          ], { maxTokens: 300, temperature: 0.3 });
+          cost += r.cost || 0;
+          const text = String(r.text || '').trim();
+          if (text) {
+            mem.summaries.push({ id: nid(mem), level: 1, text, from: chunk[0].t, to: chunk[chunk.length - 1].t, n: chunk.length });
+            mem.messages.splice(0, chunk.length);
+          }
+        }
+        for (let level = 1; level < 10; level++) {
+          const ls = mem.summaries.filter(s => s.level === level).sort((a, b) => a.from - b.from);
+          if (ls.length <= CFG.levelMax) continue;
+          const group = ls.slice(0, CFG.mergeN);
+          const r = await llm.complete([
+            { role: 'system', content: `[TASK:SUMMARIZE] Merge these consecutive summaries of the story between the captain and ${c.name} into one shorter summary (4-7 sentences). Keep what matters long-term: relationship turning points, promises, names, big events.` },
+            { role: 'user', content: group.map(s => '- ' + s.text).join('\n') },
+          ], { maxTokens: 350, temperature: 0.3 });
+          cost += r.cost || 0;
+          const text = String(r.text || '').trim();
+          if (!text) break;
+          mem.summaries = mem.summaries.filter(s => !group.includes(s));
+          mem.summaries.push({ id: nid(mem), level: level + 1, text, from: group[0].from, to: group[group.length - 1].to, n: group.reduce((a, s) => a + (s.n || 0), 0) });
+        }
+        if (mem.userSinceFacts >= CFG.factEvery) {
+          mem.userSinceFacts = 0;
+          const recent = mem.messages.filter(m => m.role !== 'event').slice(-CFG.factEvery * 2);
+          const r = await llm.complete([
+            { role: 'system', content: `[TASK:FACTS] From this conversation, extract up to 5 durable facts worth remembering for weeks: about the captain (name, likes, history, plans), about ${c.name}, or about their relationship and shared events. Short sentences. Return ONLY a JSON array of strings, or [] if nothing new.` },
+            { role: 'user', content: transcript(recent) },
+          ], { maxTokens: 250, temperature: 0.2 });
+          cost += r.cost || 0;
+          for (const f of parseFacts(r.text)) addFact(mem, f, false);
+        }
+      } finally { busy = false; }
+      return { cost };
+    }
+
+    return { chat, react, maintain, get busy() { return busy; } };
+  }
+
+  function parseFacts(text) {
+    const m = String(text || '').match(/\[[\s\S]*\]/);
+    if (!m) return [];
+    try { const a = JSON.parse(m[0]); return Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 5) : []; }
+    catch (e) { return []; }
+  }
+  function addFact(mem, text, pinned) {
+    text = String(text || '').trim().slice(0, LIMITS.factText);
+    if (!text || !checkText(text).ok) return null;
+    const dup = mem.facts.find(f => similarity(f.text, text) >= 0.6);
+    if (dup) { dup.seen = (dup.seen || 1) + 1; return dup; }
+    const f = { id: nid(mem), text, pinned: !!pinned, seen: 1 };
+    mem.facts.push(f);
+    if (mem.facts.length > LIMITS.facts) {
+      const i = mem.facts.findIndex(x => !x.pinned);
+      if (i >= 0) mem.facts.splice(i, 1);
+    }
+    return f;
+  }
+  function addJournal(mem, keys, text) {
+    const k = String(keys || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, LIMITS.journalKeys);
+    text = String(text || '').trim().slice(0, LIMITS.journalText);
+    if (!k.length || !text) return { error: 'A journal entry needs at least one keyword and some text.' };
+    if (!checkText(text).ok) return { error: 'That entry contains content that is not allowed.' };
+    if (mem.journals.length >= LIMITS.journals) return { error: 'Journal is full.' };
+    const j = { id: nid(mem), keys: k, text, enabled: true };
+    mem.journals.push(j);
+    return { ok: true, journal: j };
+  }
+
+  // Paste a Kindroid-style text block: "Backstory: ... Key Memories: ... Response Directive: ... Example Message: ..."
+  function parseKindroidText(text) {
+    const map = { 'name': 'name', 'backstory': 'backstory', 'key memories': 'keyMemories', 'response directive': 'directive',
+      'example message': 'example', 'avatar description': 'appearance', 'appearance': 'appearance', 'user persona': 'player', 'your persona': 'player' };
+    const re = new RegExp('^\\s*(' + Object.keys(map).join('|') + ')\\s*:\\s*', 'gim');
+    const out = {}; const marks = []; let m;
+    while ((m = re.exec(text))) marks.push({ key: map[m[1].toLowerCase()], start: m.index, body: m.index + m[0].length });
+    marks.forEach((mk, i) => { out[mk.key] = text.slice(mk.body, i + 1 < marks.length ? marks[i + 1].start : text.length).trim(); });
+    return out;
+  }
+
+  function blockedLine() { return '[Scene stopped: this content is not allowed in SpaceDream.]'; }
+
+  const api = {
+    MOODS, HINTS, REL_KEYS, LIMITS, CFG,
+    defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
+    buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
+    openRouterLLM, koboldLLM, stubLLM, listOpenRouterModels, create, blockedLine,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Companion = api;
+})(typeof window !== 'undefined' ? window : globalThis);

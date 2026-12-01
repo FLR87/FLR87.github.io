@@ -8,7 +8,7 @@ const path = require('path');
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('file://' + path.join(__dirname, '../dist/spacedream.html'));
+  await page.goto('file://' + path.join(__dirname, (process.env.SD_PAGE || '../dist/spacedream.html')));
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'shots/1-station.png', fullPage: true });
 

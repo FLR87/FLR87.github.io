@@ -19,7 +19,7 @@ const path = require('path');
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: text } }], usage: { total_tokens: 900, cost: 0.0012 } }) });
   });
   const shot = n => page.screenshot({ path: `shots/c${n}.png`, fullPage: true });
-  await page.goto('file://' + path.join(__dirname, '../dist/spacedream.html'));
+  await page.goto('file://' + path.join(__dirname, (process.env.SD_PAGE || '../dist/spacedream.html')));
   await page.waitForTimeout(400);
 
   // 1. stub chat from Comms

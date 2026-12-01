@@ -13,7 +13,7 @@ const path = require('path');
     page.evaluate(n => { window.__calls = n; }, prompts.length).catch(() => {});
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: '*She turns the coffee bag in her hands.* "Real beans? You remembered."\n<meta>{"mood":"happy","rel":{"affinity":1},"hint":null}</meta>' } }], usage: { cost: 0.0005 } }) });
   });
-  await page.goto('file://' + path.join(__dirname, '../dist/spacedream.html'));
+  await page.goto('file://' + path.join(__dirname, (process.env.SD_PAGE || '../dist/spacedream.html')));
   await page.waitForTimeout(400);
   await page.click('nav button:has-text("Settings")');
   await page.selectOption('#ai-prov', 'openrouter');
