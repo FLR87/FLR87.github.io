@@ -289,6 +289,15 @@ test('initiative slider changes the instructions; high initiative means acting, 
   assert.strictEqual(C.defaultCharacter().sliders.initiative, 7);
 });
 
+test('no option menus: she decides with her own will', () => {
+  const s = SD.newGame(1);
+  for (const v of [1, 5, 9]) {
+    const c = C.defaultCharacter(); c.sliders.initiative = v;
+    const sys = C.buildPrompt({ character: c, memory: C.newMemory(), settings: {}, game: SD.getState(s), rel: SD.relView(s), userText: 'x' }).messages[0].content;
+    assert.ok(/Never offer the player a menu of options/.test(sys) && /Your choices stick and carry consequences/.test(sys), 'initiative ' + v);
+  }
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

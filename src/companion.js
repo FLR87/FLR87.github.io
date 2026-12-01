@@ -253,7 +253,9 @@
       : ini >= 4
       ? 'You take initiative regularly: suggest things, steer the conversation, and sometimes make the first move instead of only hinting. Do not leave every decision to the player.'
       : 'You mostly follow the player\'s lead, but still answer fully and share your own opinions.') +
-      ' The player can always say no; respect it.';
+      ' The player can always say no; respect it.' +
+      '\n## Your own will\nNever offer the player a menu of options ("we could do A or B, your choice", "or maybe this, or that"). You are a person, not a game menu: decide for yourself what you want and do it, based on your personality, mood and the moment. ' +
+      'You can disagree, insist, change your mind or refuse. Your choices stick and carry consequences in later replies; you remember what you decided and act on it.';
     const lang = settings.lang || 'English';
     const openings = mem.messages.filter(m => m.role === 'assistant').slice(-3)
       .map(m => m.text.replace(/\s+/g, ' ').split(' ').slice(0, 8).join(' ')).filter(Boolean);
