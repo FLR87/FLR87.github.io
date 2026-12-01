@@ -127,7 +127,7 @@ const path = require('path');
   await page.click('#chatsend');
   await page.waitForSelector('#chatlog .note.roll');
   const rollLine = await page.textContent('#chatlog .note.roll');
-  if (!/^🎲 Intimacy: .* vs 8 — /.test(rollLine)) errors.push('roll line wrong: ' + rollLine);
+  if (!/^🎲 Intimacy \(say something seductive\): .* vs 8 — /.test(rollLine)) errors.push('roll line wrong: ' + rollLine);
   const order = await page.evaluate(() => [...document.querySelectorAll('#chatlog > div')].map(d => d.className).slice(-3).join(' | '));
   if (!/msg me \| note roll \| msg her/.test(order)) errors.push('roll line not between messages: ' + order);
   const st7 = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).companion);

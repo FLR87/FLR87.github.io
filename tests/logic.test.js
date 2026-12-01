@@ -392,7 +392,7 @@ test('dice: brute force — every push lowers the odds, she notices, then it cos
   assert.ok(before.trust - s.companion.rel.trust <= 3, 'loss is capped per game day');
   assert.ok(before.affinity - s.companion.rel.affinity <= 3);
   assert.strictEqual(s.companion.mood, 'annoyed');
-  assert.ok(refused.every(c => c.line.startsWith('🎲 Intimacy:')));
+  assert.ok(refused.every(c => c.line.startsWith('🎲 Intimacy (say something seductive): ')));
 });
 
 test('dice: pushing costs trust for every type, not only intimacy', () => {

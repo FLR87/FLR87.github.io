@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.4.0** · Dice checks + pressure (anti brute force) · 2026-12-01
+Build: **0.4.1** · Dice polish after first playtest · 2026-12-01
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,14 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.4.1 — dice polish after the first playtest
+- Playtest (phone, deepseek-v4-flash): outcomes are played well (success → she blushes; too early → gentle no with an in-world reason); repeat / pushing modifiers showed up in live chat; classifier ~1000 tokens per message, whole day $0.037.
+- Found: "Поцілунок Безодні 😏" was a proposed name for the ship's beer machine, but the classifier took it as flirting (the model then rightly agreed to the name, which looked like ignoring a "no"). A confession ("you're on my mind") was rated size 2, so it was always "too early" at acquaintances.
+- Roll line now shows how the message was read: "🎲 Intimacy (kiss): …".
+- Classifier: intimacy sizes are words (1) / light acts: kiss, hug, touch, date (2) / explicit (3); names, jokes and proposals about things are not attempts; unsure → not an attempt; it sees the last 6 lines (each cut to 300 chars) instead of ~1500 chars of the last 4.
+- Model: on a refusal it may joke and play along in words but gives nothing that was asked, not even "with a condition"; a conditional yes only on "not now".
+- Tests: 38 logic + 47 companion + 3 browser tests.
 
 ## Dice checks (0.4.0) — DONE, needs playtest
 Full rules: docs/TZ.md, section «Кубик».

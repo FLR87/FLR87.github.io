@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.4.0.6';      // game build, shown in-game and in the file name
+  const BUILD = '0.4.1.7';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -374,9 +374,10 @@
     if (gated) reasons.unshift(`it is far too early in your relationship (${stage}) for this`);
     const word = gated ? 'refused (too early)' : crit === 'success' ? 'critical success' : crit === 'fail' ? 'critical fail' : outcome === 'partial' ? 'not now' : outcome;
     const sign = v => (v < 0 ? ' − ' : ' + ') + Math.abs(v);
+    const what = `${cap(a.type)} (${a.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')})`;   // shows how the classifier read the message
     const line = gated
-      ? `🎲 ${cap(a.type)}: too early for this (${stage}) — refused`
-      : `🎲 ${cap(a.type)}: ${d20}${mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${word}`;
+      ? `🎲 ${what}: too early for this (${stage}) — refused`
+      : `🎲 ${what}: ${d20}${mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${word}`;
     ck.n = (ck.n || 0) + 1;
     const check = { id: ck.n, type: a.type, size: a.size, goal: a.goal, d20, dc, total, mods, outcome, crit, gated, noticed, hurt, changes, reasons, line, t: Math.floor(state.time) };
     ck.pending = check;

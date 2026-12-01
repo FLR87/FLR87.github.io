@@ -441,7 +441,7 @@ test('an attempt: the game rolls before she answers; the roll line sits between 
   } };
   const { s, comp } = setup(llm);
   const r = await comp.chat('say something seductive', SD.getState(s), [], SD.relView(s), { decide: decideWith(s), openGoals: [] });
-  assert.ok(r.check && r.check.line.startsWith('🎲 Intimacy:'));
+  assert.ok(r.check && r.check.line.startsWith('🎲 Intimacy (say something seductive): '));
   assert.deepStrictEqual(r.meta.rel, { trust: 0, affinity: 0, intimacy: 0 }, 'model rel is ignored on attempt turns');
   assert.ok(Math.abs(r.cost - 0.0011) < 1e-9, 'classifier cost is counted');
   assert.strictEqual(r.classified.tokens, 300);
@@ -485,6 +485,31 @@ test('classifier sees open goals so the same ask keeps the same key; stub classi
   assert.ok(r.check && r.check.gated, 'stub: a kiss at acquaintances is too early');
   const r2 = await comp.chat('How is the drill?', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
   assert.strictEqual(r2.check, null);
+});
+
+test('0.4.1: classifier knows words vs acts, names are not flirting, unsure means no; it sees six recent lines', async () => {
+  const sys = C.classifyPrompt('Lyra', '', 'x', [])[0].content;
+  assert.ok(/1 = words \(a compliment, flirting, a confession/.test(sys));
+  assert.ok(/2 = light physical or romantic acts \(a kiss/.test(sys));
+  assert.ok(/naming a machine/.test(sys));
+  assert.ok(/not sure it is an attempt, answer \{"attempt":false\}/.test(sys));
+  let user = '';
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) { user = msgs[1].content; return { text: '{"attempt":false}', cost: 0 }; }
+    return { text: 'Sure.', cost: 0 };
+  } };
+  const { s, comp } = setup(llm);
+  for (let i = 1; i <= 8; i++) s.companion.memory.messages.push({ id: 100 + i, role: i % 2 ? 'user' : 'assistant', text: `line ${i} ` + 'x'.repeat(i === 8 ? 900 : 10), t: 0 });
+  await comp.chat('Kiss of the Abyss, for the beer machine 😏', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
+  assert.ok(!/line 2 /.test(user) && /line 3 /.test(user) && /line 8 /.test(user), 'last six lines');
+  assert.ok(!/x{301}/.test(user), 'long lines are cut');
+});
+
+test('0.4.1: a refusal forbids a conditional yes; "not now" allows one', () => {
+  const base = { type: 'intimacy', goal: 'intimacy:kiss', reasons: [], crit: null };
+  assert.ok(/not even "with a condition"/.test(C.checkPrompt(Object.assign({}, base, { outcome: 'refused' }))));
+  assert.ok(/a condition, a delay or a smaller version/.test(C.checkPrompt(Object.assign({}, base, { outcome: 'partial' }))));
+  assert.ok(!/not even/.test(C.checkPrompt(Object.assign({}, base, { outcome: 'success' }))));
 });
 
 test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {

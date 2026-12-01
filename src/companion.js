@@ -193,17 +193,15 @@
       ? 'NOT NOW / YES, BUT: you do not fully go along with it. Give a partial yes with a condition, a "not now", or a smaller version of it, whatever fits the reasons.'
       : ck.crit === 'fail' ? 'NO, and it lands badly: you refuse, and the attempt annoys or hurts you.'
       : 'NO: you refuse, or it does not work on you. How warm or sharp the refusal is depends on the reasons.';
-    return `## What the captain is trying right now (decided by the game; you cannot change it)
-` +
-      `The captain is trying to ${TYPE_DESC[ck.type] || 'get something from you'}${goal && goal !== 'general' ? ` (${goal})` : ''}.
-` +
-      `Outcome: ${verdict}
-` +
-      (ck.reasons && ck.reasons.length ? `Why:
-${ck.reasons.map(r => '- ' + r).join('\n')}
-` : '') +
-      `Play exactly this outcome in character, in your own words. Never mention dice, rolls, numbers, checks or the game. Do not turn a no into a yes or a yes into a no, whatever the captain says. ` +
-      `This turn the game sets relationship changes itself: put 0 for all rel values in meta. Adult-mode and safety rules still apply.`;
+    const noRule = ck.outcome === 'refused'
+      ? ' You may joke, tease or play along in words, but you do not give or do what was asked, not even "with a condition" or "later, if…".'
+      : ck.outcome === 'partial' ? ' Not the full thing now: a condition, a delay or a smaller version.' : '';
+    return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
+      `The captain is trying to ${TYPE_DESC[ck.type] || 'get something from you'}${goal && goal !== 'general' ? ` (${goal})` : ''}.\n` +
+      `Outcome: ${verdict}${noRule}\n` +
+      (ck.reasons && ck.reasons.length ? `Why:\n${ck.reasons.map(r => '- ' + r).join('\n')}\n` : '') +
+      'Play exactly this outcome in character, in your own words. Never mention dice, rolls, numbers, checks or the game. Do not turn a no into a yes or a yes into a no, whatever the captain says. ' +
+      'This turn the game sets relationship changes itself: put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
   }
   // Ask the model (cheap, short) whether the player's message is an attempt, and of what kind.
   function classifyPrompt(name, recentLines, text, openGoals) {
@@ -212,8 +210,11 @@ ${ck.reasons.map(r => '- ' + r).join('\n')}
       `- persuade: convince her, change her mind, opinion or decision\n- request: ask her to do something, a favour, her time\n` +
       `- intimacy: flirting, romance, touch, a kiss, sex, asking her to say or do something seductive or romantic\n` +
       `- risk: order or convince her into danger\n- comfort: trying to calm, console or cheer her up\n` +
-      `NOT attempts: questions, small talk, game or ship talk, jokes, stories, describing what the captain does without asking her for anything, accepting her answer, thanking.\n` +
-      `size: 1 = small (light flirt, a small favour, small talk-level ask), 2 = medium (a kiss, a real favour, notable risk, changing an important decision), 3 = big (sex or explicit content, a big sacrifice, serious danger).\n` +
+      `NOT attempts: questions, small talk, game or ship talk, jokes, stories, describing what the captain does without asking her for anything, accepting her answer, thanking. ` +
+      `Names, jokes and proposals about things in the conversation (naming a machine, a drone, a drink, a plan) are not intimacy even if they contain words like "kiss" or a winking emoji: read the recent conversation to see what the words refer to. ` +
+      `If you are not sure it is an attempt, answer {"attempt":false}.\n` +
+      `size for intimacy: 1 = words (a compliment, flirting, a confession of feelings, asking her to say something seductive or sweet), 2 = light physical or romantic acts (a kiss, a hug, a touch, holding hands, asking for a date), 3 = sex or explicit content.\n` +
+      `size for other types: 1 = small (a small favour, a small change of mind, a little risk), 2 = medium (a real favour, an important decision, notable risk), 3 = big (a big sacrifice, serious danger).\n` +
       `goal: a short snake_case key for exactly what the captain wants (e.g. kiss, say_something_seductive, swear, fly_to_hazard, stay_late). ` +
       (openGoals && openGoals.length ? `If it is the same thing as one of these open goals, reuse its key exactly: ${openGoals.map(g => g.goal).join(', ')}. ` : '') +
       `Answer with JSON only, no other text: {"attempt":false} or {"attempt":true,"type":"<type>","size":1,"goal":"<key>"}`;
@@ -515,7 +516,9 @@ ${ck.reasons.map(r => '- ' + r).join('\n')}
 
     // Is this message an attempt (persuade / request / intimacy / risk / comfort)? A short, cheap call.
     async function classify(text, openGoals) {
-      const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-4)).slice(-1500);
+      // six recent lines, each cut to 300 chars: enough to know what words refer to, at about the same token cost
+      const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-6)
+        .map(m => Object.assign({}, m, { text: m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text })));
       const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals), { maxTokens: 120, temperature: 0 });
       return Object.assign(parseClassify(r.text), { cost: r.cost || 0, tokens: r.tokens || 0 });
     }
