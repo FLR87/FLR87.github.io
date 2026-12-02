@@ -106,6 +106,9 @@ input[type=range]{padding:0}
 .item.inv .act{display:flex;flex-direction:column;gap:6px}
 .item.inv .act button{min-width:96px}
 .sttype{font-size:12px;color:var(--accent);margin:-4px 0 6px}
+.plan{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
+.plan .bad{color:var(--bad)}
+p.t2{font-size:12px;color:var(--dim)}
 button.chip{min-height:30px;font-size:12px;cursor:pointer;color:var(--text)}
 button.chip.on{border-color:var(--accent);color:var(--accent)}
 .chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);margin:2px 4px 2px 0}
@@ -256,6 +259,8 @@ function handle(events) {
         break;
       case 'hazard': line(LINES.hazard); sys(`Hazard: hull -${e.dmg}` + (e.lostUnit ? ', 1 unit lost' : '')); if (e.worn && e.worn.length) sys(`Crates knocked about: ${e.worn.map(w => SD.ITEM_DEFS[w.def].name).join(', ')}.`); break;
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
+      case 'craftStart': sys('Work started at the workbench.'); break;
+      case 'crafted': sys(e.line); if (e.outcome !== 'fail') setTimeout(() => nameCraft(e.itemId), 0); break;
       case 'sold': line(e.earned > 200 ? LINES.sold_big : LINES.sold); sys(`Sold ${e.units} units for ${e.earned} cr.`); break;
       case 'refuel': line(LINES.refuel); sys(`Refuelled +${e.units}.`); break;
       case 'repair': line(LINES.repair); sys(`Repaired +${e.pts} hull.`); break;
@@ -454,7 +459,7 @@ function renderPanel() {
     }
   } else if (a) {
     const label = a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : 'En route to asteroid')
-      : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
+      : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : a.type === 'craft' ? 'Working at the workbench' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
       (a.type === 'travel' ? `<div class="btns one">${button('Stop engines', () => act('stopTravel'), null, { sub: 'halt here, keep unused fuel' })}</div>` : '') + `</div>`;
   } else if (sel) {
@@ -569,12 +574,13 @@ function inventoryCard() {
     `<button class="chip${invKind === k ? ' on' : ''}" data-h="${(() => { const id = 'k' + Math.random().toString(36).slice(2, 8); handlers[id] = pick(invTab, k); return id; })()}">${esc(k === 'all' ? 'All' : KIND_LABEL[k] || k)}</button>`).join('') + `</div>`;
   if (!shown.length) h += `<p style="margin-top:8px">${invTab === 'hold' ? 'The hold is empty.' : invTab === 'mine' ? 'Your locker is empty. Station → Shop.' : 'Nothing of hers yet. Gifts she keeps show up here.'}</p>`;
   for (const x of shown) {
-    const info = [x.rarityName].concat(x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.cond < 100 ? [`condition ${x.cond}%`] : [], x.origin === 'found' ? ['found'] : [],
+    const info = [x.rarityName].concat(x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.cond < 100 ? [`condition ${x.cond}%`] : [], x.origin === 'found' ? ['found'] : [], x.crafted ? ['handmade'] : [],
       x.keepsake ? ['keepsake'] : docked ? [`${x.value} cr/unit here`] : []).join(' · ');
     let btn = '';
     if (invTab === 'mine' && x.shop && typeof giveGift === 'function') btn += button('Give', () => { giveGift(x.shop); renderShip(); }, why('giveItem', x.shop), { sub: esc(cs().character ? cs().character.name : '') });
+    if (x.crafted && !x.named) btn += button('Name it', () => nameCraft(x.id), null, { sub: 'ask the AI' });
     if (invTab !== 'hers') btn += button('Sell', () => invAct('sellItem', x.id), why('sellItem', x.id), { sub: docked ? `+${SD.sellItemPreview(state, x.id)} cr` : '' });
-    h += `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">${esc(info)}</div>${x.desc ? `<div class="t2">${esc(x.desc)}</div>` : ''}</div>${btn ? `<div class="act">${btn}</div>` : ''}</div></div>`;
+    h += `<div class="item inv"><div class="row"><div><b${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">${esc(info)}</div>${x.desc ? `<div class="t2"${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.desc)}</div>` : ''}${x.looks ? `<div class="t2" data-notr><i>${esc(x.looks)}</i></div>` : ''}</div>${btn ? `<div class="act">${btn}</div>` : ''}</div></div>`;
   }
   if (invTab === 'hold') h += `<p style="margin-top:8px">Prices drop when you sell a lot of one ore and recover over time.</p>` +
     (shown.some(x => x.ore) ? `<div class="btns one">${button('Sell all ore', () => invAct('sellAll'), why('sellAll'), { sub: docked ? `+${SD.sellPreview(state)} cr` : '' })}</div>` : '');
@@ -582,11 +588,71 @@ function inventoryCard() {
   if (invTab === 'hers') h += `<p style="margin-top:8px">What she was given and kept. Her things are hers: they cannot be sold.</p>`;
   return h + `<div class="why"></div></div>`;
 }
+// ---------- workbench (0.7.0): an idea in your words → the model picks a category → the game checks, rolls, makes ----------
+let bench = { sel: [], idea: '', plan: null, busy: false, note: '' };
+const benchPct = x => Math.round(x * 100) + '%';
+function needText(nd) { return `${nd.n} × ${nd.tags ? nd.tags.join(nd.mode === 'all' ? ' + ' : ' or ') : 'anything'}`; }
+async function planCraft() {
+  const ta = $('bench-idea'); bench.idea = ta ? ta.value.trim() : bench.idea;
+  if (!bench.sel.length) { bench.note = 'Put something on the bench first.'; renderShip(); return; }
+  if (!bench.idea) { bench.note = 'Say what you want to make.'; renderShip(); return; }
+  bench.busy = true; bench.note = ''; bench.plan = null; renderShip();
+  const cats = SD.craftView(state).cats, mats = bench.sel.map(id => state.items.find(x => x.id === id)).filter(Boolean).map(x => `${SD.itemName(x)} ×${x.qty}`);
+  let r;
+  try {
+    if (!comp) buildComp();
+    r = live() && !canSpend() ? Object.assign(Companion.stubCraftMap(bench.idea, cats.map(c => c.key)), { guessed: true }) : await comp.craftPlan(bench.idea, mats, cats);
+    addSpend(r.cost);
+  } catch (e) { r = Object.assign(Companion.stubCraftMap(bench.idea, cats.map(c => c.key)), { guessed: true }); }
+  bench.busy = false;
+  if (r.impossible) bench.note = 'Not possible: ' + (r.why || 'not something you make by hand');
+  else { bench.plan = { cat: r.cat, tags: r.tags || [], stackIds: bench.sel.slice(), idea: bench.idea }; if (r.guessed && live()) bench.note = 'The AI did not answer; guessed from keywords.'; }
+  renderShip();
+}
+// A name, a line about how it is made and how it looks, from the model (safety-checked); the template stays offline.
+async function nameCraft(id) {
+  const it = state.items.find(x => x.id === id && x.unique);
+  if (!it || it.named) return;
+  if (!comp) buildComp();
+  if (live() && !canSpend()) return;
+  const info = { catName: SD.CRAFT.cats[it.def.split('.')[1]].name, materials: [String(it.desc || '').replace(/^Made at the workbench from |\.$/g, '')], q: it.q, tags: it.tags || [], idea: it.idea || '' };
+  try {
+    const r = await comp.craftName(info);
+    addSpend(r.cost);
+    if (r.result && SD.nameCrafted(state, id, r.result).ok) { save(); sys(`Named: ${r.result.name}`); if (view === 'ship') renderShip(); }
+  } catch (e) {}
+}
+function workbenchCard() {
+  const cv = SD.craftView(state);
+  let h = `<div class="card"><h3>Workbench</h3><p class="t2">Craft skill: level ${cv.level}</p>`;
+  if (cv.busy) return h + `<p>Making: ${esc(cv.busy.catName)} · ~${cv.busy.left}s left</p></div>`;
+  bench.sel = bench.sel.filter(id => cv.bench.some(b => b.id === id));
+  h += `<p>Put 1-4 things on the bench, then say what you want to make.</p><div style="margin:6px 0">` + cv.bench.map(b => {
+    const on = bench.sel.includes(b.id), id = 'w' + Math.random().toString(36).slice(2, 8);
+    handlers[id] = () => { bench.sel = on ? bench.sel.filter(x => x !== b.id) : bench.sel.length < SD.CRAFT.max ? bench.sel.concat(b.id) : bench.sel; bench.plan = null; const t = $('bench-idea'); if (t) bench.idea = t.value; renderShip(); };
+    return `<button class="chip${on ? ' on' : ''}" data-h="${id}"><span data-notr>${esc(b.name)}</span> ×${b.qty}</button>`;
+  }).join('') + `</div>` +
+    `<textarea id="bench-idea" rows="2" maxlength="300" placeholder="e.g. a glowing pendant for her">${esc(bench.idea)}</textarea>` +
+    `<div class="btns one" style="margin-top:6px">${button(bench.busy ? 'Thinking…' : 'Plan it', () => { if (!bench.busy) planCraft(); }, null, { primary: true, sub: 'the game checks the materials' })}</div>`;
+  if (bench.note) h += `<p style="margin-top:6px">${esc(bench.note)}</p>`;
+  if (bench.plan) {
+    const v = SD.craftPlanView(state, bench.plan);
+    if (!v.cat) h += `<p>${esc(v.reason)}</p>`;
+    else {
+      h += `<div class="plan"><p><b>It will be: ${esc(v.catName)}</b></p>` +
+        (v.missing.length ? `<p class="bad">Missing: ${esc(v.missing.map(needText).join('; '))}</p>` : `<p>Uses: ${esc(v.use.map(u => `${u.name} ×${u.qty}`).join(', '))}</p>`) +
+        `<p class="t2">Chance ${benchPct(v.chance)} · ~${v.time}s · quality ${['', 'rough', 'decent', 'fine'][v.q]} · ${v.rarityName}</p>`;
+      h += `<div class="btns">` + button('Craft', () => { const p = bench.plan; bench.plan = null; bench.sel = []; bench.idea = ''; bench.note = ''; invAct('startCraft', p); }, v.ok ? why('startCraft', bench.plan) : v.reason, { primary: true, sub: `~${v.time}s of game time` }) +
+        button('Change', () => { bench.plan = null; renderShip(); }) + `</div></div>`;
+    }
+  }
+  return h + `<div class="why"></div></div>`;
+}
 function renderShip() {
   handlers = {};
   const st = state.stats, min = Math.floor(state.time / 60);
   $('view-ship').innerHTML =
-    inventoryCard() +
+    inventoryCard() + workbenchCard() +
     `<div class="card"><h3>Ship</h3><table>
       <tr><td>Hold capacity</td><td class="n">${state.ship.cargoMax}</td></tr>
       <tr><td>Max hull</td><td class="n">${SD.hullMax(state)}</td></tr>

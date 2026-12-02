@@ -106,6 +106,9 @@ input[type=range]{padding:0}
 .item.inv .act{display:flex;flex-direction:column;gap:6px}
 .item.inv .act button{min-width:96px}
 .sttype{font-size:12px;color:var(--accent);margin:-4px 0 6px}
+.plan{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
+.plan .bad{color:var(--bad)}
+p.t2{font-size:12px;color:var(--dim)}
 button.chip{min-height:30px;font-size:12px;cursor:pointer;color:var(--text)}
 button.chip.on{border-color:var(--accent);color:var(--accent)}
 .chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);margin:2px 4px 2px 0}
@@ -851,6 +854,31 @@ I18N.add('ru', {
   'rough': 'грубая', 'fine': 'добротная', 'condition {#n}%': 'состояние {n}%', 'found': 'находка',
 });
 
+// ---- 0.7.0: the workbench ----
+I18N.add('ru', {
+  'Workbench': 'Верстак', 'Craft skill: level {#n}': 'Навык крафта: уровень {n}',
+  'Put 1-4 things on the bench, then say what you want to make.': 'Положи на верстак 1–4 вещи и скажи, что хочешь сделать.',
+  'e.g. a glowing pendant for her': 'напр. светящийся кулон для неё', 'Plan it': 'Спланировать', 'Thinking…': 'Думаю…', 'the game checks the materials': 'игра проверит материалы',
+  'Put something on the bench first.': 'Сначала положи что-нибудь на верстак.', 'Say what you want to make.': 'Скажи, что хочешь сделать.',
+  'Not possible: {why}': 'Невозможно: {why}', 'The AI did not answer; guessed from keywords.': 'ИИ не ответил; угадано по ключевым словам.',
+  'It will be: {cat}': 'Получится: {cat}', 'Missing: {list}': 'Не хватает: {list}', 'Uses: {list}': 'Уйдёт: {list}',
+  'Chance {p} · ~{#n}s · quality {q} · {r}': 'Шанс {p} · ~{n} с · качество: {q} · {r}', 'decent': 'хорошая',
+  '{#n} × {tags}': '{n} × {tags}', 'anything': 'что угодно', '{a} or {b}': '{a} или {b}',
+  'Craft': 'Сделать', 'Change': 'Изменить', '~{#n}s of game time': '~{n} с игрового времени',
+  'Making: {cat} · ~{#n}s left': 'Работа: {cat} · осталось ~{n} с', 'Working at the workbench': 'Работа за верстаком', 'Work started at the workbench.': 'Работа за верстаком началась.',
+  'Named: {name}': 'Название: {name}', 'Name it': 'Дать название', 'ask the AI': 'спросить ИИ', 'handmade': 'самодельное',
+  'jewellery': 'украшение', 'top': 'верх (одежда)', 'trousers or skirt': 'брюки или юбка', 'lingerie': 'бельё', 'shoes': 'обувь', 'armour patch': 'заплатка брони',
+  'decoration': 'декор', 'lamp': 'лампа', 'planter': 'кашпо', 'music box': 'музыкальная шкатулка', 'drone part': 'деталь дрона', 'treat': 'лакомство', 'sculpture': 'фигурка',
+  'Handmade {cat}': 'Самодельная вещь: {cat}', 'Made at the workbench from {list}.': 'Сделано за верстаком из: {list}.',
+  'gem': 'самоцвет', 'fabric': 'ткань', 'leather': 'кожа', 'soft': 'мягкое', 'flexible': 'гибкое', 'glowing': 'светится',
+  '🛠 Craft ({cat}): {calc} vs {#dc} — {word}': '🛠 Крафт ({cat}): {calc} против {dc} — {word}',
+  '{line} · part of the materials spoilt': '{line} · часть материалов испорчена',
+  'a masterpiece': 'шедевр', 'it works, but rough': 'вышло, но грубо', 'failed': 'не вышло',
+  '@@(skill)': '(навык)', '@@(her help)': '(её помощь)',
+  'Not something the workbench can make.': 'Такое верстак не сделает.', 'That needs adult content (18+) switched on.': 'Для этого нужен включённый контент 18+.',
+  'At most {#n} things on the bench.': 'Не больше {n} вещей на верстаке.', 'Missing materials.': 'Не хватает материалов.',
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -1364,6 +1392,31 @@ I18N.add('uk', {
   'rough': 'груба', 'fine': 'добротна', 'condition {#n}%': 'стан {n}%', 'found': 'знахідка',
 });
 
+// ---- 0.7.0: the workbench ----
+I18N.add('uk', {
+  'Workbench': 'Верстак', 'Craft skill: level {#n}': 'Навичка крафту: рівень {n}',
+  'Put 1-4 things on the bench, then say what you want to make.': 'Поклади на верстак 1–4 речі й скажи, що хочеш зробити.',
+  'e.g. a glowing pendant for her': 'напр. кулон, що світиться, для неї', 'Plan it': 'Спланувати', 'Thinking…': 'Думаю…', 'the game checks the materials': 'гра перевірить матеріали',
+  'Put something on the bench first.': 'Спершу поклади щось на верстак.', 'Say what you want to make.': 'Скажи, що хочеш зробити.',
+  'Not possible: {why}': 'Неможливо: {why}', 'The AI did not answer; guessed from keywords.': 'ШІ не відповів; вгадано за ключовими словами.',
+  'It will be: {cat}': 'Вийде: {cat}', 'Missing: {list}': 'Бракує: {list}', 'Uses: {list}': 'Піде: {list}',
+  'Chance {p} · ~{#n}s · quality {q} · {r}': 'Шанс {p} · ~{n} с · якість: {q} · {r}', 'decent': 'добра',
+  '{#n} × {tags}': '{n} × {tags}', 'anything': 'будь-що', '{a} or {b}': '{a} або {b}',
+  'Craft': 'Зробити', 'Change': 'Змінити', '~{#n}s of game time': '~{n} с ігрового часу',
+  'Making: {cat} · ~{#n}s left': 'Робота: {cat} · лишилось ~{n} с', 'Working at the workbench': 'Робота за верстаком', 'Work started at the workbench.': 'Робота за верстаком почалась.',
+  'Named: {name}': 'Назва: {name}', 'Name it': 'Дати назву', 'ask the AI': 'запитати ШІ', 'handmade': 'саморобне',
+  'jewellery': 'прикраса', 'top': 'верх (одяг)', 'trousers or skirt': 'штани чи спідниця', 'lingerie': 'білизна', 'shoes': 'взуття', 'armour patch': 'латка броні',
+  'decoration': 'декор', 'lamp': 'лампа', 'planter': 'вазон', 'music box': 'музична скринька', 'drone part': 'деталь дрона', 'treat': 'смаколик', 'sculpture': 'фігурка',
+  'Handmade {cat}': 'Саморобна річ: {cat}', 'Made at the workbench from {list}.': 'Зроблено за верстаком з: {list}.',
+  'gem': 'самоцвіт', 'fabric': 'тканина', 'leather': 'шкіра', 'soft': 'м\'яке', 'flexible': 'гнучке', 'glowing': 'світиться',
+  '🛠 Craft ({cat}): {calc} vs {#dc} — {word}': '🛠 Крафт ({cat}): {calc} проти {dc} — {word}',
+  '{line} · part of the materials spoilt': '{line} · частину матеріалів зіпсовано',
+  'a masterpiece': 'шедевр', 'it works, but rough': 'вийшло, але грубо', 'failed': 'не вийшло',
+  '@@(skill)': '(навичка)', '@@(her help)': '(її допомога)',
+  'Not something the workbench can make.': 'Такого верстак не зробить.', 'That needs adult content (18+) switched on.': 'Для цього потрібен увімкнений контент 18+.',
+  'At most {#n} things on the bench.': 'Не більше {n} речей на верстаку.', 'Missing materials.': 'Бракує матеріалів.',
+});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -1371,7 +1424,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.6.2.54';      // game build, shown in-game and in the file name
+  const BUILD = '0.7.0.56';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1478,6 +1531,7 @@ I18N.add('uk', {
       credits: 100,
       ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {} },
       items: [], itemSeq: 0,              // 0.6.0: everything material (ore, gifts…) — see ITEM_DEFS
+      skills: { craft: { xp: 0, recent: [] } },   // 0.7.0: the captain's craft skill (more skills later)
       sector: 0,
       loc: { kind: 'station' },          // station | asteroid | space
       pos: { x: CFG.station.x, y: CFG.station.y },
@@ -1679,7 +1733,7 @@ I18N.add('uk', {
     vinyl:   { name: 'Vintage vinyl record',  price: 120, cat: 'music', kind: 'keepsake',   desc: 'Rare record. She would love it.',  fx: { stress: -25, affinity: 3, intimacy: 1 } },
   };
   const REST = { price: 20, time: 15 };
-  const GIFT_WINDOW = 1800;
+  const GIFT_WINDOW = 1800;   // game seconds; repeated gifts of the same kind inside it count for less
 
   // ---------- 0.6.0: one item model — everything material is an item ----------
   // A catalog of templates (ITEM_DEFS) and instances in state.items: { id, def, qty, q, cond, origin, owner, t, keepsake? }.
@@ -1786,11 +1840,160 @@ I18N.add('uk', {
     }
     // knocked stacks may now match others: put identical things back together
     const list = items(state), out = [];
-    for (const it of list) { const same = it.owner !== 'her' && out.find(x => stackKey(x) === stackKey(it)); if (same) same.qty += it.qty; else out.push(it); }
+    for (const it of list) { const same = it.owner !== 'her' && !it.unique && out.find(x => !x.unique && stackKey(x) === stackKey(it)); if (same) same.qty += it.qty; else out.push(it); }
     state.items = out;
     return hit;
   }
   const WEAR = { hazard: { stacks: 1, dmg: [8, 20] }, fight: { per: 15, dmg: [6, 18] } };
+
+  // ---------- 0.7.0: the workbench — honest craft ----------
+  // The player puts 1-4 stacks on the bench and describes an idea in their own words. The model only maps the idea onto
+  // one of these categories; the code checks the materials (by tags), rolls the dice when the work starts (fixed in the
+  // save), spends game time, and makes the thing. The model then names and describes it from what it is made of.
+  // need: [{ tags, mode: 'any' | 'all', n }] (tags null = anything); alt: another way to meet the need.
+  const CRAFT = {
+    max: 4, nameMax: 40, descMax: 160, looksMax: 160,
+    cats: {
+      jewelry:    { name: 'jewellery',      kind: 'accessory', slot: 'accessory', dc: 12, time: 60, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery'] },
+      top:        { name: 'top',            kind: 'clothing',  slot: 'top',       dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
+      bottom:     { name: 'trousers or skirt', kind: 'clothing', slot: 'bottom',  dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
+      lingerie:   { name: 'lingerie',       kind: 'clothing',  slot: 'underwear', dc: 13, time: 70, need: [{ tags: ['fabric', 'soft'], mode: 'all', n: 1 }], tags: ['clothing', 'lingerie', 'explicit'], adult: true },
+      shoes:      { name: 'shoes',          kind: 'clothing',  slot: 'feet',      dc: 12, time: 70, need: [{ tags: ['leather'], n: 1 }], alt: [{ tags: ['fabric'], n: 1 }, { tags: ['flexible'], n: 1 }], tags: ['clothing'] },
+      armor:      { name: 'armour patch',   kind: 'armor',     slot: 'suit',      dc: 13, time: 90, need: [{ tags: ['metal'], n: 1 }, { tags: ['flexible', 'fabric', 'leather'], n: 1 }], tags: ['armour', 'work'] },
+      decor:      { name: 'decoration',     kind: 'decor',                        dc: 8,  time: 40, need: [{ tags: null, n: 1 }], tags: ['decor', 'cosy'] },
+      lamp:       { name: 'lamp',           kind: 'decor',                        dc: 12, time: 60, need: [{ tags: ['conductive'], n: 1 }, { tags: ['glowing'], n: 1 }], tags: ['decor', 'glowing', 'cosy'] },
+      planter:    { name: 'planter',        kind: 'decor',                        dc: 9,  time: 45, need: [{ tags: ['plant'], n: 1 }, { tags: null, n: 1 }], tags: ['decor', 'plant'] },
+      musicbox:   { name: 'music box',      kind: 'gadget',                       dc: 13, time: 80, need: [{ tags: ['tech'], n: 1 }, { tags: ['metal'], n: 1 }], tags: ['music', 'tech'] },
+      droneparts: { name: 'drone part',     kind: 'gadget',                       dc: 12, time: 80, need: [{ tags: ['tech'], n: 1 }, { tags: ['metal'], n: 1 }], tags: ['tech', 'drone'] },
+      treat:      { name: 'treat',          kind: 'consumable',                   dc: 8,  time: 40, need: [{ tags: ['food'], n: 1 }], tags: ['food'] },
+      sculpture:  { name: 'sculpture',      kind: 'decor',                        dc: 9,  time: 50, need: [{ tags: null, n: 1 }], tags: ['art'] },
+    },
+    partial: 3, valueByQ: [0, 0.7, 0.9, 1.15], recent: 5,
+    // style words the model may add from the idea; what a thing is made of and can do comes only from materials and category
+    styles: ['romantic', 'warm', 'cute', 'elegant', 'sturdy', 'cosy', 'playful', 'simple', 'bold'],
+  };
+  for (const [k, C] of Object.entries(CRAFT.cats)) ITEM_DEFS['craft.' + k] = { kind: C.kind, name: C.name, desc: null, tags: C.tags.slice(), rarity: 0, mass: 0, value: 1, store: 'captain', craft: k, adult: !!C.adult };
+  function skills(state) { if (!state.skills) state.skills = { craft: { xp: 0, recent: [] } }; return state.skills; }
+  function craftLevel(state) { return Math.min(10, Math.floor(Math.sqrt(skills(state).craft.xp / 5))); }
+  const fitsNeed = (x, need) => !need.tags || (need.mode === 'all' ? need.tags.every(t => itemTagsOf(x).includes(t)) : need.tags.some(t => itemTagsOf(x).includes(t)));
+  // Which units of the chosen stacks meet the category's needs. Every chosen stack not needed adds one unit as an accent.
+  function matchCraft(state, catKey, stackIds) {
+    const C = CRAFT.cats[catKey];
+    const stacks = (stackIds || []).map(id => items(state).find(x => x.id === id && x.owner !== 'her')).filter(Boolean);
+    const tryNeeds = needs => {
+      const left = new Map(stacks.map(x => [x.id, x.qty])), use = new Map(), missing = [];
+      for (const need of needs) {
+        let n = need.n;
+        // prefer stacks not used yet, so two needs do not eat one stack when another fits
+        for (const x of stacks.filter(x => fitsNeed(x, need)).sort((a, b) => (use.has(a.id) ? 1 : 0) - (use.has(b.id) ? 1 : 0))) {
+          const k = Math.min(n, left.get(x.id)); if (!k) continue;
+          left.set(x.id, left.get(x.id) - k); use.set(x.id, (use.get(x.id) || 0) + k); n -= k; if (!n) break;
+        }
+        if (n) missing.push({ tags: need.tags, mode: need.mode || 'any', n });
+      }
+      return { use, missing };
+    };
+    let r = tryNeeds(C.need);
+    if (r.missing.length && C.alt) { const r2 = tryNeeds(C.alt); if (!r2.missing.length) r = r2; }
+    if (!r.missing.length) for (const x of stacks) if (!r.use.has(x.id)) r.use.set(x.id, 1);   // accents
+    return { stacks, use: [...r.use].map(([id, qty]) => ({ id, qty })), missing: r.missing };
+  }
+  // The whole plan the player sees before starting: needs, chance, time, what it will likely be.
+  function craftPlanView(state, plan) {
+    const C = CRAFT.cats[plan && plan.cat];
+    if (!C) return { ok: false, reason: 'Not something the workbench can make.' };
+    if (C.adult && !(state.companion && state.companion.settings && state.companion.settings.adult)) return { ok: false, reason: 'That needs adult content (18+) switched on.' };
+    const m = matchCraft(state, plan.cat, plan.stackIds);
+    if (!m.stacks.length) return { ok: false, reason: 'Put something on the bench first.' };
+    if (m.stacks.length > CRAFT.max) return { ok: false, reason: `At most ${CRAFT.max} things on the bench.` };
+    const used = m.use.map(u => ({ x: items(state).find(y => y.id === u.id), qty: u.qty }));
+    const units = used.reduce((t, u) => t + u.qty, 0);
+    const maxR = used.reduce((t, u) => Math.max(t, itemRarity(u.x)), 0);
+    const atMax = used.reduce((t, u) => t + (itemRarity(u.x) === maxR ? u.qty : 0), 0);
+    const rarity = units && atMax * 2 >= units ? maxR : Math.max(0, maxR - 1);
+    const q = units ? Math.max(1, Math.min(3, Math.round(used.reduce((t, u) => t + (u.x.q || 2) * u.qty, 0) / units))) : 2;
+    const matValue = used.reduce((t, u) => t + (u.x.unique ? (u.x.value || 1) : unitValue(u.x.def, u.x.q, u.x.cond)) * u.qty, 0);
+    const lvl = craftLevel(state), help = state.companion ? crewHelp(state) : 0;
+    const mods = [{ v: Math.floor(lvl / 2), label: 'skill' }, { v: help >= 0.6 ? 2 : help >= 0.3 ? 1 : 0, label: 'her help' }].filter(x => x.v);
+    const dc = C.dc + 2 * Math.max(0, maxR - 1);
+    const mod = mods.reduce((t, x) => t + x.v, 0);
+    let p = 0; for (let d = 1; d <= 20; d++) if (d === 20 || (d !== 1 && d + mod >= dc)) p++;
+    const time = Math.round(C.time * (1 - 0.04 * lvl));
+    const style = (plan.tags || []).filter(t => CRAFT.styles.includes(t)).slice(0, 3);
+    const tags = [...new Set(used.flatMap(u => itemTagsOf(u.x)).filter(t => t !== 'ore').concat(C.tags, style, ['handmade']))];
+    const roomNeeded = !used.some(u => u.x.owner === 'captain' && u.qty === u.x.qty) && lockerUsed(state) >= STORE.captainMax;
+    return { ok: !m.missing.length && !roomNeeded, reason: m.missing.length ? 'Missing materials.' : roomNeeded ? `Your locker is full (${STORE.captainMax} things).` : null,
+      cat: plan.cat, catName: C.name, kind: C.kind, missing: m.missing, use: m.use.map(u => ({ id: u.id, qty: u.qty, name: itemName(items(state).find(y => y.id === u.id)) })),
+      dc, mods, chance: p / 20, time, q, rarity, rarityName: RARITY[rarity], tags, value: Math.max(1, Math.round(matValue * CRAFT.valueByQ[q])), matValue: Math.round(matValue), level: lvl };
+  }
+  function startCraft(state, plan) {
+    if (state.act) return fail('Busy: finish the current operation first.');
+    if (state.encounter) return fail('Finish the encounter first.');
+    const v = craftPlanView(state, plan);
+    if (!v.ok) return fail(v.reason);
+    const d20 = 1 + Math.floor(roll(state) * 20), mod = v.mods.reduce((t, x) => t + x.v, 0), total = d20 + mod;
+    const outcome = d20 === 20 ? 'crit' : d20 === 1 ? 'fail' : total >= v.dc ? 'success' : total >= v.dc - CRAFT.partial ? 'partial' : 'fail';
+    const q = Math.max(1, Math.min(3, v.q + (outcome === 'crit' ? 1 : outcome === 'partial' ? -1 : 0)));
+    const duration = Math.max(10, Math.round(v.time * (0.85 + 0.3 * roll(state))));
+    // the materials leave the inventory now; a failure gives part of them back
+    const used = [];
+    for (const u of v.use) {
+      const x = items(state).find(y => y.id === u.id);
+      used.push({ def: x.def, qty: u.qty, q: x.q, cond: x.cond, origin: x.origin, owner: x.owner, unique: x.unique ? Object.assign({}, x, { qty: 1 }) : null });
+      x.qty -= u.qty;
+    }
+    state.items = items(state).filter(x => x.qty > 0);
+    const job = { cat: v.cat, used, d20, mods: v.mods, total, dc: v.dc, outcome, q, rarity: v.rarity, tags: v.tags, value: Math.max(1, Math.round(v.matValue * CRAFT.valueByQ[q])),
+      idea: String(plan.idea || '').replace(/\s+/g, ' ').slice(0, 200), help: v.mods.some(x => x.label === 'her help') };
+    state.act = { type: 'craft', elapsed: 0, duration, job };
+    return { ok: true, events: [{ type: 'craftStart', cat: v.cat }] };
+  }
+  const CRAFT_WORD = { crit: 'a masterpiece', success: 'success', partial: 'it works, but rough', fail: 'failed' };
+  function craftLine(job) {
+    const sign = v => (v < 0 ? ' − ' : ' + ') + Math.abs(v);
+    return `🛠 Craft (${CRAFT.cats[job.cat].name}): ${job.d20}${job.mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${job.total} vs ${job.dc} — ${CRAFT_WORD[job.outcome]}`;
+  }
+  function finishCraft(state, job) {
+    const sk = skills(state).craft, C = CRAFT.cats[job.cat];
+    const same = sk.recent.filter(k => k === job.cat).length;
+    sk.xp += Math.max(1, Math.round(C.dc / 2 * (job.outcome === 'fail' ? 0.6 : 1) * Math.pow(0.5, same)));
+    sk.recent = sk.recent.concat(job.cat).slice(-CRAFT.recent);
+    const events = [];
+    if (job.outcome === 'fail') {
+      // half of the units are spoilt (rounded up); the rest come back as they were
+      let lose = Math.ceil(job.used.reduce((t, u) => t + u.qty, 0) / 2);
+      const back = [];
+      for (const u of job.used) { const k = Math.min(lose, u.qty); lose -= k; if (u.qty - k) back.push(Object.assign({}, u, { qty: u.qty - k })); }
+      for (const u of back) {
+        if (u.unique) { const it = Object.assign({}, u.unique); it.id = (state.itemSeq = (state.itemSeq || 0) + 1); items(state).push(it); }
+        else addItem(state, u.def, u.qty, { q: u.q, cond: u.cond, origin: u.origin, owner: u.owner });
+      }
+      events.push({ type: 'crafted', outcome: 'fail', cat: job.cat, line: craftLine(job), returned: back.map(u => ({ def: u.def, qty: u.qty })) });
+      return events;
+    }
+    const main = job.used.slice().sort((a, b) => b.qty - a.qty)[0];
+    const it = addItem(state, 'craft.' + job.cat, 1, { unique: true, origin: 'crafted', owner: 'captain', q: job.q, cond: 100, rarity: job.rarity, tags: job.tags, value: job.value,
+      name: `Handmade ${C.name}`, desc: `Made at the workbench from ${job.used.map(u => u.unique ? u.unique.name : ITEM_DEFS[u.def].name).join(', ')}.`, looks: null,
+      madeBy: 'captain', helped: !!job.help, idea: job.idea, named: false, mainMat: main ? main.def : null });
+    events.push({ type: 'crafted', outcome: job.outcome, cat: job.cat, itemId: it.id, line: craftLine(job), q: job.q, help: job.help });
+    return events;
+  }
+  // The model's name, description and look for a crafted thing, after the UI has run them through the safety filter.
+  function nameCrafted(state, itemId, r) {
+    const it = items(state).find(x => x.id === itemId && x.unique);
+    if (!it || !r) return fail('Unknown item.');
+    const clean = (t, n) => String(t || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+    const name = clean(r.name, CRAFT.nameMax);
+    if (!name) return fail('No name.');
+    it.name = name; it.desc = clean(r.desc, CRAFT.descMax) || it.desc; it.looks = clean(r.looks, CRAFT.looksMax) || null; it.named = true;
+    return { ok: true, events: [] };
+  }
+  function craftView(state) {
+    const a = state.act && state.act.type === 'craft' ? state.act : null;
+    return { level: craftLevel(state), xp: skills(state).craft.xp, cats: Object.entries(CRAFT.cats).filter(([, C]) => !C.adult || (state.companion && state.companion.settings.adult)).map(([k, C]) => ({ key: k, name: C.name, kind: C.kind, need: C.need, alt: C.alt || null, dc: C.dc })),
+      busy: a ? { cat: a.job.cat, catName: CRAFT.cats[a.job.cat].name, left: Math.ceil(a.duration - a.elapsed) } : null,
+      bench: items(state).filter(x => x.owner !== 'her').map(x => ({ id: x.id, name: itemName(x), qty: x.qty, tags: itemTagsOf(x), rarity: itemRarity(x), owner: x.owner })) };
+  }
   const TRADE = { makes: 0.8, needs: 1.25, stock: [3, 8], rareStock: [1, 2], restock: 600, giftSell: 0.5,
     quality: [0.6, 0.8, 1, 1.3, 1.7], cond: c => 0.3 + 0.7 * Math.max(0, Math.min(100, c)) / 100 };
   // A station's type comes from the seed: the home sector is always a mining station, so 0.5 runs stay as they were.
@@ -1804,7 +2007,11 @@ I18N.add('uk', {
   const OWNER_OF = { hold: 'ship', captain: 'captain' };
 
   function items(state) { if (!state.items) { state.items = []; state.itemSeq = state.itemSeq || 0; } return state.items; }
-  const stackKey = i => [i.def, i.owner, i.q, i.cond, i.origin].join('|');
+  const stackKey = i => i.unique ? 'u' + i.id : [i.def, i.owner, i.q, i.cond, i.origin].join('|');
+  // A crafted thing carries its own name, description, look, tags, rarity and value; a catalog thing takes them from ITEM_DEFS.
+  function itemName(x) { return (x && x.name) || (ITEM_DEFS[x.def] || {}).name || x.def; }
+  function itemTagsOf(x) { return (x && x.tags) || (ITEM_DEFS[x.def] || {}).tags || []; }
+  function itemRarity(x) { return x && x.rarity != null ? x.rarity : (ITEM_DEFS[x.def] || {}).rarity || 0; }
   // Put things where they belong; identical things stack. Her things never stack (each has its own story).
   function addItem(state, def, qty, extra) {
     const D = ITEM_DEFS[def];
@@ -1812,7 +2019,7 @@ I18N.add('uk', {
     if (!D || !(qty > 0)) return null;
     const it = Object.assign({ def, q: 2, cond: 100, origin: 'bought', owner: OWNER_OF[D.store] || 'captain' }, extra || {}, { qty });
     const list = items(state);
-    const same = it.owner !== 'her' && list.find(x => stackKey(x) === stackKey(it));
+    const same = it.owner !== 'her' && !it.unique && list.find(x => !x.unique && stackKey(x) === stackKey(it));
     if (same) { same.qty += qty; return same; }
     it.id = (state.itemSeq = (state.itemSeq || 0) + 1);
     it.t = Math.floor(state.time);
@@ -1843,13 +2050,13 @@ I18N.add('uk', {
   function inventoryView(state) {
     const stack = x => {
       const D = ITEM_DEFS[x.def] || {};
-      return { id: x.id, def: x.def, name: D.name || x.def, desc: D.desc || null, kind: D.kind, qty: x.qty, q: x.q, cond: x.cond, origin: x.origin, tags: D.tags || [],
-        rarity: D.rarity || 0, rarityName: RARITY[D.rarity || 0], keepsake: !!x.keepsake, t: x.t || 0,
-        value: D.ore ? price(state, D.ore) : sellPrice(state, x.def, x.q, x.cond), shop: D.shop || null, ore: D.ore || null };
+      return { id: x.id, def: x.def, name: itemName(x), desc: x.desc || D.desc || null, looks: x.looks || null, kind: D.kind, qty: x.qty, q: x.q, cond: x.cond, origin: x.origin, tags: itemTagsOf(x),
+        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique, named: x.named !== false,
+        value: D.ore ? price(state, D.ore) : itemPrice(state, x, 0), shop: D.shop || null, ore: D.ore || null };
     };
     const of = o => items(state).filter(x => x.owner === o).map(stack);
     return { hold: { used: cargoUsed(state), max: state.ship.cargoMax, stacks: of('ship') }, mine: { used: lockerUsed(state), max: STORE.captainMax, stacks: of('captain') }, hers: { stacks: of('her') } };
-  }   // game seconds; repeated gifts of the same kind inside it count for less
+  }
 
   function cond(state) { const c = state.companion; if (!c.cond) c.cond = { energy: 80, stress: 15 }; return c.cond; }
   function clamp01(v) { return Math.max(0, Math.min(100, v)); }
@@ -3053,7 +3260,7 @@ I18N.add('uk', {
     }
     const cargo = {};
     for (const [k, n] of Object.entries(holdOre(state))) cargo[ORES[k].name] = n;
-    const named = owner => { const m = {}; for (const x of items(state)) if (x.owner === owner) { const nm = (ITEM_DEFS[x.def] || {}).name || x.def; m[nm] = (m[nm] || 0) + x.qty; } return m; };
+    const named = owner => { const m = {}; for (const x of items(state)) if (x.owner === owner) { const nm = itemName(x); m[nm] = (m[nm] || 0) + x.qty; } return m; };
     return {
       location, target, sector: sec.name, depth: sec.depth, danger: state.encounter && state.encounter.stage === 'open' ? encounterDesc(state.encounter) : danger,
       fuelPct: Math.round(state.ship.fuel / CFG.fuelMax * 100), o2Pct: Math.round(state.ship.o2 / CFG.o2Max * 100),
@@ -3061,7 +3268,7 @@ I18N.add('uk', {
       credits: Math.floor(state.credits), gameTime: Math.floor(state.time),
       energy: Math.round(cond(state).energy), stress: Math.round(cond(state).stress),
       locker: Object.entries(named('captain')).map(([k, n]) => `${n} x ${k}`),
-      herThings: items(state).filter(x => x.owner === 'her').map(x => (ITEM_DEFS[x.def] || {}).name || x.def),
+      herThings: items(state).filter(x => x.owner === 'her').map(itemName),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
@@ -3084,6 +3291,8 @@ I18N.add('uk', {
       case 'mined': return e.full ? [2, 'The cargo hold is full.'] : [0, `Drilled ${e.units} ${ORES[e.ore].name}.`];
       case 'scanned': return [e.rich ? 2 : 1, `Scan done: ${ORES[e.ore].name}, ${e.left} units, ${DRILL.names[e.stability]} rock` + (e.rich ? ', and a rich vein.' : '.')];
       case 'hazard': return [3, `A fracture burst hit the ship: hull -${e.dmg}` + (e.lostUnit ? ', some ore lost.' : '.') + (e.worn && e.worn.length ? ` A crate in the hold took a knock (${e.worn.map(w => ITEM_DEFS[w.def].name).join(', ')}).` : '')];
+      case 'crafted': return e.outcome === 'fail' ? [1, `The captain tried to make a ${CRAFT.cats[e.cat].name} at the workbench and spoilt part of the materials.`]
+        : [2, `The captain made a ${CRAFT.cats[e.cat].name} at the workbench` + (e.help ? ', with your drones helping' : '') + (e.outcome === 'crit' ? ' — it came out beautifully' : e.outcome === 'partial' ? ' — it works, but it is rough' : '') + '.'];
       case 'rareFind': return [2, `A rare find in the rock: ${ITEM_DEFS[e.def].name}. Something worth showing off.`];
       case 'sold': return [e.earned >= 200 ? 2 : 1, `Sold ${e.units} units of ore for ${e.earned} credits.`];
       case 'refuel': return [0, 'Refuelled at the station.'];
@@ -3181,6 +3390,7 @@ I18N.add('uk', {
       case 'encounterEnd': return (e.lines || []).filter(l => !STAT_CHANGE.test(l)).join(' ') || `Encounter over: ${e.choice}.`;
       case 'gift': { const it = ITEMS[e.item]; return `You gave ${name}: ${it.name}` + (e.wanted ? ' — what she asked for.' : e.repeat ? ' (again).' : '.'); }
       case 'scanned': return null;
+      case 'crafted': return e.line + (e.outcome === 'fail' ? ' · part of the materials spoilt' : '');
       default: return null;
     }
   }
@@ -3204,6 +3414,7 @@ I18N.add('uk', {
       if (importance > 0) {
         extra = extra || {};
         if (!extra.note) { const n = eventNote(state, e); if (n) extra.note = n; }
+        if (e.type === 'crafted') extra.noteKind = 'roll';
         pushCompanionEvent(state, e.type, importance, text, extra);
       }
       // relationship changes from an encounter or a gift: their own coloured lines, after the event
@@ -3324,7 +3535,7 @@ I18N.add('uk', {
     if (it.owner === 'her') return fail('That is hers. It cannot be sold.');
     qty = Math.min(it.qty, Math.max(1, Math.floor(qty || it.qty)));
     let earned = 0;
-    for (let i = 0; i < qty; i++) earned += sellPrice(state, it.def, it.q, it.cond, i);
+    for (let i = 0; i < qty; i++) earned += itemPrice(state, it, i);
     const m = market(state);
     m[marketKey(it.def)] = (m[marketKey(it.def)] || 0) + qty;
     it.qty -= qty;
@@ -3334,12 +3545,19 @@ I18N.add('uk', {
     if (state.companion && earned >= 200) stressAdd(state, -5);
     return { ok: true, events: [{ type: 'sold', units: qty, earned, def: it.def }] };
   }
+  // What the station pays for one unit of this very thing. A crafted thing has its own value (capped at the
+  // materials' worth + 15% when it was made), and no station attitude: its worth is in what it means, not in trade.
+  function itemPrice(state, it, satShift) {
+    if (!it.unique) return sellPrice(state, it.def, it.q, it.cond, satShift);
+    const sat = (market(state)[marketKey(it.def)] || 0) + (satShift || 0);
+    return Math.max(1, Math.round((it.value || 1) * TRADE.cond(it.cond) * Math.pow(CFG.marketDecay, sat)));
+  }
   function sellItemPreview(state, itemId, qty) {
     const it = items(state).find(x => x.id === itemId);
     if (!it) return 0;
     qty = Math.min(it.qty, Math.max(1, Math.floor(qty || it.qty)));
     let earned = 0;
-    for (let i = 0; i < qty; i++) earned += sellPrice(state, it.def, it.q, it.cond, i);
+    for (let i = 0; i < qty; i++) earned += itemPrice(state, it, i);
     return earned;
   }
 
@@ -3536,6 +3754,7 @@ I18N.add('uk', {
     if (act) {
       if (act.type === 'travel') energyAdd(state, -0.05 * dt);
       if (act.type === 'drill' || act.type === 'scan') energyAdd(state, -0.15 * dt);
+      if (act.type === 'craft' && act.job.help) energyAdd(state, -0.05 * dt);   // her drones and hands at the bench
       if (act.type === 'rest') { energyAdd(state, 3 * dt); stressAdd(state, -1.5 * dt); }
       act.elapsed = Math.min(act.duration, act.elapsed + dt);
       if (act.type === 'travel') {
@@ -3568,6 +3787,8 @@ I18N.add('uk', {
           events.push(...finishDrill(state, act.astId, act.mode));
         } else if (act.type === 'scan') {
           events.push(...finishScan(state, act.astId));
+        } else if (act.type === 'craft') {
+          events.push(...finishCraft(state, act.job));
         } else if (act.type === 'rest') {
           relaxPressure(state, 1);
           events.push({ type: 'rested' });
@@ -3740,6 +3961,7 @@ I18N.add('uk', {
     if (state.v === 2) migrateItems(state);   // 0.6.0: cargo, locker and her keepsakes become items
     if (state.v !== VERSION) throw new Error('version');
     items(state);
+    skills(state);
     if (!state.scanned) state.scanned = {};
     if (!state.ship.up) state.ship.up = {};
     if (state.loc && state.loc.kind === 'station' && !state.act) dockRefill(state);
@@ -3768,6 +3990,7 @@ I18N.add('uk', {
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
     ITEM_DEFS, RARITY, STORE, items, addItem, takeItem, countItem, holdOre, lockerUsed, hookFits, inventoryView, sellOre, migrateItems,
     price, sellPreview, travelCost, stranded,
@@ -4068,6 +4291,74 @@ I18N.add('uk', {
     clutch: 'Opening! Got them again!', win: 'We did it. Breathe.', lose: 'They\'re boarding... stay with me.', escaped: 'Out! Burn, burn, burn!',
     enemyFlees: 'They\'re running!', draw: 'They\'ve had enough. So have I.',
   };
+  // ---------- 0.7.0: the workbench — two short calls: map an idea onto a category; name the result ----------
+  // The model never decides what exists or whether it worked: it only reads the idea, and later describes the thing
+  // from the materials the game used. Both answers are JSON, checked by code (known category, lengths, safety filter).
+  function craftMapPrompt(idea, materials, cats) {
+    return [
+      { role: 'system', content: `[TASK:CRAFTMAP] A space miner wants to make something at the ship's workbench. Map the idea onto ONE category from this list: ` +
+        cats.map(k => k.key + ' (' + k.name + ')').join(', ') + `. ` +
+        `If the idea is impossible with handwork and these materials (a living being, an engine, a weapon, food from metal, anything not a small handmade thing) answer {"impossible":true,"why":"<short reason>"}. ` +
+        `Answer with JSON only: {"cat":"<key>","tags":["<up to 3 words for its style or use, e.g. romantic, warm, glowing, cute, elegant, sturdy>"]}` },
+      { role: 'user', content: `Idea: ${String(idea || '').slice(0, 300)}\nMaterials on the bench: ${materials.join(', ') || 'none'}` },
+    ];
+  }
+  function parseCraftMap(raw, catKeys) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/);
+    if (!m) return { error: 'no answer' };
+    try {
+      const j = JSON.parse(m[0]);
+      if (j.impossible) return { impossible: true, why: String(j.why || '').replace(/\s+/g, ' ').slice(0, 120) };
+      if (!catKeys.includes(j.cat)) return { error: 'unknown category' };
+      const tags = (Array.isArray(j.tags) ? j.tags : []).filter(t => typeof t === 'string' && /^[a-z-]{2,16}$/.test(t)).slice(0, 3);
+      return { cat: j.cat, tags };
+    } catch (e) { return { error: 'bad answer' }; }
+  }
+  function craftNamePrompt(info, lang) {
+    return [
+      { role: 'system', content: `[TASK:CRAFTNAME] Name and describe a handmade thing the captain just made at a space ship's workbench. ` +
+        `Use ONLY the given materials and qualities; do not add materials, magic or powers. Write in ${lang || 'English'}. ` +
+        `name: at most 5 words; desc: one sentence (at most 25 words) about how it is made; looks: one sentence (at most 25 words) describing how it looks, for a picture later. ` +
+        `All people involved are adults. Answer with JSON only: {"name":"…","desc":"…","looks":"…"}` },
+      { role: 'user', content: `Kind: ${info.catName}. Made from: ${info.materials.join(', ')}. Quality: ${['', 'rough', 'decent', 'fine'][info.q] || 'decent'}. Tags: ${info.tags.join(', ')}.` +
+        (info.idea ? ` The captain's idea: ${String(info.idea).slice(0, 200)}` : '') },
+    ];
+  }
+  function parseCraftName(raw) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try {
+      const j = JSON.parse(m[0]);
+      const clean = (t, n) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').replace(/^["«]|["»]$/g, '').trim().slice(0, n) : '');
+      const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 160) };
+      if (!r.name) return null;
+      for (const k of ['name', 'desc', 'looks']) if (r[k] && !checkText(r[k]).ok) return null;   // the safety filter checks all three
+      return r;
+    } catch (e) { return null; }
+  }
+  // Offline (test stub) mapping by keywords, in English, Ukrainian and Russian.
+  const CRAFT_WORDS = [
+    ['lingerie', 'lingerie|bra|panties|stocking|білизн|ліфчик|трусик|панчох|бельё|белье|лифчик|трусик|чулк'],
+    ['jewelry', 'ring|necklace|pendant|bracelet|earring|jewel|кільц|каблучк|намист|кулон|браслет|сережк|кольц|ожерель|серьг'],
+    ['top', 'shirt|blouse|jacket|sweater|top|dress|сороч|блуз|куртк|светр|сукн|плаття|рубаш|кофт|платье'],
+    ['bottom', 'pants|trousers|skirt|shorts|штан|спідниц|шорт|брюк|юбк'],
+    ['shoes', 'shoe|boot|slipper|взутт|черевик|чобіт|тапоч|ботин|сапог|обув'],
+    ['armor', 'armou?r|patch|plate|броня|латк|заплат|бронь'],
+    ['lamp', 'lamp|light|nightlight|лампа|світильн|нічник|светильник|ночник'],
+    ['planter', 'planter|pot|vase|garden|вазон|горщик|горшок|ваз'],
+    ['musicbox', 'music box|musicbox|melody|музичн|шкатулк|музыкальн'],
+    ['droneparts', 'drone|дрон'],
+    ['treat', 'cake|cookie|pie|treat|candy|snack|торт|печиво|пиріг|цукерк|пирог|печенье|конфет|ласощ'],
+    ['sculpture', 'statue|figure|toy|sculpt|doll|фігурк|статуе|іграшк|скульпт|игрушк|фигурк'],
+    ['decor', 'decor|ornament|wall|frame|прикрас|рамк|декор|украшен'],
+  ];
+  function stubCraftMap(idea, catKeys) {
+    const t = String(idea || '').toLowerCase();
+    if (/engine|alive|living|weapon|gun|двигун|живий|живу|зброю|оружие|живое/.test(t)) return { impossible: true, why: 'that is not something you make by hand at a workbench' };
+    for (const [cat, re] of CRAFT_WORDS) if (catKeys.includes(cat) && new RegExp(re).test(t)) return { cat, tags: /romant|романт/.test(t) ? ['romantic'] : [] };
+    return { cat: catKeys.includes('sculpture') ? 'sculpture' : catKeys[0], tags: [] };
+  }
+
   function barksPrompt(c, lang) {
     return [
       { role: 'system', content: `[TASK:BARKS] You write short combat one-liners for ${c.name || 'the companion'}, a crew member on a small mining ship in a space fight. ` +
@@ -4381,6 +4672,14 @@ I18N.add('uk', {
           return { text: JSON.stringify(m ? [`The captain's name is ${m[1]}.`] : []), cost: 0, tokens: 0 };
         }
         if (sys.startsWith('[TASK:BARKS]')) return { text: JSON.stringify(DEFAULT_BARKS), cost: 0, tokens: 0 };
+        if (sys.startsWith('[TASK:CRAFTMAP]')) {
+          const keys = (sys.match(/list: (.*?)\. /) || [, ''])[1].split(', ').map(x => x.split(' ')[0]);
+          return { text: JSON.stringify(stubCraftMap(last.split('\n')[0].replace(/^Idea: /, ''), keys)), cost: 0, tokens: 0 };
+        }
+        if (sys.startsWith('[TASK:CRAFTNAME]')) {
+          const kind = (last.match(/Kind: ([^.]+)\./) || [, 'thing'])[1], from = (last.match(/Made from: ([^.]+)\./) || [, ''])[1];
+          return { text: JSON.stringify({ name: `Handmade ${kind}`, desc: `Made by hand from ${from}.`, looks: `A small handmade ${kind} of ${from}.` }), cost: 0, tokens: 0 };
+        }
         if (sys.startsWith('[TASK:INTERESTS]')) {
           const t = last.toLowerCase(), out = [];
           const kw = [['music|vinyl|song|музик|платів', 'tag:music', 'loves music'], ['book|novel|read|книж|книг|читат', 'tag:books', 'loves to read'],
@@ -4474,6 +4773,23 @@ I18N.add('uk', {
         const r = await llm.complete(barksPrompt(c, settings.lang), { maxTokens: 500, temperature: 0.8 });
         return { barks: parseBarks(r.text), cost: r.cost || 0 };
       } catch (e) { return { barks: Object.assign({}, DEFAULT_BARKS), cost: 0, error: e.message }; }
+    }
+
+    // 0.7.0: what the idea is (a category from the game's list), or that it cannot be made
+    async function craftPlan(idea, materials, cats) {
+      const keys = cats.map(k => k.key);
+      try {
+        const r = await llm.complete(craftMapPrompt(idea, materials, cats), { maxTokens: 120, temperature: 0.1 });
+        const j = parseCraftMap(r.text, keys);
+        return Object.assign(j.error ? stubCraftMap(idea, keys) : j, { cost: r.cost || 0, guessed: !!j.error });
+      } catch (e) { return Object.assign(stubCraftMap(idea, keys), { cost: 0, guessed: true, error: e.message }); }
+    }
+    // 0.7.0: a name, a line about how it is made and a line about how it looks, in the conversation language
+    async function craftName(info) {
+      try {
+        const r = await llm.complete(craftNamePrompt(info, settings.lang), { maxTokens: 220, temperature: 0.8 });
+        return { result: parseCraftName(r.text), cost: r.cost || 0 };
+      } catch (e) { return { result: null, cost: 0, error: e.message }; }
     }
 
     async function extractInterests(hooks) {
@@ -4589,7 +4905,7 @@ I18N.add('uk', {
       return { cost };
     }
 
-    return { chat, react, report, combatBarks, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, react, report, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -4639,7 +4955,7 @@ I18N.add('uk', {
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, DEFAULT_BARKS, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, DEFAULT_BARKS, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
@@ -4742,6 +5058,8 @@ function handle(events) {
         break;
       case 'hazard': line(LINES.hazard); sys(`Hazard: hull -${e.dmg}` + (e.lostUnit ? ', 1 unit lost' : '')); if (e.worn && e.worn.length) sys(`Crates knocked about: ${e.worn.map(w => SD.ITEM_DEFS[w.def].name).join(', ')}.`); break;
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
+      case 'craftStart': sys('Work started at the workbench.'); break;
+      case 'crafted': sys(e.line); if (e.outcome !== 'fail') setTimeout(() => nameCraft(e.itemId), 0); break;
       case 'sold': line(e.earned > 200 ? LINES.sold_big : LINES.sold); sys(`Sold ${e.units} units for ${e.earned} cr.`); break;
       case 'refuel': line(LINES.refuel); sys(`Refuelled +${e.units}.`); break;
       case 'repair': line(LINES.repair); sys(`Repaired +${e.pts} hull.`); break;
@@ -4940,7 +5258,7 @@ function renderPanel() {
     }
   } else if (a) {
     const label = a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : 'En route to asteroid')
-      : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
+      : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : a.type === 'craft' ? 'Working at the workbench' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
       (a.type === 'travel' ? `<div class="btns one">${button('Stop engines', () => act('stopTravel'), null, { sub: 'halt here, keep unused fuel' })}</div>` : '') + `</div>`;
   } else if (sel) {
@@ -5055,12 +5373,13 @@ function inventoryCard() {
     `<button class="chip${invKind === k ? ' on' : ''}" data-h="${(() => { const id = 'k' + Math.random().toString(36).slice(2, 8); handlers[id] = pick(invTab, k); return id; })()}">${esc(k === 'all' ? 'All' : KIND_LABEL[k] || k)}</button>`).join('') + `</div>`;
   if (!shown.length) h += `<p style="margin-top:8px">${invTab === 'hold' ? 'The hold is empty.' : invTab === 'mine' ? 'Your locker is empty. Station → Shop.' : 'Nothing of hers yet. Gifts she keeps show up here.'}</p>`;
   for (const x of shown) {
-    const info = [x.rarityName].concat(x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.cond < 100 ? [`condition ${x.cond}%`] : [], x.origin === 'found' ? ['found'] : [],
+    const info = [x.rarityName].concat(x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.cond < 100 ? [`condition ${x.cond}%`] : [], x.origin === 'found' ? ['found'] : [], x.crafted ? ['handmade'] : [],
       x.keepsake ? ['keepsake'] : docked ? [`${x.value} cr/unit here`] : []).join(' · ');
     let btn = '';
     if (invTab === 'mine' && x.shop && typeof giveGift === 'function') btn += button('Give', () => { giveGift(x.shop); renderShip(); }, why('giveItem', x.shop), { sub: esc(cs().character ? cs().character.name : '') });
+    if (x.crafted && !x.named) btn += button('Name it', () => nameCraft(x.id), null, { sub: 'ask the AI' });
     if (invTab !== 'hers') btn += button('Sell', () => invAct('sellItem', x.id), why('sellItem', x.id), { sub: docked ? `+${SD.sellItemPreview(state, x.id)} cr` : '' });
-    h += `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">${esc(info)}</div>${x.desc ? `<div class="t2">${esc(x.desc)}</div>` : ''}</div>${btn ? `<div class="act">${btn}</div>` : ''}</div></div>`;
+    h += `<div class="item inv"><div class="row"><div><b${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">${esc(info)}</div>${x.desc ? `<div class="t2"${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.desc)}</div>` : ''}${x.looks ? `<div class="t2" data-notr><i>${esc(x.looks)}</i></div>` : ''}</div>${btn ? `<div class="act">${btn}</div>` : ''}</div></div>`;
   }
   if (invTab === 'hold') h += `<p style="margin-top:8px">Prices drop when you sell a lot of one ore and recover over time.</p>` +
     (shown.some(x => x.ore) ? `<div class="btns one">${button('Sell all ore', () => invAct('sellAll'), why('sellAll'), { sub: docked ? `+${SD.sellPreview(state)} cr` : '' })}</div>` : '');
@@ -5068,11 +5387,71 @@ function inventoryCard() {
   if (invTab === 'hers') h += `<p style="margin-top:8px">What she was given and kept. Her things are hers: they cannot be sold.</p>`;
   return h + `<div class="why"></div></div>`;
 }
+// ---------- workbench (0.7.0): an idea in your words → the model picks a category → the game checks, rolls, makes ----------
+let bench = { sel: [], idea: '', plan: null, busy: false, note: '' };
+const benchPct = x => Math.round(x * 100) + '%';
+function needText(nd) { return `${nd.n} × ${nd.tags ? nd.tags.join(nd.mode === 'all' ? ' + ' : ' or ') : 'anything'}`; }
+async function planCraft() {
+  const ta = $('bench-idea'); bench.idea = ta ? ta.value.trim() : bench.idea;
+  if (!bench.sel.length) { bench.note = 'Put something on the bench first.'; renderShip(); return; }
+  if (!bench.idea) { bench.note = 'Say what you want to make.'; renderShip(); return; }
+  bench.busy = true; bench.note = ''; bench.plan = null; renderShip();
+  const cats = SD.craftView(state).cats, mats = bench.sel.map(id => state.items.find(x => x.id === id)).filter(Boolean).map(x => `${SD.itemName(x)} ×${x.qty}`);
+  let r;
+  try {
+    if (!comp) buildComp();
+    r = live() && !canSpend() ? Object.assign(Companion.stubCraftMap(bench.idea, cats.map(c => c.key)), { guessed: true }) : await comp.craftPlan(bench.idea, mats, cats);
+    addSpend(r.cost);
+  } catch (e) { r = Object.assign(Companion.stubCraftMap(bench.idea, cats.map(c => c.key)), { guessed: true }); }
+  bench.busy = false;
+  if (r.impossible) bench.note = 'Not possible: ' + (r.why || 'not something you make by hand');
+  else { bench.plan = { cat: r.cat, tags: r.tags || [], stackIds: bench.sel.slice(), idea: bench.idea }; if (r.guessed && live()) bench.note = 'The AI did not answer; guessed from keywords.'; }
+  renderShip();
+}
+// A name, a line about how it is made and how it looks, from the model (safety-checked); the template stays offline.
+async function nameCraft(id) {
+  const it = state.items.find(x => x.id === id && x.unique);
+  if (!it || it.named) return;
+  if (!comp) buildComp();
+  if (live() && !canSpend()) return;
+  const info = { catName: SD.CRAFT.cats[it.def.split('.')[1]].name, materials: [String(it.desc || '').replace(/^Made at the workbench from |\.$/g, '')], q: it.q, tags: it.tags || [], idea: it.idea || '' };
+  try {
+    const r = await comp.craftName(info);
+    addSpend(r.cost);
+    if (r.result && SD.nameCrafted(state, id, r.result).ok) { save(); sys(`Named: ${r.result.name}`); if (view === 'ship') renderShip(); }
+  } catch (e) {}
+}
+function workbenchCard() {
+  const cv = SD.craftView(state);
+  let h = `<div class="card"><h3>Workbench</h3><p class="t2">Craft skill: level ${cv.level}</p>`;
+  if (cv.busy) return h + `<p>Making: ${esc(cv.busy.catName)} · ~${cv.busy.left}s left</p></div>`;
+  bench.sel = bench.sel.filter(id => cv.bench.some(b => b.id === id));
+  h += `<p>Put 1-4 things on the bench, then say what you want to make.</p><div style="margin:6px 0">` + cv.bench.map(b => {
+    const on = bench.sel.includes(b.id), id = 'w' + Math.random().toString(36).slice(2, 8);
+    handlers[id] = () => { bench.sel = on ? bench.sel.filter(x => x !== b.id) : bench.sel.length < SD.CRAFT.max ? bench.sel.concat(b.id) : bench.sel; bench.plan = null; const t = $('bench-idea'); if (t) bench.idea = t.value; renderShip(); };
+    return `<button class="chip${on ? ' on' : ''}" data-h="${id}"><span data-notr>${esc(b.name)}</span> ×${b.qty}</button>`;
+  }).join('') + `</div>` +
+    `<textarea id="bench-idea" rows="2" maxlength="300" placeholder="e.g. a glowing pendant for her">${esc(bench.idea)}</textarea>` +
+    `<div class="btns one" style="margin-top:6px">${button(bench.busy ? 'Thinking…' : 'Plan it', () => { if (!bench.busy) planCraft(); }, null, { primary: true, sub: 'the game checks the materials' })}</div>`;
+  if (bench.note) h += `<p style="margin-top:6px">${esc(bench.note)}</p>`;
+  if (bench.plan) {
+    const v = SD.craftPlanView(state, bench.plan);
+    if (!v.cat) h += `<p>${esc(v.reason)}</p>`;
+    else {
+      h += `<div class="plan"><p><b>It will be: ${esc(v.catName)}</b></p>` +
+        (v.missing.length ? `<p class="bad">Missing: ${esc(v.missing.map(needText).join('; '))}</p>` : `<p>Uses: ${esc(v.use.map(u => `${u.name} ×${u.qty}`).join(', '))}</p>`) +
+        `<p class="t2">Chance ${benchPct(v.chance)} · ~${v.time}s · quality ${['', 'rough', 'decent', 'fine'][v.q]} · ${v.rarityName}</p>`;
+      h += `<div class="btns">` + button('Craft', () => { const p = bench.plan; bench.plan = null; bench.sel = []; bench.idea = ''; bench.note = ''; invAct('startCraft', p); }, v.ok ? why('startCraft', bench.plan) : v.reason, { primary: true, sub: `~${v.time}s of game time` }) +
+        button('Change', () => { bench.plan = null; renderShip(); }) + `</div></div>`;
+    }
+  }
+  return h + `<div class="why"></div></div>`;
+}
 function renderShip() {
   handlers = {};
   const st = state.stats, min = Math.floor(state.time / 60);
   $('view-ship').innerHTML =
-    inventoryCard() +
+    inventoryCard() + workbenchCard() +
     `<div class="card"><h3>Ship</h3><table>
       <tr><td>Hold capacity</td><td class="n">${state.ship.cargoMax}</td></tr>
       <tr><td>Max hull</td><td class="n">${SD.hullMax(state)}</td></tr>
@@ -5356,7 +5735,7 @@ function giveGift(id) {
 }
 // Event lines in chat: the player's note, coloured by kind (relationship changes, her wishes, a new stage).
 function eventLine(text, kind) {
-  const cls = kind === 'rel' ? 'note rel' : kind === 'stage' ? 'note rel stage' : kind === 'want' ? 'note want' : kind === 'cap' ? 'note cap' : 'note';
+  const cls = kind === 'rel' ? 'note rel' : kind === 'stage' ? 'note rel stage' : kind === 'want' ? 'note want' : kind === 'cap' ? 'note cap' : kind === 'roll' ? 'note roll' : 'note';
   return `<div class="${cls}">${esc(text)}</div>`;
 }
 // Older saves stored the model's instructions in event lines; show only the human part.

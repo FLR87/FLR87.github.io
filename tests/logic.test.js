@@ -1733,6 +1733,99 @@ test('0.6.2: wish hooks are tags now: a record found in a wreck fulfils a wish f
   assert.ok(r.ok && r.events[0].wanted, 'the wish counts it');
 });
 
+// ---------- 0.7.0: the workbench ----------
+const mat = (s, k, n, extra) => SD.addItem(s, 'mat.' + k, n, Object.assign({ origin: 'bought', owner: 'ship' }, extra || {}));
+const benchAt = seed => { const s = SD.newGame(seed); s.companion.character = { name: 'Mira', interests: [] }; return s; };
+const craftUntil = s => { for (let i = 0; i < 3000 && s.act; i++) { const ev = SD.tick(s, 0.1); SD.recordEvents(s, ev); if (ev.some(e => e.type === 'crafted')) return ev.find(e => e.type === 'crafted'); } return null; };
+
+test('0.7.0: the code checks the materials by tags; missing ones are named; adult categories need 18+', () => {
+  const s = benchAt(1);
+  const silk = mat(s, 'silk', 1), elec = mat(s, 'electronics', 1);
+  let v = SD.craftPlanView(s, { cat: 'top', stackIds: [silk.id] });
+  assert.ok(!v.ok && v.missing.length && v.missing[0].n === 1, 'a top needs two units of fabric');
+  mat(s, 'silk', 1);
+  v = SD.craftPlanView(s, { cat: 'top', stackIds: [silk.id] });
+  assert.ok(v.ok, v.reason);
+  assert.deepStrictEqual(v.use.map(u => u.qty), [2]);
+  v = SD.craftPlanView(s, { cat: 'lamp', stackIds: [elec.id] });
+  assert.ok(!v.ok && v.missing.some(m => m.tags.includes('glowing')), 'a lamp needs something that glows');
+  const lum = mat(s, 'luminite', 1);
+  v = SD.craftPlanView(s, { cat: 'lamp', stackIds: [elec.id, lum.id] });
+  assert.ok(v.ok && v.rarity >= 2 && v.dc > SD.CRAFT.cats.lamp.dc, 'rare materials: a rarer result and a harder roll');
+  assert.ok(v.tags.includes('glowing') && v.tags.includes('handmade'));
+  assert.ok(!SD.craftPlanView(s, { cat: 'lingerie', stackIds: [silk.id] }).ok, 'lingerie needs 18+');
+  s.companion.settings.adult = true;
+  assert.ok(SD.craftPlanView(s, { cat: 'lingerie', stackIds: [silk.id] }).ok);
+  assert.ok(!SD.craftPlanView(s, { cat: 'engine', stackIds: [silk.id] }).ok, 'only known categories');
+  // shoes: leather, or fabric + something flexible
+  const t = benchAt(2), cloth = mat(t, 'synthcloth', 1), poly = mat(t, 'polymer', 1);
+  assert.ok(SD.craftPlanView(t, { cat: 'shoes', stackIds: [cloth.id, poly.id] }).ok, 'the other way to make shoes');
+  // the model's style words are kept only from a short list
+  assert.deepStrictEqual(SD.craftPlanView(t, { cat: 'decor', stackIds: [cloth.id], tags: ['romantic', 'explicit', 'glowing'] }).tags.filter(x => ['romantic', 'explicit', 'glowing'].includes(x)), ['romantic']);
+});
+
+test('0.7.0: crafting takes game time, rolls once (fixed in the save), makes a unique handmade thing worth at most materials + 15%', () => {
+  let done = null;
+  for (let sd = 1; sd < 200 && !done; sd++) {
+    const s = benchAt(sd);
+    const a = mat(s, 'electronics', 1), b = mat(s, 'scrap', 2);
+    const v = SD.craftPlanView(s, { cat: 'droneparts', stackIds: [a.id, b.id] });
+    const r = SD.startCraft(s, { cat: 'droneparts', stackIds: [a.id, b.id], idea: 'a better arm for her drone' });
+    assert.ok(r.ok, r.reason);
+    assert.strictEqual(s.act.type, 'craft');
+    assert.ok(!s.items.some(x => x.def === 'mat.electronics'), 'materials leave the inventory at the start');
+    const copy = SD.deserialize(SD.serialize(s));
+    const ev = craftUntil(s), ev2 = craftUntil(copy);
+    assert.deepStrictEqual([ev.outcome, ev.line], [ev2.outcome, ev2.line], 'a reload does not re-roll');
+    if (ev.outcome === 'fail') continue;
+    const it = s.items.find(x => x.id === ev.itemId);
+    assert.ok(it && it.unique && it.origin === 'crafted' && it.owner === 'captain' && it.tags.includes('handmade'));
+    assert.ok(it.value <= Math.ceil(v.matValue * 1.15), `${it.value} vs materials ${v.matValue}`);
+    s.loc = { kind: 'station' };
+    assert.ok(SD.itemPrice(s, it, 0) <= Math.ceil(v.matValue * 1.15), 'selling never beats the materials by more than 15%');
+    done = s;
+  }
+  assert.ok(done, 'a successful craft');
+  assert.ok(SD.craftView(done).xp > 0, 'the skill grew');
+  // a second thing of the same kind does not stack with the first
+  done.items.push(Object.assign({}, done.items.find(x => x.unique), { id: 999 }));
+  assert.strictEqual(done.items.filter(x => x.unique).length, 2);
+});
+
+test('0.7.0: a failed craft spoils half of the materials and gives the rest back; the chat shows the roll', () => {
+  let failed = null;
+  for (let sd = 1; sd < 400 && !failed; sd++) {
+    const s = benchAt(sd); s.companion.cond = { energy: 10, stress: 100 };   // no help from her
+    const a = mat(s, 'iridium', 2), b = mat(s, 'synthcloth', 2);
+    if (!SD.startCraft(s, { cat: 'armor', stackIds: [a.id, b.id] }).ok) continue;
+    const ev = craftUntil(s);
+    if (ev.outcome === 'fail') failed = { s, ev };
+  }
+  assert.ok(failed, 'a failure');
+  const units = failed.s.items.filter(x => x.def.startsWith('mat.')).reduce((t, x) => t + x.qty, 0);
+  assert.strictEqual(units, 3, 'the armour takes 1 iridium + 1 cloth (2 stay in the inventory); of the 2 used, 1 is spoilt and 1 comes back');
+  assert.ok(failed.s.companion.events.some(e => e.type === 'crafted' && e.noteKind === 'roll' && /^🛠 Craft \(armour patch\)/.test(e.note)));
+});
+
+test('0.7.0: not while busy or in an encounter; the skill grows less for the same thing again; names are cleaned', () => {
+  const s = benchAt(3);
+  const a = mat(s, 'scrap', 5);
+  s.act = { type: 'drill', elapsed: 0, duration: 5 };
+  assert.ok(!SD.startCraft(s, { cat: 'sculpture', stackIds: [a.id] }).ok);
+  s.act = null; s.encounter = { stage: 'open' };
+  assert.ok(!SD.startCraft(s, { cat: 'sculpture', stackIds: [a.id] }).ok);
+  s.encounter = null;
+  const gains = [];
+  for (let i = 0; i < 3; i++) { const x0 = SD.craftView(s).xp; SD.startCraft(s, { cat: 'sculpture', stackIds: [s.items.find(x => x.def === 'mat.scrap').id] }); craftUntil(s); gains.push(SD.craftView(s).xp - x0); }
+  assert.ok(gains[2] < gains[0], 'diminishing: ' + gains);
+  const it = s.items.find(x => x.unique);
+  if (it) {
+    assert.ok(SD.nameCrafted(s, it.id, { name: '  A very long name that goes on and on and on forever and ever  ', desc: 'line one\nline two', looks: '' }).ok);
+    assert.ok(it.name.length <= SD.CRAFT.nameMax && !/\n/.test(it.desc) && it.named);
+    assert.ok(!SD.nameCrafted(s, it.id, { name: '' }).ok, 'no empty names');
+  }
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

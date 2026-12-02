@@ -95,6 +95,21 @@ for (let seed = 1; seed < 40; seed++) {
   put('report', SD.reportText(SD.reportData(s)).split('\n'));
   for (const m of s.companion.memory.messages || []) put('mem', m.note);
 }
+// 3. the workbench (0.7.0): plan reasons, the roll line, the template name and description
+for (let seed = 1; seed < 30; seed++) {
+  const s = game(seed); s.companion.settings.adult = seed % 2 === 0;
+  const ids = ['silk', 'electronics', 'luminite', 'scrap', 'spices', 'seeds', 'leather', 'polymer'].map(k => SD.addItem(s, 'mat.' + k, 2, { origin: 'bought', owner: 'ship' }).id);
+  for (const cat of Object.keys(SD.CRAFT.cats).concat(['engine'])) {
+    const pick = [ids[seed % ids.length], ids[(seed + 3) % ids.length]];
+    const v = SD.craftPlanView(s, { cat, stackIds: pick });
+    put('craft plan', v.reason); if (v.catName) put('craft plan', [v.catName, v.rarityName]);
+    const t = clone(s);
+    if (!SD.startCraft(t, { cat, stackIds: pick }).ok) continue;
+    for (let i = 0; i < 2000 && t.act; i++) SD.recordEvents(t, SD.tick(t, 0.1));
+    notes(t);
+    for (const x of t.items.filter(x => x.unique)) put('craft item', [x.name, x.desc]);
+  }
+}
 const miss = [...seen].filter(([x]) => I.tr(x) === x);
 console.error('encounter kinds', kinds, 'lines', seen.size, 'untranslated', miss.length);
 const by = {}; for (const [x, w] of miss) (by[w.split(' ')[0]] = by[w.split(' ')[0]] || []).push(x);

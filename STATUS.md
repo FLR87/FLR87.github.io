@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.6.2** (live 0.6.2.55) · Loot, wear, gift shops by station, tag hooks — layer 0.6 complete · 2026-12-02
+Build: **0.7.0** · The workbench: honest craft · 2026-12-02
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,10 +12,11 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.6.2) at a glance
+## The game today (0.7.0) at a glance
 - **World:** procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
+- **Craft (0.7.0):** a workbench in the Ship tab: 1-4 stacks + an idea in your words → the model only picks a category (13: jewellery, clothes, lingerie 18+, shoes, armour patch, decor, lamp, planter, music box, drone part, treat, sculpture) → the code checks materials by tags, rolls d20 + skill + her help (fixed in the save), spends game time → a unique handmade thing named by the model (safety-checked); craft skill.
 - **Items and trade (0.6):** everything material is an item (template, quality, condition, origin, owner); 4 station types with their own stock, gift shop and attitude; saturation both ways, a spread on every purchase; loot from wrecks, pirates, rescues, meteor streams, deep rock; wear on crates.
 - **Threat (0.5):** encounters (pirates, distress, wrecks, meteors) with visible costs and chances; she prefers an option and may insist; a full-screen turn-based fight with power distribution, abilities and her actions; losing means being boarded and her injury.
 - **Her (0.2-0.5):** Kindroid-style character and memory; energy and stress from events; trust / affinity / intimacy with stages by meaning and a daily cap; dice for attempts with pressure; her wishes (universal and from her interests, by tags), promises, refusals of risk; appreciation; reports with exact numbers; reactions to events.
@@ -23,8 +24,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. **0.7.0 — the workbench and craft** (TZ «Матеріальний світ» §4): an idea in the player's words → the model only picks a category → the code checks the materials → dice (skill + her help) → the model names and describes the result; craft skill; game time per craft.
-2. 0.7.1 — handmade gifts, reactions by tags (diminishing returns by tags), ship decor.
+1. **0.7.1 — handmade gifts**: give crafted things to her (reactions by tags and her interests, handmade counts more, diminishing returns by tags), ship decor (cosiness, her stress in dock); her drone part helps her drones.
 3. 0.8.0 / 0.8.1 — equipment for both (functional and visible outfits), her choice to wear a gift, the adult wardrobe (18+), armour and work clothes with capped effects; the captain's appearance field.
 4. Layer 0.9 — **ship interior and shared activities** (approved direction, TZ section): rooms, activities with her will, rituals, the card game Speed (Spit), joint projects, moments, the drinks machine «Поцілунок Безодні» with tipsy events (consent rules in code), intimacy with her cabin and consent; scenes played by the model or as a short summary — the player's choice.
 4b. Layer 0.10 — procedural contracts and NPCs (proposal).
@@ -42,8 +42,8 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (110)
-node tests/companion.test.js  # companion + contract tests (64)
+node tests/logic.test.js      # logic tests (114)
+node tests/companion.test.js  # companion + contract tests (65)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
 node build.js                 # -> dist/spacedream-v<BUILD>.html, dist/spacedream.html, site/
@@ -53,6 +53,7 @@ node tests/ui.meaning.js      #   shop, gift, rest, crew
 node tests/ui.combat.js       #   full-screen combat: enter, reload, exit
 node tests/ui.i18n.js         #   languages: switch, every tab, an encounter and a fight in Ukrainian
 node tests/ui.inventory.js    #   inventory, station shop, a 0.5-format save
+node tests/ui.craft.js        #   workbench: plan, craft, the result, Ukrainian
 ```
 Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/spacedream.html`, or `SD_PAGE=../site/index.html` for the split site.
 
@@ -68,6 +69,18 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.7.0 — the workbench: honest craft
+- Workbench card in the Ship tab: put 1-4 stacks from the hold or the locker on the bench (chips), write the idea in your own words, "Plan it". The model only maps the idea onto one of 13 categories (`[TASK:CRAFTMAP]`, JSON) or says it is impossible (a living being, an engine…); a broken answer or the stub falls back to keywords (English, Ukrainian, Russian). Style words from the model are kept only from a short list (romantic, warm, cute, elegant, sturdy, cosy, playful, simple, bold).
+- The code checks the materials by tags (`CRAFT.cats[k].need`, an `alt` way for shoes), names what is missing, uses the needed units and one unit of every other stack as an accent. Lingerie only with 18+ on.
+- The plan shows the category, what will be used, the chance, the time, the quality and the rarity. Rarity comes from the materials (the rarest if it is at least half of the units, else one lower); rare materials make the roll harder.
+- Crafting is an act with game time (category time × skill × a little dice), not in flight, drilling or an encounter. The roll happens at the start and is fixed in the save: d20 + skill/2 + her help (+1 / +2 by crew help) vs the category DC. 20: quality +1; partial (short by ≤3): quality −1; fail (or a 1): half of the units spoilt, the rest come back as they were.
+- The result is a unique item (`craft.<category>` template + its own name, description, look, tags with `handmade`, rarity, value). Value ≤ materials × 1.15 (quality 3; 0.9 / 0.7 for lower): selling never pays more than the materials + 15%; crafted things sell without station attitude. They never stack.
+- After the craft the model names it (`[TASK:CRAFTNAME]`: name ≤ 5 words, how it is made, how it looks — in the conversation language); the safety filter checks all three; offline the template name stays and the inventory offers "Name it".
+- Craft skill (`state.skills.craft`): XP by the category's difficulty, less on a fail, halved for each of the last 5 crafts of the same category; level = √(xp/5), up to 10.
+- The roll goes to the chat as a coloured line (`🛠 Craft (lamp): 14 + 1 (skill) + 2 (her help) = 17 vs 16 — success`); she hears about it (with her drones helping, a masterpiece, rough, or spoilt).
+- Polish: the GIFT_WINDOW comment back on its line.
+- Tests: 114 logic + 65 companion + 13 i18n + 7 browser tests (new `tests/ui.craft.js`). Coverage now includes the workbench: ~3240 lines, 0 untranslated in both languages.
 
 ## 0.6.2 — loot, wear, gift shops by station, tag hooks (layer 0.6 complete)
 - Rare finds (never sold by a station): iridium (rare; depth 2+, unstable rock, also pirate trophies), luminite (epic; depth 3+, stability 2+, also deep wrecks), fog pearl (legendary; deep wrecks, strong pirates). A drill cycle on deep unstable rock has a small chance (×stability) to turn one up; the log and her event say so.

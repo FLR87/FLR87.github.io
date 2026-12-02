@@ -511,3 +511,28 @@ I18N.add('ru', {
   'Crates knocked about: {list}.': 'Ящики побило: {list}.', 'Rare find in the rock: {item} ×{#n}.': 'Редкая находка в породе: {item} ×{n}.',
   'rough': 'грубая', 'fine': 'добротная', 'condition {#n}%': 'состояние {n}%', 'found': 'находка',
 });
+
+// ---- 0.7.0: the workbench ----
+I18N.add('ru', {
+  'Workbench': 'Верстак', 'Craft skill: level {#n}': 'Навык крафта: уровень {n}',
+  'Put 1-4 things on the bench, then say what you want to make.': 'Положи на верстак 1–4 вещи и скажи, что хочешь сделать.',
+  'e.g. a glowing pendant for her': 'напр. светящийся кулон для неё', 'Plan it': 'Спланировать', 'Thinking…': 'Думаю…', 'the game checks the materials': 'игра проверит материалы',
+  'Put something on the bench first.': 'Сначала положи что-нибудь на верстак.', 'Say what you want to make.': 'Скажи, что хочешь сделать.',
+  'Not possible: {why}': 'Невозможно: {why}', 'The AI did not answer; guessed from keywords.': 'ИИ не ответил; угадано по ключевым словам.',
+  'It will be: {cat}': 'Получится: {cat}', 'Missing: {list}': 'Не хватает: {list}', 'Uses: {list}': 'Уйдёт: {list}',
+  'Chance {p} · ~{#n}s · quality {q} · {r}': 'Шанс {p} · ~{n} с · качество: {q} · {r}', 'decent': 'хорошая',
+  '{#n} × {tags}': '{n} × {tags}', 'anything': 'что угодно', '{a} or {b}': '{a} или {b}',
+  'Craft': 'Сделать', 'Change': 'Изменить', '~{#n}s of game time': '~{n} с игрового времени',
+  'Making: {cat} · ~{#n}s left': 'Работа: {cat} · осталось ~{n} с', 'Working at the workbench': 'Работа за верстаком', 'Work started at the workbench.': 'Работа за верстаком началась.',
+  'Named: {name}': 'Название: {name}', 'Name it': 'Дать название', 'ask the AI': 'спросить ИИ', 'handmade': 'самодельное',
+  'jewellery': 'украшение', 'top': 'верх (одежда)', 'trousers or skirt': 'брюки или юбка', 'lingerie': 'бельё', 'shoes': 'обувь', 'armour patch': 'заплатка брони',
+  'decoration': 'декор', 'lamp': 'лампа', 'planter': 'кашпо', 'music box': 'музыкальная шкатулка', 'drone part': 'деталь дрона', 'treat': 'лакомство', 'sculpture': 'фигурка',
+  'Handmade {cat}': 'Самодельная вещь: {cat}', 'Made at the workbench from {list}.': 'Сделано за верстаком из: {list}.',
+  'gem': 'самоцвет', 'fabric': 'ткань', 'leather': 'кожа', 'soft': 'мягкое', 'flexible': 'гибкое', 'glowing': 'светится',
+  '🛠 Craft ({cat}): {calc} vs {#dc} — {word}': '🛠 Крафт ({cat}): {calc} против {dc} — {word}',
+  '{line} · part of the materials spoilt': '{line} · часть материалов испорчена',
+  'a masterpiece': 'шедевр', 'it works, but rough': 'вышло, но грубо', 'failed': 'не вышло',
+  '@@(skill)': '(навык)', '@@(her help)': '(её помощь)',
+  'Not something the workbench can make.': 'Такое верстак не сделает.', 'That needs adult content (18+) switched on.': 'Для этого нужен включённый контент 18+.',
+  'At most {#n} things on the bench.': 'Не больше {n} вещей на верстаке.', 'Missing materials.': 'Не хватает материалов.',
+});

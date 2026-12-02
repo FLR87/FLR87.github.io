@@ -274,6 +274,74 @@
     clutch: 'Opening! Got them again!', win: 'We did it. Breathe.', lose: 'They\'re boarding... stay with me.', escaped: 'Out! Burn, burn, burn!',
     enemyFlees: 'They\'re running!', draw: 'They\'ve had enough. So have I.',
   };
+  // ---------- 0.7.0: the workbench — two short calls: map an idea onto a category; name the result ----------
+  // The model never decides what exists or whether it worked: it only reads the idea, and later describes the thing
+  // from the materials the game used. Both answers are JSON, checked by code (known category, lengths, safety filter).
+  function craftMapPrompt(idea, materials, cats) {
+    return [
+      { role: 'system', content: `[TASK:CRAFTMAP] A space miner wants to make something at the ship's workbench. Map the idea onto ONE category from this list: ` +
+        cats.map(k => k.key + ' (' + k.name + ')').join(', ') + `. ` +
+        `If the idea is impossible with handwork and these materials (a living being, an engine, a weapon, food from metal, anything not a small handmade thing) answer {"impossible":true,"why":"<short reason>"}. ` +
+        `Answer with JSON only: {"cat":"<key>","tags":["<up to 3 words for its style or use, e.g. romantic, warm, glowing, cute, elegant, sturdy>"]}` },
+      { role: 'user', content: `Idea: ${String(idea || '').slice(0, 300)}\nMaterials on the bench: ${materials.join(', ') || 'none'}` },
+    ];
+  }
+  function parseCraftMap(raw, catKeys) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/);
+    if (!m) return { error: 'no answer' };
+    try {
+      const j = JSON.parse(m[0]);
+      if (j.impossible) return { impossible: true, why: String(j.why || '').replace(/\s+/g, ' ').slice(0, 120) };
+      if (!catKeys.includes(j.cat)) return { error: 'unknown category' };
+      const tags = (Array.isArray(j.tags) ? j.tags : []).filter(t => typeof t === 'string' && /^[a-z-]{2,16}$/.test(t)).slice(0, 3);
+      return { cat: j.cat, tags };
+    } catch (e) { return { error: 'bad answer' }; }
+  }
+  function craftNamePrompt(info, lang) {
+    return [
+      { role: 'system', content: `[TASK:CRAFTNAME] Name and describe a handmade thing the captain just made at a space ship's workbench. ` +
+        `Use ONLY the given materials and qualities; do not add materials, magic or powers. Write in ${lang || 'English'}. ` +
+        `name: at most 5 words; desc: one sentence (at most 25 words) about how it is made; looks: one sentence (at most 25 words) describing how it looks, for a picture later. ` +
+        `All people involved are adults. Answer with JSON only: {"name":"…","desc":"…","looks":"…"}` },
+      { role: 'user', content: `Kind: ${info.catName}. Made from: ${info.materials.join(', ')}. Quality: ${['', 'rough', 'decent', 'fine'][info.q] || 'decent'}. Tags: ${info.tags.join(', ')}.` +
+        (info.idea ? ` The captain's idea: ${String(info.idea).slice(0, 200)}` : '') },
+    ];
+  }
+  function parseCraftName(raw) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try {
+      const j = JSON.parse(m[0]);
+      const clean = (t, n) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').replace(/^["«]|["»]$/g, '').trim().slice(0, n) : '');
+      const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 160) };
+      if (!r.name) return null;
+      for (const k of ['name', 'desc', 'looks']) if (r[k] && !checkText(r[k]).ok) return null;   // the safety filter checks all three
+      return r;
+    } catch (e) { return null; }
+  }
+  // Offline (test stub) mapping by keywords, in English, Ukrainian and Russian.
+  const CRAFT_WORDS = [
+    ['lingerie', 'lingerie|bra|panties|stocking|білизн|ліфчик|трусик|панчох|бельё|белье|лифчик|трусик|чулк'],
+    ['jewelry', 'ring|necklace|pendant|bracelet|earring|jewel|кільц|каблучк|намист|кулон|браслет|сережк|кольц|ожерель|серьг'],
+    ['top', 'shirt|blouse|jacket|sweater|top|dress|сороч|блуз|куртк|светр|сукн|плаття|рубаш|кофт|платье'],
+    ['bottom', 'pants|trousers|skirt|shorts|штан|спідниц|шорт|брюк|юбк'],
+    ['shoes', 'shoe|boot|slipper|взутт|черевик|чобіт|тапоч|ботин|сапог|обув'],
+    ['armor', 'armou?r|patch|plate|броня|латк|заплат|бронь'],
+    ['lamp', 'lamp|light|nightlight|лампа|світильн|нічник|светильник|ночник'],
+    ['planter', 'planter|pot|vase|garden|вазон|горщик|горшок|ваз'],
+    ['musicbox', 'music box|musicbox|melody|музичн|шкатулк|музыкальн'],
+    ['droneparts', 'drone|дрон'],
+    ['treat', 'cake|cookie|pie|treat|candy|snack|торт|печиво|пиріг|цукерк|пирог|печенье|конфет|ласощ'],
+    ['sculpture', 'statue|figure|toy|sculpt|doll|фігурк|статуе|іграшк|скульпт|игрушк|фигурк'],
+    ['decor', 'decor|ornament|wall|frame|прикрас|рамк|декор|украшен'],
+  ];
+  function stubCraftMap(idea, catKeys) {
+    const t = String(idea || '').toLowerCase();
+    if (/engine|alive|living|weapon|gun|двигун|живий|живу|зброю|оружие|живое/.test(t)) return { impossible: true, why: 'that is not something you make by hand at a workbench' };
+    for (const [cat, re] of CRAFT_WORDS) if (catKeys.includes(cat) && new RegExp(re).test(t)) return { cat, tags: /romant|романт/.test(t) ? ['romantic'] : [] };
+    return { cat: catKeys.includes('sculpture') ? 'sculpture' : catKeys[0], tags: [] };
+  }
+
   function barksPrompt(c, lang) {
     return [
       { role: 'system', content: `[TASK:BARKS] You write short combat one-liners for ${c.name || 'the companion'}, a crew member on a small mining ship in a space fight. ` +
@@ -587,6 +655,14 @@
           return { text: JSON.stringify(m ? [`The captain's name is ${m[1]}.`] : []), cost: 0, tokens: 0 };
         }
         if (sys.startsWith('[TASK:BARKS]')) return { text: JSON.stringify(DEFAULT_BARKS), cost: 0, tokens: 0 };
+        if (sys.startsWith('[TASK:CRAFTMAP]')) {
+          const keys = (sys.match(/list: (.*?)\. /) || [, ''])[1].split(', ').map(x => x.split(' ')[0]);
+          return { text: JSON.stringify(stubCraftMap(last.split('\n')[0].replace(/^Idea: /, ''), keys)), cost: 0, tokens: 0 };
+        }
+        if (sys.startsWith('[TASK:CRAFTNAME]')) {
+          const kind = (last.match(/Kind: ([^.]+)\./) || [, 'thing'])[1], from = (last.match(/Made from: ([^.]+)\./) || [, ''])[1];
+          return { text: JSON.stringify({ name: `Handmade ${kind}`, desc: `Made by hand from ${from}.`, looks: `A small handmade ${kind} of ${from}.` }), cost: 0, tokens: 0 };
+        }
         if (sys.startsWith('[TASK:INTERESTS]')) {
           const t = last.toLowerCase(), out = [];
           const kw = [['music|vinyl|song|музик|платів', 'tag:music', 'loves music'], ['book|novel|read|книж|книг|читат', 'tag:books', 'loves to read'],
@@ -680,6 +756,23 @@
         const r = await llm.complete(barksPrompt(c, settings.lang), { maxTokens: 500, temperature: 0.8 });
         return { barks: parseBarks(r.text), cost: r.cost || 0 };
       } catch (e) { return { barks: Object.assign({}, DEFAULT_BARKS), cost: 0, error: e.message }; }
+    }
+
+    // 0.7.0: what the idea is (a category from the game's list), or that it cannot be made
+    async function craftPlan(idea, materials, cats) {
+      const keys = cats.map(k => k.key);
+      try {
+        const r = await llm.complete(craftMapPrompt(idea, materials, cats), { maxTokens: 120, temperature: 0.1 });
+        const j = parseCraftMap(r.text, keys);
+        return Object.assign(j.error ? stubCraftMap(idea, keys) : j, { cost: r.cost || 0, guessed: !!j.error });
+      } catch (e) { return Object.assign(stubCraftMap(idea, keys), { cost: 0, guessed: true, error: e.message }); }
+    }
+    // 0.7.0: a name, a line about how it is made and a line about how it looks, in the conversation language
+    async function craftName(info) {
+      try {
+        const r = await llm.complete(craftNamePrompt(info, settings.lang), { maxTokens: 220, temperature: 0.8 });
+        return { result: parseCraftName(r.text), cost: r.cost || 0 };
+      } catch (e) { return { result: null, cost: 0, error: e.message }; }
     }
 
     async function extractInterests(hooks) {
@@ -795,7 +888,7 @@
       return { cost };
     }
 
-    return { chat, react, report, combatBarks, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, react, report, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -845,7 +938,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, DEFAULT_BARKS, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, DEFAULT_BARKS, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

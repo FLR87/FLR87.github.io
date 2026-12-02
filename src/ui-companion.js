@@ -199,7 +199,7 @@ function giveGift(id) {
 }
 // Event lines in chat: the player's note, coloured by kind (relationship changes, her wishes, a new stage).
 function eventLine(text, kind) {
-  const cls = kind === 'rel' ? 'note rel' : kind === 'stage' ? 'note rel stage' : kind === 'want' ? 'note want' : kind === 'cap' ? 'note cap' : 'note';
+  const cls = kind === 'rel' ? 'note rel' : kind === 'stage' ? 'note rel stage' : kind === 'want' ? 'note want' : kind === 'cap' ? 'note cap' : kind === 'roll' ? 'note roll' : 'note';
   return `<div class="${cls}">${esc(text)}</div>`;
 }
 // Older saves stored the model's instructions in event lines; show only the human part.

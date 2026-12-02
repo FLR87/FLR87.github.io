@@ -715,6 +715,22 @@ test('classifier: a confession that starts with "you\'re right" is intimacy word
   assert.ok(/written in Ukrainian/.test(factsSys), factsSys);
 });
 
+test('0.7.0: the workbench calls: the model maps an idea onto a known category or says it is impossible; names pass the safety filter', async () => {
+  const SDk = SD.craftView(SD.newGame(1)).cats, keys = SDk.map(c => c.key);
+  assert.ok(/\[TASK:CRAFTMAP\]/.test(C.craftMapPrompt('a lamp', ['Electronics ×1'], SDk)[0].content));
+  assert.deepStrictEqual(C.parseCraftMap('{"cat":"lamp","tags":["warm","Bad Tag!"]}', keys), { cat: 'lamp', tags: ['warm'] });
+  assert.ok(C.parseCraftMap('{"cat":"spaceship"}', keys).error, 'unknown category');
+  assert.ok(C.parseCraftMap('{"impossible":true,"why":"alive"}', keys).impossible);
+  assert.strictEqual(C.parseCraftName('{"name":"Kiss the schoolgirl","desc":"x"}'), null, 'safety filter on names');
+  assert.deepStrictEqual(C.parseCraftName('{"name":"Glowworm","desc":"Wired by hand.","looks":"A small blue lamp."}'), { name: 'Glowworm', desc: 'Wired by hand.', looks: 'A small blue lamp.' });
+  const llm = { async complete(msgs) { return { text: msgs[0].content.startsWith('[TASK:CRAFTMAP]') ? 'no json here' : '{"name":"Glowworm","desc":"d","looks":"l"}', cost: 0 }; } };
+  const comp = C.create({ character: C.defaultCharacter(), memory: C.newMemory(), settings: { lang: 'Ukrainian' }, llm });
+  const r = await comp.craftPlan('зробити нічник', ['Electronics ×1'], SDk);
+  assert.ok(r.cat === 'lamp' && r.guessed, 'a broken answer falls back to keywords');
+  assert.strictEqual((await comp.craftName({ catName: 'lamp', materials: ['Electronics'], q: 2, tags: [] })).result.name, 'Glowworm');
+  assert.ok(/Write in Ukrainian/.test(C.craftNamePrompt({ catName: 'lamp', materials: [], q: 2, tags: [] }, 'Ukrainian')[0].content));
+});
+
 test('appreciation: the classifier tells praise for her work from compliments to her person; the game counts it, not the model', async () => {
   const sys = C.classifyPrompt('Lyra', '', 'x', [], [])[0].content;
   assert.ok(/Praise for what Lyra DID .* is appreciation, not intimacy/.test(sys) && /"tookAdvice":true/.test(sys));
