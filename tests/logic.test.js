@@ -126,8 +126,8 @@ test('market saturates when dumping one ore, then recovers over time', () => {
   const r = SD.sellAll(s);
   assert.ok(r.ok);
   const p1 = SD.price(s, 'ferrite');
-  assert.ok(p1 < p0 * 0.3, `price ${p0} -> ${p1}`);
-  assert.ok(r.events[0].earned < 30 * p0 * 0.6, 'bulk sale is penalised');
+  assert.ok(p1 < p0 * 0.6, `price ${p0} -> ${p1}`);
+  assert.ok(r.events[0].earned < 30 * p0 * 0.85 && r.events[0].earned > 30 * p0 * 0.6, 'bulk sale is penalised, but a full hold still pays (0.5.5)');
   run(s, 60 * 20);
   assert.strictEqual(SD.price(s, 'ferrite'), p1, 'idle time does not heal the market');
   s.ship.fuel = 1e6;
@@ -407,11 +407,14 @@ test('dice: brute force — every push lowers the odds, she notices, then it cos
 });
 
 test('dice: words (compliments, flirting) are not a siege — softer pressure, apart from other goals', () => {
-  const s = SD.newGame(3);
   const compliment = { attempt: true, type: 'intimacy', size: 1, goal: 'compliment' };
   const sum = c => c.mods.reduce((t, m) => t + m.v, 0);
-  const cs = [];
-  for (let i = 0; i < 6; i++) { const c = ask(s, compliment); if (c.outcome === 'success') break; cs.push(c); }
+  let s, cs;
+  for (let seed = 1; seed < 500; seed++) {   // a run of six compliments in a row that do not land
+    s = SD.newGame(seed); cs = [];
+    for (let i = 0; i < 6; i++) { const c = ask(s, compliment); if (c.outcome === 'success') break; cs.push(c); }
+    if (cs.length === 6) break;
+  }
   assert.ok(cs.length >= 5, 'acquaintances: compliments mostly do not land on this seed: ' + cs.map(c => c.line).join(' | '));
   assert.strictEqual(sum(cs[0]) - sum(cs[1]), 1, 'a repeated compliment costs -1, not -3');
   assert.ok(!cs[1].noticed && cs[2].noticed, 'she notices on the 3rd');
@@ -469,7 +472,7 @@ test('dice: intimacy far beyond the stage is refused without a roll', () => {
   SD.commitAttempt(s);
   const light = SD.resolveAttempt(s, flirt);                           // one stage early: allowed, with a minus
   assert.ok(!light.gated && light.d20 >= 1);
-  assert.ok(light.mods.some(m => m.label === 'stage' && m.v === -4));
+  assert.ok(light.mods.some(m => m.label === 'stage' && m.v === -2), 'words: half the stage penalty');
   const t = SD.newGame(9); SD.setStartStage(t, 'close');
   assert.ok(!SD.resolveAttempt(t, { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' }).gated);
 });
@@ -531,18 +534,18 @@ test('shared life changes how she feels: good runs, saves, new sectors, rest; hi
   const s = SD.newGame(2);
   const r = () => Object.assign({}, s.companion.rel);
   let b = r(); SD.recordEvents(s, [{ type: 'sold', units: 3, earned: 50 }]); assert.strictEqual(s.companion.rel.trust, b.trust, 'a tiny sale is no "good run"');
-  b = r(); SD.recordEvents(s, [{ type: 'sold', units: 9, earned: 240 }]); assert.strictEqual(s.companion.rel.trust, b.trust + 1);
+  b = r(); SD.recordEvents(s, [{ type: 'sold', units: 9, earned: 240 }]); assert.strictEqual(s.companion.rel.trust, b.trust + 2);
   b = r(); SD.recordEvents(s, [{ type: 'assistAvoid' }]); assert.strictEqual(s.companion.rel.trust, b.trust + 1);
   b = r(); SD.recordEvents(s, [{ type: 'hazard', dmg: 8 }]); assert.strictEqual(s.companion.rel.trust, b.trust - 1);
   b = r(); SD.recordEvents(s, [{ type: 'towed', reason: 'out of fuel', lost: 3, fee: 50 }]); assert.strictEqual(s.companion.rel.trust, b.trust - 2);
   s.sector = 3;
-  b = r(); SD.recordEvents(s, [{ type: 'jumped', name: 'X' }]); assert.strictEqual(s.companion.rel.affinity, b.affinity + 1, 'new sector');
+  b = r(); SD.recordEvents(s, [{ type: 'jumped', name: 'X' }]); assert.strictEqual(s.companion.rel.affinity, b.affinity + 2, 'new sector');
   s.sector = 0; SD.recordEvents(s, [{ type: 'jumped', name: 'home' }]); s.sector = 3;
   b = r(); SD.recordEvents(s, [{ type: 'jumped', name: 'X' }]); assert.strictEqual(s.companion.rel.affinity, b.affinity, 'not new any more');
   b = r(); SD.recordEvents(s, [{ type: 'rested' }]); assert.strictEqual(s.companion.rel.affinity, b.affinity + 1);
   b = r(); SD.recordEvents(s, [{ type: 'rested' }]); assert.strictEqual(s.companion.rel.affinity, b.affinity, 'rest counts once per game day');
   const lines = SD.drainEvents(s).filter(e => e.type === 'rel').map(e => e.text);
-  assert.ok(lines.includes('Relationship: trust +1 (a good run together)'), lines.join(' | '));
+  assert.ok(lines.includes('Relationship: trust +2 (a good run together)'), lines.join(' | '));
   assert.ok(lines.includes('Relationship: trust −2 (we ended up towed back)'));
 });
 
@@ -550,20 +553,22 @@ test('stage changes are events, with a margin so they do not flicker at the edge
   const s = SD.newGame(4);
   const set = (t, a, i) => { Object.assign(s.companion.rel, { trust: t, affinity: a, intimacy: i }); return SD.updateStage(s); };
   SD.drainEvents(s);
-  assert.strictEqual(set(40, 40, 25), 'friends');                     // avg 35
+  assert.strictEqual(set(40, 40, 5), 'friends', 'friendship does not need intimacy');
   const up = SD.drainEvents(s).find(e => e.type === 'stage');
   assert.ok(up && up.from === 'acquaintances' && up.to === 'friends' && up.importance === 3 && /grew closer/.test(up.text));
   assert.ok(/real friends/.test(up.fact));
-  assert.strictEqual(set(40, 40, 22), 'friends', 'avg 34: still friends (margin)');
+  assert.strictEqual(set(38, 39, 5), 'friends', 'just under: still friends (margin)');
   assert.strictEqual(SD.drainEvents(s).filter(e => e.type === 'stage').length, 0);
-  assert.strictEqual(set(38, 38, 22), 'acquaintances', 'avg 32.7: below 35 - 2');
+  assert.strictEqual(set(36, 45, 5), 'acquaintances', 'trust clearly below 40 − 3');
   assert.ok(/drifted apart/.test(SD.drainEvents(s).find(e => e.type === 'stage').text));
   assert.strictEqual(SD.relView(s).stage, 'acquaintances');
+  assert.strictEqual(set(60, 60, 20), 'friends', 'close needs intimacy');
+  assert.strictEqual(set(60, 60, 36), 'close');
   // a talk that moves the stats re-checks the stage too
-  Object.assign(s.companion.rel, { trust: 40, affinity: 40, intimacy: 23 });
-  SD.applyCompanionMeta(s, { rel: { intimacy: 2 } });
+  Object.assign(s.companion.rel, { trust: 40, affinity: 38, intimacy: 5 }); s.companion.stage = 'acquaintances';
+  SD.applyCompanionMeta(s, { rel: { affinity: 2 } });
   assert.strictEqual(SD.relView(s).stage, 'friends');
-  assert.ok(SD.drainEvents(s).some(e => e.type === 'rel' && /intimacy \+2 \(how the talk went\)/.test(e.text)));
+  assert.ok(SD.drainEvents(s).some(e => e.type === 'rel' && /affinity \+2 \(how the talk went\)/.test(e.text)));
 });
 
 test('old saves get a stage and the list of seen sectors', () => {
@@ -713,11 +718,11 @@ test('promises: only checkable ones are tracked; kept -> trust +2, a note and a 
   assert.ok(SD.promisesView(s)[0].short.endsWith('2/4'));
   SD.recordEvents(s, [{ type: 'mined', ore: 'crystal', units: 2 }]);
   assert.strictEqual(SD.promisesView(s).length, 0);
-  assert.strictEqual(s.companion.rel.trust, t0 + 2);
+  assert.strictEqual(s.companion.rel.trust, t0 + 3);
   const ev = SD.drainEvents(s).filter(e => e.type === 'promise');
   assert.ok(ev.find(e => e.stage === 'made' && /^Promise noted: Crystal ore \(4 units\) · ~10 min$/.test(e.note)));
   const kept = ev.find(e => e.stage === 'kept');
-  assert.ok(kept && /trust \+2/.test(kept.note) && /kept their word/.test(kept.fact));
+  assert.ok(kept && /trust \+3/.test(kept.note) && /kept their word/.test(kept.fact));
 });
 
 test('promises: broken after ~10 min of play -> trust -3 (no cap), sad, remembered', () => {
@@ -809,7 +814,7 @@ test('her will: a later yes lifts the refusal; it also fades with time; safe roc
 });
 
 // ---------- layer 0.5.0: encounters + combat engine ----------
-function inSector(seed, sector) { const s = SD.newGame(seed); s.sector = sector; s.companion.character = { name: 'Mira', interests: [] }; return s; }
+function inSector(seed, sector) { const s = SD.newGame(seed); s.sector = sector; s.stats.trips = 5; s.companion.character = { name: 'Mira', interests: [] }; return s; }
 function fly(s) {   // one flight to the first asteroid; returns the encounter event if one happened
   const a = SD.sectorOf(s).asteroids[0];
   s.loc = { kind: 'station' }; s.pos = { x: SD.CFG.station.x, y: SD.CFG.station.y }; s.ship.fuel = 100; s.act = null;
@@ -826,12 +831,14 @@ function forceEncounter(seed, sector, type) {
   throw new Error('no ' + type);
 }
 
-test('encounters: never at depth 0; at depth 1-2 about every 2-3 flights; time stops while one is open', () => {
-  let n0 = 0, n1 = 0;
-  for (let i = 1; i <= 60; i++) { if (fly(inSector(i, 0))) n0++; }
+test('encounters: rare near home (not in the first trips), about every other flight at depth 1-2; time stops while one is open', () => {
+  let n0 = 0, n1 = 0, first = 0;
+  for (let i = 1; i <= 200; i++) { if (fly(inSector(i, 0))) n0++; }
   for (let i = 1; i <= 200; i++) { const s = inSector(i, 1); if (fly(s)) n1++; }
-  assert.strictEqual(n0, 0);
-  assert.ok(n1 > 55 && n1 < 110, `depth 1: ${n1}/200`);
+  for (let i = 1; i <= 60; i++) { const s = inSector(i, 1); s.stats.trips = 0; if (fly(s)) first++; }
+  assert.ok(n0 > 10 && n0 < 55, `depth 0: ${n0}/200`);
+  assert.ok(n1 > 70 && n1 < 130, `depth 1: ${n1}/200`);
+  assert.strictEqual(first, 0, 'a new game gets a few quiet trips first');
   const { s } = forceEncounter(1, 2, 'meteors');
   const t = s.time, fuel = s.ship.fuel;
   run(s, 50);
@@ -860,6 +867,7 @@ test('encounters: every option has a visible cost and chance; pirates can be pai
 
 test('encounters: scanning a distress signal shows the truth; flying past when she insists costs affinity and is remembered', () => {
   const { s } = forceEncounter(9, 2, 'distress');
+  s.encounter.trap = false;   // a real distress call: after the scan she still wants to help
   const v = SD.encounterView(s);
   const help = v.options.find(o => o.id === 'help');
   assert.ok(help.prefer && help.insist, 'she wants to help');
@@ -966,7 +974,7 @@ test('her wish is consent: after a risky wish is fulfilled, more of it is still 
   const r0 = Object.assign({}, u.companion.rel);
   SD.recordEvents(u, [{ type: 'hazard', dmg: 9 }, { type: 'mined', ore: 'cobalt', units: 1, hazard: true }]);
   assert.strictEqual(u.companion.rel.trust, r0.trust, 'no trust loss on the fulfilling drill');
-  assert.strictEqual(u.companion.rel.affinity, r0.affinity + 2, 'the wish still counts');
+  assert.strictEqual(u.companion.rel.affinity, r0.affinity + 3, 'the wish still counts');
   assert.ok(!SD.drainEvents(u).some(e => e.type === 'rel' && /the ship got hit/.test(e.text)));
   s.time += SD.WANT.consent + 1;
   assert.strictEqual(SD.getState(s).recentWish, null);
@@ -990,9 +998,9 @@ test('report: exact numbers since the last report, with reasons; a new report st
   const t = SD.reportText(d);
   assert.ok(/^Report · last \d+ min of play/.test(t));
   assert.ok(/Trust \d+ \(\+\d+\)/.test(t) && /Jumps 1/.test(t) && /Your promises: kept 1, broken 0/.test(t));
-  assert.ok(/trust \+1 \(a good run together\)/.test(t), t);
+  assert.ok(/trust \+2 \(a good run together\)/.test(t), t);
   assert.ok(/affinity \+3, intimacy \+1 \(gift: Vintage vinyl record\)/.test(t), t);
-  assert.ok(/Promise kept: downtime together at the station · trust \+2/.test(t), t);
+  assert.ok(/Promise kept: downtime together at the station · trust \+3/.test(t), t);
   SD.resetLedger(s);
   const z = SD.reportData(s);
   assert.deepStrictEqual(z.relDelta, { trust: 0, affinity: 0, intimacy: 0 });
@@ -1103,6 +1111,50 @@ test('appreciation: praising what she did is safe and counts once per new happen
   for (let i = 0; i < 9; i++) assert.strictEqual(SD.appreciate(s, true), null, 'ten in a row give no more than the first');
   SD.recordEvents(s, [{ type: 'sold', units: 3, earned: 60 }]);
   assert.deepStrictEqual(SD.appreciate(s, false).changes, ['affinity +1'], 'after something new, praise counts again');
+});
+
+// ---------- 0.5.5: progress & economy pass ----------
+test('0.5.5: friendship needs trust and liking, not flirting; close needs intimacy', () => {
+  assert.strictEqual(SD.relStage({ trust: 40, affinity: 40, intimacy: 5 }), 'friends');
+  assert.strictEqual(SD.relStage({ trust: 39, affinity: 60, intimacy: 50 }), 'acquaintances', 'not without trust');
+  assert.strictEqual(SD.relStage({ trust: 55, affinity: 60, intimacy: 34 }), 'friends');
+  assert.strictEqual(SD.relStage({ trust: 55, affinity: 60, intimacy: 35 }), 'close');
+  assert.strictEqual(SD.relStage({ trust: 70, affinity: 70, intimacy: 60 }), 'devoted');
+  for (const st of ['acquaintances', 'friends', 'close', 'devoted']) { const s = SD.newGame(1); SD.setStartStage(s, st); assert.strictEqual(SD.relView(s).stage, st, st); }
+});
+
+test('0.5.5: closeness grows from time together once you are friends; an early compliment builds liking', () => {
+  const s = SD.newGame(2); SD.setStartStage(s, 'friends');
+  const i0 = s.companion.rel.intimacy;
+  SD.recordEvents(s, [{ type: 'rested' }]);
+  assert.strictEqual(s.companion.rel.intimacy, i0 + 1, 'rest together at friends+');
+  SD.wants(s).active.push({ id: 'w1', kind: 'together', born: s.time, due: s.time + 480, level: 0, got: 0 });
+  s.time += 700; SD.recordEvents(s, [{ type: 'rested' }]);
+  assert.ok(s.companion.rel.intimacy >= i0 + 2, 'a wish for time together, fulfilled');
+  const early = seedFor({ attempt: true, type: 'intimacy', size: 1, goal: 'compliment' }, 'acquaintances', c => c.outcome === 'success' && !c.crit);
+  assert.strictEqual(early.s.companion.rel.affinity, early.r0.affinity + 1, 'early: liking');
+  assert.strictEqual(early.s.companion.rel.intimacy, early.r0.intimacy);
+});
+
+test('0.5.5: rocks regrow, a full hold pays for its fuel, and a broke captain is never stuck', () => {
+  const s = SD.newGame(3);
+  const sec = SD.sectorOf(s), a = sec.asteroids[0];
+  s.mined[sec.id + ':' + a.id] = a.amount;
+  s.act = { type: 'wait', elapsed: 0, duration: 1e9 }; run(s, SD.CFG.regrow * 3 + 1); s.act = null;
+  assert.strictEqual(SD.asteroidLeft(s, sec, a), 3, 'one unit per minute of game time');
+  const t = SD.newGame(4); t.cargo.ferrite = 30;
+  const earned = SD.sellAll(t).events[0].earned;
+  assert.ok(earned > 60 * SD.CFG.fuelPrice * 3, `a full hold of ferrite (${earned} cr) beats a run's fuel`);
+  const b = SD.newGame(5); b.credits = 0; b.ship.fuel = 3;
+  const r = SD.refuel(b);
+  assert.ok(r.ok && r.events[0].type === 'charity' && b.ship.fuel === SD.CFG.charityFuel);
+  assert.strictEqual(SD.refuel(b).ok, false, 'once per game day');
+});
+
+test('0.5.5: weak scavengers near home after the first trips; a stock ship usually beats them', () => {
+  const p = SD.pirate(0, 'brute');
+  assert.ok(/Scavenger/.test(p.name) && p.hull < SD.pirate(1, 'brute').hull);
+  assert.ok(SD.fightOdds(SD.newGame(6), p, 1, 'home').win > 0.85);
 });
 
 // ---------- 0.5.3: ship upgrades ----------

@@ -3,14 +3,14 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.5.4.32';      // game build, shown in-game and in the file name
+  const BUILD = '0.5.5.33';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
-    ice:     { name: 'Ice',     base: 6,  color: '#cfe8f5' },
-    ferrite: { name: 'Ferrite', base: 10, color: '#c98a4b' },
-    cobalt:  { name: 'Cobalt',  base: 22, color: '#5f7fd9' },
-    crystal: { name: 'Crystal', base: 45, color: '#b07de0' },
+    ice:     { name: 'Ice',     base: 8,  color: '#cfe8f5' },   // 0.5.5: a little richer, home runs pay for their fuel
+    ferrite: { name: 'Ferrite', base: 13, color: '#c98a4b' },
+    cobalt:  { name: 'Cobalt',  base: 26, color: '#5f7fd9' },
+    crystal: { name: 'Crystal', base: 50, color: '#b07de0' },
   };
   const ORE_KEYS = Object.keys(ORES);
 
@@ -25,14 +25,16 @@
     drillFuel: 1,
     drillYield: 2,
     maxTickDt: 1,            // game time never jumps more than 1s per tick
-    marketDecay: 0.93,       // price multiplier per unit of saturation
-    marketRecoverPerSec: 1 / 40,
-    fuelPrice: 2,            // credits per fuel unit
+    marketDecay: 0.98,       // price multiplier per unit of saturation (0.5.5: was 0.93 — a full hold of ice sold at half price)
+    marketRecoverPerSec: 1 / 20,
+    fuelPrice: 1,            // credits per fuel unit (0.5.5: was 2 — home runs burned more than they earned)
     repairPrice: 3,          // credits per hull point
     jumpFuel: 25,
     jumpTime: 8,
     hazardChance: 0.25,
     towFee: 120,
+    charityFuel: 20,         // broke at a station with an empty tank: free fuel up to this, once per game day
+    regrow: 60,              // every minute of game time each mined rock gets 1 unit back (up to its start)
   };
 
   // ---------- deterministic randomness ----------
@@ -126,7 +128,7 @@
 
   // ---------- companion container (lives in the save; the companion module fills character/memory) ----------
   const REL_KEYS = ['trust', 'affinity', 'intimacy'];
-  const REL = { step: 2, dayCap: 6, gameDay: 600 };   // max +6 per stat per 10 minutes of active play
+  const REL = { step: 2, dayCap: 8, gameDay: 600 };   // max +8 per stat per "game day" = 10 minutes of game time (it moves only while flying, drilling…)
   const STAGE_START = { acquaintances: [30, 25, 5], friends: [55, 50, 20], close: [72, 70, 45], devoted: [88, 85, 75] };
   function newCompanionState() {
     return {
@@ -149,13 +151,24 @@
     r.gained = { trust: 0, affinity: 0, intimacy: 0 };
     state.companion.stage = relStage(r);
   }
+  // 0.5.5: stages by meaning, not by the average — friendship does not need flirting; closeness does.
+  const STAGE_NEEDS = {
+    acquaintances: { trust: 15, affinity: 15 },
+    friends:       { trust: 40, affinity: 40 },
+    close:         { trust: 50, affinity: 55, intimacy: 35 },
+    devoted:       { trust: 70, affinity: 70, intimacy: 60 },
+  };
+  function meets(rel, stage, slack) {
+    const n = STAGE_NEEDS[stage];
+    return !n || Object.keys(n).every(k => rel[k] >= n[k] - (slack || 0));
+  }
   function relStage(rel) {
-    const avg = (rel.trust + rel.affinity + rel.intimacy) / 3;
-    return avg >= 75 ? 'devoted' : avg >= 55 ? 'close' : avg >= 35 ? 'friends' : avg >= 15 ? 'acquaintances' : 'strangers';
+    let st = 'strangers';
+    for (const x of ['acquaintances', 'friends', 'close', 'devoted']) { if (meets(rel, x)) st = x; else break; }
+    return st;
   }
   const STAGES = ['strangers', 'acquaintances', 'friends', 'close', 'devoted'];
-  const STAGE_AT = { acquaintances: 15, friends: 35, close: 55, devoted: 75 };
-  const STAGE_SLACK = 2;   // a stage is lost only when the average falls 2 below its threshold: no flicker at the edge
+  const STAGE_SLACK = 3;   // a stage is lost only when the average falls 2 below its threshold: no flicker at the edge
   const STAGE_FACT = {
     strangers: 'The captain and I are strangers again; whatever we had is gone.',
     acquaintances: 'The captain and I are acquaintances: we work together and are getting to know each other.',
@@ -166,12 +179,11 @@
   // Re-check the stage after any relationship change. A change is an event she reacts to and remembers.
   function updateStage(state) {
     const c = state.companion, r = c.rel;
-    const avg = (r.trust + r.affinity + r.intimacy) / 3;
     let i = STAGES.indexOf(c.stage || relStage(r));
     if (i < 0) i = STAGES.indexOf(relStage(r));
     const from = STAGES[i];
-    while (i < STAGES.length - 1 && avg >= STAGE_AT[STAGES[i + 1]]) i++;
-    while (i > 0 && avg < STAGE_AT[STAGES[i]] - STAGE_SLACK) i--;
+    while (i < STAGES.length - 1 && meets(r, STAGES[i + 1])) i++;
+    while (i > 0 && !meets(r, STAGES[i], STAGE_SLACK)) i--;   // lost only when clearly below (no flicker at the edge)
     c.stage = STAGES[i];
     if (c.stage !== from) {
       const up = STAGES.indexOf(c.stage) > STAGES.indexOf(from);
@@ -295,7 +307,7 @@
     modkit:  { name: 'Drone mod kit',         price: 90,  cat: 'tech',  kind: 'keepsake',   desc: 'Toys for her drones.',             fx: { stress: -10, trust: 2 } },
     vinyl:   { name: 'Vintage vinyl record',  price: 120, cat: 'music', kind: 'keepsake',   desc: 'Rare record. She would love it.',  fx: { stress: -25, affinity: 3, intimacy: 1 } },
   };
-  const REST = { price: 30, time: 15 };
+  const REST = { price: 20, time: 15 };
   const GIFT_WINDOW = 1800;   // game seconds; repeated gifts of the same kind inside it count for less
 
   function cond(state) { const c = state.companion; if (!c.cond) c.cond = { energy: 80, stress: 15 }; return c.cond; }
@@ -453,11 +465,14 @@
     const add = (v, label, why) => { if (v) mods.push({ v, label, why }); };
 
     let sv = 0;
-    for (const [key, w] of Object.entries(CHECK.stat[a.type])) sv += rel[key] * w;
+    const wordsCheck = a.type === 'intimacy' && a.size === 1;
+    // words lean on liking (affinity), not on closeness that does not exist yet
+    for (const [key, w] of Object.entries(wordsCheck ? { affinity: 0.6, intimacy: 0.4 } : CHECK.stat[a.type])) sv += rel[key] * w;
     const sm = Math.max(-5, Math.min(5, Math.round((sv - 50) / 10)));
-    const main = CHECK.main[a.type];
+    // a compliment that lands early builds liking; from friends on it builds closeness
+    const main = wordsCheck && CHECK.stages.indexOf(stage) < 2 ? 'affinity' : CHECK.main[a.type];
     add(sm, 'relationship', sm < 0 ? `your ${main} toward the captain is still low` : `you have real ${main} toward the captain`);
-    if (a.type === 'intimacy') add(CHECK.stageMod[stage], 'stage', CHECK.stageMod[stage] < 0 ? `it is early in your relationship (${stage}) for this` : `you are ${stage}, this fits where you are`);
+    if (a.type === 'intimacy') add(wordsCheck ? Math.round(CHECK.stageMod[stage] / 2) : CHECK.stageMod[stage], 'stage', CHECK.stageMod[stage] < 0 ? `it is early in your relationship (${stage}) for this` : `you are ${stage}, this fits where you are`);
     if (k.energy < 30) add(-2, 'energy', 'you are exhausted');
     if (k.stress > 80) add(-4, 'stress', 'you are badly stressed');
     else if (k.stress > 60) add(-2, 'stress', 'you are stressed');
@@ -676,7 +691,8 @@
     // her wish is consent: for a while, more of the same is still what she wanted
     W.recent = { key: wantKey(w), desc: wantDesc(w), until: state.time + WANT.consent };
     const ch = [];
-    const d = gainCapped(state, 'affinity', 2); if (d) ch.push(`affinity +${d}`);
+    const d = gainCapped(state, 'affinity', 3); if (d) ch.push(`affinity +${d}`);
+    if (w.kind === 'together' || w.kind === 'date' || w.hook === 'act:rest') { const di = gainCapped(state, 'intimacy', 1); if (di) ch.push(`intimacy +${di}`); }
     stressAdd(state, -10);
     if (c.mood === 'sad' || c.mood === 'annoyed') c.mood = 'happy';
     pushCompanionEvent(state, 'want', 2, `The captain did what you wanted: ${wantDesc(w)}. You are glad, and it means something to you.`, { stage: 'done', note: `Done: ${wantShort(w)}` + (ch.length ? ` · ${ch.join(', ')}` : '') });
@@ -725,7 +741,7 @@
   const PROMISE = {
     due: 600,      // ~10 min of active play to keep it
     max: 3,
-    kept: 2,       // trust when kept (daily cap applies)
+    kept: 3,       // trust when kept (daily cap applies)
     broken: 3,     // trust when broken (no cap: a broken word is a deliberate thing)
     targets: ['rest', 'gift', 'item:music', 'item:books', 'item:tech', 'item:food', 'ore:ice', 'ore:ferrite', 'ore:cobalt', 'ore:crystal',
       'place:new_sector', 'place:deep_sector', 'act:drill'],
@@ -865,9 +881,10 @@
   // ================= layer 0.5: encounters and the combat engine =================
   // One combat engine from day one: in 0.5.0 "Fight" auto-plays it; the 0.5.3 turn screen will drive the same combatStep.
   const ENC = {
-    chance: [0, 0.4, 0.45, 0.55],   // per flight, by sector depth (last value for deeper); owner chose twice the first plan
+    chance: [0.15, 0.5, 0.5, 0.55], // per flight, by sector depth (last value for deeper); near home: weak scavengers and wrecks
+    grace: 3,                        // the first trips of a new game: no encounters
     gap: 90,                         // at least this many game seconds between encounters
-    weights: { pirates: [0, 3, 3, 4], distress: [0, 2, 2, 2], wreck: [0, 2, 2, 2], meteors: [0, 2, 2, 2] },
+    weights: { pirates: [2, 5, 5, 5], distress: [1, 2, 2, 2], wreck: [2, 2, 2, 2], meteors: [1, 1, 1, 2] },
     fleeFuel: 6, aroundFuel: 6, scanFuel: 2, searchFuel: 2, helpFuel: 4, helpO2: 10,
     injury: 900, injuryCap: 50,      // losing a fight injures her: energy capped for ~15 min of play
     maxTurns: 10,
@@ -890,6 +907,12 @@
     gunner: { name: 'Pirate gunship', hull: 1.0, engine: 0,  weapon: { name: 'missiles',     band: 0, dmg: 0 }, flee: 0.3,  charge: 0.35, desc: 'missiles from afar; charges heavy volleys' },
   };
   function pirate(depth, kind) {
+    if (depth <= 0) {   // near home: a weak scavenger, a fight a stock ship can take
+      const p = pirate(1, kind);
+      p.name = 'Scavenger'; p.hull = p.hullMax = Math.round(p.hull * 0.7); p.shields = p.shieldMax = 0;
+      p.weapon.dmg = Math.round(p.weapon.dmg * 0.7); p.desc = 'a weak scavenger; ' + p.desc;
+      return p;
+    }
     const d = Math.max(1, depth);
     kind = PIRATE_KINDS[kind] ? kind : (d >= 3 ? 'gunner' : d === 2 ? 'brute' : 'raider');
     const K = PIRATE_KINDS[kind];
@@ -1106,6 +1129,7 @@
     const depth = sectorOf(state).depth;
     const p = ENC.chance[Math.min(depth, ENC.chance.length - 1)];
     if (!p || state.time - (state.lastEncounter == null ? -1e9 : state.lastEncounter) < ENC.gap) return null;
+    if ((state.stats && state.stats.trips || 0) < ENC.grace) return null;
     if (roll(state) >= p) return null;
     const di = Math.min(depth, 3);
     const types = Object.keys(ENC.weights).filter(t => ENC.weights[t][di] > 0);
@@ -1204,7 +1228,7 @@
       const loot = Math.round((30 + 25 * enc.depth) * (cb.over === 'won' ? 1 : 0.5));
       state.credits += loot;
       res.lines.push(cb.over === 'won' ? `You won. Salvage: +${loot} credits.` : `They ran. You pick up +${loot} credits of scrap.`);
-      if (c) { const d = gainCapped(state, 'trust', 1); if (d) res.lines.push(`trust +${d} (we fought our way out together)`); }
+      if (c) { const d = gainCapped(state, 'trust', 2); if (d) res.lines.push(`trust +${d} (we fought our way out together)`); }
     } else if (cb.over === 'fled') res.lines.push('You got away.');
     else if (cb.over === 'disengaged') res.lines.push('Both ships pull apart. Nobody wins, nobody loses cargo.');
     else {
@@ -1335,7 +1359,7 @@
           const reward = 40 + 20 * enc.depth;
           state.credits += reward;
           res.lines.push(`You help the stranded crew. They pay ${reward} credits.`);
-          if (c) { const d = gainCapped(state, 'trust', 1); if (d) res.lines.push(`trust +${d} (we helped someone together)`); }
+          if (c) { const d = gainCapped(state, 'trust', 2); if (d) res.lines.push(`trust +${d} (we helped someone together)`); }
         }
       } else res.lines.push('You fly past the signal.');
     } else if (enc.type === 'wreck') {
@@ -1476,6 +1500,7 @@
         return [3, `The encounter is over. The captain chose: ${e.choice}. What happened: ${e.summary}${her} Be honest about what you advised: never claim you warned against something you did not warn against.`];
       }
       case 'upgrade': return [2, `The captain had the ship upgraded: ${e.name} level ${e.level}.`];
+      case 'charity': return [1, 'We were broke with an empty tank; the station gave us a little fuel on credit.'];
       case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
       case 'lowFuel': return [2, 'Fuel dropped below 20%.'];
       default: return [0, e.type];
@@ -1483,10 +1508,11 @@
   }
   // Shared life changes how she feels; capped per game day like everything else.
   const LIFE = {
-    sold:        { min: 100, trust: 1, why: 'a good run together' },
+    sold:        { min: 100, trust: 2, why: 'a good run together' },
     assistAvoid: { trust: 1, why: 'you relied on her drones and they saved the ship' },
-    jumpedNew:   { affinity: 1, why: 'a new sector, explored together' },
+    jumpedNew:   { affinity: 2, why: 'a new sector, explored together' },
     rested:      { affinity: 1, why: 'downtime together' },
+    restedClose: { affinity: 1, intimacy: 1, why: 'downtime together, just the two of you' },   // from friends on
     hazard:      { trust: -1, why: 'the ship got hit' },
     towed:       { trust: -2, why: 'we ended up towed back' },
   };
@@ -1506,7 +1532,7 @@
       if (!c.sectorsSeen.includes(state.sector)) { c.sectorsSeen.push(state.sector); rule = LIFE.jumpedNew; }
     } else if (e.type === 'rested') {
       const day = Math.floor(state.time / REL.gameDay);
-      if (c.restDay !== day) { c.restDay = day; rule = LIFE.rested; }
+      if (c.restDay !== day) { c.restDay = day; rule = CHECK.stages.indexOf(c.stage || relStage(c.rel)) >= 2 ? LIFE.restedClose : LIFE.rested; }
     }
     if (!rule) return;
     const changes = [];
@@ -1672,7 +1698,16 @@
     const need = Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9);
     if (need <= 0) return fail('Tank is already full.');
     const units = Math.min(need, Math.floor(state.credits / CFG.fuelPrice));
-    if (units <= 0) return fail('Not enough credits.');
+    if (units <= 0) {
+      // safety net: broke with an empty tank at a station = no way to earn again; the station helps once per game day
+      const day = Math.floor(state.time / REL.gameDay);
+      if (state.ship.fuel < CFG.charityFuel && state.charityDay !== day) {
+        const got = Math.ceil(CFG.charityFuel - state.ship.fuel);
+        state.ship.fuel = CFG.charityFuel; state.charityDay = day;
+        return { ok: true, events: [{ type: 'charity', units: got }] };
+      }
+      return fail('Not enough credits.');
+    }
     state.ship.fuel = Math.min(CFG.fuelMax, state.ship.fuel + units);
     state.credits -= units * CFG.fuelPrice;
     return { ok: true, events: [{ type: 'refuel', units }] };
@@ -1727,6 +1762,11 @@
     if (state.encounter) return events;   // an open encounter stops time (Space Rangers rule)
     state.time += dt;
 
+    state.regrowT = (state.regrowT || 0) + dt;
+    while (state.regrowT >= CFG.regrow) {   // asteroid fields slowly refill: mined counters shrink
+      state.regrowT -= CFG.regrow;
+      for (const k in state.mined) { if (state.mined[k] > 0) state.mined[k]--; if (!state.mined[k]) delete state.mined[k]; }
+    }
     for (const k in state.markets) {
       const m = state.markets[k];
       for (const ore in m) m[ore] = Math.max(0, m[ore] - CFG.marketRecoverPerSec * dt);
@@ -1931,6 +1971,7 @@
     checks(state);
     if (c.settings && c.settings.showRolls === undefined) c.settings.showRolls = true;
     if (!c.stage) c.stage = relStage(c.rel);
+    if (c.rel) updateStage(state);   // 0.5.5: stages by meaning — an older save gets its stage re-checked (and she notices a change)
     if (!c.sectorsSeen) c.sectorsSeen = [state.sector || 0];
     wants(state);
     promises(state);
@@ -1946,7 +1987,7 @@
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
-    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL, updateStage, LIFE,
+    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, LIFE,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,

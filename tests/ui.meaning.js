@@ -58,7 +58,8 @@ const path = require('path');
   await page.click('button:has-text("Rest in quarters")');
   await page.waitForSelector('text=Resting in the station quarters');
   await page.waitForSelector('button:has-text("Sell cargo")', { timeout: 30000 });
-  if ((await page.textContent('#credits')) !== '25 cr') errors.push('rest did not cost 30: ' + await page.textContent('#credits'));
+  const restPrice = await page.evaluate(() => SD.REST.price);
+  if ((await page.textContent('#credits')) !== (55 - restPrice) + ' cr') errors.push(`rest did not cost ${restPrice}: ` + await page.textContent('#credits'));
 
   // docked after the rest: oxygen must be full
   const o2 = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).ship.o2);

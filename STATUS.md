@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.5.4** · Turn-based combat screen (trial) · 2026-12-02
+Build: **0.5.5** · Progress & economy pass · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,15 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.5.5 — progress & economy pass
+- Owner: stats barely move, fights are rare, the home field runs dry and deeper space is deadly without upgrades nobody can afford. A pace simulation (scratch script driving the real game functions as an attentive captain, model changes off) confirmed it: home runs burned more fuel than the ore paid (895 earned vs 964 fuel in 8 runs), a full hold sold at about half price, and friendship needed intimacy (stage = average of three stats).
+- Stages by meaning (`STAGE_NEEDS`): friends = trust & affinity ≥ 40 (no intimacy); close = 50 / 55 / 35; devoted = 70 / 70 / 60; margin 3. Old saves get the stage re-checked on load.
+- More generous and more sources: daily cap 8 per stat; good run trust +2; new sector affinity +2; fulfilled wish affinity +3 (+ intimacy 1 for time together / date); kept promise trust +3; won fight / helped distress trust +2; from friends on, rest together also intimacy +1; an early compliment that lands builds affinity, from friends on intimacy; compliments lean on affinity and get half the stage penalty.
+- Economy: fuel 1 cr (was 2); ore 8 / 13 / 26 / 50 (was 6 / 10 / 22 / 45); market −2% per unit sold (was −7%), recovers twice as fast; rocks regrow 1 unit per minute of game time; rest 20 cr; broke at a station with an empty tank → 20 free fuel once per game day.
+- Encounters: none in the first 3 trips; at home 15% (weak scavengers, wrecks); depth 1-2: 50%, half pirates (a fight about every 4 flights).
+- Simulated pace: friends after ~13-19 min of game time, close around 1.5 h; 3000-6000 cr and most level 1-2 upgrades in 40 min; ~10 fights in 40 min.
+- Tests: 87 logic + 62 companion + 3 browser tests.
 
 ## 0.5.4 — turn-based combat screen (trial)
 - Fights (Fight, failed run / talk, distress trap) open a combat screen; the same engine as before, now turn by turn (`combatAct`, `combatAuto`, `combatView` in src/logic.js). Time stands still.

@@ -193,6 +193,7 @@ function handle(events) {
         sel = null; break;
       case 'scanned': sys(`Scan: ${e.left} units, ${SD.DRILL.names[e.stability]}${e.rich ? ', rich vein' : ''}.`); break;
       case 'upgrade': sys(`${e.name} upgraded to level ${e.level}.`); break;
+      case 'charity': sys(`Broke and empty: the station tops you up with ${e.units} fuel on credit (once per game day).`); break;
       case 'mined':
         sys(`+${e.units} ${SD.ORES[e.ore].name} (${e.left} left in rock)`);
         if (e.full) line(LINES.full); else if (e.left === 0) line(LINES.depleted); else if (Math.random() < .3) line(LINES.mined);
