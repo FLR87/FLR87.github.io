@@ -36,7 +36,7 @@ const path = require('path');
   // ship tab
   await page.click('nav button[data-view="ship"]'); await page.waitForTimeout(150);
   const ship = await page.textContent('#view-ship');
-  for (const t of ['Трюм', 'Кобальт', 'Екіпаж', 'Енергія']) if (!ship.includes(t)) errors.push('ship tab lacks: ' + t);
+  for (const t of ['Інвентар', 'Трюм', 'Екіпаж', 'Енергія']) if (!ship.includes(t)) errors.push('ship tab lacks: ' + t);
 
   // comms: her card; the player's own words stay as typed
   await page.click('nav button[data-view="comms"]'); await page.waitForTimeout(150);

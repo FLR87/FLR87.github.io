@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.5.7** · Interface languages: English base + Ukrainian and Russian dictionaries · 2026-12-02
+Build: **0.6.0** · The item model: everything material is an item; inventory screen · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,18 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.6.0 — the item model (layer 0.6 starts: the material world)
+- Everything material is an item now: `state.items` = instances `{ id, def, qty, q (quality 1-3), cond (0-100), origin, owner, t, keepsake? }` over a catalog `ITEM_DEFS` (kind, name, desc, tags, rarity 0-4 of `RARITY`, mass, value, where it is stored). The 4 ores and 5 gifts are templates built from ORES / ITEMS, so names, prices and the balance of 0.5 are unchanged.
+- Storage: the ship's hold (by mass, `cargoMax`), the captain's locker (`STORE.captainMax` = 20 things), her things (`owner: 'her'`, `keepsake`, never stack, cannot be sold). Things go where they belong by themselves (ore → hold, gifts → locker); identical things stack.
+- Helpers: `addItem`, `takeItem`, `countItem`, `holdOre`, `lockerUsed`, `inventoryView`, `sellOre` (sell one kind). `buyItem` / `giveItem` / `sellAll` / drilling / tow / boarding / paying pirates in cargo all work on items; the API the UI uses is the same.
+- Her wishes and your promises recognise a gift by its tags (`hookFits`: `item:music` fits any gift tagged `music`) — ready for crafted and looted things. The hook keys keep their names for now (`item:x`); a rename to `tag:x` can come with the first tagged things that are not shop gifts.
+- Save format 3. A 0.5 save (format 2) opens with `migrateItems`: ore → ore stacks (quality 2, condition 100, mined), locker → the captain's gifts, her keepsakes → her things; old fields removed; same sale value (tested against the 0.5 price rule). An older build shows "incompatible version" for a new save instead of breaking.
+- Inventory screen (Ship tab): tabs Hold / Mine / Hers with fill counters, stacks with quantity, rarity and value (ore: the price at this station), a kind filter when a tab has more than one kind, Sell (one ore) / Sell all ore / Give; her keepsakes marked. Ukrainian and Russian lines added.
+- The model still sees the same lists (cargo, locker, her things); `applyCompanionMeta` ignores any `items` / `credits` the model might send (tested).
+- TZ: a proposal for procedural quests and NPCs (layer 0.9) — contracts from templates × world state, NPCs with a small memory and a voice, factions, anti-abuse.
+- Tests: 98 logic + 64 companion + 13 i18n + 6 browser tests (new `tests/ui.inventory.js`: tabs, filter, sell one ore, give, hers, Ukrainian, a 0.5-format save).
+- Next: 0.6.1 station types, assortment and the new trade (buy / sell everything, spread, saturation both ways).
 
 ## 0.5.7 stage 3 — Russian
 - `src/lang-ru.js`: the same lines as Ukrainian (interface, the game's messages, her default combat lines), with Russian plurals and the `stage|…` contexts. Settings → Language now offers English / Українська / Русский; a Russian browser starts in Russian; the conversation language follows (Russian).

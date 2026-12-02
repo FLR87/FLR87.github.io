@@ -6,6 +6,9 @@ let passed = 0;
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 const run = (s, secs) => { const ev = []; for (let i = 0; i < secs * 10; i++) ev.push(...SD.tick(s, 0.1)); return ev; };
+// 0.6.0: the hold is a list of items; these set it the way the old tests set s.cargo
+const setHold = (s, m) => { s.items = (s.items || []).filter(x => x.owner !== 'ship'); for (const [k, n] of Object.entries(m)) SD.addItem(s, 'ore.' + k, n, { origin: 'mined', owner: 'ship' }); };
+const addOre = (s, k, n) => SD.addItem(s, 'ore.' + k, n, { origin: 'mined', owner: 'ship' });
 const flyTo = (s, target) => { const r = SD.startTravel(s, target); assert.ok(r.ok, r.reason); run(s, Math.ceil(s.act.duration) + 1); };
 
 test('sector generation is deterministic', () => {
@@ -122,7 +125,7 @@ test('mining depletes the asteroid and respects cargo cap', () => {
 test('market saturates when dumping one ore, then recovers over time', () => {
   const s = SD.newGame(5);
   const p0 = SD.price(s, 'ferrite');
-  s.cargo.ferrite = 30;
+  addOre(s, 'ferrite', 30);
   const r = SD.sellAll(s);
   assert.ok(r.ok);
   const p1 = SD.price(s, 'ferrite');
@@ -137,7 +140,7 @@ test('market saturates when dumping one ore, then recovers over time', () => {
 
 test('sell preview matches actual sale', () => {
   const s = SD.newGame(5);
-  s.cargo = { ice: 7, crystal: 3 };
+  setHold(s, { ice: 7, crystal: 3 });
   const preview = SD.sellPreview(s);
   assert.strictEqual(SD.sellAll(s).events[0].earned, preview);
 });
@@ -154,14 +157,14 @@ test('random outcomes cannot be re-rolled by reloading a save', () => {
     const s = SD.deserialize(save);
     SD.startDrill(s);
     run(s, SD.DRILL.modes.careful.time + 0.2);
-    outcomes.push(JSON.stringify([s.ship.hull, s.cargo, s.rng]));
+    outcomes.push(JSON.stringify([s.ship.hull, SD.holdOre(s), s.rng]));
   }
   assert.strictEqual(new Set(outcomes).size, 1);
   // and hazards really do happen sometimes across consecutive drills
   const s = SD.deserialize(save);
   let hits = 0;
   for (let i = 0; i < 40; i++) {
-    s.cargo = {}; s.mined = {}; s.ship.hull = 100;
+    setHold(s, {}); s.mined = {}; s.ship.hull = 100;
     SD.startDrill(s, 'fast');
     if (run(s, SD.DRILL.modes.fast.time + 0.2).some(e => e.type === 'hazard')) hits++;
   }
@@ -182,7 +185,7 @@ test('running out of oxygen means a tow: cargo lost, fee paid, no death', () => 
   const s = SD.newGame(3);
   s.ship.fuel = 1e6;
   flyTo(s, { kind: 'asteroid', id: 0 });
-  s.cargo.ice = 5;
+  addOre(s, 'ice', 5);
   s.ship.o2 = 0.5;
   SD.startTravel(s, { kind: 'asteroid', id: 1 });
   const ev = run(s, 5);
@@ -261,8 +264,8 @@ test('items: buying costs credits, giving needs the item, repeated gifts count f
   SD.giveItem(s, 'vinyl');
   const drop2 = st - s.companion.cond.stress;
   assert.ok(drop1 === 25 && drop2 === 12.5, `${drop1} ${drop2}`);
-  assert.strictEqual(s.companion.owned.length, 2);
-  assert.ok(!s.locker.vinyl);
+  assert.strictEqual(s.items.filter(x => x.owner === 'her' && x.def === 'gift.vinyl' && x.keepsake).length, 2, 'her keepsakes do not stack: each has its own story');
+  assert.ok(!SD.countItem(s, 'gift.vinyl', 'captain'));
 });
 
 test('shopping only when docked', () => {
@@ -300,7 +303,7 @@ test('trust matters mechanically: high trust means fewer hazard hits', () => {
     flyTo(s, { kind: 'asteroid', id: a.id });
     let n = 0;
     for (let i = 0; i < 300; i++) {
-      s.cargo = {}; s.mined = {}; s.ship.hull = 100; s.companion.rel.trust = trust; s.companion.cond = { energy: 90, stress: 5 };
+      setHold(s, {}); s.mined = {}; s.ship.hull = 100; s.companion.rel.trust = trust; s.companion.cond = { energy: 90, stress: 5 };
       SD.startDrill(s, 'fast');
       if (run(s, SD.DRILL.modes.fast.time + 0.2).some(e => e.type === 'hazard')) n++;
     }
@@ -914,7 +917,7 @@ test('losing a fight: boarded (half the cargo, a quarter of credits) and she is 
     const s = inSector(sd, 4);
     const e = fly(s);
     if (!e || e.kind !== 'pirates') continue;
-    s.cargo.crystal = 10; s.credits = 400; s.ship.hull = 30;
+    addOre(s, 'crystal', 10); s.credits = 400; s.ship.hull = 30;
     assert.ok(SD.chooseEncounter(s, 'fight').ok);
     assert.strictEqual(SD.encounterView(s).stage, 'fight', 'a fight opens the combat screen');
     const r = SD.combatAuto(s);
@@ -922,7 +925,7 @@ test('losing a fight: boarded (half the cargo, a quarter of credits) and she is 
   }
   assert.ok(found, 'some fight at depth 4 with a weak hull is lost');
   const s = found;
-  assert.strictEqual(s.cargo.crystal, 5);
+  assert.strictEqual(SD.holdOre(s).crystal, 5);
   assert.strictEqual(s.credits, 300);
   assert.ok(s.ship.hull >= 10);
   assert.ok(SD.injured(s));
@@ -1067,14 +1070,14 @@ test('her drones make the scan quicker', () => {
 
 test('careful vs fast: time, fuel, yield, and burst rate on unstable rock; stable rock never bursts', () => {
   const { s, a } = atRock(x => x.stability === 3, 2);
-  const burst = mode => { let n = 0; for (let i = 0; i < 300; i++) { s.mined = {}; s.cargo = {}; s.ship.hull = 100; s.ship.fuel = 100; s.ship.o2 = 100;
+  const burst = mode => { let n = 0; for (let i = 0; i < 300; i++) { s.mined = {}; setHold(s, {}); s.ship.hull = 100; s.ship.fuel = 100; s.ship.o2 = 100;
     s.loc = { kind: 'asteroid', id: a.id }; s.companion.cond = { energy: 80, stress: 15 }; SD.startDrill(s, mode); if (run(s, SD.DRILL.modes[mode].time + 0.2).some(e => e.type === 'hazard')) n++; } return n; };
   const fuel0 = s.ship.fuel; SD.startDrill(s, 'fast'); assert.strictEqual(s.ship.fuel, fuel0 - 2); assert.strictEqual(s.act.duration, 3); run(s, 3.2);
   const careful = burst('careful'), fast = burst('fast');
   assert.ok(fast > careful * 2, `bursts careful ${careful} fast ${fast} /300`);
   const st = atRock(x => x.stability === 0);
   let hits = 0;
-  for (let i = 0; i < 100; i++) { st.s.mined = {}; st.s.cargo = {}; st.s.ship.fuel = 100; SD.startDrill(st.s, 'fast'); if (run(st.s, 3.2).some(e => e.type === 'hazard')) hits++; }
+  for (let i = 0; i < 100; i++) { st.s.mined = {}; setHold(st.s, {}); st.s.ship.fuel = 100; SD.startDrill(st.s, 'fast'); if (run(st.s, 3.2).some(e => e.type === 'hazard')) hits++; }
   assert.strictEqual(hits, 0);
 });
 
@@ -1214,7 +1217,7 @@ test('0.5.5: rocks regrow, a full hold pays for its fuel, and a broke captain is
   s.mined[sec.id + ':' + a.id] = a.amount;
   s.act = { type: 'wait', elapsed: 0, duration: 1e9 }; run(s, SD.CFG.regrow * 3 + 1); s.act = null;
   assert.strictEqual(SD.asteroidLeft(s, sec, a), 3, 'one unit per minute of game time');
-  const t = SD.newGame(4); t.cargo.ferrite = 30;
+  const t = SD.newGame(4); addOre(t, 'ferrite', 30);
   const earned = SD.sellAll(t).events[0].earned;
   assert.ok(earned > 60 * SD.CFG.fuelPrice * 3, `a full hold of ferrite (${earned} cr) beats a run's fuel`);
   const b = SD.newGame(5); b.credits = 0; b.ship.fuel = 3;
@@ -1393,6 +1396,93 @@ test('daily limit: a successful words attempt on a full day shows the limit in t
     return;
   }
   assert.fail('no success found');
+});
+
+// ---------- 0.6.0: the item model ----------
+test('0.6.0: a 0.5 save opens with everything as items: ore in the hold, gifts in the locker, her keepsakes; nothing lost, same value', () => {
+  const s = SD.newGame(7);
+  // what a 0.5 save looked like
+  delete s.items; delete s.itemSeq; s.v = 2;
+  s.cargo = { ice: 7, crystal: 3, cobalt: 0 }; s.locker = { coffee: 2, vinyl: 1 };
+  s.companion.owned = [{ item: 'vinyl', t: 120 }, { item: 'modkit', t: 300 }];
+  const old = SD.deserialize(SD.serialize(s));
+  assert.strictEqual(old.v, SD.VERSION);
+  assert.ok(!('cargo' in old) && !('locker' in old) && !('owned' in old.companion), 'old fields are gone');
+  assert.deepStrictEqual(SD.holdOre(old), { ice: 7, crystal: 3 });
+  assert.strictEqual(SD.cargoUsed(old), 10);
+  assert.strictEqual(SD.countItem(old, 'gift.coffee', 'captain'), 2);
+  assert.strictEqual(SD.countItem(old, 'gift.vinyl', 'captain'), 1);
+  const hers = old.items.filter(x => x.owner === 'her');
+  assert.deepStrictEqual(hers.map(x => [x.def, x.keepsake, x.t]), [['gift.vinyl', true, 120], ['gift.modkit', true, 300]]);
+  for (const x of old.items.filter(x => x.def.startsWith('ore.'))) assert.deepStrictEqual([x.q, x.cond, x.origin], [2, 100, 'mined']);
+  // same value as in 0.5: each unit sold lowers the price a little (market saturation)
+  const unit = (ore, i) => Math.max(1, Math.round(SD.ORES[ore].base * Math.pow(SD.CFG.marketDecay, i)));
+  let expect = 0;
+  for (let i = 0; i < 7; i++) expect += unit('ice', i);
+  for (let i = 0; i < 3; i++) expect += unit('crystal', i);
+  assert.strictEqual(SD.sellPreview(old), expect);
+  // the prompt still lists the same things
+  const g = SD.getState(old);
+  assert.deepStrictEqual(g.cargo, { Ice: 7, Crystal: 3 });
+  assert.ok(g.locker.includes('2 x Real coffee beans') && g.herThings.includes('Drone mod kit'));
+  // and the game goes on: sell everything, give the vinyl
+  assert.ok(SD.sellAll(old).ok && SD.cargoUsed(old) === 0);
+  assert.ok(SD.giveItem(old, 'vinyl').ok && !SD.countItem(old, 'gift.vinyl', 'captain'));
+});
+
+test('0.6.0: things go where they belong and stack; mined ore stacks; the locker has a limit; her things never stack', () => {
+  const s = SD.newGame(3); s.credits = 10000;
+  setHold(s, {});
+  addOre(s, 'ferrite', 4); addOre(s, 'ferrite', 3);
+  assert.strictEqual(s.items.filter(x => x.def === 'ore.ferrite').length, 1, 'one stack');
+  assert.strictEqual(SD.countItem(s, 'ore.ferrite', 'ship'), 7);
+  SD.buyItem(s, 'snacks'); SD.buyItem(s, 'snacks');
+  assert.strictEqual(s.items.filter(x => x.def === 'gift.snacks').length, 1);
+  assert.strictEqual(s.items.find(x => x.def === 'gift.snacks').owner, 'captain', 'gifts go to the captain\'s locker by themselves');
+  assert.strictEqual(SD.cargoUsed(s), 7, 'gifts take no room in the hold');
+  for (let i = 0; i < 30; i++) SD.buyItem(s, 'snacks');
+  assert.strictEqual(SD.lockerUsed(s), SD.STORE.captainMax);
+  const r = SD.buyItem(s, 'snacks');
+  assert.ok(!r.ok && /locker is full/.test(r.reason));
+  // taking from a stack, and the ids stay unique
+  assert.strictEqual(SD.takeItem(s, 'ore.ferrite', 10, 'ship'), 7);
+  assert.strictEqual(SD.countItem(s, 'ore.ferrite', 'ship'), 0);
+  assert.ok(!s.items.some(x => x.qty <= 0));
+  const ids = s.items.map(x => x.id); assert.strictEqual(new Set(ids).size, ids.length);
+});
+
+test('0.6.0: drilling, selling one ore, a tow and boarding all work on items', () => {
+  const s = SD.newGame(11); setHold(s, {});
+  const a = SD.sectorOf(s).asteroids.find(x => !x.hazard) || SD.sectorOf(s).asteroids[0];
+  flyTo(s, { kind: 'asteroid', id: a.id });
+  SD.startDrill(s, 'careful'); run(s, 6);
+  const got = SD.countItem(s, 'ore.' + a.ore, 'ship');
+  assert.ok(got > 0, 'mined ore is in the hold');
+  assert.strictEqual(s.items.find(x => x.def === 'ore.' + a.ore).origin, 'mined');
+  flyTo(s, { kind: 'station' });
+  addOre(s, 'ice', 5);
+  const cr = s.credits, r = SD.sellOre(s, 'ice');
+  assert.ok(r.ok && s.credits > cr && !SD.countItem(s, 'ore.ice', 'ship'), 'one kind sold');
+  assert.strictEqual(SD.countItem(s, 'ore.' + a.ore, 'ship'), a.ore === 'ice' ? 0 : got, 'the other ore stays');
+  assert.strictEqual(SD.sellOre(s, 'ice').ok, false, 'nothing left of it');
+});
+
+test('0.6.0: her wishes and your promises recognise a gift by its tags', () => {
+  assert.ok(SD.hookFits('item:music', 'gift.vinyl'));
+  assert.ok(SD.hookFits('item:books', 'gift.scifi'));
+  assert.ok(!SD.hookFits('item:music', 'gift.coffee'));
+  assert.ok(!SD.hookFits('ore:ice', 'ore.ice'));
+  for (const d of Object.values(SD.ITEM_DEFS)) assert.ok(d.name && d.kind && Array.isArray(d.tags) && d.rarity >= 0 && d.rarity < SD.RARITY.length && d.value > 0, d.name);
+});
+
+test('0.6.0: the inventory view: three tabs, stacks with name, rarity and value; her keepsakes marked', () => {
+  const s = SD.newGame(2); s.credits = 1000; setHold(s, { crystal: 3 });
+  SD.buyItem(s, 'vinyl'); SD.buyItem(s, 'coffee'); SD.giveItem(s, 'vinyl');
+  const v = SD.inventoryView(s);
+  assert.deepStrictEqual([v.hold.used, v.hold.stacks.length, v.mine.used, v.hers.stacks.length], [3, 1, 1, 1]);
+  const c = v.hold.stacks[0];
+  assert.deepStrictEqual([c.name, c.qty, c.rarityName, c.value], ['Crystal', 3, 'rare', SD.price(s, 'crystal')]);
+  assert.ok(v.hers.stacks[0].keepsake && v.hers.stacks[0].name === 'Vintage vinyl record');
 });
 
 for (const [name, fn] of tests) {

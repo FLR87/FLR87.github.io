@@ -99,6 +99,13 @@ input,select{font:14px system-ui;background:#070a12;color:var(--text);border:1px
 input[type=checkbox]{width:auto;transform:scale(1.3);margin-right:8px}
 input[type=range]{padding:0}
 .f{display:block;font-size:12px;color:var(--dim);margin:12px 0 4px}
+.btns.three{grid-template-columns:repeat(3,1fr)}
+.item.inv .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item.inv .qty{color:var(--accent)}
+.item.inv .t2{font-size:12px;color:var(--dim)}
+.item.inv .act button{min-width:96px}
+button.chip{min-height:30px;font-size:12px;cursor:pointer;color:var(--text)}
+button.chip.on{border-color:var(--accent);color:var(--accent)}
 .chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);margin:2px 4px 2px 0}
 .hint{font-size:12px;color:var(--accent);margin-top:6px}
 .item{border-top:1px solid var(--line);padding:8px 0}
@@ -142,9 +149,9 @@ input[type=range]{padding:0}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.5.7.48"></script>
-<script src="logic.js?v=0.5.7.48"></script>
-<script src="companion.js?v=0.5.7.48"></script>
+<script src="i18n.js?v=0.6.0.50"></script>
+<script src="logic.js?v=0.6.0.50"></script>
+<script src="companion.js?v=0.6.0.50"></script>
 <script>
 (function () {
 'use strict';
@@ -416,7 +423,7 @@ let handlers = {};
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, state.locker, shopMenu, upMenu]);
+  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
@@ -474,7 +481,7 @@ function renderPanel() {
     if (shopMenu) {
       h += `<p style="margin-top:10px">Things you buy go to the ship locker. Give them from Comms.</p><div class="btns">` +
         Object.entries(SD.ITEMS).map(([id, it]) => button(esc(it.name), () => act('buyItem', id), why('buyItem', id),
-          { sub: `${it.price} cr · ${esc(it.desc)}${state.locker && state.locker[id] ? ' · have ' + state.locker[id] : ''}` })).join('') + `</div>`;
+          { sub: `${it.price} cr · ${esc(it.desc)}${SD.countItem(state, 'gift.' + id, 'captain') ? ' · have ' + SD.countItem(state, 'gift.' + id, 'captain') : ''}` })).join('') + `</div>`;
     }
     if (jumpMenu) {
       const prev = state.sector > 0 ? SD.genSector(state.seed, state.sector - 1) : null;
@@ -522,23 +529,50 @@ function updateProgress() {
 
 function crewCard() {
   const ce = SD.crewEffects(state), k = state.companion.cond, n = esc(cs().character ? cs().character.name : 'Crew');
-  const locker = Object.entries(state.locker || {}).map(([id, q]) => `${q} × ${esc(SD.ITEMS[id].name)}`).join(', ') || 'empty';
   return `<div class="card"><h3>Crew · ${n}</h3><table>
       <tr><td>Energy</td><td class="n">${Math.round(k.energy)}%</td></tr>
       <tr><td>Stress</td><td class="n">${Math.round(k.stress)}%</td></tr>
       <tr><td>Help in the field</td><td class="n">${ce.help}%</td></tr>
       <tr><td>Hazard damage risk</td><td class="n">−${ce.hazardCut}%</td></tr>
       <tr><td>Extra ore from drones</td><td class="n">${ce.bonusChance ? ce.bonusChance + '% per drill' : 'needs 60% help'}</td></tr></table>
-      <p style="margin-top:8px">Her help grows with trust and energy and drops with stress. Rest and gifts help; hazards and tows hurt.</p>
-      <p>Ship locker: ${locker}</p></div>`;
+      <p style="margin-top:8px">Her help grows with trust and energy and drops with stress. Rest and gifts help; hazards and tows hurt.</p></div>`;
+}
+// ---------- inventory (0.6.0): one screen, three tabs; things find their place by themselves ----------
+let invTab = 'hold', invKind = 'all';
+const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink' };
+function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
+function inventoryCard() {
+  const v = SD.inventoryView(state), docked = state.loc.kind === 'station' && !state.act;
+  const tab = v[invTab] || v.hold, kinds = [...new Set(tab.stacks.map(x => x.kind))];
+  if (invKind !== 'all' && !kinds.includes(invKind)) invKind = 'all';
+  const shown = tab.stacks.filter(x => invKind === 'all' || x.kind === invKind);
+  const pick = (t, k) => () => { invTab = t; invKind = k || 'all'; renderShip(); };
+  let h = `<div class="card"><h3>Inventory</h3><div class="btns three">` +
+    button('Hold', pick('hold'), null, { primary: invTab === 'hold', sub: `${v.hold.used}/${v.hold.max}` }) +
+    button('Mine', pick('mine'), null, { primary: invTab === 'mine', sub: `${v.mine.used}/${v.mine.max}` }) +
+    button('Hers', pick('hers'), null, { primary: invTab === 'hers', sub: esc(cs().character ? cs().character.name : 'crew') }) + `</div>`;
+  if (kinds.length > 1) h += `<div style="margin:8px 0 2px">` + ['all'].concat(kinds).map(k =>
+    `<button class="chip${invKind === k ? ' on' : ''}" data-h="${(() => { const id = 'k' + Math.random().toString(36).slice(2, 8); handlers[id] = pick(invTab, k); return id; })()}">${esc(k === 'all' ? 'All' : KIND_LABEL[k] || k)}</button>`).join('') + `</div>`;
+  if (!shown.length) h += `<p style="margin-top:8px">${invTab === 'hold' ? 'The hold is empty.' : invTab === 'mine' ? 'Your locker is empty. Station → Shop.' : 'Nothing of hers yet. Gifts she keeps show up here.'}</p>`;
+  for (const x of shown) {
+    const info = [x.rarityName, x.ore ? `${x.value} cr/unit here` : `${x.value} cr`].concat(x.keepsake ? ['keepsake'] : []).join(' · ');
+    let btn = '';
+    if (invTab === 'hold' && x.ore) btn = button('Sell', () => invAct('sellOre', x.ore), why('sellOre', x.ore), { sub: docked ? `+${(() => { const c = clone(state); SD.sellOre(c, x.ore); return Math.floor(c.credits - state.credits); })()} cr` : '' });
+    if (invTab === 'mine' && x.shop && typeof giveGift === 'function') btn = button('Give', () => { giveGift(x.shop); renderShip(); }, why('giveItem', x.shop), { sub: esc(cs().character ? cs().character.name : '') });
+    h += `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">${esc(info)}</div>${x.desc ? `<div class="t2">${esc(x.desc)}</div>` : ''}</div>${btn ? `<div class="act">${btn}</div>` : ''}</div></div>`;
+  }
+  if (invTab === 'hold') h += `<p style="margin-top:8px">Prices drop when you sell a lot of one ore and recover over time.</p>` +
+    (shown.some(x => x.ore) ? `<div class="btns one">${button('Sell all ore', () => invAct('sellAll'), why('sellAll'), { sub: docked ? `+${SD.sellPreview(state)} cr` : '' })}</div>` : '');
+  if (invTab === 'mine') h += `<p style="margin-top:8px">Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.</p>`;
+  if (invTab === 'hers') h += `<p style="margin-top:8px">What she was given and kept. Her things are hers: they cannot be sold.</p>`;
+  return h + `<div class="why"></div></div>`;
 }
 function renderShip() {
-  const rows = SD.ORE_KEYS.map(k => `<tr><td><span class="dot" style="background:${SD.ORES[k].color}"></span>${SD.ORES[k].name}</td><td class="n">${state.cargo[k] || 0}</td><td class="n">${SD.price(state, k)} cr</td></tr>`).join('');
+  handlers = {};
   const st = state.stats, min = Math.floor(state.time / 60);
   $('view-ship').innerHTML =
-    `<div class="card"><h3>Cargo hold</h3><table><tr><th>Ore</th><th class="n">In hold</th><th class="n">Price here</th></tr>${rows}</table>
-     <p style="margin-top:8px">Prices drop when you sell a lot of one ore and recover over time.</p></div>
-     <div class="card"><h3>Ship</h3><table>
+    inventoryCard() +
+    `<div class="card"><h3>Ship</h3><table>
       <tr><td>Hold capacity</td><td class="n">${state.ship.cargoMax}</td></tr>
       <tr><td>Max hull</td><td class="n">${SD.hullMax(state)}</td></tr>
       ${SD.upgradeView(state).map(u => `<tr><td>${esc(u.name)}</td><td class="n">${'●'.repeat(u.level)}${'○'.repeat(u.max - u.level)}</td></tr>`).join('')}</table>
@@ -755,10 +789,10 @@ function renderRel() {
     (SD.injured(state) ? `<div style="font-size:12px;color:var(--bad);margin-top:6px">Injured in a fight · energy stays at 50 or less · ~${Math.max(1, Math.ceil((state.companion.injury.until - state.time) / 60))} min of play</div>` : '') +
     wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
   const g = $('giftbox'); if (!g) return;
-  const have = Object.entries(state.locker || {});
+  const have = SD.inventoryView(state).mine.stacks.filter(x => x.shop);
   g.innerHTML = have.length
     ? `<div style="font-size:12px;color:var(--dim);margin:8px 0 4px">Give from the ship locker:</div><div style="display:flex;flex-wrap:wrap;gap:6px">` +
-      have.map(([id, q]) => `<button data-give="${id}" style="min-height:36px;padding:6px 10px;font-size:13px">${esc(SD.ITEMS[id].name)} ×${q}</button>`).join('') + `</div>`
+      have.map(x => `<button data-give="${x.shop}" style="min-height:36px;padding:6px 10px;font-size:13px">${esc(x.name)} ×${x.qty}</button>`).join('') + `</div>`
     : `<div style="font-size:12px;color:var(--dim);margin-top:8px">No gifts aboard. Station → Shop.</div>`;
 }
 // Her wants, with how long she will wait (game time moves only on missions).

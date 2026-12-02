@@ -468,3 +468,15 @@ I18N.add('ru', {
   'Your promises: kept {#a}, broken {#b}': 'Твои обещания: выполнено {a}, нарушено {b}',
   'Overruled her refusal: {#n}': 'Решений вопреки её отказу: {n}', 'Why: {list}': 'Почему: {list}',
 });
+
+// ---- 0.6.0: inventory ----
+I18N.add('ru', {
+  'Inventory': 'Инвентарь', 'Hold': 'Трюм', 'Mine': 'Моё', 'Hers': 'Её', 'All': 'Всё', 'Gifts': 'Подарки', 'Food & drink': 'Еда и напитки',
+  'keepsake': 'сувенир', 'common': 'обычная', 'uncommon': 'необычная', 'rare': 'редкая', 'epic': 'эпическая', 'legendary': 'легендарная',
+  'Sell': 'Продать', 'Give': 'Подарить', 'Sell all ore': 'Продать всю руду',
+  'The hold is empty.': 'Трюм пуст.', 'Your locker is empty. Station → Shop.': 'Твой шкафчик пуст. Станция → Магазин.',
+  'Nothing of hers yet. Gifts she keeps show up here.': 'Её вещей пока нет. Подарки, которые она оставит себе, появятся здесь.',
+  'Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.': 'Вещи раскладываются сами: руда и материалы — в трюм, подарки и мелочи — в твой шкафчик.',
+  'What she was given and kept. Her things are hers: they cannot be sold.': 'Что ей подарили и что она оставила себе. Её вещи — её: продать их нельзя.',
+  'Your locker is full ({#n} things).': 'Шкафчик полон ({n} {n|вещь|вещи|вещей}).',
+});

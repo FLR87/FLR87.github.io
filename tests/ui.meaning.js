@@ -35,7 +35,7 @@ const path = require('path');
   await page.waitForFunction(() => document.getElementById('chatlog').innerText.includes('You remembered'));
   const st = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data));
   if (!(st.companion.cond.energy > e0)) errors.push('coffee did not raise energy');
-  if (st.locker.coffee) errors.push('coffee still in locker');
+  if (st.items.some(x => x.def === 'gift.coffee' && x.owner === 'captain')) errors.push('coffee still in locker');
   const sys = prompts[prompts.length - 1];
   if (!/gave you a gift: Real coffee beans/.test(sys)) errors.push('gift event not in prompt');
   if (!/Your own condition: energy \d+%/.test(sys)) errors.push('condition not in prompt');

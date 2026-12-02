@@ -38,7 +38,7 @@ const views = (s, where) => {
 // 1. encounters of every kind, every option, fights to the end with every action
 let kinds = {};
 for (let seed = 1; seed < 400; seed++) {
-  const s = game(seed); s.sector = 1 + seed % 4; s.stats.trips = 5; s.credits = 500; s.cargo.cobalt = 6;
+  const s = game(seed); s.sector = 1 + seed % 4; s.stats.trips = 5; s.credits = 500; SD.addItem(s, 'ore.cobalt', 6, { origin: 'mined', owner: 'ship' });
   if (seed % 3 === 0) s.companion.rel.trust = 10;
   const a = SD.sectorOf(s).asteroids[0];
   SD.startTravel(s, { kind: 'asteroid', id: a.id });

@@ -654,6 +654,18 @@ I18N.add('ru', {
   'Overruled her refusal: {#n}': 'Решений вопреки её отказу: {n}', 'Why: {list}': 'Почему: {list}',
 });
 
+// ---- 0.6.0: inventory ----
+I18N.add('ru', {
+  'Inventory': 'Инвентарь', 'Hold': 'Трюм', 'Mine': 'Моё', 'Hers': 'Её', 'All': 'Всё', 'Gifts': 'Подарки', 'Food & drink': 'Еда и напитки',
+  'keepsake': 'сувенир', 'common': 'обычная', 'uncommon': 'необычная', 'rare': 'редкая', 'epic': 'эпическая', 'legendary': 'легендарная',
+  'Sell': 'Продать', 'Give': 'Подарить', 'Sell all ore': 'Продать всю руду',
+  'The hold is empty.': 'Трюм пуст.', 'Your locker is empty. Station → Shop.': 'Твой шкафчик пуст. Станция → Магазин.',
+  'Nothing of hers yet. Gifts she keeps show up here.': 'Её вещей пока нет. Подарки, которые она оставит себе, появятся здесь.',
+  'Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.': 'Вещи раскладываются сами: руда и материалы — в трюм, подарки и мелочи — в твой шкафчик.',
+  'What she was given and kept. Her things are hers: they cannot be sold.': 'Что ей подарили и что она оставила себе. Её вещи — её: продать их нельзя.',
+  'Your locker is full ({#n} things).': 'Шкафчик полон ({n} {n|вещь|вещи|вещей}).',
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -1122,4 +1134,16 @@ I18N.add('uk', {
   'Her wishes: done {#a}, ignored {#b}, said no {#c}': 'Її бажання: виконано {a}, проігноровано {b}, відмовлено {c}',
   'Your promises: kept {#a}, broken {#b}': 'Твої обіцянки: дотримано {a}, порушено {b}',
   'Overruled her refusal: {#n}': 'Рішень всупереч її відмові: {n}', 'Why: {list}': 'Чому: {list}',
+});
+
+// ---- 0.6.0: inventory ----
+I18N.add('uk', {
+  'Inventory': 'Інвентар', 'Hold': 'Трюм', 'Mine': 'Моє', 'Hers': 'Її', 'All': 'Усе', 'Gifts': 'Подарунки', 'Food & drink': 'Їжа й напої',
+  'keepsake': 'сувенір', 'common': 'звичайна', 'uncommon': 'незвичайна', 'rare': 'рідкісна', 'epic': 'епічна', 'legendary': 'легендарна',
+  'Sell': 'Продати', 'Give': 'Подарувати', 'Sell all ore': 'Продати всю руду',
+  'The hold is empty.': 'Трюм порожній.', 'Your locker is empty. Station → Shop.': 'Твоя шафка порожня. Станція → Крамниця.',
+  'Nothing of hers yet. Gifts she keeps show up here.': 'Її речей поки немає. Подарунки, які вона залишає собі, з\'являться тут.',
+  'Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.': 'Речі розкладаються самі: руда й матеріали — у трюм, подарунки й дрібниці — у твою шафку.',
+  'What she was given and kept. Her things are hers: they cannot be sold.': 'Що їй подарували і що вона залишила собі. Її речі — її: продати їх не можна.',
+  'Your locker is full ({#n} things).': 'Шафка повна ({n} {n|річ|речі|речей}).',
 });

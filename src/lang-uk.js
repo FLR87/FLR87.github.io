@@ -467,3 +467,15 @@ I18N.add('uk', {
   'Your promises: kept {#a}, broken {#b}': 'Твої обіцянки: дотримано {a}, порушено {b}',
   'Overruled her refusal: {#n}': 'Рішень всупереч її відмові: {n}', 'Why: {list}': 'Чому: {list}',
 });
+
+// ---- 0.6.0: inventory ----
+I18N.add('uk', {
+  'Inventory': 'Інвентар', 'Hold': 'Трюм', 'Mine': 'Моє', 'Hers': 'Її', 'All': 'Усе', 'Gifts': 'Подарунки', 'Food & drink': 'Їжа й напої',
+  'keepsake': 'сувенір', 'common': 'звичайна', 'uncommon': 'незвичайна', 'rare': 'рідкісна', 'epic': 'епічна', 'legendary': 'легендарна',
+  'Sell': 'Продати', 'Give': 'Подарувати', 'Sell all ore': 'Продати всю руду',
+  'The hold is empty.': 'Трюм порожній.', 'Your locker is empty. Station → Shop.': 'Твоя шафка порожня. Станція → Крамниця.',
+  'Nothing of hers yet. Gifts she keeps show up here.': 'Її речей поки немає. Подарунки, які вона залишає собі, з\'являться тут.',
+  'Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.': 'Речі розкладаються самі: руда й матеріали — у трюм, подарунки й дрібниці — у твою шафку.',
+  'What she was given and kept. Her things are hers: they cannot be sold.': 'Що їй подарували і що вона залишила собі. Її речі — її: продати їх не можна.',
+  'Your locker is full ({#n} things).': 'Шафка повна ({n} {n|річ|речі|речей}).',
+});

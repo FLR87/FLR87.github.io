@@ -145,8 +145,9 @@ test('0.1.x saves migrate and get an empty companion container', () => {
   const data = JSON.stringify(s);
   const wrap = JSON.stringify({ v: 1, data, sum: SD.hash32('sd-v1-orbital', data) });
   const back = SD.deserialize(wrap);
-  assert.strictEqual(back.v, 2);
+  assert.strictEqual(back.v, SD.VERSION);
   assert.ok(back.companion && back.companion.rel.trust > 0);
+  assert.ok(Array.isArray(back.items), '0.1 saves reach the item model too');
 });
 
 // ---------- safety ----------
@@ -311,16 +312,17 @@ test('grounding: the prompt lists what exists and forbids inventing it', () => {
 
 test('the model cannot change her condition or items through meta', () => {
   const s = SD.newGame(1);
-  const before = JSON.stringify([s.companion.cond, s.locker, s.companion.owned]);
-  SD.applyCompanionMeta(s, { mood: 'happy', rel: { trust: 1 }, cond: { energy: 100, stress: 0 }, locker: { vinyl: 9 }, owned: ['yacht'] });
-  assert.strictEqual(JSON.stringify([s.companion.cond, s.locker, s.companion.owned]), before);
+  s.credits = 200; SD.buyItem(s, 'coffee');
+  const before = JSON.stringify([s.companion.cond, s.items, s.credits]);
+  SD.applyCompanionMeta(s, { mood: 'happy', rel: { trust: 1 }, cond: { energy: 100, stress: 0 }, locker: { vinyl: 9 }, owned: ['yacht'], items: [{ def: 'gift.vinyl', qty: 9, owner: 'her' }], credits: 9999 });
+  assert.strictEqual(JSON.stringify([s.companion.cond, s.items, s.credits]), before);
 });
 
-test('v2 saves from 0.2.x get condition and locker on load', () => {
+test('saves from 0.2.x get condition, gift log and the item model on load', () => {
   const s = SD.newGame(5);
-  delete s.locker; delete s.companion.cond; delete s.companion.owned; delete s.companion.gifts;
+  delete s.items; s.v = 2; s.cargo = {}; delete s.companion.cond; delete s.companion.gifts;
   const back = SD.deserialize(SD.serialize(s));
-  assert.ok(back.locker && back.companion.cond.energy === 80 && Array.isArray(back.companion.owned));
+  assert.ok(Array.isArray(back.items) && back.companion.cond.energy === 80 && Array.isArray(back.companion.gifts));
 });
 
 // ---------- diagnostics: cut-off replies ----------

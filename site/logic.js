@@ -2,8 +2,8 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 2;          // save format version
-  const BUILD = '0.5.7.48';      // game build, shown in-game and in the file name
+  const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
+  const BUILD = '0.6.0.50';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -109,7 +109,7 @@
       v: VERSION, seed, rng: 0, time: 0,
       credits: 100,
       ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {} },
-      cargo: {},
+      items: [], itemSeq: 0,              // 0.6.0: everything material (ore, gifts…) — see ITEM_DEFS
       sector: 0,
       loc: { kind: 'station' },          // station | asteroid | space
       pos: { x: CFG.station.x, y: CFG.station.y },
@@ -118,7 +118,6 @@
       markets: {},                        // sector -> { ore: saturation }
       stats: { mined: 0, trips: 0, earned: 0, tows: 0 },
       warn: { o2: false, fuel: false },
-      locker: {},                          // personal items aboard (bought at stations): { itemId: qty }
       scanned: {},                         // "sector:astId" -> true once scanned (0.5.2)
       companion: newCompanionState(),
     };
@@ -137,7 +136,6 @@
       rel: { trust: 30, affinity: 25, intimacy: 5, day: 0, gained: { trust: 0, affinity: 0, intimacy: 0 } },
       mood: 'calm', events: [], seq: 0, seen: 0, lastReact: -1e9, stage: 'acquaintances', sectorsSeen: [0],
       cond: { energy: 80, stress: 15 },   // computed by the game from events; nobody can talk it away
-      owned: [],                           // keepsakes she was given: [{ item, t }]
       gifts: [],                           // gift log for diminishing returns: [{ item, t }]
       checks: { goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, n: 0 },   // dice checks and pressure
       wants: { active: [], next: 240, history: [], seq: 0, lastTalk: 0, lastNew: 0 },                     // her wants (see WANT)
@@ -313,7 +311,67 @@
     vinyl:   { name: 'Vintage vinyl record',  price: 120, cat: 'music', kind: 'keepsake',   desc: 'Rare record. She would love it.',  fx: { stress: -25, affinity: 3, intimacy: 1 } },
   };
   const REST = { price: 20, time: 15 };
-  const GIFT_WINDOW = 1800;   // game seconds; repeated gifts of the same kind inside it count for less
+  const GIFT_WINDOW = 1800;
+
+  // ---------- 0.6.0: one item model — everything material is an item ----------
+  // A catalog of templates (ITEM_DEFS) and instances in state.items: { id, def, qty, q, cond, origin, owner, t, keepsake? }.
+  // Identical things stack (same template, owner, quality, condition, origin). Owners: the ship's hold, the captain's
+  // locker, her things. Where a thing goes is decided by its template (ore → hold, gifts → locker), never by hand.
+  // Names, prices and the balance of 0.5 are kept: the ore and gift templates come from ORES and ITEMS.
+  const RARITY = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+  const ITEM_DEFS = {};
+  const ORE_META = { ice: { tags: ['ore', 'ice', 'water'], rarity: 0 }, ferrite: { tags: ['ore', 'metal'], rarity: 0 },
+    cobalt: { tags: ['ore', 'metal'], rarity: 1 }, crystal: { tags: ['ore', 'crystal'], rarity: 2 } };
+  for (const k of ORE_KEYS) ITEM_DEFS['ore.' + k] = { kind: 'ore', name: ORES[k].name, desc: null, tags: ORE_META[k].tags, rarity: ORE_META[k].rarity, mass: 1, value: ORES[k].base, store: 'hold', ore: k };
+  for (const [k, it] of Object.entries(ITEMS)) ITEM_DEFS['gift.' + k] = { kind: it.kind === 'keepsake' ? 'gift' : 'consumable', name: it.name, desc: it.desc, tags: [it.cat], rarity: it.price >= 100 ? 1 : 0, mass: 0, value: it.price, store: 'captain', shop: k };
+  const STORE = { captainMax: 20 };   // the captain's locker holds this many things (the hold is by mass: cargoMax)
+  const OWNER_OF = { hold: 'ship', captain: 'captain' };
+
+  function items(state) { if (!state.items) { state.items = []; state.itemSeq = state.itemSeq || 0; } return state.items; }
+  const stackKey = i => [i.def, i.owner, i.q, i.cond, i.origin].join('|');
+  // Put things where they belong; identical things stack. Her things never stack (each has its own story).
+  function addItem(state, def, qty, extra) {
+    const D = ITEM_DEFS[def];
+    qty = Math.floor(qty);
+    if (!D || !(qty > 0)) return null;
+    const it = Object.assign({ def, q: 2, cond: 100, origin: 'bought', owner: OWNER_OF[D.store] || 'captain' }, extra || {}, { qty });
+    const list = items(state);
+    const same = it.owner !== 'her' && list.find(x => stackKey(x) === stackKey(it));
+    if (same) { same.qty += qty; return same; }
+    it.id = (state.itemSeq = (state.itemSeq || 0) + 1);
+    it.t = Math.floor(state.time);
+    list.push(it);
+    return it;
+  }
+  // Take up to qty of a template from an owner (the newest stacks last). Returns how many were taken.
+  function takeItem(state, def, qty, owner) {
+    let left = qty;
+    const list = items(state);
+    for (const it of list.filter(x => x.def === def && x.owner === owner)) {
+      const n = Math.min(left, it.qty);
+      it.qty -= n; left -= n;
+      if (!left) break;
+    }
+    state.items = list.filter(x => x.qty > 0);
+    return qty - left;
+  }
+  function countItem(state, def, owner) { return items(state).reduce((t, x) => t + (x.def === def && x.owner === owner ? x.qty : 0), 0); }
+  function holdOre(state) { const m = {}; for (const k of ORE_KEYS) { const n = countItem(state, 'ore.' + k, 'ship'); if (n) m[k] = n; } return m; }
+  function lockerUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'captain' ? x.qty : 0), 0); }
+  function itemTags(def) { return (ITEM_DEFS[def] && ITEM_DEFS[def].tags) || []; }
+  // Her wish hooks name a kind of thing ("item:music"): any gift whose tags include it fits (crafted things later too).
+  function hookFits(hook, def) { return !!hook && hook.startsWith('item:') && itemTags(def).includes(hook.slice(5)); }
+  // The inventory screen: three tabs, stacks with what matters to the player.
+  function inventoryView(state) {
+    const stack = x => {
+      const D = ITEM_DEFS[x.def] || {};
+      return { id: x.id, def: x.def, name: D.name || x.def, desc: D.desc || null, kind: D.kind, qty: x.qty, q: x.q, cond: x.cond, origin: x.origin, tags: D.tags || [],
+        rarity: D.rarity || 0, rarityName: RARITY[D.rarity || 0], keepsake: !!x.keepsake, t: x.t || 0,
+        value: D.ore ? price(state, D.ore) : D.value, shop: D.shop || null, ore: D.ore || null };
+    };
+    const of = o => items(state).filter(x => x.owner === o).map(stack);
+    return { hold: { used: cargoUsed(state), max: state.ship.cargoMax, stacks: of('ship') }, mine: { used: lockerUsed(state), max: STORE.captainMax, stacks: of('captain') }, hers: { stacks: of('her') } };
+  }   // game seconds; repeated gifts of the same kind inside it count for less
 
   function cond(state) { const c = state.companion; if (!c.cond) c.cond = { energy: 80, stress: 15 }; return c.cond; }
   function clamp01(v) { return Math.max(0, Math.min(100, v)); }
@@ -341,24 +399,23 @@
     if (!it) return fail('Unknown item.');
     if (!docked(state)) return fail('Dock at a station to shop.');
     if (state.credits < it.price) return fail(`Not enough credits (${it.price} needed).`);
-    if (!state.locker) state.locker = {};
+    if (lockerUsed(state) >= STORE.captainMax) return fail(`Your locker is full (${STORE.captainMax} things).`);
     state.credits -= it.price;
-    state.locker[id] = (state.locker[id] || 0) + 1;
+    addItem(state, 'gift.' + id, 1, { origin: 'bought', owner: 'captain' });
     return { ok: true, events: [{ type: 'bought', item: id }] };
   }
 
   function giveItem(state, id) {
     const it = ITEMS[id];
     if (!it) return fail('Unknown item.');
-    if (!state.locker || !state.locker[id]) return fail(`You do not have ${it.name.toLowerCase()} aboard.`);
+    if (!countItem(state, 'gift.' + id, 'captain')) return fail(`You do not have ${it.name.toLowerCase()} aboard.`);
     const c = state.companion;
     if (!c.gifts) c.gifts = [];
     // something she asked for never counts as a stale repeat: it is what she wanted
-    const wanted = (c.wants ? c.wants.active : []).some(w => w.kind === 'gift' || w.kind === 'calm' || w.hook === 'item:' + it.cat);
+    const wanted = (c.wants ? c.wants.active : []).some(w => w.kind === 'gift' || w.kind === 'calm' || hookFits(w.hook, 'gift.' + id));
     const same = wanted ? 0 : c.gifts.filter(g => g.item === id && state.time - g.t < GIFT_WINDOW).length;
     const mult = Math.pow(0.5, same);
-    state.locker[id]--;
-    if (!state.locker[id]) delete state.locker[id];
+    takeItem(state, 'gift.' + id, 1, 'captain');
     if (it.fx.energy) energyAdd(state, it.fx.energy * mult);
     if (it.fx.stress) stressAdd(state, it.fx.stress * mult);
     const giftCh = [];
@@ -366,7 +423,7 @@
     const giftLine = giftCh.length ? `${giftCh.join(', ')} (gift: ${it.name})` : null;
     c.gifts.push({ item: id, t: state.time });
     if (c.gifts.length > 40) c.gifts.splice(0, c.gifts.length - 40);
-    if (it.kind === 'keepsake') { if (!c.owned) c.owned = []; c.owned.push({ item: id, t: Math.floor(state.time) }); }
+    if (it.kind === 'keepsake') addItem(state, 'gift.' + id, 1, { origin: 'given', owner: 'her', keepsake: true });   // hers now: cannot be sold
     updateStage(state);
     return { ok: true, events: [{ type: 'gift', item: id, repeat: same, wanted, relLines: giftLine ? [giftLine] : [] }] };
   }
@@ -654,9 +711,9 @@
     else if (stage === 2) add(wishes, { kind: 'together' });
     if (state.time - W.lastNew > WANT.newPlaceAfter) add(wishes, { kind: 'newPlace' });
     if (state.time - lastGift > WANT.giftAfter) add(wishes, { kind: 'gift' });
-    const justGot = cat => (c.gifts || []).some(g => ITEMS[g.item] && ITEMS[g.item].cat === cat && state.time - g.t < GIFT_WINDOW);
+    const justGot = hook => (c.gifts || []).some(g => hookFits(hook, 'gift.' + g.item) && state.time - g.t < GIFT_WINDOW);
     for (const it of interests(state)) {
-      if (it.hook.startsWith('item:') && justGot(it.hook.slice(5))) continue;   // she just got this kind of thing: no want for it
+      if (it.hook.startsWith('item:') && justGot(it.hook)) continue;   // she just got this kind of thing: no want for it
       const w = { kind: 'hook', hook: it.hook, why: String(it.why || '').slice(0, 80) };
       if (it.hook.startsWith('ore:')) w.need = WANT.oreNeed;
       if (it.hook === 'act:drill') w.need = WANT.drillNeed;
@@ -725,8 +782,7 @@
       let done = false;
       if (e.type === 'rested') done = ['rest', 'calm', 'together', 'date'].includes(w.kind) || h === 'act:rest';
       else if (e.type === 'gift') {
-        const cat = ITEMS[e.item] && ITEMS[e.item].cat;
-        done = w.kind === 'gift' || w.kind === 'calm' || h === 'item:' + cat;
+        done = w.kind === 'gift' || w.kind === 'calm' || hookFits(h, 'gift.' + e.item);
       } else if (e.type === 'mined') {
         if (h === 'ore:' + e.ore || h === 'act:drill') { w.got = (w.got || 0) + e.units; done = w.got >= w.need; }
         if (h === 'act:risk' && e.hazard) done = true;
@@ -831,7 +887,7 @@
       const w = p.what;
       let done = false;
       if (e.type === 'rested') done = w === 'rest';
-      else if (e.type === 'gift') done = w === 'gift' || w === 'item:' + (ITEMS[e.item] && ITEMS[e.item].cat);
+      else if (e.type === 'gift') done = w === 'gift' || hookFits(w, 'gift.' + e.item);
       else if (e.type === 'mined') {
         if (w === 'ore:' + e.ore || w === 'act:drill') { p.got = (p.got || 0) + e.units; done = p.got >= p.need; }
       } else if (e.type === 'jumped') done = (w === 'place:new_sector' && ctx.newSector) || (w === 'place:deep_sector' && sectorOf(state).depth >= 2);
@@ -1295,7 +1351,7 @@
     else if (cb.over === 'disengaged') res.lines.push('Both ships pull apart. Nobody wins, nobody loses cargo.');
     else {
       let lostUnits = 0;
-      for (const k of ORE_KEYS) { const n = Math.floor((state.cargo[k] || 0) / 2); state.cargo[k] = (state.cargo[k] || 0) - n; lostUnits += n; }
+      for (const k of ORE_KEYS) lostUnits += takeItem(state, 'ore.' + k, Math.floor(countItem(state, 'ore.' + k, 'ship') / 2), 'ship');
       const lostCr = Math.floor(state.credits * 0.25);
       state.credits -= lostCr;
       state.ship.hull = Math.max(state.ship.hull, 10);
@@ -1396,7 +1452,7 @@
         const pc = payCost(state, enc);
         if (pc.cargo) {
           let left = pc.cargo;
-          for (const k of ORE_KEYS.slice().reverse()) { const n = Math.min(left, state.cargo[k] || 0); state.cargo[k] = (state.cargo[k] || 0) - n; left -= n; }
+          for (const k of ORE_KEYS.slice().reverse()) left -= takeItem(state, 'ore.' + k, left, 'ship');
           res.lines.push(`You hand over ${pc.cargo} units of cargo. They let you go.`);
         } else { state.credits -= pc.credits; res.lines.push(`You pay ${pc.credits} credits. They let you go.`); }
       } else if (id === 'talk') {
@@ -1499,15 +1555,16 @@
       if (ast.hazard) danger = rv.scanned ? `this asteroid is ${rv.stabilityName}; drilling can damage the hull` : 'this asteroid looks cracked; drilling can damage the hull';
     }
     const cargo = {};
-    for (const k of ORE_KEYS) if (state.cargo[k]) cargo[ORES[k].name] = state.cargo[k];
+    for (const [k, n] of Object.entries(holdOre(state))) cargo[ORES[k].name] = n;
+    const named = owner => { const m = {}; for (const x of items(state)) if (x.owner === owner) { const nm = (ITEM_DEFS[x.def] || {}).name || x.def; m[nm] = (m[nm] || 0) + x.qty; } return m; };
     return {
       location, target, sector: sec.name, depth: sec.depth, danger: state.encounter && state.encounter.stage === 'open' ? encounterDesc(state.encounter) : danger,
       fuelPct: Math.round(state.ship.fuel / CFG.fuelMax * 100), o2Pct: Math.round(state.ship.o2 / CFG.o2Max * 100),
       hullPct: Math.round(state.ship.hull / hullMax(state) * 100), cargo, cargoUsed: cargoUsed(state), cargoMax: state.ship.cargoMax,
       credits: Math.floor(state.credits), gameTime: Math.floor(state.time),
       energy: Math.round(cond(state).energy), stress: Math.round(cond(state).stress),
-      locker: Object.entries(state.locker || {}).map(([k, n]) => `${n} x ${ITEMS[k].name}`),
-      herThings: (state.companion.owned || []).map(o => ITEMS[o.item].name),
+      locker: Object.entries(named('captain')).map(([k, n]) => `${n} x ${k}`),
+      herThings: items(state).filter(x => x.owner === 'her').map(x => (ITEM_DEFS[x.def] || {}).name || x.def),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
@@ -1676,7 +1733,7 @@
   }
   function sectorOf(state) { return genSector(state.seed, state.sector); }
   function asteroidLeft(state, sec, a) { return Math.max(0, a.amount - (state.mined[sec.id + ':' + a.id] || 0)); }
-  function cargoUsed(state) { return ORE_KEYS.reduce((s, k) => s + (state.cargo[k] || 0), 0); }
+  function cargoUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'ship' ? x.qty * ((ITEM_DEFS[x.def] || {}).mass || 0) : 0), 0); }
   function docked(state) { return state.loc.kind === 'station' && !state.act; }
 
   function market(state, sectorId) {
@@ -1759,9 +1816,9 @@
     let earned = 0, units = 0;
     const m = market(state);
     for (const ore of ORE_KEYS) {
-      let q = state.cargo[ore] || 0;
+      let q = countItem(state, 'ore.' + ore, 'ship');
       while (q > 0) { earned += price(state, ore); m[ore] = (m[ore] || 0) + 1; q--; units++; }
-      state.cargo[ore] = 0;
+      takeItem(state, 'ore.' + ore, Infinity, 'ship');
     }
     if (!units) return fail('Nothing to sell.');
     state.credits += earned;
@@ -1770,12 +1827,26 @@
     return { ok: true, events: [{ type: 'sold', units, earned }] };
   }
 
+  // Sell one kind of ore from the hold (the inventory screen).
+  function sellOre(state, ore) {
+    if (!docked(state)) return fail('Dock at a station to trade.');
+    if (!ORES[ore]) return fail('Unknown item.');
+    let q = countItem(state, 'ore.' + ore, 'ship'), earned = 0;
+    const units = q, m = market(state);
+    if (!q) return fail('Nothing to sell.');
+    while (q > 0) { earned += price(state, ore); m[ore] = (m[ore] || 0) + 1; q--; }
+    takeItem(state, 'ore.' + ore, Infinity, 'ship');
+    state.credits += earned;
+    state.stats.earned += earned;
+    if (state.companion && earned >= 200) stressAdd(state, -5);
+    return { ok: true, events: [{ type: 'sold', units, earned }] };
+  }
   function sellPreview(state) {
     const copy = JSON.parse(JSON.stringify(state));
     let earned = 0;
     const m = market(copy);
     for (const ore of ORE_KEYS) {
-      for (let q = copy.cargo[ore] || 0; q > 0; q--) { earned += price(copy, ore); m[ore] = (m[ore] || 0) + 1; }
+      for (let q = countItem(copy, 'ore.' + ore, 'ship'); q > 0; q--) { earned += price(copy, ore); m[ore] = (m[ore] || 0) + 1; }
     }
     return earned;
   }
@@ -1821,7 +1892,7 @@
 
   function tow(state, reason) {
     const lost = cargoUsed(state);
-    state.cargo = {};
+    state.items = items(state).filter(x => x.owner !== 'ship');
     const fee = Math.min(state.credits, CFG.towFee);
     state.credits -= fee;
     state.act = null;
@@ -2021,7 +2092,7 @@
       events.push({ type: 'assistBonus' });
     }
     state.mined[key] = (state.mined[key] || 0) + got;
-    state.cargo[a.ore] = (state.cargo[a.ore] || 0) + got;
+    addItem(state, 'ore.' + a.ore, got, { origin: 'mined', owner: 'ship' });
     state.stats.mined += got;
     events.push({ type: 'mined', ore: a.ore, units: got, hazard: !!a.hazard, mode, left: asteroidLeft(state, sec, a),
       full: cargoUsed(state) >= state.ship.cargoMax });
@@ -2041,20 +2112,33 @@
     const state = JSON.parse(wrap.data);
     return migrate(state);
   }
+  // 0.5 → 0.6: ore in the hold → ore stacks (quality 2, condition 100, mined); the locker → gifts of the captain;
+  // her keepsakes → her things. Nothing is lost, nothing changes value.
+  function migrateItems(state) {
+    state.items = []; state.itemSeq = 0;
+    for (const [ore, n] of Object.entries(state.cargo || {})) if (ITEM_DEFS['ore.' + ore] && n > 0) addItem(state, 'ore.' + ore, n, { origin: 'mined', owner: 'ship' });
+    for (const [id, n] of Object.entries(state.locker || {})) if (ITEM_DEFS['gift.' + id] && n > 0) addItem(state, 'gift.' + id, n, { origin: 'bought', owner: 'captain' });
+    const c = state.companion;
+    for (const o of (c && c.owned) || []) if (ITEM_DEFS['gift.' + o.item]) { const it = addItem(state, 'gift.' + o.item, 1, { origin: 'given', owner: 'her', keepsake: true }); if (it) it.t = o.t || 0; }
+    delete state.cargo; delete state.locker;
+    if (c) delete c.owned;
+    state.v = 3;
+  }
   function migrate(state) {
     if (state.v === 1) {               // 0.1.x saves: add the companion container
       state.companion = newCompanionState();
       state.warn = { o2: false, fuel: false };
       state.v = 2;
     }
+    if (state.v === 2 && !state.companion) state.companion = newCompanionState();
+    if (state.v === 2) migrateItems(state);   // 0.6.0: cargo, locker and her keepsakes become items
     if (state.v !== VERSION) throw new Error('version');
-    if (!state.locker) state.locker = {};
+    items(state);
     if (!state.scanned) state.scanned = {};
     if (!state.ship.up) state.ship.up = {};
     if (state.loc && state.loc.kind === 'station' && !state.act) dockRefill(state);
     const c = state.companion;
     if (!c.cond) c.cond = { energy: 80, stress: 15 };
-    if (!c.owned) c.owned = [];
     if (!c.gifts) c.gifts = [];
     checks(state);
     if (c.settings && c.settings.showRolls === undefined) c.settings.showRolls = true;
@@ -2070,6 +2154,7 @@
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    ITEM_DEFS, RARITY, STORE, items, addItem, takeItem, countItem, holdOre, lockerUsed, hookFits, inventoryView, sellOre, migrateItems,
     price, sellPreview, travelCost, stranded,
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
     serialize, deserialize,

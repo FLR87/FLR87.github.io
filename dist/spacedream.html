@@ -99,6 +99,13 @@ input,select{font:14px system-ui;background:#070a12;color:var(--text);border:1px
 input[type=checkbox]{width:auto;transform:scale(1.3);margin-right:8px}
 input[type=range]{padding:0}
 .f{display:block;font-size:12px;color:var(--dim);margin:12px 0 4px}
+.btns.three{grid-template-columns:repeat(3,1fr)}
+.item.inv .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item.inv .qty{color:var(--accent)}
+.item.inv .t2{font-size:12px;color:var(--dim)}
+.item.inv .act button{min-width:96px}
+button.chip{min-height:30px;font-size:12px;cursor:pointer;color:var(--text)}
+button.chip.on{border-color:var(--accent);color:var(--accent)}
 .chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);margin:2px 4px 2px 0}
 .hint{font-size:12px;color:var(--accent);margin-top:6px}
 .item{border-top:1px solid var(--line);padding:8px 0}
@@ -799,6 +806,18 @@ I18N.add('ru', {
   'Overruled her refusal: {#n}': 'Решений вопреки её отказу: {n}', 'Why: {list}': 'Почему: {list}',
 });
 
+// ---- 0.6.0: inventory ----
+I18N.add('ru', {
+  'Inventory': 'Инвентарь', 'Hold': 'Трюм', 'Mine': 'Моё', 'Hers': 'Её', 'All': 'Всё', 'Gifts': 'Подарки', 'Food & drink': 'Еда и напитки',
+  'keepsake': 'сувенир', 'common': 'обычная', 'uncommon': 'необычная', 'rare': 'редкая', 'epic': 'эпическая', 'legendary': 'легендарная',
+  'Sell': 'Продать', 'Give': 'Подарить', 'Sell all ore': 'Продать всю руду',
+  'The hold is empty.': 'Трюм пуст.', 'Your locker is empty. Station → Shop.': 'Твой шкафчик пуст. Станция → Магазин.',
+  'Nothing of hers yet. Gifts she keeps show up here.': 'Её вещей пока нет. Подарки, которые она оставит себе, появятся здесь.',
+  'Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.': 'Вещи раскладываются сами: руда и материалы — в трюм, подарки и мелочи — в твой шкафчик.',
+  'What she was given and kept. Her things are hers: they cannot be sold.': 'Что ей подарили и что она оставила себе. Её вещи — её: продать их нельзя.',
+  'Your locker is full ({#n} things).': 'Шкафчик полон ({n} {n|вещь|вещи|вещей}).',
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -1269,14 +1288,26 @@ I18N.add('uk', {
   'Overruled her refusal: {#n}': 'Рішень всупереч її відмові: {n}', 'Why: {list}': 'Чому: {list}',
 });
 
+// ---- 0.6.0: inventory ----
+I18N.add('uk', {
+  'Inventory': 'Інвентар', 'Hold': 'Трюм', 'Mine': 'Моє', 'Hers': 'Її', 'All': 'Усе', 'Gifts': 'Подарунки', 'Food & drink': 'Їжа й напої',
+  'keepsake': 'сувенір', 'common': 'звичайна', 'uncommon': 'незвичайна', 'rare': 'рідкісна', 'epic': 'епічна', 'legendary': 'легендарна',
+  'Sell': 'Продати', 'Give': 'Подарувати', 'Sell all ore': 'Продати всю руду',
+  'The hold is empty.': 'Трюм порожній.', 'Your locker is empty. Station → Shop.': 'Твоя шафка порожня. Станція → Крамниця.',
+  'Nothing of hers yet. Gifts she keeps show up here.': 'Її речей поки немає. Подарунки, які вона залишає собі, з\'являться тут.',
+  'Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.': 'Речі розкладаються самі: руда й матеріали — у трюм, подарунки й дрібниці — у твою шафку.',
+  'What she was given and kept. Her things are hers: they cannot be sold.': 'Що їй подарували і що вона залишила собі. Її речі — її: продати їх не можна.',
+  'Your locker is full ({#n} things).': 'Шафка повна ({n} {n|річ|речі|речей}).',
+});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
 (function (root) {
   'use strict';
 
-  const VERSION = 2;          // save format version
-  const BUILD = '0.5.7.48';      // game build, shown in-game and in the file name
+  const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
+  const BUILD = '0.6.0.50';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1382,7 +1413,7 @@ I18N.add('uk', {
       v: VERSION, seed, rng: 0, time: 0,
       credits: 100,
       ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {} },
-      cargo: {},
+      items: [], itemSeq: 0,              // 0.6.0: everything material (ore, gifts…) — see ITEM_DEFS
       sector: 0,
       loc: { kind: 'station' },          // station | asteroid | space
       pos: { x: CFG.station.x, y: CFG.station.y },
@@ -1391,7 +1422,6 @@ I18N.add('uk', {
       markets: {},                        // sector -> { ore: saturation }
       stats: { mined: 0, trips: 0, earned: 0, tows: 0 },
       warn: { o2: false, fuel: false },
-      locker: {},                          // personal items aboard (bought at stations): { itemId: qty }
       scanned: {},                         // "sector:astId" -> true once scanned (0.5.2)
       companion: newCompanionState(),
     };
@@ -1410,7 +1440,6 @@ I18N.add('uk', {
       rel: { trust: 30, affinity: 25, intimacy: 5, day: 0, gained: { trust: 0, affinity: 0, intimacy: 0 } },
       mood: 'calm', events: [], seq: 0, seen: 0, lastReact: -1e9, stage: 'acquaintances', sectorsSeen: [0],
       cond: { energy: 80, stress: 15 },   // computed by the game from events; nobody can talk it away
-      owned: [],                           // keepsakes she was given: [{ item, t }]
       gifts: [],                           // gift log for diminishing returns: [{ item, t }]
       checks: { goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, n: 0 },   // dice checks and pressure
       wants: { active: [], next: 240, history: [], seq: 0, lastTalk: 0, lastNew: 0 },                     // her wants (see WANT)
@@ -1586,7 +1615,67 @@ I18N.add('uk', {
     vinyl:   { name: 'Vintage vinyl record',  price: 120, cat: 'music', kind: 'keepsake',   desc: 'Rare record. She would love it.',  fx: { stress: -25, affinity: 3, intimacy: 1 } },
   };
   const REST = { price: 20, time: 15 };
-  const GIFT_WINDOW = 1800;   // game seconds; repeated gifts of the same kind inside it count for less
+  const GIFT_WINDOW = 1800;
+
+  // ---------- 0.6.0: one item model — everything material is an item ----------
+  // A catalog of templates (ITEM_DEFS) and instances in state.items: { id, def, qty, q, cond, origin, owner, t, keepsake? }.
+  // Identical things stack (same template, owner, quality, condition, origin). Owners: the ship's hold, the captain's
+  // locker, her things. Where a thing goes is decided by its template (ore → hold, gifts → locker), never by hand.
+  // Names, prices and the balance of 0.5 are kept: the ore and gift templates come from ORES and ITEMS.
+  const RARITY = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+  const ITEM_DEFS = {};
+  const ORE_META = { ice: { tags: ['ore', 'ice', 'water'], rarity: 0 }, ferrite: { tags: ['ore', 'metal'], rarity: 0 },
+    cobalt: { tags: ['ore', 'metal'], rarity: 1 }, crystal: { tags: ['ore', 'crystal'], rarity: 2 } };
+  for (const k of ORE_KEYS) ITEM_DEFS['ore.' + k] = { kind: 'ore', name: ORES[k].name, desc: null, tags: ORE_META[k].tags, rarity: ORE_META[k].rarity, mass: 1, value: ORES[k].base, store: 'hold', ore: k };
+  for (const [k, it] of Object.entries(ITEMS)) ITEM_DEFS['gift.' + k] = { kind: it.kind === 'keepsake' ? 'gift' : 'consumable', name: it.name, desc: it.desc, tags: [it.cat], rarity: it.price >= 100 ? 1 : 0, mass: 0, value: it.price, store: 'captain', shop: k };
+  const STORE = { captainMax: 20 };   // the captain's locker holds this many things (the hold is by mass: cargoMax)
+  const OWNER_OF = { hold: 'ship', captain: 'captain' };
+
+  function items(state) { if (!state.items) { state.items = []; state.itemSeq = state.itemSeq || 0; } return state.items; }
+  const stackKey = i => [i.def, i.owner, i.q, i.cond, i.origin].join('|');
+  // Put things where they belong; identical things stack. Her things never stack (each has its own story).
+  function addItem(state, def, qty, extra) {
+    const D = ITEM_DEFS[def];
+    qty = Math.floor(qty);
+    if (!D || !(qty > 0)) return null;
+    const it = Object.assign({ def, q: 2, cond: 100, origin: 'bought', owner: OWNER_OF[D.store] || 'captain' }, extra || {}, { qty });
+    const list = items(state);
+    const same = it.owner !== 'her' && list.find(x => stackKey(x) === stackKey(it));
+    if (same) { same.qty += qty; return same; }
+    it.id = (state.itemSeq = (state.itemSeq || 0) + 1);
+    it.t = Math.floor(state.time);
+    list.push(it);
+    return it;
+  }
+  // Take up to qty of a template from an owner (the newest stacks last). Returns how many were taken.
+  function takeItem(state, def, qty, owner) {
+    let left = qty;
+    const list = items(state);
+    for (const it of list.filter(x => x.def === def && x.owner === owner)) {
+      const n = Math.min(left, it.qty);
+      it.qty -= n; left -= n;
+      if (!left) break;
+    }
+    state.items = list.filter(x => x.qty > 0);
+    return qty - left;
+  }
+  function countItem(state, def, owner) { return items(state).reduce((t, x) => t + (x.def === def && x.owner === owner ? x.qty : 0), 0); }
+  function holdOre(state) { const m = {}; for (const k of ORE_KEYS) { const n = countItem(state, 'ore.' + k, 'ship'); if (n) m[k] = n; } return m; }
+  function lockerUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'captain' ? x.qty : 0), 0); }
+  function itemTags(def) { return (ITEM_DEFS[def] && ITEM_DEFS[def].tags) || []; }
+  // Her wish hooks name a kind of thing ("item:music"): any gift whose tags include it fits (crafted things later too).
+  function hookFits(hook, def) { return !!hook && hook.startsWith('item:') && itemTags(def).includes(hook.slice(5)); }
+  // The inventory screen: three tabs, stacks with what matters to the player.
+  function inventoryView(state) {
+    const stack = x => {
+      const D = ITEM_DEFS[x.def] || {};
+      return { id: x.id, def: x.def, name: D.name || x.def, desc: D.desc || null, kind: D.kind, qty: x.qty, q: x.q, cond: x.cond, origin: x.origin, tags: D.tags || [],
+        rarity: D.rarity || 0, rarityName: RARITY[D.rarity || 0], keepsake: !!x.keepsake, t: x.t || 0,
+        value: D.ore ? price(state, D.ore) : D.value, shop: D.shop || null, ore: D.ore || null };
+    };
+    const of = o => items(state).filter(x => x.owner === o).map(stack);
+    return { hold: { used: cargoUsed(state), max: state.ship.cargoMax, stacks: of('ship') }, mine: { used: lockerUsed(state), max: STORE.captainMax, stacks: of('captain') }, hers: { stacks: of('her') } };
+  }   // game seconds; repeated gifts of the same kind inside it count for less
 
   function cond(state) { const c = state.companion; if (!c.cond) c.cond = { energy: 80, stress: 15 }; return c.cond; }
   function clamp01(v) { return Math.max(0, Math.min(100, v)); }
@@ -1614,24 +1703,23 @@ I18N.add('uk', {
     if (!it) return fail('Unknown item.');
     if (!docked(state)) return fail('Dock at a station to shop.');
     if (state.credits < it.price) return fail(`Not enough credits (${it.price} needed).`);
-    if (!state.locker) state.locker = {};
+    if (lockerUsed(state) >= STORE.captainMax) return fail(`Your locker is full (${STORE.captainMax} things).`);
     state.credits -= it.price;
-    state.locker[id] = (state.locker[id] || 0) + 1;
+    addItem(state, 'gift.' + id, 1, { origin: 'bought', owner: 'captain' });
     return { ok: true, events: [{ type: 'bought', item: id }] };
   }
 
   function giveItem(state, id) {
     const it = ITEMS[id];
     if (!it) return fail('Unknown item.');
-    if (!state.locker || !state.locker[id]) return fail(`You do not have ${it.name.toLowerCase()} aboard.`);
+    if (!countItem(state, 'gift.' + id, 'captain')) return fail(`You do not have ${it.name.toLowerCase()} aboard.`);
     const c = state.companion;
     if (!c.gifts) c.gifts = [];
     // something she asked for never counts as a stale repeat: it is what she wanted
-    const wanted = (c.wants ? c.wants.active : []).some(w => w.kind === 'gift' || w.kind === 'calm' || w.hook === 'item:' + it.cat);
+    const wanted = (c.wants ? c.wants.active : []).some(w => w.kind === 'gift' || w.kind === 'calm' || hookFits(w.hook, 'gift.' + id));
     const same = wanted ? 0 : c.gifts.filter(g => g.item === id && state.time - g.t < GIFT_WINDOW).length;
     const mult = Math.pow(0.5, same);
-    state.locker[id]--;
-    if (!state.locker[id]) delete state.locker[id];
+    takeItem(state, 'gift.' + id, 1, 'captain');
     if (it.fx.energy) energyAdd(state, it.fx.energy * mult);
     if (it.fx.stress) stressAdd(state, it.fx.stress * mult);
     const giftCh = [];
@@ -1639,7 +1727,7 @@ I18N.add('uk', {
     const giftLine = giftCh.length ? `${giftCh.join(', ')} (gift: ${it.name})` : null;
     c.gifts.push({ item: id, t: state.time });
     if (c.gifts.length > 40) c.gifts.splice(0, c.gifts.length - 40);
-    if (it.kind === 'keepsake') { if (!c.owned) c.owned = []; c.owned.push({ item: id, t: Math.floor(state.time) }); }
+    if (it.kind === 'keepsake') addItem(state, 'gift.' + id, 1, { origin: 'given', owner: 'her', keepsake: true });   // hers now: cannot be sold
     updateStage(state);
     return { ok: true, events: [{ type: 'gift', item: id, repeat: same, wanted, relLines: giftLine ? [giftLine] : [] }] };
   }
@@ -1927,9 +2015,9 @@ I18N.add('uk', {
     else if (stage === 2) add(wishes, { kind: 'together' });
     if (state.time - W.lastNew > WANT.newPlaceAfter) add(wishes, { kind: 'newPlace' });
     if (state.time - lastGift > WANT.giftAfter) add(wishes, { kind: 'gift' });
-    const justGot = cat => (c.gifts || []).some(g => ITEMS[g.item] && ITEMS[g.item].cat === cat && state.time - g.t < GIFT_WINDOW);
+    const justGot = hook => (c.gifts || []).some(g => hookFits(hook, 'gift.' + g.item) && state.time - g.t < GIFT_WINDOW);
     for (const it of interests(state)) {
-      if (it.hook.startsWith('item:') && justGot(it.hook.slice(5))) continue;   // she just got this kind of thing: no want for it
+      if (it.hook.startsWith('item:') && justGot(it.hook)) continue;   // she just got this kind of thing: no want for it
       const w = { kind: 'hook', hook: it.hook, why: String(it.why || '').slice(0, 80) };
       if (it.hook.startsWith('ore:')) w.need = WANT.oreNeed;
       if (it.hook === 'act:drill') w.need = WANT.drillNeed;
@@ -1998,8 +2086,7 @@ I18N.add('uk', {
       let done = false;
       if (e.type === 'rested') done = ['rest', 'calm', 'together', 'date'].includes(w.kind) || h === 'act:rest';
       else if (e.type === 'gift') {
-        const cat = ITEMS[e.item] && ITEMS[e.item].cat;
-        done = w.kind === 'gift' || w.kind === 'calm' || h === 'item:' + cat;
+        done = w.kind === 'gift' || w.kind === 'calm' || hookFits(h, 'gift.' + e.item);
       } else if (e.type === 'mined') {
         if (h === 'ore:' + e.ore || h === 'act:drill') { w.got = (w.got || 0) + e.units; done = w.got >= w.need; }
         if (h === 'act:risk' && e.hazard) done = true;
@@ -2104,7 +2191,7 @@ I18N.add('uk', {
       const w = p.what;
       let done = false;
       if (e.type === 'rested') done = w === 'rest';
-      else if (e.type === 'gift') done = w === 'gift' || w === 'item:' + (ITEMS[e.item] && ITEMS[e.item].cat);
+      else if (e.type === 'gift') done = w === 'gift' || hookFits(w, 'gift.' + e.item);
       else if (e.type === 'mined') {
         if (w === 'ore:' + e.ore || w === 'act:drill') { p.got = (p.got || 0) + e.units; done = p.got >= p.need; }
       } else if (e.type === 'jumped') done = (w === 'place:new_sector' && ctx.newSector) || (w === 'place:deep_sector' && sectorOf(state).depth >= 2);
@@ -2568,7 +2655,7 @@ I18N.add('uk', {
     else if (cb.over === 'disengaged') res.lines.push('Both ships pull apart. Nobody wins, nobody loses cargo.');
     else {
       let lostUnits = 0;
-      for (const k of ORE_KEYS) { const n = Math.floor((state.cargo[k] || 0) / 2); state.cargo[k] = (state.cargo[k] || 0) - n; lostUnits += n; }
+      for (const k of ORE_KEYS) lostUnits += takeItem(state, 'ore.' + k, Math.floor(countItem(state, 'ore.' + k, 'ship') / 2), 'ship');
       const lostCr = Math.floor(state.credits * 0.25);
       state.credits -= lostCr;
       state.ship.hull = Math.max(state.ship.hull, 10);
@@ -2669,7 +2756,7 @@ I18N.add('uk', {
         const pc = payCost(state, enc);
         if (pc.cargo) {
           let left = pc.cargo;
-          for (const k of ORE_KEYS.slice().reverse()) { const n = Math.min(left, state.cargo[k] || 0); state.cargo[k] = (state.cargo[k] || 0) - n; left -= n; }
+          for (const k of ORE_KEYS.slice().reverse()) left -= takeItem(state, 'ore.' + k, left, 'ship');
           res.lines.push(`You hand over ${pc.cargo} units of cargo. They let you go.`);
         } else { state.credits -= pc.credits; res.lines.push(`You pay ${pc.credits} credits. They let you go.`); }
       } else if (id === 'talk') {
@@ -2772,15 +2859,16 @@ I18N.add('uk', {
       if (ast.hazard) danger = rv.scanned ? `this asteroid is ${rv.stabilityName}; drilling can damage the hull` : 'this asteroid looks cracked; drilling can damage the hull';
     }
     const cargo = {};
-    for (const k of ORE_KEYS) if (state.cargo[k]) cargo[ORES[k].name] = state.cargo[k];
+    for (const [k, n] of Object.entries(holdOre(state))) cargo[ORES[k].name] = n;
+    const named = owner => { const m = {}; for (const x of items(state)) if (x.owner === owner) { const nm = (ITEM_DEFS[x.def] || {}).name || x.def; m[nm] = (m[nm] || 0) + x.qty; } return m; };
     return {
       location, target, sector: sec.name, depth: sec.depth, danger: state.encounter && state.encounter.stage === 'open' ? encounterDesc(state.encounter) : danger,
       fuelPct: Math.round(state.ship.fuel / CFG.fuelMax * 100), o2Pct: Math.round(state.ship.o2 / CFG.o2Max * 100),
       hullPct: Math.round(state.ship.hull / hullMax(state) * 100), cargo, cargoUsed: cargoUsed(state), cargoMax: state.ship.cargoMax,
       credits: Math.floor(state.credits), gameTime: Math.floor(state.time),
       energy: Math.round(cond(state).energy), stress: Math.round(cond(state).stress),
-      locker: Object.entries(state.locker || {}).map(([k, n]) => `${n} x ${ITEMS[k].name}`),
-      herThings: (state.companion.owned || []).map(o => ITEMS[o.item].name),
+      locker: Object.entries(named('captain')).map(([k, n]) => `${n} x ${k}`),
+      herThings: items(state).filter(x => x.owner === 'her').map(x => (ITEM_DEFS[x.def] || {}).name || x.def),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
@@ -2949,7 +3037,7 @@ I18N.add('uk', {
   }
   function sectorOf(state) { return genSector(state.seed, state.sector); }
   function asteroidLeft(state, sec, a) { return Math.max(0, a.amount - (state.mined[sec.id + ':' + a.id] || 0)); }
-  function cargoUsed(state) { return ORE_KEYS.reduce((s, k) => s + (state.cargo[k] || 0), 0); }
+  function cargoUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'ship' ? x.qty * ((ITEM_DEFS[x.def] || {}).mass || 0) : 0), 0); }
   function docked(state) { return state.loc.kind === 'station' && !state.act; }
 
   function market(state, sectorId) {
@@ -3032,9 +3120,9 @@ I18N.add('uk', {
     let earned = 0, units = 0;
     const m = market(state);
     for (const ore of ORE_KEYS) {
-      let q = state.cargo[ore] || 0;
+      let q = countItem(state, 'ore.' + ore, 'ship');
       while (q > 0) { earned += price(state, ore); m[ore] = (m[ore] || 0) + 1; q--; units++; }
-      state.cargo[ore] = 0;
+      takeItem(state, 'ore.' + ore, Infinity, 'ship');
     }
     if (!units) return fail('Nothing to sell.');
     state.credits += earned;
@@ -3043,12 +3131,26 @@ I18N.add('uk', {
     return { ok: true, events: [{ type: 'sold', units, earned }] };
   }
 
+  // Sell one kind of ore from the hold (the inventory screen).
+  function sellOre(state, ore) {
+    if (!docked(state)) return fail('Dock at a station to trade.');
+    if (!ORES[ore]) return fail('Unknown item.');
+    let q = countItem(state, 'ore.' + ore, 'ship'), earned = 0;
+    const units = q, m = market(state);
+    if (!q) return fail('Nothing to sell.');
+    while (q > 0) { earned += price(state, ore); m[ore] = (m[ore] || 0) + 1; q--; }
+    takeItem(state, 'ore.' + ore, Infinity, 'ship');
+    state.credits += earned;
+    state.stats.earned += earned;
+    if (state.companion && earned >= 200) stressAdd(state, -5);
+    return { ok: true, events: [{ type: 'sold', units, earned }] };
+  }
   function sellPreview(state) {
     const copy = JSON.parse(JSON.stringify(state));
     let earned = 0;
     const m = market(copy);
     for (const ore of ORE_KEYS) {
-      for (let q = copy.cargo[ore] || 0; q > 0; q--) { earned += price(copy, ore); m[ore] = (m[ore] || 0) + 1; }
+      for (let q = countItem(copy, 'ore.' + ore, 'ship'); q > 0; q--) { earned += price(copy, ore); m[ore] = (m[ore] || 0) + 1; }
     }
     return earned;
   }
@@ -3094,7 +3196,7 @@ I18N.add('uk', {
 
   function tow(state, reason) {
     const lost = cargoUsed(state);
-    state.cargo = {};
+    state.items = items(state).filter(x => x.owner !== 'ship');
     const fee = Math.min(state.credits, CFG.towFee);
     state.credits -= fee;
     state.act = null;
@@ -3294,7 +3396,7 @@ I18N.add('uk', {
       events.push({ type: 'assistBonus' });
     }
     state.mined[key] = (state.mined[key] || 0) + got;
-    state.cargo[a.ore] = (state.cargo[a.ore] || 0) + got;
+    addItem(state, 'ore.' + a.ore, got, { origin: 'mined', owner: 'ship' });
     state.stats.mined += got;
     events.push({ type: 'mined', ore: a.ore, units: got, hazard: !!a.hazard, mode, left: asteroidLeft(state, sec, a),
       full: cargoUsed(state) >= state.ship.cargoMax });
@@ -3314,20 +3416,33 @@ I18N.add('uk', {
     const state = JSON.parse(wrap.data);
     return migrate(state);
   }
+  // 0.5 → 0.6: ore in the hold → ore stacks (quality 2, condition 100, mined); the locker → gifts of the captain;
+  // her keepsakes → her things. Nothing is lost, nothing changes value.
+  function migrateItems(state) {
+    state.items = []; state.itemSeq = 0;
+    for (const [ore, n] of Object.entries(state.cargo || {})) if (ITEM_DEFS['ore.' + ore] && n > 0) addItem(state, 'ore.' + ore, n, { origin: 'mined', owner: 'ship' });
+    for (const [id, n] of Object.entries(state.locker || {})) if (ITEM_DEFS['gift.' + id] && n > 0) addItem(state, 'gift.' + id, n, { origin: 'bought', owner: 'captain' });
+    const c = state.companion;
+    for (const o of (c && c.owned) || []) if (ITEM_DEFS['gift.' + o.item]) { const it = addItem(state, 'gift.' + o.item, 1, { origin: 'given', owner: 'her', keepsake: true }); if (it) it.t = o.t || 0; }
+    delete state.cargo; delete state.locker;
+    if (c) delete c.owned;
+    state.v = 3;
+  }
   function migrate(state) {
     if (state.v === 1) {               // 0.1.x saves: add the companion container
       state.companion = newCompanionState();
       state.warn = { o2: false, fuel: false };
       state.v = 2;
     }
+    if (state.v === 2 && !state.companion) state.companion = newCompanionState();
+    if (state.v === 2) migrateItems(state);   // 0.6.0: cargo, locker and her keepsakes become items
     if (state.v !== VERSION) throw new Error('version');
-    if (!state.locker) state.locker = {};
+    items(state);
     if (!state.scanned) state.scanned = {};
     if (!state.ship.up) state.ship.up = {};
     if (state.loc && state.loc.kind === 'station' && !state.act) dockRefill(state);
     const c = state.companion;
     if (!c.cond) c.cond = { energy: 80, stress: 15 };
-    if (!c.owned) c.owned = [];
     if (!c.gifts) c.gifts = [];
     checks(state);
     if (c.settings && c.settings.showRolls === undefined) c.settings.showRolls = true;
@@ -3343,6 +3458,7 @@ I18N.add('uk', {
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    ITEM_DEFS, RARITY, STORE, items, addItem, takeItem, countItem, holdOre, lockerUsed, hookFits, inventoryView, sellOre, migrateItems,
     price, sellPreview, travelCost, stranded,
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
     serialize, deserialize,
@@ -4489,7 +4605,7 @@ let handlers = {};
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, state.locker, shopMenu, upMenu]);
+  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
@@ -4547,7 +4663,7 @@ function renderPanel() {
     if (shopMenu) {
       h += `<p style="margin-top:10px">Things you buy go to the ship locker. Give them from Comms.</p><div class="btns">` +
         Object.entries(SD.ITEMS).map(([id, it]) => button(esc(it.name), () => act('buyItem', id), why('buyItem', id),
-          { sub: `${it.price} cr · ${esc(it.desc)}${state.locker && state.locker[id] ? ' · have ' + state.locker[id] : ''}` })).join('') + `</div>`;
+          { sub: `${it.price} cr · ${esc(it.desc)}${SD.countItem(state, 'gift.' + id, 'captain') ? ' · have ' + SD.countItem(state, 'gift.' + id, 'captain') : ''}` })).join('') + `</div>`;
     }
     if (jumpMenu) {
       const prev = state.sector > 0 ? SD.genSector(state.seed, state.sector - 1) : null;
@@ -4595,23 +4711,50 @@ function updateProgress() {
 
 function crewCard() {
   const ce = SD.crewEffects(state), k = state.companion.cond, n = esc(cs().character ? cs().character.name : 'Crew');
-  const locker = Object.entries(state.locker || {}).map(([id, q]) => `${q} × ${esc(SD.ITEMS[id].name)}`).join(', ') || 'empty';
   return `<div class="card"><h3>Crew · ${n}</h3><table>
       <tr><td>Energy</td><td class="n">${Math.round(k.energy)}%</td></tr>
       <tr><td>Stress</td><td class="n">${Math.round(k.stress)}%</td></tr>
       <tr><td>Help in the field</td><td class="n">${ce.help}%</td></tr>
       <tr><td>Hazard damage risk</td><td class="n">−${ce.hazardCut}%</td></tr>
       <tr><td>Extra ore from drones</td><td class="n">${ce.bonusChance ? ce.bonusChance + '% per drill' : 'needs 60% help'}</td></tr></table>
-      <p style="margin-top:8px">Her help grows with trust and energy and drops with stress. Rest and gifts help; hazards and tows hurt.</p>
-      <p>Ship locker: ${locker}</p></div>`;
+      <p style="margin-top:8px">Her help grows with trust and energy and drops with stress. Rest and gifts help; hazards and tows hurt.</p></div>`;
+}
+// ---------- inventory (0.6.0): one screen, three tabs; things find their place by themselves ----------
+let invTab = 'hold', invKind = 'all';
+const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink' };
+function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
+function inventoryCard() {
+  const v = SD.inventoryView(state), docked = state.loc.kind === 'station' && !state.act;
+  const tab = v[invTab] || v.hold, kinds = [...new Set(tab.stacks.map(x => x.kind))];
+  if (invKind !== 'all' && !kinds.includes(invKind)) invKind = 'all';
+  const shown = tab.stacks.filter(x => invKind === 'all' || x.kind === invKind);
+  const pick = (t, k) => () => { invTab = t; invKind = k || 'all'; renderShip(); };
+  let h = `<div class="card"><h3>Inventory</h3><div class="btns three">` +
+    button('Hold', pick('hold'), null, { primary: invTab === 'hold', sub: `${v.hold.used}/${v.hold.max}` }) +
+    button('Mine', pick('mine'), null, { primary: invTab === 'mine', sub: `${v.mine.used}/${v.mine.max}` }) +
+    button('Hers', pick('hers'), null, { primary: invTab === 'hers', sub: esc(cs().character ? cs().character.name : 'crew') }) + `</div>`;
+  if (kinds.length > 1) h += `<div style="margin:8px 0 2px">` + ['all'].concat(kinds).map(k =>
+    `<button class="chip${invKind === k ? ' on' : ''}" data-h="${(() => { const id = 'k' + Math.random().toString(36).slice(2, 8); handlers[id] = pick(invTab, k); return id; })()}">${esc(k === 'all' ? 'All' : KIND_LABEL[k] || k)}</button>`).join('') + `</div>`;
+  if (!shown.length) h += `<p style="margin-top:8px">${invTab === 'hold' ? 'The hold is empty.' : invTab === 'mine' ? 'Your locker is empty. Station → Shop.' : 'Nothing of hers yet. Gifts she keeps show up here.'}</p>`;
+  for (const x of shown) {
+    const info = [x.rarityName, x.ore ? `${x.value} cr/unit here` : `${x.value} cr`].concat(x.keepsake ? ['keepsake'] : []).join(' · ');
+    let btn = '';
+    if (invTab === 'hold' && x.ore) btn = button('Sell', () => invAct('sellOre', x.ore), why('sellOre', x.ore), { sub: docked ? `+${(() => { const c = clone(state); SD.sellOre(c, x.ore); return Math.floor(c.credits - state.credits); })()} cr` : '' });
+    if (invTab === 'mine' && x.shop && typeof giveGift === 'function') btn = button('Give', () => { giveGift(x.shop); renderShip(); }, why('giveItem', x.shop), { sub: esc(cs().character ? cs().character.name : '') });
+    h += `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">${esc(info)}</div>${x.desc ? `<div class="t2">${esc(x.desc)}</div>` : ''}</div>${btn ? `<div class="act">${btn}</div>` : ''}</div></div>`;
+  }
+  if (invTab === 'hold') h += `<p style="margin-top:8px">Prices drop when you sell a lot of one ore and recover over time.</p>` +
+    (shown.some(x => x.ore) ? `<div class="btns one">${button('Sell all ore', () => invAct('sellAll'), why('sellAll'), { sub: docked ? `+${SD.sellPreview(state)} cr` : '' })}</div>` : '');
+  if (invTab === 'mine') h += `<p style="margin-top:8px">Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.</p>`;
+  if (invTab === 'hers') h += `<p style="margin-top:8px">What she was given and kept. Her things are hers: they cannot be sold.</p>`;
+  return h + `<div class="why"></div></div>`;
 }
 function renderShip() {
-  const rows = SD.ORE_KEYS.map(k => `<tr><td><span class="dot" style="background:${SD.ORES[k].color}"></span>${SD.ORES[k].name}</td><td class="n">${state.cargo[k] || 0}</td><td class="n">${SD.price(state, k)} cr</td></tr>`).join('');
+  handlers = {};
   const st = state.stats, min = Math.floor(state.time / 60);
   $('view-ship').innerHTML =
-    `<div class="card"><h3>Cargo hold</h3><table><tr><th>Ore</th><th class="n">In hold</th><th class="n">Price here</th></tr>${rows}</table>
-     <p style="margin-top:8px">Prices drop when you sell a lot of one ore and recover over time.</p></div>
-     <div class="card"><h3>Ship</h3><table>
+    inventoryCard() +
+    `<div class="card"><h3>Ship</h3><table>
       <tr><td>Hold capacity</td><td class="n">${state.ship.cargoMax}</td></tr>
       <tr><td>Max hull</td><td class="n">${SD.hullMax(state)}</td></tr>
       ${SD.upgradeView(state).map(u => `<tr><td>${esc(u.name)}</td><td class="n">${'●'.repeat(u.level)}${'○'.repeat(u.max - u.level)}</td></tr>`).join('')}</table>
@@ -4828,10 +4971,10 @@ function renderRel() {
     (SD.injured(state) ? `<div style="font-size:12px;color:var(--bad);margin-top:6px">Injured in a fight · energy stays at 50 or less · ~${Math.max(1, Math.ceil((state.companion.injury.until - state.time) / 60))} min of play</div>` : '') +
     wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
   const g = $('giftbox'); if (!g) return;
-  const have = Object.entries(state.locker || {});
+  const have = SD.inventoryView(state).mine.stacks.filter(x => x.shop);
   g.innerHTML = have.length
     ? `<div style="font-size:12px;color:var(--dim);margin:8px 0 4px">Give from the ship locker:</div><div style="display:flex;flex-wrap:wrap;gap:6px">` +
-      have.map(([id, q]) => `<button data-give="${id}" style="min-height:36px;padding:6px 10px;font-size:13px">${esc(SD.ITEMS[id].name)} ×${q}</button>`).join('') + `</div>`
+      have.map(x => `<button data-give="${x.shop}" style="min-height:36px;padding:6px 10px;font-size:13px">${esc(x.name)} ×${x.qty}</button>`).join('') + `</div>`
     : `<div style="font-size:12px;color:var(--dim);margin-top:8px">No gifts aboard. Station → Shop.</div>`;
 }
 // Her wants, with how long she will wait (game time moves only on missions).
