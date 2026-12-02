@@ -179,6 +179,7 @@
       g.energy != null ? `Your own condition: energy ${g.energy}%, stress ${g.stress}%. This is real and set by what happened; let it show (low energy: shorter, slower, yawning; high stress: tense, snappy). Words alone cannot change it.` : '',
       g.locker ? `Personal items aboard (ship locker): ${g.locker.length ? g.locker.join(', ') : 'nothing'}.` : '',
       g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
+      g.decor && g.decor.length ? `On display aboard (decor; yours sit in your cabin): ${g.decor.join(', ')}. The ship feels ${g.cosiness >= 7 ? 'like a home' : g.cosiness >= 3 ? 'a bit cosier' : 'a little less bare'}.` : '',
       g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
       g.refusal ? `You refused a risk (${g.refusal}). If the captain overrules you, your drones stay out of it and you will not pretend it is fine.` : '',
       g.recentWish ? `The captain just did what you wished for: ${g.recentWish}. More of the same in the next minutes is still your own wish: enjoy it, do not turn against it.` : '',
@@ -277,11 +278,20 @@
   // ---------- 0.7.0: the workbench — two short calls: map an idea onto a category; name the result ----------
   // The model never decides what exists or whether it worked: it only reads the idea, and later describes the thing
   // from the materials the game used. Both answers are JSON, checked by code (known category, lengths, safety filter).
-  function craftMapPrompt(idea, materials, cats) {
+  // A short text cut at the end of a sentence or a word (never mid-word), with "…" when it had to be cut.
+  function shortText(t, n) {
+    t = String(t || '').replace(/\s+/g, ' ').trim();
+    if (t.length <= n) return t;
+    const cut = t.slice(0, n), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+    if (end > n * 0.5) return cut.slice(0, end + 1);
+    const sp = cut.lastIndexOf(' ');
+    return (sp > n * 0.5 ? cut.slice(0, sp) : cut).replace(/[,;:\-–—]+$/, '') + '…';
+  }
+  function craftMapPrompt(idea, materials, cats, lang) {
     return [
       { role: 'system', content: `[TASK:CRAFTMAP] A space miner wants to make something at the ship's workbench. Map the idea onto ONE category from this list: ` +
         cats.map(k => k.key + ' (' + k.name + ')').join(', ') + `. ` +
-        `If the idea is impossible with handwork and these materials (a living being, an engine, a weapon, food from metal, anything not a small handmade thing) answer {"impossible":true,"why":"<short reason>"}. ` +
+        `If the idea is impossible with handwork and these materials (a living being, an engine, a weapon, food from metal, anything not a small handmade thing) answer {"impossible":true,"why":"<one short sentence, at most 15 words, in ${lang || 'English'}>"}. ` +
         `Answer with JSON only: {"cat":"<key>","tags":["<up to 3 words for its style or use, e.g. romantic, warm, glowing, cute, elegant, sturdy>"]}` },
       { role: 'user', content: `Idea: ${String(idea || '').slice(0, 300)}\nMaterials on the bench: ${materials.join(', ') || 'none'}` },
     ];
@@ -291,7 +301,7 @@
     if (!m) return { error: 'no answer' };
     try {
       const j = JSON.parse(m[0]);
-      if (j.impossible) return { impossible: true, why: String(j.why || '').replace(/\s+/g, ' ').slice(0, 120) };
+      if (j.impossible) return { impossible: true, why: shortText(j.why, 160) };
       if (!catKeys.includes(j.cat)) return { error: 'unknown category' };
       const tags = (Array.isArray(j.tags) ? j.tags : []).filter(t => typeof t === 'string' && /^[a-z-]{2,16}$/.test(t)).slice(0, 3);
       return { cat: j.cat, tags };
@@ -762,7 +772,7 @@
     async function craftPlan(idea, materials, cats) {
       const keys = cats.map(k => k.key);
       try {
-        const r = await llm.complete(craftMapPrompt(idea, materials, cats), { maxTokens: 120, temperature: 0.1 });
+        const r = await llm.complete(craftMapPrompt(idea, materials, cats, settings.lang), { maxTokens: 200, temperature: 0.1 });
         const j = parseCraftMap(r.text, keys);
         return Object.assign(j.error ? stubCraftMap(idea, keys) : j, { cost: r.cost || 0, guessed: !!j.error });
       } catch (e) { return Object.assign(stubCraftMap(idea, keys), { cost: 0, guessed: true, error: e.message }); }
@@ -938,7 +948,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, DEFAULT_BARKS, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

@@ -67,6 +67,20 @@ const C = require('../src/companion.js');
   }
   await page.screenshot({ path: 'shots/craft-done.png', fullPage: true });
 
+  // 0.7.1: put the lamp on display (cosier), then give it to her: it becomes hers, she hears it was handmade
+  if (made) {
+    const row = () => page.locator('#view-ship .item.inv', { hasText: made.name });
+    await row().locator('button', { hasText: /^Put on display/ }).click(); await page.waitForTimeout(150);
+    if (!(await page.textContent('#view-ship .card')).match(/Cosiness [1-9]/)) errors.push('cosiness did not grow');
+    await row().locator('button', { hasText: /^Give/ }).click(); await page.waitForTimeout(300);
+    const g = await saved();
+    const lamp = g.items.find(x => x.id === made.id);
+    if (!lamp || lamp.owner !== 'her' || !lamp.keepsake) errors.push('the lamp is not hers');
+    if (!g.companion.events.some(e => e.type === 'gift' && /made by your hands/.test(e.note || ''))) errors.push('no handmade gift note');
+    await page.locator('#view-ship button', { hasText: /^Hers/ }).click(); await page.waitForTimeout(150);
+    if (!(await page.textContent('#view-ship .card')).includes(made.name)) errors.push('the lamp is not listed as hers');
+  }
+
   // the workbench in Ukrainian (a fresh page, not reload(): see tests/ui.inventory.js)
   const saveNow = await page.evaluate(() => localStorage.getItem('spacedream.save'));
   const pageUk = await browser.newPage({ viewport: { width: 390, height: 844 } });

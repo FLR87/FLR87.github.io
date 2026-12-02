@@ -722,6 +722,19 @@ I18N.add('ru', {
   'At most {#n} things on the bench.': 'Не больше {n} вещей на верстаке.', 'Missing materials.': 'Не хватает материалов.',
 });
 
+// ---- 0.7.1: handmade gifts, decor ----
+I18N.add('ru', {
+  'You gave {name}: {item} — made by your hands.': 'Подарок для {name}: {item} — сделано твоими руками.',
+  '{name} gave it back: {item} — too intimate for now.': '{name} вернула: {item} — пока слишком интимно.',
+  'gift: {item}, too intimate for now': 'подарок: {item}, пока слишком интимно', 'gift: {item}, handmade': 'подарок: {item}, самодельный',
+  'Ore is for the market.': 'Руда — для рынка.', 'That is not something to put on display.': 'Такое не выставляют.',
+  'No free place on display ({#n} places).': 'Нет свободного места для вещей на виду ({n} {n|место|места|мест}).',
+  'Put on display': 'Поставить на виду', 'Take down': 'Убрать', 'on display': 'на виду', 'makes the ship cosier': 'делает корабль уютнее',
+  'Cosiness {#a}/{#b}': 'Уют {a}/{b}', 'on display {#c}/{#d}': 'на виду {c}/{d}',
+  'On display: {item}.': 'На виду: {item}.', 'Taken down: {item}.': 'Убрано: {item}.', 'She gave it back: {item}.': 'Она вернула: {item}.',
+  'jewellery': 'украшение', 'cosy': 'уютное', 'art': 'искусство', 'drone': 'дрон', 'armour': 'броня', 'work': 'рабочее', 'clothing': 'одежда', 'explicit': 'откровенное', 'organic': 'органика', 'music': 'музыка', 'books': 'книги', 'water': 'вода',
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -1258,4 +1271,17 @@ I18N.add('uk', {
   '@@(skill)': '(навичка)', '@@(her help)': '(її допомога)',
   'Not something the workbench can make.': 'Такого верстак не зробить.', 'That needs adult content (18+) switched on.': 'Для цього потрібен увімкнений контент 18+.',
   'At most {#n} things on the bench.': 'Не більше {n} речей на верстаку.', 'Missing materials.': 'Бракує матеріалів.',
+});
+
+// ---- 0.7.1: handmade gifts, decor ----
+I18N.add('uk', {
+  'You gave {name}: {item} — made by your hands.': 'Подарунок для {name}: {item} — зроблено твоїми руками.',
+  '{name} gave it back: {item} — too intimate for now.': '{name} повернула: {item} — поки що надто інтимно.',
+  'gift: {item}, too intimate for now': 'подарунок: {item}, поки що надто інтимно', 'gift: {item}, handmade': 'подарунок: {item}, саморобний',
+  'Ore is for the market.': 'Руда — для ринку.', 'That is not something to put on display.': 'Таке не ставлять на видноті.',
+  'No free place on display ({#n} places).': 'Немає вільного місця на видноті ({n} {n|місце|місця|місць}).',
+  'Put on display': 'Поставити на видноті', 'Take down': 'Прибрати', 'on display': 'на видноті', 'makes the ship cosier': 'робить корабель затишнішим',
+  'Cosiness {#a}/{#b}': 'Затишок {a}/{b}', 'on display {#c}/{#d}': 'на видноті {c}/{d}',
+  'On display: {item}.': 'На видноті: {item}.', 'Taken down: {item}.': 'Прибрано: {item}.', 'She gave it back: {item}.': 'Вона повернула: {item}.',
+  'jewellery': 'прикраса', 'cosy': 'затишне', 'art': 'мистецтво', 'drone': 'дрон', 'armour': 'броня', 'work': 'робоче', 'clothing': 'одяг', 'explicit': 'відверте', 'organic': 'органіка', 'music': 'музика', 'books': 'книжки', 'water': 'вода',
 });

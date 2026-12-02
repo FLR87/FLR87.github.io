@@ -260,6 +260,7 @@ function handle(events) {
       case 'hazard': line(LINES.hazard); sys(`Hazard: hull -${e.dmg}` + (e.lostUnit ? ', 1 unit lost' : '')); if (e.worn && e.worn.length) sys(`Crates knocked about: ${e.worn.map(w => SD.ITEM_DEFS[w.def].name).join(', ')}.`); break;
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
       case 'craftStart': sys('Work started at the workbench.'); break;
+      case 'decor': sys(e.placed ? `On display: ${e.name}.` : `Taken down: ${e.name}.`); break;
       case 'crafted': sys(e.line); if (e.outcome !== 'fail') setTimeout(() => nameCraft(e.itemId), 0); break;
       case 'sold': line(e.earned > 200 ? LINES.sold_big : LINES.sold); sys(`Sold ${e.units} units for ${e.earned} cr.`); break;
       case 'refuel': line(LINES.refuel); sys(`Refuelled +${e.units}.`); break;
@@ -267,7 +268,7 @@ function handle(events) {
       case 'jumpCharge': line(LINES.jumpCharge); break;
       case 'bought': sys(`Bought ${SD.ITEMS[e.item].name}. It is in the ship locker.`); break;
       case 'boughtGoods': sys(`Bought ${e.qty} × ${SD.ITEM_DEFS[e.def].name} for ${e.cost} cr.`); break;
-      case 'gift': line(LINES.gift); sys(`You gave ${SD.ITEMS[e.item].name}.` + (e.repeat ? ' (less effect: given recently)' : '')); break;
+      case 'gift': if (e.returned) { sys(`She gave it back: ${e.name}.`); break; } line(LINES.gift); sys(`You gave ${e.item ? SD.ITEMS[e.item].name : e.name}.` + (e.repeat ? ' (less effect: given recently)' : '')); break;
       case 'assistAvoid': line(LINES.assistAvoid); sys('Drone warning: fracture caught in time, no damage.'); break;
       case 'assistBonus': sys('+1 ore from the drone assist.'); break;
       case 'restStart': line(LINES.restStart); break;
@@ -574,17 +575,21 @@ function inventoryCard() {
     `<button class="chip${invKind === k ? ' on' : ''}" data-h="${(() => { const id = 'k' + Math.random().toString(36).slice(2, 8); handlers[id] = pick(invTab, k); return id; })()}">${esc(k === 'all' ? 'All' : KIND_LABEL[k] || k)}</button>`).join('') + `</div>`;
   if (!shown.length) h += `<p style="margin-top:8px">${invTab === 'hold' ? 'The hold is empty.' : invTab === 'mine' ? 'Your locker is empty. Station → Shop.' : 'Nothing of hers yet. Gifts she keeps show up here.'}</p>`;
   for (const x of shown) {
-    const info = [x.rarityName].concat(x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.cond < 100 ? [`condition ${x.cond}%`] : [], x.origin === 'found' ? ['found'] : [], x.crafted ? ['handmade'] : [],
+    const info = [x.rarityName].concat(x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.cond < 100 ? [`condition ${x.cond}%`] : [], x.origin === 'found' ? ['found'] : [], x.crafted ? ['handmade'] : [], x.placed ? ['on display'] : [],
       x.keepsake ? ['keepsake'] : docked ? [`${x.value} cr/unit here`] : []).join(' · ');
     let btn = '';
-    if (invTab === 'mine' && x.shop && typeof giveGift === 'function') btn += button('Give', () => { giveGift(x.shop); renderShip(); }, why('giveItem', x.shop), { sub: esc(cs().character ? cs().character.name : '') });
+    const herName = esc(cs().character ? cs().character.name : '');
+    if (invTab === 'mine' && x.shop && !x.crafted && typeof giveGift === 'function') btn += button('Give', () => { giveGift(x.shop); renderShip(); }, why('giveItem', x.shop), { sub: herName });
+    else if (invTab !== 'hers' && !x.ore && typeof giveThingUI === 'function') btn += button('Give', () => { giveThingUI(x.id); renderShip(); }, why('giveThing', x.id), { sub: herName });
+    if (invTab === 'mine' && x.decor) btn += button(x.placed ? 'Take down' : 'Put on display', () => invAct('placeDecor', x.id), why('placeDecor', x.id), { sub: x.placed ? 'on display' : 'makes the ship cosier' });
     if (x.crafted && !x.named) btn += button('Name it', () => nameCraft(x.id), null, { sub: 'ask the AI' });
     if (invTab !== 'hers') btn += button('Sell', () => invAct('sellItem', x.id), why('sellItem', x.id), { sub: docked ? `+${SD.sellItemPreview(state, x.id)} cr` : '' });
     h += `<div class="item inv"><div class="row"><div><b${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">${esc(info)}</div>${x.desc ? `<div class="t2"${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.desc)}</div>` : ''}${x.looks ? `<div class="t2" data-notr><i>${esc(x.looks)}</i></div>` : ''}</div>${btn ? `<div class="act">${btn}</div>` : ''}</div></div>`;
   }
   if (invTab === 'hold') h += `<p style="margin-top:8px">Prices drop when you sell a lot of one ore and recover over time.</p>` +
     (shown.some(x => x.ore) ? `<div class="btns one">${button('Sell all ore', () => invAct('sellAll'), why('sellAll'), { sub: docked ? `+${SD.sellPreview(state)} cr` : '' })}</div>` : '');
-  if (invTab === 'mine') h += `<p style="margin-top:8px">Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.</p>`;
+  if (invTab === 'mine') h += `<p style="margin-top:8px">Cosiness ${SD.cosiness(state)}/${SD.DECOR.cosyMax} · on display ${state.items.filter(i => i.placed).length}/${SD.DECOR.slots}</p>` +
+    `<p style="margin-top:4px">Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.</p>`;
   if (invTab === 'hers') h += `<p style="margin-top:8px">What she was given and kept. Her things are hers: they cannot be sold.</p>`;
   return h + `<div class="why"></div></div>`;
 }

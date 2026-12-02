@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.7.0** · The workbench: honest craft · 2026-12-02
+Build: **0.7.1** · Handmade gifts, decor, drone parts · 2026-12-02
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,11 +12,11 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.7.0) at a glance
+## The game today (0.7.1) at a glance
 - **World:** procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
-- **Craft (0.7.0):** a workbench in the Ship tab: 1-4 stacks + an idea in your words → the model only picks a category (13: jewellery, clothes, lingerie 18+, shoes, armour patch, decor, lamp, planter, music box, drone part, treat, sculpture) → the code checks materials by tags, rolls d20 + skill + her help (fixed in the save), spends game time → a unique handmade thing named by the model (safety-checked); craft skill.
+- **Craft (0.7.0):** a workbench in the Ship tab: 1-4 stacks + an idea in your words → the model only picks a category (13: jewellery, clothes, lingerie 18+, shoes, armour patch, decor, lamp, planter, music box, drone part, treat, sculpture) → the code checks materials by tags, rolls d20 + skill + her help (fixed in the save), spends game time → a unique handmade thing named by the model (safety-checked); craft skill. Anything (handmade, found, a material) can be a gift; decor on display makes the ship cosy; a drone part helps her drones.
 - **Items and trade (0.6):** everything material is an item (template, quality, condition, origin, owner); 4 station types with their own stock, gift shop and attitude; saturation both ways, a spread on every purchase; loot from wrecks, pirates, rescues, meteor streams, deep rock; wear on crates.
 - **Threat (0.5):** encounters (pirates, distress, wrecks, meteors) with visible costs and chances; she prefers an option and may insist; a full-screen turn-based fight with power distribution, abilities and her actions; losing means being boarded and her injury.
 - **Her (0.2-0.5):** Kindroid-style character and memory; energy and stress from events; trust / affinity / intimacy with stages by meaning and a daily cap; dice for attempts with pressure; her wishes (universal and from her interests, by tags), promises, refusals of risk; appreciation; reports with exact numbers; reactions to events.
@@ -24,7 +24,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. **0.7.1 — handmade gifts**: give crafted things to her (reactions by tags and her interests, handmade counts more, diminishing returns by tags), ship decor (cosiness, her stress in dock); her drone part helps her drones.
+1. **0.8.0 — equipment**: slots for both, functional and visible outfits, her decision to wear a gift (taste by tags, stage, mood, dice), what she wears goes to the prompt; the captain's appearance field. Then 0.8.1: the adult wardrobe (18+), armour and work clothes with capped effects.
 3. 0.8.0 / 0.8.1 — equipment for both (functional and visible outfits), her choice to wear a gift, the adult wardrobe (18+), armour and work clothes with capped effects; the captain's appearance field.
 4. Layer 0.9 — **ship interior and shared activities** (approved direction, TZ section): rooms, activities with her will, rituals, the card game Speed (Spit), joint projects, moments, the drinks machine «Поцілунок Безодні» with tipsy events (consent rules in code), intimacy with her cabin and consent; scenes played by the model or as a short summary — the player's choice.
 4b. Layer 0.10 — procedural contracts and NPCs (proposal).
@@ -42,7 +42,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (114)
+node tests/logic.test.js      # logic tests (119)
 node tests/companion.test.js  # companion + contract tests (65)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -53,7 +53,7 @@ node tests/ui.meaning.js      #   shop, gift, rest, crew
 node tests/ui.combat.js       #   full-screen combat: enter, reload, exit
 node tests/ui.i18n.js         #   languages: switch, every tab, an encounter and a fight in Ukrainian
 node tests/ui.inventory.js    #   inventory, station shop, a 0.5-format save
-node tests/ui.craft.js        #   workbench: plan, craft, the result, Ukrainian
+node tests/ui.craft.js        #   workbench: plan, craft, the result, display it, give it, Ukrainian
 ```
 Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/spacedream.html`, or `SD_PAGE=../site/index.html` for the split site.
 
@@ -69,6 +69,16 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.7.1 — handmade gifts, decor, drone parts
+- `giveThing`: anything but ore can be a gift — handmade, found, a material (one unit). What it means is computed: base by rarity (`GIFTS.aff` / `stress`), +1 if handmade (+1 intimacy from "friends"), +2 if it matches one of her interests by tag; diminishing returns by tags within the gift window (unless she asked for it); everything through the daily cap. A treat is eaten (energy), other things become hers (keepsake).
+- Too intimate for the stage (tag `explicit` before "close"): she gives it back, trust −1 (pressure); 18+ only. At "close" it is welcome (+1 intimacy).
+- Her wishes and your promises recognise any gift by its tags (`giftFits`): a handmade music box fulfils her wish for music. Shop gifts log their tags too.
+- Decor: crafted decor (decoration, lamp, planter, sculpture) can be put on display (6 places); decor she was given sits in her cabin and counts. Cosiness (0-10: rarity, handmade, cosy / glowing / plant / music) eases her stress while game time runs; she knows what is on display.
+- A drone part given to her is fitted to her drones: +0.02 help per quality, up to +0.08.
+- UI: Give for any non-ore thing in the inventory and in Comms (✋ marks handmade), Put on display / Take down, a cosiness line; chat notes ("made by your hands", "gave it back — too intimate for now").
+- Owner's bug report: the workbench's "Not possible: …" reason was cut mid-sentence (a 120-char slice) and came in English. Now the model is asked for one short sentence in the conversation language, and long text is cut only at a sentence or word end, with "…" (`shortText`).
+- Tests: 119 logic + 65 companion + 13 i18n + 7 browser tests (`ui.craft` now also puts the thing on display and gives it to her). Coverage ~3280 lines, 0 untranslated in both languages.
 
 ## 0.7.0 — the workbench: honest craft
 - Workbench card in the Ship tab: put 1-4 stacks from the hold or the locker on the bench (chips), write the idea in your own words, "Plan it". The model only maps the idea onto one of 13 categories (`[TASK:CRAFTMAP]`, JSON) or says it is impossible (a living being, an engine…); a broken answer or the stub falls back to keywords (English, Ukrainian, Russian). Style words from the model are kept only from a short list (romantic, warm, cute, elegant, sturdy, cosy, playful, simple, bold).

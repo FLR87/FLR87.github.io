@@ -721,6 +721,12 @@ test('0.7.0: the workbench calls: the model maps an idea onto a known category o
   assert.deepStrictEqual(C.parseCraftMap('{"cat":"lamp","tags":["warm","Bad Tag!"]}', keys), { cat: 'lamp', tags: ['warm'] });
   assert.ok(C.parseCraftMap('{"cat":"spaceship"}', keys).error, 'unknown category');
   assert.ok(C.parseCraftMap('{"impossible":true,"why":"alive"}', keys).impossible);
+  // owner's bug report: the reason was cut mid-sentence ("…; it's a personal device, and")
+  const long = 'A sex toy is not a small handmade decorative or functional craft item from these materials; it is a personal device, and it needs parts the bench does not have.';
+  const why = C.parseCraftMap(JSON.stringify({ impossible: true, why: long }), keys).why;
+  assert.ok(why.length <= 161 && (/[.!?]$/.test(why) || /…$/.test(why)) && !/ and$/.test(why), why);
+  assert.strictEqual(C.shortText('Short and whole.', 160), 'Short and whole.');
+  assert.ok(/in Ukrainian/.test(C.craftMapPrompt('x', [], SDk, 'Ukrainian')[0].content), 'the reason comes in the conversation language');
   assert.strictEqual(C.parseCraftName('{"name":"Kiss the schoolgirl","desc":"x"}'), null, 'safety filter on names');
   assert.deepStrictEqual(C.parseCraftName('{"name":"Glowworm","desc":"Wired by hand.","looks":"A small blue lamp."}'), { name: 'Glowworm', desc: 'Wired by hand.', looks: 'A small blue lamp.' });
   const llm = { async complete(msgs) { return { text: msgs[0].content.startsWith('[TASK:CRAFTMAP]') ? 'no json here' : '{"name":"Glowworm","desc":"d","looks":"l"}', cost: 0 }; } };

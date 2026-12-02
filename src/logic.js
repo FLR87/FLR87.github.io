@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.7.0';      // game build, shown in-game and in the file name
+  const BUILD = '0.7.1';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -630,7 +630,7 @@
     const stack = x => {
       const D = ITEM_DEFS[x.def] || {};
       return { id: x.id, def: x.def, name: itemName(x), desc: x.desc || D.desc || null, looks: x.looks || null, kind: D.kind, qty: x.qty, q: x.q, cond: x.cond, origin: x.origin, tags: itemTagsOf(x),
-        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique, named: x.named !== false,
+        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique, named: x.named !== false, placed: !!x.placed, decor: isDecor(x),
         value: D.ore ? price(state, D.ore) : itemPrice(state, x, 0), shop: D.shop || null, ore: D.ore || null };
     };
     const of = o => items(state).filter(x => x.owner === o).map(stack);
@@ -650,8 +650,12 @@
   // How much her help counts right now: trust and energy help, stress hurts.
   function crewHelp(state) {
     const r = state.companion.rel, k = cond(state);
-    const h = (r.trust / 100) * 0.7 + (k.energy / 100) * 0.3 - k.stress / 200;
+    const h = (r.trust / 100) * 0.7 + (k.energy / 100) * 0.3 - k.stress / 200 + droneBonus(state);
     return Math.max(0, Math.min(1, h));
+  }
+  // 0.7.1: drone parts the captain made and gave her are fitted to her drones: a little more help (capped)
+  function droneBonus(state) {
+    return Math.min(GIFTS.droneCap, items(state).filter(x => x.owner === 'her' && x.def === 'craft.droneparts').reduce((t, x) => t + GIFTS.dronePerQ * (x.q || 2), 0));
   }
   function crewEffects(state) {
     const h = crewHelp(state);
@@ -686,11 +690,82 @@
     const giftCh = [];
     for (const k of REL_KEYS) if (it.fx[k]) { const b = c.rel[k]; c.rel[k] = clamp01(c.rel[k] + Math.round(it.fx[k] * mult)); if (c.rel[k] !== b) giftCh.push(`${k} +${c.rel[k] - b}`); }
     const giftLine = giftCh.length ? `${giftCh.join(', ')} (gift: ${it.name})` : null;
-    c.gifts.push({ item: id, t: state.time });
+    c.gifts.push({ item: id, t: state.time, tags: [it.cat] });
     if (c.gifts.length > 40) c.gifts.splice(0, c.gifts.length - 40);
     if (it.kind === 'keepsake') addItem(state, 'gift.' + id, 1, { origin: 'given', owner: 'her', keepsake: true });   // hers now: cannot be sold
     updateStage(state);
-    return { ok: true, events: [{ type: 'gift', item: id, repeat: same, wanted, relLines: giftLine ? [giftLine] : [] }] };
+    return { ok: true, events: [{ type: 'gift', item: id, name: it.name, tags: [it.cat], repeat: same, wanted, relLines: giftLine ? [giftLine] : [] }] };
+  }
+
+  // ---------- 0.7.1: giving any thing — handmade, found, a material ----------
+  // What it means to her is computed from what it is: rarity, handmade, her interests (by tags), whether she asked for it,
+  // how recently she got something like it, and the stage you are at. The daily cap holds. A thing too intimate for
+  // the stage is given back (she may refuse a gift: owner's decision), and pushing it costs a little trust.
+  const GIFTS = { aff: [1, 1, 2, 3, 4], stress: [5, 8, 12, 16, 22], handmade: 1, handmadeStress: 5, interest: 2, treatEnergy: 12,
+    explicitFrom: 'close', handmadeIntimacyFrom: 'friends', dronePerQ: 0.02, droneCap: 0.08, plain: ['handmade', 'ore', 'decor', 'clothing', 'art'] };
+  const tagFits = (hook, tags) => !!hook && hook.startsWith('tag:') && (tags || []).includes(hook.slice(4));
+  // a want / promise / recent gift matched by a gift event: shop gifts by template, any thing by its tags
+  const giftFits = (hook, e) => e.tags ? tagFits(hook, e.tags) : hookFits(hook, 'gift.' + e.item);
+  function giveThing(state, itemId) {
+    const it = items(state).find(x => x.id === itemId);
+    if (!it || it.owner === 'her') return fail('Unknown item.');
+    const D = ITEM_DEFS[it.def] || {};
+    if (D.ore) return fail('Ore is for the market.');
+    if (D.shop && !it.unique) return giveItem(state, D.shop);
+    const c = state.companion, tags = itemTagsOf(it), name = itemName(it), rar = itemRarity(it);
+    const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel)), at = k => CHECK.stages.indexOf(k);
+    const explicit = tags.includes('explicit');
+    if (explicit && !(c.settings && c.settings.adult)) return fail('That needs adult content (18+) switched on.');
+    if (!c.gifts) c.gifts = [];
+    if (explicit && stage < at(GIFTS.explicitFrom)) {
+      // too intimate for where you are: she gives it back; it is pressure, and it costs a little
+      const d = lose(state, 'trust', 1);
+      return { ok: true, events: [{ type: 'gift', itemId: it.id, name, tags, returned: true, relLines: d ? [`trust −${-d} (gift: ${name}, too intimate for now)`] : [] }] };
+    }
+    const handmade = tags.includes('handmade');
+    const interest = interests(state).some(x => tagFits(x.hook, tags));
+    const wanted = (c.wants ? c.wants.active : []).some(w => w.kind === 'gift' || w.kind === 'calm' || tagFits(w.hook, tags));
+    const meaningful = tags.filter(t => !GIFTS.plain.includes(t));
+    const same = wanted ? 0 : c.gifts.filter(g => state.time - g.t < GIFT_WINDOW && (g.tags || []).some(t => meaningful.includes(t))).length;
+    const mult = Math.pow(0.5, same);
+    // take it (one unit) from the captain
+    let given;
+    if (it.unique) { given = it; }
+    else { it.qty -= 1; given = Object.assign({}, it, { qty: 1 }); state.items = items(state).filter(x => x.qty > 0); }
+    const treat = D.kind === 'consumable' || (tags.includes('food') && !it.unique && D.kind === 'material');
+    stressAdd(state, -(GIFTS.stress[rar] + (handmade ? GIFTS.handmadeStress : 0)) * mult);
+    if (treat) energyAdd(state, GIFTS.treatEnergy * mult);
+    const ch = [];
+    const gain = (k, n) => { const d = n > 0 ? gainCapped(state, k, Math.max(1, Math.round(n * mult))) : 0; if (d) ch.push(`${k} +${d}`); };
+    gain('affinity', GIFTS.aff[rar] + (handmade ? GIFTS.handmade : 0) + (interest ? GIFTS.interest : 0));
+    if (handmade && stage >= at(GIFTS.handmadeIntimacyFrom)) gain('intimacy', 1);
+    if (explicit) gain('intimacy', 1);
+    const capped = !ch.length && limitTag(state, ['affinity']);
+    if (treat) { if (it.unique) state.items = items(state).filter(x => x !== it); }   // eaten
+    else if (it.unique) { it.owner = 'her'; it.keepsake = true; it.placed = false; it.givenAt = Math.floor(state.time); }
+    else addItem(state, it.def, 1, { origin: 'given', owner: 'her', keepsake: true, q: it.q, cond: it.cond });
+    c.gifts.push({ item: null, t: state.time, tags: meaningful.length ? meaningful : tags });
+    if (c.gifts.length > 40) c.gifts.splice(0, c.gifts.length - 40);
+    if (ch.length) updateStage(state);
+    const line = ch.length ? `${ch.join(', ')} (gift: ${name}${handmade ? ', handmade' : ''})` : null;
+    return { ok: true, events: [{ type: 'gift', itemId: it.id, name, tags, handmade, interest, treat, repeat: same, wanted, relLines: line ? [line] : capped ? [`no change, ${capped} (gift: ${name})`] : [] }] };
+  }
+
+  // ---------- 0.7.1: decor — things on display make the ship a home ----------
+  const DECOR = { slots: 6, cosyMax: 10, perSec: 0.004 };
+  const isDecor = x => (ITEM_DEFS[x.def] || {}).kind === 'decor';
+  function placeDecor(state, itemId) {
+    const it = items(state).find(x => x.id === itemId && x.owner === 'captain');
+    if (!it || !isDecor(it)) return fail('That is not something to put on display.');
+    if (!it.placed && items(state).filter(x => x.placed).length >= DECOR.slots) return fail(`No free place on display (${DECOR.slots} places).`);
+    it.placed = !it.placed;
+    return { ok: true, events: [{ type: 'decor', itemId, name: itemName(it), placed: it.placed }] };
+  }
+  // what is on display: yours (placed) and hers (decor she was given sits in her cabin)
+  function decorItems(state) { return items(state).filter(x => isDecor(x) && (x.placed || x.owner === 'her')); }
+  function cosiness(state) {
+    const n = decorItems(state).reduce((t, x) => t + 1 + itemRarity(x) + (itemTagsOf(x).includes('handmade') ? 1 : 0) + (itemTagsOf(x).some(g => ['cosy', 'glowing', 'plant', 'music'].includes(g)) ? 1 : 0), 0);
+    return Math.min(DECOR.cosyMax, n);
   }
 
   function startRest(state) {
@@ -976,7 +1051,7 @@
     else if (stage === 2) add(wishes, { kind: 'together' });
     if (state.time - W.lastNew > WANT.newPlaceAfter) add(wishes, { kind: 'newPlace' });
     if (state.time - lastGift > WANT.giftAfter) add(wishes, { kind: 'gift' });
-    const justGot = hook => (c.gifts || []).some(g => hookFits(hook, 'gift.' + g.item) && state.time - g.t < GIFT_WINDOW);
+    const justGot = hook => (c.gifts || []).some(g => (g.tags ? tagFits(hook, g.tags) : hookFits(hook, 'gift.' + g.item)) && state.time - g.t < GIFT_WINDOW);
     for (const it of interests(state)) {
       if (it.hook.startsWith('tag:') && justGot(it.hook)) continue;
       if (it.hook.startsWith('tag:') && !giftReachable(state, it.hook.slice(4))) continue;   // nowhere near to get one: no such wish   // she just got this kind of thing: no want for it
@@ -1048,7 +1123,7 @@
       let done = false;
       if (e.type === 'rested') done = ['rest', 'calm', 'together', 'date'].includes(w.kind) || h === 'act:rest';
       else if (e.type === 'gift') {
-        done = w.kind === 'gift' || w.kind === 'calm' || hookFits(h, 'gift.' + e.item);
+        done = !e.returned && (w.kind === 'gift' || w.kind === 'calm' || giftFits(h, e));
       } else if (e.type === 'mined') {
         if (h === 'ore:' + e.ore || h === 'act:drill') { w.got = (w.got || 0) + e.units; done = w.got >= w.need; }
         if (h === 'act:risk' && e.hazard) done = true;
@@ -1153,7 +1228,7 @@
       const w = p.what;
       let done = false;
       if (e.type === 'rested') done = w === 'rest';
-      else if (e.type === 'gift') done = w === 'gift' || hookFits(w, 'gift.' + e.item);
+      else if (e.type === 'gift') done = !e.returned && (w === 'gift' || giftFits(w, e));
       else if (e.type === 'mined') {
         if (w === 'ore:' + e.ore || w === 'act:drill') { p.got = (p.got || 0) + e.units; done = p.got >= p.need; }
       } else if (e.type === 'jumped') done = (w === 'place:new_sector' && ctx.newSector) || (w === 'place:deep_sector' && sectorOf(state).depth >= 2);
@@ -1848,6 +1923,7 @@
       energy: Math.round(cond(state).energy), stress: Math.round(cond(state).stress),
       locker: Object.entries(named('captain')).map(([k, n]) => `${n} x ${k}`),
       herThings: items(state).filter(x => x.owner === 'her').map(itemName),
+      decor: decorItems(state).map(itemName), cosiness: cosiness(state),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
@@ -1880,10 +1956,18 @@
       case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
       case 'gift': {
+        if (!e.item) {   // 0.7.1: any thing — handmade, found, a material
+          if (e.returned) return [3, `The captain offered you ${e.name}. It is too intimate for where the two of you are right now: you gave it back. Say so in your own way.`];
+          const what = e.handmade ? ` The captain made it by hand for you (it is ${e.tags.filter(t => t !== 'handmade').slice(0, 4).join(', ')}).` : '';
+          if (e.wanted) return [3, `The captain gave you ${e.name}. This is exactly what you asked for: they listened, and it means a lot to you.` + what];
+          return [e.handmade || e.interest ? 3 : 2, `The captain gave you ${e.name}.` + what + (e.interest ? ' It matches something you really love.' : '') +
+            (e.treat ? ' Something to eat: you share it.' : '') + (e.repeat ? ' (You got something like this recently; react briefly.)' : '')];
+        }
         const it = ITEMS[e.item], big = it.kind === 'keepsake' && !e.repeat;
         if (e.wanted) return [3, `The captain gave you a gift: ${it.name}. This is exactly what you asked for: they listened, and it means a lot to you.`];
         return [big ? 3 : 2, `The captain gave you a gift: ${it.name}` + (e.repeat ? ' (you already got this recently; react briefly).' : big ? ' (a keepsake, something personal and meaningful; this matters to you).' : ' (a small everyday thing; a short reaction is enough).')];
       }
+      case 'decor': return [1, e.placed ? `The captain put ${e.name} on display aboard.` : `The captain took ${e.name} down.`];
       case 'bought': return [0, `Bought ${ITEMS[e.item].name}.`];
       case 'assistAvoid': return [2, 'Your drone spotted a fracture in time; the drill stopped before it burst. No damage.'];
       case 'assistBonus': return [1, 'Your drone recovered an extra unit of ore.'];
@@ -1967,7 +2051,11 @@
       case 'encounter': return `Encounter: ${e.desc}` + pref(e.prefer, e.insist);
       case 'encounterScan': return `Scan: ${e.desc}` + pref(e.prefer, e.insist);
       case 'encounterEnd': return (e.lines || []).filter(l => !STAT_CHANGE.test(l)).join(' ') || `Encounter over: ${e.choice}.`;
-      case 'gift': { const it = ITEMS[e.item]; return `You gave ${name}: ${it.name}` + (e.wanted ? ' — what she asked for.' : e.repeat ? ' (again).' : '.'); }
+      case 'gift': {
+        if (e.returned) return `${name} gave it back: ${e.name} — too intimate for now.`;
+        const nm = e.item ? ITEMS[e.item].name : e.name;
+        return `You gave ${name}: ${nm}` + (e.wanted ? ' — what she asked for.' : e.handmade ? ' — made by your hands.' : e.repeat ? ' (again).' : '.');
+      }
       case 'scanned': return null;
       case 'crafted': return e.line + (e.outcome === 'fail' ? ' · part of the materials spoilt' : '');
       default: return null;
@@ -2112,6 +2200,7 @@
     const it = items(state).find(x => x.id === itemId);
     if (!it) return fail('Unknown item.');
     if (it.owner === 'her') return fail('That is hers. It cannot be sold.');
+    it.placed = false;
     qty = Math.min(it.qty, Math.max(1, Math.floor(qty || it.qty)));
     let earned = 0;
     for (let i = 0; i < qty; i++) earned += itemPrice(state, it, i);
@@ -2333,7 +2422,8 @@
     if (act) {
       if (act.type === 'travel') energyAdd(state, -0.05 * dt);
       if (act.type === 'drill' || act.type === 'scan') energyAdd(state, -0.15 * dt);
-      if (act.type === 'craft' && act.job.help) energyAdd(state, -0.05 * dt);   // her drones and hands at the bench
+      if (act.type === 'craft' && act.job.help) energyAdd(state, -0.05 * dt);
+      if (state.companion) { const cz = cosiness(state); if (cz) stressAdd(state, -DECOR.perSec * cz * dt); }   // 0.7.1: a cosy ship   // her drones and hands at the bench
       if (act.type === 'rest') { energyAdd(state, 3 * dt); stressAdd(state, -1.5 * dt); }
       act.elapsed = Math.min(act.duration, act.elapsed + dt);
       if (act.type === 'travel') {
@@ -2569,6 +2659,7 @@
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
     ITEM_DEFS, RARITY, STORE, items, addItem, takeItem, countItem, holdOre, lockerUsed, hookFits, inventoryView, sellOre, migrateItems,

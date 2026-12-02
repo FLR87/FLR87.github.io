@@ -1826,6 +1826,95 @@ test('0.7.0: not while busy or in an encounter; the skill grows less for the sam
   }
 });
 
+// ---------- 0.7.1: handmade gifts, decor, drone parts ----------
+const craftThing = (s, cat, extra) => SD.addItem(s, 'craft.' + cat, 1, Object.assign({ unique: true, origin: 'crafted', owner: 'captain', q: 2, cond: 100, rarity: 1, value: 40,
+  name: 'Handmade ' + SD.CRAFT.cats[cat].name, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: false }, extra || {}));
+
+test('0.7.1: a handmade gift means more than a bought one of the same rarity; her interests (by tags) count; it becomes hers', () => {
+  const s = benchAt(5); s.time = 5000; SD.setStartStage(s, 'friends');
+  const mb = craftThing(s, 'musicbox', { rarity: 1 });
+  const a0 = s.companion.rel.affinity, i0 = s.companion.rel.intimacy;
+  const r = SD.giveThing(s, mb.id);
+  assert.ok(r.ok && r.events[0].handmade);
+  const gotA = s.companion.rel.affinity - a0;
+  assert.strictEqual(gotA, SD.GIFTS.aff[1] + SD.GIFTS.handmade, 'rarity + handmade');
+  assert.strictEqual(s.companion.rel.intimacy - i0, 1, 'handmade from friends on: a little closeness');
+  assert.ok(s.items.find(x => x.id === mb.id).owner === 'her' && s.items.find(x => x.id === mb.id).keepsake, 'hers now');
+  // her interest in music: more
+  const t = benchAt(6); t.time = 5000; t.companion.character.interests = [{ hook: 'tag:music', why: 'records' }];
+  const mb2 = craftThing(t, 'musicbox', { rarity: 1 });
+  const b0 = t.companion.rel.affinity; SD.giveThing(t, mb2.id);
+  assert.strictEqual(t.companion.rel.affinity - b0, SD.GIFTS.aff[1] + SD.GIFTS.handmade + SD.GIFTS.interest, 'it matches what she loves');
+  // the same kind again soon: less; something she asked for: never stale
+  const mb3 = craftThing(t, 'musicbox', { rarity: 1 }); const b1 = t.companion.rel.affinity; const r3 = SD.giveThing(t, mb3.id);
+  assert.ok(r3.events[0].repeat >= 1 && t.companion.rel.affinity - b1 < SD.GIFTS.aff[1] + SD.GIFTS.handmade + SD.GIFTS.interest);
+});
+
+test('0.7.1: a handmade music box fulfils her wish for music; a material can be a gift; ore cannot', () => {
+  const s = benchAt(7); s.time = 5000;
+  SD.wants(s).active.push({ id: 'w1', kind: 'hook', hook: 'tag:music', born: 0, due: 99999, level: 0, got: 0 });
+  const mb = craftThing(s, 'musicbox');
+  const r = SD.giveThing(s, mb.id);
+  assert.ok(r.events[0].wanted);
+  SD.recordEvents(s, r.events);
+  assert.ok(!SD.wants(s).active.some(w => w.id === 'w1'), 'the wish is fulfilled');
+  const silk = mat(s, 'silk', 2);
+  assert.ok(SD.giveThing(s, silk.id).ok && SD.countItem(s, 'mat.silk', 'ship') === 1 && s.items.some(x => x.owner === 'her' && x.def === 'mat.silk'), 'one unit of silk is hers');
+  const ore = SD.addItem(s, 'ore.crystal', 3, { origin: 'mined', owner: 'ship' });
+  assert.ok(!SD.giveThing(s, ore.id).ok);
+  // a treat is eaten: energy, nothing kept
+  const tr = craftThing(s, 'treat'); s.companion.cond.energy = 40;
+  SD.giveThing(s, tr.id);
+  assert.ok(s.companion.cond.energy > 40 && !s.items.some(x => x.id === tr.id));
+});
+
+test('0.7.1: something too intimate for the stage is given back (a little trust lost); at close it is welcome; 18+ only', () => {
+  const s = benchAt(8); s.time = 5000; s.companion.settings.adult = true;
+  const lace = craftThing(s, 'lingerie', { tags: ['clothing', 'lingerie', 'explicit', 'handmade'] });
+  const t0 = s.companion.rel.trust;
+  const r = SD.giveThing(s, lace.id);
+  assert.ok(r.ok && r.events[0].returned && s.companion.rel.trust === t0 - 1);
+  assert.strictEqual(s.items.find(x => x.id === lace.id).owner, 'captain', 'it comes back');
+  SD.recordEvents(s, r.events);
+  assert.ok(s.companion.events.some(e => e.type === 'gift' && /gave it back/.test(e.note || '')));
+  SD.setStartStage(s, 'close');
+  const i0 = s.companion.rel.intimacy;
+  assert.ok(!SD.giveThing(s, lace.id).events[0].returned && s.companion.rel.intimacy > i0);
+  const t = benchAt(9); const x = craftThing(t, 'lingerie', { tags: ['clothing', 'lingerie', 'explicit', 'handmade'] });
+  assert.ok(!SD.giveThing(t, x.id).ok, 'without 18+ it cannot be given');
+});
+
+test('0.7.1: decor on display makes the ship cosy and eases her stress while time runs; her decor counts; six places', () => {
+  const s = benchAt(10);
+  const lamp = craftThing(s, 'lamp', { rarity: 2, tags: ['decor', 'glowing', 'cosy', 'handmade'] });
+  assert.strictEqual(SD.cosiness(s), 0);
+  assert.ok(SD.placeDecor(s, lamp.id).ok && SD.cosiness(s) === 1 + 2 + 1 + 1);
+  const top = craftThing(s, 'top');
+  assert.ok(!SD.placeDecor(s, top.id).ok, 'clothes are not decor');
+  for (let i = 0; i < 5; i++) SD.placeDecor(s, craftThing(s, 'sculpture').id);
+  assert.ok(!SD.placeDecor(s, craftThing(s, 'sculpture').id).ok, 'six places');
+  assert.ok(SD.cosiness(s) <= SD.DECOR.cosyMax);
+  // stress eases while game time runs
+  const a = benchAt(11), b = benchAt(11);
+  for (const g of [a, b]) g.companion.cond = { energy: 80, stress: 60 };
+  for (let i = 0; i < 4; i++) SD.placeDecor(a, craftThing(a, 'lamp', { rarity: 2, tags: ['decor', 'glowing', 'cosy', 'handmade'] }).id);
+  for (const g of [a, b]) { g.act = { type: 'wait', elapsed: 0, duration: 1e9 }; run(g, 60); }
+  assert.ok(a.companion.cond.stress < b.companion.cond.stress, `${a.companion.cond.stress} < ${b.companion.cond.stress}`);
+  // her gifted decor sits in her cabin and counts
+  const c = benchAt(12); c.time = 5000; const sc = craftThing(c, 'sculpture');
+  SD.giveThing(c, sc.id);
+  assert.ok(SD.cosiness(c) > 0 && SD.decorItems(c).length === 1);
+});
+
+test('0.7.1: a drone part given to her helps her drones a little (capped)', () => {
+  const s = benchAt(13); s.time = 5000;
+  const h0 = SD.crewEffects(s).help;
+  for (let i = 0; i < 6; i++) SD.giveThing(s, craftThing(s, 'droneparts', { q: 3 }).id);
+  assert.ok(SD.droneBonus(s) === SD.GIFTS.droneCap, 'capped');
+  s.companion.cond = { energy: 80, stress: 15 };
+  assert.ok(SD.crewEffects(s).help > h0);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

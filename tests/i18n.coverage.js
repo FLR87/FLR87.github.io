@@ -108,6 +108,10 @@ for (let seed = 1; seed < 30; seed++) {
     for (let i = 0; i < 2000 && t.act; i++) SD.recordEvents(t, SD.tick(t, 0.1));
     notes(t);
     for (const x of t.items.filter(x => x.unique)) put('craft item', [x.name, x.desc]);
+    // 0.7.1: put it on display, give it (or have it given back), and what the chat says
+    for (const x of t.items.filter(x => x.unique)) { const r = SD.placeDecor(t, x.id); if (!r.ok) put('decor', r.reason); else SD.recordEvents(t, r.events); }
+    for (const x of t.items.filter(x => x.unique || x.def.startsWith('mat.'))) { const r = SD.giveThing(t, x.id); if (r.ok) SD.recordEvents(t, r.events); else put('give', r.reason); }
+    notes(t);
   }
 }
 const miss = [...seen].filter(([x]) => I.tr(x) === x);

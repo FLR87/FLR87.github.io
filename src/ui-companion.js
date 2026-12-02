@@ -133,10 +133,10 @@ function renderRel() {
     (SD.injured(state) ? `<div style="font-size:12px;color:var(--bad);margin-top:6px">Injured in a fight · energy stays at 50 or less · ~${Math.max(1, Math.ceil((state.companion.injury.until - state.time) / 60))} min of play</div>` : '') +
     wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
   const g = $('giftbox'); if (!g) return;
-  const have = SD.inventoryView(state).mine.stacks.filter(x => x.shop);
+  const have = SD.inventoryView(state).mine.stacks;
   g.innerHTML = have.length
     ? `<div style="font-size:12px;color:var(--dim);margin:8px 0 4px">Give from the ship locker:</div><div style="display:flex;flex-wrap:wrap;gap:6px">` +
-      have.map(x => `<button data-give="${x.shop}" style="min-height:36px;padding:6px 10px;font-size:13px">${esc(x.name)} ×${x.qty}</button>`).join('') + `</div>`
+      have.map(x => `<button ${x.shop && !x.crafted ? `data-give="${x.shop}"` : `data-givething="${x.id}"`} style="min-height:36px;padding:6px 10px;font-size:13px"><span${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.name)}</span> ×${x.qty}${x.crafted ? ' ✋' : ''}</button>`).join('') + `</div>`
     : `<div style="font-size:12px;color:var(--dim);margin-top:8px">No gifts aboard. Station → Shop.</div>`;
 }
 // Her wants, with how long she will wait (game time moves only on missions).
@@ -189,6 +189,14 @@ async function askReport() {
     save();
   } catch (e) { note('Comms down: ' + e.message, 'bad'); }
   finally { pending = false; renderAllChat(); }
+}
+// 0.7.1: any thing (handmade, found, a material) — the game computes what it means to her
+function giveThingUI(itemId) {
+  const r = SD.giveThing(state, itemId);
+  if (!r.ok) { note(r.reason, 'bad'); return; }
+  onEvents(r.events); save();
+  renderAllChat();
+  if (live()) maybeReact(true);
 }
 function giveGift(id) {
   const r = SD.giveItem(state, id);
@@ -459,6 +467,8 @@ document.addEventListener('click', e => {
   if (e.target.id === 'ai-keyshow') { const k = $('ai-key'); k.type = k.type === 'password' ? 'text' : 'password'; e.target.textContent = k.type === 'password' ? 'Show' : 'Hide'; }
   const gb = e.target.closest('[data-give]');
   if (gb) giveGift(gb.dataset.give);
+  const gt = e.target.closest('[data-givething]');
+  if (gt) giveThingUI(Number(gt.dataset.givething));
   const mb = e.target.closest('[data-mem]');
   if (mb) memAction(mb.dataset.mem, mb.dataset.id);
 });

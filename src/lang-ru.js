@@ -536,3 +536,16 @@ I18N.add('ru', {
   'Not something the workbench can make.': 'Такое верстак не сделает.', 'That needs adult content (18+) switched on.': 'Для этого нужен включённый контент 18+.',
   'At most {#n} things on the bench.': 'Не больше {n} вещей на верстаке.', 'Missing materials.': 'Не хватает материалов.',
 });
+
+// ---- 0.7.1: handmade gifts, decor ----
+I18N.add('ru', {
+  'You gave {name}: {item} — made by your hands.': 'Подарок для {name}: {item} — сделано твоими руками.',
+  '{name} gave it back: {item} — too intimate for now.': '{name} вернула: {item} — пока слишком интимно.',
+  'gift: {item}, too intimate for now': 'подарок: {item}, пока слишком интимно', 'gift: {item}, handmade': 'подарок: {item}, самодельный',
+  'Ore is for the market.': 'Руда — для рынка.', 'That is not something to put on display.': 'Такое не выставляют.',
+  'No free place on display ({#n} places).': 'Нет свободного места для вещей на виду ({n} {n|место|места|мест}).',
+  'Put on display': 'Поставить на виду', 'Take down': 'Убрать', 'on display': 'на виду', 'makes the ship cosier': 'делает корабль уютнее',
+  'Cosiness {#a}/{#b}': 'Уют {a}/{b}', 'on display {#c}/{#d}': 'на виду {c}/{d}',
+  'On display: {item}.': 'На виду: {item}.', 'Taken down: {item}.': 'Убрано: {item}.', 'She gave it back: {item}.': 'Она вернула: {item}.',
+  'jewellery': 'украшение', 'cosy': 'уютное', 'art': 'искусство', 'drone': 'дрон', 'armour': 'броня', 'work': 'рабочее', 'clothing': 'одежда', 'explicit': 'откровенное', 'organic': 'органика', 'music': 'музыка', 'books': 'книги', 'water': 'вода',
+});
