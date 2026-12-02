@@ -565,3 +565,14 @@ I18N.add('uk', {
   'Request ({g})': 'Прохання ({g})', 'wear top': 'вдягнути верх', 'wear bottom': 'вдягнути низ', 'wear underwear': 'вдягнути білизну', 'wear feet': 'вдягнути взуття', 'wear accessory': 'вдягнути прикрасу', 'wear suit': 'вдягнути броню', 'wear head': 'вдягнути на голову',
   'she puts on {item}': 'вона вдягає: {item}',
 });
+
+// ---- 0.8.1: adult wardrobe, gear, dressing, her limits ----
+I18N.add('uk', {
+  'nightwear': 'нічне вбрання', 'intimate toy': 'інтимна іграшка', 'toy': 'іграшка', 'intimate': 'інтимне', 'revealing': 'відверте', 'sexy': 'спокусливе', 'lingerie': 'білизна', 'silk': 'шовк', 'lace': 'мереживо', 'romantic': 'романтичне', 'elegant': 'елегантне', 'warm': 'тепле', 'sturdy': 'міцне', 'cute': 'миле', 'playful': 'грайливе', 'simple': 'просте', 'bold': 'сміливе',
+  'Her adult side (18+): what she likes (+) and her limits (never)': 'Її доросла сторона (18+): що їй подобається (+) і її межі (ніколи)',
+  'likes': 'подобається', 'limit': 'межа',
+  '{name} gave it back: {item} — past her limits ({l}).': '{name} повернула: {item} — це за її межами ({l}).',
+  '{name}: that is past her limits ({l}) — no': '{name}: це за її межами ({l}) — ні',
+  '{name} changed into {list}.': '{name} перевдяглась: {list}.',
+  'that needs adult content (18+) switched on': 'для цього потрібен увімкнений контент 18+',
+});

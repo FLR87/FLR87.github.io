@@ -51,6 +51,20 @@ const C = require('../src/companion.js');
   const comms = await page.textContent('#view-comms');
   if (w.wardrobe.her.top != null && !comms.includes('Wearing: Blue sweater')) errors.push('her card does not say what she wears');
 
+  // 0.8.1: her adult side in the editor (with 18+ on): mark a limit and a like, save, the game keeps them
+  const ad = await saved(); ad.companion.settings.adult = true;
+  const pageA = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  pageA.on('pageerror', e => errors.push('pageerror (adult): ' + e.message));
+  await pageA.addInitScript(v => { localStorage.setItem('spacedream.uilang', 'en'); localStorage.setItem('spacedream.save', v); }, SD.serialize(Object.assign(SD.newGame(1), ad)));
+  await pageA.goto(url); await pageA.waitForTimeout(400);
+  await pageA.click('nav button[data-view="comms"]'); await pageA.waitForTimeout(150);
+  await pageA.locator('#view-comms button', { hasText: /^Character/ }).click(); await pageA.waitForTimeout(150);
+  if (!(await pageA.textContent('#view-comms')).includes('Her adult side (18+)')) errors.push('no adult side in the editor');
+  await pageA.check('[data-limit="toy"]'); await pageA.check('[data-like="silk"]');
+  await pageA.locator('#view-comms button', { hasText: /^Save character/ }).click(); await pageA.waitForTimeout(200);
+  const ch = await pageA.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).companion.character);
+  if (!(ch.limits || []).includes('toy') || !(ch.likes || []).includes('silk')) errors.push('likes / limits not saved: ' + JSON.stringify([ch.likes, ch.limits]));
+
   // Ukrainian
   const saveNow = await page.evaluate(() => localStorage.getItem('spacedream.save'));
   const pageUk = await browser.newPage({ viewport: { width: 390, height: 844 } });

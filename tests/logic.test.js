@@ -1982,6 +1982,83 @@ test('0.8.0: asking her to wear something is an attempt with dice (intimate thin
   assert.deepStrictEqual(SD.getState(g).outfit, { her: ['a scuffed armour vest'], captain: [], danger: true }, 'in danger the suit shows');
 });
 
+// ---------- 0.8.1: adult wardrobe, functional gear, dressing for the moment, her limits ----------
+test('0.8.1: 18+ categories (nightwear, intimate toy) and revealing styles only with 18+; a toy is given only at close', () => {
+  const s = benchAt(50); const silk = mat(s, 'silk', 3), poly = mat(s, 'polymer', 2);
+  assert.ok(!SD.craftPlanView(s, { cat: 'nightwear', stackIds: [silk.id] }).ok && !SD.craftPlanView(s, { cat: 'toy', stackIds: [poly.id] }).ok);
+  assert.ok(!SD.craftView(s).cats.some(c => c.key === 'toy'), 'not even listed without 18+');
+  assert.ok(!SD.craftPlanView(s, { cat: 'top', stackIds: [silk.id], tags: ['revealing'] }).tags.includes('explicit'), 'no revealing style without 18+');
+  s.companion.settings.adult = true;
+  assert.ok(SD.craftPlanView(s, { cat: 'nightwear', stackIds: [silk.id] }).ok && SD.craftPlanView(s, { cat: 'toy', stackIds: [poly.id] }).ok);
+  const v = SD.craftPlanView(s, { cat: 'top', stackIds: [silk.id], tags: ['revealing'] });
+  assert.ok(v.tags.includes('revealing') && v.tags.includes('explicit'));
+  assert.ok(!SD.craftPlanView(s, { cat: 'decor', stackIds: [silk.id], tags: ['sexy'] }).tags.includes('explicit'), 'adult styles only for clothes');
+  s.time = 5000;
+  const toy = craftThing(s, 'toy', { tags: ['toy', 'explicit', 'intimate', 'handmade'] });
+  assert.ok(SD.giveThing(s, toy.id).events[0].returned, 'before close: given back');
+  SD.setStartStage(s, 'close');
+  assert.ok(!SD.giveThing(s, toy.id).events[0].returned);
+});
+
+test('0.8.1: her limits are always a calm no (no roll, nothing lost); her likes help', () => {
+  const s = benchAt(51); s.time = 5000; s.companion.settings.adult = true; SD.setStartStage(s, 'close');
+  s.companion.character.limits = ['toy', 'lingerie']; s.companion.character.likes = ['silk'];
+  const t0 = s.companion.rel.trust;
+  const toy = craftThing(s, 'toy', { tags: ['toy', 'explicit', 'intimate', 'handmade'] });
+  const r = SD.giveThing(s, toy.id);
+  assert.ok(r.events[0].returned && r.events[0].limit === 'toy' && s.companion.rel.trust === t0, 'given back, no harm');
+  SD.recordEvents(s, r.events);
+  assert.ok(s.companion.events.some(e => /past her limits \(toy\)/.test(e.note || '')));
+  // a lingerie set she already owns (given before the limit was set) is never worn, and asking gets a no without dice
+  const l = craftThing(s, 'lingerie', { tags: ['clothing', 'lingerie', 'explicit', 'handmade'] }); l.owner = 'her';
+  assert.strictEqual(SD.wearDecision(s, l).out, 'kept');
+  const ask = SD.askToWear(s, l.id).events[0];
+  assert.ok(!ask.yes && ask.limit === 'lingerie' && !/🎲/.test(ask.line), ask.line);
+  assert.strictEqual(SD.getState(s).adult.limits.join(), 'toy,lingerie', 'the model knows her limits');
+  // likes: a silk top is worn more often
+  let liked = 0, plain = 0;
+  for (let sd = 1; sd < 120; sd++) {
+    for (const likes of [['silk'], []]) {
+      const g = benchAt(sd); g.time = 5000; g.companion.settings.adult = true; g.companion.character.likes = likes;
+      const t = craftThing(g, 'top', { tags: ['clothing', 'fabric', 'silk', 'handmade'] });
+      if (SD.giveThing(g, t.id).events[0].wear === 'worn') likes.length ? liked++ : plain++;
+    }
+  }
+  assert.ok(liked > plain, `${liked} vs ${plain}`);
+});
+
+test('0.8.1: functional gear helps (capped): her armour shortens an injury, her work clothes add help; your armour softens a burst, your work clothes drill faster', () => {
+  const s = benchAt(52); s.time = 5000;
+  const armour = craftThing(s, 'armor', { tags: ['armour', 'work', 'handmade'] }); armour.owner = 'her'; SD.wardrobe(s).her.suit = armour.id;
+  assert.ok(SD.wears(s, 'her', 'armour') && SD.wears(s, 'her', 'work'));
+  const h0 = SD.crewEffects(s).help; delete SD.wardrobe(s).her.suit;
+  assert.ok(SD.crewEffects(s).help < h0, 'work clothes on her: a little more help');
+  // your work clothes: a shorter drilling cycle
+  const t = benchAt(53); const w = craftThing(t, 'armor', { tags: ['armour', 'work', 'handmade'] });
+  const a = SD.sectorOf(t).asteroids[0]; t.loc = { kind: 'asteroid', id: a.id }; t.pos = { x: a.x, y: a.y };
+  SD.startDrill(t, 'careful'); const d0 = t.act.duration; t.act = null;
+  SD.wearItem(t, w.id); SD.startDrill(t, 'careful');
+  assert.ok(t.act.duration < d0 && t.act.duration >= d0 * SD.GEAR.drillTime - 1e-9);
+});
+
+test('0.8.1: she dresses for the moment herself: work when you head out, cosy to rest; only what she accepted; revealing only at close with 18+', () => {
+  const s = benchAt(54); s.time = 5000;
+  const work = craftThing(s, 'top', { tags: ['clothing', 'work', 'handmade'], name: 'Work shirt' }); work.owner = 'her'; work.wear = 'later';
+  const cosy = craftThing(s, 'top', { tags: ['clothing', 'cosy', 'handmade'], name: 'Cosy sweater' }); cosy.owner = 'her'; cosy.wear = 'worn';
+  const nope = craftThing(s, 'bottom', { tags: ['clothing', 'work', 'handmade'], name: 'Not her style' }); nope.owner = 'her'; nope.wear = 'kept';
+  const r = SD.startTravel(s, { kind: 'asteroid', id: SD.sectorOf(s).asteroids[0].id });
+  assert.ok(r.events.some(e => e.type === 'herDressed' && e.names.includes('Work shirt')), 'work when you head out');
+  assert.strictEqual(SD.wardrobe(s).her.top, work.id);
+  assert.ok(!SD.wardrobe(s).her.bottom, 'not what she said was not her style');
+  assert.deepStrictEqual(SD.dressFor(s, 'rest'), ['Cosy sweater']);
+  // revealing for a date: only at close with 18+
+  const g = benchAt(55); g.time = 5000;
+  const x = craftThing(g, 'top', { tags: ['clothing', 'revealing', 'explicit', 'romantic', 'handmade'], name: 'Daring top' }); x.owner = 'her'; x.wear = 'worn';
+  assert.deepStrictEqual(SD.dressFor(g, 'date'), [], 'no 18+');
+  g.companion.settings.adult = true; SD.setStartStage(g, 'close');
+  assert.deepStrictEqual(SD.dressFor(g, 'date'), ['Daring top']);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

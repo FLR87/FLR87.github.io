@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.8.0** · Equipment: what each of you wears, her choice · 2026-12-02
+Build: **0.8.1** · Adult wardrobe, functional gear, she dresses for the moment, her limits — layer 0.8 complete · 2026-12-02
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,12 +12,12 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.8.0) at a glance
+## The game today (0.8.1) at a glance
 - **World:** procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
 - **Craft (0.7.0):** a workbench in the Ship tab: 1-4 stacks + an idea in your words → the model only picks a category (13: jewellery, clothes, lingerie 18+, shoes, armour patch, decor, lamp, planter, music box, drone part, treat, sculpture) → the code checks materials by tags, rolls d20 + skill + her help (fixed in the save), spends game time → a unique handmade thing named by the model (safety-checked); craft skill. Anything (handmade, found, a material) can be a gift; decor on display makes the ship cosy; a drone part helps her drones.
-- **Equipment (0.8.0):** slots for both; the captain dresses himself; she decides about clothes she is given (taste, mood, stage, dice: wears / later / not her style), may change her mind after a rest, and can be asked (an attempt with dice); in danger her suit shows; the model knows what both wear; the captain's appearance field.
+- **Equipment (0.8.0):** slots for both; the captain dresses himself; she decides about clothes she is given (taste, mood, stage, dice: wears / later / not her style), may change her mind after a rest, and can be asked (an attempt with dice); in danger her suit shows; the model knows what both wear; the captain's appearance field. 0.8.1: she dresses for the moment (work / rest / date), armour and work clothes help a little, an adult wardrobe (nightwear, revealing styles, an intimate toy) and her likes / limits in the character sheet (a limit is always a calm no).
 - **Items and trade (0.6):** everything material is an item (template, quality, condition, origin, owner); 4 station types with their own stock, gift shop and attitude; saturation both ways, a spread on every purchase; loot from wrecks, pirates, rescues, meteor streams, deep rock; wear on crates.
 - **Threat (0.5):** encounters (pirates, distress, wrecks, meteors) with visible costs and chances; she prefers an option and may insist; a full-screen turn-based fight with power distribution, abilities and her actions; losing means being boarded and her injury.
 - **Her (0.2-0.5):** Kindroid-style character and memory; energy and stress from events; trust / affinity / intimacy with stages by meaning and a daily cap; dice for attempts with pressure; her wishes (universal and from her interests, by tags), promises, refusals of risk; appreciation; reports with exact numbers; reactions to events.
@@ -25,7 +25,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. **0.8.1 — the adult wardrobe and functional gear**: adult wardrobe (18+), armour and work clothes with capped effects (protection in danger and fights, a small work bonus), the workbench category «intimate toy» (18+, from close, her limits, her consent by dice — owner's decision); she may change clothes by circumstances (work / rest / a date).
+1. **0.9.0 — ship interior** (TZ «Інтер'єр корабля»): a full-screen interior with the base rooms (bridge, galley, both cabins, workshop), 5-6 activities with her will (dice, refusal), her wishes "together" / "date" fulfilled by activities, scenes by the model or a short summary — the player's choice. Then 0.9.1 rituals, room upgrades, the card game Speed; 0.9.2 joint projects, moments, the drinks machine and tipsy stages; 0.9.3 intimacy.
 3. 0.8.0 / 0.8.1 — equipment for both (functional and visible outfits), her choice to wear a gift, the adult wardrobe (18+), armour and work clothes with capped effects; the captain's appearance field.
 4. Layer 0.9 — **ship interior and shared activities** (approved direction, TZ section): rooms, activities with her will, rituals, the card game Speed (Spit), joint projects, moments, the drinks machine «Поцілунок Безодні» with tipsy events (consent rules in code), intimacy with her cabin and consent; scenes played by the model or as a short summary — the player's choice.
 4b. Layer 0.10 — procedural contracts and NPCs (proposal).
@@ -43,7 +43,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (122)
+node tests/logic.test.js      # logic tests (126)
 node tests/companion.test.js  # companion + contract tests (65)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -71,6 +71,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.8.1 — adult wardrobe, functional gear, dressing for the moment, her limits (layer 0.8 complete)
+- 18+ workbench categories: nightwear (top slot) and an intimate toy (owner's decision; given only at "close", her limits apply). Style words "revealing" / "sexy" for clothes only with 18+ (they mark the thing revealing + explicit). Without 18+ these categories are not even listed; the offline mapper says such an idea "needs 18+" instead of guessing a sculpture.
+- Her adult side in the character sheet (`likes` / `limits` over `ADULT_TAGS`: lingerie, revealing, nightwear, toy, silk, lace, leather; shown in the editor with 18+ on). A limit is always a calm no — a gift is given back with no harm done, she never wears it, asking her to wear it gets a no without a roll; it holds even if 18+ is switched off. A like counts like one of her interests (gifts, her taste). The model is told both.
+- Functional gear (`GEAR`, small and capped): her armour — the injury after boarding lasts half as long, a fight stresses her half as much; her work clothes — +0.03 help; your armour — a fracture burst hits for 85%; your work clothes — drilling 5% faster.
+- She dresses for the moment herself (`dressFor`): work clothes when you head out to a rock, something cosy after a rest, something special for the evening at "close" (revealing things only with 18+ at "close"). Only from what she accepted (worn / for later), never past her limits. A note in the chat ("Lyra changed into …").
+- Tests: 126 logic + 65 companion + 13 i18n + 8 browser tests (`ui.wardrobe` now also sets her likes and limits in the editor). Coverage ~3320 lines, 0 untranslated in both languages.
 
 ## 0.8.0 — equipment: what each of you wears
 - Slots for both (`OUTFIT.slots`: head, top, bottom, underwear, feet, accessory, suit), `state.wardrobe` = slot → item id for the captain and for her. Wearable things: crafted clothes, shoes, jewellery, lingerie (18+), armour patches.

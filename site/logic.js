@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.8.0.61';      // game build, shown in-game and in the file name
+  const BUILD = '0.8.1.63';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -447,10 +447,14 @@
       droneparts: { name: 'drone part',     kind: 'gadget',                       dc: 12, time: 80, need: [{ tags: ['tech'], n: 1 }, { tags: ['metal'], n: 1 }], tags: ['tech', 'drone'] },
       treat:      { name: 'treat',          kind: 'consumable',                   dc: 8,  time: 40, need: [{ tags: ['food'], n: 1 }], tags: ['food'] },
       sculpture:  { name: 'sculpture',      kind: 'decor',                        dc: 9,  time: 50, need: [{ tags: null, n: 1 }], tags: ['art'] },
+      // 0.8.1, 18+ only
+      nightwear:  { name: 'nightwear',      kind: 'clothing',  slot: 'top',       dc: 12, time: 70, need: [{ tags: ['fabric', 'soft'], mode: 'all', n: 2 }], tags: ['clothing', 'nightwear', 'romantic', 'explicit'], adult: true },
+      toy:        { name: 'intimate toy',   kind: 'toy',                          dc: 12, time: 60, need: [{ tags: ['soft', 'flexible'], n: 1 }], alt: [{ tags: ['leather'], n: 1 }], tags: ['toy', 'explicit', 'intimate'], adult: true },
     },
     partial: 3, valueByQ: [0, 0.7, 0.9, 1.15], recent: 5,
     // style words the model may add from the idea; what a thing is made of and can do comes only from materials and category
-    styles: ['romantic', 'warm', 'cute', 'elegant', 'sturdy', 'cosy', 'playful', 'simple', 'bold'],
+    styles: ['romantic', 'warm', 'cute', 'elegant', 'sturdy', 'cosy', 'playful', 'simple', 'bold', 'work'],
+    adultStyles: ['revealing', 'sexy'],   // 0.8.1: only with 18+ on; they also mark the thing explicit
   };
   for (const [k, C] of Object.entries(CRAFT.cats)) ITEM_DEFS['craft.' + k] = { kind: C.kind, name: C.name, desc: null, tags: C.tags.slice(), rarity: 0, mass: 0, value: 1, store: 'captain', craft: k, adult: !!C.adult };
   function skills(state) { if (!state.skills) state.skills = { craft: { xp: 0, recent: [] } }; return state.skills; }
@@ -499,7 +503,9 @@
     const mod = mods.reduce((t, x) => t + x.v, 0);
     let p = 0; for (let d = 1; d <= 20; d++) if (d === 20 || (d !== 1 && d + mod >= dc)) p++;
     const time = Math.round(C.time * (1 - 0.04 * lvl));
-    const style = (plan.tags || []).filter(t => CRAFT.styles.includes(t)).slice(0, 3);
+    const adultOn = !!(state.companion && state.companion.settings && state.companion.settings.adult);
+    const style = (plan.tags || []).filter(t => CRAFT.styles.includes(t) || (adultOn && C.kind === 'clothing' && CRAFT.adultStyles.includes(t))).slice(0, 3);
+    if (style.some(t => CRAFT.adultStyles.includes(t))) style.push('revealing', 'explicit');
     const tags = [...new Set(used.flatMap(u => itemTagsOf(u.x)).filter(t => t !== 'ore').concat(C.tags, style, ['handmade']))];
     const roomNeeded = !used.some(u => u.x.owner === 'captain' && u.qty === u.x.qty) && lockerUsed(state) >= STORE.captainMax;
     return { ok: !m.missing.length && !roomNeeded, reason: m.missing.length ? 'Missing materials.' : roomNeeded ? `Your locker is full (${STORE.captainMax} things).` : null,
@@ -651,7 +657,7 @@
   // How much her help counts right now: trust and energy help, stress hurts.
   function crewHelp(state) {
     const r = state.companion.rel, k = cond(state);
-    const h = (r.trust / 100) * 0.7 + (k.energy / 100) * 0.3 - k.stress / 200 + droneBonus(state);
+    const h = (r.trust / 100) * 0.7 + (k.energy / 100) * 0.3 - k.stress / 200 + droneBonus(state) + (state.wardrobe && wears(state, 'her', 'work') ? GEAR.herWorkHelp : 0);
     return Math.max(0, Math.min(1, h));
   }
   // 0.7.1: drone parts the captain made and gave her are fitted to her drones: a little more help (capped)
@@ -718,13 +724,15 @@
     const explicit = tags.includes('explicit');
     if (explicit && !(c.settings && c.settings.adult)) return fail('That needs adult content (18+) switched on.');
     if (!c.gifts) c.gifts = [];
+    const lim = hitsLimit(state, it);
+    if (lim) return { ok: true, events: [{ type: 'gift', itemId: it.id, name, tags, returned: true, limit: lim, relLines: [] }] };   // her limit: back, no harm done
     if (explicit && stage < at(GIFTS.explicitFrom)) {
       // too intimate for where you are: she gives it back; it is pressure, and it costs a little
       const d = lose(state, 'trust', 1);
       return { ok: true, events: [{ type: 'gift', itemId: it.id, name, tags, returned: true, relLines: d ? [`trust −${-d} (gift: ${name}, too intimate for now)`] : [] }] };
     }
     const handmade = tags.includes('handmade');
-    const interest = interests(state).some(x => tagFits(x.hook, tags));
+    const interest = interests(state).some(x => tagFits(x.hook, tags)) || hitsLike(state, it);
     const wanted = (c.wants ? c.wants.active : []).some(w => w.kind === 'gift' || w.kind === 'calm' || tagFits(w.hook, tags));
     const meaningful = tags.filter(t => !GIFTS.plain.includes(t));
     const same = wanted ? 0 : c.gifts.filter(g => state.time - g.t < GIFT_WINDOW && (g.tags || []).some(t => meaningful.includes(t))).length;
@@ -753,6 +761,19 @@
     const line = ch.length ? `${ch.join(', ')} (gift: ${name}${handmade ? ', handmade' : ''})` : null;
     return { ok: true, events: [{ type: 'gift', itemId: it.id, name, tags, handmade, interest, treat, repeat: same, wanted, wear: wear ? wear.out : null, relLines: line ? [line] : capped ? [`no change, ${capped} (gift: ${name})`] : [] }] };
   }
+
+  // ---------- 0.8.1: her likes and limits (adult side, from the character sheet) ----------
+  // Two lists of tags the player sets in the editor. A like makes a thing / an ask more welcome; a limit is always "no",
+  // whatever the stage, the dice or her mood — no roll, no pressure, nothing lost. The hard bans of the safety filter are
+  // not settable at all.
+  const ADULT_TAGS = ['lingerie', 'revealing', 'nightwear', 'toy', 'silk', 'lace', 'leather'];
+  function herTagList(state, key) { const ch = state.companion && state.companion.character; return ((ch && ch[key]) || []).filter(t => ADULT_TAGS.includes(t)); }
+  function herLikes(state) { return state.companion && state.companion.settings && state.companion.settings.adult ? herTagList(state, 'likes') : []; }
+  function herLimits(state) { return herTagList(state, 'limits'); }   // limits hold even with 18+ off
+  // the lace material has no "lace" tag of its own: its id tells; everything else by tags
+  function adultTagsOf(x) { const t = itemTagsOf(x).slice(); if (x.def === 'mat.lace' || /lace/i.test(x.idea || '')) t.push('lace'); return t; }
+  const hitsLimit = (state, x) => herLimits(state).find(l => adultTagsOf(x).includes(l)) || null;
+  const hitsLike = (state, x) => herLikes(state).some(l => adultTagsOf(x).includes(l));
 
   // ---------- 0.8.0: equipment — what each of you wears ----------
   // Slots for both. The captain dresses himself; she decides about what she was given (taste, mood, stage, dice) and may
@@ -788,7 +809,7 @@
   function tasteMods(state, it) {
     const c = state.companion, tags = itemTagsOf(it), T = OUTFIT.taste, m = [];
     const add = (v, label) => { if (v) m.push({ v, label }); };
-    add(interests(state).some(x => tagFits(x.hook, tags)) ? T.interest : 0, 'her taste');
+    add(interests(state).some(x => tagFits(x.hook, tags)) || hitsLike(state, it) ? T.interest : 0, 'her taste');
     add(tags.includes('handmade') ? T.handmade : 0, 'handmade');
     add(itemRarity(it) >= 2 ? T.rare : 0, 'rare');
     add(it.q >= 3 ? T.fine : it.q === 1 ? T.rough : 0, 'quality');
@@ -798,6 +819,7 @@
   }
   // When she gets something to wear: does she put it on? The roll is the game's; she only plays it out.
   function wearDecision(state, it, bonus) {
+    if (hitsLimit(state, it)) { it.wear = 'kept'; return { out: 'kept', d20: null, mods: [], total: null, limit: true }; }   // her limit: never
     const mods = tasteMods(state, it), mod = mods.reduce((t, x) => t + x.v, 0) + (bonus || 0);
     const d20 = 1 + Math.floor(roll(state) * 20), total = d20 + mod;
     const out = d20 === 20 || (d20 !== 1 && total >= OUTFIT.dc) ? 'worn' : total >= OUTFIT.dc - OUTFIT.later ? 'later' : 'kept';
@@ -810,12 +832,34 @@
     const it = items(state).find(x => x.id === itemId && x.owner === 'her');
     if (!it || !slotOf(it)) return fail('That is not something to wear.');
     if (wardrobe(state).her[slotOf(it)] === it.id) return fail('She is already wearing it.');
+    const lim = hitsLimit(state, it);
+    if (lim) return { ok: true, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: 'refused', line: `${companionName(state)}: that is past her limits (${lim}) — no`, yes: false, limit: lim }] };
     const intimate = itemTagsOf(it).some(t => t === 'explicit' || t === 'lingerie');
     const ck = resolveAttempt(state, { attempt: true, type: intimate ? 'intimacy' : 'request', size: intimate ? 2 : 1, goal: 'wear_' + slotOf(it) });
     commitAttempt(state);
     const yes = ck.outcome === 'success';
     if (yes) { wardrobe(state).her[slotOf(it)] = it.id; it.wear = 'worn'; }
     return { ok: true, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: ck.outcome, line: ck.line, yes }] };
+  }
+  // 0.8.1: what the gear does (small, capped): armour on her — a shorter injury and less fight stress; work clothes on her —
+  // a little more help; armour on the captain — a fracture burst hits a little softer; work clothes on him — a little faster drilling.
+  const GEAR = { injury: 0.5, fightStress: 0.5, herWorkHelp: 0.03, burst: 0.85, drillTime: 0.95 };
+  function wornTags(state, who) { const W = wardrobe(state)[who] || {}; return Object.values(W).map(id => items(state).find(x => x.id === id)).filter(Boolean).flatMap(itemTagsOf); }
+  const wears = (state, who, tag) => wornTags(state, who).includes(tag);
+  // 0.8.1: she dresses for the moment herself — work when you head out, something cosy to rest, something special for a date.
+  // Only from what she accepted (worn or for later); never past her limits; revealing things only with 18+ and at "close".
+  const DRESS = { work: ['work', 'sturdy'], rest: ['cosy', 'warm', 'nightwear'], date: ['romantic', 'elegant', 'revealing', 'jewellery'] };
+  function dressFor(state, ctx) {
+    const c = state.companion; if (!c) return [];
+    const W = wardrobe(state).her, want = DRESS[ctx], adultOk = c.settings && c.settings.adult && CHECK.stages.indexOf(c.stage || relStage(c.rel)) >= 3;
+    const score = x => itemTagsOf(x).filter(t => want.includes(t)).length + (hitsLike(state, x) ? 1 : 0);
+    const changed = [];
+    for (const sl of OUTFIT.slots) {
+      const pool = items(state).filter(x => x.owner === 'her' && slotOf(x) === sl && (x.wear === 'worn' || x.wear === 'later') && !hitsLimit(state, x) && (adultOk || !itemTagsOf(x).includes('explicit')));
+      const best = pool.filter(x => score(x) > 0).sort((a, b) => score(b) - score(a))[0];
+      if (best && W[sl] !== best.id) { W[sl] = best.id; best.wear = 'worn'; changed.push(itemName(best)); }
+    }
+    return changed;
   }
   // What shows: in danger her functional outfit (a suit / armour, or her work jumpsuit), otherwise her own choice.
   function inDangerNow(state) {
@@ -1766,7 +1810,7 @@
     state.ship.hull = Math.max(1, cb.you.hull);
     const res = { fight: cb.over, log: cb.log.slice(), lines: [] };
     const c = state.companion;
-    if (c) { stressAdd(state, 8); energyAdd(state, -10); }
+    if (c) { stressAdd(state, 8 * (wears(state, 'her', 'armour') ? GEAR.fightStress : 1)); energyAdd(state, -10); }
     if (cb.over === 'won' || cb.over === 'foeFled') {
       const loot = Math.round((30 + 25 * enc.depth) * (cb.over === 'won' ? 1 : 0.5));
       state.credits += loot;
@@ -1786,7 +1830,7 @@
       state.ship.hull = Math.max(state.ship.hull, 10);
       res.lines.push(`Boarded: they took ${lostUnits} units of cargo and ${lostCr} credits.`);
       if (c) {
-        c.injury = { until: state.time + ENC.injury };
+        c.injury = { until: state.time + ENC.injury * (wears(state, 'her', 'armour') ? GEAR.injury : 1) };
         energyAdd(state, -40);
         stressAdd(state, 20);
         res.lines.push(`${companionName(state)} is hurt: her energy stays low for a while.`);
@@ -2007,6 +2051,7 @@
       locker: Object.entries(named('captain')).map(([k, n]) => `${n} x ${k}`),
       herThings: items(state).filter(x => x.owner === 'her').map(itemName),
       decor: decorItems(state).map(itemName), cosiness: cosiness(state),
+      adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
@@ -2041,6 +2086,7 @@
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
       case 'gift': {
         if (!e.item) {   // 0.7.1: any thing — handmade, found, a material
+          if (e.returned && e.limit) return [3, `The captain offered you ${e.name}. That is past your limits (${e.limit}); you gave it back, calmly and clearly. No hard feelings, but no.`];
           if (e.returned) return [3, `The captain offered you ${e.name}. It is too intimate for where the two of you are right now: you gave it back. Say so in your own way.`];
           const what = e.handmade ? ` The captain made it by hand for you (it is ${e.tags.filter(t => t !== 'handmade').slice(0, 4).join(', ')}).` : '';
           if (e.wanted) return [3, `The captain gave you ${e.name}. This is exactly what you asked for: they listened, and it means a lot to you.` + what];
@@ -2052,6 +2098,7 @@
         if (e.wanted) return [3, `The captain gave you a gift: ${it.name}. This is exactly what you asked for: they listened, and it means a lot to you.`];
         return [big ? 3 : 2, `The captain gave you a gift: ${it.name}` + (e.repeat ? ' (you already got this recently; react briefly).' : big ? ' (a keepsake, something personal and meaningful; this matters to you).' : ' (a small everyday thing; a short reaction is enough).')];
       }
+      case 'herDressed': return [1, `You changed into ${e.names.join(', ')} for the work ahead.`];
       case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'dressed': return [1, `The captain put on ${e.name}.`];
       case 'undressed': return [0, `The captain took off ${e.name}.`];
@@ -2114,6 +2161,9 @@
       if (!c.sectorsSeen) c.sectorsSeen = [0];
       if (!c.sectorsSeen.includes(state.sector)) { c.sectorsSeen.push(state.sector); rule = LIFE.jumpedNew; }
     } else if (e.type === 'rested') {
+      // 0.8.1: something to rest in; at "close" and with a date wish just done, something for the evening
+      const dressed = dressFor(state, CHECK.stages.indexOf(c.stage || relStage(c.rel)) >= 3 ? 'date' : 'rest');
+      if (dressed.length) pushCompanionEvent(state, 'outfit', 1, `You changed into ${dressed.join(', ')}.`, { note: `${(c.character && c.character.name) || 'She'} changed into ${dressed.join(', ')}.`, noteKind: 'want' });
       // 0.8.0: in a quiet moment she may try on what she kept for later
       for (const it of items(state).filter(x => x.owner === 'her' && x.wear === 'later' && slotOf(x))) {
         if (wearDecision(state, it, OUTFIT.laterBonus).out === 'worn') pushCompanionEvent(state, 'outfit', 2, `In a quiet moment you put on ${itemName(it)}, the one the captain gave you.`, { note: `${(c.character && c.character.name) || 'She'} put on ${itemName(it)}.`, noteKind: 'want' });
@@ -2144,6 +2194,7 @@
       case 'encounterScan': return `Scan: ${e.desc}` + pref(e.prefer, e.insist);
       case 'encounterEnd': return (e.lines || []).filter(l => !STAT_CHANGE.test(l)).join(' ') || `Encounter over: ${e.choice}.`;
       case 'gift': {
+        if (e.returned && e.limit) return `${name} gave it back: ${e.name} — past her limits (${e.limit}).`;
         if (e.returned) return `${name} gave it back: ${e.name} — too intimate for now.`;
         const nm = e.item ? ITEMS[e.item].name : e.name;
         return `You gave ${name}: ${nm}` + (e.wanted ? ' — what she asked for.' : e.handmade ? ' — made by your hands.' : e.repeat ? ' (again).' : '.') + (e.wear ? ` She ${WEAR_WORD[e.wear]}.` : '');
@@ -2151,6 +2202,7 @@
       case 'scanned': return null;
       case 'crafted': return e.line + (e.outcome === 'fail' ? ' · part of the materials spoilt' : '');
       case 'askWear': return e.line + (e.yes ? ` · she puts on ${e.name}` : '');
+      case 'herDressed': return `${name} changed into ${e.names.join(', ')}.`;
       default: return null;
     }
   }
@@ -2175,6 +2227,7 @@
         extra = extra || {};
         if (!extra.note) { const n = eventNote(state, e); if (n) extra.note = n; }
         if (e.type === 'crafted' || e.type === 'askWear') extra.noteKind = 'roll';
+        if (e.type === 'herDressed') extra.noteKind = 'want';
         pushCompanionEvent(state, e.type, importance, text, extra);
       }
       // relationship changes from an encounter or a gift: their own coloured lines, after the event
@@ -2350,7 +2403,8 @@
     state.act = { type: 'travel', from: { ...state.pos }, to: p, target: { kind: target.kind, id: target.id },
       elapsed: 0, duration: Math.max(1, c.time), fuelTotal: c.fuel, fuelSpent: 0 };
     state.loc = { kind: 'space' };
-    return { ok: true, events: [{ type: 'depart', target: target.kind }] };
+    const dressed = target.kind === 'asteroid' ? dressFor(state, 'work') : [];
+    return { ok: true, events: [{ type: 'depart', target: target.kind }].concat(dressed.length ? [{ type: 'herDressed', ctx: 'work', names: dressed }] : []) };
   }
 
   function stopTravel(state) {
@@ -2372,7 +2426,7 @@
     if (cargoUsed(state) >= state.ship.cargoMax) return fail('Cargo hold is full.');
     if (state.ship.fuel < M.fuel) return fail(`Not enough fuel to run the drill (${M.fuel} needed).`);
     state.ship.fuel -= M.fuel;
-    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * (1 - 0.12 * up(state, 'drill')) };
+    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * (1 - 0.12 * up(state, 'drill')) * (wears(state, 'captain', 'work') ? GEAR.drillTime : 1) };
     const events = [];
     if (a.hazard && state.companion && refusalActive(state)) { state.act.overruled = true; events.push(overrule(state)); }
     return { ok: true, events };
@@ -2660,7 +2714,7 @@
       events.push({ type: 'assistAvoid' });
     }
     if (risky && hazardRoll < base * (1 - 0.6 * help)) {
-      const dmg = DRILL.hitDmg[0] + Math.floor(roll(state) * DRILL.hitDmg[1]) + ((a.stability || 0) >= 3 ? DRILL.hitDmgVery : 0);
+      const dmg = Math.round((DRILL.hitDmg[0] + Math.floor(roll(state) * DRILL.hitDmg[1]) + ((a.stability || 0) >= 3 ? DRILL.hitDmgVery : 0)) * (wears(state, 'captain', 'armour') ? GEAR.burst : 1));
       state.ship.hull = Math.max(0, state.ship.hull - dmg);
       if (refused) events.push({ type: 'overruledHit', trust: lose(state, 'trust', REFUSAL.hitTrust) });
       const lostUnit = got > 0 ? 1 : 0;
@@ -2754,6 +2808,7 @@
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    ADULT_TAGS, herLikes, herLimits, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,

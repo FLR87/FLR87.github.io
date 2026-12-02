@@ -300,6 +300,7 @@ function renderCharacter(v) {
      ${ta('player', 'Who you are (player persona)', c.player, L.player, 3)}
      ${ta('playerLooks', 'Your appearance (she sees it; later also for pictures)', c.playerLooks, L.playerLooks, 2)}
      ${sld('sarcasm', 'Sarcasm', sl.sarcasm ?? 5)}${sld('openness', 'Openness', sl.openness ?? 5)}${sld('jealousy', 'Jealousy', sl.jealousy ?? 2)}${sld('initiative', 'Initiative (0 = follows your lead, 10 = acts first)', sl.initiative ?? 5)}
+     ${cs().settings.adult ? `<div class="f">Her adult side (18+): what she likes (+) and her limits (never)</div>` + SD.ADULT_TAGS.map(t => `<div class="adultrow"><span>${t}</span><label><input type="checkbox" data-like="${t}" ${(c.likes || []).includes(t) ? 'checked' : ''}>likes</label><label><input type="checkbox" data-limit="${t}" ${(c.limits || []).includes(t) ? 'checked' : ''}>limit</label></div>`).join('') : ''}
      <label class="f" for="ce-interests">Interests → personal wants (one per line: hook — why). Hooks: ${SD.HOOK_KEYS.join(', ')}</label>
      <textarea id="ce-interests" rows="4" placeholder="ore:crystal — for her drone prototype">${esc(Companion.interestsToText(c.interests))}</textarea>
      <div class="btns one" style="margin-top:6px">${button('Suggest from the character sheet', () => readInterests(true))}</div>
@@ -329,6 +330,11 @@ function saveCharacter() {
     directive: val('directive'), example: val('example'), player: val('player'), playerLooks: val('playerLooks'),
     sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy'), initiative: +val('initiative') }, startStage: val('stage'),
   };
+  // 0.8.1: her adult side (shown only with 18+ on; kept as it was otherwise). A limit wins over a like.
+  if (document.querySelector('[data-limit]')) {
+    next.limits = [...document.querySelectorAll('[data-limit]:checked')].map(x => x.dataset.limit).filter(t => SD.ADULT_TAGS.includes(t));
+    next.likes = [...document.querySelectorAll('[data-like]:checked')].map(x => x.dataset.like).filter(t => SD.ADULT_TAGS.includes(t) && !next.limits.includes(t));
+  }
   const ints = Companion.interestsFromText(val('interests'), SD.HOOK_KEYS);
   next.interests = ints.list;
   const errs = Companion.validateCharacter(next);

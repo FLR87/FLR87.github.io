@@ -107,6 +107,8 @@ input[type=range]{padding:0}
 .item.inv .act button{min-width:96px}
 .sttype{font-size:12px;color:var(--accent);margin:-4px 0 6px}
 .plan{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
+.adultrow{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;font-size:13px;margin:2px 0}
+.adultrow label{display:flex;align-items:center;gap:4px;color:var(--dim)}
 .plan .bad{color:var(--bad)}
 p.t2{font-size:12px;color:var(--dim)}
 button.chip{min-height:30px;font-size:12px;cursor:pointer;color:var(--text)}
@@ -154,9 +156,9 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.8.0.61"></script>
-<script src="logic.js?v=0.8.0.61"></script>
-<script src="companion.js?v=0.8.0.61"></script>
+<script src="i18n.js?v=0.8.1.63"></script>
+<script src="logic.js?v=0.8.1.63"></script>
+<script src="companion.js?v=0.8.1.63"></script>
 <script>
 (function () {
 'use strict';
@@ -255,6 +257,7 @@ function handle(events) {
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
       case 'craftStart': sys('Work started at the workbench.'); break;
       case 'askWear': sys(e.line); break;
+      case 'herDressed': sys(`${cs().character ? cs().character.name : 'She'} changed into ${e.names.join(', ')}.`); break;
       case 'dressed': sys(`You put on ${e.name}.`); break;
       case 'undressed': sys(`You took off ${e.name}.`); break;
       case 'decor': sys(e.placed ? `On display: ${e.name}.` : `Taken down: ${e.name}.`); break;
@@ -1053,6 +1056,7 @@ function renderCharacter(v) {
      ${ta('player', 'Who you are (player persona)', c.player, L.player, 3)}
      ${ta('playerLooks', 'Your appearance (she sees it; later also for pictures)', c.playerLooks, L.playerLooks, 2)}
      ${sld('sarcasm', 'Sarcasm', sl.sarcasm ?? 5)}${sld('openness', 'Openness', sl.openness ?? 5)}${sld('jealousy', 'Jealousy', sl.jealousy ?? 2)}${sld('initiative', 'Initiative (0 = follows your lead, 10 = acts first)', sl.initiative ?? 5)}
+     ${cs().settings.adult ? `<div class="f">Her adult side (18+): what she likes (+) and her limits (never)</div>` + SD.ADULT_TAGS.map(t => `<div class="adultrow"><span>${t}</span><label><input type="checkbox" data-like="${t}" ${(c.likes || []).includes(t) ? 'checked' : ''}>likes</label><label><input type="checkbox" data-limit="${t}" ${(c.limits || []).includes(t) ? 'checked' : ''}>limit</label></div>`).join('') : ''}
      <label class="f" for="ce-interests">Interests → personal wants (one per line: hook — why). Hooks: ${SD.HOOK_KEYS.join(', ')}</label>
      <textarea id="ce-interests" rows="4" placeholder="ore:crystal — for her drone prototype">${esc(Companion.interestsToText(c.interests))}</textarea>
      <div class="btns one" style="margin-top:6px">${button('Suggest from the character sheet', () => readInterests(true))}</div>
@@ -1082,6 +1086,11 @@ function saveCharacter() {
     directive: val('directive'), example: val('example'), player: val('player'), playerLooks: val('playerLooks'),
     sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy'), initiative: +val('initiative') }, startStage: val('stage'),
   };
+  // 0.8.1: her adult side (shown only with 18+ on; kept as it was otherwise). A limit wins over a like.
+  if (document.querySelector('[data-limit]')) {
+    next.limits = [...document.querySelectorAll('[data-limit]:checked')].map(x => x.dataset.limit).filter(t => SD.ADULT_TAGS.includes(t));
+    next.likes = [...document.querySelectorAll('[data-like]:checked')].map(x => x.dataset.like).filter(t => SD.ADULT_TAGS.includes(t) && !next.limits.includes(t));
+  }
   const ints = Companion.interestsFromText(val('interests'), SD.HOOK_KEYS);
   next.interests = ints.list;
   const errs = Companion.validateCharacter(next);

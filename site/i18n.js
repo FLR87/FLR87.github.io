@@ -752,6 +752,17 @@ I18N.add('ru', {
   'she puts on {item}': 'она надевает: {item}',
 });
 
+// ---- 0.8.1: adult wardrobe, gear, dressing, her limits ----
+I18N.add('ru', {
+  'nightwear': 'ночное', 'intimate toy': 'интимная игрушка', 'toy': 'игрушка', 'intimate': 'интимное', 'revealing': 'откровенное', 'sexy': 'соблазнительное', 'lingerie': 'бельё', 'silk': 'шёлк', 'lace': 'кружево', 'romantic': 'романтичное', 'elegant': 'элегантное', 'warm': 'тёплое', 'sturdy': 'прочное', 'cute': 'милое', 'playful': 'игривое', 'simple': 'простое', 'bold': 'смелое',
+  'Her adult side (18+): what she likes (+) and her limits (never)': 'Её взрослая сторона (18+): что ей нравится (+) и её границы (никогда)',
+  'likes': 'нравится', 'limit': 'граница',
+  '{name} gave it back: {item} — past her limits ({l}).': '{name} вернула: {item} — это за её границами ({l}).',
+  '{name}: that is past her limits ({l}) — no': '{name}: это за её границами ({l}) — нет',
+  '{name} changed into {list}.': '{name} переоделась: {list}.',
+  'that needs adult content (18+) switched on': 'для этого нужен включённый контент 18+',
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -1318,4 +1329,15 @@ I18N.add('uk', {
   'Your appearance (she sees it; later also for pictures)': 'Твоя зовнішність (її бачить вона; згодом — і для картинок)',
   'Request ({g})': 'Прохання ({g})', 'wear top': 'вдягнути верх', 'wear bottom': 'вдягнути низ', 'wear underwear': 'вдягнути білизну', 'wear feet': 'вдягнути взуття', 'wear accessory': 'вдягнути прикрасу', 'wear suit': 'вдягнути броню', 'wear head': 'вдягнути на голову',
   'she puts on {item}': 'вона вдягає: {item}',
+});
+
+// ---- 0.8.1: adult wardrobe, gear, dressing, her limits ----
+I18N.add('uk', {
+  'nightwear': 'нічне вбрання', 'intimate toy': 'інтимна іграшка', 'toy': 'іграшка', 'intimate': 'інтимне', 'revealing': 'відверте', 'sexy': 'спокусливе', 'lingerie': 'білизна', 'silk': 'шовк', 'lace': 'мереживо', 'romantic': 'романтичне', 'elegant': 'елегантне', 'warm': 'тепле', 'sturdy': 'міцне', 'cute': 'миле', 'playful': 'грайливе', 'simple': 'просте', 'bold': 'сміливе',
+  'Her adult side (18+): what she likes (+) and her limits (never)': 'Її доросла сторона (18+): що їй подобається (+) і її межі (ніколи)',
+  'likes': 'подобається', 'limit': 'межа',
+  '{name} gave it back: {item} — past her limits ({l}).': '{name} повернула: {item} — це за її межами ({l}).',
+  '{name}: that is past her limits ({l}) — no': '{name}: це за її межами ({l}) — ні',
+  '{name} changed into {list}.': '{name} перевдяглась: {list}.',
+  'that needs adult content (18+) switched on': 'для цього потрібен увімкнений контент 18+',
 });

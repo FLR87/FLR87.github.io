@@ -98,6 +98,7 @@ for (let seed = 1; seed < 40; seed++) {
 // 3. the workbench (0.7.0): plan reasons, the roll line, the template name and description
 for (let seed = 1; seed < 30; seed++) {
   const s = game(seed); s.companion.settings.adult = seed % 2 === 0;
+  if (seed % 3 === 0) { s.companion.character.limits = ['toy', 'lingerie']; s.companion.character.likes = ['silk']; }   // 0.8.1: her limits and likes
   const ids = ['silk', 'electronics', 'luminite', 'scrap', 'spices', 'seeds', 'leather', 'polymer'].map(k => SD.addItem(s, 'mat.' + k, 2, { origin: 'bought', owner: 'ship' }).id);
   for (const cat of Object.keys(SD.CRAFT.cats).concat(['engine'])) {
     const pick = [ids[seed % ids.length], ids[(seed + 3) % ids.length]];
@@ -114,6 +115,8 @@ for (let seed = 1; seed < 30; seed++) {
     // 0.8.0: ask her to wear what she was given; the captain wears and takes off
     for (const x of t.items.filter(x => x.owner === 'her' && x.unique)) { const r = SD.askToWear(t, x.id); if (r.ok) SD.recordEvents(t, r.events); else put('wear', r.reason); }
     put('wear', [SD.takeOff(t, 'her', 'top').reason, SD.takeOff(t, 'captain', 'head').reason]);
+    for (const ctx of ['work', 'rest', 'date']) SD.dressFor(t, ctx);
+    const dr = SD.startTravel(t, { kind: 'asteroid', id: SD.sectorOf(t).asteroids[0].id }); if (dr.ok) SD.recordEvents(t, dr.events); notes(t);
     notes(t);
   }
 }

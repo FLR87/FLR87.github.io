@@ -107,6 +107,8 @@ input[type=range]{padding:0}
 .item.inv .act button{min-width:96px}
 .sttype{font-size:12px;color:var(--accent);margin:-4px 0 6px}
 .plan{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
+.adultrow{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;font-size:13px;margin:2px 0}
+.adultrow label{display:flex;align-items:center;gap:4px;color:var(--dim)}
 .plan .bad{color:var(--bad)}
 p.t2{font-size:12px;color:var(--dim)}
 button.chip{min-height:30px;font-size:12px;cursor:pointer;color:var(--text)}
@@ -261,6 +263,7 @@ function handle(events) {
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
       case 'craftStart': sys('Work started at the workbench.'); break;
       case 'askWear': sys(e.line); break;
+      case 'herDressed': sys(`${cs().character ? cs().character.name : 'She'} changed into ${e.names.join(', ')}.`); break;
       case 'dressed': sys(`You put on ${e.name}.`); break;
       case 'undressed': sys(`You took off ${e.name}.`); break;
       case 'decor': sys(e.placed ? `On display: ${e.name}.` : `Taken down: ${e.name}.`); break;

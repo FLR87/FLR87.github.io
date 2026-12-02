@@ -181,6 +181,7 @@
       g.locker ? `Personal items aboard (ship locker): ${g.locker.length ? g.locker.join(', ') : 'nothing'}.` : '',
       g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
       g.outfit && (g.outfit.her.length || g.outfit.danger) ? `What you are wearing now: ${g.outfit.her.length ? g.outfit.her.join('; ') : 'your work jumpsuit'}` + (g.outfit.danger ? ' (it is dangerous right now: your work suit / armour shows).' : '.') + ' Describe your clothes only as this.' : '',
+      g.adult ? `Your adult side (set by the player): ${g.adult.likes.length ? 'you enjoy ' + g.adult.likes.join(', ') + '; ' : ''}${g.adult.limits.length ? 'your limits, always a calm no whatever the mood or the moment: ' + g.adult.limits.join(', ') : 'no extra limits beyond the hard rules'}.` : '',
       g.outfit && g.outfit.captain.length ? `The captain is wearing: ${g.outfit.captain.join('; ')}.` : '',
       g.decor && g.decor.length ? `On display aboard (decor; yours sit in your cabin): ${g.decor.join(', ')}. The ship feels ${g.cosiness >= 7 ? 'like a home' : g.cosiness >= 3 ? 'a bit cosier' : 'a little less bare'}.` : '',
       g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
@@ -334,6 +335,8 @@
   }
   // Offline (test stub) mapping by keywords, in English, Ukrainian and Russian.
   const CRAFT_WORDS = [
+    ['toy', 'sex toy|vibrator|dildo|toy for sex|adult toy|секс-іграшк|іграшк\\S* для сексу|доросл\\S* іграшк|вібратор|секс-игрушк|игрушк\\S* для секса|взросл\\S* игрушк|вибратор'],
+    ['nightwear', 'nightgown|negligee|nightie|robe|пеньюар|нічн\\S* сороч|халат|ночн\\S* рубаш|нічнушк|ночнушк'],
     ['lingerie', 'lingerie|bra|panties|stocking|білизн|ліфчик|трусик|панчох|бельё|белье|лифчик|трусик|чулк'],
     ['jewelry', 'ring|necklace|pendant|bracelet|earring|jewel|кільц|каблучк|намист|кулон|браслет|сережк|кольц|ожерель|серьг'],
     ['top', 'shirt|blouse|jacket|sweater|top|dress|сороч|блуз|куртк|светр|сукн|плаття|рубаш|кофт|платье'],
@@ -351,7 +354,11 @@
   function stubCraftMap(idea, catKeys) {
     const t = String(idea || '').toLowerCase();
     if (/engine|alive|living|weapon|gun|двигун|живий|живу|зброю|оружие|живое/.test(t)) return { impossible: true, why: 'that is not something you make by hand at a workbench' };
-    for (const [cat, re] of CRAFT_WORDS) if (catKeys.includes(cat) && new RegExp(re).test(t)) return { cat, tags: /romant|романт/.test(t) ? ['romantic'] : [] };
+    for (const [cat, re] of CRAFT_WORDS) {
+      if (!new RegExp(re).test(t)) continue;
+      if (catKeys.includes(cat)) return { cat, tags: /romant|романт/.test(t) ? ['romantic'] : [] };
+      if (['toy', 'nightwear', 'lingerie'].includes(cat)) return { impossible: true, why: 'that needs adult content (18+) switched on' };   // adult-only, and 18+ is off
+    }
     return { cat: catKeys.includes('sculpture') ? 'sculpture' : catKeys[0], tags: [] };
   }
 
