@@ -1,7 +1,7 @@
 # SpaceDream — status
 
-Build: **0.6.2** · Loot, wear, gift shops by station, tag hooks (layer 0.6 complete) · 2026-12-02
-Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
+Build: **0.6.2** (live 0.6.2.55) · Loot, wear, gift shops by station, tag hooks — layer 0.6 complete · 2026-12-02
+Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
 Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistral 24B was too weak).
@@ -10,51 +10,63 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - No "god mode": only what exists in the game exists; her condition and items come from game state; relationship has mechanical effects.
 - No visual novel: no scripted branches or hidden flags; story emerges from systems (state, condition, relationship, memory, events, dice).
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
+- Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## Stage 1 — DONE
-- Procedural sectors from a seed (asteroids, ore types, hazard zones); deeper sectors are richer and more dangerous.
-- Real flight with travel time; fuel burns gradually; "Stop engines" leaves you drifting in open space.
-- Drilling with asteroid depletion and cargo cap; hazardous rocks can damage the hull.
-- Station: sell cargo (market saturates and recovers with game time), refuel, repair.
-- FTL jumps between sectors (from a station, costs fuel and time).
-- Time model like Space Rangers: game time moves only while flying / drilling / jumping.
-- Oxygen = expedition budget; out of oxygen / hull / stranded → tow to station (cargo lost, fee), no death.
-- Autosave after every action; tamper-evident save; re-roll protection.
-- Save export / import as `.sdsave` file (+ text backup option).
-- English UI, phone-first, works offline as one HTML file.
-- Companion "Kira" speaks canned test lines (no AI yet).
-- Tests: 20 logic tests (`node tests/logic.test.js`) + browser smoke test (`node tests/ui.smoke.js`, needs Playwright).
+## The game today (0.6.2) at a glance
+- **World:** procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
+- **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
+- **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
+- **Items and trade (0.6):** everything material is an item (template, quality, condition, origin, owner); 4 station types with their own stock, gift shop and attitude; saturation both ways, a spread on every purchase; loot from wrecks, pirates, rescues, meteor streams, deep rock; wear on crates.
+- **Threat (0.5):** encounters (pirates, distress, wrecks, meteors) with visible costs and chances; she prefers an option and may insist; a full-screen turn-based fight with power distribution, abilities and her actions; losing means being boarded and her injury.
+- **Her (0.2-0.5):** Kindroid-style character and memory; energy and stress from events; trust / affinity / intimacy with stages by meaning and a daily cap; dice for attempts with pressure; her wishes (universal and from her interests, by tags), promises, refusals of risk; appreciation; reports with exact numbers; reactions to events.
+- **Interface:** phone-first, offline as one HTML file; screen manager (map / full-screen combat); languages: English base + Ukrainian and Russian dictionaries; conversation language follows the interface.
+- **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
-## Stage 1 — NOT DONE / known gaps
-- No upgrades, no skills/progression yet (stage 6).
-- No random events, enemies, NPC miners (stage 6).
-- Economy balance is a first guess; needs playtesting.
-- Ore distribution at depth 0 sometimes gives many cobalt rocks (balance to review).
+## Next
+1. **0.7.0 — the workbench and craft** (TZ «Матеріальний світ» §4): an idea in the player's words → the model only picks a category → the code checks the materials → dice (skill + her help) → the model names and describes the result; craft skill; game time per craft.
+2. 0.7.1 — handmade gifts, reactions by tags (diminishing returns by tags), ship decor.
+3. 0.8.0 / 0.8.1 — equipment for both (functional and visible outfits), her choice to wear a gift, the adult wardrobe (18+), armour and work clothes with capped effects; the captain's appearance field.
+4. Layer 0.9 (proposal in the TZ) — procedural contracts and NPCs, factions.
+5. Later: skills for the captain and for her (TZ «Прогресія»), module variants, graphics.
 
-## Stage 2 (companion) — DONE in 0.2.0
-- Contract game <-> companion (see design doc): game sends a snapshot (getState), events with importance, relationship; companion returns text + meta (mood, relationship -2..+2, hint). It cannot touch credits, cargo or the ship; extra keys from the model are dropped.
-- Comms: quick reply on the map + full chat tab; she can react on her own to big events (cooldown + daily $ limit).
-- AI settings: test stub / OpenRouter (key, model list with prices, daily limit) / KoboldCpp; language; 18+ toggle with confirmation.
-- Character editor with Kindroid-style fields + "paste from Kindroid"; age must be 18+. Default character: Lyra (0.2.1). *Actions* in replies show in italics.
-- Memory like Kindroid: short-term, cascading summaries (level 1 -> 2 -> ...), key memories, keyword journals, auto-extracted facts (pin / delete), all inside the game save. API key is never in the save.
-- Safety: code filter blocks minors in sexual context, bestiality, incest, non-consent in input and output, in any mode.
-- Relationship gain is capped per game day (+6 per stat per 10 min of active play) so idle chatting cannot farm it.
-- Old 0.1.x saves migrate automatically.
-- Tests: 20 logic + 19 companion + 2 browser tests (one with a mocked OpenRouter).
+Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
 
-## Stage 2 — NOT DONE / to check
-- Not yet tried against the real OpenRouter (the build machine has no internet); first real chat = first real test.
-- Relationship stages are basic; full relationship system is stage 3.
-- No character export/import as a separate file yet (it travels inside the save).
+## Known issues / to watch
+- Browser test flake (test environment only): on file:// pages Chromium sometimes comes back from `page.reload()` with the localStorage of the first load. `SD_PAGE=../site/index.html node tests/ui.combat.js` fails about 1 in 4 runs because of it (it also did on 0.5.6); `ui.inventory` opens a fresh page instead. The one-file build and the real https site are not affected.
+- Rarity words in Ukrainian / Russian are feminine adjectives ("рідкісна", for «річ»); next to a masculine name ("Лід") they read a little stiff.
+- Balance to watch in play: trade margins (a small run ~+20%), loot value vs. mining, how often her music wish appears when no record shop is within two jumps.
 
-## Meaning layer 1 (no "god mode") — DONE in 0.3.0
-- Only what exists in the game exists: the prompt lists credits, cargo, locker items, her keepsakes; invented items/loot are treated as imaginary.
-- Her condition (energy, stress) is computed by the game: flights and drilling tire her, hazards/tows/warnings stress her, rest and gifts restore. Words cannot change it; model meta cannot either.
-- Shop at stations (snacks, coffee, sci-fi datachip, drone mod kit, vinyl) -> ship locker -> give from Comms. Real credits; repeated gifts of one kind count for less; keepsakes stay with her.
-- Rest in quarters: costs credits and game time, restores her.
-- Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
-- Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
-- Tests: 26 logic + 32 companion + 3 browser tests.
+## How to publish a new build
+Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `node tests/companion.test.js` and `node tests/i18n.test.js`, then `node build.js`, and deploys `site/` to Pages; if a test fails nothing is published. Live in 1-2 minutes; a phone may keep showing the old build for up to ~10 more minutes (browser cache), then a refresh picks it up. Note: CI does not commit build-number.txt back, so the live build number is the repo value + 1. (A push that changed `.github/workflows/pages.yml` once started no run; the workflow can be started by hand: `workflow_dispatch`.)
+
+## How to build and test
+```
+node tests/logic.test.js      # logic tests (110)
+node tests/companion.test.js  # companion + contract tests (64)
+node tests/i18n.test.js       # translation engine + dictionaries (13)
+node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
+node build.js                 # -> dist/spacedream-v<BUILD>.html, dist/spacedream.html, site/
+node tests/ui.smoke.js        # optional browser tests (Playwright): game loop
+node tests/ui.companion.js    #   companion with a mocked OpenRouter
+node tests/ui.meaning.js      #   shop, gift, rest, crew
+node tests/ui.combat.js       #   full-screen combat: enter, reload, exit
+node tests/ui.i18n.js         #   languages: switch, every tab, an encounter and a fight in Ukrainian
+node tests/ui.inventory.js    #   inventory, station shop, a 0.5-format save
+```
+Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/spacedream.html`, or `SD_PAGE=../site/index.html` for the split site.
+
+## Files
+- `src/logic.js` — game rules (no UI, no AI): world, items and trade, encounters and combat, her condition, dice, wishes, promises, ledger
+- `src/companion.js` — companion: memory, prompts, classifier, LLM providers, safety filter (no UI)
+- `src/ui-companion.js` — comms, character editor, memory screen, AI settings
+- `src/i18n.js`, `src/lang-uk.js`, `src/lang-ru.js` — interface languages (English base + dictionaries)
+- `src/index.html` — interface; placeholders are replaced by the JS files at build
+- `build.js` — makes the single playable HTML file and the split site
+- `tests/` — automated tests and the translation coverage report
+- `dist/` — playable builds (one file per version), `site/` — what Pages serves
+- `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
+
+# History (newest first)
 
 ## 0.6.2 — loot, wear, gift shops by station, tag hooks (layer 0.6 complete)
 - Rare finds (never sold by a station): iridium (rare; depth 2+, unstable rock, also pirate trophies), luminite (epic; depth 3+, stability 2+, also deep wrecks), fog pearl (legendary; deep wrecks, strong pirates). A drill cycle on deep unstable rock has a small chance (×stability) to turn one up; the log and her event say so.
@@ -311,35 +323,48 @@ Full rules: docs/TZ.md, section «Кубик».
 - Pages cache fix: site/index.html loads `logic.js?v=<build>` and `companion.js?v=<build>`, so a fresh page never runs with old JS from the browser cache (Pages lets browsers cache files ~10 min; after a deploy the phone showed the old build). The page itself may still be cached for up to ~10 min.
 - Settings footer no longer says "(stage 2: companion)"; it shows just the build.
 
-## Next
-0. Layer 0.5 (threat and decisions): 0.5.0 encounters (done) → 0.5.1 report (done) → 0.5.2 drilling depth (done) → 0.5.3 upgrades (done) → 0.5.4 turn-based combat screen (done, on trial).
-0b. Keep tuning dice / wants numbers from playtests.
-0c. Material world (layers 0.6-0.8): design written in docs/TZ.md («Матеріальний світ»), approved 2026-12-02 (decisions in the TZ: one inventory per character + ship hold with auto-routing, two outfits — functional and visible). Order: 0.5.2 drilling → 0.5.3 upgrades → 0.6 items + loot + trade → 0.7 crafting → 0.8 equipment; module variants after ship upgrades.
-1. (done in 0.4.0) Dice checks with pressure / anti brute force.
-2. (done in 0.3.1) Automatic build number: build.js adds .N from build-number.txt; file name keeps x.y.z.
-3. (done) Publishing: every push to main runs tests, builds and deploys site/ to GitHub Pages (.github/workflows/pages.yml).
-4. NEXT PRIORITY — meaning layer 2 + relationships (versions stay 0.4.x while this is about her and the relationship): she is proactive, not waiting — she asks, wants, begs, insists (mirror of the dice rules); her wants as tasks with real cost; promises; refusing risky orders at low trust; discoveries checked by dice. Dice follow-ups: checkable arguments (true facts +2, made-up −2), consequences of a persuaded risk, memory of being pushed.
+## Meaning layer 1 (no "god mode") — DONE in 0.3.0
+- Only what exists in the game exists: the prompt lists credits, cargo, locker items, her keepsakes; invented items/loot are treated as imaginary.
+- Her condition (energy, stress) is computed by the game: flights and drilling tire her, hazards/tows/warnings stress her, rest and gifts restore. Words cannot change it; model meta cannot either.
+- Shop at stations (snacks, coffee, sci-fi datachip, drone mod kit, vinyl) -> ship locker -> give from Comms. Real credits; repeated gifts of one kind count for less; keepsakes stay with her.
+- Rest in quarters: costs credits and game time, restores her.
+- Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
+- Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
+- Tests: 26 logic + 32 companion + 3 browser tests.
 
-## How to publish a new build
-Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js` and `node tests/companion.test.js`, then `node build.js`, and deploys `site/` to Pages; if a test fails nothing is published. Live in 1-2 minutes; a phone may keep showing the old build for up to ~10 more minutes (browser cache), then a refresh picks it up. Note: CI does not commit build-number.txt back, so the live build number is the repo value + 1.
+## Stage 2 (companion) — DONE in 0.2.0
+- Contract game <-> companion (see design doc): game sends a snapshot (getState), events with importance, relationship; companion returns text + meta (mood, relationship -2..+2, hint). It cannot touch credits, cargo or the ship; extra keys from the model are dropped.
+- Comms: quick reply on the map + full chat tab; she can react on her own to big events (cooldown + daily $ limit).
+- AI settings: test stub / OpenRouter (key, model list with prices, daily limit) / KoboldCpp; language; 18+ toggle with confirmation.
+- Character editor with Kindroid-style fields + "paste from Kindroid"; age must be 18+. Default character: Lyra (0.2.1). *Actions* in replies show in italics.
+- Memory like Kindroid: short-term, cascading summaries (level 1 -> 2 -> ...), key memories, keyword journals, auto-extracted facts (pin / delete), all inside the game save. API key is never in the save.
+- Safety: code filter blocks minors in sexual context, bestiality, incest, non-consent in input and output, in any mode.
+- Relationship gain is capped per game day (+6 per stat per 10 min of active play) so idle chatting cannot farm it.
+- Old 0.1.x saves migrate automatically.
+- Tests: 20 logic + 19 companion + 2 browser tests (one with a mocked OpenRouter).
 
-## How to build
-```
-node tests/logic.test.js     # logic tests
-node tests/companion.test.js # companion + contract tests
-node build.js                # -> dist/spacedream-v<BUILD>.html
-node tests/ui.smoke.js       # optional browser test (game loop)
-node tests/ui.companion.js   # optional browser test (companion, mocked OpenRouter)
-node tests/ui.meaning.js     # optional browser test (shop, gift, rest, crew)
-node tests/ui.combat.js      # optional browser test (full-screen combat: enter, reload, exit)
-```
-Version lives in one place: `BUILD` in `src/logic.js`.
+## Stage 2 — open points at the time
+- Not yet tried against the real OpenRouter (the build machine has no internet); first real chat = first real test. → Played with deepseek-v4-flash since 0.3.3.
+- Relationship stages are basic; full relationship system is stage 3. → Dice, wishes, promises, stages by meaning: 0.4.0–0.5.5.
+- No character export/import as a separate file yet (it travels inside the save).
 
-## Files
-- `src/logic.js` — game rules (no UI, no AI)
-- `src/companion.js` — companion: memory, prompts, LLM providers, safety (no UI)
-- `src/ui-companion.js` — comms, character editor, memory screen, AI settings
-- `src/index.html` — interface; placeholders are replaced by the JS files at build
-- `build.js` — makes the single playable HTML file
-- `tests/` — automated tests
-- `dist/` — playable builds
+## Stage 1 — DONE
+- Procedural sectors from a seed (asteroids, ore types, hazard zones); deeper sectors are richer and more dangerous.
+- Real flight with travel time; fuel burns gradually; "Stop engines" leaves you drifting in open space.
+- Drilling with asteroid depletion and cargo cap; hazardous rocks can damage the hull.
+- Station: sell cargo (market saturates and recovers with game time), refuel, repair.
+- FTL jumps between sectors (from a station, costs fuel and time).
+- Time model like Space Rangers: game time moves only while flying / drilling / jumping.
+- Oxygen = expedition budget; out of oxygen / hull / stranded → tow to station (cargo lost, fee), no death.
+- Autosave after every action; tamper-evident save; re-roll protection.
+- Save export / import as `.sdsave` file (+ text backup option).
+- English UI, phone-first, works offline as one HTML file.
+- Companion "Kira" speaks canned test lines (no AI yet).
+- Tests: 20 logic tests (`node tests/logic.test.js`) + browser smoke test (`node tests/ui.smoke.js`, needs Playwright).
+
+## Stage 1 — gaps at the time (resolved since)
+- No upgrades, no skills/progression yet (stage 6). → Upgrades in 0.5.3; skills still to come.
+- No random events, enemies, NPC miners (stage 6). → Encounters and fights in 0.5.0–0.5.6; NPCs proposed for 0.9.
+- Economy balance is a first guess; needs playtesting. → Economy pass in 0.5.5, station trade in 0.6.1.
+- Ore distribution at depth 0 sometimes gives many cobalt rocks (balance to review).
+

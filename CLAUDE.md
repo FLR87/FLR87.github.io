@@ -1,6 +1,6 @@
 # CLAUDE.md — SpaceDream
 
-Context for future Claude sessions. Read this first, then `STATUS.md` (current state + next steps) and `docs/TZ.md` (design doc, in Ukrainian; the live version is the claude.ai artifact linked from STATUS.md).
+Context for future Claude sessions. Read this first, then `STATUS.md` ("The game today", "Next", "Known issues" at the top; history below) and `docs/TZ.md` (design doc, in Ukrainian). `docs/TZ.md` is the source of truth and is updated with every version; the Claude Docs copy linked from STATUS.md may lag behind.
 
 ## What the game is
 SpaceDream is a single-player "space miner" simulator with an AI companion (default character: Lyra). The player flies a small ship through procedural sectors, drills asteroids, sells ore at stations, jumps between sectors. The core mechanic is the relationship with the companion, which reacts to game events, not just chat. It is played from a phone in the browser, works offline as one self-contained HTML file; the AI runs through OpenRouter (or KoboldCpp, or a free test stub).
@@ -19,7 +19,7 @@ SpaceDream is a single-player "space miner" simulator with an AI companion (defa
 - `src/companion.js` — companion: memory (Kindroid-style layers), prompts, attempt classifier (`[TASK:CLASSIFY]`), LLM providers, safety filter. No DOM.
 - `src/ui-companion.js` — Comms, character editor, memory screen, AI settings (inlined into the page script).
 - `src/i18n.js` + `src/lang-<xx>.js` — interface languages. **English is the base and stays in the code as is**; other languages are dictionaries keyed by the exact English line (patterns with `{value}`, plurals `{n|one|few|many}`, `ctx|word` for words with several meanings). A MutationObserver translates what reaches the screen; text written by the player or the model is skipped (`SKIP`, `data-notr`). When you add or change player-facing English text, add/update its line in every `lang-*.js` (a missing line just shows English; `node tests/i18n.coverage.js` plays the real logic and lists every player-facing line still in English, `tests/ui.i18n.js` does the same for the screens). Text for the model stays English. Key syntax: `{x}` any text (translated too), `{#n}` a number only, `{s@stage}` with a context, `{*desc}` a value that may hold several sentences, `@@(label)` a piece replaced inside a line.
-- `src/index.html` — UI with a screen manager (`mode()`: the map with tabs, or a full-screen special mode such as combat; tabs locked meanwhile); contains placeholders `/*LOGIC*/`, `/*COMPANION*/`, `/*UI_COMPANION*/` that `build.js` fills.
+- `src/index.html` — UI with a screen manager (`mode()`: the map with tabs, or a full-screen special mode such as combat; tabs locked meanwhile); contains placeholders `/*I18N*/`, `/*LOGIC*/`, `/*COMPANION*/`, `/*UI_COMPANION*/` that `build.js` fills. The Ship tab holds the inventory (Hold / Mine / Hers).
 - `build.js` — builds `dist/spacedream-v<x.y.z>.html` + `dist/spacedream.html` (one file) and `site/` (split files for Pages).
 - `build-number.txt` — auto build counter `b` in version `x.y.z.b`; `build.js` increments it on every run.
 - `tests/logic.test.js`, `tests/companion.test.js`, `tests/i18n.test.js` — Node tests, no dependencies.
@@ -33,23 +33,24 @@ SpaceDream is a single-player "space miner" simulator with an AI companion (defa
 node tests/logic.test.js      # logic tests
 node tests/companion.test.js  # companion + contract tests
 node tests/i18n.test.js       # translation engine + dictionaries
+node tests/i18n.coverage.js   # report (not a gate): player-facing lines still in English; add "ru" for Russian
 node build.js                 # -> dist/ and site/, bumps build-number.txt
-node tests/ui.smoke.js        # optional, needs Playwright
-node tests/ui.companion.js    # optional
-node tests/ui.meaning.js      # optional
+node tests/ui.smoke.js        # optional, needs Playwright (also ui.companion, ui.meaning, ui.combat, ui.i18n, ui.inventory)
 ```
+Browser tests on `file://` pages: avoid `page.reload()` right after writing localStorage — Chromium sometimes reloads with the old storage; open a fresh page with `addInitScript` instead (see `tests/ui.inventory.js`).
 Note: `node build.js` modifies tracked files (`build-number.txt`, `dist/`, `site/`). Don't run it just to check something unless those changes are meant to be committed.
 
 ## Versioning
 Format `x.y.z.b`: `y` = new big layer (0.3 = meaning layer), `z` = fixes within a layer, `b` = build number (auto from `build-number.txt`). The only place to change the version is `BUILD` in `src/logic.js`. File name keeps `x.y.z`; the full number shows in Settings. CI does not commit `build-number.txt` back, so the live build number is repo value + 1.
 
 ## Publishing
-Push to `main` → GitHub Actions runs both Node test suites, `node build.js`, and deploys `site/` to GitHub Pages: https://flr87.github.io/ (live in 1–2 min; browsers may cache the old page ~10 min more). If a test fails, nothing is published. `site/index.html` loads its JS as `logic.js?v=<build>` so a new page never runs with old cached JS.
+Push to `main` → GitHub Actions runs the three Node test suites (logic, companion, i18n), `node build.js`, and deploys `site/` to GitHub Pages: https://flr87.github.io/ (live in 1–2 min; browsers may cache the old page ~10 min more). If a test fails, nothing is published. `site/index.html` loads its JS as `logic.js?v=<build>` so a new page never runs with old cached JS.
 
 ## Working with the owner
 - Reply to the owner in **Ukrainian**. Code, comments, commit messages and repo docs stay in **English**.
 - Explain step by step: what you're going to do, what you did, what came out.
 - **Before every push, run `node tests/logic.test.js`, `node tests/companion.test.js` and `node tests/i18n.test.js`** and make sure all pass (a push to main publishes the game).
-- **After every finished change, update `STATUS.md`** (build number, what's done, next steps, test counts).
+- **After every finished change, update `STATUS.md`** (build number, what's done, next steps, test counts) and the matching part of `docs/TZ.md` (a «Як зроблено x.y.z» note, status marks).
+- New player-facing English text needs a line in every `src/lang-*.js`; append to those files safely (read first, then write — never open a file for writing before reading it).
 - Move in small steps; each step should end in a playable version.
 - New gameplay changes: add/adjust tests in `tests/`, keep logic out of the UI and the model.
