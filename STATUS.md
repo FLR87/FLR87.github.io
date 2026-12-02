@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.5.6** · Screen manager, full-screen combat, power distribution · 2026-12-02
+Build: **0.5.6** · Screen manager, full-screen combat, power distribution (+ micro-fix: visible daily limit) · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,14 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.5.6 micro-fix — visible daily limit, confessions are words, facts in the chat language
+- Save review (owner's playtest): "не засуджуй... ти права — я шукаю 😏" got no dice — the classifier read "ти права" as appreciation. The classifier prompt now says a confession or flirty admission is intimacy words (size 1) even if it starts with "you're right"; appreciation is only praise for her work, advice or help. Ukrainian examples added (also a tender pet name). The offline stub knows confessions too.
+- The daily limit was invisible: a 1320 cr sale gave nothing because trust was 8/8 that game day. Now:
+  - her card shows `Today: trust 8/8 · affinity 8/8 · intimacy 3/8 · resets in ~N min of play` (`todayView`);
+  - a gain that hits the cap leaves a grey note instead of silence (shared-life events, appreciation), or a tag on the line (dice success, her wish done, promise kept, encounter end): "trust: daily limit reached" (`capFull`, `limitTag`).
+- Auto-extracted facts are written in the conversation language (`settings.lang`).
+- Version stays 0.5.6 (micro-fix, only the build number grows). Tests: 93 logic + 64 companion + 4 browser tests.
 
 ## 0.5.6 — screen manager, full-screen combat, power distribution
 - Screen manager (src/index.html: `mode()`, `applyMode()`): one active mode decided by the game state — the normal map with tabs, or a full-screen special mode (combat now; craft, equipment, station later). During a special mode the bottom tabs are locked; the only way out is its end. The mode comes from the save, so after a restart the game returns to it.

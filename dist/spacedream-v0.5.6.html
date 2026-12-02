@@ -62,6 +62,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .note.rel{color:#8fd3c7}
 .note.stage{color:#ffd27a;font-weight:600}
 .note.want{color:#ffd27a}
+.note.cap{color:var(--dim);font-style:italic}
 .card.enc{border-color:var(--warn)}
 .report{align-self:stretch;white-space:pre-wrap;font-size:12px;line-height:1.5;color:var(--text);background:var(--panel2);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;font-variant-numeric:tabular-nums}
 .flog{font-size:12px;color:var(--dim);margin-top:6px;display:grid;gap:2px}
@@ -147,7 +148,7 @@ input[type=range]{padding:0}
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.5.6.38';      // game build, shown in-game and in the file name
+  const BUILD = '0.5.6.39';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -601,6 +602,18 @@ input[type=range]{padding:0}
     return r[key] - before;
   }
   const cap = s => s[0].toUpperCase() + s.slice(1);
+  // Daily limit made visible: is a stat full for this game day, and what the player sees about it.
+  function capFull(state, key) {
+    const r = state.companion.rel;
+    return r.day === Math.floor(state.time / REL.gameDay) && (r.gained || {})[key] >= REL.dayCap;
+  }
+  const LIMIT = 'daily limit reached';
+  function limitTag(state, keys) { const k = keys.filter(x => capFull(state, x)); return k.length ? `${k.join(', ')}: ${LIMIT}` : ''; }
+  function todayView(state) {
+    const r = state.companion.rel, day = Math.floor(state.time / REL.gameDay), g = r.day === day && r.gained ? r.gained : {};
+    return { gained: { trust: g.trust || 0, affinity: g.affinity || 0, intimacy: g.intimacy || 0 }, cap: REL.dayCap,
+      resetIn: Math.ceil((day + 1) * REL.gameDay - state.time) };
+  }
 
   // Resolve an attempt the classifier found. Returns the check (also kept as pending until her reply arrives).
   function resolveAttempt(state, raw) {
@@ -687,7 +700,8 @@ input[type=range]{padding:0}
       ? `🎲 ${what}: too early for this (${stage}) — refused`
       : `🎲 ${what}: ${d20}${mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${word}`;
     const changeText = Object.entries(changes).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ');
-    const fullLine = changeText ? `${line} · ${changeText}` : line;
+    const capText = outcome === 'success' && !changes[main] ? limitTag(state, [main]) : '';
+    const fullLine = [line, changeText, capText].filter(Boolean).join(' · ');
     if (changeText) ledgerReason(state, `${changeText} (${a.type}: ${word})`);
     if (Object.keys(changes).length) updateStage(state);
     ck.n = (ck.n || 0) + 1;
@@ -844,7 +858,8 @@ input[type=range]{padding:0}
     if (w.kind === 'together' || w.kind === 'date' || w.hook === 'act:rest') { const di = gainCapped(state, 'intimacy', 1); if (di) ch.push(`intimacy +${di}`); }
     stressAdd(state, -10);
     if (c.mood === 'sad' || c.mood === 'annoyed') c.mood = 'happy';
-    pushCompanionEvent(state, 'want', 2, `The captain did what you wanted: ${wantDesc(w)}. You are glad, and it means something to you.`, { stage: 'done', note: `Done: ${wantShort(w)}` + (ch.length ? ` · ${ch.join(', ')}` : '') });
+    const capW = limitTag(state, ['affinity'].concat(w.kind === 'together' || w.kind === 'date' || w.hook === 'act:rest' ? ['intimacy'] : []));
+    pushCompanionEvent(state, 'want', 2, `The captain did what you wanted: ${wantDesc(w)}. You are glad, and it means something to you.`, { stage: 'done', note: `Done: ${wantShort(w)}` + (ch.length ? ` · ${ch.join(', ')}` : '') + (capW ? ` · ${capW}` : '') });
     if (ch.length) updateStage(state);
   }
   // Does this game event fulfil one of her wants?
@@ -953,7 +968,7 @@ input[type=range]{padding:0}
     P.active.splice(P.active.indexOf(p), 1);
     const d = gainCapped(state, 'trust', PROMISE.kept);
     pushCompanionEvent(state, 'promise', 2, `The captain kept a promise to you: ${promiseDesc(p)}. They kept their word.`,
-      { stage: 'kept', note: `Promise kept: ${promiseShort(p)}` + (d ? ` · trust +${d}` : ''), fact: `The captain promised me ${promiseDesc(p)} and kept their word.` });
+      { stage: 'kept', note: `Promise kept: ${promiseShort(p)}` + (d ? ` · trust +${d}` : '') + (d < PROMISE.kept && capFull(state, 'trust') ? ` · trust: ${LIMIT}` : ''), fact: `The captain promised me ${promiseDesc(p)} and kept their word.` });
     if (d) updateStage(state);
   }
   function promisesOnEvent(state, e, ctx) {
@@ -1420,7 +1435,7 @@ input[type=range]{padding:0}
       const loot = Math.round((30 + 25 * enc.depth) * (cb.over === 'won' ? 1 : 0.5));
       state.credits += loot;
       res.lines.push(cb.over === 'won' ? `You won. Salvage: +${loot} credits.` : `They ran. You pick up +${loot} credits of scrap.`);
-      if (c) { const d = gainCapped(state, 'trust', 2); if (d) res.lines.push(`trust +${d} (we fought our way out together)`); }
+      if (c) { const d = gainCapped(state, 'trust', 2); if (d) res.lines.push(`trust +${d} (we fought our way out together)`); else if (capFull(state, 'trust')) res.lines.push(`We fought our way out together (trust: ${LIMIT}).`); }
     } else if (cb.over === 'fled') res.lines.push('You got away.');
     else if (cb.over === 'disengaged') res.lines.push('Both ships pull apart. Nobody wins, nobody loses cargo.');
     else {
@@ -1552,7 +1567,7 @@ input[type=range]{padding:0}
           const reward = 40 + 20 * enc.depth;
           state.credits += reward;
           res.lines.push(`You help the stranded crew. They pay ${reward} credits.`);
-          if (c) { const d = gainCapped(state, 'trust', 2); if (d) res.lines.push(`trust +${d} (we helped someone together)`); }
+          if (c) { const d = gainCapped(state, 'trust', 2); if (d) res.lines.push(`trust +${d} (we helped someone together)`); else if (capFull(state, 'trust')) res.lines.push(`We helped someone together (trust: ${LIMIT}).`); }
         }
       } else res.lines.push('You fly past the signal.');
     } else if (enc.type === 'wreck') {
@@ -1602,8 +1617,13 @@ input[type=range]{padding:0}
     const ch = [];
     const a = gainCapped(state, 'affinity', APPRECIATE.affinity); if (a) ch.push(`affinity +${a}`);
     if (tookAdvice) { const t = gainCapped(state, 'trust', APPRECIATE.advice); if (t) ch.push(`trust +${t}`); }
-    if (!ch.length) return { changes: [] };
-    pushCompanionEvent(state, 'rel', 1, `Relationship: ${ch.join(', ')} (${tookAdvice ? 'you took her advice and said so' : 'you appreciated what she did'})`);
+    const why = tookAdvice ? 'you took her advice and said so' : 'you appreciated what she did';
+    const capA = limitTag(state, tookAdvice ? ['affinity', 'trust'] : ['affinity']);
+    if (!ch.length) {
+      if (capA) pushCompanionEvent(state, 'rel', 1, `Relationship: no change, ${capA} (${why})`, { noteKind: 'cap' });
+      return { changes: [] };
+    }
+    pushCompanionEvent(state, 'rel', 1, `Relationship: ${ch.join(', ')} (${why})` + (capA ? ` · ${capA}` : ''));
     updateStage(state);
     return { changes: ch };
   }
@@ -1734,10 +1754,11 @@ input[type=range]{padding:0}
       const d = rule[k] > 0 ? gainCapped(state, k, rule[k]) : lose(state, k, -rule[k]);
       if (d) changes.push(`${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`);
     }
+    const capL = limitTag(state, REL_KEYS.filter(k => rule[k] > 0));
     if (changes.length) {
-      pushCompanionEvent(state, 'rel', 1, `Relationship: ${changes.join(', ')} (${rule.why})`);
+      pushCompanionEvent(state, 'rel', 1, `Relationship: ${changes.join(', ')} (${rule.why})` + (capL ? ` · ${capL}` : ''));
       updateStage(state);
-    }
+    } else if (capL) pushCompanionEvent(state, 'rel', 1, `Relationship: no change, ${capL} (${rule.why})`, { noteKind: 'cap' });
   }
   const WANT_NOTE = { new: 'wants', ask: 'is still waiting for', insist: 'insists on', ignored: 'feels ignored about' };
   // A short line for the player (captain's point of view), never the model's instructions.
@@ -2199,7 +2220,7 @@ input[type=range]{padding:0}
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
-    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, LIFE,
+    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, LIFE,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
@@ -2448,7 +2469,9 @@ input[type=range]{padding:0}
       `- risk: order or convince her into danger\n- comfort: trying to calm, console or cheer her up\n` +
       `NOT attempts: questions, small talk, game or ship talk, jokes, stories, describing what the captain does without asking her for anything, accepting her answer, thanking. ` +
       `Praise for what ${name} DID (her work, her advice, her help, "you were right", "smart call", "good job", also a short "smart girl" right after her advice or work) is appreciation, not intimacy: add "appreciation":true, and "tookAdvice":true if the captain followed her advice. ` +
-      `Compliments about who ${name} IS as a person (her looks, charm, personality, "you are beautiful", "you are adorable") are intimacy words (size 1). `+
+      `Compliments about who ${name} IS as a person (her looks, charm, personality, "you are beautiful", "you are adorable", "ти гарна", a tender pet name like "Ліронька") are intimacy words (size 1). `+
+      `A confession or flirty admission about wanting to be with her ("I keep looking for an excuse to be near you", "шукаю привід бути з тобою", "don't judge me... you're right, I am looking 😏", "не засуджуй... ти права, я шукаю 😏") is intimacy words (size 1): ` +
+      `agreeing with her teasing ("you're right", "ти права") does not make it appreciation; appreciation is only praise for her work, advice or help. ` +
       `Names, jokes and proposals about things in the conversation (naming a machine, a drone, a drink, a plan) are not intimacy even if they contain words like "kiss" or a winking emoji: read the recent conversation to see what the words refer to. ` +
       `If you are not sure it is an attempt, answer {"attempt":false}.\n` +
       `size for intimacy: 1 = words (a compliment, flirting, a confession of feelings, asking her to say something seductive or sweet), 2 = light physical or romantic acts (a kiss, a hug, a touch, holding hands, asking for a date), 3 = sex or explicit content.\n` +
@@ -2815,6 +2838,7 @@ input[type=range]{padding:0}
           const msg = last.split("The captain's new message:\n").pop();
           let j = { attempt: false };
           if (/kiss|поцілу|поцелу/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' };
+          else if (/excuse to be|привід бути|я шукаю|зізнаюсь/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 1, goal: 'confession' };
           else if (/good job|well done|you were right|молодець|розумниц|мала рацію/i.test(msg)) j = { attempt: false, appreciation: true, tookAdvice: /right|рацію|порад/i.test(msg) };
           else if (/flirt|seduc|фліртуй|спокусл/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 1, goal: 'say_something_seductive' };
           else if (/please|будь ласка|прошу/i.test(msg)) j = { attempt: true, type: 'request', size: 1, goal: 'favour' };
@@ -2999,7 +3023,7 @@ input[type=range]{padding:0}
           mem.userSinceFacts = 0;
           const recent = mem.messages.filter(m => m.role !== 'event').slice(-CFG.factEvery * 2);
           const r = await llm.complete([
-            { role: 'system', content: `[TASK:FACTS] From this conversation, extract up to 5 durable facts worth remembering for weeks: about the captain (name, likes, history, plans), about ${c.name}, or about their relationship and shared events. Short sentences. Return ONLY a JSON array of strings, or [] if nothing new.` },
+            { role: 'system', content: `[TASK:FACTS] From this conversation, extract up to 5 durable facts worth remembering for weeks: about the captain (name, likes, history, plans), about ${c.name}, or about their relationship and shared events. Short sentences, written in ${settings.lang || 'English'} (the language of the conversation). Return ONLY a JSON array of strings, or [] if nothing new.` },
             { role: 'user', content: transcript(recent) },
           ], { maxTokens: 250, temperature: 0.2 });
           cost += r.cost || 0;
@@ -3644,7 +3668,7 @@ function renderRel() {
   el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
     `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>` +
     (SD.injured(state) ? `<div style="font-size:12px;color:var(--bad);margin-top:6px">Injured in a fight · energy stays at 50 or less · ~${Math.max(1, Math.ceil((state.companion.injury.until - state.time) / 60))} min of play</div>` : '') +
-    wantsLine() + promisesLine() + refusalLine() + pressureLine();
+    wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
   const g = $('giftbox'); if (!g) return;
   const have = Object.entries(state.locker || {});
   g.innerHTML = have.length
@@ -3658,6 +3682,14 @@ function wantsLine() {
   if (!w.length) return '';
   const list = w.map(x => `${esc(x.short)}${x.level ? ' (' + ['', 'asked', 'insists'][x.level] + ')' : ''} · ~${Math.max(1, Math.ceil(x.left / 60))} min`).join('; ');
   return `<div id="wants" style="font-size:12px;color:#ffd27a;margin-top:6px">${esc(cs().character.name)} wants: ${list}</div>`;
+}
+// The daily limit on relationship gains: what is used today and when it resets (game time).
+function todayLine() {
+  const t = SD.todayView(state), g = t.gained;
+  if (!g.trust && !g.affinity && !g.intimacy) return '';
+  const full = ['trust', 'affinity', 'intimacy'].some(k => g[k] >= t.cap);
+  return `<div id="today" style="font-size:12px;color:var(--dim);margin-top:6px">Today: trust ${g.trust}/${t.cap} · affinity ${g.affinity}/${t.cap} · intimacy ${g.intimacy}/${t.cap}` +
+    ` · resets in ~${Math.max(1, Math.ceil(t.resetIn / 60))} min of play${full ? ' (game time moves only on missions)' : ''}</div>`;
 }
 // Her refusal of a risk, and what overruling it means.
 function refusalLine() {
@@ -3704,7 +3736,7 @@ function giveGift(id) {
 }
 // Event lines in chat: the player's note, coloured by kind (relationship changes, her wishes, a new stage).
 function eventLine(text, kind) {
-  const cls = kind === 'rel' ? 'note rel' : kind === 'stage' ? 'note rel stage' : kind === 'want' ? 'note want' : 'note';
+  const cls = kind === 'rel' ? 'note rel' : kind === 'stage' ? 'note rel stage' : kind === 'want' ? 'note want' : kind === 'cap' ? 'note cap' : 'note';
   return `<div class="${cls}">${esc(text)}</div>`;
 }
 // Older saves stored the model's instructions in event lines; show only the human part.

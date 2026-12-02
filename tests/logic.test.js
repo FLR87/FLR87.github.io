@@ -1358,6 +1358,43 @@ test('combat: at low trust she refuses to go out on the hull at close range', ()
   assert.ok(cb.log.some(l => /Mira refuses to go out on the hull/.test(l)));
 });
 
+test('daily limit is visible: today view, a capped sale says so, a capped dice success says so', () => {
+  const s = SD.newGame(3); s.time = 1250;   // inside game day 2
+  const day = Math.floor(s.time / SD.REL.gameDay);
+  s.companion.rel.day = day; s.companion.rel.gained = { trust: 8, affinity: 3, intimacy: 0 };
+  const t = SD.todayView(s);
+  assert.deepStrictEqual(t.gained, { trust: 8, affinity: 3, intimacy: 0 });
+  assert.strictEqual(t.cap, 8); assert.strictEqual(t.resetIn, 3 * SD.REL.gameDay - 1250);
+  assert.ok(SD.capFull(s, 'trust') && !SD.capFull(s, 'affinity'));
+  // a new day: nothing used yet
+  s.time = 3 * SD.REL.gameDay + 1;
+  assert.deepStrictEqual(SD.todayView(s).gained, { trust: 0, affinity: 0, intimacy: 0 });
+  assert.ok(!SD.capFull(s, 'trust'));
+  // a good sale on a full day: no silent drop, a grey note instead
+  s.time = 1250; const t0 = s.companion.rel.trust;
+  SD.recordEvents(s, [{ type: 'sold', units: 10, earned: 500 }]);
+  const ev = s.companion.events.filter(e => e.type === 'rel').pop();
+  assert.strictEqual(s.companion.rel.trust, t0);
+  assert.ok(ev && ev.noteKind === 'cap' && /no change, trust: daily limit reached/.test(ev.note), ev && ev.note);
+  // appreciation on a full day: same
+  s.companion.rel.gained.affinity = 8; s.companion.deeds = 5; s.companion.apprDeeds = 0;
+  const a = SD.appreciate(s, true);
+  assert.deepStrictEqual(a.changes, []);
+  assert.ok(/affinity, trust: daily limit reached/.test(s.companion.events.filter(e => e.type === 'rel').pop().note));
+});
+
+test('daily limit: a successful words attempt on a full day shows the limit in the roll line', () => {
+  for (let seed = 1; seed < 400; seed++) {
+    const s = SD.newGame(seed); s.time = 1250; s.companion.stage = 'friends';
+    Object.assign(s.companion.rel, { trust: 50, affinity: 50, intimacy: 20, day: 2, gained: { trust: 8, affinity: 8, intimacy: 8 } });
+    const ck = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 1, goal: 'compliment' });
+    if (ck.outcome !== 'success') continue;
+    assert.ok(/intimacy: daily limit reached/.test(ck.line), ck.line);
+    return;
+  }
+  assert.fail('no success found');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

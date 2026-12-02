@@ -126,7 +126,7 @@ function renderRel() {
   el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
     `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>` +
     (SD.injured(state) ? `<div style="font-size:12px;color:var(--bad);margin-top:6px">Injured in a fight · energy stays at 50 or less · ~${Math.max(1, Math.ceil((state.companion.injury.until - state.time) / 60))} min of play</div>` : '') +
-    wantsLine() + promisesLine() + refusalLine() + pressureLine();
+    wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
   const g = $('giftbox'); if (!g) return;
   const have = Object.entries(state.locker || {});
   g.innerHTML = have.length
@@ -140,6 +140,14 @@ function wantsLine() {
   if (!w.length) return '';
   const list = w.map(x => `${esc(x.short)}${x.level ? ' (' + ['', 'asked', 'insists'][x.level] + ')' : ''} · ~${Math.max(1, Math.ceil(x.left / 60))} min`).join('; ');
   return `<div id="wants" style="font-size:12px;color:#ffd27a;margin-top:6px">${esc(cs().character.name)} wants: ${list}</div>`;
+}
+// The daily limit on relationship gains: what is used today and when it resets (game time).
+function todayLine() {
+  const t = SD.todayView(state), g = t.gained;
+  if (!g.trust && !g.affinity && !g.intimacy) return '';
+  const full = ['trust', 'affinity', 'intimacy'].some(k => g[k] >= t.cap);
+  return `<div id="today" style="font-size:12px;color:var(--dim);margin-top:6px">Today: trust ${g.trust}/${t.cap} · affinity ${g.affinity}/${t.cap} · intimacy ${g.intimacy}/${t.cap}` +
+    ` · resets in ~${Math.max(1, Math.ceil(t.resetIn / 60))} min of play${full ? ' (game time moves only on missions)' : ''}</div>`;
 }
 // Her refusal of a risk, and what overruling it means.
 function refusalLine() {
@@ -186,7 +194,7 @@ function giveGift(id) {
 }
 // Event lines in chat: the player's note, coloured by kind (relationship changes, her wishes, a new stage).
 function eventLine(text, kind) {
-  const cls = kind === 'rel' ? 'note rel' : kind === 'stage' ? 'note rel stage' : kind === 'want' ? 'note want' : 'note';
+  const cls = kind === 'rel' ? 'note rel' : kind === 'stage' ? 'note rel stage' : kind === 'want' ? 'note want' : kind === 'cap' ? 'note cap' : 'note';
   return `<div class="${cls}">${esc(text)}</div>`;
 }
 // Older saves stored the model's instructions in event lines; show only the human part.

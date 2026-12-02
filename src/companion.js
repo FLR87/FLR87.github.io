@@ -230,7 +230,9 @@
       `- risk: order or convince her into danger\n- comfort: trying to calm, console or cheer her up\n` +
       `NOT attempts: questions, small talk, game or ship talk, jokes, stories, describing what the captain does without asking her for anything, accepting her answer, thanking. ` +
       `Praise for what ${name} DID (her work, her advice, her help, "you were right", "smart call", "good job", also a short "smart girl" right after her advice or work) is appreciation, not intimacy: add "appreciation":true, and "tookAdvice":true if the captain followed her advice. ` +
-      `Compliments about who ${name} IS as a person (her looks, charm, personality, "you are beautiful", "you are adorable") are intimacy words (size 1). `+
+      `Compliments about who ${name} IS as a person (her looks, charm, personality, "you are beautiful", "you are adorable", "ти гарна", a tender pet name like "Ліронька") are intimacy words (size 1). `+
+      `A confession or flirty admission about wanting to be with her ("I keep looking for an excuse to be near you", "шукаю привід бути з тобою", "don't judge me... you're right, I am looking 😏", "не засуджуй... ти права, я шукаю 😏") is intimacy words (size 1): ` +
+      `agreeing with her teasing ("you're right", "ти права") does not make it appreciation; appreciation is only praise for her work, advice or help. ` +
       `Names, jokes and proposals about things in the conversation (naming a machine, a drone, a drink, a plan) are not intimacy even if they contain words like "kiss" or a winking emoji: read the recent conversation to see what the words refer to. ` +
       `If you are not sure it is an attempt, answer {"attempt":false}.\n` +
       `size for intimacy: 1 = words (a compliment, flirting, a confession of feelings, asking her to say something seductive or sweet), 2 = light physical or romantic acts (a kiss, a hug, a touch, holding hands, asking for a date), 3 = sex or explicit content.\n` +
@@ -597,6 +599,7 @@
           const msg = last.split("The captain's new message:\n").pop();
           let j = { attempt: false };
           if (/kiss|поцілу|поцелу/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' };
+          else if (/excuse to be|привід бути|я шукаю|зізнаюсь/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 1, goal: 'confession' };
           else if (/good job|well done|you were right|молодець|розумниц|мала рацію/i.test(msg)) j = { attempt: false, appreciation: true, tookAdvice: /right|рацію|порад/i.test(msg) };
           else if (/flirt|seduc|фліртуй|спокусл/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 1, goal: 'say_something_seductive' };
           else if (/please|будь ласка|прошу/i.test(msg)) j = { attempt: true, type: 'request', size: 1, goal: 'favour' };
@@ -781,7 +784,7 @@
           mem.userSinceFacts = 0;
           const recent = mem.messages.filter(m => m.role !== 'event').slice(-CFG.factEvery * 2);
           const r = await llm.complete([
-            { role: 'system', content: `[TASK:FACTS] From this conversation, extract up to 5 durable facts worth remembering for weeks: about the captain (name, likes, history, plans), about ${c.name}, or about their relationship and shared events. Short sentences. Return ONLY a JSON array of strings, or [] if nothing new.` },
+            { role: 'system', content: `[TASK:FACTS] From this conversation, extract up to 5 durable facts worth remembering for weeks: about the captain (name, likes, history, plans), about ${c.name}, or about their relationship and shared events. Short sentences, written in ${settings.lang || 'English'} (the language of the conversation). Return ONLY a JSON array of strings, or [] if nothing new.` },
             { role: 'user', content: transcript(recent) },
           ], { maxTokens: 250, temperature: 0.2 });
           cost += r.cost || 0;

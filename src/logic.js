@@ -457,6 +457,18 @@
     return r[key] - before;
   }
   const cap = s => s[0].toUpperCase() + s.slice(1);
+  // Daily limit made visible: is a stat full for this game day, and what the player sees about it.
+  function capFull(state, key) {
+    const r = state.companion.rel;
+    return r.day === Math.floor(state.time / REL.gameDay) && (r.gained || {})[key] >= REL.dayCap;
+  }
+  const LIMIT = 'daily limit reached';
+  function limitTag(state, keys) { const k = keys.filter(x => capFull(state, x)); return k.length ? `${k.join(', ')}: ${LIMIT}` : ''; }
+  function todayView(state) {
+    const r = state.companion.rel, day = Math.floor(state.time / REL.gameDay), g = r.day === day && r.gained ? r.gained : {};
+    return { gained: { trust: g.trust || 0, affinity: g.affinity || 0, intimacy: g.intimacy || 0 }, cap: REL.dayCap,
+      resetIn: Math.ceil((day + 1) * REL.gameDay - state.time) };
+  }
 
   // Resolve an attempt the classifier found. Returns the check (also kept as pending until her reply arrives).
   function resolveAttempt(state, raw) {
@@ -543,7 +555,8 @@
       ? `🎲 ${what}: too early for this (${stage}) — refused`
       : `🎲 ${what}: ${d20}${mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${word}`;
     const changeText = Object.entries(changes).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ');
-    const fullLine = changeText ? `${line} · ${changeText}` : line;
+    const capText = outcome === 'success' && !changes[main] ? limitTag(state, [main]) : '';
+    const fullLine = [line, changeText, capText].filter(Boolean).join(' · ');
     if (changeText) ledgerReason(state, `${changeText} (${a.type}: ${word})`);
     if (Object.keys(changes).length) updateStage(state);
     ck.n = (ck.n || 0) + 1;
@@ -700,7 +713,8 @@
     if (w.kind === 'together' || w.kind === 'date' || w.hook === 'act:rest') { const di = gainCapped(state, 'intimacy', 1); if (di) ch.push(`intimacy +${di}`); }
     stressAdd(state, -10);
     if (c.mood === 'sad' || c.mood === 'annoyed') c.mood = 'happy';
-    pushCompanionEvent(state, 'want', 2, `The captain did what you wanted: ${wantDesc(w)}. You are glad, and it means something to you.`, { stage: 'done', note: `Done: ${wantShort(w)}` + (ch.length ? ` · ${ch.join(', ')}` : '') });
+    const capW = limitTag(state, ['affinity'].concat(w.kind === 'together' || w.kind === 'date' || w.hook === 'act:rest' ? ['intimacy'] : []));
+    pushCompanionEvent(state, 'want', 2, `The captain did what you wanted: ${wantDesc(w)}. You are glad, and it means something to you.`, { stage: 'done', note: `Done: ${wantShort(w)}` + (ch.length ? ` · ${ch.join(', ')}` : '') + (capW ? ` · ${capW}` : '') });
     if (ch.length) updateStage(state);
   }
   // Does this game event fulfil one of her wants?
@@ -809,7 +823,7 @@
     P.active.splice(P.active.indexOf(p), 1);
     const d = gainCapped(state, 'trust', PROMISE.kept);
     pushCompanionEvent(state, 'promise', 2, `The captain kept a promise to you: ${promiseDesc(p)}. They kept their word.`,
-      { stage: 'kept', note: `Promise kept: ${promiseShort(p)}` + (d ? ` · trust +${d}` : ''), fact: `The captain promised me ${promiseDesc(p)} and kept their word.` });
+      { stage: 'kept', note: `Promise kept: ${promiseShort(p)}` + (d ? ` · trust +${d}` : '') + (d < PROMISE.kept && capFull(state, 'trust') ? ` · trust: ${LIMIT}` : ''), fact: `The captain promised me ${promiseDesc(p)} and kept their word.` });
     if (d) updateStage(state);
   }
   function promisesOnEvent(state, e, ctx) {
@@ -1276,7 +1290,7 @@
       const loot = Math.round((30 + 25 * enc.depth) * (cb.over === 'won' ? 1 : 0.5));
       state.credits += loot;
       res.lines.push(cb.over === 'won' ? `You won. Salvage: +${loot} credits.` : `They ran. You pick up +${loot} credits of scrap.`);
-      if (c) { const d = gainCapped(state, 'trust', 2); if (d) res.lines.push(`trust +${d} (we fought our way out together)`); }
+      if (c) { const d = gainCapped(state, 'trust', 2); if (d) res.lines.push(`trust +${d} (we fought our way out together)`); else if (capFull(state, 'trust')) res.lines.push(`We fought our way out together (trust: ${LIMIT}).`); }
     } else if (cb.over === 'fled') res.lines.push('You got away.');
     else if (cb.over === 'disengaged') res.lines.push('Both ships pull apart. Nobody wins, nobody loses cargo.');
     else {
@@ -1408,7 +1422,7 @@
           const reward = 40 + 20 * enc.depth;
           state.credits += reward;
           res.lines.push(`You help the stranded crew. They pay ${reward} credits.`);
-          if (c) { const d = gainCapped(state, 'trust', 2); if (d) res.lines.push(`trust +${d} (we helped someone together)`); }
+          if (c) { const d = gainCapped(state, 'trust', 2); if (d) res.lines.push(`trust +${d} (we helped someone together)`); else if (capFull(state, 'trust')) res.lines.push(`We helped someone together (trust: ${LIMIT}).`); }
         }
       } else res.lines.push('You fly past the signal.');
     } else if (enc.type === 'wreck') {
@@ -1458,8 +1472,13 @@
     const ch = [];
     const a = gainCapped(state, 'affinity', APPRECIATE.affinity); if (a) ch.push(`affinity +${a}`);
     if (tookAdvice) { const t = gainCapped(state, 'trust', APPRECIATE.advice); if (t) ch.push(`trust +${t}`); }
-    if (!ch.length) return { changes: [] };
-    pushCompanionEvent(state, 'rel', 1, `Relationship: ${ch.join(', ')} (${tookAdvice ? 'you took her advice and said so' : 'you appreciated what she did'})`);
+    const why = tookAdvice ? 'you took her advice and said so' : 'you appreciated what she did';
+    const capA = limitTag(state, tookAdvice ? ['affinity', 'trust'] : ['affinity']);
+    if (!ch.length) {
+      if (capA) pushCompanionEvent(state, 'rel', 1, `Relationship: no change, ${capA} (${why})`, { noteKind: 'cap' });
+      return { changes: [] };
+    }
+    pushCompanionEvent(state, 'rel', 1, `Relationship: ${ch.join(', ')} (${why})` + (capA ? ` · ${capA}` : ''));
     updateStage(state);
     return { changes: ch };
   }
@@ -1590,10 +1609,11 @@
       const d = rule[k] > 0 ? gainCapped(state, k, rule[k]) : lose(state, k, -rule[k]);
       if (d) changes.push(`${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`);
     }
+    const capL = limitTag(state, REL_KEYS.filter(k => rule[k] > 0));
     if (changes.length) {
-      pushCompanionEvent(state, 'rel', 1, `Relationship: ${changes.join(', ')} (${rule.why})`);
+      pushCompanionEvent(state, 'rel', 1, `Relationship: ${changes.join(', ')} (${rule.why})` + (capL ? ` · ${capL}` : ''));
       updateStage(state);
-    }
+    } else if (capL) pushCompanionEvent(state, 'rel', 1, `Relationship: no change, ${capL} (${rule.why})`, { noteKind: 'cap' });
   }
   const WANT_NOTE = { new: 'wants', ask: 'is still waiting for', insist: 'insists on', ignored: 'feels ignored about' };
   // A short line for the player (captain's point of view), never the model's instructions.
@@ -2055,7 +2075,7 @@
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
-    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, LIFE,
+    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, LIFE,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,

@@ -694,6 +694,25 @@ test('reactions to events never change the relationship (the game decides); she 
   assert.ok(/The captain just did what you wished for: to drill a cracked/.test(sys));
 });
 
+test('classifier: a confession that starts with "you\'re right" is intimacy words, not appreciation; facts follow the chat language', async () => {
+  const sys = C.classifyPrompt('Lyra', '', 'x', [], [])[0].content;
+  assert.ok(/confession or flirty admission .* is intimacy words \(size 1\)/.test(sys));
+  assert.ok(/\("you're right", "ти права"\) does not make it appreciation/.test(sys));
+  const s = SD.newGame(1); s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory();
+  s.companion.settings = Object.assign({}, s.companion.settings, { lang: 'Ukrainian' });
+  let factsSys = '';
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) return { text: '{"attempt":false}', cost: 0 };
+    if (msgs[0].content.startsWith('[TASK:FACTS]')) { factsSys = msgs[0].content; return { text: '[]', cost: 0 }; }
+    if (msgs[0].content.startsWith('[TASK:')) return { text: '[]', cost: 0 };
+    return { text: 'Гаразд.\n<meta>{"mood":"calm","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>', cost: 0 };
+  } };
+  const comp = C.create({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, llm, now: () => s.time });
+  for (let i = 0; i < C.CFG.factEvery; i++) await comp.chat('ok ' + i, SD.getState(s), [], SD.relView(s));
+  await comp.maintain();
+  assert.ok(/written in Ukrainian/.test(factsSys), factsSys);
+});
+
 test('appreciation: the classifier tells praise for her work from compliments to her person; the game counts it, not the model', async () => {
   const sys = C.classifyPrompt('Lyra', '', 'x', [], [])[0].content;
   assert.ok(/Praise for what Lyra DID .* is appreciation, not intimacy/.test(sys) && /"tookAdvice":true/.test(sys));
