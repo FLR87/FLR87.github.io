@@ -111,7 +111,7 @@ input[type=range]{padding:0}
 <body>
 <div id="app">
   <header>
-    <div class="sec" id="secName">SpaceDream</div>
+    <div class="sec" id="secName"><span data-notr>SpaceDream</span></div>
     <div style="text-align:right"><div class="cr" id="credits">0 cr</div><div id="clock" style="font-size:12px;color:var(--dim)"></div></div>
   </header>
   <main>
@@ -122,7 +122,7 @@ input[type=range]{padding:0}
       <div id="panel"></div>
       <div class="card">
         <div class="comms">
-          <div class="ava" id="ava">K</div>
+          <div class="ava" id="ava" data-notr>K</div>
           <div class="say" id="say">Systems online. Tap an asteroid on the map to plot a course.</div>
         </div>
         <div class="hint" id="hint"></div>
@@ -143,6 +143,9 @@ input[type=range]{padding:0}
   </nav>
 </div>
 <script>
+/*I18N*/
+</script>
+<script>
 /*LOGIC*/
 </script>
 <script>
@@ -157,6 +160,27 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let state, sel = null, view = 'map', mapKey = '', panelKey = '', logLines = [];
+
+// ---------- interface language: English is the base, a dictionary lays over it (src/i18n.js) ----------
+const UI_LANG_KEY = 'spacedream.uilang';
+const tr = s => I18N.tr(s);
+function startLang() {
+  let l = null;
+  try { l = localStorage.getItem(UI_LANG_KEY); } catch (e) {}
+  if (!l) { const n = (navigator.language || '').toLowerCase(); l = n.startsWith('uk') ? 'uk' : n.startsWith('ru') ? 'ru' : 'en'; }
+  I18N.setLang(l);
+  document.documentElement.lang = I18N.lang;
+  I18N.watch($('app'));
+}
+startLang();
+// Switching: the conversation language follows if it was following the interface (or was English).
+function setUiLang(l) {
+  const st = cs().settings, was = I18N.CHAT[I18N.lang];
+  if (!st.lang || st.lang === was || st.lang === 'English') st.lang = I18N.CHAT[l] || 'English';
+  try { localStorage.setItem(UI_LANG_KEY, l); } catch (e) {}
+  save();
+  location.reload();
+}
 
 // ---------- persistence ----------
 function save() { try { localStorage.setItem(SAVE_KEY, SD.serialize(state)); } catch (e) {} }
@@ -201,7 +225,7 @@ const LINES = {
   lowFuel: ['Fuel is low. Watch the distance to the station.'],
 };
 function say(text) { $('say').innerHTML = esc(text).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>').replace(/\*/g, ''); }
-function line(arr) { if (!live()) say(pick(arr)); }
+function line(arr) { if (!live()) say(tr(pick(arr))); }
 function sys(text) { logLines.unshift(text); logLines = logLines.slice(0, 6); $('log').innerHTML = logLines.map(l => `<div>${esc(l)}</div>`).join(''); }
 
 function onEvents(events) { handle(events); SD.recordEvents(state, events); }
@@ -535,6 +559,8 @@ function renderShip() {
 
 function renderSettings() {
   $('view-settings').innerHTML =
+    `<div class="card"><h3>Language</h3><select id="ui-lang" data-notr>${I18N.langs().map(l => `<option value="${l}" ${l === I18N.lang ? 'selected' : ''}>${esc(I18N.NAMES[l] || l)}</option>`).join('')}</select>
+      <p style="margin-top:6px">Interface language. The game is written in English; parts without a translation stay in English.</p></div>` +
     aiSettingsHTML() +
     `     <div class="card"><h3>Save</h3><p>The game autosaves after every action. Export a save file to back it up or move it between PC and phone.</p>
       <div class="btns">${button('Export save file', exportFile, null, { sub: 'downloads .sdsave' })}${button('Import save file', () => $('file').click(), null, { sub: 'pick a .sdsave' })}</div>
@@ -547,7 +573,7 @@ function renderSettings() {
      <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD}</p>`;
 }
 function importText(text) {
-  try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }
+  try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; sys('Save imported.'); say(tr('Systems restored from backup. Welcome back.')); setView('map'); }
   catch (e) { whyEl().textContent = e.message === 'tampered' ? 'That save failed its integrity check.' : e.message === 'version' ? 'That save is from an incompatible version.' : 'That does not look like a SpaceDream save.'; }
 }
 function exportFile() {
@@ -560,6 +586,7 @@ function exportFile() {
   whyEl().textContent = 'Saved as ' + name;
 }
 document.addEventListener('change', e => {
+  if (e.target.id === 'ui-lang') { setUiLang(e.target.value); return; }
   if (e.target.id !== 'file' || !e.target.files[0]) return;
   const f = e.target.files[0];
   if (f.size > 5e6) { whyEl().textContent = 'That file is too large to be a save.'; return; }
@@ -569,13 +596,13 @@ document.addEventListener('change', e => {
 let confirmNew = false;
 function newGame() {
   if (!confirmNew) { confirmNew = true; whyEl().textContent = 'Tap again to confirm. This cannot be undone.'; setTimeout(() => confirmNew = false, 4000); return; }
-  confirmNew = false; state = SD.newGame(); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; logLines = []; sys('New game started.'); say('Fresh start. New ship smell. Where to first?'); setView('map');
+  confirmNew = false; state = SD.newGame(); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; logLines = []; sys('New game started.'); say(tr('Fresh start. New ship smell. Where to first?')); setView('map');
 }
 
 function render() {
   if (applyMode() === 'combat') { renderCombat(); return; }
   const sec = SD.sectorOf(state);
-  $('secName').innerHTML = `${esc(sec.name)}<small>depth ${sec.depth}</small>`;
+  $('secName').innerHTML = `<span data-notr>${esc(sec.name)}</span><small>depth ${sec.depth}</small>`;
   $('credits').textContent = Math.floor(state.credits) + ' cr';
   const t = Math.floor(state.time), mm = String(Math.floor(t / 60)).padStart(2, '0'), ss = String(t % 60).padStart(2, '0');
   $('clock').textContent = (state.encounter ? '❚❚ decide · ' : state.act ? '▶ ' : '❚❚ time paused · ') + 'T+' + mm + ':' + ss;
@@ -619,7 +646,7 @@ $('map').addEventListener('pointerdown', e => {
 // ---------- loop ----------
 state = load();
 ensureCompanion(); buildComp();
-{ const lastHer = state.companion.memory.messages.filter(m => m.role === 'assistant').pop(); if (lastHer) say(lastHer.text); }
+{ const lastHer = state.companion.memory.messages.filter(m => m.role === 'assistant').pop(); say(lastHer ? lastHer.text : tr('Systems online. Tap an asteroid on the map to plot a course.')); }
 let last = performance.now(), sinceSave = 0;
 setInterval(() => {
   const now = performance.now();

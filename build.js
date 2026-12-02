@@ -7,7 +7,11 @@ if (!html.includes('/*LOGIC*/')) throw new Error('placeholder missing');
 const companion = fs.readFileSync(path.join(__dirname, 'src/companion.js'), 'utf8');
 const uiCompanion = fs.readFileSync(path.join(__dirname, 'src/ui-companion.js'), 'utf8');
 for (const ph of ['/*COMPANION*/', '/*UI_COMPANION*/']) if (!html.includes(ph)) throw new Error('placeholder missing ' + ph);
-const out = html.replace('/*LOGIC*/', () => logic).replace('/*COMPANION*/', () => companion).replace('/*UI_COMPANION*/', () => uiCompanion);
+// i18n: the engine and every dictionary (src/lang-*.js), one script
+const i18n = [fs.readFileSync(path.join(__dirname, 'src/i18n.js'), 'utf8')].concat(
+  fs.readdirSync(path.join(__dirname, 'src')).filter(f => /^lang-[a-z]+\.js$/.test(f)).sort().map(f => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8'))).join('\n');
+if (!html.includes('/*I18N*/')) throw new Error('placeholder missing /*I18N*/');
+const out = html.replace('/*I18N*/', () => i18n).replace('/*LOGIC*/', () => logic).replace('/*COMPANION*/', () => companion).replace('/*UI_COMPANION*/', () => uiCompanion);
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
 const build = (logic.match(/BUILD = '([^']+)'/) || [])[1];
 if (!build) throw new Error('BUILD constant missing in logic.js');
@@ -28,12 +32,14 @@ fs.mkdirSync(site, { recursive: true });
 const logicStamped = logic.replace(`BUILD = '${build}'`, `BUILD = '${full}'`);
 const page = html
   // ?v=<build> makes the browser fetch fresh JS with a fresh page (Pages caches files for ~10 min, mixed versions could break)
+  .replace('<script>\n/*I18N*/\n</script>', `<script src="i18n.js?v=${full}"></script>`)
   .replace('<script>\n/*LOGIC*/\n</script>', `<script src="logic.js?v=${full}"></script>`)
   .replace('<script>\n/*COMPANION*/\n</script>', `<script src="companion.js?v=${full}"></script>`)
   .replace('/*UI_COMPANION*/', '/* companion UI: ui-companion.js */');
-if (page.includes('/*LOGIC*/') || page.includes('/*COMPANION*/')) throw new Error('site split failed');
+if (page.includes('/*LOGIC*/') || page.includes('/*COMPANION*/') || page.includes('/*I18N*/')) throw new Error('site split failed');
 // the companion UI code lives inside the main page script (it shares its scope), so it stays inline
 fs.writeFileSync(path.join(site, 'index.html'), page.replace('/* companion UI: ui-companion.js */', () => uiCompanion));
 fs.writeFileSync(path.join(site, 'logic.js'), logicStamped);
 fs.writeFileSync(path.join(site, 'companion.js'), companion);
+fs.writeFileSync(path.join(site, 'i18n.js'), i18n);
 console.log('site/ written');

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.5.6** · Screen manager, full-screen combat, power distribution (+ micro-fix: visible daily limit) · 2026-12-02
+Build: **0.5.7** · Interface languages: English base + Ukrainian dictionary · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,16 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.5.7 — interface languages (stage 1: engine + the whole interface in Ukrainian)
+- Owner's decision: English is the game's base language and stays in the code; other languages are dictionaries over it, keyed by the English line itself.
+- `src/i18n.js`: exact lines, patterns with values (`'Sold {n} units for {cr} cr.'`), values translated too when known (ore names, moods), plurals 1 / 2-4 / 5+ (`{n|…|…|…}`), lines of parts (` · `, `; `, sentences), symbols kept around words (level pips, icons), context for words with several meanings (`stage|close` = «близькі», range `close` = «близько»). No translation → English, nothing breaks.
+- A MutationObserver translates what appears on screen; the player's and the model's text is never touched (chat messages, inputs, memory items, her combat lines, names). Text for the model stays English.
+- `src/lang-uk.js`: the whole interface — tabs, map, station, rocks, upgrades, items, ship tab, crew, combat screen frame, her card, chat notes from the UI, character editor, memory, AI settings, save; her offline (test stub) lines.
+- Settings: «Language» select (English / Українська; the browser language picks the first one). The conversation language follows it when it was following before, and is now a list (English / Ukrainian / Russian / Other…); old free text like "Ukraine" becomes "Ukrainian".
+- Build: `/*I18N*/` placeholder; `site/i18n.js?v=<build>`. CI also runs `tests/i18n.test.js`.
+- Next (stage 2): the game's own messages from logic.js in Ukrainian — event notes, reasons on grey buttons, dice lines, encounters, combat actions and log, report. Then stage 3: Russian dictionary.
+- Tests: 93 logic + 64 companion + 8 i18n + 5 browser tests (new `tests/ui.i18n.js`: switch to Ukrainian and back, every tab, the player's words stay as typed, prints lines still in English).
 
 ## 0.5.6 micro-fix — visible daily limit, confessions are words, facts in the chat language
 - Save review (owner's playtest): "не засуджуй... ти права — я шукаю 😏" got no dice — the classifier read "ти права" as appreciation. The classifier prompt now says a confession or flirty admission is intimacy words (size 1) even if it starts with "you're right"; appreciation is only praise for her work, advice or help. Ukrainian examples added (also a tender pet name). The offline stub knows confessions too.

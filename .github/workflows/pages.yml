@@ -26,6 +26,8 @@ jobs:
         run: node tests/logic.test.js
       - name: Companion tests
         run: node tests/companion.test.js
+      - name: Translation tests
+        run: node tests/i18n.test.js
       - name: Build
         run: node build.js
       - uses: actions/configure-pages@v5

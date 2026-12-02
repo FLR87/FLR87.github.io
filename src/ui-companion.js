@@ -9,6 +9,11 @@ function ensureCompanion() {
   const c = cs();
   if (!c.character) c.character = Companion.defaultCharacter();
   if (!c.memory) c.memory = Companion.newMemory();
+  // a free-text language from older versions ("Ukraine") becomes the name the model knows best
+  const L = String(c.settings.lang || '');
+  if (/^(укр|ukr)/i.test(L)) c.settings.lang = 'Ukrainian';
+  else if (/^(рус|рос|russ)/i.test(L)) c.settings.lang = 'Russian';
+  else if (/^(eng|англ)/i.test(L)) c.settings.lang = 'English';
 }
 function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
 function setKey(k) { try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) {} }
@@ -123,7 +128,7 @@ function condBar(label, v, color) { return `<div class="bar"><div class="row"><s
 function renderRel() {
   const el = $('relbox'); if (!el) return;
   const r = SD.relView(state), k = state.companion.cond;
-  el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
+  el.innerHTML = `<div style="font-size:12px;color:var(--dim)"><span>Mood: ${esc(r.mood)}</span> · <span data-ctx="stage">${esc(r.stage)}</span></div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
     `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>` +
     (SD.injured(state) ? `<div style="font-size:12px;color:var(--bad);margin-top:6px">Injured in a fight · energy stays at 50 or less · ~${Math.max(1, Math.ceil((state.companion.injury.until - state.time) / 60))} min of play</div>` : '') +
     wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
@@ -251,7 +256,7 @@ function renderComms() {
   if (commsSub === 'memory') return renderMemory(v);
   const c = cs().character;
   v.innerHTML =
-    `<div class="card"><div class="comms"><div class="ava">${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b>${esc(c.name)}</b> <span style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
+    `<div class="card"><div class="comms"><div class="ava" data-notr>${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b data-notr>${esc(c.name)}</b> <span data-notr style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
       <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div>
       <div class="btns one" style="margin-top:8px">${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>
      <div class="card"><div id="chatlog" class="chatlog"></div>
@@ -284,7 +289,7 @@ function renderCharacter(v) {
      <textarea id="ce-interests" rows="4" placeholder="ore:crystal — for her drone prototype">${esc(Companion.interestsToText(c.interests))}</textarea>
      <div class="btns one" style="margin-top:6px">${button('Suggest from the character sheet', () => readInterests(true))}</div>
      <label class="f" for="ce-stage">Relationship stage (saving a new stage sets trust, affinity and intimacy right away; clearing memory returns to it)</label>
-     <select id="ce-stage">${['acquaintances', 'friends', 'close', 'devoted'].map(x => `<option ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+     <select id="ce-stage" data-ctx="stage">${['acquaintances', 'friends', 'close', 'devoted'].map(x => `<option value="${x}" ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
      <div class="why"></div>
      <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back to chat', () => { commsSub = 'chat'; renderComms(); })}</div>
      <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
@@ -329,7 +334,7 @@ function saveCharacter() {
 function renderMemory(v) {
   const mem = cs().memory, L = Companion.LIMITS;
   const kb = (new Blob([JSON.stringify(mem)]).size / 1024).toFixed(1);
-  const journals = mem.journals.map(j => `<div class="item"><div>${j.keys.map(k => `<span class="chip">${esc(k)}</span>`).join('')}${j.enabled === false ? '<span class="chip">off</span>' : ''}</div><div class="t">${esc(j.text)}</div>
+  const journals = mem.journals.map(j => `<div class="item"><div>${j.keys.map(k => `<span class="chip" data-notr>${esc(k)}</span>`).join('')}${j.enabled === false ? '<span class="chip">off</span>' : ''}</div><div class="t">${esc(j.text)}</div>
      <div class="a"><button data-mem="jtoggle" data-id="${j.id}">${j.enabled === false ? 'Turn on' : 'Turn off'}</button><button data-mem="jdel" data-id="${j.id}">Delete</button></div></div>`).join('') || '<p>No entries yet.</p>';
   const facts = mem.facts.map(f => `<div class="item"><div class="t">${f.pinned ? '📌 ' : ''}${esc(f.text)}</div>
      <div class="a"><button data-mem="fpin" data-id="${f.id}">${f.pinned ? 'Unpin' : 'Pin'}</button><button data-mem="fdel" data-id="${f.id}">Delete</button></div></div>`).join('') || '<p>None yet. They appear automatically as you talk.</p>';
@@ -380,7 +385,7 @@ function aiSettingsHTML() {
     <select id="ai-prov">${opt('stub', 'Test stub (free, offline, canned)')}${opt('openrouter', 'OpenRouter')}${opt('kobold', 'KoboldCpp (local PC)')}</select>
     <div id="ai-or" ${st.provider === 'openrouter' ? '' : 'hidden'}>
       <label class="f" for="ai-key">OpenRouter API key</label>
-      <div class="chatin" style="margin-top:0"><input id="ai-key" type="password" autocomplete="off" value="${esc(getKey())}" placeholder="sk-or-…"><button id="ai-keyshow" type="button">Show</button></div>
+      <div class="chatin" style="margin-top:0"><input id="ai-key" data-notr type="password" autocomplete="off" value="${esc(getKey())}" placeholder="sk-or-…"><button id="ai-keyshow" type="button">Show</button></div>
       <p style="margin-top:4px">Stored only on this device. Never included in save files.</p>
       <label class="f" for="ai-model">Model</label>
       <input id="ai-model" list="ai-models" value="${esc(st.model)}" placeholder="pick from the list or type a model id">
@@ -394,7 +399,9 @@ function aiSettingsHTML() {
       <label class="f" for="ai-url">KoboldCpp address</label><input id="ai-url" value="${esc(st.koboldUrl)}">
       <p style="margin-top:4px">Works when the game runs on the same PC as KoboldCpp, or on a phone in the same Wi-Fi with the PC's address.</p>
     </div>
-    <label class="f" for="ai-lang">Conversation language</label><input id="ai-lang" value="${esc(st.lang)}" placeholder="English">
+    <label class="f" for="ai-lang">Conversation language</label>
+    <select id="ai-lang">${[['English', 'English'], ['Ukrainian', 'Українська (Ukrainian)'], ['Russian', 'Русский (Russian)']].map(([v, l]) => `<option value="${v}" data-notr ${st.lang === v ? 'selected' : ''}>${l}</option>`).join('')}<option value="other" ${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? '' : 'selected'}>Other…</option></select>
+    <input id="ai-lang-other" style="margin-top:6px" value="${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? '' : esc(st.lang)}" placeholder="Language name in English, e.g. Polish" ${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? 'hidden' : ''}>
     <label class="f"><input type="checkbox" id="ai-react" ${st.react ? 'checked' : ''}>Let her react to big events on her own (costs a little)</label>
     <label class="f"><input type="checkbox" id="ai-rolls" ${st.showRolls !== false ? 'checked' : ''}>Show dice rolls in chat (🎲 line when she decides on your attempt)</label>
     <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
@@ -405,7 +412,7 @@ function aiSettingsHTML() {
 function readAIForm() {
   return {
     provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
-    lang: $('ai-lang').value.trim() || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked,
+    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
   };
 }
@@ -461,6 +468,7 @@ document.addEventListener('keydown', e => {
   if (e.target.id === 'quickin') { e.preventDefault(); sendChat(e.target.value, e.target); }
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'ai-lang') $('ai-lang-other').hidden = e.target.value !== 'other';
   if (e.target.id === 'ai-prov') { $('ai-or').hidden = e.target.value !== 'openrouter'; $('ai-kb').hidden = e.target.value !== 'kobold'; }
   if (e.target.id === 'ai-model') { const m = models.find(x => x.id === e.target.value); $('ai-price').textContent = m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''; }
 });

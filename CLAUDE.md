@@ -18,10 +18,11 @@ SpaceDream is a single-player "space miner" simulator with an AI companion (defa
 - `src/logic.js` — game rules, no UI, no AI. Exports via `module.exports` for tests. **Version lives here: `const BUILD = 'x.y.z'`.** Dice checks and pressure (`CHECK`, `resolveAttempt`), her wants / promises / refusal, encounters and the combat engine (`ENC`, `combatStep`, `autoFight`, `fightOdds`) live here too.
 - `src/companion.js` — companion: memory (Kindroid-style layers), prompts, attempt classifier (`[TASK:CLASSIFY]`), LLM providers, safety filter. No DOM.
 - `src/ui-companion.js` — Comms, character editor, memory screen, AI settings (inlined into the page script).
+- `src/i18n.js` + `src/lang-<xx>.js` — interface languages. **English is the base and stays in the code as is**; other languages are dictionaries keyed by the exact English line (patterns with `{value}`, plurals `{n|one|few|many}`, `ctx|word` for words with several meanings). A MutationObserver translates what reaches the screen; text written by the player or the model is skipped (`SKIP`, `data-notr`). When you add or change player-facing English text, add/update its line in every `lang-*.js` (a missing line just shows English; `tests/ui.i18n.js` prints what is still untranslated). Text for the model stays English.
 - `src/index.html` — UI with a screen manager (`mode()`: the map with tabs, or a full-screen special mode such as combat; tabs locked meanwhile); contains placeholders `/*LOGIC*/`, `/*COMPANION*/`, `/*UI_COMPANION*/` that `build.js` fills.
 - `build.js` — builds `dist/spacedream-v<x.y.z>.html` + `dist/spacedream.html` (one file) and `site/` (split files for Pages).
 - `build-number.txt` — auto build counter `b` in version `x.y.z.b`; `build.js` increments it on every run.
-- `tests/logic.test.js`, `tests/companion.test.js` — Node tests, no dependencies.
+- `tests/logic.test.js`, `tests/companion.test.js`, `tests/i18n.test.js` — Node tests, no dependencies.
 - `tests/ui.*.js` — optional Playwright browser tests (`ui.smoke`, `ui.companion` with mocked OpenRouter, `ui.meaning`, `ui.combat` for the full-screen combat mode); they use `dist/spacedream.html` or `SD_PAGE`, screenshots go to `shots/` (git-ignored).
 - `dist/`, `site/` — build output (tracked in git; CI rebuilds `site/` anyway).
 - `docs/TZ.md` — design doc (Ukrainian). `STATUS.md` — project status (English).
@@ -31,6 +32,7 @@ SpaceDream is a single-player "space miner" simulator with an AI companion (defa
 ```
 node tests/logic.test.js      # logic tests
 node tests/companion.test.js  # companion + contract tests
+node tests/i18n.test.js       # translation engine + dictionaries
 node build.js                 # -> dist/ and site/, bumps build-number.txt
 node tests/ui.smoke.js        # optional, needs Playwright
 node tests/ui.companion.js    # optional
@@ -47,7 +49,7 @@ Push to `main` → GitHub Actions runs both Node test suites, `node build.js`, a
 ## Working with the owner
 - Reply to the owner in **Ukrainian**. Code, comments, commit messages and repo docs stay in **English**.
 - Explain step by step: what you're going to do, what you did, what came out.
-- **Before every push, run `node tests/logic.test.js` and `node tests/companion.test.js`** and make sure both pass (a push to main publishes the game).
+- **Before every push, run `node tests/logic.test.js`, `node tests/companion.test.js` and `node tests/i18n.test.js`** and make sure all pass (a push to main publishes the game).
 - **After every finished change, update `STATUS.md`** (build number, what's done, next steps, test counts).
 - Move in small steps; each step should end in a playable version.
 - New gameplay changes: add/adjust tests in `tests/`, keep logic out of the UI and the model.
