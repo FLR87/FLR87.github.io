@@ -1012,7 +1012,7 @@
   // Both of you have a level 0-100 that drops with game time. Stages change her dice, her speech (told to the model) and
   // what she does on her own. The consent line is code: when she is drunk, acts of intimacy are a "not like this" with no
   // roll and no pressure; very drunk — only care. A night of too much leaves a hangover until the day watch.
-  const TIPSY = { perDrink: 22, decay: 0.08, stages: [[0, 'sober'], [15, 'tipsy'], [35, 'merry'], [60, 'drunk'], [85, 'wasted']], hangoverFrom: 60, price: 12, enough: 60 };
+  const TIPSY = { perDrink: 16, decay: 0.08, stages: [[0, 'sober'], [15, 'tipsy'], [35, 'merry'], [60, 'drunk'], [85, 'wasted']], hangoverFrom: 60, price: 12, enough: 60 };   // 16 a round: tipsy after 1, merry after 3, drunk after ~4-5 (owner 02.12: a little slower than 22)
   function tipsy(state) { const T = together(state); if (!T.tipsy) T.tipsy = { her: 0, captain: 0, peak: { her: 0, captain: 0 }, hangover: { her: -1, captain: -1 } }; return T.tipsy; }
   function tipsyStage(state, who) { const v = tipsy(state)[who]; let st = 'sober'; for (const [n, k] of TIPSY.stages) if (v >= n) st = k; return st; }
   const STAGE_IX = k => TIPSY.stages.findIndex(x => x[1] === k);

@@ -73,8 +73,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 # History (newest first)
 
 ## 0.9.2 — ship watches, the drinks machine, toasts, joint projects, moments
+- Balance (owner, 02.12): getting tipsy is a little slower — +16 a round instead of +22 (tipsy after 1, merry after 3, drunk after 4-5, very drunk after ~6).
 - Ship watches (`watchView`): four quarters of the 600 s game day (🌅 morning, ☀ day, 🌇 evening, 🌙 night) by the clock with "Day N" and an arc to the next day; tap for the time to a new day. An activity in its watch gives +1 affinity (coffee in the morning; stars, music, dance, a drink in the evening and at night). The model knows the watch.
-- The drinks machine «Abyss Kiss» (a room upgrade, 200 cr): "Have a drink together" (12 cr a round, a light request roll). Tipsy levels 0-100 for both (+22 a round, wear off with game time), stages tipsy / merry / drunk / wasted.
+- The drinks machine «Abyss Kiss» (a room upgrade, 200 cr): "Have a drink together" (12 cr a round, a light request roll). Tipsy levels 0-100 for both (+16 a round: merry after 3 rounds, drunk after 4-5, wear off with game time), stages tipsy / merry / drunk / wasted.
   - Dice: tipsy +1 to words and requests; merry +2 to words, +1 to touch.
   - Drunk: acts of intimacy are a "not like this" without a roll and without pressure (`check.consent`, its own prompt). Wasted: everything but comfort.
   - A hangover the morning after ≥60: −1 to her rolls until the day watch.
