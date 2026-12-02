@@ -26,7 +26,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 1. **0.7.0 — the workbench and craft** (TZ «Матеріальний світ» §4): an idea in the player's words → the model only picks a category → the code checks the materials → dice (skill + her help) → the model names and describes the result; craft skill; game time per craft.
 2. 0.7.1 — handmade gifts, reactions by tags (diminishing returns by tags), ship decor.
 3. 0.8.0 / 0.8.1 — equipment for both (functional and visible outfits), her choice to wear a gift, the adult wardrobe (18+), armour and work clothes with capped effects; the captain's appearance field.
-4. Layer 0.9 (proposal in the TZ) — procedural contracts and NPCs, factions.
+4. Proposals in the TZ, waiting for the owner: **ship interior and shared activities** (rooms, activities with her will, rituals, joint projects, moments, intimacy with her cabin and consent; suggested as layer 0.9, before quests) and **procedural contracts and NPCs** (0.9 or 0.10).
 5. Later: skills for the captain and for her (TZ «Прогресія»), module variants, graphics.
 
 Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
