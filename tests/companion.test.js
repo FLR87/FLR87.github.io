@@ -799,6 +799,20 @@ test('when she notices the pushing, the model cannot overwrite her annoyed mood 
   if (r.check.noticed) assert.strictEqual(r.meta.mood, null);
 });
 
+test('0.9.2: the prompt knows the watch and how much she has had; drunk — the consent line is a soft "not like this"', () => {
+  const s = SD.newGame(5); s.companion.character = C.defaultCharacter(); const mem = C.newMemory();
+  s.time = 0.8 * SD.REL.gameDay; SD.tipsy(s).her = 70; SD.tipsy(s).captain = 40;
+  const p = C.buildPrompt({ character: s.companion.character, memory: mem, settings: s.companion.settings, game: SD.getState(s), rel: SD.relView(s), events: [], userText: 'hi' });
+  const all = JSON.stringify(p);
+  assert.ok(/the night watch/.test(all), 'the watch');
+  assert.ok(/You have been drinking \(drunk\)/.test(all) && /in no state for anything intimate/.test(all), 'her stage and speech');
+  assert.ok(/The captain has been drinking too \(merry\)/.test(all));
+  SD.setStartStage(s, 'close');
+  const ck = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' });
+  const cp = C.checkPrompt(ck);
+  assert.ok(/not like this, not tonight/.test(cp) && !/Outcome: NO/.test(cp));
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

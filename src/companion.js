@@ -184,6 +184,10 @@
       g.adult ? `Your adult side (set by the player): ${g.adult.likes.length ? 'you enjoy ' + g.adult.likes.join(', ') + '; ' : ''}${g.adult.limits.length ? 'your limits, always a calm no whatever the mood or the moment: ' + g.adult.limits.join(', ') : 'no extra limits beyond the hard rules'}.` : '',
       g.outfit && g.outfit.captain.length ? `The captain is wearing: ${g.outfit.captain.join('; ')}.` : '',
       g.decor && g.decor.length ? `On display aboard (decor; yours sit in your cabin): ${g.decor.join(', ')}. The ship feels ${g.cosiness >= 7 ? 'like a home' : g.cosiness >= 3 ? 'a bit cosier' : 'a little less bare'}.` : '',
+      g.watch ? `Ship time: day ${g.gameDay}, the ${g.watch} watch${g.watch === 'night' ? ' (late; the ship is quiet)' : g.watch === 'morning' ? ' (the start of the ship day)' : ''}.` : '',
+      g.tipsy && g.tipsy.voice ? `You have been drinking (${g.tipsy.stage}): ${g.tipsy.voice} Let it show in how you talk.` : '',
+      g.tipsy && g.tipsy.hangover ? 'You have a hangover this morning: a headache, quieter, thirsty, a little embarrassed about last night.' : '',
+      g.tipsy && ['merry', 'drunk', 'wasted'].includes(g.tipsy.captain) ? `The captain has been drinking too (${g.tipsy.captain}).` : '',
       g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
       g.refusal ? `You refused a risk (${g.refusal}). If the captain overrules you, your drones stay out of it and you will not pretend it is fine.` : '',
       g.recentWish ? `The captain just did what you wished for: ${g.recentWish}. More of the same in the next minutes is still your own wish: enjoy it, do not turn against it.` : '',
@@ -204,6 +208,10 @@
   };
   function checkPrompt(ck) {
     const goal = String(ck.goal || '').replace(/^[a-z]+:/, '').replace(/_/g, ' ');
+    if (ck.consent) return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
+      'The captain is trying to get closer, intimately. You have had too much to drink for that: the answer is a soft, clear "not like this, not tonight". ' +
+      'Not a rejection of the captain: you may be affectionate, ask to just sit together or be helped to bed, but nothing intimate happens. ' +
+      'Never mention dice, rolls or the game. Put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
     const verdict = ck.outcome === 'success'
       ? (ck.crit === 'success' ? 'YES, wholeheartedly: you go along with it gladly and it really works on you, in your own way and style.' : 'YES: you agree, or it works on you, in your own way and style.')
       : ck.outcome === 'partial'

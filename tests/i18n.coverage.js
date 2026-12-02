@@ -137,6 +137,30 @@ for (let seed = 1; seed < 40; seed++) {
     notes(t);
   }
 }
+// 5. 0.9.2: drinks (every stage, toasts, tipsy events), projects to the end, moments, the consent line, watches
+for (let seed = 1; seed < 30; seed++) {
+  const s = game(seed); s.time = 5000 + seed * 137; s.credits = 9000; SD.setStartStage(s, seed % 2 ? 'close' : 'friends');
+  for (const k of Object.keys(SD.ROOM_UPGRADES)) SD.buyRoom(s, k);
+  if (seed % 3 === 0) SD.celebrate(s, ['a big sale', 'a won fight', 'a new sector', 'the two of you growing closer', 'a finished project'][seed % 5]);
+  for (let i = 0; i < 6; i++) {
+    put('interior', SD.activityCheck(s, 'drink'));
+    const r = SD.startActivity(s, 'drink', seed % 2 === 0); if (!r.ok) { put('interior', r.reason); SD.tipsy(s).captain = 0; continue; }
+    SD.recordEvents(s, r.events);
+    for (let j = 0; j < 1000 && s.act; j++) SD.recordEvents(s, SD.tick(s, 0.1));
+    notes(s); SD.tipsy(s).captain = 0;
+  }
+  for (const [type, size] of [['intimacy', 2], ['request', 1], ['intimacy', 3]]) { s.time += 1; const c = SD.resolveAttempt(s, { attempt: true, type, size, goal: 'kiss' }); SD.commitAttempt(s); if (c) put('check', c.line); }
+  for (const k of Object.keys(SD.PROJECTS)) for (let i = 0; i < 8; i++) {
+    SD.addItem(s, 'mat.electronics', 1, { origin: 'bought', owner: 'ship' }); SD.addItem(s, 'mat.scrap', 1, { origin: 'bought', owner: 'ship' }); SD.addItem(s, 'mat.seeds', 1, { origin: 'bought', owner: 'ship' });
+    s.time += SD.REL.gameDay; SD.tipsy(s).her = 0;
+    const r = SD.startActivity(s, 'project_' + k, i % 2 === 0); if (!r.ok) { put('interior', r.reason); continue; }
+    SD.recordEvents(s, r.events); for (let j = 0; j < 1000 && s.act; j++) SD.recordEvents(s, SD.tick(s, 0.1)); notes(s);
+  }
+  const v = SD.activitiesView(s);
+  put('interior', v.moments.map(m => m.text)); put('interior', v.toast); put('interior', v.list.map(x => x.project && x.project.result));
+  for (const x of v.list) put('interior', [x.reason, x.name]);
+  for (const x of s.items.filter(x => x.unique)) put('craft item', [x.name, x.looks]);
+}
 const miss = [...seen].filter(([x]) => I.tr(x) === x);
 console.error('encounter kinds', kinds, 'lines', seen.size, 'untranslated', miss.length);
 const by = {}; for (const [x, w] of miss) (by[w.split(' ')[0]] = by[w.split(' ')[0]] || []).push(x);

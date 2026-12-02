@@ -2190,6 +2190,124 @@ test('0.9.1: rooms — bought at a station; the greenhouse gives a harvest; the 
   assert.ok(SD.herDroneLevel(t) >= 1, 'her drone skill grew');
 });
 
+// ---------- 0.9.2: watches, the drinks machine, toasts, projects, moments ----------
+test('0.9.2: ship watches — four quarters of the game day, the day number, time to the next day', () => {
+  const s = benchAt(91), D = SD.REL.gameDay;
+  const at = t => { s.time = t; return SD.watchView(s); };
+  assert.deepStrictEqual(['morning', 'day', 'evening', 'night'], [0.1, 0.3, 0.6, 0.9].map(f => at(3 * D + f * D).watch));
+  assert.strictEqual(at(3 * D + 1).day, 4);
+  assert.strictEqual(at(3 * D + D - 10).nextIn, 10);
+  assert.strictEqual(SD.getState(s).watch, 'night', 'the model knows the watch');
+});
+
+test('0.9.2: the drinks machine — a room upgrade, a round costs credits, both of you get tipsy, it wears off with game time', () => {
+  const s = benchAt(92); s.time = 5000; s.credits = 1000;
+  assert.ok(/bar/.test(SD.activityCheck(s, 'drink')), 'needs the bar');
+  assert.ok(SD.buyRoom(s, 'bar').ok);
+  assert.strictEqual(SD.activityCheck(s, 'drink'), null);
+  const c0 = s.credits; const e = doTogether(s, 'drink');
+  assert.ok(e && e.type === 'together', JSON.stringify(e));
+  assert.ok(s.credits <= c0 - SD.TIPSY.price, 'paid');
+  assert.strictEqual(SD.tipsyStage(s, 'her'), 'tipsy'); assert.strictEqual(SD.tipsyStage(s, 'captain'), 'tipsy');
+  busy(s, 400);
+  assert.strictEqual(SD.tipsyStage(s, 'her'), 'sober', 'it wears off');
+  SD.tipsy(s).captain = 70;
+  assert.ok(/enough/.test(SD.activityCheck(s, 'drink')), 'she says you have had enough');
+  SD.tipsy(s).captain = 0; s.companion.injury = { until: s.time + 500 };
+  assert.ok(/wound/.test(SD.activityCheck(s, 'drink')), 'not while she is hurt');
+});
+
+test('0.9.2: being tipsy — a plus to rolls at first; drunk: intimacy acts are a no without a roll and without pressure; very drunk: only comfort', () => {
+  const s = benchAt(93); s.time = 5000; SD.setStartStage(s, 'close');
+  const T = SD.tipsy(s);
+  T.her = 20; let c = SD.resolveAttempt(s, { attempt: true, type: 'request', size: 1, goal: 'x' }); SD.commitAttempt(s);
+  assert.ok(c.mods.some(m => m.k === 'tipsy' || m.why === 'tipsy' || /tipsy/.test(JSON.stringify(m))), 'a plus when tipsy');
+  T.her = 40; c = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 1, goal: 'compliment' }); SD.commitAttempt(s);
+  assert.ok(c.mods.some(m => /tipsy/.test(JSON.stringify(m)) && m.v === 2), 'merry: +2 to words');
+  T.her = 70; s.time += 1;
+  c = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' }); SD.commitAttempt(s);
+  assert.ok(c.outcome === 'refused' && c.d20 === null && c.consent, 'drunk: no, no roll');
+  assert.ok(!s.companion.refusal, 'no refusal pressure');
+  s.time += 1; c = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 1, goal: 'compliment' }); SD.commitAttempt(s);
+  assert.ok(c.d20 !== null, 'words are still rolled');
+  T.her = 90; s.time += 1;
+  c = SD.resolveAttempt(s, { attempt: true, type: 'request', size: 1, goal: 'y' }); SD.commitAttempt(s);
+  assert.ok(c.consent && c.d20 === null, 'very drunk: requests too');
+  s.time += 1; c = SD.resolveAttempt(s, { attempt: true, type: 'comfort', size: 1, goal: 'z' }); SD.commitAttempt(s);
+  assert.ok(c.d20 !== null, 'comfort is still possible');
+  assert.ok(/very drunk|falling asleep/.test(SD.getState(s).tipsy.voice), 'her speech for the model');
+});
+
+test('0.9.2: a hangover the morning after a heavy night: -1 to her rolls until the day watch', () => {
+  const s = benchAt(94), D = SD.REL.gameDay; s.time = 5 * D + 0.9 * D;
+  SD.tipsy(s).her = 100;
+  busy(s, Math.ceil(0.1 * D) + 20);   // into the next morning
+  assert.ok(SD.hungover(s, 'her'), 'hungover');
+  SD.tipsy(s).her = 0;   // sobered up, the headache stays
+  const c = SD.resolveAttempt(s, { attempt: true, type: 'request', size: 1, goal: 'x' }); SD.commitAttempt(s);
+  assert.ok(c.mods.some(m => /hangover/.test(JSON.stringify(m)) && m.v === -1));
+  s.time = 6 * D + 0.3 * D;
+  assert.ok(!SD.hungover(s, 'her'), 'gone by the day watch');
+});
+
+test('0.9.2: drilling tipsy is riskier; she plays Speed slower when tipsy', () => {
+  const s = benchAt(95); const a = { stability: 2 };
+  const r0 = SD.drillRisk(s, a, 'careful').base;
+  SD.tipsy(s).captain = 70;
+  assert.ok(SD.drillRisk(s, a, 'careful').base > r0 * 1.3);
+  const p0 = SD.speedPace(s).ms; SD.tipsy(s).her = 40;
+  assert.ok(SD.speedPace(s).ms > p0);
+});
+
+test('0.9.2: a toast — a big event makes the next drink a celebration (more affinity, the event says what you toast)', () => {
+  let ok = false;
+  for (let sd = 1; sd < 60 && !ok; sd++) {
+    const s = benchAt(sd); s.time = 5000; s.credits = 1000; SD.buyRoom(s, 'bar');
+    SD.celebrate(s, 'a big sale');
+    const e = doTogether(s, 'drink');
+    if (!e || e.type !== 'together') continue;
+    assert.strictEqual(e.toast, 'a big sale');
+    assert.ok(!s.together.celebrate, 'once');
+    ok = true;
+  }
+  assert.ok(ok);
+});
+
+test('0.9.2: joint projects — several sessions using materials; a drone helps for good, a record player plays music, a garden doubles the harvest', () => {
+  const s = benchAt(96); s.time = 5000; s.credits = 3000; s.companion.cond = { energy: 90, stress: 5 };
+  assert.ok(/tech/.test(SD.activityCheck(s, 'project_drone')), 'needs materials');
+  const h0 = SD.crewHelp(s);
+  for (let i = 0; i < 8 && !SD.projectDone(s, 'drone'); i++) { mat(s, 'electronics', 1); mat(s, 'scrap', 1); s.time += SD.REL.gameDay; doTogether(s, 'project_drone'); }
+  assert.ok(SD.projectDone(s, 'drone'), 'finished');
+  assert.ok(/finished/i.test(SD.activityCheck(s, 'project_drone') || ''), 'cannot do it again');
+  s.companion.cond = { energy: 90, stress: 5 };
+  assert.ok(SD.crewHelp(s) > h0, 'her help grew');
+  assert.ok(s.together.moments.some(m => m.key === 'project_drone'), 'a moment');
+  for (let i = 0; i < 8 && !SD.projectDone(s, 'player'); i++) { mat(s, 'electronics', 1); mat(s, 'scrap', 1); s.time += SD.REL.gameDay; doTogether(s, 'project_player'); }
+  assert.ok(s.items.some(x => x.name === 'Restored record player'), 'a record player');
+  SD.setStartStage(s, 'friends');
+  assert.strictEqual(SD.activityCheck(s, 'music'), null, 'music without a record');
+  SD.buyRoom(s, 'greenhouse');
+  for (let i = 0; i < 8 && !SD.projectDone(s, 'garden'); i++) { mat(s, 'seeds', 1); s.time += SD.REL.gameDay; doTogether(s, 'project_garden'); }
+  assert.ok(SD.projectDone(s, 'garden'));
+  mat(s, 'seeds', 1); SD.addItem(s, 'ore.ice', 1, { origin: 'mined', owner: 'ship' }); s.time += SD.REL.gameDay;
+  const sp0 = SD.countItem(s, 'mat.spices', 'ship'); doTogether(s, 'garden');
+  assert.ok(SD.countItem(s, 'mat.spices', 'ship') >= sp0 + 2, 'double harvest');
+});
+
+test('0.9.2: moments — a first time is kept once and goes to her memory', () => {
+  const s = benchAt(97); s.time = 5000; s.credits = 1000; SD.buyRoom(s, 'bar');
+  const e = doTogether(s, 'drink');
+  assert.ok(e.moment && /first drink/.test(e.moment));
+  SD.recordEvents(s, [e]);
+  const ce = s.companion.events.find(x => x.type === 'together');
+  assert.ok(ce.fact && /moment/.test(ce.fact), 'the fact goes to memory');
+  s.time += SD.REL.gameDay; s.tipsy = null; SD.tipsy(s).her = 0; SD.tipsy(s).captain = 0;
+  const e2 = doTogether(s, 'drink');
+  assert.ok(!e2.moment, 'only once');
+  assert.strictEqual(SD.activitiesView(s).moments.length, 1);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

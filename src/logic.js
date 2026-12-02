@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.9.1';      // game build, shown in-game and in the file name
+  const BUILD = '0.9.2';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -188,6 +188,7 @@
     c.stage = STAGES[i];
     if (c.stage !== from) {
       const up = STAGES.indexOf(c.stage) > STAGES.indexOf(from);
+      if (up) celebrate(state, 'the two of you growing closer');
       pushCompanionEvent(state, 'stage', 3, `Your relationship with the captain has changed: ${up ? 'you grew closer and are now' : 'you drifted apart and are now'} ${c.stage} (before: ${from}).`, { from, to: c.stage, fact: STAGE_FACT[c.stage] });
     }
     return c.stage;
@@ -658,7 +659,7 @@
   // How much her help counts right now: trust and energy help, stress hurts.
   function crewHelp(state) {
     const r = state.companion.rel, k = cond(state);
-    const h = (r.trust / 100) * 0.7 + (k.energy / 100) * 0.3 - k.stress / 200 + droneBonus(state) + (state.together ? herDroneLevel(state) * HER_SKILL.helpPerLevel : 0) + (state.wardrobe && wears(state, 'her', 'work') ? GEAR.herWorkHelp : 0);
+    const h = (r.trust / 100) * 0.7 + (k.energy / 100) * 0.3 - k.stress / 200 + droneBonus(state) + (state.together && state.together.projects && state.together.projects.drone && state.together.projects.drone.done ? 0.03 : 0) + (state.together ? herDroneLevel(state) * HER_SKILL.helpPerLevel : 0) + (state.wardrobe && wears(state, 'her', 'work') ? GEAR.herWorkHelp : 0);
     return Math.max(0, Math.min(1, h));
   }
   // 0.7.1: drone parts the captain made and gave her are fitted to her drones: a little more help (capped)
@@ -883,7 +884,7 @@
   // An activity is a proposal: she agrees, joins without much mood, or says no (the usual dice and pressure of a request).
   // It costs game time (an act, like a rest) and sometimes a thing; what it gives is computed by the game, with the daily
   // cap, less for the same activity again within a game day, more when it is something she loves (her interests by tags).
-  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop', dome: 'observation dome', greenhouse: 'greenhouse', music: 'music corner', medbay: 'med bay' };
+  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop', dome: 'observation dome', greenhouse: 'greenhouse', music: 'music corner', medbay: 'med bay', bar: 'bar' };
   const hasRoom = (state, k) => !!(state.ship.rooms && state.ship.rooms[k]);
   function buyRoom(state, k) {
     const R = ROOM_UPGRADES[k];
@@ -908,13 +909,17 @@
     garden: { name: 'Tend the greenhouse together', room: 'greenhouse', time: 60, ease: 2, tags: ['plant'], needsRoom: 'greenhouse', uses: ['plant'], usesOre: 'ice', fx: { stress: -8, affinity: 1 }, harvest: 'mat.spices', wants: ['calm', 'together'] },
     dance:  { name: 'Dance', room: 'music', time: 30, ease: 0, tags: ['music', 'romantic'], needsRoom: 'music', from: 'friends', needs: ['music'], fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['together', 'date'] },
     tend:   { name: 'Tend her wound', room: 'medbay', time: 30, ease: 4, tags: ['care'], needsRoom: 'medbay', injured: true, fx: { stress: -6, trust: 2 }, heal: 0.5, wants: ['attention'] },
+    // 0.9.2
+    drink:  { name: 'Have a drink together', room: 'bar', time: 20, ease: 2, tags: ['drink', 'playful'], needsRoom: 'bar', price: 12, fx: { stress: -6, affinity: 1 }, wants: ['together', 'calm'], best: ['evening', 'night'] },
   };
+  ACTIVITIES.coffee.best = ['morning']; ACTIVITIES.stars.best = ['evening', 'night']; ACTIVITIES.music.best = ['evening', 'night']; ACTIVITIES.dance.best = ['evening', 'night'];
   // 0.9.1: rooms bought at a station; some open activities, some make others stronger
   const ROOM_UPGRADES = {
     dome:       { name: 'Observation dome', price: 400, what: 'the stars from anywhere, and a little more from them' },
     greenhouse: { name: 'Greenhouse', price: 300, what: 'grow things together (seeds + ice): a harvest of spices' },
     music:      { name: 'Music corner', price: 250, what: 'music means more; from "friends": dance' },
     medbay:     { name: 'Med bay', price: 350, what: 'her injury heals twice as fast; tend her wound' },
+    bar:        { name: 'Drinks machine «Abyss Kiss»', price: 200, what: 'have a drink together, celebrate; being tipsy changes things' },
   };
   const RITUAL = { days: 3, window: 5, missAfter: 2, lapseAfter: 5, bonusStress: -3, bonusAff: 1, varietyAt: 3 };
   const TOGETHER = { again: 0.5, love: 1, partial: 0.5 };
@@ -943,7 +948,19 @@
     if (A.notDocked && state.loc.kind === 'station' && !hasRoom(state, 'dome')) return 'Docked: the station blocks the view. Out in space.';
     if (A.injured && !injured(state)) return 'She is not hurt.';
     if (A.usesOre && !countItem(state, 'ore.' + A.usesOre, 'ship')) return `Needs ${ORES[A.usesOre].name.toLowerCase()} in the hold.`;
-    if (A.needs && !findFor(state, A.needs, false)) return `Needs something with ${A.needs.join(' or ')} aboard.`;
+    if (A.price && state.credits < A.price) return `Not enough credits (${A.price} needed).`;
+    if (key === 'drink') {
+      if (tipsy(state).captain >= TIPSY.enough) return 'She says you have had enough for now.';
+      if (injured(state)) return 'Not with her wound.';
+      if (tipsyStage(state, 'her') === 'wasted') return 'She is asleep.';
+    }
+    if (A.project) {
+      const P = PROJECTS[A.project];
+      if (projectDone(state, A.project)) return 'Done: it is finished.';
+      if (P.needsRoom && !hasRoom(state, P.needsRoom)) return `Needs the ${ROOMS[P.needsRoom]} (a station upgrade).`;
+      for (const tags of P.uses) if (!findFor(state, tags, true)) return `Needs ${tags.join(' or ')} to use up.`;
+    }
+    if (A.needs && !findFor(state, A.needs, false) && !(A.needs.includes('music') && projectDone(state, 'player'))) return `Needs something with ${A.needs.join(' or ')} aboard.`;
     if (A.uses && !findFor(state, A.uses, true)) return `Needs ${A.uses.join(' or ')} to use up.`;
     return null;
   }
@@ -956,8 +973,12 @@
       list: Object.entries(ACTIVITIES).map(([key, A]) => {
         let chance = null;
         if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
-        return { key, name: A.name, room: A.room, time: A.time, reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance };
-      }) };
+        const pr = A.project ? (projects(state)[A.project] || { n: 0, done: false }) : null;
+        return { key, name: A.name, room: A.room, time: A.time, reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance,
+          price: A.price || 0, best: A.best ? A.best.includes(watchOf(state)) : false, project: pr ? { n: pr.n, of: PROJECTS[A.project].sessions, done: pr.done, result: PROJECTS[A.project].result } : null };
+      }), watch: watchView(state), moments: (together(state).moments || []).slice(),
+      tipsy: { her: tipsyStage(state, 'her'), captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') || hungover(state, 'captain') },
+      toast: together(state).celebrate && state.time - together(state).celebrate.t < REL.gameDay ? together(state).celebrate.what : null };
   }
   function startActivity(state, key, scene) {
     const why = activityCheck(state, key);
@@ -969,6 +990,8 @@
     let used = null;
     if (A.uses) { const it = findFor(state, A.uses, true); used = itemName(it); it.qty -= 1; state.items = items(state).filter(x => x.qty > 0); }
     if (A.usesOre) takeItem(state, 'ore.' + A.usesOre, 1, 'ship');
+    if (A.price) state.credits -= A.price;
+    if (A.project) for (const tags of PROJECTS[A.project].uses) { const it = findFor(state, tags, true); used = (used ? used + ', ' : '') + itemName(it); it.qty -= 1; state.items = items(state).filter(x => x.qty > 0); }
     if (A.minigame) {   // the card game is played on screen; its result comes back through finishSpeed
       const seed = hash32(state.seed, 'speed', together(state).n, Math.floor(state.time));
       together(state).speed = Object.assign(together(state).speed || { captain: 0, her: 0 }, { live: { seed, outcome: ck.outcome, line: ck.line, scene: scene !== false } });
@@ -977,6 +1000,74 @@
     state.act = { type: 'together', key, elapsed: 0, duration: A.time, outcome: ck.outcome, line: ck.line, scene: scene !== false, used };
     return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used }] };
   }
+  // ---------- 0.9.2: ship watches — the phase of the game day ----------
+  const WATCHES = ['morning', 'day', 'evening', 'night'];
+  function watchView(state) {
+    const f = (state.time % REL.gameDay) / REL.gameDay;
+    return { watch: WATCHES[Math.min(3, Math.floor(f * 4))], day: Math.floor(state.time / REL.gameDay) + 1, progress: f, nextIn: Math.ceil(REL.gameDay - state.time % REL.gameDay) };
+  }
+  const watchOf = state => watchView(state).watch;
+
+  // ---------- 0.9.2: the drinks machine and being tipsy ----------
+  // Both of you have a level 0-100 that drops with game time. Stages change her dice, her speech (told to the model) and
+  // what she does on her own. The consent line is code: when she is drunk, acts of intimacy are a "not like this" with no
+  // roll and no pressure; very drunk — only care. A night of too much leaves a hangover until the day watch.
+  const TIPSY = { perDrink: 22, decay: 0.08, stages: [[0, 'sober'], [15, 'tipsy'], [35, 'merry'], [60, 'drunk'], [85, 'wasted']], hangoverFrom: 60, price: 12, enough: 60 };
+  function tipsy(state) { const T = together(state); if (!T.tipsy) T.tipsy = { her: 0, captain: 0, peak: { her: 0, captain: 0 }, hangover: { her: -1, captain: -1 } }; return T.tipsy; }
+  function tipsyStage(state, who) { const v = tipsy(state)[who]; let st = 'sober'; for (const [n, k] of TIPSY.stages) if (v >= n) st = k; return st; }
+  const STAGE_IX = k => TIPSY.stages.findIndex(x => x[1] === k);
+  function hungover(state, who) { const t = tipsy(state), w = watchView(state); return t.hangover[who] === w.day && w.watch === 'morning'; }
+  const TIPSY_VOICE = {
+    tipsy: 'You had a drink or two: you are looser, you laugh more, your jokes are bolder.',
+    merry: 'You are merry from drinking: you say what you think, interrupt, flirt more easily; compliments and confessions come easier.',
+    drunk: 'You are drunk: you mix up words, jump between topics, swing from laughing to being moved; you may sing or say something heartfelt. You are in no state for anything intimate tonight, and you say so if it comes up.',
+    wasted: 'You are very drunk: short slurred phrases, you are falling asleep; you need care, nothing else.',
+  };
+  function tipsyTick(state, dt) {
+    const t = tipsy(state), day = watchView(state).day;
+    if (t.day == null) t.day = day;
+    if (day !== t.day) { for (const who of ['her', 'captain']) if (t.peak[who] === t.day) t.hangover[who] = day; t.day = day; }   // the morning after a heavy night
+    for (const who of ['her', 'captain']) {
+      if (t[who] > 0) t[who] = Math.max(0, t[who] - TIPSY.decay * dt);
+      if (t[who] >= TIPSY.hangoverFrom) t.peak[who] = day;
+    }
+  }
+  // what happens when she is tipsy (picked by the game; the model plays it): by stage, from her state and her things
+  const TIPSY_EVENTS = {
+    tipsy: [{ k: 'laugh', text: 'You burst out laughing and tell the captain a silly story from your past.' }, { k: 'song', text: 'You put on your favourite music and hum along.' }],
+    merry: [{ k: 'secret', text: 'Merry and open, you tell the captain something you have never said aloud before (make it true to who you are).', fact: 'One tipsy evening I told the captain a secret I had never said aloud.' },
+            { k: 'dare', text: 'You dare the captain to a game of Speed — loser makes breakfast.' }, { k: 'flirt', text: 'You flirt with the captain, more openly than usual.' }],
+    drunk: [{ k: 'confession', text: 'Drunk, you say something heartfelt about what the captain means to you. You will remember it in the morning.', fact: 'Drunk one night, I told the captain what they mean to me. I remember it.' },
+            { k: 'hug', text: 'You ask the captain for a hug — just a hug, nothing more.' }, { k: 'cry', text: 'Something sad comes up and you cry a little; you need the captain to just be there.', stress: 50 }],
+    wasted: [{ k: 'asleep', text: 'You fall asleep on the captain\'s shoulder. They help you to your cabin.', fact: 'The captain carried me to my cabin when I had too much to drink, and nothing else happened. I trust them for it.' }],
+  };
+  function tipsyEvent(state) {
+    const st = tipsyStage(state, 'her'), list = (TIPSY_EVENTS[st] || []).filter(e => !e.stress || cond(state).stress >= e.stress);
+    if (!list.length) return null;
+    const e = list[Math.floor(roll(state) * list.length)];
+    if (e.k === 'asleep') { const d = gainCapped(state, 'trust', 1); }
+    return e;
+  }
+
+  // ---------- 0.9.2: joint projects and moments ----------
+  // A project takes several sessions (each a light request roll, using up materials); the last one makes something real.
+  const PROJECTS = {
+    drone:  { name: 'Build a drone from scratch', room: 'workshop', sessions: 3, uses: [['tech'], ['metal']], result: 'her own drone (her help +0.03 for good)', moment: 'the drone you built together from scratch' },
+    player: { name: 'Restore an old record player', room: 'cabin', sessions: 3, uses: [['tech'], ['metal']], result: 'a record player on display (music without a record)', moment: 'the old record player you brought back to life together' },
+    garden: { name: 'Lay out a real garden', room: 'greenhouse', needsRoom: 'greenhouse', sessions: 3, uses: [['plant']], result: 'the greenhouse harvest doubles', moment: 'the garden you laid out together' },
+  };
+  for (const [k, P] of Object.entries(PROJECTS)) ACTIVITIES['project_' + k] = { name: P.name, room: P.room, time: 70, ease: 2, tags: ['project'], project: k, fx: { stress: -4, affinity: 1 }, wants: ['together'] };
+  function projects(state) { const T = together(state); if (!T.projects) T.projects = {}; return T.projects; }
+  const projectDone = (state, k) => !!(projects(state)[k] && projects(state)[k].done);
+  // a moment: a first time worth remembering, written to her memory (once each)
+  function moment(state, key, text) {
+    const T = together(state); if (!T.moments) T.moments = [];
+    if (T.moments.some(m => m.key === key)) return null;
+    const m = { key, text, day: watchView(state).day };
+    T.moments.push(m);
+    return m;
+  }
+
   // ---------- 0.9.1: rituals — what you do regularly becomes yours ----------
   // An activity done on RITUAL.days different game days within the last RITUAL.window days is a ritual: a small steady bonus;
   // missed for RITUAL.missAfter days she notices (once); after RITUAL.lapseAfter days without it, it fades.
@@ -985,6 +1076,7 @@
     return new Set(together(state).recent.filter(r => r.key === key && today - Math.floor(r.t / REL.gameDay) < RITUAL.window).map(r => Math.floor(r.t / REL.gameDay)));
   }
   function isRitual(state, key) {
+    if (ACTIVITIES[key] && ACTIVITIES[key].project) return false;   // 0.9.2: a project is not a ritual
     const T = together(state), today = Math.floor(state.time / REL.gameDay);
     const last = T.recent.filter(r => r.key === key).reduce((m, r) => Math.max(m, Math.floor(r.t / REL.gameDay)), -1e9);
     if (today - last >= RITUAL.lapseAfter) return false;
@@ -1026,6 +1118,7 @@
     let ms = SPEED.base - SPEED.skillStep * Math.min(10, sk) - (k.energy - 50) * 4 + (k.stress - 30) * 5;
     if (['happy', 'playful', 'excited'].includes(state.companion.mood)) ms -= 150;
     if (['tired', 'sad'].includes(state.companion.mood)) ms += 200;
+    if (state.together && state.together.tipsy) ms += 180 * Math.max(0, STAGE_IX(tipsyStage(state, 'her')));   // 0.9.2: slower when tipsy
     return { ms: Math.max(SPEED.min, Math.round(ms)), mistake: Math.max(0.03, Math.min(0.3, SPEED.mistake + (k.stress - 30) / 400 - sk / 100)) };
   }
   function newSpeed(seed) {
@@ -1092,12 +1185,15 @@
     const fx = A.fx, ch = [];
     const ritual = isRitual(state, act.key);
     const roomBoost = (act.key === 'stars' && hasRoom(state, 'dome')) || (act.key === 'music' && hasRoom(state, 'music')) ? 1 : 0;
+    const watchBoost = A.best && A.best.includes(watchOf(state)) ? 1 : 0;   // 0.9.2: the right time of the day
+    const cel = act.key === 'drink' && T.celebrate && state.time - T.celebrate.t < REL.gameDay ? T.celebrate.what : null;   // a toast
+    if (act.key === 'drink') { const tp = tipsy(state); tp.her = Math.min(100, tp.her + TIPSY.perDrink); tp.captain = Math.min(100, tp.captain + TIPSY.perDrink); if (cel) T.celebrate = null; }
     if (ritual) stressAdd(state, RITUAL.bonusStress);
     if (fx.stress) stressAdd(state, fx.stress * mult * (loves ? 1.5 : 1) * (roomBoost ? 1.5 : 1));
     if (fx.energy) energyAdd(state, fx.energy * mult);
     const gain = (k, n) => { if (!n) return; const d = gainCapped(state, k, Math.max(1, Math.round(n * mult))); if (d) ch.push(`${k} +${d}`); };
     if (mult >= 0.5 || again === 0) {
-      gain('affinity', (fx.affinity || 0) + (loves ? TOGETHER.love : 0) + roomBoost + (ritual && again === 0 ? RITUAL.bonusAff : 0));
+      gain('affinity', (fx.affinity || 0) + (loves ? TOGETHER.love : 0) + roomBoost + watchBoost + (cel ? 1 : 0) + (ritual && again === 0 ? RITUAL.bonusAff : 0));
       gain('trust', fx.trust || 0);
       const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel));
       if (fx.intimacy || (fx.intimacyFrom && stage >= CHECK.stages.indexOf(fx.intimacyFrom))) gain('intimacy', fx.intimacy || 1);
@@ -1112,8 +1208,29 @@
     if (A.harvest) addItem(state, A.harvest, 1, { origin: 'crafted', owner: 'ship', q: 2 });
     if (A.heal && state.companion.injury && state.time < state.companion.injury.until) state.companion.injury.until = state.time + (state.companion.injury.until - state.time) * A.heal;
     const nowRitual = !ritual && isRitual(state, act.key);
+    // 0.9.2: a project session; the last one makes something real
+    let projectStep = null;
+    if (A.project) {
+      const P = PROJECTS[A.project], pr = projects(state)[A.project] || (projects(state)[A.project] = { n: 0, done: false });
+      pr.n = Math.min(P.sessions, pr.n + (act.outcome === 'partial' ? 0.5 : 1));
+      if (pr.n >= P.sessions && !pr.done) {
+        pr.done = true;
+        if (A.project === 'player') { const it = addItem(state, 'craft.decor', 1, { unique: true, origin: 'crafted', owner: 'captain', q: 3, cond: 100, rarity: 2, value: 120, name: 'Restored record player', tags: ['decor', 'music', 'cosy', 'handmade'], named: true, looks: 'an old record player, polished and humming again' }); it.placed = items(state).filter(x => x.placed).length < DECOR.slots; }
+        celebrate(state, 'a finished project');
+      }
+      projectStep = { n: pr.n, of: P.sessions, done: pr.done, name: P.name, result: P.result };
+    }
+    // 0.9.2: a first time worth remembering
+    const firsts = { stars: 'the first time you watched the stars together', dance: 'your first dance together', drink: 'your first drink together', cards: 'your first game of Speed', garden: 'the first time you gardened together' };
+    let mo = act.outcome !== 'refused' && firsts[act.key] ? moment(state, act.key, firsts[act.key]) : null;
+    if (projectStep && projectStep.done) mo = moment(state, 'project_' + A.project, PROJECTS[A.project].moment);
+    // 0.9.2: being tipsy: something happens (the game picks; the model plays it)
+    const te = act.key === 'drink' ? tipsyEvent(state) : null;
     if (ch.length) updateStage(state);
-    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, scene: act.scene, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
+    if (A.harvest && projectDone(state, 'garden')) addItem(state, A.harvest, 1, { origin: 'crafted', owner: 'ship', q: 2 });   // a real garden: twice the harvest
+    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, scene: act.scene || !!mo || !!te, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
+      watch: watchBoost ? watchOf(state) : null, toast: cel, tipsy: act.key === 'drink' ? tipsyStage(state, 'her') : null, tipsyEvent: te ? te.text : null, project: projectStep, moment: mo ? mo.text : null,
+      fact: mo ? `A moment I keep: ${mo.text} with the captain.` : te && te.fact ? te.fact : null,
       relLines: ch.length ? [`${ch.join(', ')} (time together: ${A.name.toLowerCase()})`] : [] }];
   }
 
@@ -1260,6 +1377,18 @@
     add(moodMod, 'mood', moodMod < 0 ? `you are ${mood}` : `you are in a good mood (${mood})`);
     if ((c.gifts || []).some(g => state.time - g.t < CHECK.giftWindow)) add(1, 'gift', 'you are still warm from the captain\'s gift');
     if ((c.events || []).some(e => (e.type === 'hazard' || e.type === 'towed') && state.time - e.time < CHECK.badWindow)) add(-2, 'trouble', 'something bad just happened to the ship; you are not in the mood');
+    // 0.9.2: being tipsy — looser at first (a plus to the roll); drunk: acts of intimacy are not possible; very drunk: only comfort
+    if (state.together) {
+      const st = tipsyStage(state, 'her'), ix = STAGE_IX(st);
+      if (st === 'tipsy' && (wordsCheck || ['request', 'comfort', 'persuade'].includes(a.type))) add(1, 'tipsy', 'you have had a drink or two and feel looser');
+      if (st === 'merry') { if (wordsCheck) add(2, 'tipsy', 'you are merry and open'); else if (a.type === 'intimacy' && a.size === 2) add(1, 'tipsy', 'you are merry and open'); }
+      if (hungover(state, 'her')) add(-1, 'hangover', 'you have a hangover');
+      if (ix >= STAGE_IX('drunk') && ((a.type === 'intimacy' && a.size >= 2) || (ix >= STAGE_IX('wasted') && a.type !== 'comfort'))) {
+        const check = { id: (ck.n || 0) + 1, type: a.type, size: a.size, goal: a.goal, d20: null, dc: 0, total: null, mods: [], outcome: 'refused', crit: null, gated: false, consent: true, noticed: false, hurt: false, changes: {}, reasons: ['you have had too much to drink: not like this, not tonight'],
+          line: `🎲 ${cap(a.type)} (${a.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')}): not like this — she has had too much to drink (no roll)`, t: Math.floor(state.time) };
+        ck.n = check.id; ck.pending = check; return check;
+      }
+    }
     // 0.9.0: some asks are light by nature (a coffee together); something she loves is easier to say yes to
     if (raw && raw.ease) add(Math.max(-5, Math.min(5, Math.round(raw.ease))), 'light', 'it is a light, pleasant thing to agree to');
     if (raw && raw.loves) add(2, 'loves it', 'it is something you love doing');
@@ -2295,6 +2424,8 @@
       locker: Object.entries(named('captain')).map(([k, n]) => `${n} x ${k}`),
       herThings: items(state).filter(x => x.owner === 'her').map(itemName),
       decor: decorItems(state).map(itemName), cosiness: cosiness(state),
+      watch: watchView(state).watch, gameDay: watchView(state).day,
+      tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
@@ -2346,6 +2477,9 @@
       case 'together': return [e.scene ? 3 : 1, `You and the captain spent time together: ${e.name.toLowerCase()}` + (e.used ? ` (using ${e.used})` : '') +
         (e.speed ? (e.speed.abandoned ? ' The captain walked away from the game in the middle: it counts as your win.' : e.speed.won ? ` The captain won${e.speed.close ? ', barely' : ''}: you want a rematch.` : ` You won${e.speed.close ? ', barely' : ''}: tease the captain a little.`) + ` The score between you is ${e.speed.score[0]}:${e.speed.score[1]} (captain : you).` : '') +
         (e.nowRitual ? ' This is becoming your thing, a ritual of yours.' : e.ritual ? ' It is your ritual: it feels like home.' : '') + (e.harvest ? ` The greenhouse gave a little harvest: ${e.harvest}.` : '') +
+        (e.toast ? ` It is a toast: to ${e.toast}.` : '') + (e.tipsyEvent ? ' ' + e.tipsyEvent : '') +
+        (e.project ? (e.project.done ? ` You finished it together: ${e.project.result}. A real thing you made together.` : ` Progress on the project: ${e.project.n}/${e.project.of}.`) : '') +
+        (e.moment ? ` This is a moment you will keep: ${e.moment}. Play it out fully.` : '') +
         (e.outcome === 'partial' ? '. You went along, but your heart was not quite in it.' : e.loves ? '. You love this.' : '.') + (e.again ? ' (Again today: it is nice, but not new.)' : '') + (e.scene ? ' Play the moment out: a short scene, in character.' : '')];
       case 'togetherNo': return [2, `The captain suggested: ${e.name.toLowerCase()}. You said no for now (the game decided; play it in character, kindly or not).`];
       case 'togetherStart': return [0, `You and the captain began: ${e.name.toLowerCase()}.`];
@@ -2401,6 +2535,8 @@
     const c = state.companion;
     let rule = null;
     if (e.type === 'sold' && e.earned >= LIFE.sold.min) rule = LIFE.sold;
+    if (e.type === 'sold' && e.earned >= 300) celebrate(state, 'a big sale');
+    if (e.type === 'encounterEnd' && e.fight === 'won') celebrate(state, 'a won fight');
     else if (e.type === 'assistAvoid') rule = LIFE.assistAvoid;
     else if (e.type === 'hazard') {
       // her own idea, no blame: the risky-rock wish is being fulfilled right now (same drill) or was just fulfilled
@@ -2410,7 +2546,7 @@
     else if (e.type === 'towed') rule = LIFE.towed;
     else if (e.type === 'jumped') {
       if (!c.sectorsSeen) c.sectorsSeen = [0];
-      if (!c.sectorsSeen.includes(state.sector)) { c.sectorsSeen.push(state.sector); rule = LIFE.jumpedNew; }
+      if (!c.sectorsSeen.includes(state.sector)) { c.sectorsSeen.push(state.sector); rule = LIFE.jumpedNew; celebrate(state, 'a new sector'); }
     } else if (e.type === 'rested') {
       // 0.8.1: something to rest in; at "close" and with a date wish just done, something for the evening
       const dressed = dressFor(state, CHECK.stages.indexOf(c.stage || relStage(c.rel)) >= 3 ? 'date' : 'rest');
@@ -2456,10 +2592,12 @@
       case 'herDressed': return `${name} changed into ${e.names.join(', ')}.`;
       case 'togetherNo': return `${e.line} · ${name} says not now`;
       case 'roomBuilt': return null;
-      case 'together': return `Time together: ${e.name}` + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
+      case 'together': return `Time together: ${e.name}` + (e.toast ? ` · a toast to ${e.toast}` : '') + (e.tipsy && e.tipsy !== 'sober' ? ` · ${name} is ${e.tipsy}` : '') + (e.project ? (e.project.done ? ` · finished: ${e.project.result}` : ` · ${e.project.n}/${e.project.of}`) : '') + (e.moment ? ` · a moment: ${e.moment}` : '') + (e.watch ? ` · the ${e.watch} watch suits it` : '') + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
       default: return null;
     }
   }
+  // 0.9.2: something worth a toast happened (a big sale, a won fight, a new sector, closer stage, a finished project)
+  function celebrate(state, what) { if (state.companion) together(state).celebrate = { what, t: Math.floor(state.time) }; }
   function recordEvents(state, events) {
     const c = state.companion;
     for (const e of events) {
@@ -2480,6 +2618,7 @@
       if (importance > 0) {
         extra = extra || {};
         if (!extra.note) { const n = eventNote(state, e); if (n) extra.note = n; }
+        if (e.fact && !extra.fact) extra.fact = e.fact;   // 0.9.2: any event may carry a memory (a moment, a secret)
         if (e.type === 'crafted' || e.type === 'askWear') extra.noteKind = 'roll';
         if (e.type === 'herDressed' || e.type === 'together') extra.noteKind = 'want';
         if (e.type === 'togetherNo') extra.noteKind = 'roll';
@@ -2827,6 +2966,7 @@
       if (act.type === 'drill' || act.type === 'scan') energyAdd(state, -0.15 * dt);
       if (act.type === 'craft' && act.job.help) energyAdd(state, -0.05 * dt);
       if (state.companion) { const cz = cosiness(state); if (cz) stressAdd(state, -DECOR.perSec * cz * dt); }   // 0.7.1: a cosy ship
+      if (state.companion) tipsyTick(state, dt);   // 0.9.2
       if (state.companion) { const dd = Math.floor(state.time / REL.gameDay), T = together(state); if (T.lastDay !== dd) { T.lastDay = dd; ritualsTick(state); } }   // 0.9.1: missed rituals, once a game day   // her drones and hands at the bench
       if (act.type === 'rest') { energyAdd(state, 3 * dt); stressAdd(state, -1.5 * dt); }
       act.elapsed = Math.min(act.duration, act.elapsed + dt);
@@ -2914,9 +3054,10 @@
     const f = asteroidLeft(state, sec, a) / a.amount;
     return (f > 0.6 ? 1 : f < 0.25 ? -1 : 0) + (a.rich && f >= 0.25 ? 1 : 0);
   }
+  function tipsyDrill(state) { const c = state.together && state.together.tipsy ? tipsyStage(state, 'captain') : 'sober'; return c === 'merry' ? 1.2 : c === 'drunk' || c === 'wasted' ? 1.4 : 1; }
   function drillRisk(state, a, mode) {
     const help = state.companion && !(a.hazard && refusalActive(state)) ? crewHelp(state) : 0;
-    const base = DRILL.risk[a.stability || 0] * DRILL.modes[mode].risk;
+    const base = DRILL.risk[a.stability || 0] * DRILL.modes[mode].risk * tipsyDrill(state);   // 0.9.2: drilling tipsy
     return { base, withHelp: base * (1 - 0.6 * help) };
   }
   function drillYield(state, sec, a, mode) {
@@ -2966,7 +3107,7 @@
     const refused = !!(state.companion && a.hazard && refusalActive(state));
     const help = state.companion && !refused ? crewHelp(state) : 0;
     const risky = (a.stability || 0) > 0;
-    const base = DRILL.risk[a.stability || 0] * DRILL.modes[mode].risk;
+    const base = DRILL.risk[a.stability || 0] * DRILL.modes[mode].risk * tipsyDrill(state);   // 0.9.2: drilling tipsy
     const hazardRoll = risky ? roll(state) : 1;
     if (risky && hazardRoll >= base * (1 - 0.6 * help) && hazardRoll < base) {
       events.push({ type: 'assistAvoid' });
@@ -3072,6 +3213,7 @@
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together,

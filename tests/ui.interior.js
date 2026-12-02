@@ -69,6 +69,34 @@ const C = require('../src/companion.js');
     await page.locator('#screen-interior button', { hasText: /^Back/ }).first().click(); await page.waitForTimeout(150);
   }
 
+  // 0.9.2: the watch by the clock; the drinks machine — fit it, have a drink, she gets tipsy, a moment is kept
+  if (!/Day \d+/.test(await page.textContent('#watch'))) errors.push('no watch by the clock');
+  const dr = await saved(); dr.credits = 2000; dr.ship.rooms = Object.assign(dr.ship.rooms || {}, { bar: true });
+  for (let k = 0; k < 60; k++) {   // a game where she says yes to the drink (the dice follow rng)
+    const t = SD.deserialize(SD.serialize(Object.assign(SD.newGame(1), dr)));
+    const r = SD.startActivity(t, 'drink'); if (r.ok && r.events[0].type === 'togetherStart') break;
+    dr.rng += 1;
+  }
+  const pageD = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  pageD.on('pageerror', e => errors.push('pageerror (drink): ' + e.message));
+  await pageD.addInitScript(v => { localStorage.setItem('spacedream.uilang', 'en'); localStorage.setItem('spacedream.save', v); }, SD.serialize(Object.assign(SD.newGame(1), dr)));
+  await pageD.goto(url); await pageD.waitForTimeout(400);
+  await pageD.click('nav button[data-view="comms"]'); await pageD.waitForTimeout(100);
+  await pageD.locator('#view-comms button', { hasText: /^Time together/ }).click(); await pageD.waitForTimeout(200);
+  const di = await pageD.textContent('#screen-interior');
+  for (const x of ['watch, day', 'Have a drink together', 'Build a drone from scratch']) if (!di.includes(x)) errors.push('interior lacks: ' + x);
+  await pageD.locator('#screen-interior button', { hasText: /^Have a drink together/ }).click(); await pageD.waitForTimeout(200);
+  const savedD = () => pageD.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data));
+  if ((await savedD()).act?.type === 'together') {
+    await pageD.waitForFunction(() => !JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).act, null, { timeout: 60000 }).catch(() => errors.push('the drink never finished'));
+    await pageD.waitForTimeout(300);
+    const g = await savedD();
+    if (!(g.together.tipsy && g.together.tipsy.her > 0)) errors.push('she is not tipsy after a drink');
+    if (!(g.together.moments || []).some(m => m.key === 'drink')) errors.push('no moment for the first drink');
+    if (!(await pageD.textContent('#screen-interior')).includes('Moments you keep')) errors.push('moments not shown');
+    await pageD.screenshot({ path: 'shots/interior-drink.png', fullPage: true });
+  } else console.log('she said no to the drink (dice); the drink part is skipped');
+
   // a tab leaves the interior
   await page.click('nav button[data-view="ship"]'); await page.waitForTimeout(200);
   if (await page.evaluate(() => document.body.classList.contains('mode-interior'))) errors.push('the tab did not leave the interior');
