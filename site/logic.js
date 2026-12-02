@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.6.0.50';      // game build, shown in-game and in the file name
+  const BUILD = '0.6.1.52';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -324,6 +324,38 @@
     cobalt: { tags: ['ore', 'metal'], rarity: 1 }, crystal: { tags: ['ore', 'crystal'], rarity: 2 } };
   for (const k of ORE_KEYS) ITEM_DEFS['ore.' + k] = { kind: 'ore', name: ORES[k].name, desc: null, tags: ORE_META[k].tags, rarity: ORE_META[k].rarity, mass: 1, value: ORES[k].base, store: 'hold', ore: k };
   for (const [k, it] of Object.entries(ITEMS)) ITEM_DEFS['gift.' + k] = { kind: it.kind === 'keepsake' ? 'gift' : 'consumable', name: it.name, desc: it.desc, tags: [it.cat], rarity: it.price >= 100 ? 1 : 0, mass: 0, value: it.price, store: 'captain', shop: k };
+  // 0.6.1: trade goods — materials for later crafting; for now they are bought, carried and sold.
+  // tags are the same words her wish hooks use (food, music, tech…), so a gift and a material speak one language.
+  const GOODS = {
+    scrap:       { name: 'Scrap metal',      tags: ['metal'],                                   rarity: 0, value: 6,  desc: 'Bent plates and offcuts. Melts down into anything.' },
+    electronics: { name: 'Electronics',      tags: ['tech', 'conductive'],                      rarity: 1, value: 30, desc: 'Boards, chips and wiring.' },
+    servo:       { name: 'Servo motors',     tags: ['tech', 'metal'],                           rarity: 1, value: 40, desc: 'Small motors for drones and gadgets.' },
+    polymer:     { name: 'Polymer sheets',   tags: ['soft', 'flexible'],                        rarity: 0, value: 12, desc: 'Light, tough, easy to shape.' },
+    synthcloth:  { name: 'Synthetic fabric', tags: ['fabric', 'soft'],                          rarity: 0, value: 15, desc: 'A roll of hard-wearing cloth.' },
+    silk:        { name: 'Silk',             tags: ['fabric', 'silk', 'soft', 'romantic'],      rarity: 2, value: 60, desc: 'Real silk, grown on an orbital farm.' },
+    leather:     { name: 'Synth leather',    tags: ['leather'],                                 rarity: 1, value: 25, desc: 'Supple, dark, smells new.' },
+    lace:        { name: 'Lace',             tags: ['fabric', 'soft', 'explicit'],              rarity: 1, value: 45, desc: 'Fine lace, made for close company.', adult: true },
+    spices:      { name: 'Spices',           tags: ['food', 'organic'],                         rarity: 0, value: 18, desc: 'Jars of real spice from the farms.' },
+    seeds:       { name: 'Seeds and seedlings', tags: ['plant', 'organic'],                     rarity: 0, value: 14, desc: 'Something green for a ship.' },
+  };
+  for (const [k, g] of Object.entries(GOODS)) ITEM_DEFS['mat.' + k] = { kind: 'material', name: g.name, desc: g.desc, tags: g.tags, rarity: g.rarity, mass: 1, value: g.value, store: 'hold', adult: !!g.adult };
+  // Station types: what a station makes (sold cheaper, in stock) and what it lacks (bought dearer). Ore is always bought;
+  // a mining station pays the full ore price (the 0.5 economy at home), the others a little less.
+  const STATIONS = {
+    mining: { name: 'mining station',          makes: ['scrap', 'polymer'],                         needs: ['food', 'plant', 'tech'],         ore: 1,    spread: 0.25 },
+    agri:   { name: 'agri-textile station',    makes: ['spices', 'seeds', 'synthcloth', 'silk', 'leather', 'lace'], needs: ['metal', 'tech'], ore: 0.9, spread: 0.25 },
+    tech:   { name: 'tech station',            makes: ['electronics', 'servo', 'polymer'],          needs: ['metal', 'crystal', 'conductive'], ore: 0.9, spread: 0.25 },
+    hub:    { name: 'trade hub',               makes: ['electronics', 'synthcloth', 'silk', 'lace', 'spices', 'seeds', 'leather', 'scrap'], needs: [], ore: 0.95, spread: 0.15 },
+  };
+  const TRADE = { makes: 0.8, needs: 1.25, stock: [3, 8], rareStock: [1, 2], restock: 600, giftSell: 0.5,
+    quality: [0.6, 0.8, 1, 1.3, 1.7], cond: c => 0.3 + 0.7 * Math.max(0, Math.min(100, c)) / 100 };
+  // A station's type comes from the seed: the home sector is always a mining station, so 0.5 runs stay as they were.
+  function stationType(state, sectorId) {
+    const id = sectorId == null ? state.sector : sectorId;
+    if (id === 0) return 'mining';
+    const r = mulberry32(hash32(state.seed, 'station', id))();
+    return r < 0.3 ? 'mining' : r < 0.55 ? 'agri' : r < 0.8 ? 'tech' : 'hub';
+  }
   const STORE = { captainMax: 20 };   // the captain's locker holds this many things (the hold is by mass: cargoMax)
   const OWNER_OF = { hold: 'ship', captain: 'captain' };
 
@@ -367,7 +399,7 @@
       const D = ITEM_DEFS[x.def] || {};
       return { id: x.id, def: x.def, name: D.name || x.def, desc: D.desc || null, kind: D.kind, qty: x.qty, q: x.q, cond: x.cond, origin: x.origin, tags: D.tags || [],
         rarity: D.rarity || 0, rarityName: RARITY[D.rarity || 0], keepsake: !!x.keepsake, t: x.t || 0,
-        value: D.ore ? price(state, D.ore) : D.value, shop: D.shop || null, ore: D.ore || null };
+        value: D.ore ? price(state, D.ore) : sellPrice(state, x.def, x.q, x.cond), shop: D.shop || null, ore: D.ore || null };
     };
     const of = o => items(state).filter(x => x.owner === o).map(stack);
     return { hold: { used: cargoUsed(state), max: state.ship.cargoMax, stacks: of('ship') }, mine: { used: lockerUsed(state), max: STORE.captainMax, stacks: of('captain') }, hers: { stacks: of('her') } };
@@ -1542,7 +1574,7 @@
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
-    let location = state.loc.kind === 'station' ? 'docked at the station' : state.loc.kind === 'asteroid' ? 'clamped to an asteroid' : 'drifting in open space';
+    let location = state.loc.kind === 'station' ? `docked at the ${STATIONS[stationType(state)].name}` : state.loc.kind === 'asteroid' ? 'clamped to an asteroid' : 'drifting in open space';
     let target = '', danger = '';
     if (a && a.type === 'travel') { location = 'in flight'; target = a.target.kind === 'station' ? 'heading to the station' : 'heading to an asteroid'; }
     if (a && a.type === 'drill') location = 'drilling an asteroid';
@@ -1743,7 +1775,106 @@
   }
   function price(state, ore, sectorId) {
     const sat = market(state, sectorId)[ore] || 0;
-    return Math.max(1, Math.round(ORES[ore].base * Math.pow(CFG.marketDecay, sat)));
+    const id = sectorId == null ? state.sector : sectorId;
+    return Math.max(1, Math.round(ORES[ore].base * STATIONS[stationType(state, id)].ore * Math.pow(CFG.marketDecay, sat)));
+  }
+  // ---------- 0.6.1: the station market for any item ----------
+  // saturation in both directions: selling pushes the price down, buying pushes it up; it drifts back with game time.
+  const marketKey = def => (ITEM_DEFS[def] && ITEM_DEFS[def].ore) || def;
+  function demand(state, def) {
+    const D = ITEM_DEFS[def], st = STATIONS[stationType(state)], k = def.split('.')[1];
+    if (D.ore) return st.ore;
+    if (st.makes.includes(k)) return TRADE.makes;
+    if (D.tags.some(t => st.needs.includes(t))) return TRADE.needs;
+    return 1;
+  }
+  // quality 2 and condition 100 are the base price (ore from the drill is exactly that)
+  function unitValue(def, q, cond) { return ITEM_DEFS[def].value * TRADE.quality[Math.max(0, Math.min(4, q == null ? 2 : q))] * TRADE.cond(cond == null ? 100 : cond); }
+  // What the station pays for one unit now (a gift sells for half its shop price: buying to resell never pays).
+  function sellPrice(state, def, q, cond, satShift) {
+    const D = ITEM_DEFS[def];
+    const sat = (market(state)[marketKey(def)] || 0) + (satShift || 0);
+    const base = D.shop ? D.value * TRADE.giftSell : unitValue(def, q, cond) * demand(state, def);
+    return Math.max(1, Math.round(base * Math.pow(CFG.marketDecay, sat)));
+  }
+  // What the station asks for one unit: the sell price plus the spread; a hub's spread is smaller.
+  function buyPrice(state, def, satShift) {
+    const D = ITEM_DEFS[def];
+    if (D.shop) return D.value;   // shop gifts keep their fixed price
+    const sat = (market(state)[marketKey(def)] || 0) + (satShift || 0);
+    return Math.max(2, Math.round(unitValue(def, 2, 100) * demand(state, def) * (1 + STATIONS[stationType(state)].spread) * Math.pow(CFG.marketDecay, sat)));
+  }
+  // The station's stock of trade goods: fixed by seed, sector and delivery (one per game day); buying takes from it.
+  function stationStock(state) {
+    const type = stationType(state), delivery = Math.floor(state.time / TRADE.restock), key = String(state.sector);
+    if (!state.stock) state.stock = {};
+    let st = state.stock[key];
+    if (!st || st.delivery !== delivery) {
+      const r = mulberry32(hash32(state.seed, 'stock', state.sector, delivery));
+      const left = {};
+      for (const k of STATIONS[type].makes) {
+        const D = ITEM_DEFS['mat.' + k];
+        const [a, b] = D.rarity >= 2 ? TRADE.rareStock : TRADE.stock;
+        if (D.rarity >= 2 && type !== 'hub' && r() < 0.5) continue;   // rare goods are not always in
+        left['mat.' + k] = a + Math.floor(r() * (b - a + 1));
+      }
+      st = state.stock[key] = { delivery, left };
+    }
+    return st;
+  }
+  // What the station offers: its goods in stock (adult goods only with 18+ on) and the gift shop.
+  function marketView(state) {
+    const type = stationType(state), st = stationStock(state), adult = !!(state.companion && state.companion.settings && state.companion.settings.adult);
+    const goods = Object.entries(st.left).filter(([def]) => adult || !ITEM_DEFS[def].adult).map(([def, left]) => {
+      const D = ITEM_DEFS[def];
+      return { def, name: D.name, desc: D.desc, rarity: D.rarity, rarityName: RARITY[D.rarity], tags: D.tags, left, buy: buyPrice(state, def), sell: sellPrice(state, def, 2, 100) };
+    });
+    return { type, typeName: STATIONS[type].name, spread: STATIONS[type].spread, needs: STATIONS[type].needs, goods, nextDelivery: (st.delivery + 1) * TRADE.restock - state.time };
+  }
+  function buyGoods(state, def, qty) {
+    qty = Math.max(1, Math.floor(qty || 1));
+    if (!docked(state)) return fail('Dock at a station to trade.');
+    const D = ITEM_DEFS[def];
+    if (!D || D.shop) return fail('Unknown item.');
+    const left = stationStock(state).left[def] || 0;
+    if (!left || (D.adult && !(state.companion && state.companion.settings.adult))) return fail('This station does not sell that.');
+    if (qty > left) return fail(`Only ${left} in stock.`);
+    if (cargoUsed(state) + qty * D.mass > state.ship.cargoMax) return fail('Cargo hold is full.');
+    let cost = 0;
+    for (let i = 0; i < qty; i++) cost += buyPrice(state, def, -i);
+    if (state.credits < cost) return fail(`Not enough credits (${cost} needed).`);
+    state.credits -= cost;
+    const m = market(state);
+    m[marketKey(def)] = (m[marketKey(def)] || 0) - qty;
+    stationStock(state).left[def] = left - qty;
+    addItem(state, def, qty, { origin: 'bought', owner: 'ship' });
+    return { ok: true, events: [{ type: 'boughtGoods', def, qty, cost }] };
+  }
+  // Sell a stack (or part of it) from the hold or the locker. Her things are hers.
+  function sellItem(state, itemId, qty) {
+    if (!docked(state)) return fail('Dock at a station to trade.');
+    const it = items(state).find(x => x.id === itemId);
+    if (!it) return fail('Unknown item.');
+    if (it.owner === 'her') return fail('That is hers. It cannot be sold.');
+    qty = Math.min(it.qty, Math.max(1, Math.floor(qty || it.qty)));
+    let earned = 0;
+    for (let i = 0; i < qty; i++) earned += sellPrice(state, it.def, it.q, it.cond, i);
+    const m = market(state);
+    m[marketKey(it.def)] = (m[marketKey(it.def)] || 0) + qty;
+    it.qty -= qty;
+    state.items = items(state).filter(x => x.qty > 0);
+    state.credits += earned;
+    state.stats.earned += earned;
+    if (state.companion && earned >= 200) stressAdd(state, -5);
+    return { ok: true, events: [{ type: 'sold', units: qty, earned, def: it.def }] };
+  }
+  function sellItemPreview(state, itemId, qty) {
+    const it = items(state).find(x => x.id === itemId);
+    if (!it) return 0;
+    qty = Math.min(it.qty, Math.max(1, Math.floor(qty || it.qty)));
+    let earned = 0;
+    for (let i = 0; i < qty; i++) earned += sellPrice(state, it.def, it.q, it.cond, i);
+    return earned;
   }
 
   function targetPos(state, target) {
@@ -1928,7 +2059,7 @@
     }
     for (const k in state.markets) {
       const m = state.markets[k];
-      for (const ore in m) m[ore] = Math.max(0, m[ore] - CFG.marketRecoverPerSec * dt);
+      for (const ore in m) m[ore] = m[ore] > 0 ? Math.max(0, m[ore] - CFG.marketRecoverPerSec * dt) : Math.min(0, m[ore] + CFG.marketRecoverPerSec * dt);
     }
 
     const away = state.loc.kind !== 'station' || (state.act && state.act.type === 'travel');
@@ -2154,6 +2285,7 @@
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    GOODS, STATIONS, TRADE, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
     ITEM_DEFS, RARITY, STORE, items, addItem, takeItem, countItem, holdOre, lockerUsed, hookFits, inventoryView, sellOre, migrateItems,
     price, sellPreview, travelCost, stranded,
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,

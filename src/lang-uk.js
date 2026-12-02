@@ -479,3 +479,23 @@ I18N.add('uk', {
   'What she was given and kept. Her things are hers: they cannot be sold.': 'Що їй подарували і що вона залишила собі. Її речі — її: продати їх не можна.',
   'Your locker is full ({#n} things).': 'Шафка повна ({n} {n|річ|речі|речей}).',
 });
+
+
+// ---- 0.6.1: station types and trade ----
+I18N.add('uk', {
+  'mining station': 'шахтарська станція', 'agri-textile station': 'аграрно-текстильна станція', 'tech station': 'технічна станція', 'trade hub': 'торговий хаб',
+  'Mining station': 'Шахтарська станція', 'Agri-textile station': 'Аграрно-текстильна станція', 'Tech station': 'Технічна станція', 'Trade hub': 'Торговий хаб',
+  'pays more for: {list}': 'платить більше за: {list}', 'fair prices, small margin': 'чесні ціни, мала націнка',
+  'food': 'їжа', 'plant': 'рослини', 'tech': 'техніка', 'metal': 'метал', 'crystal': 'кристали', 'conductive': 'провідне',
+  'goods and gifts': 'товари й подарунки', 'Trade goods: they go to the hold. Next delivery in ~{#n} min of play.': 'Товари йдуть у трюм. Наступна поставка через ~{n} хв гри.',
+  'buy {#a} cr': 'купити {a} кр', 'sells {#b} cr': 'продаж {b} кр', '{#n} left': 'лишилось {n}', 'sold out': 'розпродано', 'Nothing in stock.': 'Нічого немає в наявності.',
+  'Bought {#n} × {item} for {#c} cr.': 'Куплено {n} × {item} за {c} кр.',
+  'This station does not sell that.': 'Ця станція таке не продає.', 'Only {#n} in stock.': 'В наявності лише {n}.', 'That is hers. It cannot be sold.': 'Це її річ. Продати не можна.',
+  'Scrap metal': 'Металобрухт', 'Electronics': 'Електроніка', 'Servo motors': 'Сервоприводи', 'Polymer sheets': 'Полімерні листи', 'Synthetic fabric': 'Синтетична тканина',
+  'Silk': 'Шовк', 'Synth leather': 'Синтшкіра', 'Lace': 'Мереживо', 'Spices': 'Спеції', 'Seeds and seedlings': 'Насіння й розсада',
+  'Bent plates and offcuts. Melts down into anything.': 'Гнуті пластини й обрізки. Переплавиться на що завгодно.', 'Boards, chips and wiring.': 'Плати, чипи й дроти.',
+  'Small motors for drones and gadgets.': 'Маленькі мотори для дронів і ґаджетів.', 'Light, tough, easy to shape.': 'Легкі, міцні, легко формуються.',
+  'A roll of hard-wearing cloth.': 'Рулон зносостійкої тканини.', 'Real silk, grown on an orbital farm.': 'Справжній шовк з орбітальної ферми.',
+  'Supple, dark, smells new.': 'М\'яка, темна, пахне новим.', 'Fine lace, made for close company.': 'Тонке мереживо для близького товариства.',
+  'Jars of real spice from the farms.': 'Банки справжніх спецій з ферм.', 'Something green for a ship.': 'Щось зелене для корабля.',
+});

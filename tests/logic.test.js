@@ -1485,6 +1485,93 @@ test('0.6.0: the inventory view: three tabs, stacks with name, rarity and value;
   assert.ok(v.hers.stacks[0].keepsake && v.hers.stacks[0].name === 'Vintage vinyl record');
 });
 
+// ---------- 0.6.1: station types and trade ----------
+const sectorOfType = (s, type) => { let sec = 1; while (SD.stationType(s, sec) !== type) sec++; return sec; };
+const dockAt = (s, sec) => { s.sector = sec; s.loc = { kind: 'station' }; s.act = null; };
+
+test('0.6.1: station types come from the seed; home is always a mining station with the 0.5 ore prices', () => {
+  const s = SD.newGame(5);
+  assert.strictEqual(SD.stationType(s, 0), 'mining');
+  for (let sec = 0; sec < 30; sec++) assert.strictEqual(SD.stationType(s, sec), SD.stationType(SD.newGame(5), sec), 'deterministic');
+  const seen = new Set(); for (let sec = 0; sec < 60; sec++) seen.add(SD.stationType(s, sec));
+  assert.deepStrictEqual([...seen].sort(), ['agri', 'hub', 'mining', 'tech']);
+  for (const ore of SD.ORE_KEYS) assert.strictEqual(SD.price(s, ore), SD.ORES[ore].base, 'home pays the full ore price');
+  dockAt(s, sectorOfType(s, 'agri'));
+  assert.strictEqual(SD.price(s, 'crystal'), Math.round(SD.ORES.crystal.base * 0.9), 'other stations pay a little less for ore');
+});
+
+test('0.6.1: each station sells what it makes; stock is fixed per delivery and runs out; the next delivery refills it', () => {
+  const s = SD.newGame(5); s.credits = 5000;
+  dockAt(s, sectorOfType(s, 'tech'));
+  const v = SD.marketView(s);
+  assert.ok(v.goods.length && v.goods.every(g => SD.STATIONS.tech.makes.includes(g.def.split('.')[1])), 'a tech station sells tech goods');
+  assert.deepStrictEqual(SD.marketView(SD.deserialize(SD.serialize(s))).goods.map(g => [g.def, g.left]), v.goods.map(g => [g.def, g.left]), 'a reload changes nothing');
+  const g = v.goods[0];
+  const r = SD.buyGoods(s, g.def, g.left);
+  assert.ok(r.ok, r.reason);
+  assert.strictEqual(SD.countItem(s, g.def, 'ship'), g.left, 'goods go to the hold');
+  assert.strictEqual(SD.cargoUsed(s), g.left);
+  assert.ok(!SD.buyGoods(s, g.def, 1).ok, 'sold out');
+  s.time += SD.TRADE.restock;
+  assert.ok(SD.marketView(s).goods.find(x => x.def === g.def).left > 0, 'a new delivery');
+  assert.strictEqual(SD.buyGoods(s, 'gift.vinyl', 1).ok, false, 'gifts are bought in the gift shop, not as goods');
+});
+
+test('0.6.1: the spread: buying and selling at one station always loses; saturation works both ways and drifts back', () => {
+  const s = SD.newGame(5); s.credits = 5000;
+  for (const type of ['mining', 'agri', 'tech', 'hub']) {
+    dockAt(s, type === 'mining' ? 0 : sectorOfType(s, type));
+    for (const g of SD.marketView(s).goods) {
+      const cr = s.credits;
+      if (!SD.buyGoods(s, g.def, 1).ok) continue;
+      const it = s.items.find(x => x.def === g.def && x.owner === 'ship');
+      SD.sellItem(s, it.id, 1);
+      assert.ok(s.credits < cr, `${type} ${g.def}: ${cr} -> ${s.credits}`);
+    }
+  }
+  dockAt(s, sectorOfType(s, 'agri'));
+  const def = SD.marketView(s).goods[0].def, p0 = SD.buyPrice(s, def);
+  SD.buyGoods(s, def, 3);
+  assert.ok(SD.buyPrice(s, def) >= p0, 'buying pushes the price up');
+  // game time moves only while the ship does something: fly out and back until the market has settled
+  const t0 = s.time; s.ship.fuel = 100;
+  const go = target => { assert.ok(SD.startTravel(s, target).ok); for (let i = 0; i < 2000 && s.act; i++) { SD.tick(s, 0.1); if (s.encounter) s.encounter = null; } };
+  while (s.time - t0 < 150) { s.ship.fuel = 100; go({ kind: 'asteroid', id: 0 }); go({ kind: 'station' }); }
+  assert.strictEqual(SD.buyPrice(s, def), p0, 'and it drifts back with game time');
+});
+
+test('0.6.1: a station pays more for what it lacks: a small trade run pays, a big one saturates', () => {
+  const s = SD.newGame(5); s.credits = 5000;
+  const tech = sectorOfType(s, 'tech');
+  dockAt(s, tech);
+  const def = 'mat.electronics';
+  const left = SD.stationStock(s).left[def];
+  assert.ok(left > 0);
+  const cr = s.credits; SD.buyGoods(s, def, left); const spent = cr - s.credits;
+  dockAt(s, 0);   // home: a mining station needs tech
+  assert.strictEqual(SD.demand(s, def), SD.TRADE.needs);
+  const it = s.items.find(x => x.def === def);
+  const got = SD.sellItemPreview(s, it.id, it.qty);
+  assert.ok(got > spent, `profit ${got - spent}`);
+  assert.ok(got - spent < spent * 0.35, 'but not a money printer');
+});
+
+test('0.6.1: anything can be sold except her things; gifts sell for half; adult goods only with 18+ on', () => {
+  const s = SD.newGame(4); s.credits = 1000;
+  SD.buyItem(s, 'vinyl'); SD.buyItem(s, 'scifi'); SD.giveItem(s, 'scifi');
+  const mine = s.items.find(x => x.def === 'gift.vinyl'), hers = s.items.find(x => x.owner === 'her');
+  assert.strictEqual(SD.sellItemPreview(s, mine.id), SD.ITEMS.vinyl.price * SD.TRADE.giftSell);
+  const r = SD.sellItem(s, hers.id);
+  assert.ok(!r.ok && /hers/.test(r.reason));
+  assert.ok(SD.sellItem(s, mine.id).ok && !s.items.some(x => x.def === 'gift.vinyl' && x.owner === 'captain'));
+  dockAt(s, sectorOfType(s, 'agri'));
+  for (let d = 0; d < 20 && !SD.stationStock(s).left['mat.lace']; d++) s.time += SD.TRADE.restock;
+  assert.ok(SD.stationStock(s).left['mat.lace'] > 0, 'lace is in stock');
+  assert.ok(!SD.marketView(s).goods.some(g => g.def === 'mat.lace') && !SD.buyGoods(s, 'mat.lace', 1).ok, 'hidden without 18+');
+  s.companion.settings.adult = true;
+  assert.ok(SD.marketView(s).goods.some(g => g.def === 'mat.lace') && SD.buyGoods(s, 'mat.lace', 1).ok);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

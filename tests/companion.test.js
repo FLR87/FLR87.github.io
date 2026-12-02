@@ -79,7 +79,7 @@ test('prompt contains character, key memories, game state, triggered journal, sa
   assert.ok(sys.includes('Halb incident'));
   assert.ok(sys.includes('dome on Mars'));
   assert.ok(!sys.includes('crashed on Venus'), 'untriggered journal stays out');
-  assert.ok(sys.includes('docked at the station'));
+  assert.ok(sys.includes('docked at the mining station'), 'she knows what kind of station');
   assert.ok(/All characters are adults/.test(sys));
   assert.ok(/fade to black/.test(sys), 'adult mode off by default');
   assert.strictEqual(p.messages[p.messages.length - 1].content, 'Did you ever live on Mars?');

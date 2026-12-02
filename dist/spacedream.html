@@ -103,7 +103,9 @@ input[type=range]{padding:0}
 .item.inv .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .item.inv .qty{color:var(--accent)}
 .item.inv .t2{font-size:12px;color:var(--dim)}
+.item.inv .act{display:flex;flex-direction:column;gap:6px}
 .item.inv .act button{min-width:96px}
+.sttype{font-size:12px;color:var(--accent);margin:-4px 0 6px}
 button.chip{min-height:30px;font-size:12px;cursor:pointer;color:var(--text)}
 button.chip.on{border-color:var(--accent);color:var(--accent)}
 .chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);margin:2px 4px 2px 0}
@@ -818,6 +820,26 @@ I18N.add('ru', {
   'Your locker is full ({#n} things).': 'Шкафчик полон ({n} {n|вещь|вещи|вещей}).',
 });
 
+
+// ---- 0.6.1: station types and trade ----
+I18N.add('ru', {
+  'mining station': 'шахтёрская станция', 'agri-textile station': 'агро-текстильная станция', 'tech station': 'техническая станция', 'trade hub': 'торговый хаб',
+  'Mining station': 'Шахтёрская станция', 'Agri-textile station': 'Агро-текстильная станция', 'Tech station': 'Техническая станция', 'Trade hub': 'Торговый хаб',
+  'pays more for: {list}': 'платит больше за: {list}', 'fair prices, small margin': 'честные цены, малая наценка',
+  'food': 'еда', 'plant': 'растения', 'tech': 'техника', 'metal': 'металл', 'crystal': 'кристаллы', 'conductive': 'проводящее',
+  'goods and gifts': 'товары и подарки', 'Trade goods: they go to the hold. Next delivery in ~{#n} min of play.': 'Товары идут в трюм. Следующая поставка через ~{n} мин игры.',
+  'buy {#a} cr': 'купить {a} кр', 'sells {#b} cr': 'продажа {b} кр', '{#n} left': 'осталось {n}', 'sold out': 'распродано', 'Nothing in stock.': 'Ничего нет в наличии.',
+  'Bought {#n} × {item} for {#c} cr.': 'Куплено {n} × {item} за {c} кр.',
+  'This station does not sell that.': 'Эта станция такое не продаёт.', 'Only {#n} in stock.': 'В наличии только {n}.', 'That is hers. It cannot be sold.': 'Это её вещь. Продать нельзя.',
+  'Scrap metal': 'Металлолом', 'Electronics': 'Электроника', 'Servo motors': 'Сервоприводы', 'Polymer sheets': 'Полимерные листы', 'Synthetic fabric': 'Синтетическая ткань',
+  'Silk': 'Шёлк', 'Synth leather': 'Синткожа', 'Lace': 'Кружево', 'Spices': 'Специи', 'Seeds and seedlings': 'Семена и рассада',
+  'Bent plates and offcuts. Melts down into anything.': 'Гнутые пластины и обрезки. Переплавится во что угодно.', 'Boards, chips and wiring.': 'Платы, чипы и провода.',
+  'Small motors for drones and gadgets.': 'Маленькие моторы для дронов и гаджетов.', 'Light, tough, easy to shape.': 'Лёгкие, прочные, легко формуются.',
+  'A roll of hard-wearing cloth.': 'Рулон износостойкой ткани.', 'Real silk, grown on an orbital farm.': 'Настоящий шёлк с орбитальной фермы.',
+  'Supple, dark, smells new.': 'Мягкая, тёмная, пахнет новым.', 'Fine lace, made for close company.': 'Тонкое кружево для близкой компании.',
+  'Jars of real spice from the farms.': 'Банки настоящих специй с ферм.', 'Something green for a ship.': 'Что-то зелёное для корабля.',
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -1300,6 +1322,26 @@ I18N.add('uk', {
   'Your locker is full ({#n} things).': 'Шафка повна ({n} {n|річ|речі|речей}).',
 });
 
+
+// ---- 0.6.1: station types and trade ----
+I18N.add('uk', {
+  'mining station': 'шахтарська станція', 'agri-textile station': 'аграрно-текстильна станція', 'tech station': 'технічна станція', 'trade hub': 'торговий хаб',
+  'Mining station': 'Шахтарська станція', 'Agri-textile station': 'Аграрно-текстильна станція', 'Tech station': 'Технічна станція', 'Trade hub': 'Торговий хаб',
+  'pays more for: {list}': 'платить більше за: {list}', 'fair prices, small margin': 'чесні ціни, мала націнка',
+  'food': 'їжа', 'plant': 'рослини', 'tech': 'техніка', 'metal': 'метал', 'crystal': 'кристали', 'conductive': 'провідне',
+  'goods and gifts': 'товари й подарунки', 'Trade goods: they go to the hold. Next delivery in ~{#n} min of play.': 'Товари йдуть у трюм. Наступна поставка через ~{n} хв гри.',
+  'buy {#a} cr': 'купити {a} кр', 'sells {#b} cr': 'продаж {b} кр', '{#n} left': 'лишилось {n}', 'sold out': 'розпродано', 'Nothing in stock.': 'Нічого немає в наявності.',
+  'Bought {#n} × {item} for {#c} cr.': 'Куплено {n} × {item} за {c} кр.',
+  'This station does not sell that.': 'Ця станція таке не продає.', 'Only {#n} in stock.': 'В наявності лише {n}.', 'That is hers. It cannot be sold.': 'Це її річ. Продати не можна.',
+  'Scrap metal': 'Металобрухт', 'Electronics': 'Електроніка', 'Servo motors': 'Сервоприводи', 'Polymer sheets': 'Полімерні листи', 'Synthetic fabric': 'Синтетична тканина',
+  'Silk': 'Шовк', 'Synth leather': 'Синтшкіра', 'Lace': 'Мереживо', 'Spices': 'Спеції', 'Seeds and seedlings': 'Насіння й розсада',
+  'Bent plates and offcuts. Melts down into anything.': 'Гнуті пластини й обрізки. Переплавиться на що завгодно.', 'Boards, chips and wiring.': 'Плати, чипи й дроти.',
+  'Small motors for drones and gadgets.': 'Маленькі мотори для дронів і ґаджетів.', 'Light, tough, easy to shape.': 'Легкі, міцні, легко формуються.',
+  'A roll of hard-wearing cloth.': 'Рулон зносостійкої тканини.', 'Real silk, grown on an orbital farm.': 'Справжній шовк з орбітальної ферми.',
+  'Supple, dark, smells new.': 'М\'яка, темна, пахне новим.', 'Fine lace, made for close company.': 'Тонке мереживо для близького товариства.',
+  'Jars of real spice from the farms.': 'Банки справжніх спецій з ферм.', 'Something green for a ship.': 'Щось зелене для корабля.',
+});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -1307,7 +1349,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.6.0.50';      // game build, shown in-game and in the file name
+  const BUILD = '0.6.1.52';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1628,6 +1670,38 @@ I18N.add('uk', {
     cobalt: { tags: ['ore', 'metal'], rarity: 1 }, crystal: { tags: ['ore', 'crystal'], rarity: 2 } };
   for (const k of ORE_KEYS) ITEM_DEFS['ore.' + k] = { kind: 'ore', name: ORES[k].name, desc: null, tags: ORE_META[k].tags, rarity: ORE_META[k].rarity, mass: 1, value: ORES[k].base, store: 'hold', ore: k };
   for (const [k, it] of Object.entries(ITEMS)) ITEM_DEFS['gift.' + k] = { kind: it.kind === 'keepsake' ? 'gift' : 'consumable', name: it.name, desc: it.desc, tags: [it.cat], rarity: it.price >= 100 ? 1 : 0, mass: 0, value: it.price, store: 'captain', shop: k };
+  // 0.6.1: trade goods — materials for later crafting; for now they are bought, carried and sold.
+  // tags are the same words her wish hooks use (food, music, tech…), so a gift and a material speak one language.
+  const GOODS = {
+    scrap:       { name: 'Scrap metal',      tags: ['metal'],                                   rarity: 0, value: 6,  desc: 'Bent plates and offcuts. Melts down into anything.' },
+    electronics: { name: 'Electronics',      tags: ['tech', 'conductive'],                      rarity: 1, value: 30, desc: 'Boards, chips and wiring.' },
+    servo:       { name: 'Servo motors',     tags: ['tech', 'metal'],                           rarity: 1, value: 40, desc: 'Small motors for drones and gadgets.' },
+    polymer:     { name: 'Polymer sheets',   tags: ['soft', 'flexible'],                        rarity: 0, value: 12, desc: 'Light, tough, easy to shape.' },
+    synthcloth:  { name: 'Synthetic fabric', tags: ['fabric', 'soft'],                          rarity: 0, value: 15, desc: 'A roll of hard-wearing cloth.' },
+    silk:        { name: 'Silk',             tags: ['fabric', 'silk', 'soft', 'romantic'],      rarity: 2, value: 60, desc: 'Real silk, grown on an orbital farm.' },
+    leather:     { name: 'Synth leather',    tags: ['leather'],                                 rarity: 1, value: 25, desc: 'Supple, dark, smells new.' },
+    lace:        { name: 'Lace',             tags: ['fabric', 'soft', 'explicit'],              rarity: 1, value: 45, desc: 'Fine lace, made for close company.', adult: true },
+    spices:      { name: 'Spices',           tags: ['food', 'organic'],                         rarity: 0, value: 18, desc: 'Jars of real spice from the farms.' },
+    seeds:       { name: 'Seeds and seedlings', tags: ['plant', 'organic'],                     rarity: 0, value: 14, desc: 'Something green for a ship.' },
+  };
+  for (const [k, g] of Object.entries(GOODS)) ITEM_DEFS['mat.' + k] = { kind: 'material', name: g.name, desc: g.desc, tags: g.tags, rarity: g.rarity, mass: 1, value: g.value, store: 'hold', adult: !!g.adult };
+  // Station types: what a station makes (sold cheaper, in stock) and what it lacks (bought dearer). Ore is always bought;
+  // a mining station pays the full ore price (the 0.5 economy at home), the others a little less.
+  const STATIONS = {
+    mining: { name: 'mining station',          makes: ['scrap', 'polymer'],                         needs: ['food', 'plant', 'tech'],         ore: 1,    spread: 0.25 },
+    agri:   { name: 'agri-textile station',    makes: ['spices', 'seeds', 'synthcloth', 'silk', 'leather', 'lace'], needs: ['metal', 'tech'], ore: 0.9, spread: 0.25 },
+    tech:   { name: 'tech station',            makes: ['electronics', 'servo', 'polymer'],          needs: ['metal', 'crystal', 'conductive'], ore: 0.9, spread: 0.25 },
+    hub:    { name: 'trade hub',               makes: ['electronics', 'synthcloth', 'silk', 'lace', 'spices', 'seeds', 'leather', 'scrap'], needs: [], ore: 0.95, spread: 0.15 },
+  };
+  const TRADE = { makes: 0.8, needs: 1.25, stock: [3, 8], rareStock: [1, 2], restock: 600, giftSell: 0.5,
+    quality: [0.6, 0.8, 1, 1.3, 1.7], cond: c => 0.3 + 0.7 * Math.max(0, Math.min(100, c)) / 100 };
+  // A station's type comes from the seed: the home sector is always a mining station, so 0.5 runs stay as they were.
+  function stationType(state, sectorId) {
+    const id = sectorId == null ? state.sector : sectorId;
+    if (id === 0) return 'mining';
+    const r = mulberry32(hash32(state.seed, 'station', id))();
+    return r < 0.3 ? 'mining' : r < 0.55 ? 'agri' : r < 0.8 ? 'tech' : 'hub';
+  }
   const STORE = { captainMax: 20 };   // the captain's locker holds this many things (the hold is by mass: cargoMax)
   const OWNER_OF = { hold: 'ship', captain: 'captain' };
 
@@ -1671,7 +1745,7 @@ I18N.add('uk', {
       const D = ITEM_DEFS[x.def] || {};
       return { id: x.id, def: x.def, name: D.name || x.def, desc: D.desc || null, kind: D.kind, qty: x.qty, q: x.q, cond: x.cond, origin: x.origin, tags: D.tags || [],
         rarity: D.rarity || 0, rarityName: RARITY[D.rarity || 0], keepsake: !!x.keepsake, t: x.t || 0,
-        value: D.ore ? price(state, D.ore) : D.value, shop: D.shop || null, ore: D.ore || null };
+        value: D.ore ? price(state, D.ore) : sellPrice(state, x.def, x.q, x.cond), shop: D.shop || null, ore: D.ore || null };
     };
     const of = o => items(state).filter(x => x.owner === o).map(stack);
     return { hold: { used: cargoUsed(state), max: state.ship.cargoMax, stacks: of('ship') }, mine: { used: lockerUsed(state), max: STORE.captainMax, stacks: of('captain') }, hers: { stacks: of('her') } };
@@ -2846,7 +2920,7 @@ I18N.add('uk', {
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
-    let location = state.loc.kind === 'station' ? 'docked at the station' : state.loc.kind === 'asteroid' ? 'clamped to an asteroid' : 'drifting in open space';
+    let location = state.loc.kind === 'station' ? `docked at the ${STATIONS[stationType(state)].name}` : state.loc.kind === 'asteroid' ? 'clamped to an asteroid' : 'drifting in open space';
     let target = '', danger = '';
     if (a && a.type === 'travel') { location = 'in flight'; target = a.target.kind === 'station' ? 'heading to the station' : 'heading to an asteroid'; }
     if (a && a.type === 'drill') location = 'drilling an asteroid';
@@ -3047,7 +3121,106 @@ I18N.add('uk', {
   }
   function price(state, ore, sectorId) {
     const sat = market(state, sectorId)[ore] || 0;
-    return Math.max(1, Math.round(ORES[ore].base * Math.pow(CFG.marketDecay, sat)));
+    const id = sectorId == null ? state.sector : sectorId;
+    return Math.max(1, Math.round(ORES[ore].base * STATIONS[stationType(state, id)].ore * Math.pow(CFG.marketDecay, sat)));
+  }
+  // ---------- 0.6.1: the station market for any item ----------
+  // saturation in both directions: selling pushes the price down, buying pushes it up; it drifts back with game time.
+  const marketKey = def => (ITEM_DEFS[def] && ITEM_DEFS[def].ore) || def;
+  function demand(state, def) {
+    const D = ITEM_DEFS[def], st = STATIONS[stationType(state)], k = def.split('.')[1];
+    if (D.ore) return st.ore;
+    if (st.makes.includes(k)) return TRADE.makes;
+    if (D.tags.some(t => st.needs.includes(t))) return TRADE.needs;
+    return 1;
+  }
+  // quality 2 and condition 100 are the base price (ore from the drill is exactly that)
+  function unitValue(def, q, cond) { return ITEM_DEFS[def].value * TRADE.quality[Math.max(0, Math.min(4, q == null ? 2 : q))] * TRADE.cond(cond == null ? 100 : cond); }
+  // What the station pays for one unit now (a gift sells for half its shop price: buying to resell never pays).
+  function sellPrice(state, def, q, cond, satShift) {
+    const D = ITEM_DEFS[def];
+    const sat = (market(state)[marketKey(def)] || 0) + (satShift || 0);
+    const base = D.shop ? D.value * TRADE.giftSell : unitValue(def, q, cond) * demand(state, def);
+    return Math.max(1, Math.round(base * Math.pow(CFG.marketDecay, sat)));
+  }
+  // What the station asks for one unit: the sell price plus the spread; a hub's spread is smaller.
+  function buyPrice(state, def, satShift) {
+    const D = ITEM_DEFS[def];
+    if (D.shop) return D.value;   // shop gifts keep their fixed price
+    const sat = (market(state)[marketKey(def)] || 0) + (satShift || 0);
+    return Math.max(2, Math.round(unitValue(def, 2, 100) * demand(state, def) * (1 + STATIONS[stationType(state)].spread) * Math.pow(CFG.marketDecay, sat)));
+  }
+  // The station's stock of trade goods: fixed by seed, sector and delivery (one per game day); buying takes from it.
+  function stationStock(state) {
+    const type = stationType(state), delivery = Math.floor(state.time / TRADE.restock), key = String(state.sector);
+    if (!state.stock) state.stock = {};
+    let st = state.stock[key];
+    if (!st || st.delivery !== delivery) {
+      const r = mulberry32(hash32(state.seed, 'stock', state.sector, delivery));
+      const left = {};
+      for (const k of STATIONS[type].makes) {
+        const D = ITEM_DEFS['mat.' + k];
+        const [a, b] = D.rarity >= 2 ? TRADE.rareStock : TRADE.stock;
+        if (D.rarity >= 2 && type !== 'hub' && r() < 0.5) continue;   // rare goods are not always in
+        left['mat.' + k] = a + Math.floor(r() * (b - a + 1));
+      }
+      st = state.stock[key] = { delivery, left };
+    }
+    return st;
+  }
+  // What the station offers: its goods in stock (adult goods only with 18+ on) and the gift shop.
+  function marketView(state) {
+    const type = stationType(state), st = stationStock(state), adult = !!(state.companion && state.companion.settings && state.companion.settings.adult);
+    const goods = Object.entries(st.left).filter(([def]) => adult || !ITEM_DEFS[def].adult).map(([def, left]) => {
+      const D = ITEM_DEFS[def];
+      return { def, name: D.name, desc: D.desc, rarity: D.rarity, rarityName: RARITY[D.rarity], tags: D.tags, left, buy: buyPrice(state, def), sell: sellPrice(state, def, 2, 100) };
+    });
+    return { type, typeName: STATIONS[type].name, spread: STATIONS[type].spread, needs: STATIONS[type].needs, goods, nextDelivery: (st.delivery + 1) * TRADE.restock - state.time };
+  }
+  function buyGoods(state, def, qty) {
+    qty = Math.max(1, Math.floor(qty || 1));
+    if (!docked(state)) return fail('Dock at a station to trade.');
+    const D = ITEM_DEFS[def];
+    if (!D || D.shop) return fail('Unknown item.');
+    const left = stationStock(state).left[def] || 0;
+    if (!left || (D.adult && !(state.companion && state.companion.settings.adult))) return fail('This station does not sell that.');
+    if (qty > left) return fail(`Only ${left} in stock.`);
+    if (cargoUsed(state) + qty * D.mass > state.ship.cargoMax) return fail('Cargo hold is full.');
+    let cost = 0;
+    for (let i = 0; i < qty; i++) cost += buyPrice(state, def, -i);
+    if (state.credits < cost) return fail(`Not enough credits (${cost} needed).`);
+    state.credits -= cost;
+    const m = market(state);
+    m[marketKey(def)] = (m[marketKey(def)] || 0) - qty;
+    stationStock(state).left[def] = left - qty;
+    addItem(state, def, qty, { origin: 'bought', owner: 'ship' });
+    return { ok: true, events: [{ type: 'boughtGoods', def, qty, cost }] };
+  }
+  // Sell a stack (or part of it) from the hold or the locker. Her things are hers.
+  function sellItem(state, itemId, qty) {
+    if (!docked(state)) return fail('Dock at a station to trade.');
+    const it = items(state).find(x => x.id === itemId);
+    if (!it) return fail('Unknown item.');
+    if (it.owner === 'her') return fail('That is hers. It cannot be sold.');
+    qty = Math.min(it.qty, Math.max(1, Math.floor(qty || it.qty)));
+    let earned = 0;
+    for (let i = 0; i < qty; i++) earned += sellPrice(state, it.def, it.q, it.cond, i);
+    const m = market(state);
+    m[marketKey(it.def)] = (m[marketKey(it.def)] || 0) + qty;
+    it.qty -= qty;
+    state.items = items(state).filter(x => x.qty > 0);
+    state.credits += earned;
+    state.stats.earned += earned;
+    if (state.companion && earned >= 200) stressAdd(state, -5);
+    return { ok: true, events: [{ type: 'sold', units: qty, earned, def: it.def }] };
+  }
+  function sellItemPreview(state, itemId, qty) {
+    const it = items(state).find(x => x.id === itemId);
+    if (!it) return 0;
+    qty = Math.min(it.qty, Math.max(1, Math.floor(qty || it.qty)));
+    let earned = 0;
+    for (let i = 0; i < qty; i++) earned += sellPrice(state, it.def, it.q, it.cond, i);
+    return earned;
   }
 
   function targetPos(state, target) {
@@ -3232,7 +3405,7 @@ I18N.add('uk', {
     }
     for (const k in state.markets) {
       const m = state.markets[k];
-      for (const ore in m) m[ore] = Math.max(0, m[ore] - CFG.marketRecoverPerSec * dt);
+      for (const ore in m) m[ore] = m[ore] > 0 ? Math.max(0, m[ore] - CFG.marketRecoverPerSec * dt) : Math.min(0, m[ore] + CFG.marketRecoverPerSec * dt);
     }
 
     const away = state.loc.kind !== 'station' || (state.act && state.act.type === 'travel');
@@ -3458,6 +3631,7 @@ I18N.add('uk', {
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    GOODS, STATIONS, TRADE, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
     ITEM_DEFS, RARITY, STORE, items, addItem, takeItem, countItem, holdOre, lockerUsed, hookFits, inventoryView, sellOre, migrateItems,
     price, sellPreview, travelCost, stranded,
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
@@ -4434,6 +4608,7 @@ function handle(events) {
       case 'repair': line(LINES.repair); sys(`Repaired +${e.pts} hull.`); break;
       case 'jumpCharge': line(LINES.jumpCharge); break;
       case 'bought': sys(`Bought ${SD.ITEMS[e.item].name}. It is in the ship locker.`); break;
+      case 'boughtGoods': sys(`Bought ${e.qty} × ${SD.ITEM_DEFS[e.def].name} for ${e.cost} cr.`); break;
       case 'gift': line(LINES.gift); sys(`You gave ${SD.ITEMS[e.item].name}.` + (e.repeat ? ' (less effect: given recently)' : '')); break;
       case 'assistAvoid': line(LINES.assistAvoid); sys('Drone warning: fracture caught in time, no damage.'); break;
       case 'assistBonus': sys('+1 ore from the drone assist.'); break;
@@ -4646,12 +4821,13 @@ function renderPanel() {
   } else if (state.loc.kind === 'station') {
     const preview = SD.sellPreview(state);
     const fuelNeed = Math.ceil(SD.CFG.fuelMax - state.ship.fuel - 1e-9), hullNeed = Math.ceil(SD.hullMax(state) - state.ship.hull - 1e-9);
-    h += `<div class="card"><h3>Station · ${esc(sec.name)}</h3><p>Docked. Oxygen refilled. Tap an asteroid on the map to head out.</p><div class="btns">` +
+    const mv = SD.marketView(state);
+    h += `<div class="card"><h3>Station · ${esc(sec.name)}</h3><p class="sttype">${esc(mv.typeName[0].toUpperCase() + mv.typeName.slice(1))}${mv.needs.length ? ` · pays more for: ${esc(mv.needs.join(', '))}` : ' · fair prices, small margin'}</p><p>Docked. Oxygen refilled. Tap an asteroid on the map to head out.</p><div class="btns">` +
       button('Sell cargo', () => act('sellAll'), why('sellAll'), { primary: true, sub: preview ? `+${preview} cr` : 'hold empty' }) +
       button('Refuel', () => act('refuel'), why('refuel'), { sub: fuelNeed ? `${fuelNeed * SD.CFG.fuelPrice} cr` : 'full' }) +
       button('Repair hull', () => act('repair'), why('repair'), { sub: hullNeed ? `${hullNeed * SD.CFG.repairPrice} cr` : 'intact' }) +
       button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
-      button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: 'gifts and supplies' }) +
+      button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: 'goods and gifts' }) +
       button('Upgrades', () => { upMenu = !upMenu; shopMenu = false; jumpMenu = false; panelKey = ''; render(); }, null, { sub: 'engine, shields, weapon, hold…' }) +
       button('Rest in quarters', () => act('startRest'), why('startRest'), { sub: `${SD.REST.price} cr · restores ${esc(cs().character ? cs().character.name : 'crew')}` }) +
       `</div>`;
@@ -4661,6 +4837,9 @@ function renderPanel() {
           { sub: u.next != null ? `${u.next} cr · ${esc(u.what)}` : 'max level' })).join('') + `</div>`;
     }
     if (shopMenu) {
+      h += `<p style="margin-top:10px">Trade goods: they go to the hold. Next delivery in ~${Math.max(1, Math.ceil(mv.nextDelivery / 60))} min of play.</p>` +
+        (mv.goods.length ? `<div class="btns">` + mv.goods.map(g => button(esc(g.name), () => act('buyGoods', g.def, 1), why('buyGoods', g.def, 1),
+          { sub: g.left ? `buy ${g.buy} cr · sells ${g.sell} cr · ${g.left} left` : 'sold out' })).join('') + `</div>` : `<p>Nothing in stock.</p>`);
       h += `<p style="margin-top:10px">Things you buy go to the ship locker. Give them from Comms.</p><div class="btns">` +
         Object.entries(SD.ITEMS).map(([id, it]) => button(esc(it.name), () => act('buyItem', id), why('buyItem', id),
           { sub: `${it.price} cr · ${esc(it.desc)}${SD.countItem(state, 'gift.' + id, 'captain') ? ' · have ' + SD.countItem(state, 'gift.' + id, 'captain') : ''}` })).join('') + `</div>`;
@@ -4669,8 +4848,8 @@ function renderPanel() {
       const prev = state.sector > 0 ? SD.genSector(state.seed, state.sector - 1) : null;
       const next = SD.genSector(state.seed, state.sector + 1);
       h += `<p style="margin-top:10px">Deeper sectors: richer ore, more hazards.</p><div class="btns">` +
-        button('◀ Inward', () => { jumpMenu = false; act('startJump', -1); }, why('startJump', -1), { sub: prev ? prev.name + ` · depth ${prev.depth}` : 'home sector' }) +
-        button('Outward ▶', () => { jumpMenu = false; act('startJump', 1); }, why('startJump', 1), { sub: next.name + ` · depth ${next.depth}` }) + `</div>`;
+        button('◀ Inward', () => { jumpMenu = false; act('startJump', -1); }, why('startJump', -1), { sub: prev ? prev.name + ` · depth ${prev.depth} · ${SD.STATIONS[SD.stationType(state, prev.id)].name}` : 'home sector' }) +
+        button('Outward ▶', () => { jumpMenu = false; act('startJump', 1); }, why('startJump', 1), { sub: next.name + ` · depth ${next.depth} · ${SD.STATIONS[SD.stationType(state, next.id)].name}` }) + `</div>`;
     }
     h += `<div class="why"></div></div>`;
   } else if (state.loc.kind === 'space') {
@@ -4737,10 +4916,10 @@ function inventoryCard() {
     `<button class="chip${invKind === k ? ' on' : ''}" data-h="${(() => { const id = 'k' + Math.random().toString(36).slice(2, 8); handlers[id] = pick(invTab, k); return id; })()}">${esc(k === 'all' ? 'All' : KIND_LABEL[k] || k)}</button>`).join('') + `</div>`;
   if (!shown.length) h += `<p style="margin-top:8px">${invTab === 'hold' ? 'The hold is empty.' : invTab === 'mine' ? 'Your locker is empty. Station → Shop.' : 'Nothing of hers yet. Gifts she keeps show up here.'}</p>`;
   for (const x of shown) {
-    const info = [x.rarityName, x.ore ? `${x.value} cr/unit here` : `${x.value} cr`].concat(x.keepsake ? ['keepsake'] : []).join(' · ');
+    const info = [x.rarityName].concat(x.keepsake ? ['keepsake'] : docked ? [`${x.value} cr/unit here`] : []).join(' · ');
     let btn = '';
-    if (invTab === 'hold' && x.ore) btn = button('Sell', () => invAct('sellOre', x.ore), why('sellOre', x.ore), { sub: docked ? `+${(() => { const c = clone(state); SD.sellOre(c, x.ore); return Math.floor(c.credits - state.credits); })()} cr` : '' });
-    if (invTab === 'mine' && x.shop && typeof giveGift === 'function') btn = button('Give', () => { giveGift(x.shop); renderShip(); }, why('giveItem', x.shop), { sub: esc(cs().character ? cs().character.name : '') });
+    if (invTab === 'mine' && x.shop && typeof giveGift === 'function') btn += button('Give', () => { giveGift(x.shop); renderShip(); }, why('giveItem', x.shop), { sub: esc(cs().character ? cs().character.name : '') });
+    if (invTab !== 'hers') btn += button('Sell', () => invAct('sellItem', x.id), why('sellItem', x.id), { sub: docked ? `+${SD.sellItemPreview(state, x.id)} cr` : '' });
     h += `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">${esc(info)}</div>${x.desc ? `<div class="t2">${esc(x.desc)}</div>` : ''}</div>${btn ? `<div class="act">${btn}</div>` : ''}</div></div>`;
   }
   if (invTab === 'hold') h += `<p style="margin-top:8px">Prices drop when you sell a lot of one ore and recover over time.</p>` +

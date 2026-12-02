@@ -52,13 +52,32 @@ const C = require('../src/companion.js');
   if (await page.locator('#view-ship .item.inv button').count()) errors.push('her things have buttons');
   await page.screenshot({ path: 'shots/inv-hers.png', fullPage: true });
 
-  // the same screen in Ukrainian
-  await page.evaluate(() => localStorage.setItem('spacedream.uilang', 'uk'));
-  await page.reload(); await page.waitForTimeout(400);
+  // 0.6.1: the station shop sells its trade goods (home = a mining station: scrap metal, polymer); they go to the hold
+  await page.click('nav button[data-view="map"]'); await page.waitForTimeout(150);
+  if (!(await page.textContent('#panel')).includes('Mining station')) errors.push('the station type is not shown');
+  await page.locator('#panel button', { hasText: /^Shop/ }).click(); await page.waitForTimeout(150);
+  const shop = await page.textContent('#panel');
+  for (const x of ['Scrap metal', 'Polymer sheets', 'left', 'Next delivery']) if (!shop.includes(x)) errors.push('shop lacks: ' + x);
+  await page.locator('#panel button', { hasText: /^Scrap metal/ }).click(); await page.waitForTimeout(200);
+  if (!(await saved()).items.some(x => x.def === 'mat.scrap' && x.owner === 'ship')) errors.push('bought scrap is not in the hold');
   await page.click('nav button[data-view="ship"]'); await page.waitForTimeout(150);
-  t = await inv();
+  await page.locator('#view-ship button', { hasText: /^Hold/ }).click(); await page.waitForTimeout(150);
+  if (!(await inv()).includes('Scrap metal')) errors.push('scrap not listed in the hold');
+  await page.locator('#view-ship .item.inv', { hasText: 'Scrap metal' }).locator('button', { hasText: /^Sell/ }).click(); await page.waitForTimeout(200);
+  if ((await saved()).items.some(x => x.def === 'mat.scrap')) errors.push('scrap was not sold');
+
+  // the same screen in Ukrainian
+  // (a fresh page, not reload(): on file:// pages Chromium sometimes reloads with the localStorage of the first load)
+  const saveNow = await page.evaluate(() => localStorage.getItem('spacedream.save'));
+  const pageUk = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  pageUk.on('pageerror', e => errors.push('pageerror (uk): ' + e.message));
+  await pageUk.addInitScript(v => { localStorage.setItem('spacedream.uilang', 'uk'); localStorage.setItem('spacedream.save', v); }, saveNow);
+  await pageUk.goto('file://' + path.join(__dirname, (process.env.SD_PAGE || '../dist/spacedream.html')));
+  await pageUk.waitForTimeout(400);
+  await pageUk.click('nav button[data-view="ship"]'); await pageUk.waitForTimeout(150);
+  t = await pageUk.textContent('#view-ship .card');
   for (const x of ['Інвентар', 'Трюм', 'Моє', 'Її', 'Лід', 'звичайна', 'Продати всю руду']) if (!t.includes(x)) errors.push('Ukrainian inventory lacks: ' + x);
-  await page.screenshot({ path: 'shots/inv-uk.png', fullPage: true });
+  await pageUk.screenshot({ path: 'shots/inv-uk.png', fullPage: true });
 
   // a 0.5-format save opens with everything in place
   const old = SD.newGame(9); old.companion.character = C.defaultCharacter(); old.companion.memory = C.newMemory();

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.6.0** · The item model: everything material is an item; inventory screen · 2026-12-02
+Build: **0.6.1** · Station types, stock and the new trade · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,16 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.6.1 — station types, stock and the new trade
+- Four station types (`STATIONS`): mining, agri-textile, tech, trade hub. The type comes from the seed (`stationType`); the home sector is always a mining station. The station panel shows the type and what it pays more for; the jump menu shows the type of the next and previous sector's station; she knows where she is docked ("docked at the tech station").
+- Ten trade goods (`GOODS`, items `mat.*`, kind material, in the hold): scrap metal, electronics, servo motors, polymer sheets, synthetic fabric, silk (rare), synth leather, lace (18+ only), spices, seeds. For now they are bought, carried and sold; they are the materials of the 0.7 craft.
+- Stock (`stationStock`): what a station makes, fixed by seed, sector and delivery (one per game day, `TRADE.restock` 600 s); rare goods are not always in (always at a hub); buying takes from the stock; a reload changes nothing.
+- Prices: base × quality × condition × the station's attitude × saturation. A station sells what it makes cheaper (×0.8) and pays more for what it lacks (×1.25); ore: full price at a mining station (the 0.5 economy at home is unchanged), ×0.9 elsewhere, ×0.95 at a hub. Saturation works both ways (selling lowers, buying raises) and drifts back with game time. The buy price always carries the spread (25%, a hub 15%), so buying and selling at one station always loses (tested for every good at every type).
+- Owner's TZ point adjusted: "a station pays better for its own" would kill trade between stations; instead it sells its own cheaper and pays more for what it lacks. A small run pays (electronics from a tech station to home: about +20%), a big one saturates (tested < 35%).
+- Sell anything from the hold and the locker (`sellItem`, per stack; gifts sell for half their shop price); her things cannot be sold. Shop: trade goods with buy / sell price and stock, then the gift shop.
+- Tests: 103 logic + 64 companion + 13 i18n + 6 browser tests (`ui.inventory` now also buys scrap at the station and sells it; its Ukrainian part opens a fresh page instead of `reload()`, see the file:// note under 0.5.7 stage 2).
+- Next: 0.6.2 loot — rare minerals from deep drilling (iridium, luminite), wreck / pirate / distress rewards in items.
 
 ## 0.6.0 — the item model (layer 0.6 starts: the material world)
 - Everything material is an item now: `state.items` = instances `{ id, def, qty, q (quality 1-3), cond (0-100), origin, owner, t, keepsake? }` over a catalog `ITEM_DEFS` (kind, name, desc, tags, rarity 0-4 of `RARITY`, mass, value, where it is stored). The 4 ores and 5 gifts are templates built from ORES / ITEMS, so names, prices and the balance of 0.5 are unchanged.

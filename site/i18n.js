@@ -666,6 +666,26 @@ I18N.add('ru', {
   'Your locker is full ({#n} things).': 'Шкафчик полон ({n} {n|вещь|вещи|вещей}).',
 });
 
+
+// ---- 0.6.1: station types and trade ----
+I18N.add('ru', {
+  'mining station': 'шахтёрская станция', 'agri-textile station': 'агро-текстильная станция', 'tech station': 'техническая станция', 'trade hub': 'торговый хаб',
+  'Mining station': 'Шахтёрская станция', 'Agri-textile station': 'Агро-текстильная станция', 'Tech station': 'Техническая станция', 'Trade hub': 'Торговый хаб',
+  'pays more for: {list}': 'платит больше за: {list}', 'fair prices, small margin': 'честные цены, малая наценка',
+  'food': 'еда', 'plant': 'растения', 'tech': 'техника', 'metal': 'металл', 'crystal': 'кристаллы', 'conductive': 'проводящее',
+  'goods and gifts': 'товары и подарки', 'Trade goods: they go to the hold. Next delivery in ~{#n} min of play.': 'Товары идут в трюм. Следующая поставка через ~{n} мин игры.',
+  'buy {#a} cr': 'купить {a} кр', 'sells {#b} cr': 'продажа {b} кр', '{#n} left': 'осталось {n}', 'sold out': 'распродано', 'Nothing in stock.': 'Ничего нет в наличии.',
+  'Bought {#n} × {item} for {#c} cr.': 'Куплено {n} × {item} за {c} кр.',
+  'This station does not sell that.': 'Эта станция такое не продаёт.', 'Only {#n} in stock.': 'В наличии только {n}.', 'That is hers. It cannot be sold.': 'Это её вещь. Продать нельзя.',
+  'Scrap metal': 'Металлолом', 'Electronics': 'Электроника', 'Servo motors': 'Сервоприводы', 'Polymer sheets': 'Полимерные листы', 'Synthetic fabric': 'Синтетическая ткань',
+  'Silk': 'Шёлк', 'Synth leather': 'Синткожа', 'Lace': 'Кружево', 'Spices': 'Специи', 'Seeds and seedlings': 'Семена и рассада',
+  'Bent plates and offcuts. Melts down into anything.': 'Гнутые пластины и обрезки. Переплавится во что угодно.', 'Boards, chips and wiring.': 'Платы, чипы и провода.',
+  'Small motors for drones and gadgets.': 'Маленькие моторы для дронов и гаджетов.', 'Light, tough, easy to shape.': 'Лёгкие, прочные, легко формуются.',
+  'A roll of hard-wearing cloth.': 'Рулон износостойкой ткани.', 'Real silk, grown on an orbital farm.': 'Настоящий шёлк с орбитальной фермы.',
+  'Supple, dark, smells new.': 'Мягкая, тёмная, пахнет новым.', 'Fine lace, made for close company.': 'Тонкое кружево для близкой компании.',
+  'Jars of real spice from the farms.': 'Банки настоящих специй с ферм.', 'Something green for a ship.': 'Что-то зелёное для корабля.',
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -1146,4 +1166,24 @@ I18N.add('uk', {
   'Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.': 'Речі розкладаються самі: руда й матеріали — у трюм, подарунки й дрібниці — у твою шафку.',
   'What she was given and kept. Her things are hers: they cannot be sold.': 'Що їй подарували і що вона залишила собі. Її речі — її: продати їх не можна.',
   'Your locker is full ({#n} things).': 'Шафка повна ({n} {n|річ|речі|речей}).',
+});
+
+
+// ---- 0.6.1: station types and trade ----
+I18N.add('uk', {
+  'mining station': 'шахтарська станція', 'agri-textile station': 'аграрно-текстильна станція', 'tech station': 'технічна станція', 'trade hub': 'торговий хаб',
+  'Mining station': 'Шахтарська станція', 'Agri-textile station': 'Аграрно-текстильна станція', 'Tech station': 'Технічна станція', 'Trade hub': 'Торговий хаб',
+  'pays more for: {list}': 'платить більше за: {list}', 'fair prices, small margin': 'чесні ціни, мала націнка',
+  'food': 'їжа', 'plant': 'рослини', 'tech': 'техніка', 'metal': 'метал', 'crystal': 'кристали', 'conductive': 'провідне',
+  'goods and gifts': 'товари й подарунки', 'Trade goods: they go to the hold. Next delivery in ~{#n} min of play.': 'Товари йдуть у трюм. Наступна поставка через ~{n} хв гри.',
+  'buy {#a} cr': 'купити {a} кр', 'sells {#b} cr': 'продаж {b} кр', '{#n} left': 'лишилось {n}', 'sold out': 'розпродано', 'Nothing in stock.': 'Нічого немає в наявності.',
+  'Bought {#n} × {item} for {#c} cr.': 'Куплено {n} × {item} за {c} кр.',
+  'This station does not sell that.': 'Ця станція таке не продає.', 'Only {#n} in stock.': 'В наявності лише {n}.', 'That is hers. It cannot be sold.': 'Це її річ. Продати не можна.',
+  'Scrap metal': 'Металобрухт', 'Electronics': 'Електроніка', 'Servo motors': 'Сервоприводи', 'Polymer sheets': 'Полімерні листи', 'Synthetic fabric': 'Синтетична тканина',
+  'Silk': 'Шовк', 'Synth leather': 'Синтшкіра', 'Lace': 'Мереживо', 'Spices': 'Спеції', 'Seeds and seedlings': 'Насіння й розсада',
+  'Bent plates and offcuts. Melts down into anything.': 'Гнуті пластини й обрізки. Переплавиться на що завгодно.', 'Boards, chips and wiring.': 'Плати, чипи й дроти.',
+  'Small motors for drones and gadgets.': 'Маленькі мотори для дронів і ґаджетів.', 'Light, tough, easy to shape.': 'Легкі, міцні, легко формуються.',
+  'A roll of hard-wearing cloth.': 'Рулон зносостійкої тканини.', 'Real silk, grown on an orbital farm.': 'Справжній шовк з орбітальної ферми.',
+  'Supple, dark, smells new.': 'М\'яка, темна, пахне новим.', 'Fine lace, made for close company.': 'Тонке мереживо для близького товариства.',
+  'Jars of real spice from the farms.': 'Банки справжніх спецій з ферм.', 'Something green for a ship.': 'Щось зелене для корабля.',
 });

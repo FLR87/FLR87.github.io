@@ -85,7 +85,7 @@ const path = require('path');
   const sys = req.body.messages[0].content;
   if (req.auth !== 'Bearer sk-or-test-123') errors.push('auth header wrong');
   if (req.body.model !== 'test/cheap-model') errors.push('model wrong');
-  for (const must of ['You are Lena', 'alien signals', 'met the captain at Halb', 'Halb station is where', 'dust storms', 'docked at the station', 'All characters are adults']) {
+  for (const must of ['You are Lena', 'alien signals', 'met the captain at Halb', 'Halb station is where', 'dust storms', 'docked at the mining station', 'All characters are adults']) {
     if (!sys.includes(must)) errors.push('prompt missing: ' + must);
   }
 
