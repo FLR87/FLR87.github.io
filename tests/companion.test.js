@@ -301,7 +301,7 @@ test('no option menus: she decides with her own will', () => {
 
 test('grounding: the prompt lists what exists and forbids inventing it', () => {
   const s = SD.newGame(1);
-  s.credits = 500; SD.buyItem(s, 'coffee'); SD.buyItem(s, 'vinyl'); SD.giveItem(s, 'vinyl');
+  s.credits = 500; SD.buyItem(s, 'coffee'); SD.addItem(s, 'gift.vinyl', 1, { origin: 'bought', owner: 'captain' }); SD.giveItem(s, 'vinyl');
   s.companion.cond = { energy: 12, stress: 77 };
   const sys = C.buildPrompt({ character: C.defaultCharacter(), memory: C.newMemory(), settings: {}, game: SD.getState(s), rel: SD.relView(s), userText: 'I give you a diamond ring' }).messages[0].content;
   assert.ok(/Never invent money, loot, items/.test(sys));
@@ -602,16 +602,16 @@ test('0.4.6: any character sheet maps onto the hook catalog; junk is dropped; th
   const hooks = SD.HOOK_KEYS;
   assert.deepStrictEqual(C.parseInterests('[{"hook":"ore:ice","why":"for her greenhouse"},{"hook":"money:lots"},{"hook":"ore:ice"}]', hooks), [{ hook: 'ore:ice', why: 'for her greenhouse' }]);
   assert.ok(/ONLY from this list of hooks: ore:ice/.test(C.interestsPrompt({ name: 'Mira', backstory: 'botanist' }, hooks)[0].content));
-  const t = C.interestsToText([{ hook: 'ore:crystal', why: 'for her drone prototype' }, { hook: 'item:music', why: '' }]);
-  assert.strictEqual(t, 'ore:crystal — for her drone prototype\nitem:music');
+  const t = C.interestsToText([{ hook: 'ore:crystal', why: 'for her drone prototype' }, { hook: 'tag:music', why: '' }]);
+  assert.strictEqual(t, 'ore:crystal — for her drone prototype\ntag:music');
   const back = C.interestsFromText(t + '\nfly:moon — nope', hooks);
-  assert.deepStrictEqual(back.list, [{ hook: 'ore:crystal', why: 'for her drone prototype' }, { hook: 'item:music', why: '' }]);
+  assert.deepStrictEqual(back.list, [{ hook: 'ore:crystal', why: 'for her drone prototype' }, { hook: 'tag:music', why: '' }]);
   assert.deepStrictEqual(back.bad, ['fly:moon — nope']);
   // a different character gets different wants (stub reads keywords offline)
   const { comp } = setup(C.stubLLM('Mira'));
   const botanist = C.create({ character: { name: 'Mira', backstory: 'A botanist who keeps a tiny greenhouse and reads old paper books.' }, memory: C.newMemory(), llm: C.stubLLM('Mira') });
   const r = await botanist.extractInterests(hooks);
-  assert.deepStrictEqual(r.list.map(x => x.hook).sort(), ['item:books', 'ore:ice']);
+  assert.deepStrictEqual(r.list.map(x => x.hook).sort(), ['ore:ice', 'tag:books']);
   assert.ok(C.defaultCharacter().interests.some(x => x.hook === 'ore:crystal'), 'Lyra ships with her own hooks');
 });
 

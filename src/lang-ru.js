@@ -500,3 +500,14 @@ I18N.add('ru', {
   'Supple, dark, smells new.': 'Мягкая, тёмная, пахнет новым.', 'Fine lace, made for close company.': 'Тонкое кружево для близкой компании.',
   'Jars of real spice from the farms.': 'Банки настоящих специй с ферм.', 'Something green for a ship.': 'Что-то зелёное для корабля.',
 });
+
+// ---- 0.6.2: loot, wear, rare finds ----
+I18N.add('ru', {
+  'Iridium': 'Иридий', 'Luminite': 'Люминит', 'Fog pearl': 'Туманная жемчужина',
+  'A dense, silvery metal from deep unstable rock.': 'Плотный серебристый металл из глубокой нестабильной породы.',
+  'A crystal that glows faintly in the dark.': 'Кристалл, слабо светящийся в темноте.', 'A pearl of frozen mist. Almost nobody has seen one.': 'Жемчужина из застывшего тумана. Её почти никто не видел.',
+  'Found: {list}.': 'Найдено: {list}.', 'No room aboard: left behind {list}.': 'Нет места на борту: оставлено {list}.',
+  '{item} ×{#n}': '{item} ×{n}', 'Damaged in the fight: {list}.': 'Повреждено в бою: {list}.',
+  'Crates knocked about: {list}.': 'Ящики побило: {list}.', 'Rare find in the rock: {item} ×{#n}.': 'Редкая находка в породе: {item} ×{n}.',
+  'rough': 'грубая', 'fine': 'добротная', 'condition {#n}%': 'состояние {n}%', 'found': 'находка',
+});

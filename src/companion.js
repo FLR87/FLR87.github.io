@@ -42,8 +42,8 @@
       startStage: 'acquaintances',
       // game hooks for her personal wants (any character gets these from the sheet; see extractInterests)
       interests: [
-        { hook: 'ore:crystal', why: 'for her drone prototype' }, { hook: 'item:tech', why: 'mods for her drones' },
-        { hook: 'item:music', why: 'she lives for vinyl and music' }, { hook: 'place:new_sector', why: 'she is endlessly curious' },
+        { hook: 'ore:crystal', why: 'for her drone prototype' }, { hook: 'tag:tech', why: 'mods for her drones' },
+        { hook: 'tag:music', why: 'she lives for vinyl and music' }, { hook: 'place:new_sector', why: 'she is endlessly curious' },
       ],
     };
   }
@@ -221,7 +221,7 @@
       'This turn the game sets relationship changes itself: put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
   }
   // Ask the model (cheap, short) whether the player's message is an attempt, and of what kind.
-  const PROMISE_TARGETS = ['rest', 'gift', 'item:music', 'item:books', 'item:tech', 'item:food', 'ore:ice', 'ore:ferrite', 'ore:cobalt', 'ore:crystal', 'place:new_sector', 'place:deep_sector', 'act:drill'];
+  const PROMISE_TARGETS = ['rest', 'gift', 'tag:music', 'tag:books', 'tag:tech', 'tag:food', 'ore:ice', 'ore:ferrite', 'ore:cobalt', 'ore:crystal', 'place:new_sector', 'place:deep_sector', 'act:drill'];
   function classifyPrompt(name, recentLines, text, openGoals, wishes) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
@@ -241,7 +241,7 @@
       (openGoals && openGoals.length ? `If it is the same thing as one of these open goals, reuse its key exactly: ${openGoals.map(g => g.goal).join(', ')}. ` : '') +
       (wishes && wishes.length ? `${name}'s current wishes: ${wishes.map(w => `[${w.id}] ${w.desc}`).join('; ')}. If the captain clearly says no to one of them (not "later", a real no), add "declines":"<id>". ` : '') +
       `If the captain makes a concrete promise to ${name} to do something later, add "promise":{"what":"<one of: ${PROMISE_TARGETS.join(', ')}>","want":"<id of her wish it is about, or null>"} ` +
-      `(rest = downtime together; gift = any gift; item:x = a gift of that kind; ore:x = bring that ore; act:drill = a mining run). Vague words ("someday", "maybe", "we will see") and things not in that list are not promises. ` +
+      `(rest = downtime together; gift = any gift; tag:x = a gift of that kind (anything with that tag); ore:x = bring that ore; act:drill = a mining run). Vague words ("someday", "maybe", "we will see") and things not in that list are not promises. ` +
       `Answer with JSON only, no other text: {"attempt":false} or {"attempt":true,"type":"<type>","size":1,"goal":"<key>"}`;
     const user = (recentLines ? `Recent conversation:\n${recentLines}\n\n` : '') + `The captain's new message:\n${text}`;
     return [{ role: 'system', content: sys }, { role: 'user', content: user }];
@@ -322,6 +322,7 @@
     const out = [], bad = [];
     for (const line of String(text || '').split('\n').map(l => l.trim()).filter(Boolean)) {
       const m = line.match(/^([a-z]+:[a-z_]+)\s*(?:[—–-]+\s*(.*))?$/);
+      if (m && m[1].startsWith('item:')) m[1] = 'tag:' + m[1].slice(5);   // the pre-0.6.2 name of the same hook
       if (m && hooks.includes(m[1]) && !out.some(x => x.hook === m[1])) out.push({ hook: m[1], why: String(m[2] || '').slice(0, 80) });
       else bad.push(line);
     }
@@ -588,10 +589,10 @@
         if (sys.startsWith('[TASK:BARKS]')) return { text: JSON.stringify(DEFAULT_BARKS), cost: 0, tokens: 0 };
         if (sys.startsWith('[TASK:INTERESTS]')) {
           const t = last.toLowerCase(), out = [];
-          const kw = [['music|vinyl|song|музик|платів', 'item:music', 'loves music'], ['book|novel|read|книж|книг|читат', 'item:books', 'loves to read'],
-            ['drone|robot|tech|engineer|hack|дрон|техн|інженер', 'item:tech', 'likes tech'], ['crystal|кристал', 'ore:crystal', 'needs crystals'],
+          const kw = [['music|vinyl|song|музик|платів', 'tag:music', 'loves music'], ['book|novel|read|книж|книг|читат', 'tag:books', 'loves to read'],
+            ['drone|robot|tech|engineer|hack|дрон|техн|інженер', 'tag:tech', 'likes tech'], ['crystal|кристал', 'ore:crystal', 'needs crystals'],
             ['garden|plant|botan|ice|оранжер|рослин', 'ore:ice', 'for the greenhouse'], ['curious|explor|adventur|допитл|пригод', 'place:new_sector', 'loves exploring'],
-            ['coffee|cook|food|кав|їж', 'item:food', 'likes good food']];
+            ['coffee|cook|food|кав|їж', 'tag:food', 'likes good food']];
           for (const [re, hook, why] of kw) if (new RegExp(re).test(t) && out.length < 4) out.push({ hook, why });
           return { text: JSON.stringify(out), cost: 0, tokens: 0 };
         }

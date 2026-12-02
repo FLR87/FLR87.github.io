@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.6.1.52';      // game build, shown in-game and in the file name
+  const BUILD = '0.6.2.54';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -337,16 +337,92 @@
     lace:        { name: 'Lace',             tags: ['fabric', 'soft', 'explicit'],              rarity: 1, value: 45, desc: 'Fine lace, made for close company.', adult: true },
     spices:      { name: 'Spices',           tags: ['food', 'organic'],                         rarity: 0, value: 18, desc: 'Jars of real spice from the farms.' },
     seeds:       { name: 'Seeds and seedlings', tags: ['plant', 'organic'],                     rarity: 0, value: 14, desc: 'Something green for a ship.' },
+    // 0.6.2: rare finds — never sold by a station, only found (drilling deep, wrecks, pirates)
+    iridium:     { name: 'Iridium',          tags: ['metal', 'conductive'],                     rarity: 2, value: 70,  desc: 'A dense, silvery metal from deep unstable rock.', found: true },
+    luminite:    { name: 'Luminite',         tags: ['crystal', 'glowing'],                      rarity: 3, value: 140, desc: 'A crystal that glows faintly in the dark.', found: true },
+    fogpearl:    { name: 'Fog pearl',        tags: ['gem', 'glowing'],                          rarity: 4, value: 320, desc: 'A pearl of frozen mist. Almost nobody has seen one.', found: true },
   };
   for (const [k, g] of Object.entries(GOODS)) ITEM_DEFS['mat.' + k] = { kind: 'material', name: g.name, desc: g.desc, tags: g.tags, rarity: g.rarity, mass: 1, value: g.value, store: 'hold', adult: !!g.adult };
   // Station types: what a station makes (sold cheaper, in stock) and what it lacks (bought dearer). Ore is always bought;
   // a mining station pays the full ore price (the 0.5 economy at home), the others a little less.
   const STATIONS = {
-    mining: { name: 'mining station',          makes: ['scrap', 'polymer'],                         needs: ['food', 'plant', 'tech'],         ore: 1,    spread: 0.25 },
-    agri:   { name: 'agri-textile station',    makes: ['spices', 'seeds', 'synthcloth', 'silk', 'leather', 'lace'], needs: ['metal', 'tech'], ore: 0.9, spread: 0.25 },
-    tech:   { name: 'tech station',            makes: ['electronics', 'servo', 'polymer'],          needs: ['metal', 'crystal', 'conductive'], ore: 0.9, spread: 0.25 },
-    hub:    { name: 'trade hub',               makes: ['electronics', 'synthcloth', 'silk', 'lace', 'spices', 'seeds', 'leather', 'scrap'], needs: [], ore: 0.95, spread: 0.15 },
+    mining: { name: 'mining station',          makes: ['scrap', 'polymer'],                         needs: ['food', 'plant', 'tech'],         ore: 1,    spread: 0.25, gifts: ['snacks', 'coffee', 'scifi', 'modkit'] },
+    agri:   { name: 'agri-textile station',    makes: ['spices', 'seeds', 'synthcloth', 'silk', 'leather', 'lace'], needs: ['metal', 'tech'], ore: 0.9, spread: 0.25, gifts: ['snacks', 'coffee', 'scifi', 'vinyl'] },
+    tech:   { name: 'tech station',            makes: ['electronics', 'servo', 'polymer'],          needs: ['metal', 'crystal', 'conductive'], ore: 0.9, spread: 0.25, gifts: ['snacks', 'coffee', 'scifi', 'modkit'] },
+    hub:    { name: 'trade hub',               makes: ['electronics', 'synthcloth', 'silk', 'lace', 'spices', 'seeds', 'leather', 'scrap'], needs: [], ore: 0.95, spread: 0.15, gifts: ['snacks', 'coffee', 'scifi', 'modkit', 'vinyl'] },
   };
+  // Can the captain get a gift with this tag: one aboard, or a station within two jumps sells one? Her wishes for a
+  // kind of gift come only when the answer is yes, so a wish is never impossible.
+  function giftReachable(state, tag) {
+    if (items(state).some(x => x.owner !== 'her' && itemTags(x.def).includes(tag))) return true;
+    for (let sec = Math.max(0, state.sector - 2); sec <= state.sector + 2; sec++)
+      if (STATIONS[stationType(state, sec)].gifts.some(g => ITEMS[g].cat === tag)) return true;
+    return false;
+  }
+
+  // ---------- 0.6.2: loot — what can be found, where; every material has at least two sources (stations count) ----------
+  // n: how many, depth: from what sector depth; q / cond: the quality and condition such a find usually has.
+  const LOOT = {
+    drill:    [{ def: 'mat.iridium', depth: 2, stab: 1, chance: 0.08 }, { def: 'mat.luminite', depth: 3, stab: 2, chance: 0.04 }],   // per drill cycle on unstable rock
+    wreck:    { picks: [1, 2], cond: [35, 90], items: [
+      { def: 'mat.scrap', w: 30, n: [2, 4] }, { def: 'mat.electronics', w: 16, n: [1, 2] }, { def: 'mat.polymer', w: 14, n: [1, 3] },
+      { def: 'mat.synthcloth', w: 10, n: [1, 2] }, { def: 'mat.spices', w: 8, n: [1, 2] }, { def: 'mat.silk', w: 4, n: [1, 1], depth: 1 },
+      { def: 'gift.vinyl', w: 3, n: [1, 1] }, { def: 'gift.scifi', w: 4, n: [1, 1] }, { def: 'mat.luminite', w: 2, n: [1, 1], depth: 3 }, { def: 'mat.fogpearl', w: 1, n: [1, 1], depth: 4 } ] },
+    pirates:  { picks: [1, 2], cond: [50, 100], items: [
+      { def: 'mat.scrap', w: 24, n: [2, 4] }, { def: 'mat.electronics', w: 14, n: [1, 2] }, { def: 'mat.servo', w: 12, n: [1, 2] },
+      { def: 'mat.leather', w: 12, n: [1, 2] }, { def: 'mat.iridium', w: 5, n: [1, 1], depth: 2 }, { def: 'mat.fogpearl', w: 1, n: [1, 1], depth: 3 } ] },
+    distress: { picks: [1, 1], cond: [80, 100], items: [
+      { def: 'mat.seeds', w: 14, n: [1, 3] }, { def: 'mat.spices', w: 14, n: [1, 3] }, { def: 'mat.synthcloth', w: 8, n: [1, 2] }, { def: 'mat.silk', w: 6, n: [1, 1] } ] },
+    meteors:  { chance: 0.45, n: [1, 3] },   // threading the stream: sometimes a few chunks of the sector's ore
+  };
+  const LOOT_Q = [0.3, 0.85];   // quality roll: < 0.3 → 1, < 0.85 → 2, else 3
+  // Roll the finds of one source into the ship (hold / locker by template). What does not fit stays behind, and says so.
+  function rollLoot(state, source, depth, picksScale) {
+    const L = LOOT[source], rnd = () => roll(state), found = [], left = [];
+    const pool = L.items.filter(x => (x.depth || 0) <= depth);
+    const picks = Math.max(1, Math.round((L.picks[0] + Math.floor(rnd() * (L.picks[1] - L.picks[0] + 1)) + (depth >= 2 ? 1 : 0)) * (picksScale || 1)));
+    for (let i = 0; i < picks; i++) {
+      const total = pool.reduce((t, x) => t + x.w, 0);
+      let r = rnd() * total, e = pool[0];
+      for (const x of pool) { r -= x.w; if (r < 0) { e = x; break; } }
+      const n = e.n[0] + Math.floor(rnd() * (e.n[1] - e.n[0] + 1));
+      const qr = rnd(), q = qr < LOOT_Q[0] ? 1 : qr < LOOT_Q[1] ? 2 : 3;
+      const cond = L.cond[0] + Math.floor(rnd() * (L.cond[1] - L.cond[0] + 1));
+      const D = ITEM_DEFS[e.def];
+      const room = D.store === 'hold' ? (D.mass ? Math.floor((state.ship.cargoMax - cargoUsed(state)) / D.mass) : n) : STORE.captainMax - lockerUsed(state);
+      const take = Math.max(0, Math.min(n, room));
+      if (take) addItem(state, e.def, take, { origin: 'found', q, cond });
+      if (take) found.push({ def: e.def, qty: take });
+      if (n - take) left.push({ def: e.def, qty: n - take });
+    }
+    return { found: mergeFinds(found), left: mergeFinds(left) };
+  }
+  function mergeFinds(list) { const m = {}; for (const f of list) m[f.def] = (m[f.def] || 0) + f.qty; return Object.entries(m).map(([def, qty]) => ({ def, qty })); }
+  const findsText = list => list.map(f => `${ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ');
+  function lootLines(res, loot) {
+    if (loot.found.length) res.lines.push(`Found: ${findsText(loot.found)}.`);
+    if (loot.left.length) res.lines.push(`No room aboard: left behind ${findsText(loot.left)}.`);
+    res.loot = (res.loot || []).concat(loot.found);
+  }
+
+  // ---------- 0.6.2: wear — crates in the hold take knocks (ore is rock; the locker and her things are safe) ----------
+  function wearHold(state, stacks, dmg) {
+    const goods = items(state).filter(x => x.owner === 'ship' && !(ITEM_DEFS[x.def] || {}).ore);
+    const hit = [];
+    for (let i = 0; i < stacks && goods.length; i++) {
+      const it = goods.splice(Math.floor(roll(state) * goods.length), 1)[0];
+      const d = dmg[0] + Math.floor(roll(state) * (dmg[1] - dmg[0] + 1));
+      const before = it.cond;
+      it.cond = Math.max(10, it.cond - d);
+      if (it.cond !== before) hit.push({ def: it.def, cond: it.cond });
+    }
+    // knocked stacks may now match others: put identical things back together
+    const list = items(state), out = [];
+    for (const it of list) { const same = it.owner !== 'her' && out.find(x => stackKey(x) === stackKey(it)); if (same) same.qty += it.qty; else out.push(it); }
+    state.items = out;
+    return hit;
+  }
+  const WEAR = { hazard: { stacks: 1, dmg: [8, 20] }, fight: { per: 15, dmg: [6, 18] } };
   const TRADE = { makes: 0.8, needs: 1.25, stock: [3, 8], rareStock: [1, 2], restock: 600, giftSell: 0.5,
     quality: [0.6, 0.8, 1, 1.3, 1.7], cond: c => 0.3 + 0.7 * Math.max(0, Math.min(100, c)) / 100 };
   // A station's type comes from the seed: the home sector is always a mining station, so 0.5 runs stay as they were.
@@ -391,8 +467,10 @@
   function holdOre(state) { const m = {}; for (const k of ORE_KEYS) { const n = countItem(state, 'ore.' + k, 'ship'); if (n) m[k] = n; } return m; }
   function lockerUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'captain' ? x.qty : 0), 0); }
   function itemTags(def) { return (ITEM_DEFS[def] && ITEM_DEFS[def].tags) || []; }
-  // Her wish hooks name a kind of thing ("item:music"): any gift whose tags include it fits (crafted things later too).
-  function hookFits(hook, def) { return !!hook && hook.startsWith('item:') && itemTags(def).includes(hook.slice(5)); }
+  // Her wish hooks name a kind of thing by its tag ("tag:music"): anything with that tag fits — a shop gift, a record
+  // found in a wreck, later a crafted thing. (Before 0.6.2 the hooks were called "item:music"; saves are renamed.)
+  function hookFits(hook, def) { return !!hook && hook.startsWith('tag:') && itemTags(def).includes(hook.slice(4)); }
+  const renameHook = h => typeof h === 'string' && h.startsWith('item:') ? 'tag:' + h.slice(5) : h;
   // The inventory screen: three tabs, stacks with what matters to the player.
   function inventoryView(state) {
     const stack = x => {
@@ -430,6 +508,7 @@
     const it = ITEMS[id];
     if (!it) return fail('Unknown item.');
     if (!docked(state)) return fail('Dock at a station to shop.');
+    if (!STATIONS[stationType(state)].gifts.includes(id)) return fail('This station does not sell that.');
     if (state.credits < it.price) return fail(`Not enough credits (${it.price} needed).`);
     if (lockerUsed(state) >= STORE.captainMax) return fail(`Your locker is full (${STORE.captainMax} things).`);
     state.credits -= it.price;
@@ -671,7 +750,7 @@
   // Personal wants come only from this catalog: things the game can verify. The model picks hooks from the character sheet.
   const HOOKS = {
     'ore:ice': 'Ice ore', 'ore:ferrite': 'Ferrite ore', 'ore:cobalt': 'Cobalt ore', 'ore:crystal': 'Crystal ore',
-    'item:music': 'music', 'item:books': 'books', 'item:tech': 'tech', 'item:food': 'food and drinks',
+    'tag:music': 'music', 'tag:books': 'books', 'tag:tech': 'tech', 'tag:food': 'food and drinks',
     'place:new_sector': 'new sectors', 'place:deep_sector': 'deep sectors',
     'act:rest': 'downtime', 'act:drill': 'mining runs', 'act:risk': 'risky work on cracked rocks',
   };
@@ -701,7 +780,7 @@
     }
     const [k, v] = String(w.hook || '').split(':');
     if (k === 'ore') return `${ORES[v].name} ore: mine ${w.need} units${why}`;
-    if (k === 'item') return `a gift: ${{ music: 'something with music', books: 'a book', tech: 'some tech', food: 'something to eat or drink' }[v]}${why}`;
+    if (k === 'tag') return `a gift: ${{ music: 'something with music', books: 'a book', tech: 'some tech', food: 'something to eat or drink' }[v]}${why}`;
     if (v === 'new_sector') return `to see a new sector${why}`;
     if (v === 'deep_sector') return `to go to a deeper sector (depth 2 or more)${why}`;
     if (v === 'rest') return `downtime together at the station${why}`;
@@ -713,7 +792,7 @@
     if (w.kind !== 'hook') return { rest: 'rest', calm: 'some quiet', attention: 'your attention', together: 'time together', date: 'a date', newPlace: 'a new sector', gift: 'a gift' }[w.kind];
     const [k, v] = w.hook.split(':');
     if (k === 'ore') return `${ORES[v].name} ×${w.need}` + (w.got ? ` (${w.got}/${w.need})` : '');
-    if (k === 'item') return `a gift: ${v}`;
+    if (k === 'tag') return `a gift: ${v}`;
     return { new_sector: 'a new sector', deep_sector: 'a deep sector', rest: 'downtime together', drill: `a mining run (${w.got || 0}/${w.need})`, risk: 'a risky rock' }[v];
   }
   function recentWish(state) {
@@ -745,7 +824,8 @@
     if (state.time - lastGift > WANT.giftAfter) add(wishes, { kind: 'gift' });
     const justGot = hook => (c.gifts || []).some(g => hookFits(hook, 'gift.' + g.item) && state.time - g.t < GIFT_WINDOW);
     for (const it of interests(state)) {
-      if (it.hook.startsWith('item:') && justGot(it.hook)) continue;   // she just got this kind of thing: no want for it
+      if (it.hook.startsWith('tag:') && justGot(it.hook)) continue;
+      if (it.hook.startsWith('tag:') && !giftReachable(state, it.hook.slice(4))) continue;   // nowhere near to get one: no such wish   // she just got this kind of thing: no want for it
       const w = { kind: 'hook', hook: it.hook, why: String(it.why || '').slice(0, 80) };
       if (it.hook.startsWith('ore:')) w.need = WANT.oreNeed;
       if (it.hook === 'act:drill') w.need = WANT.drillNeed;
@@ -850,7 +930,7 @@
     max: 3,
     kept: 3,       // trust when kept (daily cap applies)
     broken: 3,     // trust when broken (no cap: a broken word is a deliberate thing)
-    targets: ['rest', 'gift', 'item:music', 'item:books', 'item:tech', 'item:food', 'ore:ice', 'ore:ferrite', 'ore:cobalt', 'ore:crystal',
+    targets: ['rest', 'gift', 'tag:music', 'tag:books', 'tag:tech', 'tag:food', 'ore:ice', 'ore:ferrite', 'ore:cobalt', 'ore:crystal',
       'place:new_sector', 'place:deep_sector', 'act:drill'],
   };
   function promises(state) {
@@ -862,7 +942,7 @@
     const [k, v] = p.what.split(':');
     if (p.what === 'rest') return 'downtime together at the station';
     if (p.what === 'gift') return 'a gift for her';
-    if (k === 'item') return `a gift: ${{ music: 'something with music', books: 'a book', tech: 'some tech', food: 'something to eat or drink' }[v]}`;
+    if (k === 'tag') return `a gift: ${{ music: 'something with music', books: 'a book', tech: 'some tech', food: 'something to eat or drink' }[v]}`;
     if (k === 'ore') return `${ORES[v].name} ore (${p.need} units)`;
     if (v === 'new_sector') return 'a trip to a new sector';
     if (v === 'deep_sector') return 'a trip to a deeper sector';
@@ -1370,6 +1450,7 @@
   }
   // Write the fight's outcome into the game.
   function fightResult(state, enc, cb) {
+    const hullLost = Math.max(0, state.ship.hull - cb.you.hull);
     state.ship.hull = Math.max(1, cb.you.hull);
     const res = { fight: cb.over, log: cb.log.slice(), lines: [] };
     const c = state.companion;
@@ -1378,9 +1459,13 @@
       const loot = Math.round((30 + 25 * enc.depth) * (cb.over === 'won' ? 1 : 0.5));
       state.credits += loot;
       res.lines.push(cb.over === 'won' ? `You won. Salvage: +${loot} credits.` : `They ran. You pick up +${loot} credits of scrap.`);
+      lootLines(res, rollLoot(state, 'pirates', enc.depth, cb.over === 'won' ? 1 : 0.5));
       if (c) { const d = gainCapped(state, 'trust', 2); if (d) res.lines.push(`trust +${d} (we fought our way out together)`); else if (capFull(state, 'trust')) res.lines.push(`We fought our way out together (trust: ${LIMIT}).`); }
     } else if (cb.over === 'fled') res.lines.push('You got away.');
     else if (cb.over === 'disengaged') res.lines.push('Both ships pull apart. Nobody wins, nobody loses cargo.');
+    // a hard fight knocks the crates in the hold about: one stack per WEAR.fight.per hull lost
+    const worn = wearHold(state, Math.floor(hullLost / WEAR.fight.per), WEAR.fight.dmg);
+    if (worn.length) res.lines.push(`Damaged in the fight: ${worn.map(w => ITEM_DEFS[w.def].name).join(', ')}.`);
     else {
       let lostUnits = 0;
       for (const k of ORE_KEYS) lostUnits += takeItem(state, 'ore.' + k, Math.floor(countItem(state, 'ore.' + k, 'ship') / 2), 'ship');
@@ -1399,7 +1484,7 @@
   }
   function endFight(state) {
     const enc = state.encounter, cb = enc.combat, f = fightResult(state, enc, cb);
-    const res = { lines: enc.pre.lines.concat(f.lines), log: f.log, fight: f.fight, fact: enc.pre.fact, mode: cb.auto ? 'auto' : 'manual', bark: barkKey(cb), barks: cb.barks || null };
+    const res = { lines: enc.pre.lines.concat(f.lines), log: f.log, fight: f.fight, fact: enc.pre.fact, mode: cb.auto ? 'auto' : 'manual', bark: barkKey(cb), barks: cb.barks || null, loot: f.loot || [] };
     return finishEncounter(state, enc, enc.pre.id, res);
   }
   // Your turn on the combat screen: a ship action (or ability) and her action.
@@ -1510,18 +1595,30 @@
           const reward = 40 + 20 * enc.depth;
           state.credits += reward;
           res.lines.push(`You help the stranded crew. They pay ${reward} credits.`);
+          lootLines(res, rollLoot(state, 'distress', enc.depth));
           if (c) { const d = gainCapped(state, 'trust', 2); if (d) res.lines.push(`trust +${d} (we helped someone together)`); else if (capFull(state, 'trust')) res.lines.push(`We helped someone together (trust: ${LIMIT}).`); }
         }
       } else res.lines.push('You fly past the signal.');
     } else if (enc.type === 'wreck') {
       if (id === 'search') {
         state.ship.fuel = Math.max(0, state.ship.fuel - ENC.searchFuel);
-        if (rnd() < opt.chance) { const loot = 25 + 20 * enc.depth; state.credits += loot; res.lines.push(`${c ? name + "'s drones find" : 'You find'} salvage: +${loot} credits.`); }
+        if (rnd() < opt.chance) {
+          const loot = Math.round((25 + 20 * enc.depth) / 2);   // 0.6.2: half the credits, the rest is in things
+          state.credits += loot; res.lines.push(`${c ? name + "'s drones find" : 'You find'} salvage: +${loot} credits.`);
+          lootLines(res, rollLoot(state, 'wreck', enc.depth));
+        }
         else { const dmg = 5 + Math.floor(rnd() * 8); state.ship.hull = Math.max(1, state.ship.hull - dmg); res.lines.push(`Something in the wreck gives way: hull −${dmg}.`); }
       } else res.lines.push('You leave the wreck to the dark.');
     } else {
       if (id === 'around') { state.ship.fuel = Math.max(0, state.ship.fuel - ENC.aroundFuel); res.lines.push('You swing wide around the stream.'); }
-      else if (rnd() < opt.chance) res.lines.push('You thread the stream without a scratch.');
+      else if (rnd() < opt.chance) {
+        res.lines.push('You thread the stream without a scratch.');
+        if (rnd() < LOOT.meteors.chance) {
+          const ores = [...new Set(sectorOf(state).asteroids.map(a => a.ore))], ore = ores[Math.floor(rnd() * ores.length)];
+          const n = Math.min(LOOT.meteors.n[0] + Math.floor(rnd() * (LOOT.meteors.n[1] - LOOT.meteors.n[0] + 1)), state.ship.cargoMax - cargoUsed(state));
+          if (n > 0) { addItem(state, 'ore.' + ore, n, { origin: 'found', owner: 'ship' }); res.lines.push(`Found: ${ORES[ore].name} ×${n}.`); res.loot = [{ def: 'ore.' + ore, qty: n }]; }
+        }
+      }
       else { const dmg = 8 + Math.floor(rnd() * 10); state.ship.hull = Math.max(1, state.ship.hull - dmg); res.lines.push(`Rocks hammer the hull: −${dmg}.`); }
     }
     return finishEncounter(state, enc, id, res);
@@ -1531,7 +1628,7 @@
     const relLines = res.lines.filter(l => STAT_CHANGE.test(l)).map(l => l.replace(/^(.*?)(\.)? ((trust|affinity|intimacy) [+−].*)$/, '$3 ($1)'));
     enc.stage = 'done';
     enc.choice = id;
-    enc.result = { lines: res.lines, log: res.log || [], fight: res.fight || null, bark: res.bark || null, barks: res.barks || null };
+    enc.result = { lines: res.lines, log: res.log || [], fight: res.fight || null, bark: res.bark || null, barks: res.barks || null, loot: res.loot || [] };
     delete enc.combat;
     updateStage(state);
     const herView = c && enc.pref ? { prefer: optionLabel(enc, enc.pref), insist: !!enc.insist, same: enc.pref === id } : null;
@@ -1618,7 +1715,8 @@
         return [e.ore === 'crystal' ? 2 : 1, `We reached a ${ORES[e.ore].name} asteroid.`];
       case 'mined': return e.full ? [2, 'The cargo hold is full.'] : [0, `Drilled ${e.units} ${ORES[e.ore].name}.`];
       case 'scanned': return [e.rich ? 2 : 1, `Scan done: ${ORES[e.ore].name}, ${e.left} units, ${DRILL.names[e.stability]} rock` + (e.rich ? ', and a rich vein.' : '.')];
-      case 'hazard': return [3, `A fracture burst hit the ship: hull -${e.dmg}` + (e.lostUnit ? ', some ore lost.' : '.')];
+      case 'hazard': return [3, `A fracture burst hit the ship: hull -${e.dmg}` + (e.lostUnit ? ', some ore lost.' : '.') + (e.worn && e.worn.length ? ` A crate in the hold took a knock (${e.worn.map(w => ITEM_DEFS[w.def].name).join(', ')}).` : '')];
+      case 'rareFind': return [2, `A rare find in the rock: ${ITEM_DEFS[e.def].name}. Something worth showing off.`];
       case 'sold': return [e.earned >= 200 ? 2 : 1, `Sold ${e.units} units of ore for ${e.earned} credits.`];
       case 'refuel': return [0, 'Refuelled at the station.'];
       case 'repair': return [1, 'Repaired the hull at the station.'];
@@ -1829,7 +1927,7 @@
       const D = ITEM_DEFS[def];
       return { def, name: D.name, desc: D.desc, rarity: D.rarity, rarityName: RARITY[D.rarity], tags: D.tags, left, buy: buyPrice(state, def), sell: sellPrice(state, def, 2, 100) };
     });
-    return { type, typeName: STATIONS[type].name, spread: STATIONS[type].spread, needs: STATIONS[type].needs, goods, nextDelivery: (st.delivery + 1) * TRADE.restock - state.time };
+    return { type, typeName: STATIONS[type].name, spread: STATIONS[type].spread, needs: STATIONS[type].needs, goods, gifts: STATIONS[type].gifts.slice(), nextDelivery: (st.delivery + 1) * TRADE.restock - state.time };
   }
   function buyGoods(state, def, qty) {
     qty = Math.max(1, Math.floor(qty || 1));
@@ -2216,7 +2314,8 @@
       const lostUnit = got > 0 ? 1 : 0;
       got -= lostUnit;
       state.mined[key] = (state.mined[key] || 0) + lostUnit;
-      events.push({ type: 'hazard', dmg, lostUnit });
+      const worn = wearHold(state, WEAR.hazard.stacks, WEAR.hazard.dmg);
+      events.push({ type: 'hazard', dmg, lostUnit, worn });
     }
     if (help >= 0.6 && got > 0 && roll(state) < 0.25 && asteroidLeft(state, sec, a) - got > 0 && cargoUsed(state) + got < state.ship.cargoMax) {
       got += 1;
@@ -2224,6 +2323,14 @@
     }
     state.mined[key] = (state.mined[key] || 0) + got;
     addItem(state, 'ore.' + a.ore, got, { origin: 'mined', owner: 'ship' });
+    // deep unstable rock sometimes holds something rare (one roll per cycle, only with room in the hold)
+    for (const L of LOOT.drill) {
+      if (sec.depth < L.depth || (a.stability || 0) < L.stab || got <= 0) continue;
+      if (roll(state) < L.chance * (a.stability || 0) && cargoUsed(state) < state.ship.cargoMax) {
+        addItem(state, L.def, 1, { origin: 'found', q: 2 + (roll(state) < 0.2 ? 1 : 0) });
+        events.push({ type: 'rareFind', def: L.def, qty: 1 });
+      }
+    }
     state.stats.mined += got;
     events.push({ type: 'mined', ore: a.ore, units: got, hazard: !!a.hazard, mode, left: asteroidLeft(state, sec, a),
       full: cargoUsed(state) >= state.ship.cargoMax });
@@ -2276,6 +2383,14 @@
     if (!c.stage) c.stage = relStage(c.rel);
     if (c.rel) updateStage(state);   // 0.5.5: stages by meaning — an older save gets its stage re-checked (and she notices a change)
     if (!c.sectorsSeen) c.sectorsSeen = [state.sector || 0];
+    // 0.6.2: wish hooks "item:x" are now "tag:x" (the same meaning: a thing with that tag)
+    if (c.character && Array.isArray(c.character.interests)) for (const it of c.character.interests) if (it) it.hook = renameHook(it.hook);
+    if (c.wants) {
+      for (const w of c.wants.active || []) w.hook = renameHook(w.hook);
+      for (const h of c.wants.history || []) h.key = renameHook(h.key);
+      if (c.wants.recent) c.wants.recent.key = renameHook(c.wants.recent.key);
+    }
+    if (c.promises) for (const p of c.promises.active || []) p.what = renameHook(p.what);
     wants(state);
     promises(state);
     ledger(state);
@@ -2285,7 +2400,7 @@
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
-    GOODS, STATIONS, TRADE, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
+    GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
     ITEM_DEFS, RARITY, STORE, items, addItem, takeItem, countItem, holdOre, lockerUsed, hookFits, inventoryView, sellOre, migrateItems,
     price, sellPreview, travelCost, stranded,
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,

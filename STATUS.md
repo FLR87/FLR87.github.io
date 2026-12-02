@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.6.1** · Station types, stock and the new trade · 2026-12-02
+Build: **0.6.2** · Loot, wear, gift shops by station, tag hooks (layer 0.6 complete) · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,16 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.6.2 — loot, wear, gift shops by station, tag hooks (layer 0.6 complete)
+- Rare finds (never sold by a station): iridium (rare; depth 2+, unstable rock, also pirate trophies), luminite (epic; depth 3+, stability 2+, also deep wrecks), fog pearl (legendary; deep wrecks, strong pirates). A drill cycle on deep unstable rock has a small chance (×stability) to turn one up; the log and her event say so.
+- `LOOT` table in code: wreck search (half the old credits + 1-2 picks, +1 deeper; worn 35-90%), pirates won (trophies; half the picks if they ran), distress rescue (credits + 1 pick), a clean run through a meteor stream (45%: a few chunks of the sector's ore). Quality 1-3 and condition vary; the price follows. What does not fit stays behind ("No room aboard: left behind …"). Rolls are in the save: a reload finds the same. A test checks that every material has at least two sources (station types count).
+- Wear: a fracture burst knocks one crate in the hold (−8..20 condition); a hard fight knocks one stack per 15 hull lost. Ore is rock, the locker and her things are safe. Equal wear stacks back together.
+- Gift shops by station: snacks and coffee everywhere; mining: + book, drone kit; agri-textile: + book, record; tech: + drone kit, book; a hub sells everything. Her wish for a kind of gift appears only when one can be had (`giftReachable`: aboard, or a station within two jumps sells it), so a wish is never impossible.
+- Wish hooks renamed `item:x` → `tag:x` (same meaning: anything with that tag). Saves are renamed on load (interests, active wishes, history, recent wish, promises); the editor accepts the old spelling. A record found in a wreck fulfils a wish for music.
+- Inventory shows quality (rough / fine), condition and "found". Ukrainian and Russian lines added.
+- Tests: 110 logic + 64 companion + 13 i18n + 6 browser tests. Coverage: ~3100 lines, 0 untranslated in both languages.
+- Layer 0.6 (items, stations, trade, loot) is done. Next per plan: 0.7.0 the workbench and craft.
 
 ## 0.6.1 — station types, stock and the new trade
 - Four station types (`STATIONS`): mining, agri-textile, tech, trade hub. The type comes from the seed (`stationType`); the home sector is always a mining station. The station panel shows the type and what it pays more for; the jump menu shows the type of the next and previous sector's station; she knows where she is docked ("docked at the tech station").

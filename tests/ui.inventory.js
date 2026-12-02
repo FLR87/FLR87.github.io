@@ -10,7 +10,7 @@ const C = require('../src/companion.js');
   const s = SD.newGame(21); s.credits = 600;
   s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory();
   SD.addItem(s, 'ore.crystal', 3, { origin: 'mined', owner: 'ship' }); SD.addItem(s, 'ore.ice', 6, { origin: 'mined', owner: 'ship' });
-  SD.buyItem(s, 'coffee'); SD.buyItem(s, 'scifi'); SD.buyItem(s, 'vinyl'); SD.giveItem(s, 'vinyl');
+  SD.buyItem(s, 'coffee'); SD.buyItem(s, 'scifi'); SD.addItem(s, 'gift.vinyl', 1, { origin: 'bought', owner: 'captain' }); SD.giveItem(s, 'vinyl');
   let browser;
   try { browser = await chromium.launch(); } catch (e) { browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' }); }
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'en-US' });

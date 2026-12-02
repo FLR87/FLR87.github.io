@@ -8,6 +8,7 @@ const test = (name, fn) => tests.push([name, fn]);
 const run = (s, secs) => { const ev = []; for (let i = 0; i < secs * 10; i++) ev.push(...SD.tick(s, 0.1)); return ev; };
 // 0.6.0: the hold is a list of items; these set it the way the old tests set s.cargo
 const setHold = (s, m) => { s.items = (s.items || []).filter(x => x.owner !== 'ship'); for (const [k, n] of Object.entries(m)) SD.addItem(s, 'ore.' + k, n, { origin: 'mined', owner: 'ship' }); };
+const gift = (s, id, n) => SD.addItem(s, 'gift.' + id, n || 1, { origin: 'bought', owner: 'captain' });   // a gift in the locker, wherever it was bought
 const addOre = (s, k, n) => SD.addItem(s, 'ore.' + k, n, { origin: 'mined', owner: 'ship' });
 const flyTo = (s, target) => { const r = SD.startTravel(s, target); assert.ok(r.ok, r.reason); run(s, Math.ceil(s.act.duration) + 1); };
 
@@ -255,6 +256,8 @@ test('items: buying costs credits, giving needs the item, repeated gifts count f
   const s = SD.newGame(4);
   s.credits = 500;
   assert.strictEqual(SD.giveItem(s, 'vinyl').ok, false, 'cannot give what you do not have');
+  assert.strictEqual(SD.buyItem(s, 'vinyl').ok, false, 'home is a mining station: no records in its shop');
+  dockAt(s, sectorOfType(s, 'hub'));
   assert.ok(SD.buyItem(s, 'vinyl').ok && SD.buyItem(s, 'vinyl').ok);
   assert.strictEqual(s.credits, 500 - 2 * SD.ITEMS.vinyl.price);
   s.companion.cond.stress = 80;
@@ -641,7 +644,7 @@ test('wants: ignored and fulfilled wants become chat notes; an ignored one becom
 });
 
 test('wants: personal hooks only from the catalog; ore, gift category, new sector and mining are checked by the game', () => {
-  const s = withChar(4, [{ hook: 'ore:crystal', why: 'x' }, { hook: 'bogus:thing' }, { hook: 'item:music' }]);
+  const s = withChar(4, [{ hook: 'ore:crystal', why: 'x' }, { hook: 'bogus:thing' }, { hook: 'tag:music' }]);
   const W = SD.wants(s);
   const mk = (o) => { const w = Object.assign({ id: 'w' + (++W.seq), born: s.time, due: s.time + 480, level: 0, got: 0 }, o); W.active.push(w); return w; };
   mk({ kind: 'hook', hook: 'ore:crystal', need: 4 });
@@ -649,7 +652,7 @@ test('wants: personal hooks only from the catalog; ore, gift category, new secto
   assert.ok(SD.wantsView(s)[0].short.includes('(2/4)'));
   SD.recordEvents(s, [{ type: 'mined', ore: 'ice', units: 2 }, { type: 'mined', ore: 'crystal', units: 2 }]);
   assert.strictEqual(SD.wantsView(s).length, 0);
-  mk({ kind: 'hook', hook: 'item:music' });
+  mk({ kind: 'hook', hook: 'tag:music' });
   SD.recordEvents(s, [{ type: 'gift', item: 'coffee' }]);
   assert.strictEqual(SD.wantsView(s).length, 1, 'coffee is not music');
   SD.recordEvents(s, [{ type: 'gift', item: 'vinyl' }]);
@@ -687,12 +690,12 @@ test('wants: none in danger; she knows her wishes through getState', () => {
 });
 
 test('0.4.7: a gift she asked for is never a stale repeat; no want for what she just got', () => {
-  const s = withChar(7, [{ hook: 'item:tech', why: 'for her drones' }]);
+  const s = withChar(7, [{ hook: 'tag:tech', why: 'for her drones' }]);
   s.credits = 1000;
   assert.ok(SD.buyItem(s, 'modkit').ok && SD.buyItem(s, 'modkit').ok);
   const g1 = SD.giveItem(s, 'modkit').events[0];
   assert.strictEqual(g1.repeat, 0);
-  SD.wants(s).active.push({ id: 'w9', kind: 'hook', hook: 'item:tech', born: s.time, due: s.time + 480, level: 0, got: 0 });
+  SD.wants(s).active.push({ id: 'w9', kind: 'hook', hook: 'tag:tech', born: s.time, due: s.time + 480, level: 0, got: 0 });
   const a0 = s.companion.rel.trust;
   const g2 = SD.giveItem(s, 'modkit').events[0];
   assert.strictEqual(g2.repeat, 0, 'wanted: counts in full');
@@ -704,7 +707,7 @@ test('0.4.7: a gift she asked for is never a stale repeat; no want for what she 
   // fresh tech gift in the window: tech is not wanted again right now
   SD.wants(s).active = [];
   for (let i = 0; i < 6; i++) busy(s, 245);
-  const techWants = SD.wants(s).history.concat(SD.wants(s).active).filter(w => (w.key || w.hook) === 'item:tech');
+  const techWants = SD.wants(s).history.concat(SD.wants(s).active).filter(w => (w.key || w.hook) === 'tag:tech');
   assert.strictEqual(techWants.length, 0, 'no tech want while the last tech gift is fresh');
 });
 
@@ -742,8 +745,8 @@ test('promises: broken after ~10 min of play -> trust -3 (no cap), sad, remember
 
 test('promises: a promise about her wish makes her wait patiently (no nagging, longer deadline)', () => {
   const s = withChar(10, []);
-  SD.wants(s).active.push({ id: 'w5', kind: 'hook', hook: 'item:tech', born: s.time, due: s.time + 480, level: 0, got: 0 });
-  SD.makePromise(s, { what: 'item:tech', want: 'w5' });
+  SD.wants(s).active.push({ id: 'w5', kind: 'hook', hook: 'tag:tech', born: s.time, due: s.time + 480, level: 0, got: 0 });
+  SD.makePromise(s, { what: 'tag:tech', want: 'w5' });
   assert.strictEqual(SD.wants(s).active[0].due, s.time + 600);
   const nags = busy(s, 500).filter(e => e.type === 'want' && e.want.id === 'w5' && (e.stage === 'ask' || e.stage === 'insist'));
   assert.strictEqual(nags.length, 0);
@@ -987,10 +990,10 @@ test('her wish is consent: after a risky wish is fulfilled, more of it is still 
 
 // ---------- report (0.5.1) ----------
 test('report: exact numbers since the last report, with reasons; a new report starts from zero', () => {
-  const s = withChar(30, [{ hook: 'item:tech', why: 'drones' }]);
+  const s = withChar(30, [{ hook: 'tag:tech', why: 'drones' }]);
   s.credits = 1000;
   SD.recordEvents(s, [{ type: 'sold', units: 9, earned: 240 }]);                 // trust +1 (a good run together)
-  SD.buyItem(s, 'vinyl'); SD.recordEvents(s, SD.giveItem(s, 'vinyl').events);    // gift: affinity +3, intimacy +1
+  gift(s, 'vinyl'); SD.recordEvents(s, SD.giveItem(s, 'vinyl').events);    // gift: affinity +3, intimacy +1
   SD.makePromise(s, { what: 'rest' }); SD.recordEvents(s, [{ type: 'rested' }]);  // promise kept: trust +2
   s.sector = 2; SD.recordEvents(s, [{ type: 'jumped', name: 'X' }]);              // jump, new sector: affinity +1
   const d = SD.reportData(s);
@@ -1131,7 +1134,7 @@ test('chat notes are for the player: no model instructions; relationship changes
   const rel = ev.find(e => e.type === 'rel');
   assert.ok(rel && rel.noteKind === 'rel' && /^Relationship: trust \+2 \(we helped someone together\)$/.test(rel.note), rel && rel.note);
   assert.ok(ev.indexOf(rel) > ev.indexOf(endEv), 'after the encounter line');
-  const g = SD.newGame(3); g.credits = 500; SD.buyItem(g, 'vinyl'); SD.recordEvents(g, SD.giveItem(g, 'vinyl').events);
+  const g = SD.newGame(3); g.credits = 500; gift(g, 'vinyl'); SD.recordEvents(g, SD.giveItem(g, 'vinyl').events);
   const ge = SD.drainEvents(g);
   assert.ok(ge.some(e => e.type === 'gift' && e.note === 'You gave She: Vintage vinyl record.' || e.type === 'gift' && /^You gave .*: Vintage vinyl record\.$/.test(e.note)));
   assert.ok(ge.some(e => e.type === 'rel' && /gift: Vintage vinyl record/.test(e.note)));
@@ -1468,16 +1471,16 @@ test('0.6.0: drilling, selling one ore, a tow and boarding all work on items', (
 });
 
 test('0.6.0: her wishes and your promises recognise a gift by its tags', () => {
-  assert.ok(SD.hookFits('item:music', 'gift.vinyl'));
-  assert.ok(SD.hookFits('item:books', 'gift.scifi'));
-  assert.ok(!SD.hookFits('item:music', 'gift.coffee'));
+  assert.ok(SD.hookFits('tag:music', 'gift.vinyl'));
+  assert.ok(SD.hookFits('tag:books', 'gift.scifi'));
+  assert.ok(!SD.hookFits('tag:music', 'gift.coffee'));
   assert.ok(!SD.hookFits('ore:ice', 'ore.ice'));
   for (const d of Object.values(SD.ITEM_DEFS)) assert.ok(d.name && d.kind && Array.isArray(d.tags) && d.rarity >= 0 && d.rarity < SD.RARITY.length && d.value > 0, d.name);
 });
 
 test('0.6.0: the inventory view: three tabs, stacks with name, rarity and value; her keepsakes marked', () => {
   const s = SD.newGame(2); s.credits = 1000; setHold(s, { crystal: 3 });
-  SD.buyItem(s, 'vinyl'); SD.buyItem(s, 'coffee'); SD.giveItem(s, 'vinyl');
+  gift(s, 'vinyl'); SD.buyItem(s, 'coffee'); SD.giveItem(s, 'vinyl');
   const v = SD.inventoryView(s);
   assert.deepStrictEqual([v.hold.used, v.hold.stacks.length, v.mine.used, v.hers.stacks.length], [3, 1, 1, 1]);
   const c = v.hold.stacks[0];
@@ -1558,7 +1561,7 @@ test('0.6.1: a station pays more for what it lacks: a small trade run pays, a bi
 
 test('0.6.1: anything can be sold except her things; gifts sell for half; adult goods only with 18+ on', () => {
   const s = SD.newGame(4); s.credits = 1000;
-  SD.buyItem(s, 'vinyl'); SD.buyItem(s, 'scifi'); SD.giveItem(s, 'scifi');
+  gift(s, 'vinyl'); SD.buyItem(s, 'scifi'); SD.giveItem(s, 'scifi');
   const mine = s.items.find(x => x.def === 'gift.vinyl'), hers = s.items.find(x => x.owner === 'her');
   assert.strictEqual(SD.sellItemPreview(s, mine.id), SD.ITEMS.vinyl.price * SD.TRADE.giftSell);
   const r = SD.sellItem(s, hers.id);
@@ -1570,6 +1573,164 @@ test('0.6.1: anything can be sold except her things; gifts sell for half; adult 
   assert.ok(!SD.marketView(s).goods.some(g => g.def === 'mat.lace') && !SD.buyGoods(s, 'mat.lace', 1).ok, 'hidden without 18+');
   s.companion.settings.adult = true;
   assert.ok(SD.marketView(s).goods.some(g => g.def === 'mat.lace') && SD.buyGoods(s, 'mat.lace', 1).ok);
+});
+
+// ---------- 0.6.2: loot, wear, gift shops by station, tag hooks ----------
+test('0.6.2: every material has at least two sources (stations and loot), and rare finds are only found', () => {
+  const sources = {};
+  const add = (def, src) => { (sources[def] = sources[def] || new Set()).add(src); };
+  for (const [t, st] of Object.entries(SD.STATIONS)) for (const k of st.makes) add('mat.' + k, 'station:' + t);
+  for (const L of SD.LOOT.drill) add(L.def, 'drill');
+  for (const src of ['wreck', 'pirates', 'distress']) for (const x of SD.LOOT[src].items) add(x.def, src);
+  for (const def of Object.keys(SD.ITEM_DEFS).filter(d => d.startsWith('mat.'))) {
+    assert.ok(sources[def] && sources[def].size >= 2, `${def}: ${[...(sources[def] || [])]}`);
+  }
+  for (const k of ['iridium', 'luminite', 'fogpearl']) {
+    assert.ok(SD.GOODS[k].found && !Object.values(SD.STATIONS).some(st => st.makes.includes(k)), k + ' is never sold by a station');
+    assert.ok(SD.ITEM_DEFS['mat.' + k].rarity >= 2);
+  }
+});
+
+test('0.6.2: searching a wreck finds things (and half the old credits); a full hold leaves things behind and says so; no re-roll', () => {
+  let tries = 0, ok = null;
+  for (let sd = 1; sd < 400 && !ok; sd++) {
+    const { s } = forceEncounter(sd, 2, 'wreck'); tries++;
+    s.companion.rel.trust = 90; s.companion.cond = { energy: 100, stress: 0 };   // her drones make the search likely
+    const copy = SD.deserialize(SD.serialize(s));
+    const r = SD.chooseEncounter(s, 'search');
+    if (!r.ok || !s.encounter.result.loot.length) continue;
+    ok = { s, copy };
+  }
+  assert.ok(ok, 'a successful search');
+  const { s, copy } = ok;
+  assert.ok(s.encounter.result.lines.some(l => /^Found: /.test(l)), s.encounter.result.lines.join(' | '));
+  for (const f of s.encounter.result.loot) assert.ok(s.items.some(x => x.def === f.def && x.origin === 'found'), f.def);
+  const found = s.items.filter(x => x.origin === 'found');
+  assert.ok(found.every(x => x.q >= 1 && x.q <= 3 && x.cond >= 35 && x.cond <= 90), 'wreck finds are worn and of varied quality');
+  SD.chooseEncounter(copy, 'search');
+  assert.deepStrictEqual(copy.encounter.result.loot, s.encounter.result.loot, 'a reload finds the same');
+  // a full hold: things stay behind
+  let full = null;
+  for (let sd = 1; sd < 600 && !full; sd++) {
+    const { s: t } = forceEncounter(sd, 2, 'wreck');
+    t.companion.rel.trust = 90; t.companion.cond = { energy: 100, stress: 0 };
+    setHold(t, { ferrite: t.ship.cargoMax });
+    SD.chooseEncounter(t, 'search');
+    if (t.encounter.result.lines.some(l => /^No room aboard: left behind /.test(l))) full = t;
+  }
+  assert.ok(full, 'a full hold leaves things behind');
+  assert.ok(SD.cargoUsed(full) <= full.ship.cargoMax);
+});
+
+test('0.6.2: beating pirates gives trophies; a deep hard fight knocks crates about (worn, cheaper); ore and her things are safe', () => {
+  let won = null;
+  for (let sd = 1; sd < 300 && !won; sd++) {
+    const { s } = forceEncounter(sd, 2, 'pirates');
+    s.ship.up = { weapon: 3, shields: 3, armor: 3, engine: 3 }; s.ship.hull = SD.hullMax(s);
+    SD.addItem(s, 'mat.polymer', 3, { origin: 'bought', owner: 'ship' }); SD.addItem(s, 'mat.synthcloth', 3, { origin: 'bought', owner: 'ship' }); addOre(s, 'ice', 5);
+    gift(s, 'coffee');
+    SD.chooseEncounter(s, 'fight'); SD.combatAuto(s);
+    if (s.encounter.result.fight === 'won') won = s;
+  }
+  assert.ok(won);
+  const res = won.encounter.result;
+  assert.ok(res.lines.some(l => /^Found: /.test(l)) && res.loot.length, 'trophies');
+  assert.ok(won.items.filter(x => x.def.startsWith('ore.')).every(x => x.cond === 100), 'ore does not wear');
+  assert.ok(won.items.filter(x => x.owner === 'captain').every(x => x.cond === 100), 'the locker does not wear');
+  // wear directly: a knocked stack is worth less
+  const s = SD.newGame(3); setHold(s, {});
+  SD.addItem(s, 'mat.silk', 2, { origin: 'bought', owner: 'ship' });
+  const it = s.items.find(x => x.def === 'mat.silk'), before = SD.sellPrice(s, 'mat.silk', it.q, it.cond);
+  const hit = SD.wearHold(s, 1, [30, 30]);
+  assert.deepStrictEqual(hit.map(h => [h.def, h.cond]), [['mat.silk', 70]]);
+  assert.ok(SD.sellPrice(s, 'mat.silk', 2, 70) < before);
+  SD.addItem(s, 'mat.silk', 1, { origin: 'bought', owner: 'ship', cond: 70 });
+  assert.strictEqual(s.items.filter(x => x.def === 'mat.silk').length, 1, 'equal wear stacks again');
+});
+
+test('0.6.2: deep unstable rock sometimes holds iridium (depth 2+) and luminite (depth 3+); a burst knocks a crate', () => {
+  const finds = { iridium: 0, luminite: 0 }; let bursts = 0, worn = 0;
+  for (let sd = 1; sd < 160; sd++) {
+    const s = SD.newGame(sd); s.sector = 3;
+    const a = SD.sectorOf(s).asteroids.find(x => (x.stability || 0) >= 2);
+    if (!a) continue;
+    s.loc = { kind: 'asteroid', id: a.id }; s.pos = { x: a.x, y: a.y };
+    for (let k = 0; k < 6; k++) {
+      s.ship.fuel = 100; s.ship.hull = 100; setHold(s, {}); SD.addItem(s, 'mat.scrap', 2, { origin: 'bought', owner: 'ship' });
+      if (!SD.startDrill(s, 'careful').ok) break;
+      const ev = run(s, 6);
+      for (const e of ev) {
+        if (e.type === 'rareFind') finds[e.def.split('.')[1]]++;
+        if (e.type === 'hazard') { bursts++; if (e.worn.length) worn++; }
+      }
+    }
+  }
+  assert.ok(finds.iridium > 0 && finds.luminite > 0, JSON.stringify(finds));
+  assert.ok(finds.luminite < finds.iridium, 'luminite is rarer');
+  assert.ok(bursts > 0 && worn === bursts, `every burst knocks a crate when there is one: ${worn}/${bursts}`);
+  // shallow rock never gives them
+  const t = SD.newGame(4); t.sector = 0;
+  const b = SD.sectorOf(t).asteroids.find(x => (x.stability || 0) >= 1) || SD.sectorOf(t).asteroids[0];
+  t.loc = { kind: 'asteroid', id: b.id }; t.pos = { x: b.x, y: b.y };
+  for (let k = 0; k < 20; k++) { t.ship.fuel = 100; t.ship.hull = 100; setHold(t, {}); SD.startDrill(t, 'fast'); assert.ok(!run(t, 4).some(e => e.type === 'rareFind')); }
+});
+
+test('0.6.2: a distress rescue and a clean meteor run can bring things too', () => {
+  let rescue = null;
+  for (let sd = 1; sd < 300 && !rescue; sd++) {
+    const { s } = forceEncounter(sd, 2, 'distress');
+    s.encounter.trap = false;
+    SD.chooseEncounter(s, 'help');
+    if (s.encounter.result.loot && s.encounter.result.loot.length) rescue = s;
+  }
+  assert.ok(rescue, 'a rescue with a reward in things');
+  let ore = 0, clean = 0;
+  for (let sd = 1; clean < 12 && sd < 4000; sd++) {   // distinct meteor streams, until a dozen clean runs
+    const s = inSector(sd, 2), e = fly(s);
+    if (!e || e.kind !== 'meteors') continue;
+    setHold(s, {});
+    SD.chooseEncounter(s, 'through');
+    if (!/thread the stream/.test(s.encounter.result.lines.join(' '))) continue;
+    clean++;
+    if ((s.encounter.result.loot || []).some(f => f.def.startsWith('ore.'))) ore++;
+  }
+  assert.ok(ore > 0 && ore < clean, `sometimes a few chunks of ore: ${ore}/${clean}`);
+});
+
+test('0.6.2: gift shops differ by station; a wish for a kind of gift comes only when one can be had', () => {
+  const s = SD.newGame(5); s.credits = 1000;
+  assert.ok(!SD.buyItem(s, 'vinyl').ok && SD.buyItem(s, 'modkit').ok, 'home (mining) has drone kits, no records');
+  dockAt(s, sectorOfType(s, 'hub'));
+  for (const id of Object.keys(SD.ITEMS)) assert.ok(SD.STATIONS.hub.gifts.includes(id), 'a hub sells every gift');
+  for (const st of Object.values(SD.STATIONS)) assert.ok(st.gifts.includes('snacks') && st.gifts.includes('coffee'), 'food everywhere');
+  // reachability: a seed whose home has no record shop within two jumps
+  let home = null;
+  for (let sd = 1; sd < 500 && !home; sd++) { const g = SD.newGame(sd); if (!SD.giftReachable(g, 'music')) home = g; }
+  assert.ok(home, 'a game where no record is near home');
+  home.companion.character = { name: 'Mira', interests: [{ hook: 'tag:music', why: 'loves records' }] };
+  const wantsFor = st => { st.companion.wants = null; SD.wants(st); return busy(st, 1500).filter(e => e.type === 'want' && e.stage === 'new').map(e => e.want.hook); };
+  assert.ok(!wantsFor(home).includes('tag:music'), 'no wish for a record nobody can get');
+  gift(home, 'vinyl');
+  assert.ok(SD.giftReachable(home, 'music'));
+});
+
+test('0.6.2: wish hooks are tags now: a record found in a wreck fulfils a wish for music; old "item:" saves are renamed', () => {
+  assert.ok(SD.hookFits('tag:music', 'gift.vinyl') && !SD.hookFits('item:music', 'gift.vinyl'));
+  assert.ok(SD.HOOK_KEYS.includes('tag:music') && !SD.HOOK_KEYS.some(k => k.startsWith('item:')));
+  const s = SD.newGame(6);
+  s.companion.character = { name: 'Mira', interests: [{ hook: 'item:music', why: 'records' }, { hook: 'ore:ice', why: '' }] };
+  SD.wants(s).active.push({ id: 'w9', kind: 'hook', hook: 'item:music', born: 0, due: 900, level: 0, got: 0 });
+  SD.wants(s).history.push({ key: 'item:books', outcome: 'done', t: 0 });
+  SD.promises(s).active.push({ id: 'p1', what: 'item:tech', born: 0, due: 900, got: 0 });
+  const back = SD.deserialize(SD.serialize(s));
+  assert.deepStrictEqual(back.companion.character.interests.map(x => x.hook), ['tag:music', 'ore:ice']);
+  assert.strictEqual(back.companion.wants.active[0].hook, 'tag:music');
+  assert.strictEqual(back.companion.wants.history[0].key, 'tag:books');
+  assert.strictEqual(back.companion.promises.active[0].what, 'tag:tech');
+  // a found record (not from a shop) fulfils it
+  SD.addItem(back, 'gift.vinyl', 1, { origin: 'found', owner: 'captain', q: 1, cond: 60 });
+  const r = SD.giveItem(back, 'vinyl');
+  assert.ok(r.ok && r.events[0].wanted, 'the wish counts it');
 });
 
 for (const [name, fn] of tests) {

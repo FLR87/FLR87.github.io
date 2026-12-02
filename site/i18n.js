@@ -686,6 +686,17 @@ I18N.add('ru', {
   'Jars of real spice from the farms.': 'Банки настоящих специй с ферм.', 'Something green for a ship.': 'Что-то зелёное для корабля.',
 });
 
+// ---- 0.6.2: loot, wear, rare finds ----
+I18N.add('ru', {
+  'Iridium': 'Иридий', 'Luminite': 'Люминит', 'Fog pearl': 'Туманная жемчужина',
+  'A dense, silvery metal from deep unstable rock.': 'Плотный серебристый металл из глубокой нестабильной породы.',
+  'A crystal that glows faintly in the dark.': 'Кристалл, слабо светящийся в темноте.', 'A pearl of frozen mist. Almost nobody has seen one.': 'Жемчужина из застывшего тумана. Её почти никто не видел.',
+  'Found: {list}.': 'Найдено: {list}.', 'No room aboard: left behind {list}.': 'Нет места на борту: оставлено {list}.',
+  '{item} ×{#n}': '{item} ×{n}', 'Damaged in the fight: {list}.': 'Повреждено в бою: {list}.',
+  'Crates knocked about: {list}.': 'Ящики побило: {list}.', 'Rare find in the rock: {item} ×{#n}.': 'Редкая находка в породе: {item} ×{n}.',
+  'rough': 'грубая', 'fine': 'добротная', 'condition {#n}%': 'состояние {n}%', 'found': 'находка',
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -1186,4 +1197,15 @@ I18N.add('uk', {
   'A roll of hard-wearing cloth.': 'Рулон зносостійкої тканини.', 'Real silk, grown on an orbital farm.': 'Справжній шовк з орбітальної ферми.',
   'Supple, dark, smells new.': 'М\'яка, темна, пахне новим.', 'Fine lace, made for close company.': 'Тонке мереживо для близького товариства.',
   'Jars of real spice from the farms.': 'Банки справжніх спецій з ферм.', 'Something green for a ship.': 'Щось зелене для корабля.',
+});
+
+// ---- 0.6.2: loot, wear, rare finds ----
+I18N.add('uk', {
+  'Iridium': 'Іридій', 'Luminite': 'Люмініт', 'Fog pearl': 'Туманна перлина',
+  'A dense, silvery metal from deep unstable rock.': 'Щільний сріблястий метал з глибокої нестабільної породи.',
+  'A crystal that glows faintly in the dark.': 'Кристал, що ледь світиться в темряві.', 'A pearl of frozen mist. Almost nobody has seen one.': 'Перлина із застиглого туману. Її майже ніхто не бачив.',
+  'Found: {list}.': 'Знайдено: {list}.', 'No room aboard: left behind {list}.': 'Немає місця на борту: залишено {list}.',
+  '{item} ×{#n}': '{item} ×{n}', 'Damaged in the fight: {list}.': 'Пошкоджено в бою: {list}.',
+  'Crates knocked about: {list}.': 'Ящики побило: {list}.', 'Rare find in the rock: {item} ×{#n}.': 'Рідкісна знахідка в породі: {item} ×{n}.',
+  'rough': 'груба', 'fine': 'добротна', 'condition {#n}%': 'стан {n}%', 'found': 'знахідка',
 });
