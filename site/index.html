@@ -114,8 +114,8 @@ input[type=range]{padding:0}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="logic.js?v=0.5.1.22"></script>
-<script src="companion.js?v=0.5.1.22"></script>
+<script src="logic.js?v=0.5.1.23"></script>
+<script src="companion.js?v=0.5.1.23"></script>
 <script>
 (function () {
 'use strict';
@@ -279,7 +279,7 @@ let handlers = {};
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id)], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, SD.stranded(state), view, state.locker, shopMenu]);
+  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : ''))], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, SD.stranded(state), view, state.locker, shopMenu]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';

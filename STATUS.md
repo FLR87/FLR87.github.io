@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.5.1** · Her report: real numbers, her words · 2026-12-02
+Build: **0.5.1** (fix build) · Her report: real numbers, her words · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,12 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.5.1 fix — her stance in encounters is honest
+- Playtest: a distress signal; the scan showed a trap, but the button still said she insists on helping; after the fight she said "I told you it was a trap". Her preference was computed once at the start, and the model was never told what she had actually advised.
+- After a scan she reconsiders (`preference` knows the scan): trap → fly past, insisting; safe → help.
+- The encounter result tells the model what she wanted before the choice (same / something else, insisted or not) and forbids claiming she warned against something she did not.
+- Tests: 67 logic + 60 companion + 3 browser tests.
 
 ## 0.5.1 — her report (owner's idea)
 - Playtest: asked for "bookkeeping", she answered with invented points ("+10 trust for two jumps", "−30 tension for jumping without warning"). There is no such mechanic: a jump adds +4 stress, nothing else. Only the ship numbers were real.

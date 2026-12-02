@@ -925,6 +925,29 @@ test('losing a fight: boarded (half the cargo, a quarter of credits) and she is 
   assert.ok(!SD.injured(s));
 });
 
+test('encounters: after a scan she reconsiders (trap -> fly past, insisting); the result tells the model what she really wanted', () => {
+  let trapS = null, safeS = null;
+  for (let sd = 1; sd < 4000 && !(trapS && safeS); sd++) {
+    const s = inSector(sd, 2); const e = fly(s);
+    if (!e || e.kind !== 'distress') continue;
+    if (s.encounter.trap && !trapS) trapS = s; else if (!s.encounter.trap && !safeS) safeS = s;
+  }
+  const scanEv = SD.chooseEncounter(trapS, 'scan').events[0];
+  assert.ok(/Now you think we should: Fly past, and you feel strongly/.test(SD.eventInfo(scanEv)[1]));
+  const o = SD.encounterOptions(trapS);
+  assert.ok(o.find(x => x.id === 'leave').insist && !o.find(x => x.id === 'help').prefer);
+  const a0 = trapS.companion.rel.affinity;
+  const end = SD.chooseEncounter(trapS, 'help').events[0];
+  assert.ok(trapS.companion.rel.affinity < a0, 'going into the trap against her wish costs');
+  const text = SD.eventInfo(end)[1];
+  assert.ok(/you wanted something else: Fly past \(you insisted\)/.test(text), text);
+  assert.ok(/never claim you warned against something you did not/.test(text));
+  SD.chooseEncounter(safeS, 'scan');
+  assert.ok(SD.encounterOptions(safeS).find(x => x.id === 'help').prefer);
+  const e2 = SD.chooseEncounter(safeS, 'help').events[0];
+  assert.ok(/you wanted the same thing \(Help them\)/.test(SD.eventInfo(e2)[1]));
+});
+
 // ---------- report (0.5.1) ----------
 test('report: exact numbers since the last report, with reasons; a new report starts from zero', () => {
   const s = withChar(30, [{ hook: 'item:tech', why: 'drones' }]);

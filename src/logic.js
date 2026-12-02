@@ -1002,7 +1002,10 @@
       if (odds.win >= 0.6 && c.rel.trust >= 40 && !injured(state)) return { id: 'fight', insist: false };
       return { id: 'pay', insist: odds.lose >= 0.2 || injured(state) };
     }
-    if (enc.type === 'distress') return { id: 'help', insist: k.stress < 60 && c.rel.trust >= 25 };
+    if (enc.type === 'distress') {
+      if (enc.scanned && enc.trap) return { id: 'leave', insist: true };          // she saw the trap too
+      return { id: 'help', insist: k.stress < 60 && c.rel.trust >= 25 };
+    }
     if (enc.type === 'wreck') return { id: help >= 0.5 ? 'search' : 'skip', insist: false };
     return { id: 'around', insist: state.ship.hull < 50 };
   }
@@ -1073,7 +1076,9 @@
       if (id === 'scan') {
         state.ship.fuel = Math.max(0, state.ship.fuel - ENC.scanFuel);
         enc.scanned = true;
-        return { ok: true, events: [{ type: 'encounterScan', desc: encounterDesc(enc) }] };
+        const p = preference(state);   // she reconsiders with what the scan showed
+        enc.pref = p.id; enc.insist = p.insist;
+        return { ok: true, events: [{ type: 'encounterScan', desc: encounterDesc(enc), prefer: p.id ? optionLabel(enc, p.id) : null, insist: p.insist }] };
       }
       if (id === 'help') {
         state.ship.fuel = Math.max(0, state.ship.fuel - ENC.helpFuel);
@@ -1105,7 +1110,8 @@
     enc.choice = id;
     enc.result = { lines: res.lines, log: res.log || [], fight: res.fight || null };
     updateStage(state);
-    events.push({ type: 'encounterEnd', kind: enc.type, choice: optionLabel(enc, id), choiceId: id, summary: res.lines.join(' '), fight: res.fight || null, fact: res.fact || null });
+    const herView = c && enc.pref ? { prefer: optionLabel(enc, enc.pref), insist: !!enc.insist, same: enc.pref === id } : null;
+    events.push({ type: 'encounterEnd', kind: enc.type, choice: optionLabel(enc, id), choiceId: id, herView, summary: res.lines.join(' '), fight: res.fight || null, fact: res.fact || null });
     return { ok: true, events };
   }
   function closeEncounter(state) {
@@ -1191,8 +1197,14 @@
         : 'The captain is drilling a cracked rock again, against your refusal. Your drones stay out of it.'];
       case 'overruledHit': return [3, 'The cracked rock burst and hit the ship, exactly as you warned when you refused this risk.'];
       case 'encounter': return [3, `Encounter: ${e.desc} The captain must decide. ` + (e.prefer ? `You think we should: ${e.prefer}${e.insist ? ', and you feel strongly about it' : ''}. Say so briefly, in character.` : '')];
-      case 'encounterScan': return [2, `Your scan shows: ${e.desc}`];
-      case 'encounterEnd': return [3, `The encounter is over. The captain chose: ${e.choice}. What happened: ${e.summary}`];
+      case 'encounterScan': return [2, `Your scan shows: ${e.desc}` + (e.prefer ? ` Now you think we should: ${e.prefer}${e.insist ? ', and you feel strongly about it' : ''}.` : '')];
+      case 'encounterEnd': {
+        const v = e.herView;
+        const her = !v ? '' : v.same
+          ? ` Before the choice you wanted the same thing (${v.prefer}).`
+          : ` Before the choice you wanted something else: ${v.prefer}${v.insist ? ' (you insisted)' : ''}.`;
+        return [3, `The encounter is over. The captain chose: ${e.choice}. What happened: ${e.summary}${her} Be honest about what you advised: never claim you warned against something you did not warn against.`];
+      }
       case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
       case 'lowFuel': return [2, 'Fuel dropped below 20%.'];
       default: return [0, e.type];
