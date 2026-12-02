@@ -256,7 +256,7 @@
     const sg = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
     const lines = [
       `Report · last ${d.minutes} min of play`,
-      `Trust ${d.rel.trust} (${sg(d.relDelta.trust)}) · Affinity ${d.rel.affinity} (${sg(d.relDelta.affinity)}) · Intimacy ${d.rel.intimacy} (${sg(d.relDelta.intimacy)})` + (d.stage !== d.stageBefore ? ` · ${d.stageBefore} → ${d.stage}` : ` · ${d.stage}`),
+      `Trust ${d.rel.trust} (${sg(d.relDelta.trust)}) · Affinity ${d.rel.affinity} (${sg(d.relDelta.affinity)}) · Intimacy ${d.rel.intimacy} (${sg(d.relDelta.intimacy)})` + (d.stage !== d.stageBefore ? ` · stage ${d.stageBefore} → ${d.stage}` : ` · stage ${d.stage}`),
       `Energy ${d.cond.energy} (${sg(d.condDelta.energy)}) · Stress ${d.cond.stress} (${sg(d.condDelta.stress)})` + (d.injured ? ' · injured' : ''),
       `Trips ${d.trips} · Mined ${d.mined} · Earned ${d.earned} cr · Jumps ${d.jumps}` + (d.tows ? ` · Tows ${d.tows}` : ''),
     ];

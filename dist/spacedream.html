@@ -145,34 +145,45 @@ input[type=range]{padding:0}
 <script>
 // SpaceDream i18n: English is the game's own language (it stays in the code as is); other languages are
 // dictionaries laid over the English text that reaches the screen. Keys are the English strings themselves.
-//   'Sell cargo': 'Продати вантаж'                         exact line
-//   'Sold {n} units for {cr} cr.': 'Продано {n} {n|одиницю|одиниці|одиниць} за {cr} кр.'   a pattern with values
-// A value in {} is translated too when it is a known word (ore names, ranges…); {n|a|b|c} picks a plural form.
-// Lines joined with " · " are translated part by part; anything without a translation stays English.
-// Text written by the player or the model is never touched (see SKIP in watch()).
+//   'Sell cargo': 'Продати вантаж'                                       exact line
+//   'Sold {#n} units for {#cr} cr.': 'Продано {n} {n|одиницю|одиниці|одиниць} за {cr} кр.'   a pattern
+// {x} matches any text and is translated too when it is known (ore names, moods…); {#n} matches only a number
+// (+5, −2, 0.5, 40%); {s@stage} translates the value with a context ('stage|close'); {n|a|b|c} picks a plural form.
+// '@@(mood)': '(настрій)' replaces a piece inside a line that has no other translation (labels in the dice line).
+// Lines joined with " · ", "; " or made of sentences are translated part by part; anything without a translation
+// stays English. Text written by the player or the model is never touched (see SKIP in watch()).
 (function (root) {
   'use strict';
-  const dicts = {};          // lang -> { exact: Map, patterns: [{ re, names, to, weight }] }
+  const dicts = {};          // lang -> { exact: Map, patterns: [{ re, names, ctxs, to, weight }], inline: [[from, to]] }
   const NAMES = { en: 'English', uk: 'Українська', ru: 'Русский' };
   const CHAT = { en: 'English', uk: 'Ukrainian', ru: 'Russian' };   // the conversation language the model is told
   let lang = 'en';
   const cache = new Map(), outputs = new Set(), misses = new Set();
+  const MAXD = 12;   // how deep values and parts are translated
+  const BREAK = / · |[.!?)]\s+[A-Z("]/;
+  const WEAK = 4;   // a pattern with less own text than this is tried last   // a value that holds this spans parts or sentences
 
   const escRe = s => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
+  const NUM = '([+\\-−±~]?\\d+(?:[.,]\\d+)?%?)';
   function compile(key, to) {
-    const names = [];
-    const parts = key.split(/\{(\w+)\}/);
+    const names = [], ctxs = [], wide = [];
+    const parts = key.split(/\{([#*]?\w+(?:@\w+)?)\}/);
     let re = '^', literal = 0;
     parts.forEach((p, i) => {
-      if (i % 2) { names.push(p); re += '([\\s\\S]+?)'; }
-      else { re += escRe(p); literal += p.length; }
+      if (i % 2) {
+        const num = p[0] === '#', [name, ctx] = p.replace(/^[#*]/, '').split('@');
+        names.push(name); ctxs.push(ctx || null); wide.push(p[0] === '*');
+        re += num ? NUM : '([\\s\\S]+?)';
+        if (num) literal += 1;
+      } else { re += escRe(p); literal += p.length; }
     });
-    return { re: new RegExp(re + '$'), names, to, weight: literal };
+    return { re: new RegExp(re + '$'), names, ctxs, wide, to, weight: literal };
   }
   function add(l, table) {
-    const d = dicts[l] || (dicts[l] = { exact: new Map(), patterns: [] });
+    const d = dicts[l] || (dicts[l] = { exact: new Map(), patterns: [], inline: [] });
     for (const [k, v] of Object.entries(table)) {
-      if (/\{\w+\}/.test(k)) d.patterns.push(compile(k, v));
+      if (k.startsWith('@@')) d.inline.push([k.slice(2), v]);
+      else if (/\{[#*]?\w+(@\w+)?\}/.test(k)) d.patterns.push(compile(k, v));
       else d.exact.set(k, v);
     }
     d.patterns.sort((a, b) => b.weight - a.weight);
@@ -194,35 +205,61 @@ input[type=range]{padding:0}
   }
   const wordy = s => /[A-Za-z]/.test(s);
 
-  function core(s, d, depth) {
-    if (d.exact.has(s)) return d.exact.get(s);
+  // parentheses in a value must pair up: "success); affinity +1 (you" is two items, not one value
+  function balanced(v) {
+    let n = 0;
+    for (const ch of v) { if (ch === '(') n++; else if (ch === ')' && --n < 0) return false; }
+    return n === 0;
+  }
+  function byPattern(s, d, depth, strong) {
     for (const p of d.patterns) {
+      if ((p.weight >= WEAK) !== strong) continue;
       const m = s.match(p.re);
-      if (!m) continue;
+      // a value never swallows another sentence or part of the line, unless the slot says so ({*desc})
+      if (!m || p.names.some((n, i) => !p.wide[i] && (BREAK.test(m[i + 1]) || !balanced(m[i + 1])))) continue;
       const vals = {};
-      p.names.forEach((n, i) => { vals[n] = depth < 3 ? one(m[i + 1], d, depth + 1) : m[i + 1]; });
+      p.names.forEach((n, i) => {
+        const v = m[i + 1], cx = p.ctxs[i];
+        vals[n] = cx && d.exact.has(cx + '|' + v) ? d.exact.get(cx + '|' + v) : depth < MAXD ? one(v, d, depth + 1) : v;
+      });
       return fill(p.to, vals);
     }
+    return null;
+  }
+  function core(s, d, depth) {
+    if (d.exact.has(s)) return d.exact.get(s);
+    const strong = byPattern(s, d, depth, true);
+    if (strong != null) return strong;
     // symbols around the words (level pips, icons): translate the words, keep the symbols
     const sym = s.match(/^([^A-Za-z]*?)([A-Za-z][\s\S]*?)([\s●○◆✓⚔▶◀❚⚠]*)$/);
     if (sym && (sym[1] || sym[3]) && /[●○◆✓⚔▶◀❚⚠]/.test(sym[1] + sym[3])) {
       const t = core(sym[2], d, depth + 1);
       if (t != null) return sym[1] + t + sym[3];
     }
-    if (depth < 3) {
+    if (depth < MAXD) {
       // a line made of parts: translate each part
-      for (const sep of [' · ', '; ', '\n']) {
-        if (!s.includes(sep)) continue;
-        const parts = s.split(sep);
+      // bigger units first: lines, " · " parts, sentences, then "; " parts
+      for (const sep of ['\n', ' · ', 'SENTENCE', '; ']) {
+        const parts = sep === 'SENTENCE' ? s.split(/(?<=[.!?])\s+(?=[A-Z"(])/) : s.includes(sep) ? s.split(sep) : [s];
+        if (parts.length < 2) continue;
         const out = parts.map(x => one(x, d, depth + 1));
-        if (out.some((x, i) => x !== parts[i])) return out.join(sep);
+        if (out.some((x, i) => x !== parts[i])) return out.join(sep === 'SENTENCE' ? ' ' : sep);
       }
-      // several sentences
-      const sent = s.split(/(?<=[.!?])\s+(?=[A-Z"(])/);
-      if (sent.length > 1) {
-        const out = sent.map(x => one(x, d, depth + 1));
-        if (out.some((x, i) => x !== sent[i])) return out.join(' ');
+      // a list ("affinity +1, intimacy +1"): only when every item has a translation
+      if (s.includes(', ')) {
+        const parts = s.split(', ');
+        const out = parts.map(x => core(x.trim(), d, depth + 1));
+        if (out.every(x => x != null)) return out.join(', ');
       }
+    }
+    // patterns that are almost all values ("{g} ×{#n}") come after the line is split into parts
+    const weak = byPattern(s, d, depth, false);
+    if (weak != null) return weak;
+    // labels inside a line with no other translation (e.g. "9 − 2 (relationship) + 1 (mood) = 8")
+    if (d.inline.length) {
+      let t = s;
+      for (const [a, b] of d.inline) t = t.split(a).join(b);
+      if (t !== s) return t;
     }
     return null;
   }
@@ -561,6 +598,206 @@ I18N.add('uk', {
   'Could not load models: {e}': 'Не вдалося завантажити моделі: {e}',
 });
 
+// ---- the game's own messages (src/logic.js) ----
+I18N.add('uk', {
+  // relationship words and notes
+  'trust': 'довіра', 'affinity': 'симпатія', 'intimacy': 'близькість',
+  'trust {#d}': 'довіра {d}', 'affinity {#d}': 'симпатія {d}', 'intimacy {#d}': 'близькість {d}',
+  '{keys}: daily limit reached': '{keys}: денний ліміт вичерпано',
+  'Relationship: {ch} ({why})': 'Стосунки: {ch} ({why})',
+  'Relationship: no change, {keys}: daily limit reached ({why})': 'Стосунки: без змін, {keys}: денний ліміт вичерпано ({why})',
+  'trust {#d} ({why})': 'довіра {d} ({why})', 'affinity {#d} ({why})': 'симпатія {d} ({why})', 'intimacy {#d} ({why})': 'близькість {d} ({why})',
+  'trust {#a}, affinity {#b} ({why})': 'довіра {a}, симпатія {b} ({why})', 'affinity {#a}, intimacy {#b} ({why})': 'симпатія {a}, близькість {b} ({why})',
+  'affinity {#a}, trust {#b} ({why})': 'симпатія {a}, довіра {b} ({why})', 'trust {#a}, intimacy {#b} ({why})': 'довіра {a}, близькість {b} ({why})',
+  'how the talk went': 'як пройшла розмова', 'a good run together': 'вдалий рейс разом',
+  'you relied on her drones and they saved the ship': 'її дрони врятували корабель',
+  'a new sector, explored together': 'новий сектор, досліджений разом', 'downtime together': 'відпочинок разом',
+  'downtime together, just the two of you': 'відпочинок разом, лише ви двоє', 'the ship got hit': 'корабель дістав удару',
+  'we ended up towed back': 'нас відбуксирували назад', 'you appreciated what she did': 'вдячність за її роботу',
+  'you took her advice and said so': 'її пораду прийнято, і це сказано вголос', 'gift: {item}': 'подарунок: {item}',
+  'we fought our way out together': 'ми разом пробились', 'we helped someone together': 'ми разом комусь допомогли',
+  '{name} wanted: {opt}': '{name} хотіла: {opt}',
+  'intimacy: {w}': 'близькість: {w}', 'comfort: {w}': 'втіха: {w}', 'persuade: {w}': 'переконання: {w}', 'request: {w}': 'прохання: {w}', 'risk: {w}': 'ризик: {w}',
+  'success': 'успіх', 'critical success': 'критичний успіх', 'critical fail': 'критичний провал', 'not now': 'не зараз',
+  'refused': 'відмова', 'refused (too early)': 'відмова (зарано)',
+  'strangers': 'незнайомці', 'stage|strangers': 'незнайомці',
+  '{name} and you: {a@stage} → {b@stage}': '{name} і ти: {a} → {b}',
+  '{a@stage} → {b@stage}': '{a} → {b}',
+  'stage {s@stage}': 'стадія {s}', 'stage {a@stage} → {b@stage}': 'стадія {a} → {b}',
+
+  // dice line: 🎲 Intimacy (compliment): 9 − 2 (relationship) + 1 (mood) = 8 vs 8 — success · intimacy +1
+  '🎲 {what}: {calc} vs {#dc} — {word}': '🎲 {what}: {calc} проти {dc} — {word}',
+  '🎲 {what}: too early for this ({s@stage}) — refused': '🎲 {what}: зарано для цього ({s}) — відмова',
+  'Intimacy ({g})': 'Близькість ({g})', 'Comfort ({g})': 'Втіха ({g})', 'Persuade ({g})': 'Переконання ({g})', 'Request ({g})': 'Прохання ({g})', 'Risk ({g})': 'Ризик ({g})',
+  '@@(relationship)': '(стосунки)', '@@(stage)': '(стадія)', '@@(mood)': '(настрій)', '@@(gift)': '(подарунок)', '@@(repeat)': '(повтор)',
+  '@@(pushing)': '(тиск)', '@@(trouble)': '(неприємності)', '@@(stress)': '(стрес)', '@@(energy)': '(енергія)',
+  'compliment': 'комплімент', 'kiss': 'поцілунок', 'hug': 'обійми', 'flirt': 'флірт', 'confession': 'зізнання', 'date': 'побачення',
+  'hold hands': 'тримати за руку', 'touch': 'дотик', 'sex': 'секс', 'say something seductive': 'сказати щось спокусливе',
+  'cheer up': 'підбадьорити', 'change mind': 'передумати', 'favour': 'послуга', 'fly to hazard': 'летіти в небезпеку', 'stay late': 'лишитися довше',
+
+  // her wishes and your promises
+  '{name} wants: {w}': '{name} хоче: {w}', '{name} is still waiting for: {w}': '{name} досі чекає: {w}',
+  '{name} insists on: {w}': '{name} наполягає: {w}', '{name} feels ignored about: {w}': '{name} почувається проігнорованою: {w}',
+  'Done: {w}': 'Виконано: {w}', 'Said no: {w}': 'Відмовлено: {w}',
+  'rest': 'відпочинок', 'some quiet': 'трохи тиші', 'your attention': 'твоя увага', 'time together': 'час разом', 'a date': 'побачення',
+  'a new sector': 'новий сектор', 'a gift': 'подарунок', 'a deep sector': 'глибокий сектор', 'a risky rock': 'ризикована скеля',
+  '{ore} ×{#n}': '{ore} ×{n}', '{ore} ×{#n} ({#a}/{#b})': '{ore} ×{n} ({a}/{b})', 'a mining run ({#a}/{#b})': 'рейс по руду ({a}/{b})',
+  'a gift: music': 'подарунок: музика', 'a gift: books': 'подарунок: книжки', 'a gift: tech': 'подарунок: техніка', 'a gift: food': 'подарунок: щось смачне',
+  'Promise noted: {p}': 'Обіцянку записано: {p}', 'Promise kept: {p}': 'Обіцянку виконано: {p}', 'Promise broken: {p}': 'Обіцянку порушено: {p}',
+  'downtime together at the station': 'відпочинок разом на станції', 'a gift for her': 'подарунок для неї',
+  'a gift: something with music': 'подарунок: щось музичне', 'a gift: a book': 'подарунок: книжка', 'a gift: some tech': 'подарунок: якась техніка',
+  'a gift: something to eat or drink': 'подарунок: щось поїсти чи випити',
+  '{ore} ore ({#n} units)': '{ore}, руда ({n} од.)', '{ore} ore ({#n} units) {#a}/{#b}': '{ore}, руда ({n} од.) {a}/{b}',
+  'a trip to a new sector': 'політ у новий сектор', 'a trip to a deeper sector': 'політ у глибший сектор',
+  'a proper mining run ({#n} units)': 'справжній рейс по руду ({n} од.)', 'a proper mining run ({#n} units) {#a}/{#b}': 'справжній рейс по руду ({n} од.) {a}/{b}',
+  'You overruled {name}: no drone cover': '{name}: рішення всупереч її відмові, без прикриття дронів', '{name} warned you': '{name} попереджала',
+  'You gave {name}: {item}.': 'Подарунок для {name}: {item}.', 'You gave {name}: {item} — what she asked for.': 'Подарунок для {name}: {item} — саме те, що вона просила.',
+  'You gave {name}: {item} (again).': 'Подарунок для {name}: {item} (знову).',
+  '{g} ×{#n}': '{g} ×{n}',
+
+  // encounters
+  'Pirates': 'Пірати', 'Distress signal': 'Сигнал лиха', 'Drifting wreck': 'Покинутий уламок', 'Meteor stream': 'Метеорний потік',
+  'Encounter: {*desc}': 'Зустріч: {desc}', 'Scan: {*desc}': 'Скан: {desc}', 'Encounter over: {c}.': 'Зустріч завершено: {c}.',
+  '{name} would choose: {opt}.': '{name} обрала б: {opt}.', '{name} would choose: {opt} (insists).': '{name} обрала б: {opt} (наполягає).',
+  'A {foe} cuts across our course and demands cargo ({traits}).': '{foe} перетинає нам курс і вимагає вантаж ({traits}).',
+  'Pirate raider': 'Піратський рейдер', 'Pirate brute': 'Піратський громило', 'Pirate gunship': 'Піратська канонерка', 'Scavenger': 'Мародер',
+  'a weak scavenger': 'слабкий мародер', 'fast': 'швидкий', 'breaks off when hurt': 'тікає, коли поранений', 'wants to close in and ram': 'прагне зблизитись і таранити',
+  'missiles from afar': 'ракети здалеку', 'charges heavy volleys': 'заряджає важкі залпи', 'armed': 'озброєний',
+  'The distress signal is a lure: a pirate ship hides behind the wreck.': 'Сигнал лиха — приманка: за уламком ховається піратський корабель.',
+  'The distress signal is real: a damaged hauler with a stranded crew.': 'Сигнал лиха справжній: пошкоджений вантажник із застряглим екіпажем.',
+  'A distress signal: a damaged ship asks for help.': 'Сигнал лиха: пошкоджений корабель просить допомоги.',
+  'A drifting wreck, dark and silent.': 'Покинутий уламок, темний і мовчазний.', 'There may be something worth salvaging.': 'Там може знайтися щось цінне.',
+  'A meteor stream crosses our course.': 'Метеорний потік перетинає наш курс.',
+  'Run': 'Тікати', 'Pay them off': 'Відкупитися', 'Negotiate': 'Домовитися', 'Fight': 'Битися', 'Help them': 'Допомогти', 'Scan first': 'Спершу просканувати',
+  'Fly past': 'Пролетіти повз', 'Search it': 'Обшукати', 'Leave it': 'Залишити', 'Go around': 'Обійти', 'Push through': 'Пройти напролом',
+  '−{#n} fuel; if it fails, a fight at close range': '−{n} палива; якщо не вийде — бій на близькій дистанції',
+  '−{#n} units of cargo': '−{n} од. вантажу', '−{#n} credits': '−{n} кр', 'dice; if it fails, a fight': 'кубик; якщо не вийде — бій',
+  'hull damage; win: loot; lose ~{#p}: boarded, cargo and credits, {name} gets hurt; otherwise both ships pull apart': 'шкода корпусу; перемога: здобич; поразка ~{p}: абордаж, вантаж і кредити, {name} поранена; інакше кораблі розходяться',
+  'hull damage; win: loot; lose ~{#p}: boarded, cargo and credits, ; otherwise both ships pull apart': 'шкода корпусу; перемога: здобич; поразка ~{p}: абордаж, вантаж і кредити; інакше кораблі розходяться',
+  'time, −{#a} fuel, −{#b} oxygen; it IS a trap: a fight': 'час, −{a} палива, −{b} кисню; це ТОЧНО пастка: бій',
+  'time, −{#a} fuel, −{#b} oxygen; safe': 'час, −{a} палива, −{b} кисню; безпечно',
+  'time, −{#a} fuel, −{#b} oxygen; trap risk ~{#p}': 'час, −{a} палива, −{b} кисню; ризик пастки ~{p}',
+  '−{#n} fuel; shows whether it is a trap': '−{n} палива; покаже, чи це пастка', 'nothing': 'нічого',
+  '−{#n} fuel; fail: hull damage': '−{n} палива; невдача: шкода корпусу', '−{#n} fuel': '−{n} палива', 'fail: hull damage': 'невдача: шкода корпусу',
+  'Not enough fuel to run.': 'Замало палива, щоб тікати.', 'Nothing to pay them with.': 'Нема чим заплатити.', 'Not enough fuel.': 'Замало палива.',
+  'Not enough fuel to go around.': 'Замало палива, щоб обійти.',
+  'You burn hard and leave them behind.': 'Повний газ — і вони позаду.', 'They catch you: a fight at close range.': 'Вони наздоганяють: бій на близькій дистанції.',
+  'You hand over {#n} units of cargo.': 'Віддаєш {n} {n|одиницю|одиниці|одиниць} вантажу.', 'They let you go.': 'Вони відпускають.',
+  'You pay {#n} credits.': 'Платиш {n} {n|кредит|кредити|кредитів}.',
+  'You talk them down, {name} backing you up.': 'Вдається їх умовити, {name} підтримує.', 'You talk them down.': 'Вдається їх умовити.', 'They let you pass.': 'Вони пропускають.',
+  'Talks fail.': 'Перемовини провалились.', 'They open fire.': 'Вони відкривають вогонь.',
+  'It was a trap: pirates jump you at close range.': 'Це була пастка: пірати нападають з близької дистанції.',
+  'You help the stranded crew.': 'Допомагаєш екіпажу, що застряг.', 'They pay {#n} credits.': 'Вони платять {n} {n|кредит|кредити|кредитів}.',
+  'You fly past the signal.': 'Пролітаєш повз сигнал.',
+  "{name}'s drones find salvage: +{#n} credits.": '{name} та її дрони знаходять здобич: +{n} кр.', 'You find salvage: +{#n} credits.': 'Знаходиш здобич: +{n} кр.',
+  'Something in the wreck gives way: hull −{#n}.': 'Щось в уламку обвалюється: корпус −{n}.', 'You leave the wreck to the dark.': 'Лишаєш уламок темряві.',
+  'You swing wide around the stream.': 'Обходиш потік широкою дугою.', 'You thread the stream without a scratch.': 'Проходиш крізь потік без жодної подряпини.',
+  'Rocks hammer the hull: −{#n}.': 'Каміння гатить по корпусу: −{n}.',
+  '{name} wanted: {opt}.': '{name} хотіла: {opt}.', '{name} wanted: {opt}. affinity {#d}': '{name} хотіла: {opt}. симпатія {d}',
+  'You won.': 'Перемога.', 'Salvage: +{#n} credits.': 'Здобич: +{n} кр.', 'They ran.': 'Вони втекли.',
+  'You pick up +{#n} credits of scrap.': 'Підбираєш брухту на +{n} кр.',
+  'We fought our way out together (trust: daily limit reached).': 'Ми разом пробились (довіра: денний ліміт вичерпано).',
+  'We helped someone together (trust: daily limit reached).': 'Ми разом комусь допомогли (довіра: денний ліміт вичерпано).',
+  'You got away.': 'Вдалося втекти.', 'Both ships pull apart.': 'Кораблі розходяться.', 'Nobody wins, nobody loses cargo.': 'Ніхто не виграв, вантаж ніхто не втратив.',
+  'Boarded: they took {#a} units of cargo and {#b} credits.': 'Абордаж: забрали {a} {a|одиницю|одиниці|одиниць} вантажу і {b} {b|кредит|кредити|кредитів}.',
+  '{name} is hurt: her energy stays low for a while.': '{name} поранена: її енергія якийсь час лишатиметься низькою.',
+
+  // combat screen and log
+  'Attack': 'Атака', 'Close in': 'Зблизитись', 'Back off': 'Відійти', 'Evade': 'Ухилитись', 'Repair': 'Ремонт', 'Jam': 'Глушіння', 'Drones': 'Дрони',
+  'gun cooling': 'гармата охолоджується', 'no power': 'без енергії', '{#n} dmg': '{n} шкоди',
+  'their hit chance ×{#x}': 'їхній шанс влучити ×{x}', 'their hit ×{#x}': 'їхні влучання ×{x}', '+{#n} shield': '+{n} щита', '+{#n} hull': '+{n} корпусу',
+  'next hit ×{#x}, crit +{#p}': 'наступне влучання ×{x}, крит +{p}', 'she may refuse at close range': 'на близькій дистанції може відмовитись',
+  'The gun is cooling.': 'Гармата охолоджується.', 'No power to weapons.': 'Зброя без енергії.',
+  'Already at close range.': 'Вже на близькій дистанції.', 'Already at far range.': 'Вже на далекій дистанції.',
+  'Not fitted.': 'Не встановлено.', 'Ready in {#n} turn.': 'Буде готово через {n} хід.', 'Ready in {#n} turns.': 'Буде готово через {n} {n|хід|ходи|ходів}.',
+  'Used up for this fight.': 'Вичерпано на цей бій.', 'Close range only.': 'Тільки на близькій дистанції.',
+  'Brace': 'Тримати удар', 'Afterburner': 'Форсаж', 'Overcharge shields': 'Перезарядити щити', 'Aimed shot': 'Прицільний постріл', 'Overload': 'Перевантаження',
+  'Emergency patch': 'Аварійна латка', 'Drill ram': 'Таран буром', 'Analyze': 'Аналіз',
+  '−40% damage this turn': '−40% шкоди цього ходу', 'sure move + evade': 'гарантований маневр + ухилення', '+10 shield now': '+10 щита зараз',
+  '+50% damage, harder to hit': '+50% шкоди, важче влучити', 'double damage; the gun cools next turn': 'подвійна шкода; гармата охолоне наступного ходу',
+  'close range: 20 damage, 5 to you': 'близька дистанція: 20 шкоди, 5 тобі', 'her next scan finds a deeper weak spot (×2)': 'її наступний скан знайде глибше вразливе місце (×2)',
+  '{#n} left': 'лишилось {n}', 'gun cools': 'гармата охолоне',
+  'autocannon': 'автогармата', 'heavy cannon': 'важка гармата', 'missiles': 'ракети',
+  'They aim their {w}.': 'Вони наводять зброю: {w}.', 'They aim their {w} ({#d} damage, {#p} to hit).': 'Вони наводять зброю: {w} ({d} шкоди, влучання {p}).',
+  'They are charging something big: next turn a heavy hit.': 'Вони заряджають щось велике: наступного ходу важкий удар.',
+  'Heavy shot incoming!': 'Летить важкий постріл!', 'Heavy shot incoming ({#d} damage, {#p} to hit)!': 'Летить важкий постріл ({d} шкоди, влучання {p})!',
+  'They try to move to far range.': 'Вони пробують відійти на далеку дистанцію.', 'They try to move to mid range.': 'Вони пробують перейти на середню дистанцію.',
+  'They try to move to close range.': 'Вони пробують підійти на близьку дистанцію.', 'They try to move to another range.': 'Вони пробують змінити дистанцію.',
+  'They line up to ram you!': 'Вони заходять на таран!', 'They line up to ram you ({#d} damage, {#p} to hit)!': 'Вони заходять на таран ({d} шкоди, влучання {p})!',
+  'They are trying to break off and run — hit them now or they get away.': 'Вони намагаються вийти з бою — бий зараз, або вони втечуть.',
+  '{name} refuses to go out on the hull at close range.': '{name} відмовляється виходити на корпус на близькій дистанції.',
+  '{name} scans them and marks a weak spot.': '{name} сканує їх і позначає вразливе місце.', '{name} scans them and marks a deep weak spot.': '{name} сканує їх і позначає глибоке вразливе місце.',
+  '{name} patches the hull (+{#n}).': '{name} латає корпус (+{n}).', '{name} jams their targeting.': '{name} глушить їхнє наведення.',
+  "{name}'s drones hit them ({#n}).": '{name} б\'є по них дронами ({n}).',
+  '{name} tries to scan them, but it does not work.': '{name} пробує їх просканувати, але не виходить.',
+  '{name} tries to patch the hull, but it does not work.': '{name} пробує залатати корпус, але не виходить.',
+  '{name} tries to jam them, but it does not work.': '{name} пробує їх заглушити, але не виходить.',
+  '{name} tries to send the drones, but it does not work.': '{name} пробує запустити дронів, але не виходить.',
+  '{name} sees an opening: the drones strike again ({#n}).': '{name} бачить шанс: дрони б\'ють ще раз ({n}).',
+  'No power to weapons: the gun stays silent.': 'Зброя без енергії: гармата мовчить.',
+  'miss': 'промах', 'critical hit ({#n})': 'критичне влучання ({n})', 'graze ({#n})': 'дотичне влучання ({n})', 'hit ({#n})': 'влучання ({n})',
+  'You fire the {w}: {s}.': 'Постріл ({w}): {s}.', 'Aimed shot: {s}.': 'Прицільний постріл: {s}.', 'Overloaded shot: {s}.': 'Перевантажений постріл: {s}.',
+  'Your gun is still cooling.': 'Гармата ще охолоджується.',
+  'You move to far range.': 'Відходиш на далеку дистанцію.', 'You move to mid range.': 'Переходиш на середню дистанцію.', 'You move to close range.': 'Підходиш на близьку дистанцію.',
+  'Your maneuver fails.': 'Маневр не вдався.',
+  'Afterburner: you swing to far range and jink.': 'Форсаж: ривок на далеку дистанцію і петляння.', 'Afterburner: you swing to mid range and jink.': 'Форсаж: ривок на середню дистанцію і петляння.',
+  'Afterburner: you swing to close range and jink.': 'Форсаж: ривок на близьку дистанцію і петляння.',
+  'You evade.': 'Ухиляєшся.', 'You push power to the shields (+{#n}).': 'Енергію віддано щитам (+{n}).', 'Shields overcharged (+{#n}).': 'Щити перезаряджено (+{n}).',
+  'You brace for impact.': 'Готуєшся тримати удар.', 'Emergency patch (+{#n} hull).': 'Аварійна латка (+{n} корпусу).',
+  'You ram them with the drill ({#a}); it shakes you too ({#b}).': 'Удар буром ({a}); тебе теж струснуло ({b}).',
+  'You run a deep analysis of their hull.': 'Глибокий аналіз їхнього корпусу.', 'You break away and escape.': 'Відриваєшся й тікаєш.',
+  'You try to break away, but they stay on you.': 'Спроба відірватися, але вони не відстають.',
+  'The {foe} breaks apart.': '{foe}: корабель розвалюється.', 'The {foe} breaks off and runs.': '{foe} виходить з бою й тікає.',
+  'They fail to break away.': 'Їм не вдається відірватися.',
+  'They move to far range.': 'Вони відходять на далеку дистанцію.', 'They move to mid range.': 'Вони переходять на середню дистанцію.', 'They move to close range.': 'Вони підходять на близьку дистанцію.',
+  'They try to reposition.': 'Вони пробують змінити позицію.', 'They charge their {w}.': 'Вони заряджають зброю: {w}.',
+  'They ram you: {s}; it costs them too ({#n}).': 'Таран: {s}; їм це теж коштує ({n}).',
+  'Heavy shot: {s}.': 'Важкий постріл: {s}.', 'Their {w}: {s}.': 'Їхня зброя ({w}): {s}.',
+  'Your ship is crippled.': 'Твій корабель знерухомлено.', 'They board you.': 'Вони йдуть на абордаж.',
+  'Both ships pull apart; nobody wins.': 'Кораблі розходяться; ніхто не виграв.',
+
+  // her default combat lines (offline / test stub; a live model writes her own in her language)
+  "Shields up. Let's do this.": 'Щити підняті. Поїхали.', 'Weak spot marked, hit it!': 'Вразливе місце позначено, бий!', "Scanner's fuzzy, sorry!": 'Сканер глючить, вибач!',
+  'Patched! Hold her steady.': 'Залатала! Тримай рівно.', "Couldn't seal it, trying again!": 'Не вдалося загерметизувати, пробую ще!', "Their targeting's scrambled!": 'Їхнє наведення збите!',
+  "Jammer didn't take!": 'Глушилка не взяла!', 'Drones away, direct hit!': 'Дрони пішли, пряме влучання!', 'Drones missed, recalling!': 'Дрони схибили, відкликаю!',
+  'Big shot charging, brace!': 'Заряджають великий постріл, тримайся!', "We're taking a beating!": 'Нас добряче б\'ють!', 'Not going out there at this range!': 'На такій дистанції я туди не вийду!',
+  'Opening! Got them again!': 'Є шанс! Дістала їх ще раз!', 'We did it. Breathe.': 'Ми впорались. Дихай.', "They're boarding... stay with me.": 'Вони йдуть на абордаж... будь зі мною.',
+  'Out! Burn, burn, burn!': 'Вирвались! Газу, газу, газу!', "They're running!": 'Вони тікають!', "They've had enough. So have I.": 'З них досить. З мене теж.',
+
+  // rocks
+  'rich part of the vein': 'багата частина жили', 'vein thinning out': 'жила тоншає', 'steady vein': 'рівна жила',
+
+  // why a button is grey
+  'Already here.': 'Ми вже тут.', 'Already scanned.': 'Вже проскановано.', 'Busy: finish the current operation first.': 'Зайнято: спершу заверши поточну дію.',
+  'Cargo hold is full.': 'Трюм повний.', 'Dock at a station to refuel.': 'Заправитись можна лише на станції.', 'Dock at a station to repair.': 'Ремонт — лише на станції.',
+  'Dock at a station to shop.': 'Крамниця — лише на станції.', 'Dock at a station to trade.': 'Торгівля — лише на станції.',
+  'Finish the encounter first.': 'Спершу заверши зустріч.', 'Fly to an asteroid first.': 'Спершу долети до астероїда.', 'Hull is intact.': 'Корпус цілий.',
+  'Jumps start from a station.': 'Стрибки — лише зі станції.', 'No charted sector in that direction.': 'У тому напрямку немає нанесених на карту секторів.',
+  'No encounter.': 'Зустрічі немає.', 'No fight.': 'Бою немає.', 'Not an option here.': 'Тут так не можна.', 'Not enough credits.': 'Замало кредитів.',
+  'Not enough fuel to run the scanner.': 'Замало палива для сканера.', 'Not flying.': 'Ми не летимо.', 'Nothing to sell.': 'Нема чого продавати.',
+  'Tank is already full.': 'Бак уже повний.', 'This asteroid is depleted.': 'Цей астероїд вичерпано.', 'Unknown action.': 'Невідома дія.',
+  'Unknown item.': 'Невідомий предмет.', 'Unknown system.': 'Невідома система.', 'Unknown target.': 'Невідома ціль.', 'Unknown upgrade.': 'Невідоме покращення.',
+  'Upgrades are fitted at a station.': 'Покращення встановлюють на станції.', 'You can only rest docked at a station.': 'Відпочити можна лише на станції.',
+  'You can still make it back on your own fuel.': 'Палива ще вистачить, щоб повернутись самим.',
+  '{u} is fully upgraded.': '{u}: максимальний рівень.', 'FTL needs {#n} fuel.': 'Для FTL треба {n} палива.',
+  'Not enough credits ({#n} needed).': 'Замало кредитів (треба {n}).', 'Not enough fuel ({#n} needed).': 'Замало палива (треба {n}).',
+  'Not enough fuel to run the drill ({#n} needed).': 'Замало палива для бура (треба {n}).', 'Quarters cost {#n} credits.': 'Каюта коштує {n} кр.',
+  'You do not have {item} aboard.': 'На борту немає: {item}.',
+  'station snacks': 'станційні снеки', 'real coffee beans': 'справжня кава в зернах', 'sci-fi novel datachip': 'датачип з фантастичним романом',
+  'drone mod kit': 'набір модів для дронів', 'vintage vinyl record': 'вінтажна вінілова платівка',
+
+  // her report
+  'last {#n} min of play': 'останні {n} хв гри',
+  'Trust {#a} ({#d})': 'Довіра {a} ({d})', 'Affinity {#a} ({#d})': 'Симпатія {a} ({d})', 'Intimacy {#a} ({#d})': 'Близькість {a} ({d})',
+  'Energy {#a} ({#d})': 'Енергія {a} ({d})', 'Stress {#a} ({#d})': 'Стрес {a} ({d})', 'injured': 'поранена',
+  'Trips {#n}': 'Рейси {n}', 'Mined {#n}': 'Видобуто {n}', 'Earned {#n} cr': 'Зароблено {n} кр', 'Jumps {#n}': 'Стрибки {n}', 'Tows {#n}': 'Буксирування {n}',
+  'Encounters {#n}: won {#a}, escaped {#b}, paid {#c}, lost {#d}, other {#e}': 'Зустрічі {n}: перемоги {a}, втечі {b}, відкупи {c}, поразки {d}, інше {e}',
+  'Fights: you led {#a}, auto {#b}': 'Бої: вручну {a}, авто {b}',
+  'Her wishes: done {#a}, ignored {#b}, said no {#c}': 'Її бажання: виконано {a}, проігноровано {b}, відмовлено {c}',
+  'Your promises: kept {#a}, broken {#b}': 'Твої обіцянки: дотримано {a}, порушено {b}',
+  'Overruled her refusal: {#n}': 'Рішень всупереч її відмові: {n}', 'Why: {list}': 'Чому: {list}',
+});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -568,7 +805,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.5.7.43';      // game build, shown in-game and in the file name
+  const BUILD = '0.5.7.46';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -821,7 +1058,7 @@ I18N.add('uk', {
     const sg = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
     const lines = [
       `Report · last ${d.minutes} min of play`,
-      `Trust ${d.rel.trust} (${sg(d.relDelta.trust)}) · Affinity ${d.rel.affinity} (${sg(d.relDelta.affinity)}) · Intimacy ${d.rel.intimacy} (${sg(d.relDelta.intimacy)})` + (d.stage !== d.stageBefore ? ` · ${d.stageBefore} → ${d.stage}` : ` · ${d.stage}`),
+      `Trust ${d.rel.trust} (${sg(d.relDelta.trust)}) · Affinity ${d.rel.affinity} (${sg(d.relDelta.affinity)}) · Intimacy ${d.rel.intimacy} (${sg(d.relDelta.intimacy)})` + (d.stage !== d.stageBefore ? ` · stage ${d.stageBefore} → ${d.stage}` : ` · stage ${d.stage}`),
       `Energy ${d.cond.energy} (${sg(d.condDelta.energy)}) · Stress ${d.cond.stress} (${sg(d.condDelta.stress)})` + (d.injured ? ' · injured' : ''),
       `Trips ${d.trips} · Mined ${d.mined} · Earned ${d.earned} cr · Jumps ${d.jumps}` + (d.tows ? ` · Tows ${d.tows}` : ''),
     ];
@@ -3658,7 +3895,8 @@ function renderCombat() {
   const key = JSON.stringify([enc.stage, enc.combat && [enc.combat.turn, enc.combat.band, enc.combat.you, enc.combat.foe.hull, enc.combat.power, enc.combat.barks && 1, enc.combat.intent], compSel]);
   if (key === combatKey) return;
   combatKey = key; handlers = {};
-  const who = enc.companion, line = (barks, k) => (barks || Companion.DEFAULT_BARKS)[k] || '';
+  // her lines come from the model in her language; the offline defaults are English, so they get the dictionary
+  const who = enc.companion, line = (barks, k) => { const t = (barks || Companion.DEFAULT_BARKS)[k] || ''; return t === Companion.DEFAULT_BARKS[k] ? tr(t) : t; };
   const hp = (x, max) => `${x}/${max}`;
   const strip = (text) => who ? `<div class="lyra"><div class="ava">${esc(who.slice(0, 1).toUpperCase())}</div><span>${esc(text)}</span></div>` : '';
   let h = '';

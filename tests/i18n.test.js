@@ -55,6 +55,49 @@ test('translated text is not translated again', () => {
   assert.strictEqual(I18N.tr(once), once);
 });
 
+test('number slots, contexts inside patterns, labels inside a line', () => {
+  I18N.setLang('uk');
+  assert.strictEqual(I18N.tr('trust +2'), 'довіра +2');
+  assert.strictEqual(I18N.tr('trust drops'), 'trust drops', 'a number slot does not take words');
+  assert.strictEqual(I18N.tr('Lyra and you: friends → close'), 'Lyra і ти: друзі → близькі');
+  assert.strictEqual(I18N.tr('🎲 Intimacy (compliment): 9 − 2 (relationship) + 1 (mood) = 8 vs 8 — success · intimacy +1'),
+    '🎲 Близькість (комплімент): 9 − 2 (стосунки) + 1 (настрій) = 8 проти 8 — успіх · близькість +1');
+});
+
+test('a value never swallows the next sentence, part or item', () => {
+  I18N.setLang('uk');
+  assert.strictEqual(I18N.tr('Encounter: A Pirate raider cuts across our course and demands cargo (fast; breaks off when hurt). Lyra would choose: Fight.'),
+    'Зустріч: Піратський рейдер перетинає нам курс і вимагає вантаж (швидкий; тікає, коли поранений). Lyra обрала б: Битися.');
+  assert.strictEqual(I18N.tr('Why: intimacy +1 (intimacy: success); affinity +1 (you took her advice and said so)'),
+    'Чому: близькість +1 (близькість: успіх); симпатія +1 (її пораду прийнято, і це сказано вголос)');
+  assert.strictEqual(I18N.tr('Feels pushed: kiss ×2, cheer up ×1'), 'Відчуває тиск: поцілунок ×2, підбадьорити ×1');
+  assert.strictEqual(I18N.tr('Relationship: affinity +1, intimacy +1 (downtime together, just the two of you)'), 'Стосунки: симпатія +1, близькість +1 (відпочинок разом, лише ви двоє)');
+});
+
+test('the game\'s own messages: encounters and fights from the real logic come out in Ukrainian', () => {
+  const SD = require('../src/logic.js');
+  I18N.setLang('uk');
+  const left = new Set();
+  const check = x => { if (x == null) return; const t = I18N.tr(String(x)); if (/[A-Za-z]{3,}/.test(t.replace(/Lyra|FTL/g, ''))) left.add(t); };
+  for (let seed = 1; seed < 60; seed++) {
+    const s = SD.newGame(seed); s.sector = 1 + seed % 4; s.stats.trips = 5;
+    s.companion.character = { name: 'Lyra' };
+    SD.startTravel(s, { kind: 'asteroid', id: SD.sectorOf(s).asteroids[0].id });
+    for (let i = 0; i < 3000 && !s.encounter; i++) SD.tick(s, 0.1);
+    if (!s.encounter) continue;
+    const v = SD.encounterView(s);
+    [v.title, v.desc].concat(...v.options.map(o => [o.label, o.cost, o.reason])).forEach(check);
+    const r = SD.chooseEncounter(s, v.options[seed % v.options.length].id);
+    if (s.encounter && s.encounter.stage === 'fight') {
+      const cv = SD.combatView(s);
+      [cv.foe.name, cv.foe.desc, cv.you.weapon, cv.intent].concat(...cv.actions.map(o => [o.label, o.sub, o.reason])).forEach(check);
+      SD.combatAuto(s);
+    }
+    if (s.encounter && s.encounter.result) [].concat(s.encounter.result.lines, s.encounter.result.log).forEach(check);
+  }
+  assert.deepStrictEqual([...left], []);
+});
+
 test('an unknown language falls back to English', () => {
   I18N.setLang('xx');
   assert.strictEqual(I18N.lang, 'en');

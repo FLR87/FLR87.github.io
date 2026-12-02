@@ -142,9 +142,9 @@ input[type=range]{padding:0}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.5.7.43"></script>
-<script src="logic.js?v=0.5.7.43"></script>
-<script src="companion.js?v=0.5.7.43"></script>
+<script src="i18n.js?v=0.5.7.46"></script>
+<script src="logic.js?v=0.5.7.46"></script>
+<script src="companion.js?v=0.5.7.46"></script>
 <script>
 (function () {
 'use strict';
@@ -293,7 +293,8 @@ function renderCombat() {
   const key = JSON.stringify([enc.stage, enc.combat && [enc.combat.turn, enc.combat.band, enc.combat.you, enc.combat.foe.hull, enc.combat.power, enc.combat.barks && 1, enc.combat.intent], compSel]);
   if (key === combatKey) return;
   combatKey = key; handlers = {};
-  const who = enc.companion, line = (barks, k) => (barks || Companion.DEFAULT_BARKS)[k] || '';
+  // her lines come from the model in her language; the offline defaults are English, so they get the dictionary
+  const who = enc.companion, line = (barks, k) => { const t = (barks || Companion.DEFAULT_BARKS)[k] || ''; return t === Companion.DEFAULT_BARKS[k] ? tr(t) : t; };
   const hp = (x, max) => `${x}/${max}`;
   const strip = (text) => who ? `<div class="lyra"><div class="ava">${esc(who.slice(0, 1).toUpperCase())}</div><span>${esc(text)}</span></div>` : '';
   let h = '';

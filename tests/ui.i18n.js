@@ -71,7 +71,35 @@ const path = require('path');
   const chatLang2 = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).companion.settings.lang);
   if (chatLang2 !== 'English') errors.push('conversation language did not follow back: ' + chatLang2);
 
-  console.log('Still in English (no translation yet):\n' + misses.map(m => '  · ' + m).join('\n'));
+  // an encounter and a fight in Ukrainian: the game's own messages are translated too
+  const SD = require('../src/logic.js'), C = require('../src/companion.js');
+  const run = (st, secs) => { for (let i = 0; i < secs * 10; i++) SD.tick(st, 0.1); };
+  let g;
+  for (let seed = 1; seed < 3000; seed++) {
+    g = SD.newGame(seed); g.sector = 2; g.stats.trips = 5;
+    g.companion.character = C.defaultCharacter(); g.companion.memory = C.newMemory(); g.companion.settings.lang = 'Ukrainian';
+    SD.startTravel(g, { kind: 'asteroid', id: SD.sectorOf(g).asteroids[0].id }); run(g, 400);
+    if (g.encounter && g.encounter.type === 'pirates') break;
+  }
+  const page2 = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page2.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  await page2.addInitScript(v => { localStorage.setItem('spacedream.uilang', 'uk'); if (!localStorage.getItem('test-seeded')) { localStorage.setItem('spacedream.save', v); localStorage.setItem('test-seeded', '1'); } }, SD.serialize(g));
+  await page2.goto('file://' + path.join(__dirname, (process.env.SD_PAGE || '../dist/spacedream.html')));
+  await page2.waitForSelector('.card.enc'); await page2.waitForTimeout(200);
+  const enc = await page2.textContent('.card.enc');
+  for (const t of ['Пірати', 'перетинає нам курс', 'Тікати', 'Відкупитися', 'Домовитися', 'Битися']) if (!enc.includes(t)) errors.push('encounter lacks: ' + t);
+  await page2.locator('.card.enc button', { hasText: /^Битися/ }).click(); await page2.waitForTimeout(250);
+  const fight = await page2.textContent('#screen-combat');
+  for (const t of ['Твій корабель', 'Хід 1/10', 'Далі:', 'Атака', 'Ухилитись', 'Авто']) if (!fight.includes(t)) errors.push('combat screen lacks: ' + t);
+  await page2.locator('#screen-combat button', { hasText: /^Атака/ }).click(); await page2.waitForTimeout(250);
+  await page2.locator('#screen-combat button', { hasText: /^Авто/ }).click();
+  await page2.waitForSelector('.cbresult');
+  const res = await page2.textContent('.cbresult h2');
+  if (!/Перемога|Вони втекли|Втекли|Абордаж|Кораблі розійшлися/.test(res)) errors.push('result title: ' + res);
+  await page2.screenshot({ path: 'shots/i18n-uk-fight.png', fullPage: true });
+  misses.push(...await page2.evaluate(() => [...I18N.misses]));
+
+  console.log('Still in English (no translation yet):\n' + [...new Set(misses)].map(m => '  · ' + m).join('\n'));
   console.log({ errors });
   await browser.close();
   if (errors.length) process.exit(1);

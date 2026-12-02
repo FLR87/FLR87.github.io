@@ -1,33 +1,44 @@
 // SpaceDream i18n: English is the game's own language (it stays in the code as is); other languages are
 // dictionaries laid over the English text that reaches the screen. Keys are the English strings themselves.
-//   'Sell cargo': 'Продати вантаж'                         exact line
-//   'Sold {n} units for {cr} cr.': 'Продано {n} {n|одиницю|одиниці|одиниць} за {cr} кр.'   a pattern with values
-// A value in {} is translated too when it is a known word (ore names, ranges…); {n|a|b|c} picks a plural form.
-// Lines joined with " · " are translated part by part; anything without a translation stays English.
-// Text written by the player or the model is never touched (see SKIP in watch()).
+//   'Sell cargo': 'Продати вантаж'                                       exact line
+//   'Sold {#n} units for {#cr} cr.': 'Продано {n} {n|одиницю|одиниці|одиниць} за {cr} кр.'   a pattern
+// {x} matches any text and is translated too when it is known (ore names, moods…); {#n} matches only a number
+// (+5, −2, 0.5, 40%); {s@stage} translates the value with a context ('stage|close'); {n|a|b|c} picks a plural form.
+// '@@(mood)': '(настрій)' replaces a piece inside a line that has no other translation (labels in the dice line).
+// Lines joined with " · ", "; " or made of sentences are translated part by part; anything without a translation
+// stays English. Text written by the player or the model is never touched (see SKIP in watch()).
 (function (root) {
   'use strict';
-  const dicts = {};          // lang -> { exact: Map, patterns: [{ re, names, to, weight }] }
+  const dicts = {};          // lang -> { exact: Map, patterns: [{ re, names, ctxs, to, weight }], inline: [[from, to]] }
   const NAMES = { en: 'English', uk: 'Українська', ru: 'Русский' };
   const CHAT = { en: 'English', uk: 'Ukrainian', ru: 'Russian' };   // the conversation language the model is told
   let lang = 'en';
   const cache = new Map(), outputs = new Set(), misses = new Set();
+  const MAXD = 12;   // how deep values and parts are translated
+  const BREAK = / · |[.!?)]\s+[A-Z("]/;
+  const WEAK = 4;   // a pattern with less own text than this is tried last   // a value that holds this spans parts or sentences
 
   const escRe = s => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
+  const NUM = '([+\\-−±~]?\\d+(?:[.,]\\d+)?%?)';
   function compile(key, to) {
-    const names = [];
-    const parts = key.split(/\{(\w+)\}/);
+    const names = [], ctxs = [], wide = [];
+    const parts = key.split(/\{([#*]?\w+(?:@\w+)?)\}/);
     let re = '^', literal = 0;
     parts.forEach((p, i) => {
-      if (i % 2) { names.push(p); re += '([\\s\\S]+?)'; }
-      else { re += escRe(p); literal += p.length; }
+      if (i % 2) {
+        const num = p[0] === '#', [name, ctx] = p.replace(/^[#*]/, '').split('@');
+        names.push(name); ctxs.push(ctx || null); wide.push(p[0] === '*');
+        re += num ? NUM : '([\\s\\S]+?)';
+        if (num) literal += 1;
+      } else { re += escRe(p); literal += p.length; }
     });
-    return { re: new RegExp(re + '$'), names, to, weight: literal };
+    return { re: new RegExp(re + '$'), names, ctxs, wide, to, weight: literal };
   }
   function add(l, table) {
-    const d = dicts[l] || (dicts[l] = { exact: new Map(), patterns: [] });
+    const d = dicts[l] || (dicts[l] = { exact: new Map(), patterns: [], inline: [] });
     for (const [k, v] of Object.entries(table)) {
-      if (/\{\w+\}/.test(k)) d.patterns.push(compile(k, v));
+      if (k.startsWith('@@')) d.inline.push([k.slice(2), v]);
+      else if (/\{[#*]?\w+(@\w+)?\}/.test(k)) d.patterns.push(compile(k, v));
       else d.exact.set(k, v);
     }
     d.patterns.sort((a, b) => b.weight - a.weight);
@@ -49,35 +60,61 @@
   }
   const wordy = s => /[A-Za-z]/.test(s);
 
-  function core(s, d, depth) {
-    if (d.exact.has(s)) return d.exact.get(s);
+  // parentheses in a value must pair up: "success); affinity +1 (you" is two items, not one value
+  function balanced(v) {
+    let n = 0;
+    for (const ch of v) { if (ch === '(') n++; else if (ch === ')' && --n < 0) return false; }
+    return n === 0;
+  }
+  function byPattern(s, d, depth, strong) {
     for (const p of d.patterns) {
+      if ((p.weight >= WEAK) !== strong) continue;
       const m = s.match(p.re);
-      if (!m) continue;
+      // a value never swallows another sentence or part of the line, unless the slot says so ({*desc})
+      if (!m || p.names.some((n, i) => !p.wide[i] && (BREAK.test(m[i + 1]) || !balanced(m[i + 1])))) continue;
       const vals = {};
-      p.names.forEach((n, i) => { vals[n] = depth < 3 ? one(m[i + 1], d, depth + 1) : m[i + 1]; });
+      p.names.forEach((n, i) => {
+        const v = m[i + 1], cx = p.ctxs[i];
+        vals[n] = cx && d.exact.has(cx + '|' + v) ? d.exact.get(cx + '|' + v) : depth < MAXD ? one(v, d, depth + 1) : v;
+      });
       return fill(p.to, vals);
     }
+    return null;
+  }
+  function core(s, d, depth) {
+    if (d.exact.has(s)) return d.exact.get(s);
+    const strong = byPattern(s, d, depth, true);
+    if (strong != null) return strong;
     // symbols around the words (level pips, icons): translate the words, keep the symbols
     const sym = s.match(/^([^A-Za-z]*?)([A-Za-z][\s\S]*?)([\s●○◆✓⚔▶◀❚⚠]*)$/);
     if (sym && (sym[1] || sym[3]) && /[●○◆✓⚔▶◀❚⚠]/.test(sym[1] + sym[3])) {
       const t = core(sym[2], d, depth + 1);
       if (t != null) return sym[1] + t + sym[3];
     }
-    if (depth < 3) {
+    if (depth < MAXD) {
       // a line made of parts: translate each part
-      for (const sep of [' · ', '; ', '\n']) {
-        if (!s.includes(sep)) continue;
-        const parts = s.split(sep);
+      // bigger units first: lines, " · " parts, sentences, then "; " parts
+      for (const sep of ['\n', ' · ', 'SENTENCE', '; ']) {
+        const parts = sep === 'SENTENCE' ? s.split(/(?<=[.!?])\s+(?=[A-Z"(])/) : s.includes(sep) ? s.split(sep) : [s];
+        if (parts.length < 2) continue;
         const out = parts.map(x => one(x, d, depth + 1));
-        if (out.some((x, i) => x !== parts[i])) return out.join(sep);
+        if (out.some((x, i) => x !== parts[i])) return out.join(sep === 'SENTENCE' ? ' ' : sep);
       }
-      // several sentences
-      const sent = s.split(/(?<=[.!?])\s+(?=[A-Z"(])/);
-      if (sent.length > 1) {
-        const out = sent.map(x => one(x, d, depth + 1));
-        if (out.some((x, i) => x !== sent[i])) return out.join(' ');
+      // a list ("affinity +1, intimacy +1"): only when every item has a translation
+      if (s.includes(', ')) {
+        const parts = s.split(', ');
+        const out = parts.map(x => core(x.trim(), d, depth + 1));
+        if (out.every(x => x != null)) return out.join(', ');
       }
+    }
+    // patterns that are almost all values ("{g} ×{#n}") come after the line is split into parts
+    const weak = byPattern(s, d, depth, false);
+    if (weak != null) return weak;
+    // labels inside a line with no other translation (e.g. "9 − 2 (relationship) + 1 (mood) = 8")
+    if (d.inline.length) {
+      let t = s;
+      for (const [a, b] of d.inline) t = t.split(a).join(b);
+      if (t !== s) return t;
     }
     return null;
   }

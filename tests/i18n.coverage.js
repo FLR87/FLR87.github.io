@@ -1,0 +1,106 @@
+// Translation coverage (a report, never a failure): node tests/i18n.coverage.js [lang]
+// Plays many situations through the real logic (encounters of every kind with every choice, fights with every action,
+// dice, wishes, promises, gifts, sales, the report), collects every line the player can see and lists the ones that
+// are still English, fully or in part. SAMPLE=40 also prints random English → translation pairs to read.
+// Lines written only for the model (the reasons behind a dice roll) are not shown to the player and are skipped.
+const R = require('path').join(__dirname, '..') + '/';
+const SD = require(R + 'src/logic.js'), C = require(R + 'src/companion.js'), I = require(R + 'src/i18n.js');
+for (const f of require('fs').readdirSync(R + 'src').filter(f => /^lang-[a-z]+\.js$/.test(f))) require(R + 'src/' + f);
+I.setLang(process.argv[2] || 'uk');
+const seen = new Map();   // line -> where
+const put = (where, x) => { if (x == null) return; if (Array.isArray(x)) return x.forEach(y => put(where, y)); x = String(x); if (/[A-Za-z]{2}/.test(x) && !seen.has(x)) seen.set(x, where); };
+const run = (s, secs) => { const ev = []; for (let i = 0; i < secs * 10; i++) ev.push(...SD.tick(s, 0.1)); SD.recordEvents(s, ev); return ev; };
+const game = seed => { const s = SD.newGame(seed); s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory(); return s; };
+const clone = s => SD.deserialize(SD.serialize(s));
+const notes = s => { for (const e of s.companion.events) put('note', e.note); };
+const tryAll = (s, where) => {
+  for (const [fn, args] of [['sellAll', []], ['refuel', []], ['repair', []], ['startScan', []], ['startDrill', ['careful']], ['startDrill', ['fast']], ['startRest', []], ['startJump', [1]], ['startJump', [-1]],
+    ['buyItem', ['vinyl']], ['giveItem', ['vinyl']], ['buyUpgrade', ['engine']], ['requestTow', []], ['stopTravel', []], ['closeEncounter', []], ['combatAct', ['attack']], ['setPower', ['weapons', 1]], ['chooseEncounter', ['x']], ['startTravel', [{ kind: 'station' }]]]) {
+    try { const r = SD[fn](clone(s), ...args); if (!r.ok) put(where + ' ' + fn, r.reason); } catch (e) {}
+  }
+};
+const views = (s, where) => {
+  const v = SD.encounterView(s);
+  if (v) {
+    put(where, [v.title, v.desc, v.pre]); for (const o of v.options) put(where + ' opt', [o.label, o.cost, o.reason]);
+    if (v.result) put(where + ' result', [v.result.lines, v.result.log]);
+  }
+  const cv = SD.combatView(s);
+  if (cv) {
+    put('combat', [cv.foe.name, cv.foe.desc, cv.you.weapon, cv.foe.weapon, cv.intent, Object.values(cv.powerFx), cv.log]);
+    for (const o of cv.actions.concat(cv.abilities, cv.comp)) put('combat act', [o.label, o.sub, o.reason]);
+  }
+  for (const w of SD.wantsView(s)) put('want', [w.short]);
+  for (const p of SD.promisesView(s)) put('promise', [p.short]);
+  const rf = SD.refusalView(s); if (rf) put('refusal', rf.what);
+  notes(s);
+};
+// 1. encounters of every kind, every option, fights to the end with every action
+let kinds = {};
+for (let seed = 1; seed < 400; seed++) {
+  const s = game(seed); s.sector = 1 + seed % 4; s.stats.trips = 5; s.credits = 500; s.cargo.cobalt = 6;
+  if (seed % 3 === 0) s.companion.rel.trust = 10;
+  const a = SD.sectorOf(s).asteroids[0];
+  SD.startTravel(s, { kind: 'asteroid', id: a.id });
+  run(s, 300);
+  if (!s.encounter) continue;
+  kinds[s.encounter.type] = (kinds[s.encounter.type] || 0) + 1;
+  views(s, 'enc'); tryAll(s, 'enc');
+  for (const o of SD.encounterView(s).options) {
+    const t = clone(s);
+    let r = SD.chooseEncounter(t, o.id); if (!r.ok) { put('enc fail', r.reason); continue; }
+    SD.recordEvents(t, r.events); views(t, 'enc after ' + o.id);
+    if (t.encounter && t.encounter.stage === 'open') for (const o2 of SD.encounterView(t).options) { const u = clone(t); const r2 = SD.chooseEncounter(u, o2.id); if (r2.ok) { SD.recordEvents(u, r2.events); views(u, 'enc2'); } }
+    if (t.encounter && t.encounter.stage === 'fight') {
+      const acts = ['attack', 'closer', 'farther', 'evade', 'shields', 'flee', 'aimed', 'overload', 'afterburner', 'emp', 'decoy'];
+      const comps = ['scan', 'repair', 'jam', 'drones'];
+      let i = seed;
+      while (t.encounter.stage === 'fight' && i < seed + 40) {
+        if (i % 5 === 0) SD.setPower(t, ['weapons', 'shields', 'engines'][i % 3], i % 2 ? 1 : -1);
+        r = SD.combatAct(t, acts[i % acts.length], comps[i % 4]); i++;
+        if (!r.ok) { put('combat fail', r.reason); r = SD.combatAct(t, 'attack', comps[i % 4]); }
+        if (r.ok) SD.recordEvents(t, r.events);
+        views(t, 'fight');
+      }
+      if (t.encounter.stage === 'fight') { r = SD.combatAuto(t); SD.recordEvents(t, r.events); }
+      views(t, 'fight end');
+    }
+  }
+}
+// 2. a long life: wants, promises, gifts, attempts, rest, sales, hazards, report
+for (let seed = 1; seed < 40; seed++) {
+  const s = game(seed); s.credits = 2000; s.stats.trips = 0;
+  if (seed % 4 === 1) SD.setStartStage(s, ['acquaintances', 'friends', 'close', 'devoted'][seed % 4]);
+  SD.makePromise(s, { what: 'gift' }); SD.makePromise(s, { what: 'ore:crystal' }); SD.makePromise(s, { what: 'rest' });
+  for (let k = 0; k < 12; k++) {
+    tryAll(s, 'act');
+    const sec = SD.sectorOf(s), a = sec.asteroids[(seed + k) % sec.asteroids.length];
+    SD.startTravel(s, { kind: 'asteroid', id: a.id }); run(s, 60);
+    if (s.encounter) { const o = SD.encounterView(s).options[0]; if (s.encounter.stage === 'open') SD.recordEvents(s, SD.chooseEncounter(s, o.id).events || []); if (s.encounter && s.encounter.stage === 'fight') SD.recordEvents(s, SD.combatAuto(s).events); views(s, 'life'); SD.closeEncounter(s); }
+    put('rock', [SD.rockView(s, sec, a).vein]); tryAll(s, 'rock');
+    SD.startScan(s); run(s, 20); SD.startDrill(s, k % 2 ? 'fast' : 'careful'); run(s, 30); SD.startDrill(s, 'careful'); run(s, 30);
+    views(s, 'life');
+    SD.startTravel(s, { kind: 'station' }); run(s, 60);
+    for (const fn of ['sellAll', 'refuel', 'repair']) { const r = SD[fn](s); if (r.ok) SD.recordEvents(s, r.events); }
+    const it = Object.keys(SD.ITEMS)[k % 5]; SD.buyItem(s, it); const g = SD.giveItem(s, it); if (g.ok) SD.recordEvents(s, g.events);
+    if (k % 3 === 0) { SD.startRest(s); run(s, 20); }
+    if (k === 6) { SD.startJump(s, 1); run(s, 30); }
+    for (const [type, size, goal] of [['intimacy', 1, 'compliment'], ['intimacy', 2, 'kiss'], ['intimacy', 3, 'sex'], ['persuade', 1, 'change_mind'], ['request', 2, 'favour'], ['risk', 2, 'fly_to_hazard'], ['comfort', 1, 'cheer_up']]) {
+      const ck = SD.resolveAttempt(s, { attempt: true, type, size, goal }); put('roll', ck.line); SD.commitAttempt(s);
+    }
+    const ap = SD.appreciate(s, k % 2 === 0); s.companion.deeds = (s.companion.deeds || 0) + 1;
+    views(s, 'life');
+    run(s, 0);
+  }
+  put('report', SD.reportText(SD.reportData(s)).split('\n'));
+  for (const m of s.companion.memory.messages || []) put('mem', m.note);
+}
+const miss = [...seen].filter(([x]) => I.tr(x) === x);
+console.error('encounter kinds', kinds, 'lines', seen.size, 'untranslated', miss.length);
+const by = {}; for (const [x, w] of miss) (by[w.split(' ')[0]] = by[w.split(' ')[0]] || []).push(x);
+for (const [w, xs] of Object.entries(by)) { console.log('## ' + w + ' (' + xs.length + ')'); for (const x of xs.sort()) console.log('  ' + JSON.stringify(x)); }
+// partial: an English word left inside a translated line
+const part = new Set();
+for (const [x] of seen) { const t = I.tr(x); if (t !== x && /[A-Za-z]{3,}/.test(t.replace(/Lyra|FTL|Kindroid|OpenRouter/g, ''))) part.add(t.replace(/\d+/g, '#')); }
+console.log('## PARTIAL (' + part.size + ')'); for (const t of [...part].sort()) console.log('  ' + t);
+if (process.env.SAMPLE) { const all = [...seen.keys()].filter(x => !/^(you |your |the captain|it is |something bad|🎲|Why|Feels)/.test(x)); const pick = new Set(); let r = 7; while (pick.size < +process.env.SAMPLE) { r = (r * 1103515245 + 12345) % 2147483648; pick.add(all[r % all.length]); } for (const x of pick) console.log('EN: ' + x + '\nUK: ' + I.tr(x) + '\n'); }
