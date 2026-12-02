@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.4.8.16';      // game build, shown in-game and in the file name
+  const BUILD = '0.4.9.17';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -405,6 +405,11 @@
     const changes = {};
     const noted = (key, d) => { if (d) changes[key] = (changes[key] || 0) + d; };
     let noticed = false, hurt = false;
+    // her will has teeth: a refused risk stands for a while; a later yes lifts it
+    if (a.type === 'risk') {
+      if (outcome === 'refused') c.refusal = { goal: a.goal, t: Math.floor(state.time), until: Math.floor(state.time) + REFUSAL.lasts, overruled: 0 };
+      else if (outcome === 'success') c.refusal = null;
+    }
     if (outcome === 'success') {
       setPressure(state, a.goal, 0, words);
       const n = (a.size === 1 ? CHECK.grow.words : CHECK.grow.act) + (crit === 'success' ? CHECK.grow.crit : 0);
@@ -704,6 +709,29 @@
     }
   }
 
+  // ---------- her will: a refused risk, and what happens when the captain overrules it ----------
+  const REFUSAL = { lasts: 600, overruleTrust: 2, againTrust: 1, hitTrust: 1, stress: 10 };
+  function refusalActive(state) {
+    const r = state.companion && state.companion.refusal;
+    return !!(r && state.time < r.until);
+  }
+  function refusalView(state) {
+    if (!refusalActive(state)) return null;
+    const r = state.companion.refusal;
+    return { goal: r.goal, what: r.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' '), left: Math.round(r.until - state.time), overruled: r.overruled };
+  }
+  // Drilling a cracked rock while her refusal stands = overruling her.
+  function overrule(state) {
+    const c = state.companion, r = c.refusal;
+    const first = !r.overruled;
+    r.overruled++;
+    const d = lose(state, 'trust', first ? REFUSAL.overruleTrust : REFUSAL.againTrust);
+    stressAdd(state, first ? REFUSAL.stress : REFUSAL.stress / 2);
+    c.mood = 'annoyed';
+    return { type: 'overruled', first, trust: d,
+      fact: first ? `I refused to risk "${r.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')}", and the captain overruled me and drilled a cracked rock anyway.` : null };
+  }
+
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
@@ -729,6 +757,7 @@
       herThings: (state.companion.owned || []).map(o => ITEMS[o.item].name),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
+      refusal: refusalView(state) ? refusalView(state).what : null,
       help: crewEffects(state),
     };
   }
@@ -768,6 +797,10 @@
         if (e.stage === 'ignored') return [3, `The captain ignored your wish (${d}) until you gave up on it. You are hurt and disappointed; show it.`];
         return [1, d];
       }
+      case 'overruled': return [3, e.first
+        ? 'The captain overruled you: they are drilling a cracked asteroid, the risk you refused. Your drones stay out of it. You are angry and worried, and you say so.'
+        : 'The captain is drilling a cracked rock again, against your refusal. Your drones stay out of it.'];
+      case 'overruledHit': return [3, 'The cracked rock burst and hit the ship, exactly as you warned when you refused this risk.'];
       case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
       case 'lowFuel': return [2, 'Fuel dropped below 20%.'];
       default: return [0, e.type];
@@ -818,6 +851,11 @@
         const name = (c.character && c.character.name) || 'She';
         extra = { stage: e.stage, note: `${name} ${WANT_NOTE[e.stage] || ''}: ${e.want.short}` + (e.changes && e.changes.length ? ` · ${e.changes.join(', ')}` : '') };
         if (e.stage === 'ignored') extra.fact = `I wanted ${e.want.desc}, and the captain ignored it.`;
+      }
+      if (e.type === 'overruled' || e.type === 'overruledHit') {
+        const name = (c.character && c.character.name) || 'She';
+        extra = { note: (e.type === 'overruled' ? `You overruled ${name}: no drone cover` : `${name} warned you`) + (e.trust ? ` · trust −${-e.trust}` : '') };
+        if (e.fact) extra.fact = e.fact;
       }
       if (importance > 0) pushCompanionEvent(state, e.type, importance, text, extra);
       const newSector = e.type === 'jumped' && !(c.sectorsSeen || [0]).includes(state.sector);
@@ -903,7 +941,9 @@
     if (state.ship.fuel < CFG.drillFuel) return fail('Not enough fuel to run the drill.');
     state.ship.fuel -= CFG.drillFuel;
     state.act = { type: 'drill', astId: a.id, elapsed: 0, duration: CFG.drillTime };
-    return { ok: true, events: [] };
+    const events = [];
+    if (a.hazard && state.companion && refusalActive(state)) { state.act.overruled = true; events.push(overrule(state)); }
+    return { ok: true, events };
   }
 
   function startJump(state, dir) {
@@ -1076,7 +1116,9 @@
     const free = state.ship.cargoMax - cargoUsed(state);
     let got = Math.min(CFG.drillYield, asteroidLeft(state, sec, a), free);
     const events = [];
-    const help = state.companion ? crewHelp(state) : 0;
+    // overruled: her drones stay out of a risk she refused
+    const refused = !!(state.companion && a.hazard && refusalActive(state));
+    const help = state.companion && !refused ? crewHelp(state) : 0;
     const hazardRoll = a.hazard ? roll(state) : 1;
     if (a.hazard && hazardRoll >= CFG.hazardChance * (1 - 0.6 * help) && hazardRoll < CFG.hazardChance) {
       events.push({ type: 'assistAvoid' });
@@ -1084,6 +1126,7 @@
     if (a.hazard && hazardRoll < CFG.hazardChance * (1 - 0.6 * help)) {
       const dmg = 6 + Math.floor(roll(state) * 10);
       state.ship.hull = Math.max(0, state.ship.hull - dmg);
+      if (refused) events.push({ type: 'overruledHit', trust: lose(state, 'trust', REFUSAL.hitTrust) });
       const lostUnit = got > 0 ? 1 : 0;
       got -= lostUnit;
       state.mined[key] = (state.mined[key] || 0) + lostUnit;
@@ -1147,6 +1190,7 @@
     getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL, updateStage, LIFE,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
+    REFUSAL, refusalActive, refusalView,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SD = api;

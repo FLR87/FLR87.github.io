@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.4.8** · Promises: the captain's word is tracked · 2026-12-02
+Build: **0.4.9** · Her will: overruling a refused risk has consequences · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,13 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.4.9 — her will has teeth
+- When she refuses a risk on the dice (type risk, outcome refused), the refusal stands for ~10 min of play (`REFUSAL` in src/logic.js); a later yes on a risk lifts it.
+- Drilling a cracked asteroid while it stands overrules her: trust −2 (−1 for repeats; capped with other pushing losses per day), stress +10, annoyed, importance-3 event she reacts to, memory fact. Her drones stay out: no hazard cover, no bonus ore. If the rock then hits the ship: trust −1 more ("she warned you").
+- Visible: card line "Refused: … · drilling a cracked rock now overrules her"; the Drill button on a cracked rock warns; chat notes "You overruled Lyra: no drone cover · trust −2". She knows her refusal in every prompt.
+- Design for layer 0.5 written in docs/TZ.md («Загроза і рішення»): encounters + combat engine from day one (auto-play in 0.5.0, turn screen in 0.5.3), drilling depth, upgrades. Waiting for the owner's approval before coding 0.5.
+- Tests: 58 logic + 58 companion + 3 browser tests.
 
 ## 0.4.8 — promises
 - The classifier also listens for a concrete promise the game can check (`PROMISE.targets` in src/logic.js: rest together, a gift / gift of a kind, ore, new or deeper sector, a mining run); vague promises and things outside the list are not tracked.
@@ -150,7 +157,8 @@ Full rules: docs/TZ.md, section «Кубик».
 - Settings footer no longer says "(stage 2: companion)"; it shows just the build.
 
 ## Next
-0. Playtest 0.4.0 dice: classifier accuracy, token cost, odds; tune CHECK numbers in src/logic.js.
+0. Layer 0.5 (threat and decisions): owner approves the design in docs/TZ.md, then 0.5.0 encounters with the combat engine (auto-play) → 0.5.1 drilling depth → 0.5.2 upgrades → 0.5.3 turn-based combat screen (trial).
+0b. Keep tuning dice / wants numbers from playtests.
 1. (done in 0.4.0) Dice checks with pressure / anti brute force.
 2. (done in 0.3.1) Automatic build number: build.js adds .N from build-number.txt; file name keeps x.y.z.
 3. (done) Publishing: every push to main runs tests, builds and deploys site/ to GitHub Pages (.github/workflows/pages.yml).

@@ -336,7 +336,8 @@ function renderPanel() {
     const t = sec.asteroids[state.loc.id], left = SD.asteroidLeft(state, sec, t);
     const back = SD.travelCost(state, { kind: 'station' });
     h += `<div class="card"><h3>${SD.ORES[t.ore].name} asteroid</h3><p>${left} units left` + (t.hazard ? ' · <span style="color:var(--bad)">hazardous: drilling may damage the hull</span>' : '') + `</p><div class="btns">` +
-      button('Drill', () => act('startDrill'), why('startDrill'), { primary: true, sub: `${SD.CFG.drillFuel} fuel · ${SD.CFG.drillTime}s` }) +
+      button('Drill', () => act('startDrill'), why('startDrill'), { primary: true, sub: `${SD.CFG.drillFuel} fuel · ${SD.CFG.drillTime}s` +
+        (state.companion && SD.refusalView(state) && SD.sectorOf(state).asteroids[state.loc.id].hazard ? ` · ${(state.companion.character || {}).name || 'she'} refused this risk: overrules her` : '') }) +
       (SD.stranded(state)
         ? button('Request tow', () => act('requestTow'), null, { sub: `lose cargo · ${SD.CFG.towFee} cr` })
         : button('Return to station', () => act('startTravel', { kind: 'station' }), why('startTravel', { kind: 'station' }), { sub: `${back.fuel} fuel · ~${Math.ceil(back.time)}s` })) +

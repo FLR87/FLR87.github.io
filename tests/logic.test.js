@@ -745,6 +745,69 @@ test('promises: a promise about her wish makes her wait patiently (no nagging, l
   assert.ok(!SD.wants(s).active.some(w => w.id === 'w5'), 'wish fulfilled');
 });
 
+// ---------- her will: overruling a refused risk (0.4.9) ----------
+function atCrackedRock(seed) {
+  for (let sd = seed; sd < seed + 500; sd++) {
+    const s = SD.newGame(sd);
+    const a = SD.sectorOf(s).asteroids.find(x => x.hazard);
+    if (!a) continue;
+    s.loc = { kind: 'asteroid', id: a.id }; s.pos = { x: a.x, y: a.y };
+    s.companion.character = { name: 'Mira', interests: [] };
+    return { s, a };
+  }
+  throw new Error('no cracked rock');
+}
+function refuseRisk(s) {
+  for (let i = 0; i < 50; i++) {
+    const c = SD.resolveAttempt(s, { attempt: true, type: 'risk', size: 3, goal: 'drill_cracked_rock' }); SD.commitAttempt(s);
+    if (c.outcome === 'refused') return c;
+  }
+  throw new Error('she never refused');
+}
+test('her will: a refused risk stands; drilling a cracked rock overrules her (trust -2, no drone cover, remembered)', () => {
+  const { s } = atCrackedRock(20);
+  refuseRisk(s);
+  assert.ok(SD.refusalActive(s));
+  assert.strictEqual(SD.getState(s).refusal, 'drill cracked rock');
+  const t0 = s.companion.rel.trust;
+  const r = SD.startDrill(s);
+  assert.ok(r.ok);
+  const ov = r.events.find(e => e.type === 'overruled');
+  assert.ok(ov && ov.first && ov.trust === -2, JSON.stringify(ov));
+  assert.ok(s.companion.rel.trust <= t0 - 1);   // capped with other pushing losses for the day
+  assert.strictEqual(s.companion.mood, 'annoyed');
+  SD.recordEvents(s, r.events);
+  const e = SD.drainEvents(s).find(x => x.type === 'overruled');
+  assert.ok(e && e.importance === 3 && /overruled me/.test(e.fact) && /no drone cover/.test(e.note));
+  // no drone help while overruled: never an assistAvoid / assistBonus
+  let ev = [];
+  for (let i = 0; i < 30 && s.ship.hull > 0; i++) {
+    run(s, SD.CFG.drillTime + 1);
+    if (!s.act) { const d = SD.startDrill(s); if (!d.ok) break; ev.push(...d.events); }
+  }
+  ev = ev.concat(run(s, 5));
+  assert.ok(!ev.some(x => x.type === 'assistAvoid' || x.type === 'assistBonus'));
+});
+
+test('her will: a later yes lifts the refusal; it also fades with time; safe rocks are never an overrule', () => {
+  const { s } = atCrackedRock(40);
+  refuseRisk(s);
+  let yes = null;
+  for (let i = 0; i < 200 && !yes; i++) {
+    s.companion.checks.goals = {};   // fresh ask each time (no pressure) to find a yes
+    const c = SD.resolveAttempt(s, { attempt: true, type: 'risk', size: 1, goal: 'g' + i }); SD.commitAttempt(s);
+    if (c.outcome === 'success') yes = c;
+  }
+  assert.ok(yes && !SD.refusalActive(s), 'a yes lifts it');
+  refuseRisk(s);
+  s.time += SD.REFUSAL.lasts + 1;
+  assert.ok(!SD.refusalActive(s), 'fades after ~10 min of play');
+  const t = SD.newGame(3); const safe = SD.sectorOf(t).asteroids.find(x => !x.hazard);
+  t.loc = { kind: 'asteroid', id: safe.id };
+  refuseRisk(t);
+  assert.strictEqual(SD.startDrill(t).events.length, 0, 'a safe rock does not overrule her');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
