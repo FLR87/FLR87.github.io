@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.5.2';      // game build, shown in-game and in the file name
+  const BUILD = '0.5.3';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -106,7 +106,7 @@
     const state = {
       v: VERSION, seed, rng: 0, time: 0,
       credits: 100,
-      ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax },
+      ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {} },
       cargo: {},
       sector: 0,
       loc: { kind: 'station' },          // station | asteroid | space
@@ -824,6 +824,41 @@
       fact: first ? `I refused to risk "${r.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')}", and the captain overruled me and drilled a cracked rock anyway.` : null };
   }
 
+  // ---------- 0.5.3: ship upgrades (bought at stations, 3 levels each) ----------
+  const UPGRADES = {
+    engine:  { name: 'Engine',      price: [150, 350, 700], what: ['+15% speed, −10% fuel per flight, +1 engine in fights'] },
+    shields: { name: 'Shields',     price: [120, 300, 650], what: ['+5 shield in fights'] },
+    weapon:  { name: 'Weapon',      price: [150, 350, 750], what: ['a stronger gun: 9 / 10 / 12 damage'] },
+    armor:   { name: 'Hull armor',  price: [120, 300, 600], what: ['+20 max hull'] },
+    hold:    { name: 'Cargo hold',  price: [100, 250, 500], what: ['+10 cargo space'] },
+    drill:   { name: 'Drill',       price: [120, 300, 650], what: ['−12% drill time; level 3: +1 ore per cycle'] },
+    scanner: { name: 'Scanner',     price: [80, 200, 450],  what: ['level 1: −25% scan time; level 2: no fuel; level 3: scans each rock on arrival'] },
+  };
+  const WEAPONS = [{ name: 'mining laser', dmg: 8 }, { name: 'pulse laser', dmg: 9 }, { name: 'heavy laser', dmg: 10 }, { name: 'plasma lance', dmg: 12 }];
+  function up(state, k) { return (state.ship.up && state.ship.up[k]) || 0; }
+  function hullMax(state) { return CFG.hullMax + 20 * up(state, 'armor'); }
+  function upgradeView(state) {
+    return Object.entries(UPGRADES).map(([k, u]) => {
+      const lvl = up(state, k), max = u.price.length;
+      return { key: k, name: u.name, level: lvl, max, next: lvl < max ? u.price[lvl] : null, what: u.what[0] };
+    });
+  }
+  function buyUpgrade(state, k) {
+    const u = UPGRADES[k];
+    if (!u) return fail('Unknown upgrade.');
+    if (!docked(state)) return fail('Upgrades are fitted at a station.');
+    const lvl = up(state, k);
+    if (lvl >= u.price.length) return fail(`${u.name} is fully upgraded.`);
+    const price = u.price[lvl];
+    if (state.credits < price) return fail(`Not enough credits (${price} needed).`);
+    state.credits -= price;
+    if (!state.ship.up) state.ship.up = {};
+    state.ship.up[k] = lvl + 1;
+    if (k === 'hold') state.ship.cargoMax += 10;
+    if (k === 'armor') state.ship.hull = Math.min(hullMax(state), state.ship.hull + 20);   // new plating comes intact
+    return { ok: true, events: [{ type: 'upgrade', key: k, name: u.name, level: lvl + 1 }] };
+  }
+
   // ================= layer 0.5: encounters and the combat engine =================
   // One combat engine from day one: in 0.5.0 "Fight" auto-plays it; the 0.5.3 turn screen will drive the same combatStep.
   const ENC = {
@@ -838,7 +873,8 @@
   const BANDS = ['far', 'mid', 'close'];
   // The ship until upgrades arrive (0.5.2).
   function shipCombat(state) {
-    return { hull: state.ship.hull, hullMax: CFG.hullMax, shields: 10, shieldMax: 10, engine: 2, weapon: { name: 'mining laser', dmg: 8, band: 1 } };
+    const sh = 10 + 5 * up(state, 'shields'), w = WEAPONS[up(state, 'weapon')];
+    return { hull: state.ship.hull, hullMax: hullMax(state), shields: sh, shieldMax: sh, engine: 2 + up(state, 'engine'), weapon: { name: w.name, dmg: w.dmg, band: 1 } };
   }
   const PIRATE = { hull: [60, 4], shields: 3, dmg: [14, 2] };   // tuned: win ~80% / 60% / 40% / 25% at depth 1-4 with a full hull
   function pirate(depth) {
@@ -1177,7 +1213,7 @@
     return {
       location, target, sector: sec.name, depth: sec.depth, danger: state.encounter && state.encounter.stage === 'open' ? encounterDesc(state.encounter) : danger,
       fuelPct: Math.round(state.ship.fuel / CFG.fuelMax * 100), o2Pct: Math.round(state.ship.o2 / CFG.o2Max * 100),
-      hullPct: Math.round(state.ship.hull / CFG.hullMax * 100), cargo, cargoUsed: cargoUsed(state), cargoMax: state.ship.cargoMax,
+      hullPct: Math.round(state.ship.hull / hullMax(state) * 100), cargo, cargoUsed: cargoUsed(state), cargoMax: state.ship.cargoMax,
       credits: Math.floor(state.credits), gameTime: Math.floor(state.time),
       energy: Math.round(cond(state).energy), stress: Math.round(cond(state).stress),
       locker: Object.entries(state.locker || {}).map(([k, n]) => `${n} x ${ITEMS[k].name}`),
@@ -1186,6 +1222,7 @@
       recentWish: recentWish(state) ? recentWish(state).desc : null,
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
       refusal: refusalView(state) ? refusalView(state).what : null,
+      upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`),
       injured: injured(state),
       help: crewEffects(state),
     };
@@ -1240,6 +1277,7 @@
           : ` Before the choice you wanted something else: ${v.prefer}${v.insist ? ' (you insisted)' : ''}.`;
         return [3, `The encounter is over. The captain chose: ${e.choice}. What happened: ${e.summary}${her} Be honest about what you advised: never claim you warned against something you did not warn against.`];
       }
+      case 'upgrade': return [2, `The captain had the ship upgraded: ${e.name} level ${e.level}.`];
       case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
       case 'lowFuel': return [2, 'Fuel dropped below 20%.'];
       default: return [0, e.type];
@@ -1348,7 +1386,8 @@
     const p = targetPos(state, target);
     if (!p) return null;
     const dist = Math.hypot(p.x - state.pos.x, p.y - state.pos.y);
-    return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit), time: dist / CFG.speed };
+    const e = up(state, 'engine');
+    return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * (1 - 0.1 * e)), time: dist / (CFG.speed * (1 + 0.15 * e)) };
   }
 
   // ---------- actions: each returns { ok, reason?, events[] } ----------
@@ -1387,7 +1426,7 @@
     if (cargoUsed(state) >= state.ship.cargoMax) return fail('Cargo hold is full.');
     if (state.ship.fuel < M.fuel) return fail(`Not enough fuel to run the drill (${M.fuel} needed).`);
     state.ship.fuel -= M.fuel;
-    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time };
+    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * (1 - 0.12 * up(state, 'drill')) };
     const events = [];
     if (a.hazard && state.companion && refusalActive(state)) { state.act.overruled = true; events.push(overrule(state)); }
     return { ok: true, events };
@@ -1443,11 +1482,11 @@
 
   function repair(state) {
     if (!docked(state)) return fail('Dock at a station to repair.');
-    const need = Math.ceil(CFG.hullMax - state.ship.hull - 1e-9);
+    const need = Math.ceil(hullMax(state) - state.ship.hull - 1e-9);
     if (need <= 0) return fail('Hull is intact.');
     const pts = Math.min(need, Math.floor(state.credits / CFG.repairPrice));
     if (pts <= 0) return fail('Not enough credits.');
-    state.ship.hull = Math.min(CFG.hullMax, state.ship.hull + pts);
+    state.ship.hull = Math.min(hullMax(state), state.ship.hull + pts);
     state.credits -= pts * CFG.repairPrice;
     return { ok: true, events: [{ type: 'repair', pts }] };
   }
@@ -1528,6 +1567,7 @@
           if (act.target.kind === 'asteroid') {
             const a = sectorOf(state).asteroids[act.target.id];
             ev.ore = a.ore; ev.hazard = a.hazard;
+            if (up(state, 'scanner') >= 3) { if (!state.scanned) state.scanned = {}; state.scanned[rockKey(sectorOf(state), a)] = true; }
           }
           events.push(ev);
         } else if (act.type === 'drill') {
@@ -1590,7 +1630,7 @@
     return { base, withHelp: base * (1 - 0.6 * help) };
   }
   function drillYield(state, sec, a, mode) {
-    return Math.max(1, CFG.drillYield + veinBonus(state, sec, a) + DRILL.stabBonus[a.stability || 0] + DRILL.modes[mode].bonus);
+    return Math.max(1, CFG.drillYield + veinBonus(state, sec, a) + DRILL.stabBonus[a.stability || 0] + DRILL.modes[mode].bonus + (up(state, 'drill') >= 3 ? 1 : 0));
   }
   // What the panel shows: everything after a scan, only the ore type before.
   function rockView(state, sec, a) {
@@ -1601,18 +1641,20 @@
     return Object.assign(v, {
       left, stability: a.stability || 0, stabilityName: DRILL.names[a.stability || 0], rich: !!a.rich,
       vein: f > 0.6 ? 'rich part of the vein' : f < 0.25 ? 'vein thinning out' : 'steady vein',
-      modes: Object.fromEntries(Object.keys(DRILL.modes).map(m => [m, { risk: drillRisk(state, a, m).withHelp, yield: Math.min(left, drillYield(state, sec, a, m)), time: DRILL.modes[m].time, fuel: DRILL.modes[m].fuel }])),
+      modes: Object.fromEntries(Object.keys(DRILL.modes).map(m => [m, { risk: drillRisk(state, a, m).withHelp, yield: Math.min(left, drillYield(state, sec, a, m)), time: +(DRILL.modes[m].time * (1 - 0.12 * up(state, 'drill'))).toFixed(1), fuel: DRILL.modes[m].fuel }])),
     });
   }
+  function scanFuel(state) { return up(state, 'scanner') >= 2 ? 0 : DRILL.scanFuel; }
   function startScan(state) {
     if (state.act) return fail('Busy: finish the current operation first.');
     if (state.loc.kind !== 'asteroid') return fail('Fly to an asteroid first.');
     const sec = sectorOf(state), a = sec.asteroids[state.loc.id];
     if (scanned(state, sec, a)) return fail('Already scanned.');
-    if (state.ship.fuel < DRILL.scanFuel) return fail('Not enough fuel to run the scanner.');
-    state.ship.fuel -= DRILL.scanFuel;
+    const sf = scanFuel(state);
+    if (state.ship.fuel < sf) return fail('Not enough fuel to run the scanner.');
+    state.ship.fuel -= sf;
     const help = state.companion ? crewHelp(state) : 0;
-    state.act = { type: 'scan', astId: a.id, elapsed: 0, duration: Math.max(1.5, DRILL.scanTime * (1 - 0.5 * help)) };
+    state.act = { type: 'scan', astId: a.id, elapsed: 0, duration: Math.max(1, DRILL.scanTime * (1 - 0.5 * help) * (up(state, 'scanner') >= 1 ? 0.75 : 1)) };
     return { ok: true, events: [] };
   }
   function finishScan(state, astId) {
@@ -1682,6 +1724,7 @@
     if (state.v !== VERSION) throw new Error('version');
     if (!state.locker) state.locker = {};
     if (!state.scanned) state.scanned = {};
+    if (!state.ship.up) state.ship.up = {};
     if (state.loc && state.loc.kind === 'station' && !state.act) dockRefill(state);
     const c = state.companion;
     if (!c.cond) c.cond = { energy: 80, stress: 15 };
@@ -1709,6 +1752,7 @@
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
+    UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
     ENC, PIRATE, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
     reportData, reportText, resetLedger, ledger, appreciate, APPRECIATE,

@@ -187,6 +187,7 @@ function handle(events) {
         else { line(e.hazard ? LINES.arrive_hazard : e.ore === 'crystal' ? LINES.arrive_crystal : LINES.arrive_asteroid); sys('Arrived at ' + SD.ORES[e.ore].name + ' asteroid.'); }
         sel = null; break;
       case 'scanned': sys(`Scan: ${e.left} units, ${SD.DRILL.names[e.stability]}${e.rich ? ', rich vein' : ''}.`); break;
+      case 'upgrade': sys(`${e.name} upgraded to level ${e.level}.`); break;
       case 'mined':
         sys(`+${e.units} ${SD.ORES[e.ore].name} (${e.left} left in rock)`);
         if (e.full) line(LINES.full); else if (e.left === 0) line(LINES.depleted); else if (Math.random() < .3) line(LINES.mined);
@@ -233,7 +234,7 @@ function renderBars() {
   $('bars').innerHTML =
     bar('Fuel', s.fuel, SD.CFG.fuelMax, lvlColor(s.fuel)) +
     bar('Oxygen', s.o2, SD.CFG.o2Max, lvlColor(s.o2)) +
-    bar('Hull', s.hull, SD.CFG.hullMax, lvlColor(s.hull)) +
+    bar('Hull', s.hull, SD.hullMax(state), lvlColor(s.hull / SD.hullMax(state) * 100)) +
     bar('Cargo', c, s.cargoMax, 'var(--accent)', c + '/' + s.cargoMax);
 }
 
@@ -285,7 +286,7 @@ let handlers = {};
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : ''))], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, state.scanned, SD.stranded(state), view, state.locker, shopMenu]);
+  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : ''))], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, state.locker, shopMenu, upMenu]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
@@ -325,15 +326,21 @@ function renderPanel() {
       `</div><div class="why"></div></div>`;
   } else if (state.loc.kind === 'station') {
     const preview = SD.sellPreview(state);
-    const fuelNeed = Math.ceil(SD.CFG.fuelMax - state.ship.fuel - 1e-9), hullNeed = Math.ceil(SD.CFG.hullMax - state.ship.hull - 1e-9);
+    const fuelNeed = Math.ceil(SD.CFG.fuelMax - state.ship.fuel - 1e-9), hullNeed = Math.ceil(SD.hullMax(state) - state.ship.hull - 1e-9);
     h += `<div class="card"><h3>Station · ${esc(sec.name)}</h3><p>Docked. Oxygen refilled. Tap an asteroid on the map to head out.</p><div class="btns">` +
       button('Sell cargo', () => act('sellAll'), why('sellAll'), { primary: true, sub: preview ? `+${preview} cr` : 'hold empty' }) +
       button('Refuel', () => act('refuel'), why('refuel'), { sub: fuelNeed ? `${fuelNeed * SD.CFG.fuelPrice} cr` : 'full' }) +
       button('Repair hull', () => act('repair'), why('repair'), { sub: hullNeed ? `${hullNeed * SD.CFG.repairPrice} cr` : 'intact' }) +
       button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
-      button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; panelKey = ''; render(); }, null, { sub: 'gifts and supplies' }) +
+      button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: 'gifts and supplies' }) +
+      button('Upgrades', () => { upMenu = !upMenu; shopMenu = false; jumpMenu = false; panelKey = ''; render(); }, null, { sub: 'engine, shields, weapon, hold…' }) +
       button('Rest in quarters', () => act('startRest'), why('startRest'), { sub: `${SD.REST.price} cr · restores ${esc(cs().character ? cs().character.name : 'crew')}` }) +
       `</div>`;
+    if (upMenu) {
+      h += `<p style="margin-top:10px">Fitted here, paid in credits. Each system has 3 levels.</p><div class="btns">` +
+        SD.upgradeView(state).map(u => button(`${esc(u.name)} ${'●'.repeat(u.level)}${'○'.repeat(u.max - u.level)}`, () => act('buyUpgrade', u.key), why('buyUpgrade', u.key),
+          { sub: u.next != null ? `${u.next} cr · ${esc(u.what)}` : 'max level' })).join('') + `</div>`;
+    }
     if (shopMenu) {
       h += `<p style="margin-top:10px">Things you buy go to the ship locker. Give them from Comms.</p><div class="btns">` +
         Object.entries(SD.ITEMS).map(([id, it]) => button(esc(it.name), () => act('buyItem', id), why('buyItem', id),
@@ -376,7 +383,7 @@ function renderPanel() {
   $('panel').innerHTML = h;
   updateProgress();
 }
-let jumpMenu = false, shopMenu = false;
+let jumpMenu = false, shopMenu = false, upMenu = false;
 function updateProgress() {
   const a = state.act; if (!a || !$('prog')) return;
   $('prog').style.width = (a.elapsed / a.duration * 100).toFixed(1) + '%';
@@ -403,9 +410,9 @@ function renderShip() {
      <p style="margin-top:8px">Prices drop when you sell a lot of one ore and recover over time.</p></div>
      <div class="card"><h3>Ship</h3><table>
       <tr><td>Hold capacity</td><td class="n">${state.ship.cargoMax}</td></tr>
-      <tr><td>Speed</td><td class="n">${SD.CFG.speed} u/s</td></tr>
-      <tr><td>Drill</td><td class="n">${SD.CFG.drillYield} units / ${SD.CFG.drillTime}s</td></tr></table>
-      <p style="margin-top:8px">Upgrades arrive in a later build.</p></div>
+      <tr><td>Max hull</td><td class="n">${SD.hullMax(state)}</td></tr>
+      ${SD.upgradeView(state).map(u => `<tr><td>${esc(u.name)}</td><td class="n">${'●'.repeat(u.level)}${'○'.repeat(u.max - u.level)}</td></tr>`).join('')}</table>
+      <p style="margin-top:8px">Upgrades are fitted at a station (Upgrades).</p></div>
      ${crewCard()}
      <div class="card"><h3>Log</h3><table>
       <tr><td>Time played (game)</td><td class="n">${min} min</td></tr>

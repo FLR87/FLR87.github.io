@@ -1102,6 +1102,55 @@ test('appreciation: praising what she did is safe and counts once per new happen
   assert.deepStrictEqual(SD.appreciate(s, false).changes, ['affinity +1'], 'after something new, praise counts again');
 });
 
+// ---------- 0.5.3: ship upgrades ----------
+test('upgrades: bought at a station for credits, 3 levels, the price rises; she hears about it', () => {
+  const s = SD.newGame(1); s.credits = 5000;
+  const r = SD.buyUpgrade(s, 'engine');
+  assert.ok(r.ok && r.events[0].type === 'upgrade' && r.events[0].level === 1);
+  assert.strictEqual(s.credits, 5000 - SD.UPGRADES.engine.price[0]);
+  SD.buyUpgrade(s, 'engine'); SD.buyUpgrade(s, 'engine');
+  assert.strictEqual(SD.buyUpgrade(s, 'engine').ok, false, 'max level');
+  assert.strictEqual(s.credits, 5000 - SD.UPGRADES.engine.price.reduce((a, b) => a + b, 0));
+  const poor = SD.newGame(2); poor.credits = 10;
+  assert.ok(/Not enough credits/.test(SD.buyUpgrade(poor, 'hold').reason));
+  poor.credits = 999; poor.loc = { kind: 'space' };
+  assert.ok(/at a station/.test(SD.buyUpgrade(poor, 'hold').reason));
+  assert.ok(/upgraded: Engine level 1/.test(SD.eventInfo(r.events[0])[1]));
+  assert.ok(SD.getState(s).upgrades.includes('Engine 3'));
+});
+
+test('upgrades change the real numbers: travel, hold, hull, drill, scanner, combat', () => {
+  const s = SD.newGame(3); s.credits = 9999;
+  const a = SD.sectorOf(s).asteroids[0];
+  const t0 = SD.travelCost(s, { kind: 'asteroid', id: a.id });
+  SD.buyUpgrade(s, 'engine'); SD.buyUpgrade(s, 'engine');
+  const t1 = SD.travelCost(s, { kind: 'asteroid', id: a.id });
+  assert.ok(t1.time < t0.time && t1.fuel <= t0.fuel);
+  SD.buyUpgrade(s, 'hold'); assert.strictEqual(s.ship.cargoMax, SD.CFG.cargoMax + 10);
+  s.ship.hull = 50; SD.buyUpgrade(s, 'armor');
+  assert.strictEqual(SD.hullMax(s), 120); assert.strictEqual(s.ship.hull, 70, 'new plating comes intact');
+  assert.ok(SD.repair(s).ok); assert.strictEqual(s.ship.hull, 120, 'repair fills the bigger hull');
+  const odds0 = SD.fightOdds(SD.newGame(3), SD.pirate(3), 1, 'u').win;
+  SD.buyUpgrade(s, 'weapon'); SD.buyUpgrade(s, 'shields');
+  assert.ok(SD.fightOdds(s, SD.pirate(3), 1, 'u').win > odds0);
+  for (let i = 0; i < 3; i++) SD.buyUpgrade(s, 'scanner');
+  for (let i = 0; i < 3; i++) assert.ok(SD.buyUpgrade(s, 'drill').ok, 'fitted at the station');
+  assert.strictEqual(SD.scanFuel(s), 0);
+  s.loc = { kind: 'station' }; s.pos = { x: SD.CFG.station.x, y: SD.CFG.station.y }; s.ship.fuel = 100;
+  SD.startTravel(s, { kind: 'asteroid', id: a.id }); run(s, 200);
+  assert.ok(SD.rockView(s, SD.sectorOf(s), a).scanned, 'level 3 scanner: scanned on arrival');
+  s.loc = { kind: 'asteroid', id: a.id };
+  SD.startDrill(s, 'careful');
+  assert.ok(s.act.duration < SD.DRILL.modes.careful.time);
+});
+
+test('upgrades: old saves get an empty set; deep space stays dangerous even fully upgraded', () => {
+  const s = SD.newGame(4); delete s.ship.up;
+  assert.deepStrictEqual(SD.deserialize(SD.serialize(s)).ship.up, {});
+  const m = SD.newGame(4); m.ship.up = { weapon: 3, shields: 3, armor: 3, engine: 3 }; m.ship.hull = SD.hullMax(m);
+  assert.ok(SD.fightOdds(m, SD.pirate(6), 1, 'deep').win < 0.8, 'depth 6 is still a risk');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

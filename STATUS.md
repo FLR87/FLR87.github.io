@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.5.2** · Drilling depth: scan, stability, careful / fast, veins · 2026-12-02
+Build: **0.5.3** · Ship upgrades · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,15 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.5.3 — ship upgrades
+- Seven systems, 3 levels each, fitted at a station for credits (`UPGRADES` in src/logic.js; "Upgrades" button): engine (+15% speed, −10% fuel per flight, +1 engine in fights), shields (+5), weapon (9 / 10 / 12 damage), hull armor (+20 max hull, new plating comes intact), cargo hold (+10), drill (−12% cycle time, level 3 +1 ore), scanner (−25% time / no fuel / scans every rock on arrival). Prices 80-750 cr; the first upgrade after 1-2 runs.
+- Max hull is now `hullMax(state)` everywhere (bars, repair, combat, her view); travel cost, drill time and yield, scan time and fuel, and the combat ship all read the levels.
+- Combat balance (win chance at depth 1-6): stock 78 / 62 / 27 / 15 / 5 / 0%; fully upgraded 100 / 95 / 87 / 75 / 73 / 60% — deep space stays a risk.
+- An upgrade is an event she reacts to; her prompt lists what is fitted. The Ship tab shows the levels.
+- Old saves: empty upgrade set.
+- Tests: 78 logic + 62 companion + 3 browser tests.
+- Next: material world 0.6 (items + loot + trade) as approved; the turn-based combat screen (0.5.4) whenever the owner wants it.
 
 ## 0.5.2 fix — appreciation (praise for what she did)
 - Playtest: she advised scanning first; the captain scanned, drilled and said "Розумниця 😀". The classifier read it as praise for work (no dice), the model reacted like to a compliment, and the game gave nothing.
@@ -205,7 +214,7 @@ Full rules: docs/TZ.md, section «Кубик».
 - Settings footer no longer says "(stage 2: companion)"; it shows just the build.
 
 ## Next
-0. Layer 0.5 (threat and decisions): 0.5.0 encounters with the combat engine (done) → 0.5.1 report (done) → 0.5.2 drilling depth (done) → 0.5.3 upgrades → 0.5.4 turn-based combat screen (trial, when the owner wants it).
+0. Layer 0.5 (threat and decisions): 0.5.0 encounters (done) → 0.5.1 report (done) → 0.5.2 drilling depth (done) → 0.5.3 upgrades (done) → 0.5.4 turn-based combat screen (trial, when the owner wants it).
 0b. Keep tuning dice / wants numbers from playtests.
 0c. Material world (layers 0.6-0.8): design written in docs/TZ.md («Матеріальний світ»), approved 2026-12-02 (decisions in the TZ: one inventory per character + ship hold with auto-routing, two outfits — functional and visible). Order: 0.5.2 drilling → 0.5.3 upgrades → 0.6 items + loot + trade → 0.7 crafting → 0.8 equipment; module variants after ship upgrades.
 1. (done in 0.4.0) Dice checks with pressure / anti brute force.
