@@ -39,7 +39,7 @@ test('a line of parts is translated part by part; unknown parts and whitespace s
   assert.strictEqual(I18N.tr('Some brand new line · 5 fuel'), 'Some brand new line · 5 палива');
   assert.strictEqual(I18N.tr('Totally unknown text'), 'Totally unknown text');
   assert.ok(I18N.misses.has('Totally unknown text'), 'a miss is recorded for the coverage report');
-  assert.strictEqual(I18N.tr('You gave Drone mod kit. (less effect: given recently)'), 'Подаровано: Набір модів для дронів. (слабший ефект: нещодавно вже дарував)');
+  assert.strictEqual(I18N.tr('You gave Drone mod kit. (less effect: given recently)'), 'Подаровано: Набір модів для дронів. (слабший ефект: нещодавно вже дарували)');
 });
 
 test('context picks the meaning of a word with several', () => {
@@ -96,6 +96,28 @@ test('the game\'s own messages: encounters and fights from the real logic come o
     if (s.encounter && s.encounter.result) [].concat(s.encounter.result.lines, s.encounter.result.log).forEach(check);
   }
   assert.deepStrictEqual([...left], []);
+});
+
+test('every language covers the same lines (same keys as Ukrainian)', () => {
+  const keys = d => new Set([...d.exact.keys()].concat(d.patterns.map(p => 're:' + p.re.source), d.inline.map(([a]) => '@@' + a)));
+  const uk = keys(I18N.dicts.uk);
+  for (const [l, d] of Object.entries(I18N.dicts)) {
+    if (l === 'uk') continue;
+    const k = keys(d);
+    assert.deepStrictEqual([...uk].filter(x => !k.has(x)), [], `${l} lacks lines that uk has`);
+    assert.deepStrictEqual([...k].filter(x => !uk.has(x)), [], `${l} has lines that uk lacks`);
+  }
+});
+
+test('Russian: plurals, contexts, a fight line', () => {
+  I18N.setLang('ru');
+  assert.strictEqual(I18N.tr('Sold 1 units for 8 cr.'), 'Продано 1 единица за 8 кр.');
+  assert.strictEqual(I18N.tr('Sold 3 units for 24 cr.'), 'Продано 3 единицы за 24 кр.');
+  assert.strictEqual(I18N.tr('Sold 12 units for 96 cr.'), 'Продано 12 единиц за 96 кр.');
+  assert.strictEqual(I18N.tr('close', 'stage'), 'близкие');
+  assert.strictEqual(I18N.tr('Lyra and you: friends → close'), 'Lyra и ты: друзья → близкие');
+  assert.strictEqual(I18N.tr('Their missiles: graze (9).'), 'Их оружие (ракеты): касательное попадание (9).');
+  assert.strictEqual(I18N.tr('Feels pushed: kiss ×2, cheer up ×1'), 'Чувствует давление: поцелуй ×2, подбодрить ×1');
 });
 
 test('an unknown language falls back to English', () => {

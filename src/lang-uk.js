@@ -24,7 +24,7 @@ I18N.add('uk', {
   'Repaired +{n} hull.': 'Відремонтовано +{n} корпусу.',
   'Bought {item}. It is in the ship locker.': 'Куплено: {item}. Лежить у шафці корабля.',
   'You gave {item}.': 'Подаровано: {item}.',
-  '(less effect: given recently)': '(слабший ефект: нещодавно вже дарував)',
+  '(less effect: given recently)': '(слабший ефект: нещодавно вже дарували)',
   'Drone warning: fracture caught in time, no damage.': 'Попередження дрона: тріщину помічено вчасно, пошкоджень немає.',
   '+1 ore from the drone assist.': '+1 руда завдяки дронам.',
   'Rested. Crew energy restored.': 'Відпочили. Енергію екіпажу відновлено.',

@@ -71,6 +71,17 @@ const path = require('path');
   const chatLang2 = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).companion.settings.lang);
   if (chatLang2 !== 'English') errors.push('conversation language did not follow back: ' + chatLang2);
 
+  // Russian: tabs, the station, the conversation language follows
+  await page.click('nav button[data-view="settings"]');
+  await page.selectOption('#ui-lang', 'ru');
+  await page.waitForLoadState('load'); await page.waitForTimeout(400);
+  if (await nav() !== 'Карта,Связь,Корабль,Настройки') errors.push('Russian tabs: ' + await nav());
+  if (!(await page.textContent('#panel')).includes('Продать груз')) errors.push('Russian station panel');
+  const chatLang3 = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).companion.settings.lang);
+  if (chatLang3 !== 'Russian') errors.push('conversation language did not follow to Russian: ' + chatLang3);
+  misses.push(...await page.evaluate(() => [...I18N.misses]));
+  await page.screenshot({ path: 'shots/i18n-ru.png' });
+
   // an encounter and a fight in Ukrainian: the game's own messages are translated too
   const SD = require('../src/logic.js'), C = require('../src/companion.js');
   const run = (st, secs) => { for (let i = 0; i < secs * 10; i++) SD.tick(st, 0.1); };

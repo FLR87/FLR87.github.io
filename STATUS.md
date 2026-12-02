@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.5.7** · Interface languages: English base + Ukrainian dictionary · 2026-12-02
+Build: **0.5.7** · Interface languages: English base + Ukrainian and Russian dictionaries · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -56,13 +56,19 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
 
+## 0.5.7 stage 3 — Russian
+- `src/lang-ru.js`: the same lines as Ukrainian (interface, the game's messages, her default combat lines), with Russian plurals and the `stage|…` contexts. Settings → Language now offers English / Українська / Русский; a Russian browser starts in Russian; the conversation language follows (Russian).
+- A test checks that every dictionary covers exactly the same keys as Ukrainian; `node tests/i18n.coverage.js ru`: ~2900 lines, 0 untranslated, 0 partly translated.
+- Ukrainian fix: "(less effect: given recently)" no longer assumes the captain's gender.
+- Tests: 93 logic + 64 companion + 13 i18n + 5 browser tests (`ui.i18n` also switches to Russian).
+- Interface languages are done. Next per the agreed order: 0.6.0 (the Item model and migration).
+
 ## 0.5.7 stage 2 — the game's own messages in Ukrainian
 - Everything the game writes from src/logic.js now has Ukrainian: event notes in chat (relationship, daily limit, her wishes, promises, gifts, stage changes, encounters), reasons on grey buttons, the 🎲 dice line with its modifiers, encounter cards (titles, descriptions, options with costs, results), the combat screen (actions, abilities, her actions, the enemy's next move, the whole log, results), rock veins, her report; her default combat lines (offline / test stub).
 - Engine: number slots `{#n}` (a slot that takes only a number), context inside patterns `{s@stage}`, labels replaced inside a line (`@@(mood)`), a value never swallows another sentence / " · " part / unpaired brackets, wide slots `{*desc}` for multi-sentence values, patterns that are almost all values are tried after the line is split, lists ("a, b") only when every item translates. The report writes `stage friends` instead of a bare `friends` (a bare `close` could not be told from the combat range).
 - `tests/i18n.coverage.js` (a report, not a CI gate): plays ~2900 distinct lines through the real logic; Ukrainian: 0 untranslated, 0 partly translated. The reasons behind a dice roll are written only for the model and are not shown, so they stay English.
 - Known test flake (not new, also on the 0.5.6 site build): `SD_PAGE=../site/index.html node tests/ui.combat.js` fails ~1 in 4 runs; after `page.reload()` on a file:// page Chromium sometimes comes back with the localStorage of the first load (the test then re-seeds the save). The one-file build (`dist/`) and the real https site are not affected.
 - Tests: 93 logic + 64 companion + 11 i18n + 5 browser tests (`ui.i18n` now also plays a pirate encounter and a fight in Ukrainian).
-- Next: stage 3, the Russian dictionary (`src/lang-ru.js`, same keys).
 
 ## 0.5.7 — interface languages (stage 1: engine + the whole interface in Ukrainian)
 - Owner's decision: English is the game's base language and stays in the code; other languages are dictionaries over it, keyed by the English line itself.
