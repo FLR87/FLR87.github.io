@@ -112,7 +112,7 @@ test('mining depletes the asteroid and respects cargo cap', () => {
   const a = sec.asteroids.find(x => !x.hazard);
   flyTo(s, { kind: 'asteroid', id: a.id });
   let guard = 0;
-  while (SD.startDrill(s).ok && guard++ < 100) run(s, SD.CFG.drillTime + 0.2);
+  while (SD.startDrill(s).ok && guard++ < 100) run(s, SD.DRILL.modes.careful.time + 0.2);
   const left = SD.asteroidLeft(s, sec, a);
   assert.ok(left === 0 || SD.cargoUsed(s) === s.ship.cargoMax);
   assert.ok(SD.cargoUsed(s) <= s.ship.cargoMax);
@@ -153,7 +153,7 @@ test('random outcomes cannot be re-rolled by reloading a save', () => {
   for (let i = 0; i < 5; i++) {
     const s = SD.deserialize(save);
     SD.startDrill(s);
-    run(s, SD.CFG.drillTime + 0.2);
+    run(s, SD.DRILL.modes.careful.time + 0.2);
     outcomes.push(JSON.stringify([s.ship.hull, s.cargo, s.rng]));
   }
   assert.strictEqual(new Set(outcomes).size, 1);
@@ -162,8 +162,8 @@ test('random outcomes cannot be re-rolled by reloading a save', () => {
   let hits = 0;
   for (let i = 0; i < 40; i++) {
     s.cargo = {}; s.mined = {}; s.ship.hull = 100;
-    SD.startDrill(s);
-    if (run(s, SD.CFG.drillTime + 0.2).some(e => e.type === 'hazard')) hits++;
+    SD.startDrill(s, 'fast');
+    if (run(s, SD.DRILL.modes.fast.time + 0.2).some(e => e.type === 'hazard')) hits++;
   }
   assert.ok(hits > 2 && hits < 25, `hazard hits ${hits}/40`);
 });
@@ -239,7 +239,7 @@ test('full loop is profitable but not trivially so', () => {
   const ast = SD.sectorOf(s).asteroids.filter(a => !a.hazard);
   for (const a of ast) {
     flyTo(s, { kind: 'asteroid', id: a.id });
-    while (SD.startDrill(s).ok) run(s, SD.CFG.drillTime + 0.2);
+    while (SD.startDrill(s).ok) run(s, SD.DRILL.modes.careful.time + 0.2);
     if (SD.cargoUsed(s) >= s.ship.cargoMax) break;
   }
   flyTo(s, { kind: 'station' });
@@ -301,8 +301,8 @@ test('trust matters mechanically: high trust means fewer hazard hits', () => {
     let n = 0;
     for (let i = 0; i < 300; i++) {
       s.cargo = {}; s.mined = {}; s.ship.hull = 100; s.companion.rel.trust = trust; s.companion.cond = { energy: 90, stress: 5 };
-      SD.startDrill(s);
-      if (run(s, SD.CFG.drillTime + 0.2).some(e => e.type === 'hazard')) n++;
+      SD.startDrill(s, 'fast');
+      if (run(s, SD.DRILL.modes.fast.time + 0.2).some(e => e.type === 'hazard')) n++;
     }
     return n;
   };
@@ -782,7 +782,7 @@ test('her will: a refused risk stands; drilling a cracked rock overrules her (tr
   // no drone help while overruled: never an assistAvoid / assistBonus
   let ev = [];
   for (let i = 0; i < 30 && s.ship.hull > 0; i++) {
-    run(s, SD.CFG.drillTime + 1);
+    run(s, SD.DRILL.modes.careful.time + 0.5);
     if (!s.act) { const d = SD.startDrill(s); if (!d.ok) break; ev.push(...d.events); }
   }
   ev = ev.concat(run(s, 5));
@@ -1007,6 +1007,84 @@ test('report: dice, wants, encounters and overrules are counted', () => {
   assert.strictEqual(d.encounters.paid, 1);
   assert.strictEqual(d.wants.done, 1);
   assert.ok(d.reasons.some(r => /Done: a gift/.test(r)));
+});
+
+// ---------- 0.5.2: drilling depth ----------
+function atRock(pred, sector) {
+  for (let sd = 1; sd < 2000; sd++) {
+    const s = SD.newGame(sd); s.sector = sector || 0;
+    const a = SD.sectorOf(s).asteroids.find(pred);
+    if (!a) continue;
+    s.loc = { kind: 'asteroid', id: a.id }; s.pos = { x: a.x, y: a.y }; s.ship.fuel = 100;
+    return { s, a, sec: SD.sectorOf(s) };
+  }
+  throw new Error('no rock');
+}
+test('drilling depth: stability 0-3 matches the old cracked flag, rich veins are commoner deeper, rocks stay the same for old saves', () => {
+  let rich0 = 0, rich4 = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    for (const a of SD.genSector(seed, 0).asteroids) { assert.strictEqual(a.hazard, a.stability >= 2); if (a.rich) rich0++; }
+    for (const a of SD.genSector(seed, 4).asteroids) if (a.rich) rich4++;
+  }
+  assert.ok(rich4 > rich0 * 2, `rich veins ${rich0} near home vs ${rich4} deep`);
+  assert.deepStrictEqual(SD.genSector(42, 2), SD.genSector(42, 2));
+});
+
+test('scan: costs fuel and time, then shows amount, stability, vein and per-mode risk; unscanned shows only the ore', () => {
+  const { s, a, sec } = atRock(x => x.hazard);
+  const v0 = SD.rockView(s, sec, a);
+  assert.deepStrictEqual(Object.keys(v0).sort(), ['looksCracked', 'ore', 'scanned']);
+  assert.ok(/not scanned yet/.test(SD.getState(s).target));
+  const f0 = s.ship.fuel;
+  assert.ok(SD.startScan(s).ok);
+  assert.strictEqual(s.ship.fuel, f0 - SD.DRILL.scanFuel);
+  const ev = run(s, SD.DRILL.scanTime + 0.5);
+  assert.ok(ev.some(e => e.type === 'scanned'));
+  const v = SD.rockView(s, sec, a);
+  assert.ok(v.scanned && v.left === a.amount && v.stability === a.stability);
+  assert.ok(v.modes.fast.risk > v.modes.careful.risk, 'fast is riskier');
+  assert.ok(v.modes.fast.yield > v.modes.careful.yield, 'fast gives more ore');
+  assert.ok(/unstable/.test(SD.getState(s).target) && /scanned/.test(SD.getState(s).target));
+  assert.strictEqual(SD.startScan(s).ok, false, 'no second scan');
+});
+
+test('her drones make the scan quicker', () => {
+  const lo = atRock(x => true); lo.s.companion.rel.trust = 5; SD.startScan(lo.s);
+  const hi = atRock(x => true); hi.s.companion.rel.trust = 95; SD.startScan(hi.s);
+  assert.ok(hi.s.act.duration < lo.s.act.duration);
+});
+
+test('careful vs fast: time, fuel, yield, and burst rate on unstable rock; stable rock never bursts', () => {
+  const { s, a } = atRock(x => x.stability === 3, 2);
+  const burst = mode => { let n = 0; for (let i = 0; i < 300; i++) { s.mined = {}; s.cargo = {}; s.ship.hull = 100; s.ship.fuel = 100; s.ship.o2 = 100;
+    s.loc = { kind: 'asteroid', id: a.id }; s.companion.cond = { energy: 80, stress: 15 }; SD.startDrill(s, mode); if (run(s, SD.DRILL.modes[mode].time + 0.2).some(e => e.type === 'hazard')) n++; } return n; };
+  const fuel0 = s.ship.fuel; SD.startDrill(s, 'fast'); assert.strictEqual(s.ship.fuel, fuel0 - 2); assert.strictEqual(s.act.duration, 3); run(s, 3.2);
+  const careful = burst('careful'), fast = burst('fast');
+  assert.ok(fast > careful * 2, `bursts careful ${careful} fast ${fast} /300`);
+  const st = atRock(x => x.stability === 0);
+  let hits = 0;
+  for (let i = 0; i < 100; i++) { st.s.mined = {}; st.s.cargo = {}; st.s.ship.fuel = 100; SD.startDrill(st.s, 'fast'); if (run(st.s, 3.2).some(e => e.type === 'hazard')) hits++; }
+  assert.strictEqual(hits, 0);
+});
+
+test('veins thin out: the first cycles give more than the last; rich veins give more', () => {
+  const { s, a, sec } = atRock(x => x.stability === 0 && !x.rich && x.amount >= 14);
+  s.ship.fuel = 1e6; s.ship.cargoMax = 999;
+  const yields = [];
+  while (SD.startDrill(s, 'careful').ok) { const ev = run(s, SD.DRILL.modes.careful.time + 0.2); const m = ev.find(e => e.type === 'mined'); if (m) yields.push(m.units); }
+  assert.ok(yields[0] > yields[yields.length - 1], yields.join(','));
+  assert.strictEqual(yields[0], SD.CFG.drillYield + 1, 'rich start of the vein: +1');
+  const r = atRock(x => x.stability === 0 && x.rich);
+  assert.strictEqual(SD.drillYield(r.s, r.sec, r.a, 'careful'), SD.CFG.drillYield + 2, 'a rich vein: +1 more');
+});
+
+test('old saves get the scanned map; drilling without a scan still works', () => {
+  const { s } = atRock(x => true);
+  delete s.scanned;
+  const back = SD.deserialize(SD.serialize(s));
+  assert.deepStrictEqual(back.scanned, {});
+  assert.ok(SD.startDrill(back).ok, 'default mode is careful');
+  assert.strictEqual(back.act.mode, 'careful');
 });
 
 for (const [name, fn] of tests) {

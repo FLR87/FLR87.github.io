@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.5.1** (fix build) · Her report: real numbers, her words · 2026-12-02
+Build: **0.5.2** · Drilling depth: scan, stability, careful / fast, veins · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,15 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.5.2 — drilling depth
+- Rock stability 0-3 (`DRILL` in src/logic.js), from a separate dice stream so rocks in old saves keep their ore, amount and cracked flag (cracked → 2 or 3; very unstable is commoner deeper). Risk per cycle 0 / 8% / 25% / 40% before her help (up to −60%).
+- Two drill modes every cycle: careful (4.5 s, 1 fuel, risk ×0.5) and fast (3 s, 2 fuel, +1 ore, risk ×1.5). Unstable rock gives +1 / +2 ore per cycle.
+- Veins thin out: first 40% of a rock +1 per cycle, last 25% −1; rich veins +1 more (4% near home, +4% per depth). Rare minerals from rich / unstable rock come with loot in 0.6.2.
+- Scan (1 fuel, ~4 s, her drones make it up to twice as fast): before it the map shows "?" and the panel only the ore and "looks cracked"; after it the amount, stability, vein, and per-mode ore and risk %. She sees the same in her prompt.
+- Old saves: `scanned` map added; `startDrill` without a mode drills carefully.
+- Tests: 74 logic + 61 companion + 3 browser tests.
+- Next: 0.5.3 ship upgrades, then the material world (0.6 items + loot + trade).
 
 ## 0.5.1 fix 2 — reactions don't judge; her wish is consent
 - Playtest: she wished to drill a cracked rock; after the first drill she was happy, after the second her reaction cost affinity. The game never takes affinity for drilling: the model's reaction meta did ("how the talk went").
@@ -190,7 +199,7 @@ Full rules: docs/TZ.md, section «Кубик».
 - Settings footer no longer says "(stage 2: companion)"; it shows just the build.
 
 ## Next
-0. Layer 0.5 (threat and decisions): 0.5.0 encounters with the combat engine (done) → 0.5.1 report (done) → 0.5.2 drilling depth → 0.5.3 upgrades → 0.5.4 turn-based combat screen (trial).
+0. Layer 0.5 (threat and decisions): 0.5.0 encounters with the combat engine (done) → 0.5.1 report (done) → 0.5.2 drilling depth (done) → 0.5.3 upgrades → 0.5.4 turn-based combat screen (trial, when the owner wants it).
 0b. Keep tuning dice / wants numbers from playtests.
 0c. Material world (layers 0.6-0.8): design written in docs/TZ.md («Матеріальний світ»), approved 2026-12-02 (decisions in the TZ: one inventory per character + ship hold with auto-routing, two outfits — functional and visible). Order: 0.5.2 drilling → 0.5.3 upgrades → 0.6 items + loot + trade → 0.7 crafting → 0.8 equipment; module variants after ship upgrades.
 1. (done in 0.4.0) Dice checks with pressure / anti brute force.

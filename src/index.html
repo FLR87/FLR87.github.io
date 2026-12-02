@@ -186,6 +186,7 @@ function handle(events) {
         if (e.target === 'station') { line(LINES.arrive_station); sys('Docked at station.'); }
         else { line(e.hazard ? LINES.arrive_hazard : e.ore === 'crystal' ? LINES.arrive_crystal : LINES.arrive_asteroid); sys('Arrived at ' + SD.ORES[e.ore].name + ' asteroid.'); }
         sel = null; break;
+      case 'scanned': sys(`Scan: ${e.left} units, ${SD.DRILL.names[e.stability]}${e.rich ? ', rich vein' : ''}.`); break;
       case 'mined':
         sys(`+${e.units} ${SD.ORES[e.ore].name} (${e.left} left in rock)`);
         if (e.full) line(LINES.full); else if (e.left === 0) line(LINES.depleted); else if (Math.random() < .3) line(LINES.mined);
@@ -257,7 +258,8 @@ function renderMap() {
       h += `<circle cx="${a.x}" cy="${a.y}" r="${a.r + 10}" fill="transparent"/>`;
       if (a.hazard && left) h += `<circle cx="${a.x}" cy="${a.y}" r="${a.r + 5}" fill="none" stroke="#ef6b6b" stroke-dasharray="2 3" opacity=".8"/>`;
       h += `<circle cx="${a.x}" cy="${a.y}" r="${a.r}" fill="${col}" opacity="${left ? .85 : .5}" stroke="${isSel ? '#fff' : 'none'}" stroke-width="2"/>`;
-      h += `<text x="${a.x}" y="${a.y + 4}" fill="#0b0e17" font-size="10" font-weight="700" text-anchor="middle">${left}</text></g>`;
+      const known = SD.rockView(state, sec, a).scanned || (state.mined[sec.id + ':' + a.id] || 0) > 0;
+      h += `<text x="${a.x}" y="${a.y + 4}" fill="#0b0e17" font-size="10" font-weight="700" text-anchor="middle">${known ? left : '?'}</text></g>`;
     }
     h += `<g id="ship"><polygon points="0,-8 6,6 0,3 -6,6" fill="#e6ebf5" stroke="#4fd1c5" stroke-width="1"/></g>`;
     svg.innerHTML = h;
@@ -283,7 +285,7 @@ let handlers = {};
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : ''))], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, SD.stranded(state), view, state.locker, shopMenu]);
+  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : ''))], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, state.scanned, SD.stranded(state), view, state.locker, shopMenu]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
@@ -304,7 +306,7 @@ function renderPanel() {
     }
   } else if (a) {
     const label = a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : 'En route to asteroid')
-      : a.type === 'drill' ? 'Drilling' : a.type === 'rest' ? 'Resting in the station quarters' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
+      : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
       (a.type === 'travel' ? `<div class="btns one">${button('Stop engines', () => act('stopTravel'), null, { sub: 'halt here, keep unused fuel' })}</div>` : '') + `</div>`;
   } else if (sel) {
@@ -312,9 +314,10 @@ function renderPanel() {
     let title, info;
     if (sel.kind === 'station') { title = 'Station'; info = 'Trade, refuel, repair, jump.'; }
     else {
-      const t = sec.asteroids[sel.id], left = SD.asteroidLeft(state, sec, t);
+      const t = sec.asteroids[sel.id], rv = SD.rockView(state, sec, t);
       title = `${SD.ORES[t.ore].name} asteroid`;
-      info = `${left} units left · ${SD.price(state, t.ore)} cr/unit here` + (t.hazard ? ' · <span style="color:var(--bad)">hazardous</span>' : '');
+      info = (rv.scanned ? `${rv.left} units left · ${rv.stabilityName}${rv.rich ? ' · rich vein' : ''}` : 'not scanned') + ` · ${SD.price(state, t.ore)} cr/unit here` +
+        (t.hazard ? ` · <span style="color:var(--bad)">${rv.scanned ? 'hazardous' : 'looks cracked'}</span>` : '');
     }
     h += `<div class="card"><h3>${title}</h3><p>${info}</p><div class="btns">` +
       button('Fly here', () => { act('startTravel', sel); }, why('startTravel', sel), { primary: true, sub: `${c.fuel} fuel · ~${Math.ceil(c.time)}s` }) +
@@ -352,11 +355,19 @@ function renderPanel() {
         : button('Return to station', () => act('startTravel', { kind: 'station' }), why('startTravel', { kind: 'station' }), { primary: true, sub: `${back.fuel} fuel · ~${Math.ceil(back.time)}s` })) +
       `</div><div class="why"></div></div>`;
   } else if (state.loc.kind === 'asteroid') {
-    const t = sec.asteroids[state.loc.id], left = SD.asteroidLeft(state, sec, t);
+    const t = sec.asteroids[state.loc.id], rv = SD.rockView(state, sec, t);
     const back = SD.travelCost(state, { kind: 'station' });
-    h += `<div class="card"><h3>${SD.ORES[t.ore].name} asteroid</h3><p>${left} units left` + (t.hazard ? ' · <span style="color:var(--bad)">hazardous: drilling may damage the hull</span>' : '') + `</p><div class="btns">` +
-      button('Drill', () => act('startDrill'), why('startDrill'), { primary: true, sub: `${SD.CFG.drillFuel} fuel · ${SD.CFG.drillTime}s` +
-        (state.companion && SD.refusalView(state) && SD.sectorOf(state).asteroids[state.loc.id].hazard ? ` · ${(state.companion.character || {}).name || 'she'} refused this risk: overrules her` : '') }) +
+    const pct = x => Math.round(x * 100) + '%';
+    const overrule = state.companion && SD.refusalView(state) && t.hazard ? ` · ${(state.companion.character || {}).name || 'she'} refused this risk: overrules her` : '';
+    const info = rv.scanned
+      ? `${rv.left} units left · ${rv.stabilityName}${rv.rich ? ' · <span style="color:var(--good)">rich vein</span>' : ''} · ${rv.vein}`
+      : `Not scanned: amount, stability and veins unknown` + (t.hazard ? ' · <span style="color:var(--bad)">looks cracked</span>' : '');
+    const mode = m => { const M = SD.DRILL.modes[m], v = rv.scanned && rv.modes[m];
+      return `${M.fuel} fuel · ${M.time}s` + (v ? ` · +${v.yield} ore · risk ${pct(v.risk)}` : ' · risk ?') + overrule; };
+    h += `<div class="card"><h3>${SD.ORES[t.ore].name} asteroid</h3><p>${info}</p><div class="btns">` +
+      (rv.scanned ? '' : button('Scan', () => act('startScan'), why('startScan'), { sub: `${SD.DRILL.scanFuel} fuel · amount, stability, veins` })) +
+      button('Drill carefully', () => act('startDrill', 'careful'), why('startDrill', 'careful'), { primary: true, sub: mode('careful') }) +
+      button('Drill fast', () => act('startDrill', 'fast'), why('startDrill', 'fast'), { sub: mode('fast') }) +
       (SD.stranded(state)
         ? button('Request tow', () => act('requestTow'), null, { sub: `lose cargo · ${SD.CFG.towFee} cr` })
         : button('Return to station', () => act('startTravel', { kind: 'station' }), why('startTravel', { kind: 'station' }), { sub: `${back.fuel} fuel · ~${Math.ceil(back.time)}s` })) +

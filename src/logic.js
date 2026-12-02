@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.5.1';      // game build, shown in-game and in the file name
+  const BUILD = '0.5.2';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -91,6 +91,12 @@
       asteroids.push({ id: asteroids.length, x: Math.round(x), y: Math.round(y), ore, amount, hazard,
         r: Math.min(18, 8 + amount * 0.4) });
     }
+    // 0.5.2: stability 0-3 and rich veins, from a separate stream so older saves keep the same rocks
+    for (const a of asteroids) {
+      const q = mulberry32(hash32(seed, 'rock', id, a.id));
+      a.stability = a.hazard ? (q() < 0.3 + depth * 0.1 ? 3 : 2) : (q() < 0.3 ? 1 : 0);
+      a.rich = q() < DRILL.richChance + DRILL.richPerDepth * depth;
+    }
     return { id, name: sectorName(seed, id), depth, station: { x: CFG.station.x, y: CFG.station.y }, asteroids };
   }
 
@@ -111,6 +117,7 @@
       stats: { mined: 0, trips: 0, earned: 0, tows: 0 },
       warn: { o2: false, fuel: false },
       locker: {},                          // personal items aboard (bought at stations): { itemId: qty }
+      scanned: {},                         // "sector:astId" -> true once scanned (0.5.2)
       companion: newCompanionState(),
     };
     state.companion.ledger = newLedger(state);   // real numbers for her reports
@@ -1142,9 +1149,11 @@
     if (a && a.type === 'drill') location = 'drilling an asteroid';
     if (a && a.type === 'jump') location = 'charging the FTL jump';
     if (state.loc.kind === 'asteroid') {
-      const ast = sec.asteroids[state.loc.id];
-      target = `${ORES[ast.ore].name}, ${asteroidLeft(state, sec, ast)} units left`;
-      if (ast.hazard) danger = 'this asteroid is cracked; drilling can damage the hull';
+      const ast = sec.asteroids[state.loc.id], rv = rockView(state, sec, ast);
+      target = rv.scanned
+        ? `${ORES[ast.ore].name}, ${rv.left} units left, ${rv.stabilityName} rock, ${rv.vein}${rv.rich ? ', a rich vein' : ''} (scanned)`
+        : `${ORES[ast.ore].name}, not scanned yet (amount and stability unknown)`;
+      if (ast.hazard) danger = rv.scanned ? `this asteroid is ${rv.stabilityName}; drilling can damage the hull` : 'this asteroid looks cracked; drilling can damage the hull';
     }
     const cargo = {};
     for (const k of ORE_KEYS) if (state.cargo[k]) cargo[ORES[k].name] = state.cargo[k];
@@ -1175,6 +1184,7 @@
         if (e.hazard) return [2, `We reached a cracked, hazardous ${ORES[e.ore].name} asteroid.`];
         return [e.ore === 'crystal' ? 2 : 1, `We reached a ${ORES[e.ore].name} asteroid.`];
       case 'mined': return e.full ? [2, 'The cargo hold is full.'] : [0, `Drilled ${e.units} ${ORES[e.ore].name}.`];
+      case 'scanned': return [e.rich ? 2 : 1, `Scan done: ${ORES[e.ore].name}, ${e.left} units, ${DRILL.names[e.stability]} rock` + (e.rich ? ', and a rich vein.' : '.')];
       case 'hazard': return [3, `A fracture burst hit the ship: hull -${e.dmg}` + (e.lostUnit ? ', some ore lost.' : '.')];
       case 'sold': return [e.earned >= 200 ? 2 : 1, `Sold ${e.units} units of ore for ${e.earned} credits.`];
       case 'refuel': return [0, 'Refuelled at the station.'];
@@ -1348,16 +1358,18 @@
     return { ok: true, events: [{ type: 'stopped', fuelSaved: Math.round(a.fuelTotal - a.fuelSpent) }] };
   }
 
-  function startDrill(state) {
+  function startDrill(state, mode) {
+    mode = DRILL.modes[mode] ? mode : 'careful';
+    const M = DRILL.modes[mode];
     if (state.act) return fail('Busy: finish the current operation first.');
     if (state.loc.kind !== 'asteroid') return fail('Fly to an asteroid first.');
     const sec = sectorOf(state);
     const a = sec.asteroids[state.loc.id];
     if (asteroidLeft(state, sec, a) <= 0) return fail('This asteroid is depleted.');
     if (cargoUsed(state) >= state.ship.cargoMax) return fail('Cargo hold is full.');
-    if (state.ship.fuel < CFG.drillFuel) return fail('Not enough fuel to run the drill.');
-    state.ship.fuel -= CFG.drillFuel;
-    state.act = { type: 'drill', astId: a.id, elapsed: 0, duration: CFG.drillTime };
+    if (state.ship.fuel < M.fuel) return fail(`Not enough fuel to run the drill (${M.fuel} needed).`);
+    state.ship.fuel -= M.fuel;
+    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time };
     const events = [];
     if (a.hazard && state.companion && refusalActive(state)) { state.act.overruled = true; events.push(overrule(state)); }
     return { ok: true, events };
@@ -1472,7 +1484,7 @@
     const act = state.act;
     if (act) {
       if (act.type === 'travel') energyAdd(state, -0.05 * dt);
-      if (act.type === 'drill') energyAdd(state, -0.15 * dt);
+      if (act.type === 'drill' || act.type === 'scan') energyAdd(state, -0.15 * dt);
       if (act.type === 'rest') { energyAdd(state, 3 * dt); stressAdd(state, -1.5 * dt); }
       act.elapsed = Math.min(act.duration, act.elapsed + dt);
       if (act.type === 'travel') {
@@ -1501,7 +1513,9 @@
           }
           events.push(ev);
         } else if (act.type === 'drill') {
-          events.push(...finishDrill(state, act.astId));
+          events.push(...finishDrill(state, act.astId, act.mode));
+        } else if (act.type === 'scan') {
+          events.push(...finishScan(state, act.astId));
         } else if (act.type === 'rest') {
           relaxPressure(state, 1);
           events.push({ type: 'rested' });
@@ -1532,22 +1546,83 @@
     return events;
   }
 
-  function finishDrill(state, astId) {
+  // ---------- 0.5.2: drilling depth — scan, rock stability, careful / fast, veins ----------
+  const DRILL = {
+    risk: [0, 0.08, 0.25, 0.4],          // chance per cycle that the rock bursts, by stability 0-3 (before her help)
+    stabBonus: [0, 0, 1, 2],             // unstable rock gives more ore per cycle
+    names: ['stable', 'slightly unstable', 'unstable', 'very unstable'],
+    modes: {
+      careful: { time: 4.5, fuel: 1, risk: 0.5, bonus: 0, label: 'Drill carefully' },
+      fast:    { time: 3,   fuel: 2, risk: 1.5, bonus: 1, label: 'Drill fast' },
+    },
+    scanTime: 4, scanFuel: 1,            // her drones make the scan quicker (up to half)
+    richChance: 0.04, richPerDepth: 0.04, // rich veins: rarer near home, more common deeper
+    hitDmg: [6, 10], hitDmgVery: 4,      // damage 6-15, +4 on very unstable rock
+  };
+  function rockKey(sec, a) { return sec.id + ':' + a.id; }
+  function scanned(state, sec, a) { return !!(state.scanned && state.scanned[rockKey(sec, a)]); }
+  // The vein thins out: rich at first, poor at the end.
+  function veinBonus(state, sec, a) {
+    const f = asteroidLeft(state, sec, a) / a.amount;
+    return (f > 0.6 ? 1 : f < 0.25 ? -1 : 0) + (a.rich && f >= 0.25 ? 1 : 0);
+  }
+  function drillRisk(state, a, mode) {
+    const help = state.companion && !(a.hazard && refusalActive(state)) ? crewHelp(state) : 0;
+    const base = DRILL.risk[a.stability || 0] * DRILL.modes[mode].risk;
+    return { base, withHelp: base * (1 - 0.6 * help) };
+  }
+  function drillYield(state, sec, a, mode) {
+    return Math.max(1, CFG.drillYield + veinBonus(state, sec, a) + DRILL.stabBonus[a.stability || 0] + DRILL.modes[mode].bonus);
+  }
+  // What the panel shows: everything after a scan, only the ore type before.
+  function rockView(state, sec, a) {
+    const known = scanned(state, sec, a);
+    const v = { scanned: known, ore: a.ore, looksCracked: !!a.hazard };
+    if (!known) return v;
+    const left = asteroidLeft(state, sec, a), f = left / a.amount;
+    return Object.assign(v, {
+      left, stability: a.stability || 0, stabilityName: DRILL.names[a.stability || 0], rich: !!a.rich,
+      vein: f > 0.6 ? 'rich part of the vein' : f < 0.25 ? 'vein thinning out' : 'steady vein',
+      modes: Object.fromEntries(Object.keys(DRILL.modes).map(m => [m, { risk: drillRisk(state, a, m).withHelp, yield: Math.min(left, drillYield(state, sec, a, m)), time: DRILL.modes[m].time, fuel: DRILL.modes[m].fuel }])),
+    });
+  }
+  function startScan(state) {
+    if (state.act) return fail('Busy: finish the current operation first.');
+    if (state.loc.kind !== 'asteroid') return fail('Fly to an asteroid first.');
+    const sec = sectorOf(state), a = sec.asteroids[state.loc.id];
+    if (scanned(state, sec, a)) return fail('Already scanned.');
+    if (state.ship.fuel < DRILL.scanFuel) return fail('Not enough fuel to run the scanner.');
+    state.ship.fuel -= DRILL.scanFuel;
+    const help = state.companion ? crewHelp(state) : 0;
+    state.act = { type: 'scan', astId: a.id, elapsed: 0, duration: Math.max(1.5, DRILL.scanTime * (1 - 0.5 * help)) };
+    return { ok: true, events: [] };
+  }
+  function finishScan(state, astId) {
+    const sec = sectorOf(state), a = sec.asteroids[astId];
+    if (!state.scanned) state.scanned = {};
+    state.scanned[rockKey(sec, a)] = true;
+    return [{ type: 'scanned', ore: a.ore, stability: a.stability || 0, rich: !!a.rich, left: asteroidLeft(state, sec, a) }];
+  }
+
+  function finishDrill(state, astId, mode) {
     const sec = sectorOf(state);
     const a = sec.asteroids[astId];
     const key = sec.id + ':' + a.id;
     const free = state.ship.cargoMax - cargoUsed(state);
-    let got = Math.min(CFG.drillYield, asteroidLeft(state, sec, a), free);
+    mode = DRILL.modes[mode] ? mode : 'careful';
+    let got = Math.min(drillYield(state, sec, a, mode), asteroidLeft(state, sec, a), free);
     const events = [];
     // overruled: her drones stay out of a risk she refused
     const refused = !!(state.companion && a.hazard && refusalActive(state));
     const help = state.companion && !refused ? crewHelp(state) : 0;
-    const hazardRoll = a.hazard ? roll(state) : 1;
-    if (a.hazard && hazardRoll >= CFG.hazardChance * (1 - 0.6 * help) && hazardRoll < CFG.hazardChance) {
+    const risky = (a.stability || 0) > 0;
+    const base = DRILL.risk[a.stability || 0] * DRILL.modes[mode].risk;
+    const hazardRoll = risky ? roll(state) : 1;
+    if (risky && hazardRoll >= base * (1 - 0.6 * help) && hazardRoll < base) {
       events.push({ type: 'assistAvoid' });
     }
-    if (a.hazard && hazardRoll < CFG.hazardChance * (1 - 0.6 * help)) {
-      const dmg = 6 + Math.floor(roll(state) * 10);
+    if (risky && hazardRoll < base * (1 - 0.6 * help)) {
+      const dmg = DRILL.hitDmg[0] + Math.floor(roll(state) * DRILL.hitDmg[1]) + ((a.stability || 0) >= 3 ? DRILL.hitDmgVery : 0);
       state.ship.hull = Math.max(0, state.ship.hull - dmg);
       if (refused) events.push({ type: 'overruledHit', trust: lose(state, 'trust', REFUSAL.hitTrust) });
       const lostUnit = got > 0 ? 1 : 0;
@@ -1562,7 +1637,7 @@
     state.mined[key] = (state.mined[key] || 0) + got;
     state.cargo[a.ore] = (state.cargo[a.ore] || 0) + got;
     state.stats.mined += got;
-    events.push({ type: 'mined', ore: a.ore, units: got, hazard: !!a.hazard, left: asteroidLeft(state, sec, a),
+    events.push({ type: 'mined', ore: a.ore, units: got, hazard: !!a.hazard, mode, left: asteroidLeft(state, sec, a),
       full: cargoUsed(state) >= state.ship.cargoMax });
     return events;
   }
@@ -1588,6 +1663,7 @@
     }
     if (state.v !== VERSION) throw new Error('version');
     if (!state.locker) state.locker = {};
+    if (!state.scanned) state.scanned = {};
     if (state.loc && state.loc.kind === 'station' && !state.act) dockRefill(state);
     const c = state.companion;
     if (!c.cond) c.cond = { energy: 80, stress: 15 };
@@ -1615,6 +1691,7 @@
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
+    DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
     ENC, PIRATE, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
     reportData, reportText, resetLedger, ledger,
     maybeEncounter, encounterOptions, chooseEncounter, closeEncounter, encounterView, injured,
