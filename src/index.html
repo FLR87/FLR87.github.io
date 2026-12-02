@@ -65,6 +65,11 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .card.enc{border-color:var(--warn)}
 .report{align-self:stretch;white-space:pre-wrap;font-size:12px;line-height:1.5;color:var(--text);background:var(--panel2);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;font-variant-numeric:tabular-nums}
 .flog{font-size:12px;color:var(--dim);margin-top:6px;display:grid;gap:2px}
+.range{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0 2px}
+.range span{text-align:center;font-size:12px;padding:4px 0;border:1px solid var(--line);border-radius:6px;color:var(--dim)}
+.range span.on{border-color:var(--warn);color:var(--warn);font-weight:600}
+.intent{color:var(--warn);font-size:13px;margin:6px 0}
+.btns.four{grid-template-columns:repeat(2,1fr)}
 .chatin{display:flex;gap:8px;margin-top:8px;align-items:stretch}
 .chatin textarea,.chatin input{flex:1;min-height:46px;font:14px system-ui;width:auto}
 .chatin button{flex:none;min-width:72px}
@@ -212,7 +217,14 @@ function handle(events) {
 }
 
 // ---------- actions ----------
-function chooseEnc(id) { act('chooseEncounter', id); if (typeof maybeReact === 'function') maybeReact(true); }
+function chooseEnc(id) { act('chooseEncounter', id); if (typeof maybeReact === 'function' && state.encounter && state.encounter.stage === 'done') maybeReact(true); }
+let compSel = null;   // her action picked on the combat screen (null = her own suggestion)
+function combatTurn(id) {
+  const pick = compSel || (state.encounter && state.encounter.combat ? SD.combatView(state).suggested : null);
+  compSel = null;
+  act('combatAct', id, pick);
+  if (typeof maybeReact === 'function' && state.encounter && state.encounter.stage === 'done') maybeReact(true);
+}
 function act(fn, ...args) {
   const r = SD[fn](state, ...args);
   if (r.ok) { onEvents(r.events); save(); }
@@ -286,7 +298,7 @@ let handlers = {};
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : ''))], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, state.locker, shopMenu, upMenu]);
+  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), enc.combat && [enc.combat.turn, enc.combat.band, enc.combat.you.hull], compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, state.locker, shopMenu, upMenu]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
@@ -294,7 +306,25 @@ function renderPanel() {
   if (enc) {
     // an encounter: time stands still until you decide; every option shows its cost and chance
     const who = enc.companion;
-    if (enc.stage === 'open') {
+    if (enc.stage === 'fight') {
+      // the combat screen: you see their intent, choose your move (or an ability) and hers; Auto plays the rest
+      const cv = enc.combat, pick = compSel || cv.suggested;
+      const hp = (hull, max, sh) => `${hull}/${max}` + (sh ? ` · shield ${sh}` : '');
+      h += `<div class="card enc"><h3>${esc(cv.foe.name)} <small style="color:var(--dim);font-weight:400">· ${esc(cv.foe.desc)}</small></h3>` +
+        (cv.turn === 0 && enc.pre.length ? enc.pre.map(l => `<p style="margin:2px 0">${esc(l)}</p>`).join('') : '') +
+        `<div class="range">${['far', 'mid', 'close'].map(b => `<span class="${b === cv.bandName ? 'on' : ''}">${b}</span>`).join('')}</div>` +
+        `<p style="font-size:12px;margin:2px 0 6px">Turn ${cv.turn + 1}/${cv.maxTurns} · your ${esc(cv.you.weapon)} is best at ${cv.you.best} range, their ${esc(cv.foe.weapon)} at ${cv.foe.best}</p>` +
+        bar('You', cv.you.hull, cv.you.hullMax, lvlColor(cv.you.hull / cv.you.hullMax * 100), hp(cv.you.hull, cv.you.hullMax, cv.you.shields)) +
+        bar('Them', cv.foe.hull, cv.foe.hullMax, 'var(--bad)', hp(cv.foe.hull, cv.foe.hullMax, cv.foe.shields)) +
+        `<p class="intent">⚠ ${esc(cv.intent)}</p>` +
+        `<div class="btns">` + cv.actions.map(o => button(esc(o.label), () => combatTurn(o.id), o.reason, { primary: o.id === 'attack', sub: esc(o.sub) })).join('') + `</div>` +
+        (cv.abilities.length ? `<div class="btns">` + cv.abilities.map(o => button('◆ ' + esc(o.label), () => combatTurn(o.id), o.reason, { sub: esc(o.sub) })).join('') + `</div>` : '') +
+        (cv.comp.length ? `<p style="font-size:12px;margin:8px 0 4px">${esc(cv.companion)} this turn (${cv.compChance} to work):</p><div class="btns four">` +
+          cv.comp.map(o => button((o.id === pick ? '✓ ' : '') + esc(o.label), () => { compSel = o.id; panelKey = ''; render(); }, null, { sub: esc(o.sub) + (o.suggested ? ' · her idea' : '') })).join('') + `</div>` : '') +
+        `<div class="btns one" style="margin-top:8px">${button('Auto', () => { compSel = null; act('combatAuto'); if (typeof maybeReact === 'function') maybeReact(true); }, null, { sub: 'let the ship fight the rest' })}</div>` +
+        (cv.log.length ? `<div class="flog">${cv.log.map(l => `<div>${esc(l)}</div>`).join('')}</div>` : '') +
+        `<div class="why"></div></div>`;
+    } else if (enc.stage === 'open') {
       h += `<div class="card enc"><h3>${esc(enc.title)}</h3><p>${esc(enc.desc)}</p><div class="btns one">` +
         enc.options.map(o => button(esc(o.label), () => chooseEnc(o.id), o.reason, { primary: o.prefer,
           sub: `${o.chance != null ? Math.round(o.chance * 100) + '% · ' : ''}${esc(o.cost)}` + (o.prefer && who ? ` · ${esc(who)} ${o.insist ? 'insists on this' : 'would choose this'}` : '') })).join('') +

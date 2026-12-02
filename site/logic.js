@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.5.3.30';      // game build, shown in-game and in the file name
+  const BUILD = '0.5.4.32';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -192,7 +192,7 @@
     const c = state.companion, k = c.cond || { energy: 80, stress: 15 }, st = state.stats || {};
     return { since: Math.floor(state.time), rel: { trust: Math.round(c.rel.trust), affinity: Math.round(c.rel.affinity), intimacy: Math.round(c.rel.intimacy) },
       cond: { energy: Math.round(k.energy), stress: Math.round(k.stress) }, stats: { trips: st.trips || 0, mined: st.mined || 0, earned: st.earned || 0, tows: st.tows || 0 },
-      jumps: 0, encounters: { won: 0, escaped: 0, lost: 0, paid: 0, other: 0 }, wants: { done: 0, ignored: 0, declined: 0 }, promises: { kept: 0, broken: 0 },
+      jumps: 0, encounters: { won: 0, escaped: 0, lost: 0, paid: 0, other: 0 }, fights: { manual: 0, auto: 0 }, wants: { done: 0, ignored: 0, declined: 0 }, promises: { kept: 0, broken: 0 },
       overruled: 0, stage: c.stage || relStage(c.rel), reasons: [] };
   }
   function ledger(state) { const c = state.companion; if (!c.ledger) c.ledger = newLedger(state); return c.ledger; }
@@ -212,6 +212,8 @@
     if (type === 'overruled') L.overruled++;
     if (type === 'encounterEnd') {
       const f = extra.fight, ch = extra.choiceId;
+      if (!L.fights) L.fights = { manual: 0, auto: 0 };
+      if (extra.fightMode) L.fights[extra.fightMode]++;
       if (f === 'won' || f === 'foeFled') L.encounters.won++;
       else if (f === 'lost') L.encounters.lost++;
       else if (f === 'fled' || ch === 'flee') L.encounters.escaped++;
@@ -229,7 +231,7 @@
       rel, relDelta: rd, stage: c.stage || relStage(c.rel), stageBefore: L.stage,
       cond: { energy: Math.round(k.energy), stress: Math.round(k.stress) }, condDelta: { energy: Math.round(k.energy) - L.cond.energy, stress: Math.round(k.stress) - L.cond.stress },
       trips: (st.trips || 0) - L.stats.trips, mined: (st.mined || 0) - L.stats.mined, earned: (st.earned || 0) - L.stats.earned, tows: (st.tows || 0) - L.stats.tows,
-      jumps: L.jumps, encounters: Object.assign({}, L.encounters), wants: Object.assign({}, L.wants), promises: Object.assign({}, L.promises), overruled: L.overruled,
+      jumps: L.jumps, encounters: Object.assign({}, L.encounters), fights: Object.assign({ manual: 0, auto: 0 }, L.fights), wants: Object.assign({}, L.wants), promises: Object.assign({}, L.promises), overruled: L.overruled,
       injured: injured(state), pressure: pressureView(state), reasons: L.reasons.slice(-12),
     };
   }
@@ -243,6 +245,7 @@
     ];
     const e = d.encounters, en = e.won + e.escaped + e.lost + e.paid + e.other;
     if (en) lines.push(`Encounters ${en}: won ${e.won}, escaped ${e.escaped}, paid ${e.paid}, lost ${e.lost}, other ${e.other}`);
+    if (d.fights.manual + d.fights.auto) lines.push(`Fights: you led ${d.fights.manual}, auto ${d.fights.auto}`);
     if (d.wants.done + d.wants.ignored + d.wants.declined) lines.push(`Her wishes: done ${d.wants.done}, ignored ${d.wants.ignored}, said no ${d.wants.declined}`);
     if (d.promises.kept + d.promises.broken) lines.push(`Your promises: kept ${d.promises.kept}, broken ${d.promises.broken}`);
     if (d.overruled) lines.push(`Overruled her refusal: ${d.overruled}`);
@@ -867,21 +870,33 @@
     weights: { pirates: [0, 3, 3, 4], distress: [0, 2, 2, 2], wreck: [0, 2, 2, 2], meteors: [0, 2, 2, 2] },
     fleeFuel: 6, aroundFuel: 6, scanFuel: 2, searchFuel: 2, helpFuel: 4, helpO2: 10,
     injury: 900, injuryCap: 50,      // losing a fight injures her: energy capped for ~15 min of play
-    maxTurns: 8,
+    maxTurns: 10,
+    heavy: 1.6,                      // a charged shot hits this much harder (telegraphed a turn ahead)
     boardAt: 0.2,                    // below 20% hull you are crippled and boarded
   };
   const BANDS = ['far', 'mid', 'close'];
-  // The ship until upgrades arrive (0.5.2).
+  // The fighting ship: base + upgrades. `gear` decides which abilities exist.
   function shipCombat(state) {
     const sh = 10 + 5 * up(state, 'shields'), w = WEAPONS[up(state, 'weapon')];
-    return { hull: state.ship.hull, hullMax: hullMax(state), shields: sh, shieldMax: sh, engine: 2 + up(state, 'engine'), weapon: { name: w.name, dmg: w.dmg, band: 1 } };
+    return { hull: state.ship.hull, hullMax: hullMax(state), shields: sh, shieldMax: sh, engine: 2 + up(state, 'engine'),
+      weapon: { name: w.name, dmg: w.dmg, band: 1 },
+      gear: { engine: up(state, 'engine'), shields: up(state, 'shields'), weapon: up(state, 'weapon'), armor: up(state, 'armor'), drill: up(state, 'drill'), scanner: up(state, 'scanner') } };
   }
-  const PIRATE = { hull: [60, 4], shields: 3, dmg: [14, 2] };   // tuned: win ~80% / 60% / 40% / 25% at depth 1-4 with a full hull
-  function pirate(depth) {
+  const PIRATE = { hull: [50, 5], shields: 3, dmg: [15, 2] };   // tuned 0.5.4 with types, intents and abilities: win ~85 / 65 / 40 / 20% at depth 1-4 (stock ship)
+  // Pirate types (picked per encounter): each plays differently.
+  const PIRATE_KINDS = {
+    raider: { name: 'Pirate raider',  hull: 1.0, engine: 1,  weapon: { name: 'autocannon',   band: 1, dmg: 0 }, flee: 0.35, charge: 0.15, desc: 'fast; breaks off when hurt' },
+    brute:  { name: 'Pirate brute',   hull: 1.0, engine: -1, weapon: { name: 'heavy cannon', band: 2, dmg: 0 }, flee: 0.2,  charge: 0.15, ram: true, desc: 'wants to close in and ram' },
+    gunner: { name: 'Pirate gunship', hull: 1.0, engine: 0,  weapon: { name: 'missiles',     band: 0, dmg: 0 }, flee: 0.3,  charge: 0.35, desc: 'missiles from afar; charges heavy volleys' },
+  };
+  function pirate(depth, kind) {
     const d = Math.max(1, depth);
-    const hull = PIRATE.hull[0] + PIRATE.hull[1] * d;
-    return { name: d >= 3 ? 'Pirate gunship' : 'Pirate cutter', hull, hullMax: hull, shields: PIRATE.shields * d, shieldMax: PIRATE.shields * d,
-      engine: 1 + (d >= 2 ? 1 : 0) + (d >= 4 ? 1 : 0), weapon: { name: d >= 3 ? 'missiles' : 'autocannon', dmg: PIRATE.dmg[0] + PIRATE.dmg[1] * d, band: d >= 3 ? 0 : 2 } };
+    kind = PIRATE_KINDS[kind] ? kind : (d >= 3 ? 'gunner' : d === 2 ? 'brute' : 'raider');
+    const K = PIRATE_KINDS[kind];
+    const hull = Math.round((PIRATE.hull[0] + PIRATE.hull[1] * d) * K.hull);
+    return { name: K.name, kind, desc: K.desc, hull, hullMax: hull, shields: PIRATE.shields * d, shieldMax: PIRATE.shields * d,
+      engine: Math.max(1, 1 + (d >= 2 ? 1 : 0) + (d >= 4 ? 1 : 0) + K.engine), flee: K.flee, charge: K.charge, ram: !!K.ram,
+      weapon: { name: K.weapon.name, dmg: PIRATE.dmg[0] + PIRATE.dmg[1] * d + K.weapon.dmg, band: K.weapon.band } };
   }
   const bandMul = (pref, band) => [1, 0.6, 0.3][Math.abs(pref - band)];
   function hit(target, dmg) {
@@ -890,68 +905,180 @@
     target.hull = Math.max(0, target.hull - (dmg - sh));
     return dmg;
   }
+  // A shot: miss / graze (×0.5) / hit / critical (×1.5). A little honest randomness.
+  function strike(rnd, base, chance, critBonus) {
+    if (rnd() >= chance) return { tag: 'miss', dmg: 0 };
+    const r = rnd();
+    if (r < 0.05 + (critBonus || 0)) return { tag: 'crit', dmg: Math.round(base * 1.5) };
+    if (r > 0.85) return { tag: 'graze', dmg: Math.max(1, Math.round(base * 0.5)) };
+    return { tag: 'hit', dmg: Math.round(base) };
+  }
+  const shotText = s => s.tag === 'miss' ? 'miss' : s.tag === 'crit' ? `critical hit (${s.dmg})` : s.tag === 'graze' ? `graze (${s.dmg})` : `hit (${s.dmg})`;
+
+  // Abilities come from fitted gear (brace is always there). cd = turns before it is ready again.
+  const ABILITIES = {
+    brace:       { name: 'Brace',              need: null,           cd: 2, desc: '−40% damage this turn' },
+    afterburner: { name: 'Afterburner',        need: ['engine', 1],  cd: 3, desc: 'sure move + evade' },
+    overcharge:  { name: 'Overcharge shields', need: ['shields', 1], uses: g => g.shields >= 3 ? 2 : 1, desc: '+10 shield now' },
+    aimed:       { name: 'Aimed shot',         need: ['weapon', 1],  cd: 2, desc: '+50% damage, harder to hit' },
+    overload:    { name: 'Overload',           need: ['weapon', 3],  cd: 3, desc: 'double damage; the gun cools next turn' },
+    patch:       { name: 'Emergency patch',    need: ['armor', 2],   uses: () => 1, desc: '+15 hull' },
+    ram:         { name: 'Drill ram',          need: ['drill', 2],   cd: 3, close: true, desc: 'close range: 20 damage, 5 to you' },
+    analyze:     { name: 'Analyze',            need: ['scanner', 1], cd: 3, desc: 'her next scan finds a deeper weak spot (×2)' },
+  };
+  function abilitiesOf(you) { return Object.keys(ABILITIES).filter(k => { const n = ABILITIES[k].need; return !n || (you.gear && you.gear[n[0]] >= n[1]); }); }
+  function abilityState(cb, k) {
+    const A = ABILITIES[k];
+    if (!A || !abilitiesOf(cb.you).includes(k)) return { ok: false, reason: 'Not fitted.' };
+    if (cb.cd[k] > 0) return { ok: false, reason: `Ready in ${cb.cd[k]} turn${cb.cd[k] > 1 ? 's' : ''}.` };
+    if (A.uses && (cb.used[k] || 0) >= A.uses(cb.you.gear)) return { ok: false, reason: 'Used up for this fight.' };
+    if (A.close && cb.band !== 2) return { ok: false, reason: 'Close range only.' };
+    if ((k === 'aimed' || k === 'overload') && cb.heat) return { ok: false, reason: 'The gun is cooling.' };
+    return { ok: true };
+  }
+  // What the enemy will do this turn — shown before you choose.
+  function nextIntent(cb, rnd) {
+    const foe = cb.foe;
+    if (cb.intent && cb.intent.kind === 'charge') return { kind: 'heavy' };
+    if (foe.hull < foe.hullMax * foe.flee) return { kind: 'flee' };
+    if (bandMul(foe.weapon.band, cb.band) < 0.6) return { kind: 'move', to: cb.band + (foe.weapon.band > cb.band ? 1 : -1) };
+    if (!rnd) return { kind: 'fire' };
+    if (foe.ram && cb.band === 2 && rnd() < 0.35) return { kind: 'ram' };
+    if (rnd() < foe.charge) return { kind: 'charge' };
+    return { kind: 'fire' };
+  }
+  function intentView(cb) {
+    const it = cb.intent || { kind: 'fire' }, foe = cb.foe, exact = cb.you.gear && cb.you.gear.scanner >= 2;
+    const mult = it.kind === 'heavy' ? ENC.heavy : it.kind === 'ram' ? 1.5 : 1;
+    const dmg = Math.round(foe.weapon.dmg * mult), chance = Math.round(75 * (it.kind === 'ram' ? 1 : bandMul(foe.weapon.band, cb.band)));
+    const num = exact ? ` (${dmg} damage, ${chance}% to hit)` : '';
+    return {
+      fire: `They aim their ${foe.weapon.name}${num}.`,
+      charge: 'They are charging something big: next turn a heavy hit.',
+      heavy: `Heavy shot incoming${num}!`,
+      move: `They try to move to ${BANDS[it.to] || 'another'} range.`,
+      ram: `They line up to ram you${num}!`,
+      flee: 'They are trying to break off and run — hit them now or they get away.',
+    }[it.kind];
+  }
   function newCombat(state, foe, band) {
-    return { band: band == null ? 1 : band, you: shipCombat(state), foe: Object.assign({}, foe, { weapon: Object.assign({}, foe.weapon) }), turn: 0, log: [], over: null, scanNext: false };
+    const cb = { band: band == null ? 1 : band, you: shipCombat(state), foe: Object.assign({}, foe, { weapon: Object.assign({}, foe.weapon) }),
+      turn: 0, log: [], over: null, scanNext: false, deepScan: false, analyze: false, cd: {}, used: {}, heat: 0, heatNext: false, intent: null,
+      trust: state.companion ? state.companion.rel.trust : null, auto: false };
+    cb.intent = nextIntent(cb);
+    return cb;
   }
   const YOU_ACTIONS = ['attack', 'closer', 'farther', 'evade', 'shields', 'flee'];
   const COMP_ACTIONS = ['scan', 'repair', 'jam', 'drones'];
-  // One turn. rnd() -> [0,1); help = companion help 0..1; name = companion's name for the log.
+  function moveChance(cb) { return Math.min(0.95, Math.max(0.05, 0.5 + 0.15 * (cb.you.engine - cb.foe.engine))); }
+  function fleeChance(cb, help) {
+    return Math.min(0.95, Math.max(0.05, 0.3 + 0.15 * (cb.you.engine - cb.foe.engine) + 0.2 * help + (cb.band === 0 ? 0.2 : cb.band === 2 ? -0.15 : 0) + (cb.you.gear && cb.you.gear.engine >= 3 ? 0.2 : 0)));
+  }
+  function hitChance(cb, accMul) { return Math.min(0.95, 0.8 * bandMul(cb.you.weapon.band, cb.band) * (accMul || 1) * (cb.intent && cb.intent.kind === 'flee' ? 1.25 : 1)); }
+  // One turn. rnd() -> [0,1); help = companion help 0..1; name = companion's name (null: nobody aboard).
   function combatStep(cb, action, compAct, rnd, help, name) {
     if (cb.over) return cb;
-    const you = cb.you, foe = cb.foe, L = [];
+    const you = cb.you, foe = cb.foe, L = [], w = you.weapon;
     cb.turn++;
-    let evade = false, jam = false;
-    const dmgMul = cb.scanNext ? 1.5 : 1;
-    cb.scanNext = false;
+    let evade = false, jam = false, brace = false, dealt = 0;
+    const weak = cb.scanNext ? (cb.deepScan ? 2 : 1.5) : 1, critBonus = cb.scanNext ? 0.1 : 0;
+    cb.scanNext = false; cb.deepScan = false;
     if (compAct && name) {
-      if (rnd() < 0.4 + 0.5 * help) {
-        if (compAct === 'scan') { cb.scanNext = true; L.push(`${name} scans the enemy and marks a weak spot.`); }
-        if (compAct === 'repair') { you.hull = Math.min(you.hullMax, you.hull + 6); L.push(`${name} patches the hull (+6).`); }
-        if (compAct === 'jam') { jam = true; L.push(`${name} jams their targeting.`); }
-        if (compAct === 'drones') { hit(foe, 4); L.push(`${name}'s drones hit them (4).`); }
-      } else L.push(`${name} tries to ${compAct === 'scan' ? 'scan them' : compAct === 'repair' ? 'patch the hull' : compAct === 'jam' ? 'jam them' : 'send the drones'}, but it does not work.`);
+      if (compAct === 'repair' && cb.band === 2 && cb.trust != null && cb.trust < 30) { L.push(`${name} refuses to go out on the hull at close range.`); compAct = null; }
+      if (compAct) {
+        if (rnd() < 0.4 + 0.5 * help) {
+          if (compAct === 'scan') { cb.scanNext = true; cb.deepScan = cb.analyze; L.push(`${name} scans them and marks ${cb.analyze ? 'a deep' : 'a'} weak spot.`); }
+          if (compAct === 'repair') { you.hull = Math.min(you.hullMax, you.hull + 6); L.push(`${name} patches the hull (+6).`); }
+          if (compAct === 'jam') { jam = true; L.push(`${name} jams their targeting.`); }
+          if (compAct === 'drones') { hit(foe, 4); dealt += 4; L.push(`${name}'s drones hit them (4).`); }
+        } else L.push(`${name} tries to ${compAct === 'scan' ? 'scan them' : compAct === 'repair' ? 'patch the hull' : compAct === 'jam' ? 'jam them' : 'send the drones'}, but it does not work.`);
+        if (compAct === 'scan') cb.analyze = false;
+      }
+      // a confident crewmate sometimes finds a second move
+      if (help >= 0.75 && rnd() < 0.1) { hit(foe, 6); dealt += 6; L.push(`${name} sees an opening: the drones strike again (6).`); }
     }
-    if (action === 'attack') {
-      if (rnd() < 0.8 * bandMul(you.weapon.band, cb.band)) { const d = Math.round(you.weapon.dmg * dmgMul); hit(foe, d); L.push(`You fire the ${you.weapon.name}: hit (${d}).`); }
-      else L.push(`You fire the ${you.weapon.name}: miss.`);
-    } else if (action === 'closer' || action === 'farther') {
-      const to = cb.band + (action === 'closer' ? 1 : -1);
-      if (to >= 0 && to <= 2 && rnd() < 0.5 + 0.15 * (you.engine - foe.engine)) { cb.band = to; L.push(`You move to ${BANDS[to]} range.`); }
-      else L.push('Your maneuver fails.');
-    } else if (action === 'evade') { evade = true; L.push('You evade.'); }
-    else if (action === 'shields') { you.shields = Math.min(you.shieldMax + 6, you.shields + 6); L.push('You push power to the shields (+6).'); }
-    else if (action === 'flee') {
-      const p = Math.min(0.95, Math.max(0.05, 0.3 + 0.15 * (you.engine - foe.engine) + 0.2 * help + (cb.band === 0 ? 0.2 : cb.band === 2 ? -0.15 : 0)));
-      if (rnd() < p) { cb.over = 'fled'; L.push('You break away and escape.'); }
-      else L.push('You try to break away, but they stay on you.');
+    const fire = (mul, acc, label) => {
+      const s = strike(rnd, w.dmg * mul * weak, hitChance(cb, acc), critBonus);
+      if (s.dmg) { hit(foe, s.dmg); dealt += s.dmg; }
+      L.push(`${label}: ${shotText(s)}.`);
+    };
+    const use = k => { if (ABILITIES[k].cd) cb.cd[k] = ABILITIES[k].cd + 1; if (ABILITIES[k].uses) cb.used[k] = (cb.used[k] || 0) + 1; };
+    const step = to => { if (to >= 0 && to <= 2) cb.band = to; };
+    switch (action) {
+      case 'attack': if (cb.heat) L.push('Your gun is still cooling.'); else fire(1, 1, `You fire the ${w.name}`); break;
+      case 'aimed': use('aimed'); fire(1.5, 0.75, 'Aimed shot'); break;
+      case 'overload': use('overload'); fire(2, 1, 'Overloaded shot'); cb.heatNext = true; break;
+      case 'closer': case 'farther': {
+        const to = cb.band + (action === 'closer' ? 1 : -1);
+        if (to >= 0 && to <= 2 && rnd() < moveChance(cb)) { cb.band = to; L.push(`You move to ${BANDS[to]} range.`); } else L.push('Your maneuver fails.');
+        break;
+      }
+      case 'afterburner': {
+        use('afterburner');
+        const to = bandMul(w.band, cb.band) < 1 ? cb.band + (w.band > cb.band ? 1 : -1) : cb.band + (foe.weapon.band >= cb.band ? -1 : 1);
+        step(to); evade = true; L.push(`Afterburner: you swing to ${BANDS[cb.band]} range and jink.`);
+        break;
+      }
+      case 'evade': evade = true; L.push('You evade.'); break;
+      case 'shields': you.shields = Math.min(you.shieldMax + 6, you.shields + 6); L.push('You push power to the shields (+6).'); break;
+      case 'overcharge': use('overcharge'); you.shields = Math.min(you.shieldMax + 10, you.shields + 10); L.push('Shields overcharged (+10).'); break;
+      case 'brace': use('brace'); brace = true; L.push('You brace for impact.'); break;
+      case 'patch': use('patch'); you.hull = Math.min(you.hullMax, you.hull + 15); L.push('Emergency patch (+15 hull).'); break;
+      case 'ram': use('ram'); hit(foe, 20); dealt += 20; you.hull = Math.max(0, you.hull - 5); L.push('You ram them with the drill (20); it shakes you too (5).'); break;
+      case 'analyze': use('analyze'); cb.analyze = true; L.push('You run a deep analysis of their hull.'); break;
+      case 'flee': if (rnd() < fleeChance(cb, help)) { cb.over = 'fled'; L.push('You break away and escape.'); } else L.push('You try to break away, but they stay on you.'); break;
     }
     if (!cb.over) {
       if (foe.hull <= 0) { cb.over = 'won'; L.push(`The ${foe.name} breaks apart.`); }
-      else if (foe.hull < foe.hullMax * 0.3 && rnd() < 0.6) { cb.over = 'foeFled'; L.push(`The ${foe.name} turns and runs.`); }
-      else if (bandMul(foe.weapon.band, cb.band) < 0.6) {
-        const to = cb.band + (foe.weapon.band > cb.band ? 1 : -1);
-        if (rnd() < 0.5 + 0.15 * (foe.engine - you.engine)) { cb.band = to; L.push(`They close to ${BANDS[to]} range.`); }
-        else L.push('They try to reposition.');
-      } else {
-        const p = 0.75 * bandMul(foe.weapon.band, cb.band) * (evade ? 0.5 : 1) * (jam ? 0.6 : 1);
-        if (rnd() < p) { hit(you, foe.weapon.dmg); L.push(`Their ${foe.weapon.name} hits you (${foe.weapon.dmg}).`); }
-        else L.push(`Their ${foe.weapon.name} misses.`);
+      else {
+        const it = cb.intent || { kind: 'fire' };
+        if (it.kind === 'flee') {
+          if (rnd() < (dealt > 0 ? 0.35 : 0.7)) { cb.over = 'foeFled'; L.push(`The ${foe.name} breaks off and runs.`); }
+          else L.push('They fail to break away.');
+        } else if (it.kind === 'move') {
+          if (rnd() < Math.min(0.95, Math.max(0.05, 0.5 + 0.15 * (foe.engine - you.engine)))) { step(it.to); L.push(`They move to ${BANDS[cb.band]} range.`); }
+          else L.push('They try to reposition.');
+        } else if (it.kind === 'charge') L.push(`They charge their ${foe.weapon.name}.`);
+        else {
+          const mult = it.kind === 'heavy' ? ENC.heavy : it.kind === 'ram' ? 1.5 : 1;
+          const p = 0.75 * (it.kind === 'ram' ? 1 : bandMul(foe.weapon.band, cb.band)) * (evade ? 0.5 : 1) * (jam ? 0.6 : 1);
+          const s = strike(rnd, foe.weapon.dmg * mult * (brace ? 0.6 : 1), Math.min(0.95, p), 0);
+          if (s.dmg) hit(you, s.dmg);
+          if (it.kind === 'ram') { hit(foe, 4); L.push(`They ram you: ${shotText(s)}; it costs them too (4).`); }
+          else L.push(`${it.kind === 'heavy' ? 'Heavy shot' : `Their ${foe.weapon.name}`}: ${shotText(s)}.`);
+        }
+        if (!cb.over && foe.hull <= 0) { cb.over = 'won'; L.push(`The ${foe.name} breaks apart.`); }
+        if (!cb.over && you.hull <= you.hullMax * ENC.boardAt) { cb.over = 'lost'; L.push('Your ship is crippled. They board you.'); }
       }
-      if (!cb.over && you.hull <= you.hullMax * ENC.boardAt) { cb.over = 'lost'; L.push('Your ship is crippled. They board you.'); }
     }
-    you.shields = Math.min(you.shieldMax, you.shields + 2);
+    for (const k in cb.cd) cb.cd[k] = Math.max(0, cb.cd[k] - 1);
+    cb.heat = cb.heatNext ? 1 : 0; cb.heatNext = false;
+    if (you.shields < you.shieldMax) you.shields = Math.min(you.shieldMax, you.shields + 2);   // overcharge may sit above max until hit
     foe.shields = Math.min(foe.shieldMax, foe.shields + 1);
     if (!cb.over && cb.turn >= ENC.maxTurns) { cb.over = 'disengaged'; L.push('Both ships pull apart; nobody wins.'); }
+    if (!cb.over) cb.intent = nextIntent(cb, rnd);
     cb.log.push(...L);
     return cb;
   }
-  // Simple default choices (auto-play now; the turn screen will let the player choose instead).
+  // Default choices: what auto-play does (and what she suggests for herself).
   function autoChoice(cb) {
-    const you = cb.you, foe = cb.foe;
+    const you = cb.you, foe = cb.foe, it = cb.intent || {};
+    const can = k => abilityState(cb, k).ok;
     let a = 'attack';
-    if (you.hull < you.hullMax * 0.25 && foe.hull > foe.hullMax * 0.4) a = 'flee';
-    else if (bandMul(you.weapon.band, cb.band) < 0.6) a = cb.band > you.weapon.band ? 'farther' : 'closer';
-    const c = you.hull < you.hullMax * 0.5 ? 'repair' : !cb.scanNext ? 'scan' : 'drones';
+    if (you.hull < you.hullMax * 0.3 && foe.hull > foe.hullMax * 0.4) a = 'flee';
+    else if (you.hull < you.hullMax * 0.45 && can('patch')) a = 'patch';
+    else if ((it.kind === 'heavy' || it.kind === 'ram') && you.hull < you.hullMax * 0.6 && can('brace')) a = 'brace';
+    else if (it.kind === 'heavy' && you.hull < you.hullMax * 0.6 && can('overcharge')) a = 'overcharge';
+    else if (it.kind === 'heavy' && you.hull < you.hullMax * 0.4) a = 'evade';
+    else if (bandMul(you.weapon.band, cb.band) < 0.6) a = can('afterburner') ? 'afterburner' : (cb.band > you.weapon.band ? 'farther' : 'closer');
+    else if (cb.band === 2 && can('ram')) a = 'ram';
+    else if (cb.heat) a = 'shields';
+    else if (can('overload')) a = 'overload';
+    else if (can('aimed')) a = 'aimed';
+    let c = 'drones';
+    if (you.hull < you.hullMax * 0.5 && !(cb.band === 2 && cb.trust != null && cb.trust < 30)) c = 'repair';
+    else if (it.kind === 'heavy' || it.kind === 'ram') c = 'jam';
+    else if (!cb.scanNext) c = 'scan';
     return [a, c];
   }
   function autoFight(cb, rnd, help, name) {
@@ -965,7 +1092,7 @@
     const N = 60;
     for (let i = 0; i < N; i++) {
       const r = mulberry32(hash32(state.seed, 'odds', seedKey, i));
-      const cb = autoFight(newCombat(state, foe, band), r, help, 'x');
+      const cb = autoFight(newCombat(state, foe, band), r, help, state.companion ? 'x' : null);
       if (cb.over === 'won' || cb.over === 'foeFled') wins++;
       else if (cb.over === 'lost') losses++;
     }
@@ -987,7 +1114,7 @@
     for (const k of types) { x -= ENC.weights[k][di]; if (x < 0) { type = k; break; } }
     state.lastEncounterSeq = (state.lastEncounterSeq || 0) + 1;
     const enc = { id: state.lastEncounterSeq, type, depth, stage: 'open' };
-    if (type === 'pirates') enc.foe = pirate(depth);
+    if (type === 'pirates') enc.foe = pirate(depth, Object.keys(PIRATE_KINDS)[Math.floor(roll(state) * 3)]);
     if (type === 'distress') enc.trap = roll(state) < 0.15 + 0.08 * depth;
     state.encounter = enc;
     state.lastEncounter = state.time;
@@ -996,7 +1123,7 @@
     return { type: 'encounter', kind: type, desc: encounterDesc(enc), prefer: optionLabel(enc, pref.id), insist: pref.insist };
   }
   function encounterDesc(enc) {
-    if (enc.type === 'pirates') return `A ${enc.foe.name} cuts across our course and demands cargo.`;
+    if (enc.type === 'pirates') return `A ${enc.foe.name} cuts across our course and demands cargo (${enc.foe.desc || 'armed'}).`;
     if (enc.type === 'distress') return enc.scanned ? (enc.trap ? 'The distress signal is a lure: a pirate ship hides behind the wreck.' : 'The distress signal is real: a damaged hauler with a stranded crew.') : 'A distress signal: a damaged ship asks for help.';
     if (enc.type === 'wreck') return 'A drifting wreck, dark and silent. There may be something worth salvaging.';
     return 'A meteor stream crosses our course.';
@@ -1060,9 +1187,15 @@
     return { id: 'around', insist: state.ship.hull < 50 };
   }
   // Fight with the engine (auto-play for now) and write the result back into the game.
-  function runFight(state, enc, band) {
-    const help = state.companion ? crewHelp(state) : 0;
-    const cb = autoFight(newCombat(state, enc.foe, band), () => roll(state), help, state.companion ? companionName(state) : null);
+  // A fight opens the combat screen (turn by turn, or Auto). Time stands still until it ends.
+  function startFight(state, enc, band, res, id) {
+    enc.stage = 'fight';
+    enc.combat = newCombat(state, enc.foe, band);
+    enc.pre = { lines: res.lines.slice(), fact: res.fact || null, id };
+    return { ok: true, events: [] };
+  }
+  // Write the fight's outcome into the game.
+  function fightResult(state, enc, cb) {
     state.ship.hull = Math.max(1, cb.you.hull);
     const res = { fight: cb.over, log: cb.log.slice(), lines: [] };
     const c = state.companion;
@@ -1090,6 +1223,68 @@
     }
     return res;
   }
+  function endFight(state) {
+    const enc = state.encounter, cb = enc.combat, f = fightResult(state, enc, cb);
+    const res = { lines: enc.pre.lines.concat(f.lines), log: f.log, fight: f.fight, fact: enc.pre.fact, mode: cb.auto ? 'auto' : 'manual' };
+    return finishEncounter(state, enc, enc.pre.id, res);
+  }
+  // Your turn on the combat screen: a ship action (or ability) and her action.
+  function combatAct(state, action, compAct) {
+    const enc = state.encounter;
+    if (!enc || enc.stage !== 'fight') return fail('No fight.');
+    const cb = enc.combat;
+    if (ABILITIES[action]) { const st = abilityState(cb, action); if (!st.ok) return fail(st.reason); }
+    else if (!YOU_ACTIONS.includes(action)) return fail('Unknown action.');
+    if (compAct && !COMP_ACTIONS.includes(compAct)) compAct = null;
+    combatStep(cb, action, state.companion ? (compAct || autoChoice(cb)[1]) : null, () => roll(state), state.companion ? crewHelp(state) : 0, state.companion ? companionName(state) : null);
+    if (!cb.over) return { ok: true, events: [] };
+    return endFight(state);
+  }
+  // Auto: the engine plays the rest of the fight with default choices (counted, to see if manual fights are fun).
+  function combatAuto(state) {
+    const enc = state.encounter;
+    if (!enc || enc.stage !== 'fight') return fail('No fight.');
+    const cb = enc.combat;
+    cb.auto = true;
+    autoFight(cb, () => roll(state), state.companion ? crewHelp(state) : 0, state.companion ? companionName(state) : null);
+    return endFight(state);
+  }
+  function combatView(state) {
+    const enc = state.encounter;
+    if (!enc || enc.stage !== 'fight') return null;
+    const cb = enc.combat, help = state.companion ? crewHelp(state) : 0, w = cb.you.weapon, pct = x => Math.round(x * 100) + '%';
+    const base = [
+      { id: 'attack', label: 'Attack', sub: cb.heat ? 'gun cooling' : `${pct(hitChance(cb, 1))} · ${w.dmg} dmg`, reason: cb.heat ? 'The gun is cooling.' : null },
+      { id: 'closer', label: 'Close in', sub: pct(moveChance(cb)), reason: cb.band >= 2 ? 'Already at close range.' : null },
+      { id: 'farther', label: 'Back off', sub: pct(moveChance(cb)), reason: cb.band <= 0 ? 'Already at far range.' : null },
+      { id: 'evade', label: 'Evade', sub: 'their hit chance ×0.5' },
+      { id: 'shields', label: 'Shields', sub: '+6 shield' },
+      { id: 'flee', label: 'Run', sub: pct(fleeChance(cb, help)) },
+    ];
+    const abil = abilitiesOf(cb.you).map(k => {
+      const A = ABILITIES[k], st = abilityState(cb, k);
+      let sub = A.desc;
+      if (k === 'aimed') sub = `${pct(hitChance(cb, 0.75))} · ${Math.round(w.dmg * 1.5)} dmg`;
+      if (k === 'overload') sub = `${pct(hitChance(cb, 1))} · ${w.dmg * 2} dmg · gun cools`;
+      if (A.uses) sub += ` · ${Math.max(0, A.uses(cb.you.gear) - (cb.used[k] || 0))} left`;
+      return { id: k, label: A.name, sub, reason: st.ok ? null : st.reason, ability: true };
+    });
+    const sugg = autoChoice(cb)[1];
+    const compOpts = state.companion ? [
+      { id: 'scan', label: 'Scan', sub: `next hit ×${cb.analyze ? 2 : 1.5}, crit +10%` },
+      { id: 'repair', label: 'Repair', sub: cb.band === 2 && cb.trust != null && cb.trust < 30 ? 'she may refuse at close range' : '+6 hull' },
+      { id: 'jam', label: 'Jam', sub: 'their hit ×0.6' },
+      { id: 'drones', label: 'Drones', sub: '4 dmg' },
+    ].map(o => Object.assign(o, { suggested: o.id === sugg })) : [];
+    return {
+      band: cb.band, bandName: BANDS[cb.band], turn: cb.turn, maxTurns: ENC.maxTurns,
+      you: { hull: Math.round(cb.you.hull), hullMax: cb.you.hullMax, shields: Math.round(cb.you.shields), shieldMax: cb.you.shieldMax, weapon: w.name, best: BANDS[w.band] },
+      foe: { name: cb.foe.name, desc: cb.foe.desc, hull: Math.round(cb.foe.hull), hullMax: cb.foe.hullMax, shields: Math.round(cb.foe.shields), shieldMax: cb.foe.shieldMax, weapon: cb.foe.weapon.name, best: BANDS[cb.foe.weapon.band] },
+      intent: intentView(cb), intentKind: (cb.intent || {}).kind, actions: base, abilities: abil, comp: compOpts, compChance: pct(0.4 + 0.5 * help), suggested: sugg,
+      companion: state.companion ? companionName(state) : null, log: cb.log.slice(-8),
+    };
+  }
+
   function chooseEncounter(state, id) {
     const enc = state.encounter;
     if (!enc || enc.stage !== 'open') return fail('No encounter.');
@@ -1098,7 +1293,6 @@
     if (opt.reason) return fail(opt.reason);
     const c = state.companion, name = companionName(state);
     const res = { lines: [], log: [] };
-    const events = [];
     const rnd = () => roll(state);
     // going against her strong wish costs a little (her will, owner's choice 3)
     if (c && enc.insist && enc.pref && id !== enc.pref && id !== 'scan') {   // scanning is not a decision yet
@@ -1110,7 +1304,7 @@
       if (id === 'flee') {
         state.ship.fuel = Math.max(0, state.ship.fuel - ENC.fleeFuel);
         if (rnd() < opt.chance) res.lines.push('You burn hard and leave them behind.');
-        else { const f = runFight(state, enc, 2); res.lines.push('They catch you: a fight at close range.', ...f.lines); res.log = f.log; res.fight = f.fight; }
+        else { res.lines.push('They catch you: a fight at close range.'); return startFight(state, enc, 2, res, id); }
       } else if (id === 'pay') {
         const pc = payCost(state, enc);
         if (pc.cargo) {
@@ -1120,8 +1314,8 @@
         } else { state.credits -= pc.credits; res.lines.push(`You pay ${pc.credits} credits. They let you go.`); }
       } else if (id === 'talk') {
         if (rnd() < opt.chance) res.lines.push(`You talk them down${c ? `, ${name} backing you up` : ''}. They let you pass.`);
-        else { const f = runFight(state, enc, 1); res.lines.push('Talks fail. They open fire.', ...f.lines); res.log = f.log; res.fight = f.fight; }
-      } else if (id === 'fight') { const f = runFight(state, enc, 1); res.lines.push(...f.lines); res.log = f.log; res.fight = f.fight; }
+        else { res.lines.push('Talks fail. They open fire.'); return startFight(state, enc, 1, res, id); }
+      } else if (id === 'fight') return startFight(state, enc, 1, res, id);
     } else if (enc.type === 'distress') {
       if (id === 'scan') {
         state.ship.fuel = Math.max(0, state.ship.fuel - ENC.scanFuel);
@@ -1134,9 +1328,9 @@
         state.ship.fuel = Math.max(0, state.ship.fuel - ENC.helpFuel);
         state.ship.o2 = Math.max(1, state.ship.o2 - ENC.helpO2);
         if (enc.trap) {
-          enc.foe = pirate(enc.depth);
-          const f = runFight(state, enc, 2);
-          res.lines.push('It was a trap: pirates jump you at close range.', ...f.lines); res.log = f.log; res.fight = f.fight;
+          enc.foe = pirate(enc.depth, 'brute');
+          res.lines.push('It was a trap: pirates jump you at close range.');
+          return startFight(state, enc, 2, res, id);
         } else {
           const reward = 40 + 20 * enc.depth;
           state.credits += reward;
@@ -1155,14 +1349,18 @@
       else if (rnd() < opt.chance) res.lines.push('You thread the stream without a scratch.');
       else { const dmg = 8 + Math.floor(rnd() * 10); state.ship.hull = Math.max(1, state.ship.hull - dmg); res.lines.push(`Rocks hammer the hull: −${dmg}.`); }
     }
+    return finishEncounter(state, enc, id, res);
+  }
+  function finishEncounter(state, enc, id, res) {
+    const c = state.companion;
     for (const l of res.lines) if (STAT_CHANGE.test(l)) ledgerReason(state, l.replace(/^(.*?)(\.)? ((trust|affinity) [+−].*)$/, '$3 ($1)'));
     enc.stage = 'done';
     enc.choice = id;
     enc.result = { lines: res.lines, log: res.log || [], fight: res.fight || null };
+    delete enc.combat;
     updateStage(state);
     const herView = c && enc.pref ? { prefer: optionLabel(enc, enc.pref), insist: !!enc.insist, same: enc.pref === id } : null;
-    events.push({ type: 'encounterEnd', kind: enc.type, choice: optionLabel(enc, id), choiceId: id, herView, summary: res.lines.join(' '), fight: res.fight || null, fact: res.fact || null });
-    return { ok: true, events };
+    return { ok: true, events: [{ type: 'encounterEnd', kind: enc.type, choice: optionLabel(enc, id), choiceId: id, herView, summary: res.lines.join(' '), fight: res.fight || null, fightMode: res.mode || null, fact: res.fact || null }] };
   }
   function closeEncounter(state) {
     if (!state.encounter || state.encounter.stage !== 'done') return fail('Finish the encounter first.');
@@ -1173,7 +1371,7 @@
     const enc = state.encounter;
     if (!enc) return null;
     const title = { pirates: 'Pirates', distress: 'Distress signal', wreck: 'Drifting wreck', meteors: 'Meteor stream' }[enc.type];
-    return { id: enc.id, type: enc.type, stage: enc.stage, title, desc: encounterDesc(enc), options: encounterOptions(state), result: enc.result || null, companion: state.companion ? companionName(state) : null };
+    return { id: enc.id, type: enc.type, stage: enc.stage, title, desc: encounterDesc(enc), options: encounterOptions(state), result: enc.result || null, combat: combatView(state), pre: enc.pre ? enc.pre.lines : [], companion: state.companion ? companionName(state) : null };
   }
 
   // ---------- appreciation: praising what she did is safe (no dice, no pressure) ----------
@@ -1334,7 +1532,7 @@
         extra = { stage: e.stage, note: `${name} ${WANT_NOTE[e.stage] || ''}: ${e.want.short}` + (e.changes && e.changes.length ? ` · ${e.changes.join(', ')}` : '') };
         if (e.stage === 'ignored') extra.fact = `I wanted ${e.want.desc}, and the captain ignored it.`;
       }
-      if (e.type === 'encounterEnd') extra = Object.assign({ fight: e.fight || null, choiceId: e.choiceId || null }, e.fact ? { fact: e.fact } : {});
+      if (e.type === 'encounterEnd') extra = Object.assign({ fight: e.fight || null, choiceId: e.choiceId || null, fightMode: e.fightMode || null }, e.fact ? { fact: e.fact } : {});
       if (e.type === 'overruled' || e.type === 'overruledHit') {
         const name = (c.character && c.character.name) || 'She';
         extra = { note: (e.type === 'overruled' ? `You overruled ${name}: no drone cover` : `${name} warned you`) + (e.trust ? ` · trust −${-e.trust}` : '') };
@@ -1754,7 +1952,8 @@
     REFUSAL, refusalActive, refusalView,
     UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
-    ENC, PIRATE, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
+    ENC, PIRATE, PIRATE_KINDS, ABILITIES, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
+    abilitiesOf, abilityState, nextIntent, intentView, combatAct, combatAuto, combatView,
     reportData, reportText, resetLedger, ledger, appreciate, APPRECIATE,
     maybeEncounter, encounterOptions, chooseEncounter, closeEncounter, encounterView, injured,
   };

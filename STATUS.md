@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.5.3** · Ship upgrades · 2026-12-02
+Build: **0.5.4** · Turn-based combat screen (trial) · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,15 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.5.4 — turn-based combat screen (trial)
+- Fights (Fight, failed run / talk, distress trap) open a combat screen; the same engine as before, now turn by turn (`combatAct`, `combatAuto`, `combatView` in src/logic.js). Time stands still.
+- Depth: the enemy shows its intent each turn (aim, charge → heavy ×1.6 next turn, move, ram, try to flee); pirate types raider / brute / gunner; abilities from fitted gear with cooldowns or uses (`ABILITIES`: brace, afterburner, overcharge, aimed, overload, patch, drill ram, analyze); her action each turn (her suggestion by default; she may refuse hull repair at close range at low trust; at high help she sometimes strikes twice); crits 5% (+10% after her scan) and grazes 15%. Scanner 2 shows exact intent numbers. 10 turns max.
+- "Auto" plays the rest with the same rules; the report counts fights you led vs auto (the trial's yardstick). The fight button's odds use the same engine and abilities.
+- Balance (average over types, win at depth 1-6): stock 83 / 65 / 41 / 23 / 5 / 6%; weapon 1 + shields 1: 89 / 84 / 67 / 51 / 34 / 22%; all maxed 99 / 99 / 95 / 90 / 77 / 78%.
+- Energy distribution postponed until the trial says the fight needs more depth.
+- Tests: 83 logic + 62 companion + 3 browser tests.
+- Next: the owner tries the fights and says keep / change / drop; then material world 0.6.
 
 ## 0.5.3 — ship upgrades
 - Seven systems, 3 levels each, fitted at a station for credits (`UPGRADES` in src/logic.js; "Upgrades" button): engine (+15% speed, −10% fuel per flight, +1 engine in fights), shields (+5), weapon (9 / 10 / 12 damage), hull armor (+20 max hull, new plating comes intact), cargo hold (+10), drill (−12% cycle time, level 3 +1 ore), scanner (−25% time / no fuel / scans every rock on arrival). Prices 80-750 cr; the first upgrade after 1-2 runs.
@@ -214,7 +223,7 @@ Full rules: docs/TZ.md, section «Кубик».
 - Settings footer no longer says "(stage 2: companion)"; it shows just the build.
 
 ## Next
-0. Layer 0.5 (threat and decisions): 0.5.0 encounters (done) → 0.5.1 report (done) → 0.5.2 drilling depth (done) → 0.5.3 upgrades (done) → 0.5.4 turn-based combat screen (trial, when the owner wants it).
+0. Layer 0.5 (threat and decisions): 0.5.0 encounters (done) → 0.5.1 report (done) → 0.5.2 drilling depth (done) → 0.5.3 upgrades (done) → 0.5.4 turn-based combat screen (done, on trial).
 0b. Keep tuning dice / wants numbers from playtests.
 0c. Material world (layers 0.6-0.8): design written in docs/TZ.md («Матеріальний світ»), approved 2026-12-02 (decisions in the TZ: one inventory per character + ship hold with auto-routing, two outfits — functional and visible). Order: 0.5.2 drilling → 0.5.3 upgrades → 0.6 items + loot + trade → 0.7 crafting → 0.8 equipment; module variants after ship upgrades.
 1. (done in 0.4.0) Dice checks with pressure / anti brute force.

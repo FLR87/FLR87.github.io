@@ -907,7 +907,9 @@ test('losing a fight: boarded (half the cargo, a quarter of credits) and she is 
     const e = fly(s);
     if (!e || e.kind !== 'pirates') continue;
     s.cargo.crystal = 10; s.credits = 400; s.ship.hull = 30;
-    const r = SD.chooseEncounter(s, 'fight');
+    assert.ok(SD.chooseEncounter(s, 'fight').ok);
+    assert.strictEqual(SD.encounterView(s).stage, 'fight', 'a fight opens the combat screen');
+    const r = SD.combatAuto(s);
     if (r.events[0].fight === 'lost') found = s;
   }
   assert.ok(found, 'some fight at depth 4 with a weak hull is lost');
@@ -937,7 +939,8 @@ test('encounters: after a scan she reconsiders (trap -> fly past, insisting); th
   const o = SD.encounterOptions(trapS);
   assert.ok(o.find(x => x.id === 'leave').insist && !o.find(x => x.id === 'help').prefer);
   const a0 = trapS.companion.rel.affinity;
-  const end = SD.chooseEncounter(trapS, 'help').events[0];
+  SD.chooseEncounter(trapS, 'help');
+  const end = SD.combatAuto(trapS).events[0];
   assert.ok(trapS.companion.rel.affinity < a0, 'going into the trap against her wish costs');
   const text = SD.eventInfo(end)[1];
   assert.ok(/you wanted something else: Fly past \(you insisted\)/.test(text), text);
@@ -1149,6 +1152,86 @@ test('upgrades: old saves get an empty set; deep space stays dangerous even full
   assert.deepStrictEqual(SD.deserialize(SD.serialize(s)).ship.up, {});
   const m = SD.newGame(4); m.ship.up = { weapon: 3, shields: 3, armor: 3, engine: 3 }; m.ship.hull = SD.hullMax(m);
   assert.ok(SD.fightOdds(m, SD.pirate(6), 1, 'deep').win < 0.8, 'depth 6 is still a risk');
+});
+
+// ---------- 0.5.4: turn-based combat ----------
+test('combat: abilities come from fitted gear; cooldowns, uses, close-only and a cooling gun are enforced', () => {
+  const s = SD.newGame(5);
+  assert.deepStrictEqual(SD.abilitiesOf(SD.shipCombat(s)), ['brace'], 'a stock ship can still brace');
+  s.ship.up = { engine: 1, shields: 3, weapon: 3, armor: 2, drill: 2, scanner: 1 };
+  const cb = SD.newCombat(s, SD.pirate(2, 'raider'), 1);
+  assert.deepStrictEqual(SD.abilitiesOf(cb.you).sort(), Object.keys(SD.ABILITIES).sort());
+  assert.ok(/Close range only/.test(SD.abilityState(cb, 'ram').reason));
+  const r = SD.mulberry32(3);
+  SD.combatStep(cb, 'brace', null, r, 0.5, null);
+  assert.ok(/Ready in 2 turns/.test(SD.abilityState(cb, 'brace').reason));
+  SD.combatStep(cb, 'overload', null, r, 0.5, null);
+  assert.ok(/cooling/.test(SD.abilityState(cb, 'aimed').reason), 'the gun cools after an overload');
+  SD.combatStep(cb, 'overcharge', null, r, 0.5, null); SD.combatStep(cb, 'overcharge', null, r, 0.5, null);
+  assert.ok(/Used up/.test(SD.abilityState(cb, 'overcharge').reason), 'shields 3: twice per fight');
+});
+
+test('combat: the enemy shows its intent; a charge is followed by a heavy shot; a hurt raider tries to flee', () => {
+  const s = SD.newGame(6);
+  const cb = SD.newCombat(s, SD.pirate(3, 'gunner'), 1);
+  assert.strictEqual(cb.intent.kind, 'fire', 'missiles still reach mid range');
+  cb.intent = { kind: 'charge' };
+  SD.combatStep(cb, 'evade', null, SD.mulberry32(1), 0.5, null);
+  assert.strictEqual(cb.intent.kind, 'heavy');
+  assert.ok(/Heavy shot incoming/.test(SD.intentView(cb)));
+  const b = SD.newCombat(s, SD.pirate(1, 'brute'), 1);
+  assert.strictEqual(b.intent.kind, 'fire');
+  const far = SD.newCombat(s, SD.pirate(1, 'brute'), 0);
+  assert.strictEqual(far.intent.kind, 'move', 'a brute closes in');
+  const rd = SD.newCombat(s, SD.pirate(2, 'raider'), 1);
+  rd.foe.hull = 5;
+  SD.combatStep(rd, 'evade', null, SD.mulberry32(2), 0.5, null);
+  assert.ok(rd.over === 'foeFled' || rd.intent.kind === 'flee');
+  s.ship.up = { scanner: 2 };
+  const ex = SD.newCombat(s, SD.pirate(3, 'gunner'), 1);
+  assert.ok(/\(\d+ damage, \d+% to hit\)/.test(SD.intentView(ex)), 'scanner 2 shows exact numbers');
+});
+
+test('combat: crits and grazes happen; a confident crewmate sometimes strikes twice', () => {
+  const s = SD.newGame(7);
+  let crit = 0, graze = 0, clutch = 0;
+  for (let i = 0; i < 200; i++) {
+    const cb = SD.autoFight(SD.newCombat(s, SD.pirate(2, 'brute'), 1), SD.mulberry32(i + 1), 0.9, 'Mira');
+    const log = cb.log.join('\n');
+    crit += (log.match(/critical hit/g) || []).length; graze += (log.match(/graze/g) || []).length; clutch += (log.match(/sees an opening/g) || []).length;
+  }
+  assert.ok(crit > 0 && graze > 0 && clutch > 0, `crit ${crit} graze ${graze} clutch ${clutch}`);
+});
+
+test('combat screen: a fight is played turn by turn (her suggestion by default), saved mid-fight, and counted manual vs auto', () => {
+  const { s } = forceEncounter(5, 2, 'pirates');
+  assert.ok(SD.chooseEncounter(s, 'fight').ok);
+  const v = SD.encounterView(s);
+  assert.strictEqual(v.stage, 'fight');
+  assert.ok(v.combat.intent && v.combat.actions.length === 6 && v.combat.comp.some(o => o.suggested));
+  assert.ok(SD.combatAct(s, 'attack').ok);
+  assert.strictEqual(SD.encounterView(s).combat.turn, 1);
+  assert.strictEqual(SD.combatAct(s, 'ram').ok, false, 'not fitted');
+  const back = SD.deserialize(SD.serialize(s));
+  const a = SD.combatAuto(s), b = SD.combatAuto(back);
+  assert.deepStrictEqual(a, b, 'reloading mid-fight changes nothing');
+  assert.strictEqual(a.events[0].fightMode, 'auto');
+  SD.recordEvents(s, a.events);
+  assert.strictEqual(SD.reportData(s).fights.auto, 1);
+  // a fully manual fight
+  const m = forceEncounter(9, 2, 'pirates').s;
+  SD.chooseEncounter(m, 'fight');
+  let guard = 0, last;
+  while (SD.encounterView(m).stage === 'fight' && guard++ < 20) last = SD.combatAct(m, 'attack', 'drones');
+  assert.strictEqual(last.events[0].fightMode, 'manual');
+  assert.ok(SD.encounterView(m).result.log.length > 0);
+});
+
+test('combat: at low trust she refuses to go out on the hull at close range', () => {
+  const s = SD.newGame(8); s.companion.rel.trust = 10;
+  const cb = SD.newCombat(s, SD.pirate(1, 'brute'), 2);
+  SD.combatStep(cb, 'evade', 'repair', SD.mulberry32(4), 0.3, 'Mira');
+  assert.ok(cb.log.some(l => /Mira refuses to go out on the hull/.test(l)));
 });
 
 for (const [name, fn] of tests) {
