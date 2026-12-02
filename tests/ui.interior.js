@@ -44,6 +44,31 @@ const C = require('../src/companion.js');
   if (!(end.companion.rel.affinity > a0)) errors.push('no effect after coffee');
   if (!end.companion.events.some(e => e.type === 'together' && /Time together: Coffee and a talk/.test(e.note || ''))) errors.push('no chat note');
 
+  // 0.9.1: a game of Speed — tap the cards that fit until someone wins; the score is saved
+  const sp0 = await saved();
+  await page.click('nav button[data-view="comms"]'); await page.waitForTimeout(100);
+  await page.locator('#view-comms button', { hasText: /^Time together/ }).click(); await page.waitForTimeout(200);
+  let played = false;
+  for (let tries = 0; tries < 6 && !played; tries++) {
+    await page.locator('#screen-interior button', { hasText: /^Play Speed/ }).click(); await page.waitForTimeout(200);
+    played = (await page.textContent('#screen-interior')).includes('cards left');
+  }
+  if (!played) errors.push('Speed did not start (she said no six times?)');
+  else {
+    for (let i = 0; i < 400; i++) {
+      const done = await page.locator('.cbresult').count();
+      if (done) break;
+      const fit = page.locator('.sp-hand button.primary');
+      if (await fit.count()) await fit.first().click();
+      await page.waitForTimeout(120);
+    }
+    if (!(await page.locator('.cbresult').count())) errors.push('the game did not end');
+    const sp = (await saved()).together.speed;
+    if (!sp || sp.live || sp.captain + sp.her < 1) errors.push('the score was not saved: ' + JSON.stringify(sp));
+    await page.screenshot({ path: 'shots/speed.png', fullPage: true });
+    await page.locator('#screen-interior button', { hasText: /^Back/ }).first().click(); await page.waitForTimeout(150);
+  }
+
   // a tab leaves the interior
   await page.click('nav button[data-view="ship"]'); await page.waitForTimeout(200);
   if (await page.evaluate(() => document.body.classList.contains('mode-interior'))) errors.push('the tab did not leave the interior');

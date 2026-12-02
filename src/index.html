@@ -81,6 +81,12 @@ body.mode-interior main{display:none}
 .room .who{font-size:12px;color:var(--accent);margin-bottom:4px}
 .room .btns{grid-template-columns:1fr}
 .room button{min-height:40px;font-size:13px}
+.speed{display:flex;flex-direction:column;gap:10px;align-items:stretch;margin-top:8px}
+.sp-her,.sp-you{font-size:13px;color:var(--dim);text-align:center}
+.sp-centre{display:flex;gap:16px;justify-content:center}
+.card-big{width:84px;height:116px;border-radius:10px;background:#f4f1e8;color:#1a1a22;font-size:40px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0008}
+.sp-hand{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.sp-hand button{min-height:72px;font-size:26px;font-weight:700;padding:0}
 nav button.locked{opacity:.35}
 .screen{padding-top:8px;min-height:calc(100vh - 86px)}
 .cbhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 2px 8px}
@@ -273,6 +279,7 @@ function handle(events) {
       case 'craftStart': sys('Work started at the workbench.'); break;
       case 'askWear': sys(e.line); break;
       case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '')); break;
+      case 'roomBuilt': sys(`Fitted: ${e.name}.`); break;
       case 'togetherNo': sys(e.line); break;
       case 'together': sys(`Time together: ${e.name}.`); if (e.scene && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
       case 'herDressed': sys(`${cs().character ? cs().character.name : 'She'} changed into ${e.names.join(', ')}.`); break;
@@ -386,10 +393,56 @@ function doActivity(key, scene) {
   const r = SD.startActivity(state, key, scene);
   if (!r.ok) { const w = document.querySelector('#screen-interior .why'); if (w) w.textContent = r.reason; return; }
   onEvents(r.events); save();
+  const sp = r.events[0].speed;
+  if (sp) startSpeedUI(sp);
   if (r.events[0].type === 'togetherNo' && typeof maybeReact === 'function' && live()) maybeReact(true);
   render();
 }
+// ---------- 0.9.1: the card game Speed on screen ----------
+let speedUI = null;
+const RANK = r => ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' })[r] || String(r);
+function startSpeedUI(sp) {
+  speedUI = { g: SD.newSpeed(sp.seed), pace: sp.her, timer: null, stuck: null, done: null };
+  herSpeedStep(); interiorKey = ''; render();
+}
+function herSpeedStep() {
+  const u = speedUI; if (!u || u.g.over) return;
+  u.timer = setTimeout(() => { SD.speedHerTurn(u.g, u.pace); speedAfter(); if (speedUI === u && !u.g.over) herSpeedStep(); }, SD.speedDelay(u.g, u.pace));
+}
+function speedAfter() {
+  const u = speedUI; if (!u) return;
+  // nobody can play: after a short pause both flip a card onto the centres
+  if (!u.g.over && !SD.speedCan(u.g, 'you') && !SD.speedCan(u.g, 'her') && !u.stuck) u.stuck = setTimeout(() => { u.stuck = null; SD.speedFlip(u.g); speedAfter(); }, 900);
+  if (u.g.over && !u.done) {
+    clearTimeout(u.timer); clearTimeout(u.stuck);
+    const r = SD.finishSpeed(state, { won: u.g.over === 'you', youLeft: SD.speedLeft(u.g.you), herLeft: SD.speedLeft(u.g.her) });
+    u.done = r.ok ? r.events[0] : { speed: { won: u.g.over === 'you', score: [0, 0] } };
+    if (r.ok) { onEvents(r.events); save(); }
+  }
+  interiorKey = ''; render();
+}
+function speedTap(i) { const u = speedUI; if (!u || u.g.over) return; if (SD.speedPlay(u.g, 'you', i)) speedAfter(); else { u.miss = i; interiorKey = ''; render(); } }
+function leaveSpeed() {
+  const u = speedUI; if (!u) return;
+  clearTimeout(u.timer); clearTimeout(u.stuck);
+  if (!u.done) { const r = SD.finishSpeed(state, { won: false, abandoned: true }); if (r.ok) { onEvents(r.events); save(); } }
+  speedUI = null; interiorKey = ''; render();
+}
+function renderSpeed() {
+  const u = speedUI, g = u.g, her = cs().character ? cs().character.name : 'Crew';
+  const key = JSON.stringify([g.moves, g.centre.map(p => p[p.length - 1]), g.you.hand, g.her.hand.length, SD.speedLeft(g.her), g.over, !!u.done, u.miss]);
+  if (key === interiorKey) return;
+  interiorKey = key; handlers = {};
+  let h = `<div class="cbhead"><div><b>Speed</b><br><small>Tap a card one higher or one lower than a centre card. No turns: be quick.</small></div>${button(u.done ? 'Back' : 'Leave', leaveSpeed, null, { sub: u.done ? '' : 'counts as a loss' })}</div>`;
+  h += `<div class="speed"><div class="sp-her"><span data-notr>${esc(her)}</span>: ${SD.speedLeft(g.her)} cards left</div>` +
+    `<div class="sp-centre">${g.centre.map(p => `<div class="card-big">${RANK(p[p.length - 1])}</div>`).join('')}</div>` +
+    `<div class="sp-you">You: ${SD.speedLeft(g.you)} cards left</div>` +
+    `<div class="sp-hand">${g.you.hand.map((c, i) => button(RANK(c), () => speedTap(i), null, { primary: g.centre.some(p => SD.speedFits(c, p[p.length - 1])) })).join('')}</div></div>`;
+  if (u.done) h += `<div class="card cbresult"><h2>${u.done.speed.won ? 'You won' : `${esc(her)} won`}</h2><p>Score ${u.done.speed.score[0]}:${u.done.speed.score[1]} (you : her)</p></div>`;
+  $('screen-interior').innerHTML = h;
+}
 function renderInterior() {
+  if (speedUI) { renderSpeed(); return; }
   const v = SD.activitiesView(state), a = state.act, her = cs().character ? cs().character.name : 'Crew';
   const key = JSON.stringify([v.her, v.list.map(x => [x.key, x.reason, x.today, x.chance && Math.round(x.chance * 20)]), a && a.type, a && Math.ceil(a.duration - a.elapsed), pendingAct]);
   if (key === interiorKey) return;
@@ -398,6 +451,7 @@ function renderInterior() {
   let h = `<div class="cbhead"><div><b>Aboard the ship</b><br><small>Time together: it costs game time; she can say no</small></div>${button('Back', closeInterior)}</div>`;
   if (a && a.type === 'together') h += `<div class="card"><h3>${esc(SD.ACTIVITIES[a.key].name)}</h3><p>Together with <span data-notr>${esc(her)}</span> · ~${Math.ceil(a.duration - a.elapsed)}s</p><div class="progress"><div style="width:${(a.elapsed / a.duration * 100).toFixed(0)}%"></div></div></div>`;
   else if (a) h += `<p class="t2">The ship is busy (${esc(a.type)}): activities wait until it is done.</p>`;
+  if (v.rituals.length) h += `<p class="t2">Your rituals: ${v.rituals.map(r => esc(r.name) + (r.missed ? ' (missed)' : '')).join(', ')}</p>`;
   h += `<div class="rooms">` + v.rooms.map(r => {
     const acts = v.list.filter(x => x.room === r.key);
     return `<div class="room${v.her === r.key ? ' here' : ''}"><h4>${esc(r.name[0].toUpperCase() + r.name.slice(1))}</h4>` + (v.her === r.key ? `<div class="who"><span data-notr>${esc(her)}</span> is here</div>` : '') +
@@ -406,7 +460,11 @@ function renderInterior() {
         const sub = [`~${x.time}s`, x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.today ? `done today ×${x.today}` : ''].filter(Boolean).join(' · ');
         return button(esc(x.name), () => { if (mode === 'ask' && live()) { pendingAct = x.key; interiorKey = ''; render(); } else doActivity(x.key, mode !== 'short'); }, x.reason, { sub: esc(sub) });
       }).join('') + `</div>` : r.key === 'hers' ? `<p class="t2">Her space: only when she invites you.</p>` : '') + `</div>`;
-  }).join('') + `</div><div class="why"></div>`;
+  }).join('') + `</div>`;
+  // rooms to fit at a station
+  const fit = v.upgrades.filter(u => !u.have);
+  if (fit.length) h += `<p style="margin-top:10px"><b>Rooms to fit</b> (at a station)</p><div class="btns">` + fit.map(u => button(esc(u.name), () => { act('buyRoom', u.key); interiorKey = ''; render(); }, why('buyRoom', u.key), { sub: `${u.price} cr · ${esc(u.what)}` })).join('') + `</div>`;
+  h += `<div class="why"></div>`;
   $('screen-interior').innerHTML = h;
 }
 
@@ -608,6 +666,7 @@ function crewCard() {
       <tr><td>Stress</td><td class="n">${Math.round(k.stress)}%</td></tr>
       <tr><td>Help in the field</td><td class="n">${ce.help}%</td></tr>
       <tr><td>Hazard damage risk</td><td class="n">−${ce.hazardCut}%</td></tr>
+      <tr><td>Her drone skill</td><td class="n">${SD.herDroneLevel(state)}/${SD.HER_SKILL.max}</td></tr>
       <tr><td>Extra ore from drones</td><td class="n">${ce.bonusChance ? ce.bonusChance + '% per drill' : 'needs 60% help'}</td></tr></table>
       <p style="margin-top:8px">Her help grows with trust and energy and drops with stress. Rest and gifts help; hazards and tows hurt.</p></div>`;
 }

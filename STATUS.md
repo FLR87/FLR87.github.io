@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.9.0** · Ship interior: rooms and time together · 2026-12-02
+Build: **0.9.1** · Rituals, room upgrades, her drone skill, the card game Speed · 2026-12-02
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,13 +12,13 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.9.0) at a glance
+## The game today (0.9.1) at a glance
 - **World:** procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
 - **Craft (0.7.0):** a workbench in the Ship tab: 1-4 stacks + an idea in your words → the model only picks a category (13: jewellery, clothes, lingerie 18+, shoes, armour patch, decor, lamp, planter, music box, drone part, treat, sculpture) → the code checks materials by tags, rolls d20 + skill + her help (fixed in the save), spends game time → a unique handmade thing named by the model (safety-checked); craft skill. Anything (handmade, found, a material) can be a gift; decor on display makes the ship cosy; a drone part helps her drones.
 - **Equipment (0.8.0):** slots for both; the captain dresses himself; she decides about clothes she is given (taste, mood, stage, dice: wears / later / not her style), may change her mind after a rest, and can be asked (an attempt with dice); in danger her suit shows; the model knows what both wear; the captain's appearance field. 0.8.1: she dresses for the moment (work / rest / date), armour and work clothes help a little, an adult wardrobe (nightwear, revealing styles, an intimate toy) and her likes / limits in the character sheet (a limit is always a calm no).
-- **Interior (0.9.0):** a full-screen interior (bridge, galley, both cabins, workshop), where she is now, five activities with her will (a light request roll), game time, effects with the daily cap and less the same day; her wishes "together" / "attention" / "calm" / "date" fulfilled aboard; scenes by the AI or short — the player's choice.
+- **Interior (0.9.0):** a full-screen interior (bridge, galley, both cabins, workshop), where she is now, five activities with her will (a light request roll), game time, effects with the daily cap and less the same day; her wishes "together" / "attention" / "calm" / "date" fulfilled aboard; scenes by the AI or short — the player's choice. 0.9.1: rituals (three days of the same thing make it yours; she notices a missed one), variety, her drone skill, room upgrades (observation dome, greenhouse, music corner, med bay: stars from the dock, gardening with a harvest, dance, tending her wound), and the card game Speed played on screen against her.
 - **Items and trade (0.6):** everything material is an item (template, quality, condition, origin, owner); 4 station types with their own stock, gift shop and attitude; saturation both ways, a spread on every purchase; loot from wrecks, pirates, rescues, meteor streams, deep rock; wear on crates.
 - **Threat (0.5):** encounters (pirates, distress, wrecks, meteors) with visible costs and chances; she prefers an option and may insist; a full-screen turn-based fight with power distribution, abilities and her actions; losing means being boarded and her injury.
 - **Her (0.2-0.5):** Kindroid-style character and memory; energy and stress from events; trust / affinity / intimacy with stages by meaning and a daily cap; dice for attempts with pressure; her wishes (universal and from her interests, by tags), promises, refusals of risk; appreciation; reports with exact numbers; reactions to events.
@@ -26,7 +26,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. **0.9.1 — rituals, room upgrades, the card game Speed** (TZ «Інтер'єр» §3, §7): a repeated activity becomes a ritual she notices; diversity counts; her skills grow from activities; room upgrades (observation dome, greenhouse, music corner, med bay); Speed (Spit) as a real mini-game. Then 0.9.2 joint projects, moments, the drinks machine «Поцілунок Безодні» with tipsy stages; 0.9.3 intimacy (her cabin by invitation, adult activities, a shared cabin as a milestone).
+1. **0.9.2 — joint projects, moments, the drinks machine** (TZ «Інтер'єр» §3, §8): multi-session projects (a drone from scratch, a garden, an old record player) with a real result; rare "moments" written to her memory as firsts; the drinks machine «Поцілунок Безодні»: tipsy stages for both (dice modifiers, her speech and initiative by stage, the consent line in code), tipsy events, a toast to celebrate a big event, hangover. Then 0.9.3 intimacy (her cabin by invitation, adult activities through dice and her limits, a shared cabin as a milestone).
 3. 0.8.0 / 0.8.1 — equipment for both (functional and visible outfits), her choice to wear a gift, the adult wardrobe (18+), armour and work clothes with capped effects; the captain's appearance field.
 4. Layer 0.9 — **ship interior and shared activities** (approved direction, TZ section): rooms, activities with her will, rituals, the card game Speed (Spit), joint projects, moments, the drinks machine «Поцілунок Безодні» with tipsy events (consent rules in code), intimacy with her cabin and consent; scenes played by the model or as a short summary — the player's choice.
 4b. Layer 0.10 — procedural contracts and NPCs (proposal).
@@ -44,7 +44,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (129)
+node tests/logic.test.js      # logic tests (133)
 node tests/companion.test.js  # companion + contract tests (65)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -57,7 +57,7 @@ node tests/ui.i18n.js         #   languages: switch, every tab, an encounter and
 node tests/ui.inventory.js    #   inventory, station shop, a 0.5-format save
 node tests/ui.craft.js        #   workbench: plan, craft, the result, display it, give it, Ukrainian
 node tests/ui.wardrobe.js     #   wardrobe: the captain dresses, a gift to wear, her decision, asking her, her likes / limits, Ukrainian
-node tests/ui.interior.js     #   interior: rooms, where she is, an activity with game time, leaving by a tab, Ukrainian
+node tests/ui.interior.js     #   interior: rooms, where she is, an activity with game time, a game of Speed, leaving by a tab, Ukrainian
 ```
 Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/spacedream.html`, or `SD_PAGE=../site/index.html` for the split site.
 
@@ -73,6 +73,14 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.9.1 — rituals, room upgrades, her drone skill, the card game Speed
+- Rituals (`RITUAL`): an activity done on 3 different game days within 5 becomes a ritual — a small steady bonus (stress −3, +1 affinity the first time that day), "your ritual" in the notes; missed for 2 game days she notices once (an event, a note), after 5 days without it the ritual fades.
+- Variety: the third different activity of a game day gives +1 affinity once ("something new today").
+- Her drone skill grows from fixing drones together (`herSkills`): +0.01 help per level, up to 5 levels; shown on the crew card.
+- Room upgrades bought at a station (`ROOM_UPGRADES`, from the interior): observation dome 400 (the stars from the dock, ×1.5 calm and +1 affinity from them), greenhouse 300 (activity "Tend the greenhouse": seeds + 1 ice → a harvest of spices), music corner 250 (music ×1.5 and +1; activity "Dance" from friends, needs music), med bay 350 (her injury heals twice as fast; activity "Tend her wound" shortens it, trust +2). Only fitted rooms show in the interior.
+- The card game Speed (Spit), a real-time mini-game (`newSpeed`, `speedPlay`, `speedFlip`, `speedHerTurn`, `speedPace`): 5 in hand + 15 in a side pile each, two centre piles, ±1 with the Ace wrapping to the King, a flip from the spare piles when nobody can play, first out of cards wins. She plays by code: her pace and mistakes come from her energy, stress, mood and her Speed skill; the deal and her timing come from the game's seed. She agrees through the same light request roll; the result comes back through `finishSpeed`: the score between you (saved), her skill, the effects of time together, her reaction (a rematch or teasing). A game left in the middle counts as her win (also on load).
+- Tests: 133 logic + 65 companion + 13 i18n + 9 browser tests (`ui.interior` now also plays a game of Speed). Coverage ~3390 lines, 0 untranslated in both languages.
 
 ## 0.9.0 — ship interior: rooms and time together (layer 0.9 starts)
 - A full-screen interior (screen manager mode `interior`, opened from Comms "Time together" or the Ship tab, left by Back or any tab): bridge, galley, your cabin, her cabin (her space: only by invitation — 0.9.3), workshop. Where she is follows what the ship does (`herRoom`: flight / drilling — the bridge, crafting — the workshop, resting — her cabin, docked — the galley).

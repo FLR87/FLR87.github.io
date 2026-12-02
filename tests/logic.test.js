@@ -2114,6 +2114,82 @@ test('0.9.0: her wishes "together", "attention" and "calm" are fulfilled by time
   assert.fail('no activity happened');
 });
 
+// ---------- 0.9.1: rituals, rooms, her skills, Speed ----------
+const doTogether = (s, key) => { for (let i = 0; i < 12; i++) { const r = SD.startActivity(s, key); if (!r.ok) return r; if (r.events[0].type === 'togetherStart') return togetherUntil(s); s.time += 1; } return null; };
+
+test('0.9.1: Speed — the rules, a deterministic deal, every game ends (with flips when nobody can play)', () => {
+  assert.ok(SD.speedFits(5, 6) && SD.speedFits(6, 5) && SD.speedFits(1, 13) && SD.speedFits(13, 1) && !SD.speedFits(5, 7) && !SD.speedFits(5, 5));
+  assert.deepStrictEqual(SD.newSpeed(42), SD.newSpeed(42), 'the same seed, the same deal');
+  for (let seed = 1; seed < 200; seed++) {
+    const g = SD.newSpeed(seed), pace = { ms: 900, mistake: 0.1 };
+    const total = () => SD.speedLeft(g.you) + SD.speedLeft(g.her) + g.spare[0].length + g.spare[1].length + g.centre[0].length + g.centre[1].length;
+    assert.strictEqual(total(), 52);
+    for (let step = 0; step < 4000 && !g.over; step++) {
+      // "you" play every other step, she plays by her pace; when nobody can, flip
+      if (step % 2 === 0) { for (let i = 0; i < g.you.hand.length; i++) if (SD.speedPlay(g, 'you', i)) break; }
+      else SD.speedHerTurn(g, pace);
+      SD.speedFlip(g);
+    }
+    assert.ok(g.over, 'seed ' + seed + ' never ended');
+    assert.strictEqual(total(), 52, 'no card lost');
+  }
+});
+
+test('0.9.1: Speed result — score, her skill, the effects; a game left in the middle counts as a loss on load', () => {
+  let s = null;
+  for (let sd = 1; sd < 100 && !s; sd++) { const t = benchAt(sd); t.time = 5000; const r = SD.startActivity(t, 'cards'); if (r.events[0].type === 'togetherStart') { assert.ok(r.events[0].speed.seed && r.events[0].speed.her.ms > 0); s = t; } }
+  assert.ok(s && s.together.speed.live && !s.act, 'the game is on screen, no act');
+  const a0 = s.companion.rel.affinity;
+  const r = SD.finishSpeed(s, { won: true, youLeft: 0, herLeft: 2 });
+  assert.ok(r.ok && r.events[0].speed.won && r.events[0].speed.close);
+  assert.deepStrictEqual([s.together.speed.captain, s.together.speed.her], [1, 0]);
+  assert.ok(s.companion.rel.affinity > a0 && SD.herSkills(s).speed > 0);
+  assert.ok(!SD.finishSpeed(s, { won: true }).ok, 'no game to finish twice');
+  // left in the middle: on load it is her win
+  let t = null;
+  for (let sd = 1; sd < 100 && !t; sd++) { const g = benchAt(sd); g.time = 5000; if (SD.startActivity(g, 'cards').events[0].type === 'togetherStart') t = g; }
+  const back = SD.deserialize(SD.serialize(t));
+  assert.ok(!back.together.speed.live && back.together.speed.her === 1, 'counted as a loss');
+  assert.ok(back.companion.events.some(e => e.type === 'together' && /left in the middle/.test(e.note || '')));
+});
+
+test('0.9.1: rituals — three days of the same activity make it yours; a bonus; she notices when it is missed; it fades', () => {
+  const s = benchAt(80); s.time = 5000;
+  for (let d = 0; d < 3; d++) { s.time = 5000 + d * SD.REL.gameDay; doTogether(s, 'coffee'); }
+  assert.ok(SD.isRitual(s, 'coffee'), 'a ritual after three days');
+  const e = doTogether(s, 'coffee');
+  // two days without it: she notices (once)
+  s.time += 2 * SD.REL.gameDay + 5; s.act = { type: 'wait', elapsed: 0, duration: 1e9 }; SD.recordEvents(s, run(s, 2)); s.act = null;
+  const missed = s.companion.events.filter(x => x.type === 'ritualMissed');
+  assert.strictEqual(missed.length, 1, 'noticed once');
+  s.time += 6 * SD.REL.gameDay;
+  assert.ok(!SD.isRitual(s, 'coffee'), 'it fades');
+});
+
+test('0.9.1: rooms — bought at a station; the greenhouse gives a harvest; the med bay heals; the dome shows the stars from the dock; drones build her skill', () => {
+  const s = benchAt(81); s.time = 5000; s.credits = 5000;
+  assert.ok(/greenhouse/.test(SD.activityCheck(s, 'garden')));
+  assert.ok(SD.buyRoom(s, 'greenhouse').ok && !SD.buyRoom(s, 'greenhouse').ok && SD.hasRoom(s, 'greenhouse'));
+  assert.ok(SD.activitiesView(s).rooms.some(r => r.key === 'greenhouse') && !SD.activitiesView(s).rooms.some(r => r.key === 'dome'), 'only rooms you have');
+  mat(s, 'seeds', 1); SD.addItem(s, 'ore.ice', 2, { origin: 'mined', owner: 'ship' });
+  const e = doTogether(s, 'garden');
+  assert.ok(e && e.harvest && SD.countItem(s, 'mat.spices', 'ship') >= 1, 'a harvest');
+  assert.strictEqual(SD.countItem(s, 'ore.ice', 'ship'), 1, 'ice used');
+  SD.setStartStage(s, 'friends');
+  assert.ok(/Docked/.test(SD.activityCheck(s, 'stars')));
+  SD.buyRoom(s, 'dome');
+  assert.strictEqual(SD.activityCheck(s, 'stars'), null, 'the dome: stars from the dock');
+  s.companion.injury = { until: s.time + 400 };
+  SD.buyRoom(s, 'medbay');
+  assert.ok(s.companion.injury.until <= s.time + 200, 'the med bay halves what is left');
+  assert.strictEqual(SD.activityCheck(s, 'tend'), null);
+  const u0 = s.companion.injury.until; doTogether(s, 'tend');
+  assert.ok(s.companion.injury.until < u0, 'tending shortens it');
+  const t = benchAt(82); t.time = 5000; t.companion.cond = { energy: 80, stress: 15 };
+  for (let i = 0; i < 4; i++) { mat(t, 'scrap', 1); t.time += SD.REL.gameDay; doTogether(t, 'drones'); }
+  assert.ok(SD.herDroneLevel(t) >= 1, 'her drone skill grew');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

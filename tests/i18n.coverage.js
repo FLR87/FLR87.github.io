@@ -123,6 +123,10 @@ for (let seed = 1; seed < 30; seed++) {
 // 4. the ship interior (0.9.0): every activity's reason, a yes, a no, the notes
 for (let seed = 1; seed < 40; seed++) {
   const s = game(seed); s.time = 5000 + seed * 100; if (seed % 2) SD.setStartStage(s, 'friends');
+  if (seed % 4 === 1) { s.credits = 5000; for (const k of Object.keys(SD.ROOM_UPGRADES)) { const r = SD.buyRoom(s, k); if (r.ok) SD.recordEvents(s, r.events); else put('room', r.reason); } put('room', SD.buyRoom(s, 'dome').reason); s.companion.injury = { until: s.time + 300 }; SD.addItem(s, 'mat.seeds', 2, { origin: 'bought', owner: 'ship' }); SD.addItem(s, 'ore.ice', 2, { origin: 'mined', owner: 'ship' }); }
+  for (const u of SD.activitiesView(s).upgrades) put('room', [u.name, u.what]);
+  { const t = clone(s); const r = SD.startActivity(t, 'cards'); if (r.ok && r.events[0].speed) { SD.recordEvents(t, SD.finishSpeed(t, { won: seed % 2 === 0, youLeft: 1, herLeft: 2 }).events); notes(t); } }
+  { const t = clone(s); if (SD.startActivity(t, 'cards').ok) { const back = SD.deserialize(SD.serialize(t)); notes(back); } }
   if (seed % 3 === 0) { s.loc = { kind: 'space' }; SD.addItem(s, 'gift.vinyl', 1, { origin: 'bought', owner: 'captain' }); SD.addItem(s, 'mat.spices', 2, { origin: 'bought', owner: 'ship' }); SD.addItem(s, 'mat.scrap', 2, { origin: 'bought', owner: 'ship' }); }
   for (const x of SD.activitiesView(s).list) put('interior', [x.reason, x.name]);
   for (const key of Object.keys(SD.ACTIVITIES)) {

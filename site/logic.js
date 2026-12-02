@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.9.0.66';      // game build, shown in-game and in the file name
+  const BUILD = '0.9.1.69';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -108,7 +108,7 @@
     const state = {
       v: VERSION, seed, rng: 0, time: 0,
       credits: 100,
-      ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {} },
+      ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {}, rooms: {} },
       items: [], itemSeq: 0,              // 0.6.0: everything material (ore, gifts…) — see ITEM_DEFS
       skills: { craft: { xp: 0, recent: [] } },
       wardrobe: { captain: {}, her: {} },   // 0.8.0: slot -> item id, for each of you
@@ -658,7 +658,7 @@
   // How much her help counts right now: trust and energy help, stress hurts.
   function crewHelp(state) {
     const r = state.companion.rel, k = cond(state);
-    const h = (r.trust / 100) * 0.7 + (k.energy / 100) * 0.3 - k.stress / 200 + droneBonus(state) + (state.wardrobe && wears(state, 'her', 'work') ? GEAR.herWorkHelp : 0);
+    const h = (r.trust / 100) * 0.7 + (k.energy / 100) * 0.3 - k.stress / 200 + droneBonus(state) + (state.together ? herDroneLevel(state) * HER_SKILL.helpPerLevel : 0) + (state.wardrobe && wears(state, 'her', 'work') ? GEAR.herWorkHelp : 0);
     return Math.max(0, Math.min(1, h));
   }
   // 0.7.1: drone parts the captain made and gave her are fitted to her drones: a little more help (capped)
@@ -883,14 +883,40 @@
   // An activity is a proposal: she agrees, joins without much mood, or says no (the usual dice and pressure of a request).
   // It costs game time (an act, like a rest) and sometimes a thing; what it gives is computed by the game, with the daily
   // cap, less for the same activity again within a game day, more when it is something she loves (her interests by tags).
-  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop' };
+  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop', dome: 'observation dome', greenhouse: 'greenhouse', music: 'music corner', medbay: 'med bay' };
+  const hasRoom = (state, k) => !!(state.ship.rooms && state.ship.rooms[k]);
+  function buyRoom(state, k) {
+    const R = ROOM_UPGRADES[k];
+    if (!R) return fail('Unknown upgrade.');
+    if (!docked(state)) return fail('Upgrades are fitted at a station.');
+    if (hasRoom(state, k)) return fail('Already fitted.');
+    if (state.credits < R.price) return fail(`Not enough credits (${R.price} needed).`);
+    state.credits -= R.price;
+    if (!state.ship.rooms) state.ship.rooms = {};
+    state.ship.rooms[k] = true;
+    if (k === 'medbay' && state.companion && state.companion.injury && state.time < state.companion.injury.until) state.companion.injury.until = state.time + (state.companion.injury.until - state.time) / 2;
+    return { ok: true, events: [{ type: 'roomBuilt', room: k, name: R.name }] };
+  }
   const ACTIVITIES = {
     coffee: { name: 'Coffee and a talk', room: 'galley', time: 30, ease: 3, tags: ['food'], fx: { stress: -6, affinity: 1 }, wants: ['attention', 'calm', 'together'] },
     cook:   { name: 'Cook together', room: 'galley', time: 60, ease: 2, tags: ['food'], uses: ['food'], fx: { energy: 10, stress: -4, affinity: 2 }, wants: ['attention', 'together', 'date'] },
     music:  { name: 'Listen to music', room: 'cabin', time: 45, ease: 1, tags: ['music'], needs: ['music'], fx: { stress: -10, affinity: 1, intimacyFrom: 'friends' }, wants: ['calm', 'together', 'date'] },
     drones: { name: 'Fix her drones together', room: 'workshop', time: 60, ease: 1, tags: ['tech'], uses: ['metal', 'tech'], fx: { trust: 2, stress: -2 }, wants: ['attention', 'together'] },
     stars:  { name: 'Watch the stars from the bridge', room: 'bridge', time: 45, tags: ['stars'], from: 'friends', notDocked: true, fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['calm', 'together', 'date'] },
+    // 0.9.1
+    cards:  { name: 'Play Speed', room: 'galley', time: 0, ease: 3, tags: ['game', 'playful'], minigame: true, fx: { stress: -8, affinity: 1 }, wants: ['attention', 'together'] },
+    garden: { name: 'Tend the greenhouse together', room: 'greenhouse', time: 60, ease: 2, tags: ['plant'], needsRoom: 'greenhouse', uses: ['plant'], usesOre: 'ice', fx: { stress: -8, affinity: 1 }, harvest: 'mat.spices', wants: ['calm', 'together'] },
+    dance:  { name: 'Dance', room: 'music', time: 30, ease: 0, tags: ['music', 'romantic'], needsRoom: 'music', from: 'friends', needs: ['music'], fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['together', 'date'] },
+    tend:   { name: 'Tend her wound', room: 'medbay', time: 30, ease: 4, tags: ['care'], needsRoom: 'medbay', injured: true, fx: { stress: -6, trust: 2 }, heal: 0.5, wants: ['attention'] },
   };
+  // 0.9.1: rooms bought at a station; some open activities, some make others stronger
+  const ROOM_UPGRADES = {
+    dome:       { name: 'Observation dome', price: 400, what: 'the stars from anywhere, and a little more from them' },
+    greenhouse: { name: 'Greenhouse', price: 300, what: 'grow things together (seeds + ice): a harvest of spices' },
+    music:      { name: 'Music corner', price: 250, what: 'music means more; from "friends": dance' },
+    medbay:     { name: 'Med bay', price: 350, what: 'her injury heals twice as fast; tend her wound' },
+  };
+  const RITUAL = { days: 3, window: 5, missAfter: 2, lapseAfter: 5, bonusStress: -3, bonusAff: 1, varietyAt: 3 };
   const TOGETHER = { again: 0.5, love: 1, partial: 0.5 };
   function together(state) { if (!state.together) state.together = { recent: [], n: 0 }; return state.together; }
   // Where she is right now (the game decides; she moves on her own).
@@ -913,7 +939,10 @@
     if (state.act) return 'Busy: finish the current operation first.';
     if (state.encounter) return 'Finish the encounter first.';
     if (A.from && CHECK.stages.indexOf(state.companion.stage || relStage(state.companion.rel)) < CHECK.stages.indexOf(A.from)) return 'Not yet: this comes when you are closer.';
-    if (A.notDocked && state.loc.kind === 'station') return 'Docked: the station blocks the view. Out in space.';
+    if (A.needsRoom && !hasRoom(state, A.needsRoom)) return `Needs the ${ROOMS[A.needsRoom]} (a station upgrade).`;
+    if (A.notDocked && state.loc.kind === 'station' && !hasRoom(state, 'dome')) return 'Docked: the station blocks the view. Out in space.';
+    if (A.injured && !injured(state)) return 'She is not hurt.';
+    if (A.usesOre && !countItem(state, 'ore.' + A.usesOre, 'ship')) return `Needs ${ORES[A.usesOre].name.toLowerCase()} in the hold.`;
     if (A.needs && !findFor(state, A.needs, false)) return `Needs something with ${A.needs.join(' or ')} aboard.`;
     if (A.uses && !findFor(state, A.uses, true)) return `Needs ${A.uses.join(' or ')} to use up.`;
     return null;
@@ -922,7 +951,8 @@
   const lovesIt = (state, key) => interests(state).some(x => ACTIVITIES[key].tags.some(t => tagFits(x.hook, [t])));
   function activitiesView(state) {
     const used = key => together(state).recent.filter(r => r.key === key && Math.floor(r.t / REL.gameDay) === Math.floor(state.time / REL.gameDay)).length;
-    return { her: herRoom(state), rooms: Object.entries(ROOMS).map(([k, name]) => ({ key: k, name })),
+    return { her: herRoom(state), rooms: Object.entries(ROOMS).filter(([k]) => !ROOM_UPGRADES[k] || hasRoom(state, k)).map(([k, name]) => ({ key: k, name })), rituals: ritualsView(state),
+      upgrades: Object.entries(ROOM_UPGRADES).map(([k, R]) => ({ key: k, name: R.name, price: R.price, what: R.what, have: hasRoom(state, k) })),
       list: Object.entries(ACTIVITIES).map(([key, A]) => {
         let chance = null;
         if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
@@ -938,8 +968,120 @@
     if (ck.outcome === 'refused') return { ok: true, events: [{ type: 'togetherNo', key, name: A.name, line: ck.line }] };
     let used = null;
     if (A.uses) { const it = findFor(state, A.uses, true); used = itemName(it); it.qty -= 1; state.items = items(state).filter(x => x.qty > 0); }
+    if (A.usesOre) takeItem(state, 'ore.' + A.usesOre, 1, 'ship');
+    if (A.minigame) {   // the card game is played on screen; its result comes back through finishSpeed
+      const seed = hash32(state.seed, 'speed', together(state).n, Math.floor(state.time));
+      together(state).speed = Object.assign(together(state).speed || { captain: 0, her: 0 }, { live: { seed, outcome: ck.outcome, line: ck.line, scene: scene !== false } });
+      return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, speed: { seed, her: speedPace(state) } }] };
+    }
     state.act = { type: 'together', key, elapsed: 0, duration: A.time, outcome: ck.outcome, line: ck.line, scene: scene !== false, used };
     return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used }] };
+  }
+  // ---------- 0.9.1: rituals — what you do regularly becomes yours ----------
+  // An activity done on RITUAL.days different game days within the last RITUAL.window days is a ritual: a small steady bonus;
+  // missed for RITUAL.missAfter days she notices (once); after RITUAL.lapseAfter days without it, it fades.
+  function ritualDays(state, key) {
+    const today = Math.floor(state.time / REL.gameDay);
+    return new Set(together(state).recent.filter(r => r.key === key && today - Math.floor(r.t / REL.gameDay) < RITUAL.window).map(r => Math.floor(r.t / REL.gameDay)));
+  }
+  function isRitual(state, key) {
+    const T = together(state), today = Math.floor(state.time / REL.gameDay);
+    const last = T.recent.filter(r => r.key === key).reduce((m, r) => Math.max(m, Math.floor(r.t / REL.gameDay)), -1e9);
+    if (today - last >= RITUAL.lapseAfter) return false;
+    const days = new Set(T.recent.filter(r => r.key === key && last - Math.floor(r.t / REL.gameDay) < RITUAL.window).map(r => Math.floor(r.t / REL.gameDay)));
+    return days.size >= RITUAL.days;
+  }
+  function ritualsView(state) {
+    const today = Math.floor(state.time / REL.gameDay);
+    return Object.keys(ACTIVITIES).filter(k => isRitual(state, k)).map(k => {
+      const last = together(state).recent.filter(r => r.key === k).reduce((m, r) => Math.max(m, Math.floor(r.t / REL.gameDay)), 0);
+      return { key: k, name: ACTIVITIES[k].name, missed: today - last >= RITUAL.missAfter };
+    });
+  }
+  // she notices a missed ritual (once per lapse), as part of the game's clock
+  function ritualsTick(state) {
+    const T = together(state);
+    if (!T.noticed) T.noticed = {};
+    for (const r of ritualsView(state)) {
+      if (!r.missed) { delete T.noticed[r.key]; continue; }
+      if (T.noticed[r.key]) continue;
+      T.noticed[r.key] = true;
+      pushCompanionEvent(state, 'ritualMissed', 2, `You miss your ritual with the captain: ${r.name.toLowerCase()}. It has been a couple of days. Mention it in your own way, if it fits.`,
+        { note: `${companionName(state)} misses your ritual: ${r.name}.`, noteKind: 'want' });
+    }
+  }
+  // her skills grow from time together (0.9.1: drones — a little more help, capped)
+  const HER_SKILL = { per: 3, max: 5, helpPerLevel: 0.01 };
+  function herSkills(state) { const T = together(state); if (!T.skills) T.skills = { drones: 0, speed: 0 }; return T.skills; }
+  const herDroneLevel = state => Math.floor(herSkills(state).drones / HER_SKILL.per);
+
+  // ---------- 0.9.1: the card game Speed (Spit) — played on screen, she plays by code ----------
+  // A real-time game: each has 5 cards in hand and a side pile; two centre piles; anyone plays a card one higher or lower
+  // (Ace wraps to King) onto either centre pile; when nobody can play, both flip a card from the spare piles onto the
+  // centres. First to run out of cards wins. Her pace comes from her state and her skill; the deal and her timing come from
+  // the seed, so a reload cannot change a game; a game left in the middle counts as a loss.
+  const SPEED = { hand: 5, side: 15, spare: 5, base: 1600, min: 650, jitter: 400, skillStep: 70, mistake: 0.12, sameRank: false };
+  function speedPace(state) {
+    const k = cond(state), sk = herSkills(state).speed;
+    let ms = SPEED.base - SPEED.skillStep * Math.min(10, sk) - (k.energy - 50) * 4 + (k.stress - 30) * 5;
+    if (['happy', 'playful', 'excited'].includes(state.companion.mood)) ms -= 150;
+    if (['tired', 'sad'].includes(state.companion.mood)) ms += 200;
+    return { ms: Math.max(SPEED.min, Math.round(ms)), mistake: Math.max(0.03, Math.min(0.3, SPEED.mistake + (k.stress - 30) / 400 - sk / 100)) };
+  }
+  function newSpeed(seed) {
+    const r = mulberry32(seed);
+    const deck = []; for (let i = 0; i < 52; i++) deck.push(1 + (i % 13));
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    const take = n => deck.splice(0, n);
+    return { you: { hand: take(SPEED.hand), side: take(SPEED.side) }, her: { hand: take(SPEED.hand), side: take(SPEED.side) },
+      spare: [take(SPEED.spare), take(SPEED.spare)], centre: [take(1), take(1)], rnd: seed >>> 0, over: null, moves: 0 };
+  }
+  const speedFits = (card, top, same) => { const d = Math.abs(card - top); return d === 1 || d === 12 || (same && d === 0); };
+  function speedCan(g, who) { const p = g[who]; return p.hand.some(c => g.centre.some(pile => speedFits(c, pile[pile.length - 1], g.same))); }
+  function speedRefill(p) { while (p.hand.length < SPEED.hand && p.side.length) p.hand.push(p.side.shift()); }
+  function speedLeft(p) { return p.hand.length + p.side.length; }
+  // play the card at hand index i onto a centre pile (the first that fits, or the one given)
+  function speedPlay(g, who, i, pileIx) {
+    if (g.over) return false;
+    const p = g[who], c = p.hand[i];
+    if (c == null) return false;
+    const piles = pileIx == null ? [0, 1] : [pileIx];
+    const pi = piles.find(k => speedFits(c, g.centre[k][g.centre[k].length - 1], g.same));
+    if (pi == null) return false;
+    g.centre[pi].push(c); p.hand.splice(i, 1); speedRefill(p); g.moves++;
+    if (!speedLeft(p)) g.over = who;
+    return true;
+  }
+  // nobody can play: flip a spare card onto each centre (or reshuffle the centres under when the spares run out)
+  function speedFlip(g) {
+    if (g.over || speedCan(g, 'you') || speedCan(g, 'her')) return false;
+    for (let k = 0; k < 2; k++) {
+      if (!g.spare[k].length) { const under = g.centre[k].splice(0, g.centre[k].length - 1); g.spare[k] = under; }
+      if (g.spare[k].length) g.centre[k].push(g.spare[k].shift());
+    }
+    if (!g.spare[0].length && !g.spare[1].length && !speedCan(g, 'you') && !speedCan(g, 'her')) g.over = speedLeft(g.you) <= speedLeft(g.her) ? 'you' : 'her';
+    return true;
+  }
+  // her move: deterministic from the game's own random stream; sometimes she misses a chance (a "mistake")
+  function speedHerTurn(g, pace) {
+    if (g.over) return false;
+    g.rnd = hash32(g.rnd, 'her');
+    const r = mulberry32(g.rnd)();
+    if (r < pace.mistake) return false;
+    for (let i = 0; i < g.her.hand.length; i++) if (speedPlay(g, 'her', i)) return true;
+    return false;
+  }
+  function speedDelay(g, pace) { g.rnd = hash32(g.rnd, 'wait'); return Math.round(pace.ms + (mulberry32(g.rnd)() - 0.5) * SPEED.jitter); }
+  // the result comes back from the screen; a game left in the middle is a loss (see migrate / finishSpeed)
+  function finishSpeed(state, res) {
+    const T = together(state), live = T.speed && T.speed.live;
+    if (!live) return fail('No game.');
+    const won = !!(res && res.won), close = res && Math.abs((res.youLeft || 0) - (res.herLeft || 0)) <= 2;
+    T.speed.live = null;
+    T.speed[won ? 'captain' : 'her']++;
+    herSkills(state).speed = Math.min(10, herSkills(state).speed + 0.5);
+    const ev = finishActivity(state, { key: 'cards', outcome: live.outcome, scene: live.scene, speed: { won, close, abandoned: !!(res && res.abandoned), score: [T.speed.captain, T.speed.her] } });
+    return { ok: true, events: ev };
   }
   function finishActivity(state, act) {
     const A = ACTIVITIES[act.key], c = state.companion, T = together(state);
@@ -948,19 +1090,30 @@
     const loves = lovesIt(state, act.key);
     const mult = Math.pow(TOGETHER.again, again) * (act.outcome === 'partial' ? TOGETHER.partial : 1);
     const fx = A.fx, ch = [];
-    if (fx.stress) stressAdd(state, fx.stress * mult * (loves ? 1.5 : 1));
+    const ritual = isRitual(state, act.key);
+    const roomBoost = (act.key === 'stars' && hasRoom(state, 'dome')) || (act.key === 'music' && hasRoom(state, 'music')) ? 1 : 0;
+    if (ritual) stressAdd(state, RITUAL.bonusStress);
+    if (fx.stress) stressAdd(state, fx.stress * mult * (loves ? 1.5 : 1) * (roomBoost ? 1.5 : 1));
     if (fx.energy) energyAdd(state, fx.energy * mult);
     const gain = (k, n) => { if (!n) return; const d = gainCapped(state, k, Math.max(1, Math.round(n * mult))); if (d) ch.push(`${k} +${d}`); };
     if (mult >= 0.5 || again === 0) {
-      gain('affinity', (fx.affinity || 0) + (loves ? TOGETHER.love : 0));
+      gain('affinity', (fx.affinity || 0) + (loves ? TOGETHER.love : 0) + roomBoost + (ritual && again === 0 ? RITUAL.bonusAff : 0));
       gain('trust', fx.trust || 0);
       const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel));
       if (fx.intimacy || (fx.intimacyFrom && stage >= CHECK.stages.indexOf(fx.intimacyFrom))) gain('intimacy', fx.intimacy || 1);
     }
-    T.recent = T.recent.concat({ key: act.key, t: Math.floor(state.time) }).slice(-30);
+    // variety: the third different activity of the day is worth a little more
+    const kinds = new Set(T.recent.filter(r => Math.floor(r.t / REL.gameDay) === day).map(r => r.key));
+    const variety = !kinds.has(act.key) && kinds.size + 1 >= RITUAL.varietyAt && !T.recent.some(r => r.variety && Math.floor(r.t / REL.gameDay) === day);
+    if (variety) gain('affinity', 1);
+    T.recent = T.recent.concat({ key: act.key, t: Math.floor(state.time), variety: variety || undefined }).slice(-60);
     T.n++;
+    if (act.key === 'drones') { const hs = herSkills(state); hs.drones = Math.min(HER_SKILL.max * HER_SKILL.per, hs.drones + 1); }
+    if (A.harvest) addItem(state, A.harvest, 1, { origin: 'crafted', owner: 'ship', q: 2 });
+    if (A.heal && state.companion.injury && state.time < state.companion.injury.until) state.companion.injury.until = state.time + (state.companion.injury.until - state.time) * A.heal;
+    const nowRitual = !ritual && isRitual(state, act.key);
     if (ch.length) updateStage(state);
-    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, scene: act.scene, used: act.used,
+    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, scene: act.scene, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
       relLines: ch.length ? [`${ch.join(', ')} (time together: ${A.name.toLowerCase()})`] : [] }];
   }
 
@@ -1921,7 +2074,7 @@
       state.ship.hull = Math.max(state.ship.hull, 10);
       res.lines.push(`Boarded: they took ${lostUnits} units of cargo and ${lostCr} credits.`);
       if (c) {
-        c.injury = { until: state.time + ENC.injury * (wears(state, 'her', 'armour') ? GEAR.injury : 1) };
+        c.injury = { until: state.time + ENC.injury * (wears(state, 'her', 'armour') ? GEAR.injury : 1) * (hasRoom(state, 'medbay') ? 0.5 : 1) };
         energyAdd(state, -40);
         stressAdd(state, 20);
         res.lines.push(`${companionName(state)} is hurt: her energy stays low for a while.`);
@@ -2189,7 +2342,10 @@
         if (e.wanted) return [3, `The captain gave you a gift: ${it.name}. This is exactly what you asked for: they listened, and it means a lot to you.`];
         return [big ? 3 : 2, `The captain gave you a gift: ${it.name}` + (e.repeat ? ' (you already got this recently; react briefly).' : big ? ' (a keepsake, something personal and meaningful; this matters to you).' : ' (a small everyday thing; a short reaction is enough).')];
       }
+      case 'roomBuilt': return [2, `The captain fitted a new room aboard: ${e.name}.`];
       case 'together': return [e.scene ? 3 : 1, `You and the captain spent time together: ${e.name.toLowerCase()}` + (e.used ? ` (using ${e.used})` : '') +
+        (e.speed ? (e.speed.abandoned ? ' The captain walked away from the game in the middle: it counts as your win.' : e.speed.won ? ` The captain won${e.speed.close ? ', barely' : ''}: you want a rematch.` : ` You won${e.speed.close ? ', barely' : ''}: tease the captain a little.`) + ` The score between you is ${e.speed.score[0]}:${e.speed.score[1]} (captain : you).` : '') +
+        (e.nowRitual ? ' This is becoming your thing, a ritual of yours.' : e.ritual ? ' It is your ritual: it feels like home.' : '') + (e.harvest ? ` The greenhouse gave a little harvest: ${e.harvest}.` : '') +
         (e.outcome === 'partial' ? '. You went along, but your heart was not quite in it.' : e.loves ? '. You love this.' : '.') + (e.again ? ' (Again today: it is nice, but not new.)' : '') + (e.scene ? ' Play the moment out: a short scene, in character.' : '')];
       case 'togetherNo': return [2, `The captain suggested: ${e.name.toLowerCase()}. You said no for now (the game decided; play it in character, kindly or not).`];
       case 'togetherStart': return [0, `You and the captain began: ${e.name.toLowerCase()}.`];
@@ -2299,7 +2455,8 @@
       case 'askWear': return e.line + (e.yes ? ` · she puts on ${e.name}` : '');
       case 'herDressed': return `${name} changed into ${e.names.join(', ')}.`;
       case 'togetherNo': return `${e.line} · ${name} says not now`;
-      case 'together': return `Time together: ${e.name}` + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
+      case 'roomBuilt': return null;
+      case 'together': return `Time together: ${e.name}` + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
       default: return null;
     }
   }
@@ -2669,7 +2826,8 @@
       if (act.type === 'travel') energyAdd(state, -0.05 * dt);
       if (act.type === 'drill' || act.type === 'scan') energyAdd(state, -0.15 * dt);
       if (act.type === 'craft' && act.job.help) energyAdd(state, -0.05 * dt);
-      if (state.companion) { const cz = cosiness(state); if (cz) stressAdd(state, -DECOR.perSec * cz * dt); }   // 0.7.1: a cosy ship   // her drones and hands at the bench
+      if (state.companion) { const cz = cosiness(state); if (cz) stressAdd(state, -DECOR.perSec * cz * dt); }   // 0.7.1: a cosy ship
+      if (state.companion) { const dd = Math.floor(state.time / REL.gameDay), T = together(state); if (T.lastDay !== dd) { T.lastDay = dd; ritualsTick(state); } }   // 0.9.1: missed rituals, once a game day   // her drones and hands at the bench
       if (act.type === 'rest') { energyAdd(state, 3 * dt); stressAdd(state, -1.5 * dt); }
       act.elapsed = Math.min(act.duration, act.elapsed + dt);
       if (act.type === 'travel') {
@@ -2881,6 +3039,11 @@
     skills(state);
     wardrobe(state);
     together(state);
+    if (!state.ship.rooms) state.ship.rooms = {};
+    if (state.together.speed && state.together.speed.live && state.companion) {   // 0.9.1: a card game left in the middle is a loss
+      const ev = finishSpeed(state, { won: false, abandoned: true });
+      if (ev.ok) recordEvents(state, ev.events);
+    }
     if (!state.scanned) state.scanned = {};
     if (!state.ship.up) state.ship.up = {};
     if (state.loc && state.loc.kind === 'station' && !state.act) dockRefill(state);
@@ -2909,6 +3072,8 @@
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
+    speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together,
     ADULT_TAGS, herLikes, herLimits, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
