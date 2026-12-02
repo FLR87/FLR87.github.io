@@ -1915,6 +1915,73 @@ test('0.7.1: a drone part given to her helps her drones a little (capped)', () =
   assert.ok(SD.crewEffects(s).help > h0);
 });
 
+// ---------- 0.8.0: equipment ----------
+test('0.8.0: the captain wears his own clothes by slot; giving or selling a worn thing takes it off', () => {
+  const s = benchAt(20); s.time = 5000;
+  const top = craftThing(s, 'top'), top2 = craftThing(s, 'top'), sculpt = craftThing(s, 'sculpture');
+  assert.ok(!SD.wearItem(s, sculpt.id).ok, 'a sculpture is not worn');
+  assert.ok(SD.wearItem(s, top.id).ok && SD.wardrobe(s).captain.top === top.id);
+  assert.ok(SD.wearItem(s, top2.id).ok && SD.wardrobe(s).captain.top === top2.id, 'one thing per slot');
+  assert.ok(SD.takeOff(s, 'captain', 'top').ok && !SD.wardrobe(s).captain.top);
+  SD.wearItem(s, top.id);
+  SD.giveThing(s, top.id);
+  assert.ok(!SD.wardrobe(s).captain.top, 'given away: no longer on the captain');
+  assert.ok(!SD.takeOff(s, 'her', 'top').ok, 'what she wears is her choice');
+});
+
+test('0.8.0: she decides about clothes she is given (taste, mood, stage, dice); for later / not her style; a rest may change her mind', () => {
+  const outs = { worn: 0, later: 0, kept: 0 };
+  for (let sd = 1; sd < 120; sd++) {
+    const s = benchAt(sd); s.time = 5000;
+    const r = SD.giveThing(s, craftThing(s, 'top').id);
+    outs[r.events[0].wear]++;
+  }
+  assert.ok(outs.worn && outs.later && outs.kept, JSON.stringify(outs));
+  // taste counts: a handmade thing that matches her interests, at a good stage, in a good mood, is worn more often
+  let liked = 0, plain = 0;
+  for (let sd = 1; sd < 120; sd++) {
+    const a = benchAt(sd); a.time = 5000; SD.setStartStage(a, 'close'); a.companion.mood = 'happy'; a.companion.character.interests = [{ hook: 'tag:romantic', why: '' }];
+    if (SD.giveThing(a, craftThing(a, 'top', { tags: ['clothing', 'romantic', 'handmade'] }).id).events[0].wear === 'worn') liked++;
+    const b = benchAt(sd); b.time = 5000; b.companion.mood = 'annoyed';
+    if (SD.giveThing(b, craftThing(b, 'top', { tags: ['clothing'], q: 1 }).id).events[0].wear === 'worn') plain++;
+  }
+  assert.ok(liked > plain * 1.5, `${liked} vs ${plain}`);
+  // something kept for later: a rest may change her mind
+  let changed = 0;
+  for (let sd = 1; sd < 200 && !changed; sd++) {
+    const s = benchAt(sd); s.time = 5000;
+    const t = craftThing(s, 'top');
+    if (SD.giveThing(s, t.id).events[0].wear !== 'later') continue;
+    s.loc = { kind: 'station' }; s.credits = 100; s.companion.rest = null;
+    SD.startRest(s); SD.recordEvents(s, run(s, 20));
+    if (SD.wardrobe(s).her.top === t.id) changed++;
+  }
+  assert.ok(changed, 'after a rest she puts on what she kept for later');
+});
+
+test('0.8.0: asking her to wear something is an attempt with dice (intimate things: intimacy); in danger her suit shows; the model sees what both wear', () => {
+  let yes = null, no = null;
+  for (let sd = 1; sd < 300 && !(yes && no); sd++) {
+    const s = benchAt(sd); s.time = 5000; SD.setStartStage(s, 'friends');
+    const t = craftThing(s, 'top'); SD.giveThing(s, t.id);
+    if (SD.wardrobe(s).her.top === t.id) continue;
+    const r = SD.askToWear(s, t.id);
+    assert.ok(r.ok && /^🎲 Request \(wear top\)/.test(r.events[0].line), r.events[0].line);
+    if (r.events[0].yes) { assert.strictEqual(SD.wardrobe(s).her.top, t.id); yes = s; } else no = s;
+  }
+  assert.ok(yes && no, 'both answers happen');
+  const s = benchAt(30); s.time = 5000; s.companion.settings.adult = true; SD.setStartStage(s, 'close');
+  const l = craftThing(s, 'lingerie', { tags: ['clothing', 'lingerie', 'explicit', 'handmade'] }); SD.giveThing(s, l.id);
+  if (SD.wardrobe(s).her.underwear !== l.id) assert.ok(/^🎲 Intimacy/.test(SD.askToWear(s, l.id).events[0].line), 'an intimate ask');
+  // what shows, and the model hears it
+  const g = benchAt(31); g.time = 5000;
+  const top = craftThing(g, 'top', { looks: 'a soft grey sweater with a crooked collar' }), suit = craftThing(g, 'armor', { looks: 'a scuffed armour vest' });
+  SD.wardrobe(g).her.top = top.id; SD.wardrobe(g).her.suit = suit.id; top.owner = 'her'; suit.owner = 'her';
+  assert.deepStrictEqual(SD.getState(g).outfit.her, ['a soft grey sweater with a crooked collar']);
+  g.encounter = { stage: 'open', type: 'meteors' };
+  assert.deepStrictEqual(SD.getState(g).outfit, { her: ['a scuffed armour vest'], captain: [], danger: true }, 'in danger the suit shows');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

@@ -111,6 +111,9 @@ for (let seed = 1; seed < 30; seed++) {
     // 0.7.1: put it on display, give it (or have it given back), and what the chat says
     for (const x of t.items.filter(x => x.unique)) { const r = SD.placeDecor(t, x.id); if (!r.ok) put('decor', r.reason); else SD.recordEvents(t, r.events); }
     for (const x of t.items.filter(x => x.unique || x.def.startsWith('mat.'))) { const r = SD.giveThing(t, x.id); if (r.ok) SD.recordEvents(t, r.events); else put('give', r.reason); }
+    // 0.8.0: ask her to wear what she was given; the captain wears and takes off
+    for (const x of t.items.filter(x => x.owner === 'her' && x.unique)) { const r = SD.askToWear(t, x.id); if (r.ok) SD.recordEvents(t, r.events); else put('wear', r.reason); }
+    put('wear', [SD.takeOff(t, 'her', 'top').reason, SD.takeOff(t, 'captain', 'head').reason]);
     notes(t);
   }
 }

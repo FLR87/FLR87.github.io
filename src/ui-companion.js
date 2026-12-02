@@ -131,13 +131,19 @@ function renderRel() {
   el.innerHTML = `<div style="font-size:12px;color:var(--dim)"><span>Mood: ${esc(r.mood)}</span> · <span data-ctx="stage">${esc(r.stage)}</span></div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
     `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>` +
     (SD.injured(state) ? `<div style="font-size:12px;color:var(--bad);margin-top:6px">Injured in a fight · energy stays at 50 or less · ~${Math.max(1, Math.ceil((state.companion.injury.until - state.time) / 60))} min of play</div>` : '') +
-    wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
+    outfitLine() + wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
   const g = $('giftbox'); if (!g) return;
   const have = SD.inventoryView(state).mine.stacks;
   g.innerHTML = have.length
     ? `<div style="font-size:12px;color:var(--dim);margin:8px 0 4px">Give from the ship locker:</div><div style="display:flex;flex-wrap:wrap;gap:6px">` +
       have.map(x => `<button ${x.shop && !x.crafted ? `data-give="${x.shop}"` : `data-givething="${x.id}"`} style="min-height:36px;padding:6px 10px;font-size:13px"><span${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.name)}</span> ×${x.qty}${x.crafted ? ' ✋' : ''}</button>`).join('') + `</div>`
     : `<div style="font-size:12px;color:var(--dim);margin-top:8px">No gifts aboard. Station → Shop.</div>`;
+}
+// What she is wearing now (0.8.0): her choice, or her work suit in danger.
+function outfitLine() {
+  const o = SD.outfitView(state);
+  if (!o.shown.length && !o.danger) return '';
+  return `<div id="outfit" style="font-size:12px;color:var(--dim);margin-top:6px">Wearing: <span data-notr>${o.shown.length ? o.shown.map(x => esc(x.name)).join(', ') : ''}</span>${!o.shown.length ? 'her work suit' : ''}${o.danger ? ' (danger)' : ''}</div>`;
 }
 // Her wants, with how long she will wait (game time moves only on missions).
 function wantsLine() {
@@ -292,6 +298,7 @@ function renderCharacter(v) {
      ${ta('directive', 'Response directive', c.directive, L.directive, 2)}
      ${ta('example', 'Example message', c.example, L.example, 3)}
      ${ta('player', 'Who you are (player persona)', c.player, L.player, 3)}
+     ${ta('playerLooks', 'Your appearance (she sees it; later also for pictures)', c.playerLooks, L.playerLooks, 2)}
      ${sld('sarcasm', 'Sarcasm', sl.sarcasm ?? 5)}${sld('openness', 'Openness', sl.openness ?? 5)}${sld('jealousy', 'Jealousy', sl.jealousy ?? 2)}${sld('initiative', 'Initiative (0 = follows your lead, 10 = acts first)', sl.initiative ?? 5)}
      <label class="f" for="ce-interests">Interests → personal wants (one per line: hook — why). Hooks: ${SD.HOOK_KEYS.join(', ')}</label>
      <textarea id="ce-interests" rows="4" placeholder="ore:crystal — for her drone prototype">${esc(Companion.interestsToText(c.interests))}</textarea>
@@ -303,7 +310,7 @@ function renderCharacter(v) {
      <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
 }
 function fillForm(o) {
-  for (const k of ['name', 'age', 'role', 'appearance', 'backstory', 'keyMemories', 'directive', 'example', 'player']) {
+  for (const k of ['name', 'age', 'role', 'appearance', 'backstory', 'keyMemories', 'directive', 'example', 'player', 'playerLooks']) {
     if (o[k] != null && $('ce-' + k)) $('ce-' + k).value = o[k];
   }
   if (Array.isArray(o.interests) && $('ce-interests')) $('ce-interests').value = Companion.interestsToText(o.interests);
@@ -319,7 +326,7 @@ function saveCharacter() {
   const c = cs().character, val = id => $('ce-' + id).value;
   const next = {
     name: val('name').trim(), age: Number(val('age')), role: val('role').trim(), appearance: val('appearance'), backstory: val('backstory'),
-    directive: val('directive'), example: val('example'), player: val('player'),
+    directive: val('directive'), example: val('example'), player: val('player'), playerLooks: val('playerLooks'),
     sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy'), initiative: +val('initiative') }, startStage: val('stage'),
   };
   const ints = Companion.interestsFromText(val('interests'), SD.HOOK_KEYS);

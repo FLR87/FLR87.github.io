@@ -521,7 +521,7 @@ I18N.add('ru', {
   'Not possible: {why}': 'Невозможно: {why}', 'The AI did not answer; guessed from keywords.': 'ИИ не ответил; угадано по ключевым словам.',
   'It will be: {cat}': 'Получится: {cat}', 'Missing: {list}': 'Не хватает: {list}', 'Uses: {list}': 'Уйдёт: {list}',
   'Chance {p} · ~{#n}s · quality {q} · {r}': 'Шанс {p} · ~{n} с · качество: {q} · {r}', 'decent': 'хорошая',
-  '{#n} × {tags}': '{n} × {tags}', 'anything': 'что угодно', '{a} or {b}': '{a} или {b}',
+  '{#n} × {tags}': '{n} × {tags}', 'anything': 'что угодно', '{#n} × {a} or {b}': '{n} × {a} или {b}', '{#n} × {a} or {b} or {c}': '{n} × {a}, {b} или {c}', '{#n} × {a} + {b}': '{n} × {a} + {b}',
   'Craft': 'Сделать', 'Change': 'Изменить', '~{#n}s of game time': '~{n} с игрового времени',
   'Making: {cat} · ~{#n}s left': 'Работа: {cat} · осталось ~{n} с', 'Working at the workbench': 'Работа за верстаком', 'Work started at the workbench.': 'Работа за верстаком началась.',
   'Named: {name}': 'Название: {name}', 'Name it': 'Дать название', 'ask the AI': 'спросить ИИ', 'handmade': 'самодельное',
@@ -548,4 +548,21 @@ I18N.add('ru', {
   'Cosiness {#a}/{#b}': 'Уют {a}/{b}', 'on display {#c}/{#d}': 'на виду {c}/{d}',
   'On display: {item}.': 'На виду: {item}.', 'Taken down: {item}.': 'Убрано: {item}.', 'She gave it back: {item}.': 'Она вернула: {item}.',
   'jewellery': 'украшение', 'cosy': 'уютное', 'art': 'искусство', 'drone': 'дрон', 'armour': 'броня', 'work': 'рабочее', 'clothing': 'одежда', 'explicit': 'откровенное', 'organic': 'органика', 'music': 'музыка', 'books': 'книги', 'water': 'вода',
+});
+
+// ---- 0.8.0: wardrobe ----
+I18N.add('ru', {
+  'Wardrobe': 'Гардероб', 'You': 'Ты', 'Wear': 'Надеть', 'Take off': 'Снять', 'wearing it': 'надето', 'for later': 'на потом', 'not her style': 'не её стиль',
+  'Ask her to wear it': 'Попросить надеть', 'an intimate ask: dice': 'интимная просьба: кубик', 'a request: dice': 'просьба: кубик',
+  'head': 'голова', 'bottom': 'низ', 'underwear': 'бельё', 'feet': 'обувь', 'accessory': 'аксессуар', 'suit / armour': 'костюм / броня',
+  'Nothing to wear yet: clothes, shoes and jewellery are made at the workbench.': 'Пока нечего надеть: одежда, обувь и украшения делаются на верстаке.',
+  'Nothing of yours to wear.': 'Твоих вещей для одевания нет.', 'She has nothing to wear from you yet. What you give her, she decides about herself.': 'От тебя она ещё ничего не носит. Что надевать из подаренного — решает сама.',
+  'in danger: her work suit shows': 'в опасности: виден её рабочий костюм', 'Wearing: {list}': 'Надето: {list}', 'her work suit': 'её рабочий костюм', '(danger)': '(опасность)',
+  'You put on {item}.': 'Надето: {item}.', 'You took off {item}.': 'Снято: {item}.',
+  '{name} put on {item}.': '{name} надела: {item}.', 'She put it on.': 'Она сразу надела.', 'She kept it for later.': 'Она оставила на потом.', 'She kept it, not her style.': 'Она оставила себе, но это не её стиль.',
+  '{line} · she puts on {item}': '{line} · она надевает: {item}',
+  'That is not something to wear.': 'Это не носят.', 'Nothing to take off there.': 'Там нечего снимать.', 'What she wears is her choice.': 'Что она носит — её выбор.', 'She is already wearing it.': 'Она уже это носит.',
+  'Your appearance (she sees it; later also for pictures)': 'Твоя внешность (её видит она; позже — и для картинок)',
+  'Request ({g})': 'Просьба ({g})', 'wear top': 'надеть верх', 'wear bottom': 'надеть низ', 'wear underwear': 'надеть бельё', 'wear feet': 'надеть обувь', 'wear accessory': 'надеть украшение', 'wear suit': 'надеть броню', 'wear head': 'надеть на голову',
+  'she puts on {item}': 'она надевает: {item}',
 });

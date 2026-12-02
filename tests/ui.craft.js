@@ -33,7 +33,7 @@ const C = require('../src/companion.js');
   await page.goto(url); await page.waitForTimeout(300);
   const saved = () => page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data));
   await page.click('nav button[data-view="ship"]'); await page.waitForTimeout(150);
-  const bench = () => page.locator('#view-ship .card', { hasText: 'Workbench' });
+  const bench = () => page.locator('#view-ship .card:has(h3:text-is("Workbench"))');
   if (!(await bench().textContent()).includes('Craft skill: level 0')) errors.push('no workbench card');
 
   // plan: pick both materials, write the idea

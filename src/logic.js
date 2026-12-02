@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.7.1';      // game build, shown in-game and in the file name
+  const BUILD = '0.8.0';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -110,7 +110,8 @@
       credits: 100,
       ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {} },
       items: [], itemSeq: 0,              // 0.6.0: everything material (ore, gifts…) — see ITEM_DEFS
-      skills: { craft: { xp: 0, recent: [] } },   // 0.7.0: the captain's craft skill (more skills later)
+      skills: { craft: { xp: 0, recent: [] } },
+      wardrobe: { captain: {}, her: {} },   // 0.8.0: slot -> item id, for each of you   // 0.7.0: the captain's craft skill (more skills later)
       sector: 0,
       loc: { kind: 'station' },          // station | asteroid | space
       pos: { x: CFG.station.x, y: CFG.station.y },
@@ -744,11 +745,93 @@
     if (treat) { if (it.unique) state.items = items(state).filter(x => x !== it); }   // eaten
     else if (it.unique) { it.owner = 'her'; it.keepsake = true; it.placed = false; it.givenAt = Math.floor(state.time); }
     else addItem(state, it.def, 1, { origin: 'given', owner: 'her', keepsake: true, q: it.q, cond: it.cond });
+    pruneWardrobe(state);
+    const wear = !treat && it.unique && slotOf(it) ? wearDecision(state, it) : null;   // 0.8.0: does she put it on?
     c.gifts.push({ item: null, t: state.time, tags: meaningful.length ? meaningful : tags });
     if (c.gifts.length > 40) c.gifts.splice(0, c.gifts.length - 40);
     if (ch.length) updateStage(state);
     const line = ch.length ? `${ch.join(', ')} (gift: ${name}${handmade ? ', handmade' : ''})` : null;
-    return { ok: true, events: [{ type: 'gift', itemId: it.id, name, tags, handmade, interest, treat, repeat: same, wanted, relLines: line ? [line] : capped ? [`no change, ${capped} (gift: ${name})`] : [] }] };
+    return { ok: true, events: [{ type: 'gift', itemId: it.id, name, tags, handmade, interest, treat, repeat: same, wanted, wear: wear ? wear.out : null, relLines: line ? [line] : capped ? [`no change, ${capped} (gift: ${name})`] : [] }] };
+  }
+
+  // ---------- 0.8.0: equipment — what each of you wears ----------
+  // Slots for both. The captain dresses himself; she decides about what she was given (taste, mood, stage, dice) and may
+  // be asked to wear something (an attempt with the usual dice and pressure). Realism: in danger the functional outfit
+  // (suit / armour) is what shows; the rest of the time, her choice. What both wear goes to the model.
+  const OUTFIT = { slots: ['head', 'top', 'bottom', 'underwear', 'feet', 'accessory', 'suit'], functional: ['suit'], dc: 10, later: 4, laterBonus: 2,
+    taste: { interest: 3, handmade: 2, rare: 1, fine: 1, rough: -1, stage: 1, good: 1, bad: -2 } };
+  const WEAR_WORD = { worn: 'put it on', later: 'kept it for later', kept: 'kept it, not her style' };
+  function wardrobe(state) { if (!state.wardrobe) state.wardrobe = { captain: {}, her: {} }; return state.wardrobe; }
+  function slotOf(x) { const D = ITEM_DEFS[x.def] || {}; return D.craft ? CRAFT.cats[D.craft].slot || null : D.slot || null; }
+  // nothing worn that no longer belongs to the one wearing it (given, sold, eaten)
+  function pruneWardrobe(state) {
+    const W = wardrobe(state);
+    for (const [who, owner] of [['captain', 'captain'], ['her', 'her']])
+      for (const sl of Object.keys(W[who])) { const it = items(state).find(x => x.id === W[who][sl]); if (!it || it.owner !== owner || slotOf(it) !== sl) delete W[who][sl]; }
+  }
+  function wearItem(state, itemId) {
+    const it = items(state).find(x => x.id === itemId && x.owner === 'captain');
+    if (!it || !slotOf(it)) return fail('That is not something to wear.');
+    if (itemTagsOf(it).includes('explicit') && !(state.companion && state.companion.settings.adult)) return fail('That needs adult content (18+) switched on.');
+    wardrobe(state).captain[slotOf(it)] = it.id;
+    return { ok: true, events: [{ type: 'dressed', who: 'captain', name: itemName(it), slot: slotOf(it) }] };
+  }
+  function takeOff(state, who, slot) {
+    const W = wardrobe(state);
+    if (!W[who] || !W[who][slot]) return fail('Nothing to take off there.');
+    if (who === 'her') return fail('What she wears is her choice.');
+    const it = items(state).find(x => x.id === W[who][slot]);
+    delete W[who][slot];
+    return { ok: true, events: [{ type: 'undressed', who, name: it ? itemName(it) : '', slot }] };
+  }
+  // Her taste about a thing to wear: the modifiers of her roll (what she likes, how it is made, her mood, the stage).
+  function tasteMods(state, it) {
+    const c = state.companion, tags = itemTagsOf(it), T = OUTFIT.taste, m = [];
+    const add = (v, label) => { if (v) m.push({ v, label }); };
+    add(interests(state).some(x => tagFits(x.hook, tags)) ? T.interest : 0, 'her taste');
+    add(tags.includes('handmade') ? T.handmade : 0, 'handmade');
+    add(itemRarity(it) >= 2 ? T.rare : 0, 'rare');
+    add(it.q >= 3 ? T.fine : it.q === 1 ? T.rough : 0, 'quality');
+    add(CHECK.stages.indexOf(c.stage || relStage(c.rel)) >= 2 ? T.stage : 0, 'stage');
+    add(['happy', 'playful', 'excited', 'tender'].includes(c.mood) ? T.good : ['annoyed', 'sad'].includes(c.mood) ? T.bad : 0, 'mood');
+    return m;
+  }
+  // When she gets something to wear: does she put it on? The roll is the game's; she only plays it out.
+  function wearDecision(state, it, bonus) {
+    const mods = tasteMods(state, it), mod = mods.reduce((t, x) => t + x.v, 0) + (bonus || 0);
+    const d20 = 1 + Math.floor(roll(state) * 20), total = d20 + mod;
+    const out = d20 === 20 || (d20 !== 1 && total >= OUTFIT.dc) ? 'worn' : total >= OUTFIT.dc - OUTFIT.later ? 'later' : 'kept';
+    it.wear = out;
+    if (out === 'worn') wardrobe(state).her[slotOf(it)] = it.id;
+    return { out, d20, mods, total };
+  }
+  // The captain asks her to wear one of her things: an attempt like any other (request; intimate things: intimacy).
+  function askToWear(state, itemId) {
+    const it = items(state).find(x => x.id === itemId && x.owner === 'her');
+    if (!it || !slotOf(it)) return fail('That is not something to wear.');
+    if (wardrobe(state).her[slotOf(it)] === it.id) return fail('She is already wearing it.');
+    const intimate = itemTagsOf(it).some(t => t === 'explicit' || t === 'lingerie');
+    const ck = resolveAttempt(state, { attempt: true, type: intimate ? 'intimacy' : 'request', size: intimate ? 2 : 1, goal: 'wear_' + slotOf(it) });
+    commitAttempt(state);
+    const yes = ck.outcome === 'success';
+    if (yes) { wardrobe(state).her[slotOf(it)] = it.id; it.wear = 'worn'; }
+    return { ok: true, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: ck.outcome, line: ck.line, yes }] };
+  }
+  // What shows: in danger her functional outfit (a suit / armour, or her work jumpsuit), otherwise her own choice.
+  function inDangerNow(state) {
+    const e = state.encounter, a = state.act;
+    if (e && (e.stage === 'open' || e.stage === 'fight')) return true;
+    if (a && a.type === 'drill' && state.loc.kind === 'asteroid') { const r = sectorOf(state).asteroids[state.loc.id]; return !!(r && (r.stability || 0) > 0); }
+    return false;
+  }
+  function outfitView(state) {
+    pruneWardrobe(state);
+    const W = wardrobe(state), list = who => OUTFIT.slots.filter(sl => W[who][sl]).map(sl => { const it = items(state).find(x => x.id === W[who][sl]); return { slot: sl, id: it.id, name: itemName(it), looks: it.looks || null }; });
+    const her = list('her'), danger = inDangerNow(state);
+    const shown = danger ? her.filter(x => OUTFIT.functional.includes(x.slot)) : her.filter(x => !OUTFIT.functional.includes(x.slot) || !her.some(y => y.slot === 'top'));
+    const hers = items(state).filter(x => x.owner === 'her' && slotOf(x)).map(x => ({ id: x.id, name: itemName(x), slot: slotOf(x), wear: W.her[slotOf(x)] === x.id ? 'wearing' : x.wear || 'kept', intimate: itemTagsOf(x).some(t => t === 'explicit' || t === 'lingerie') }));
+    const mine = items(state).filter(x => x.owner === 'captain' && slotOf(x)).map(x => ({ id: x.id, name: itemName(x), slot: slotOf(x), wearing: W.captain[slotOf(x)] === x.id }));
+    return { captain: list('captain'), her, shown, danger, hers, mine };
   }
 
   // ---------- 0.7.1: decor — things on display make the ship a home ----------
@@ -1924,6 +2007,7 @@
       locker: Object.entries(named('captain')).map(([k, n]) => `${n} x ${k}`),
       herThings: items(state).filter(x => x.owner === 'her').map(itemName),
       decor: decorItems(state).map(itemName), cosiness: cosiness(state),
+      outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
@@ -1961,12 +2045,16 @@
           const what = e.handmade ? ` The captain made it by hand for you (it is ${e.tags.filter(t => t !== 'handmade').slice(0, 4).join(', ')}).` : '';
           if (e.wanted) return [3, `The captain gave you ${e.name}. This is exactly what you asked for: they listened, and it means a lot to you.` + what];
           return [e.handmade || e.interest ? 3 : 2, `The captain gave you ${e.name}.` + what + (e.interest ? ' It matches something you really love.' : '') +
-            (e.treat ? ' Something to eat: you share it.' : '') + (e.repeat ? ' (You got something like this recently; react briefly.)' : '')];
+            (e.treat ? ' Something to eat: you share it.' : '') + (e.repeat ? ' (You got something like this recently; react briefly.)' : '') +
+            (e.wear === 'worn' ? ' You put it on right away.' : e.wear === 'later' ? ' You keep it to wear another time.' : e.wear === 'kept' ? ' You keep it, but it is not really your style; you will not wear it.' : '')];
         }
         const it = ITEMS[e.item], big = it.kind === 'keepsake' && !e.repeat;
         if (e.wanted) return [3, `The captain gave you a gift: ${it.name}. This is exactly what you asked for: they listened, and it means a lot to you.`];
         return [big ? 3 : 2, `The captain gave you a gift: ${it.name}` + (e.repeat ? ' (you already got this recently; react briefly).' : big ? ' (a keepsake, something personal and meaningful; this matters to you).' : ' (a small everyday thing; a short reaction is enough).')];
       }
+      case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
+      case 'dressed': return [1, `The captain put on ${e.name}.`];
+      case 'undressed': return [0, `The captain took off ${e.name}.`];
       case 'decor': return [1, e.placed ? `The captain put ${e.name} on display aboard.` : `The captain took ${e.name} down.`];
       case 'bought': return [0, `Bought ${ITEMS[e.item].name}.`];
       case 'assistAvoid': return [2, 'Your drone spotted a fracture in time; the drill stopped before it burst. No damage.'];
@@ -2026,6 +2114,10 @@
       if (!c.sectorsSeen) c.sectorsSeen = [0];
       if (!c.sectorsSeen.includes(state.sector)) { c.sectorsSeen.push(state.sector); rule = LIFE.jumpedNew; }
     } else if (e.type === 'rested') {
+      // 0.8.0: in a quiet moment she may try on what she kept for later
+      for (const it of items(state).filter(x => x.owner === 'her' && x.wear === 'later' && slotOf(x))) {
+        if (wearDecision(state, it, OUTFIT.laterBonus).out === 'worn') pushCompanionEvent(state, 'outfit', 2, `In a quiet moment you put on ${itemName(it)}, the one the captain gave you.`, { note: `${(c.character && c.character.name) || 'She'} put on ${itemName(it)}.`, noteKind: 'want' });
+      }
       const day = Math.floor(state.time / REL.gameDay);
       if (c.restDay !== day) { c.restDay = day; rule = CHECK.stages.indexOf(c.stage || relStage(c.rel)) >= 2 ? LIFE.restedClose : LIFE.rested; }
     }
@@ -2054,10 +2146,11 @@
       case 'gift': {
         if (e.returned) return `${name} gave it back: ${e.name} — too intimate for now.`;
         const nm = e.item ? ITEMS[e.item].name : e.name;
-        return `You gave ${name}: ${nm}` + (e.wanted ? ' — what she asked for.' : e.handmade ? ' — made by your hands.' : e.repeat ? ' (again).' : '.');
+        return `You gave ${name}: ${nm}` + (e.wanted ? ' — what she asked for.' : e.handmade ? ' — made by your hands.' : e.repeat ? ' (again).' : '.') + (e.wear ? ` She ${WEAR_WORD[e.wear]}.` : '');
       }
       case 'scanned': return null;
       case 'crafted': return e.line + (e.outcome === 'fail' ? ' · part of the materials spoilt' : '');
+      case 'askWear': return e.line + (e.yes ? ` · she puts on ${e.name}` : '');
       default: return null;
     }
   }
@@ -2081,7 +2174,7 @@
       if (importance > 0) {
         extra = extra || {};
         if (!extra.note) { const n = eventNote(state, e); if (n) extra.note = n; }
-        if (e.type === 'crafted') extra.noteKind = 'roll';
+        if (e.type === 'crafted' || e.type === 'askWear') extra.noteKind = 'roll';
         pushCompanionEvent(state, e.type, importance, text, extra);
       }
       // relationship changes from an encounter or a gift: their own coloured lines, after the event
@@ -2201,6 +2294,7 @@
     if (!it) return fail('Unknown item.');
     if (it.owner === 'her') return fail('That is hers. It cannot be sold.');
     it.placed = false;
+    if (wardrobe(state).captain[slotOf(it)] === it.id) delete wardrobe(state).captain[slotOf(it)];
     qty = Math.min(it.qty, Math.max(1, Math.floor(qty || it.qty)));
     let earned = 0;
     for (let i = 0; i < qty; i++) earned += itemPrice(state, it, i);
@@ -2631,6 +2725,7 @@
     if (state.v !== VERSION) throw new Error('version');
     items(state);
     skills(state);
+    wardrobe(state);
     if (!state.scanned) state.scanned = {};
     if (!state.ship.up) state.ship.up = {};
     if (state.loc && state.loc.kind === 'station' && !state.act) dockRefill(state);
@@ -2659,6 +2754,7 @@
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,

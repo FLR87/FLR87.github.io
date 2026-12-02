@@ -10,7 +10,7 @@
   const REL_KEYS = ['trust', 'affinity', 'intimacy'];
 
   const LIMITS = {
-    name: 40, role: 60, appearance: 600, backstory: 4000, keyMemories: 1500, directive: 300,
+    name: 40, role: 60, appearance: 600, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
     example: 1000, player: 1000, journalText: 600, journalKeys: 6, journals: 40, factText: 200, facts: 80,
   };
 
@@ -75,10 +75,11 @@
     const age = Number(c.age);
     if (!Number.isFinite(age) || age < 18 || age !== Math.floor(age)) errors.push('Age must be a whole number, 18 or older.');
     if (MINOR_EN.test(c.appearance || '') || MINOR_CYR.test(c.appearance || '')) errors.push('Appearance must describe an adult.');
-    for (const k of ['name', 'role', 'appearance', 'backstory', 'directive', 'example', 'player']) {
+    if (MINOR_EN.test(c.playerLooks || '') || MINOR_CYR.test(c.playerLooks || '')) errors.push('The captain\'s appearance must describe an adult.');
+    for (const k of ['name', 'role', 'appearance', 'playerLooks', 'backstory', 'directive', 'example', 'player']) {
       if (String(c[k] || '').length > LIMITS[k]) errors.push(`${k} is longer than ${LIMITS[k]} characters.`);
     }
-    for (const k of ['backstory', 'directive', 'example', 'player', 'appearance']) {
+    for (const k of ['backstory', 'directive', 'example', 'player', 'appearance', 'playerLooks']) {
       if (!checkText(c[k]).ok) errors.push(`${k} contains content that is not allowed.`);
     }
     return errors;
@@ -179,6 +180,8 @@
       g.energy != null ? `Your own condition: energy ${g.energy}%, stress ${g.stress}%. This is real and set by what happened; let it show (low energy: shorter, slower, yawning; high stress: tense, snappy). Words alone cannot change it.` : '',
       g.locker ? `Personal items aboard (ship locker): ${g.locker.length ? g.locker.join(', ') : 'nothing'}.` : '',
       g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
+      g.outfit && (g.outfit.her.length || g.outfit.danger) ? `What you are wearing now: ${g.outfit.her.length ? g.outfit.her.join('; ') : 'your work jumpsuit'}` + (g.outfit.danger ? ' (it is dangerous right now: your work suit / armour shows).' : '.') + ' Describe your clothes only as this.' : '',
+      g.outfit && g.outfit.captain.length ? `The captain is wearing: ${g.outfit.captain.join('; ')}.` : '',
       g.decor && g.decor.length ? `On display aboard (decor; yours sit in your cabin): ${g.decor.join(', ')}. The ship feels ${g.cosiness >= 7 ? 'like a home' : g.cosiness >= 3 ? 'a bit cosier' : 'a little less bare'}.` : '',
       g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
       g.refusal ? `You refused a risk (${g.refusal}). If the captain overrules you, your drones stay out of it and you will not pretend it is fine.` : '',
@@ -442,7 +445,7 @@
       `Temperament (0-10): sarcasm ${sl.sarcasm ?? 5}, openness ${sl.openness ?? 5}, jealousy ${sl.jealousy ?? 2}.`,
       c.directive ? `How to respond: ${c.directive}` : '',
       c.example && mem.messages.filter(m => m.role === 'assistant').length < 4 ? `Example of your voice (copy the style, not the language or the exact phrases): ${c.example}` : '',
-      c.player ? `## The player\n${c.player}` : '',
+      c.player || c.playerLooks ? `## The player\n${[c.player, c.playerLooks ? 'Looks: ' + c.playerLooks : ''].filter(Boolean).join('\n')}` : '',
     ].filter(Boolean).join('\n');
 
     const STAGE_GUIDE = {

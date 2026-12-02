@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.7.1** · Handmade gifts, decor, drone parts · 2026-12-02
+Build: **0.8.0** · Equipment: what each of you wears, her choice · 2026-12-02
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,11 +12,12 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.7.1) at a glance
+## The game today (0.8.0) at a glance
 - **World:** procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
 - **Craft (0.7.0):** a workbench in the Ship tab: 1-4 stacks + an idea in your words → the model only picks a category (13: jewellery, clothes, lingerie 18+, shoes, armour patch, decor, lamp, planter, music box, drone part, treat, sculpture) → the code checks materials by tags, rolls d20 + skill + her help (fixed in the save), spends game time → a unique handmade thing named by the model (safety-checked); craft skill. Anything (handmade, found, a material) can be a gift; decor on display makes the ship cosy; a drone part helps her drones.
+- **Equipment (0.8.0):** slots for both; the captain dresses himself; she decides about clothes she is given (taste, mood, stage, dice: wears / later / not her style), may change her mind after a rest, and can be asked (an attempt with dice); in danger her suit shows; the model knows what both wear; the captain's appearance field.
 - **Items and trade (0.6):** everything material is an item (template, quality, condition, origin, owner); 4 station types with their own stock, gift shop and attitude; saturation both ways, a spread on every purchase; loot from wrecks, pirates, rescues, meteor streams, deep rock; wear on crates.
 - **Threat (0.5):** encounters (pirates, distress, wrecks, meteors) with visible costs and chances; she prefers an option and may insist; a full-screen turn-based fight with power distribution, abilities and her actions; losing means being boarded and her injury.
 - **Her (0.2-0.5):** Kindroid-style character and memory; energy and stress from events; trust / affinity / intimacy with stages by meaning and a daily cap; dice for attempts with pressure; her wishes (universal and from her interests, by tags), promises, refusals of risk; appreciation; reports with exact numbers; reactions to events.
@@ -24,7 +25,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. **0.8.0 — equipment**: slots for both, functional and visible outfits, her decision to wear a gift (taste by tags, stage, mood, dice), what she wears goes to the prompt; the captain's appearance field. Then 0.8.1: the adult wardrobe (18+), armour and work clothes with capped effects.
+1. **0.8.1 — the adult wardrobe and functional gear**: adult wardrobe (18+), armour and work clothes with capped effects (protection in danger and fights, a small work bonus), the workbench category «intimate toy» (18+, from close, her limits, her consent by dice — owner's decision); she may change clothes by circumstances (work / rest / a date).
 3. 0.8.0 / 0.8.1 — equipment for both (functional and visible outfits), her choice to wear a gift, the adult wardrobe (18+), armour and work clothes with capped effects; the captain's appearance field.
 4. Layer 0.9 — **ship interior and shared activities** (approved direction, TZ section): rooms, activities with her will, rituals, the card game Speed (Spit), joint projects, moments, the drinks machine «Поцілунок Безодні» with tipsy events (consent rules in code), intimacy with her cabin and consent; scenes played by the model or as a short summary — the player's choice.
 4b. Layer 0.10 — procedural contracts and NPCs (proposal).
@@ -42,7 +43,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (119)
+node tests/logic.test.js      # logic tests (122)
 node tests/companion.test.js  # companion + contract tests (65)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -54,6 +55,7 @@ node tests/ui.combat.js       #   full-screen combat: enter, reload, exit
 node tests/ui.i18n.js         #   languages: switch, every tab, an encounter and a fight in Ukrainian
 node tests/ui.inventory.js    #   inventory, station shop, a 0.5-format save
 node tests/ui.craft.js        #   workbench: plan, craft, the result, display it, give it, Ukrainian
+node tests/ui.wardrobe.js     #   wardrobe: the captain dresses, a gift to wear, her decision, asking her, Ukrainian
 ```
 Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/spacedream.html`, or `SD_PAGE=../site/index.html` for the split site.
 
@@ -69,6 +71,17 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.8.0 — equipment: what each of you wears
+- Slots for both (`OUTFIT.slots`: head, top, bottom, underwear, feet, accessory, suit), `state.wardrobe` = slot → item id for the captain and for her. Wearable things: crafted clothes, shoes, jewellery, lingerie (18+), armour patches.
+- The captain dresses himself (`wearItem`, `takeOff`); a worn thing given away or sold comes off.
+- She decides about clothes she is given (`wearDecision`): d20 + her taste (`tasteMods`: matches her interests +3, handmade +2, rare +1, quality ±1, stage friends+ +1, mood +1 / −2) vs 10: puts it on (worn) / keeps it for later (short by ≤4) / keeps it, not her style. After a rest she may try on what she kept for later (+2). What she wears is her choice: the captain cannot take it off.
+- "Ask her to wear it" (`askToWear`): an attempt through the usual dice and pressure — a request (size 1) or, for intimate things, intimacy (size 2); the 🎲 line goes to the chat.
+- Realism: in danger (an open encounter, a fight, drilling unstable rock) her suit / armour shows (or her work jumpsuit); otherwise her choice.
+- The model sees what she wears (the items' "looks" lines) and what the captain wears, and the new character-sheet field "Your appearance" (`playerLooks`, safety-checked, adults only).
+- UI: Wardrobe card in the Ship tab (you: wear / take off; her: wearing / for later / not her style, ask her), "Wearing: …" on her card in Comms, gift notes say what she did with it.
+- i18n: neutral wording for the captain ("Вдягнено / Знято"), precise patterns for the workbench needs (no general "a or b").
+- Tests: 122 logic + 65 companion + 13 i18n + 8 browser tests (new `tests/ui.wardrobe.js`). Coverage ~3300 lines, 0 untranslated in both languages.
 
 ## 0.7.1 — handmade gifts, decor, drone parts
 - `giveThing`: anything but ore can be a gift — handmade, found, a material (one unit). What it means is computed: base by rarity (`GIFTS.aff` / `stress`), +1 if handmade (+1 intimacy from "friends"), +2 if it matches one of her interests by tag; diminishing returns by tags within the gift window (unless she asked for it); everything through the daily cap. A treat is eaten (energy), other things become hers (keepsake).

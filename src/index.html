@@ -260,6 +260,9 @@ function handle(events) {
       case 'hazard': line(LINES.hazard); sys(`Hazard: hull -${e.dmg}` + (e.lostUnit ? ', 1 unit lost' : '')); if (e.worn && e.worn.length) sys(`Crates knocked about: ${e.worn.map(w => SD.ITEM_DEFS[w.def].name).join(', ')}.`); break;
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
       case 'craftStart': sys('Work started at the workbench.'); break;
+      case 'askWear': sys(e.line); break;
+      case 'dressed': sys(`You put on ${e.name}.`); break;
+      case 'undressed': sys(`You took off ${e.name}.`); break;
       case 'decor': sys(e.placed ? `On display: ${e.name}.` : `Taken down: ${e.name}.`); break;
       case 'crafted': sys(e.line); if (e.outcome !== 'fail') setTimeout(() => nameCraft(e.itemId), 0); break;
       case 'sold': line(e.earned > 200 ? LINES.sold_big : LINES.sold); sys(`Sold ${e.units} units for ${e.earned} cr.`); break;
@@ -653,11 +656,25 @@ function workbenchCard() {
   }
   return h + `<div class="why"></div></div>`;
 }
+// ---------- wardrobe (0.8.0): what you wear (your choice) and what she wears (hers) ----------
+const SLOT_LABEL = { head: 'head', top: 'top', bottom: 'bottom', underwear: 'underwear', feet: 'feet', accessory: 'accessory', suit: 'suit / armour' };
+const WEAR_LABEL = { wearing: 'wearing it', later: 'for later', kept: 'not her style' };
+function wardrobeCard() {
+  const o = SD.outfitView(state), her = esc(cs().character ? cs().character.name : 'Crew');
+  if (!o.mine.length && !o.hers.length && !o.captain.length) return `<div class="card"><h3>Wardrobe</h3><p class="t2">Nothing to wear yet: clothes, shoes and jewellery are made at the workbench.</p></div>`;
+  let h = `<div class="card"><h3>Wardrobe</h3>`;
+  h += `<p><b>You</b></p>` + (o.mine.length ? o.mine.map(x => `<div class="item inv"><div class="row"><div><b${x.wearing ? '' : ''} data-notr>${esc(x.name)}</b><div class="t2">${esc(SLOT_LABEL[x.slot])}${x.wearing ? ' · wearing it' : ''}</div></div><div class="act">` +
+    (x.wearing ? button('Take off', () => invAct('takeOff', 'captain', x.slot)) : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id))) + `</div></div></div>`).join('') : `<p class="t2">Nothing of yours to wear.</p>`);
+  h += `<p style="margin-top:8px"><b>${her}</b>${o.danger ? ' · in danger: her work suit shows' : ''}</p>` + (o.hers.length ? o.hers.map(x => `<div class="item inv"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${esc(SLOT_LABEL[x.slot])} · ${esc(WEAR_LABEL[x.wear] || x.wear)}</div></div><div class="act">` +
+    (x.wear === 'wearing' ? '' : button('Ask her to wear it', () => { invAct('askToWear', x.id); if (typeof maybeReact === 'function') maybeReact(true); }, why('askToWear', x.id), { sub: x.intimate ? 'an intimate ask: dice' : 'a request: dice' })) + `</div></div></div>`).join('') :
+    `<p class="t2">She has nothing to wear from you yet. What you give her, she decides about herself.</p>`);
+  return h + `<div class="why"></div></div>`;
+}
 function renderShip() {
   handlers = {};
   const st = state.stats, min = Math.floor(state.time / 60);
   $('view-ship').innerHTML =
-    inventoryCard() + workbenchCard() +
+    inventoryCard() + workbenchCard() + wardrobeCard() +
     `<div class="card"><h3>Ship</h3><table>
       <tr><td>Hold capacity</td><td class="n">${state.ship.cargoMax}</td></tr>
       <tr><td>Max hull</td><td class="n">${SD.hullMax(state)}</td></tr>
