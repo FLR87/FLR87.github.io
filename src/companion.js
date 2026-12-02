@@ -24,7 +24,7 @@
     factEvery: 8,          // extract facts after this many player messages
     journalsMax: 3,
     replyTokens: 1500,     // headroom: you pay only for tokens actually generated
-    smallReactTokens: 350, // reactions to small things stay short (cut cleanly at a sentence if needed)
+    smallReactTokens: 500, // reactions to small things stay short (cut cleanly at a sentence if needed; 350 cut too often)
   };
 
   // ---------- data ----------

@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.4.6.14';      // game build, shown in-game and in the file name
+  const BUILD = '0.4.7.15';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -250,7 +250,9 @@
     if (!state.locker || !state.locker[id]) return fail(`You do not have ${it.name.toLowerCase()} aboard.`);
     const c = state.companion;
     if (!c.gifts) c.gifts = [];
-    const same = c.gifts.filter(g => g.item === id && state.time - g.t < GIFT_WINDOW).length;
+    // something she asked for never counts as a stale repeat: it is what she wanted
+    const wanted = (c.wants ? c.wants.active : []).some(w => w.kind === 'gift' || w.kind === 'calm' || w.hook === 'item:' + it.cat);
+    const same = wanted ? 0 : c.gifts.filter(g => g.item === id && state.time - g.t < GIFT_WINDOW).length;
     const mult = Math.pow(0.5, same);
     state.locker[id]--;
     if (!state.locker[id]) delete state.locker[id];
@@ -261,7 +263,7 @@
     if (c.gifts.length > 40) c.gifts.splice(0, c.gifts.length - 40);
     if (it.kind === 'keepsake') { if (!c.owned) c.owned = []; c.owned.push({ item: id, t: Math.floor(state.time) }); }
     updateStage(state);
-    return { ok: true, events: [{ type: 'gift', item: id, repeat: same }] };
+    return { ok: true, events: [{ type: 'gift', item: id, repeat: same, wanted }] };
   }
 
   function startRest(state) {
@@ -520,7 +522,9 @@
     else if (stage === 2) add(wishes, { kind: 'together' });
     if (state.time - W.lastNew > WANT.newPlaceAfter) add(wishes, { kind: 'newPlace' });
     if (state.time - lastGift > WANT.giftAfter) add(wishes, { kind: 'gift' });
+    const justGot = cat => (c.gifts || []).some(g => ITEMS[g.item] && ITEMS[g.item].cat === cat && state.time - g.t < GIFT_WINDOW);
     for (const it of interests(state)) {
+      if (it.hook.startsWith('item:') && justGot(it.hook.slice(5))) continue;   // she just got this kind of thing: no want for it
       const w = { kind: 'hook', hook: it.hook, why: String(it.why || '').slice(0, 80) };
       if (it.hook.startsWith('ore:')) w.need = WANT.oreNeed;
       if (it.hook === 'act:drill') w.need = WANT.drillNeed;
@@ -663,6 +667,7 @@
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
       case 'gift': {
         const it = ITEMS[e.item], big = it.kind === 'keepsake' && !e.repeat;
+        if (e.wanted) return [3, `The captain gave you a gift: ${it.name}. This is exactly what you asked for: they listened, and it means a lot to you.`];
         return [big ? 3 : 2, `The captain gave you a gift: ${it.name}` + (e.repeat ? ' (you already got this recently; react briefly).' : big ? ' (a keepsake, something personal and meaningful; this matters to you).' : ' (a small everyday thing; a short reaction is enough).')];
       }
       case 'bought': return [0, `Bought ${ITEMS[e.item].name}.`];

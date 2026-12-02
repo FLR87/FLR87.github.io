@@ -678,6 +678,28 @@ test('wants: none in danger; she knows her wishes through getState', () => {
   assert.ok(typeof SD.getState(s).wants[0].desc === 'string');
 });
 
+test('0.4.7: a gift she asked for is never a stale repeat; no want for what she just got', () => {
+  const s = withChar(7, [{ hook: 'item:tech', why: 'for her drones' }]);
+  s.credits = 1000;
+  assert.ok(SD.buyItem(s, 'modkit').ok && SD.buyItem(s, 'modkit').ok);
+  const g1 = SD.giveItem(s, 'modkit').events[0];
+  assert.strictEqual(g1.repeat, 0);
+  SD.wants(s).active.push({ id: 'w9', kind: 'hook', hook: 'item:tech', born: s.time, due: s.time + 480, level: 0, got: 0 });
+  const a0 = s.companion.rel.trust;
+  const g2 = SD.giveItem(s, 'modkit').events[0];
+  assert.strictEqual(g2.repeat, 0, 'wanted: counts in full');
+  assert.strictEqual(g2.wanted, true);
+  assert.strictEqual(s.companion.rel.trust, a0 + 2, 'full keepsake effect, not halved');
+  const [imp, text] = SD.eventInfo(g2);
+  assert.strictEqual(imp, 3);
+  assert.ok(/exactly what you asked for/.test(text) && !/already got this/.test(text));
+  // fresh tech gift in the window: tech is not wanted again right now
+  SD.wants(s).active = [];
+  for (let i = 0; i < 6; i++) busy(s, 245);
+  const techWants = SD.wants(s).history.concat(SD.wants(s).active).filter(w => (w.key || w.hook) === 'item:tech');
+  assert.strictEqual(techWants.length, 0, 'no tech want while the last tech gift is fresh');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

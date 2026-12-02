@@ -46,7 +46,8 @@ async function readInterests(fillEditor) {
 function trackUsage(r) {
   if (r && r.usage) lastUsage = r.usage;
   if (r && r.classified) lastCheckTokens = r.classified.tokens;
-  if (r && r.cut) note(`Reply cut off: hit the ${r.cut.limit}-token limit (${r.cut.out} output tokens, ${r.cut.reasoning} of them hidden reasoning); shown up to the last full sentence.`, 'bad');
+  // the short cap on small reactions is intended: trimmed silently; only a real cut gets the red note
+  if (r && r.cut && r.cut.limit >= Companion.CFG.replyTokens) note(`Reply cut off: hit the ${r.cut.limit}-token limit (${r.cut.out} output tokens, ${r.cut.reasoning} of them hidden reasoning); shown up to the last full sentence.`, 'bad');
 }
 function usageLine() {
   if (!lastUsage) return '';
