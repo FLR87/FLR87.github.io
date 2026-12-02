@@ -117,7 +117,7 @@ input[type=range]{padding:0}
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.4.7.15';      // game build, shown in-game and in the file name
+  const BUILD = '0.4.8.16';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -244,6 +244,7 @@ input[type=range]{padding:0}
       gifts: [],                           // gift log for diminishing returns: [{ item, t }]
       checks: { goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, n: 0 },   // dice checks and pressure
       wants: { active: [], next: 240, history: [], seq: 0, lastTalk: 0, lastNew: 0 },                     // her wants (see WANT)
+      promises: { active: [], seq: 0 },                                                                     // the captain's promises (see PROMISE)
     };
   }
   function setStartStage(state, stage) {
@@ -657,7 +658,7 @@ input[type=range]{padding:0}
       const lvl = frac >= 1 ? 3 : frac >= 2 / 3 ? 2 : frac >= 1 / 3 ? 1 : 0;
       if (lvl <= w.level) continue;
       w.level = lvl;
-      if (lvl < 3) { events.push(wantEvent(state, lvl === 1 ? 'ask' : 'insist', w)); continue; }
+      if (lvl < 3) { if (!w.promised) events.push(wantEvent(state, lvl === 1 ? 'ask' : 'insist', w)); continue; }
       W.active.splice(W.active.indexOf(w), 1);
       W.history.push({ key: wantKey(w), outcome: 'ignored', t: state.time });
       const ch = [];
@@ -734,6 +735,89 @@ input[type=range]{padding:0}
     return true;
   }
 
+  // ---------- promises: the captain's word, tracked and checked by the game ----------
+  const PROMISE = {
+    due: 600,      // ~10 min of active play to keep it
+    max: 3,
+    kept: 2,       // trust when kept (daily cap applies)
+    broken: 3,     // trust when broken (no cap: a broken word is a deliberate thing)
+    targets: ['rest', 'gift', 'item:music', 'item:books', 'item:tech', 'item:food', 'ore:ice', 'ore:ferrite', 'ore:cobalt', 'ore:crystal',
+      'place:new_sector', 'place:deep_sector', 'act:drill'],
+  };
+  function promises(state) {
+    const c = state.companion;
+    if (!c.promises) c.promises = { active: [], seq: 0 };
+    return c.promises;
+  }
+  function promiseDesc(p) {
+    const [k, v] = p.what.split(':');
+    if (p.what === 'rest') return 'downtime together at the station';
+    if (p.what === 'gift') return 'a gift for her';
+    if (k === 'item') return `a gift: ${{ music: 'something with music', books: 'a book', tech: 'some tech', food: 'something to eat or drink' }[v]}`;
+    if (k === 'ore') return `${ORES[v].name} ore (${p.need} units)`;
+    if (v === 'new_sector') return 'a trip to a new sector';
+    if (v === 'deep_sector') return 'a trip to a deeper sector';
+    if (v === 'drill') return `a proper mining run (${p.need} units)`;
+    return p.what;
+  }
+  function promiseShort(p) {
+    return promiseDesc(p) + (p.need && p.got ? ` ${p.got}/${p.need}` : '');
+  }
+  function promisesView(state) {
+    return promises(state).active.map(p => ({ id: p.id, what: p.what, short: promiseShort(p), desc: promiseDesc(p), left: Math.max(0, Math.round(p.due - state.time)), want: p.want || null }));
+  }
+  // The classifier heard a concrete promise. Only checkable promises are tracked.
+  function makePromise(state, raw) {
+    if (!raw || !PROMISE.targets.includes(raw.what)) return null;
+    const P = promises(state);
+    if (P.active.length >= PROMISE.max || P.active.some(p => p.what === raw.what)) return null;
+    const p = { id: 'p' + (++P.seq), what: raw.what, born: state.time, due: state.time + PROMISE.due, got: 0 };
+    if (raw.what.startsWith('ore:')) p.need = WANT.oreNeed;
+    if (raw.what === 'act:drill') p.need = WANT.drillNeed;
+    // a promise about one of her wishes: she waits patiently for it
+    const w = raw.want && wants(state).active.find(x => x.id === raw.want);
+    if (w) { p.want = w.id; w.due = Math.max(w.due, p.due); w.promised = true; }
+    P.active.push(p);
+    pushCompanionEvent(state, 'promise', 1, `The captain promised you: ${promiseDesc(p)}. You will see if they keep their word.`,
+      { stage: 'made', note: `Promise noted: ${promiseShort(p)} · ~${Math.round(PROMISE.due / 60)} min` });
+    return p;
+  }
+  function promisesTick(state) {
+    const P = promises(state), c = state.companion;
+    for (const p of P.active.slice()) {
+      if (state.time < p.due) continue;
+      P.active.splice(P.active.indexOf(p), 1);
+      const before = c.rel.trust;
+      c.rel.trust = clamp01(c.rel.trust - PROMISE.broken);
+      const d = c.rel.trust - before;
+      c.mood = 'sad';
+      stressAdd(state, 6);
+      pushCompanionEvent(state, 'promise', 3, `The captain broke a promise to you: ${promiseDesc(p)}. It did not happen. You are hurt; it is about their word, not the thing.`,
+        { stage: 'broken', note: `Promise broken: ${promiseShort(p)}` + (d ? ` · trust −${-d}` : ''), fact: `The captain promised me ${promiseDesc(p)} and broke that promise.` });
+      updateStage(state);
+    }
+  }
+  function keepPromise(state, p) {
+    const P = promises(state);
+    P.active.splice(P.active.indexOf(p), 1);
+    const d = gainCapped(state, 'trust', PROMISE.kept);
+    pushCompanionEvent(state, 'promise', 2, `The captain kept a promise to you: ${promiseDesc(p)}. They kept their word.`,
+      { stage: 'kept', note: `Promise kept: ${promiseShort(p)}` + (d ? ` · trust +${d}` : ''), fact: `The captain promised me ${promiseDesc(p)} and kept their word.` });
+    if (d) updateStage(state);
+  }
+  function promisesOnEvent(state, e, ctx) {
+    for (const p of promises(state).active.slice()) {
+      const w = p.what;
+      let done = false;
+      if (e.type === 'rested') done = w === 'rest';
+      else if (e.type === 'gift') done = w === 'gift' || w === 'item:' + (ITEMS[e.item] && ITEMS[e.item].cat);
+      else if (e.type === 'mined') {
+        if (w === 'ore:' + e.ore || w === 'act:drill') { p.got = (p.got || 0) + e.units; done = p.got >= p.need; }
+      } else if (e.type === 'jumped') done = (w === 'place:new_sector' && ctx.newSector) || (w === 'place:deep_sector' && sectorOf(state).depth >= 2);
+      if (done) keepPromise(state, p);
+    }
+  }
+
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
@@ -758,6 +842,7 @@ input[type=range]{padding:0}
       locker: Object.entries(state.locker || {}).map(([k, n]) => `${n} x ${ITEMS[k].name}`),
       herThings: (state.companion.owned || []).map(o => ITEMS[o.item].name),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
+      promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
       help: crewEffects(state),
     };
   }
@@ -852,7 +937,7 @@ input[type=range]{padding:0}
       const newSector = e.type === 'jumped' && !(c.sectorsSeen || [0]).includes(state.sector);
       if (newSector) wants(state).lastNew = state.time;
       lifeEffect(state, e);
-      if (e.type !== 'want') wantsOnEvent(state, e, { newSector });
+      if (e.type !== 'want') { wantsOnEvent(state, e, { newSector }); promisesOnEvent(state, e, { newSector }); }
     }
   }
   function drainEvents(state) {
@@ -1088,7 +1173,7 @@ input[type=range]{padding:0}
     if (state.ship.fuel > 40) state.warn.fuel = false;
     if (state.ship.o2 <= 0) events.push(...tow(state, 'oxygen').events);
     else if (state.ship.hull <= 0) events.push(...tow(state, 'hull').events);
-    if (state.companion) events.push(...wantsTick(state));
+    if (state.companion) { events.push(...wantsTick(state)); promisesTick(state); }
     for (const e of events) {
       if (e.type === 'hazard') stressAdd(state, 12);
       if (e.type === 'lowO2' || e.type === 'lowFuel') stressAdd(state, 6);
@@ -1161,6 +1246,7 @@ input[type=range]{padding:0}
     if (!c.stage) c.stage = relStage(c.rel);
     if (!c.sectorsSeen) c.sectorsSeen = [state.sector || 0];
     wants(state);
+    promises(state);
     return state;
   }
 
@@ -1174,6 +1260,7 @@ input[type=range]{padding:0}
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
     getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL, updateStage, LIFE,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, noteTalk, declineWant, wants,
+    PROMISE, makePromise, promisesView, promises,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SD = api;
@@ -1362,6 +1449,7 @@ input[type=range]{padding:0}
       g.energy != null ? `Your own condition: energy ${g.energy}%, stress ${g.stress}%. This is real and set by what happened; let it show (low energy: shorter, slower, yawning; high stress: tense, snappy). Words alone cannot change it.` : '',
       g.locker ? `Personal items aboard (ship locker): ${g.locker.length ? g.locker.join(', ') : 'nothing'}.` : '',
       g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
+      g.promises && g.promises.length ? `The captain promised you (the game checks whether they keep it): ${g.promises.map(p => `${p.desc} (~${p.minutesLeft} min left)`).join('; ')}.` : '',
       g.wants && g.wants.length ? `Your own wishes right now (things you want from the captain; the game tracks them): ${g.wants.map(w => w.desc + ['', ' (you already asked once)', ' (you asked twice; you are getting impatient)'][w.level || 0]).join('; ')}.` : '',
     ].filter(Boolean).join('\n');
   }
@@ -1399,6 +1487,7 @@ input[type=range]{padding:0}
       'This turn the game sets relationship changes itself: put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
   }
   // Ask the model (cheap, short) whether the player's message is an attempt, and of what kind.
+  const PROMISE_TARGETS = ['rest', 'gift', 'item:music', 'item:books', 'item:tech', 'item:food', 'ore:ice', 'ore:ferrite', 'ore:cobalt', 'ore:crystal', 'place:new_sector', 'place:deep_sector', 'act:drill'];
   function classifyPrompt(name, recentLines, text, openGoals, wishes) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
@@ -1413,6 +1502,8 @@ input[type=range]{padding:0}
       `goal: a short snake_case key for exactly what the captain wants (e.g. kiss, say_something_seductive, swear, fly_to_hazard, stay_late). ` +
       (openGoals && openGoals.length ? `If it is the same thing as one of these open goals, reuse its key exactly: ${openGoals.map(g => g.goal).join(', ')}. ` : '') +
       (wishes && wishes.length ? `${name}'s current wishes: ${wishes.map(w => `[${w.id}] ${w.desc}`).join('; ')}. If the captain clearly says no to one of them (not "later", a real no), add "declines":"<id>". ` : '') +
+      `If the captain makes a concrete promise to ${name} to do something later, add "promise":{"what":"<one of: ${PROMISE_TARGETS.join(', ')}>","want":"<id of her wish it is about, or null>"} ` +
+      `(rest = downtime together; gift = any gift; item:x = a gift of that kind; ore:x = bring that ore; act:drill = a mining run). Vague words ("someday", "maybe", "we will see") and things not in that list are not promises. ` +
       `Answer with JSON only, no other text: {"attempt":false} or {"attempt":true,"type":"<type>","size":1,"goal":"<key>"}`;
     const user = (recentLines ? `Recent conversation:\n${recentLines}\n\n` : '') + `The captain's new message:\n${text}`;
     return [{ role: 'system', content: sys }, { role: 'user', content: user }];
@@ -1422,9 +1513,11 @@ input[type=range]{padding:0}
     if (!m) return { attempt: false };
     try {
       const j = JSON.parse(m[0]);
-      const declines = j && typeof j.declines === 'string' && /^w\d+$/.test(j.declines) ? { declines: j.declines } : {};
-      if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return Object.assign({ attempt: false }, declines);
-      return Object.assign({ attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) }, declines);
+      const extra = {};   // side findings: a declined wish, a promise
+      if (j && typeof j.declines === 'string' && /^w\d+$/.test(j.declines)) extra.declines = j.declines;
+      if (j && j.promise && PROMISE_TARGETS.includes(j.promise.what)) extra.promise = { what: j.promise.what, want: /^w\d+$/.test(j.promise.want || '') ? j.promise.want : null };
+      if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return Object.assign({ attempt: false }, extra);
+      return Object.assign({ attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) }, extra);
     } catch (e) { return { attempt: false }; }
   }
   // ---------- interests: map any character sheet onto the game's hook catalog (for her personal wants) ----------
@@ -1811,6 +1904,7 @@ input[type=range]{padding:0}
         cls = await classify(text, opt.openGoals || [], opt.wishes || []);
         extraCost = cls.cost;
         if (cls.declines && opt.onDecline) opt.onDecline(cls.declines);
+        if (cls.promise && opt.onPromise) opt.onPromise(cls.promise);
         if (cls.attempt) {
           const d = opt.decide(cls) || {};
           check = d.check || null;
@@ -2353,9 +2447,10 @@ async function sendChat(text, inputEl) {
     // dice: the companion module asks whether this is an attempt; the game rolls and saves before she answers
     const decide = cls => { const check = SD.resolveAttempt(state, cls); save(); return { check, rel: SD.relView(state) }; };
     const onDecline = id => { SD.declineWant(state, id); save(); };
+    const onPromise = pr => { SD.makePromise(state, pr); save(); };
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })) });
+      { decide, onDecline, onPromise, openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })) });
     addSpend(r.cost);
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
@@ -2407,7 +2502,7 @@ function renderRel() {
   const r = SD.relView(state), k = state.companion.cond;
   el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
     `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>` +
-    wantsLine() + pressureLine();
+    wantsLine() + promisesLine() + pressureLine();
   const g = $('giftbox'); if (!g) return;
   const have = Object.entries(state.locker || {});
   g.innerHTML = have.length
@@ -2421,6 +2516,12 @@ function wantsLine() {
   if (!w.length) return '';
   const list = w.map(x => `${esc(x.short)}${x.level ? ' (' + ['', 'asked', 'insists'][x.level] + ')' : ''} · ~${Math.max(1, Math.ceil(x.left / 60))} min`).join('; ');
   return `<div id="wants" style="font-size:12px;color:#ffd27a;margin-top:6px">${esc(cs().character.name)} wants: ${list}</div>`;
+}
+// Your promises to her, with the time left to keep them.
+function promisesLine() {
+  const p = SD.promisesView(state);
+  if (!p.length) return '';
+  return `<div id="promises" style="font-size:12px;color:#8fd3c7;margin-top:6px">You promised: ${p.map(x => `${esc(x.short)} · ~${Math.max(1, Math.ceil(x.left / 60))} min`).join('; ')}</div>`;
 }
 // Transparency: which asks she feels pushed about, and how that cools down.
 function pressureLine() {
@@ -2450,8 +2551,8 @@ function renderChatLog() {
     else h += `<div class="note">${esc(m.text)}</div>`;
   }
   // relationship changes and stage changes show at once; they move into her memory with the next message
-  for (const e of state.companion.events.filter(e => e.seq > state.companion.seen && (e.type === 'rel' || e.type === 'stage' || (e.type === 'want' && e.note))))
-    h += e.type === 'want' ? `<div class="note want">${esc(e.note)}</div>`
+  for (const e of state.companion.events.filter(e => e.seq > state.companion.seen && (e.type === 'rel' || e.type === 'stage' || ((e.type === 'want' || e.type === 'promise') && e.note))))
+    h += e.type === 'want' || e.type === 'promise' ? `<div class="note want">${esc(e.note)}</div>`
       : `<div class="note rel${e.type === 'stage' ? ' stage' : ''}">${esc(e.type === 'stage' ? `${cs().character.name} and you: ${e.from} → ${e.to}` : e.text)}</div>`;
   if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
   for (const n of notes) h += `<div class="note ${n.cls || ''}">${esc(n.text)}</div>`;

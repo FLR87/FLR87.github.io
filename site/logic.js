@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.4.7.15';      // game build, shown in-game and in the file name
+  const BUILD = '0.4.8.16';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -130,6 +130,7 @@
       gifts: [],                           // gift log for diminishing returns: [{ item, t }]
       checks: { goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, n: 0 },   // dice checks and pressure
       wants: { active: [], next: 240, history: [], seq: 0, lastTalk: 0, lastNew: 0 },                     // her wants (see WANT)
+      promises: { active: [], seq: 0 },                                                                     // the captain's promises (see PROMISE)
     };
   }
   function setStartStage(state, stage) {
@@ -543,7 +544,7 @@
       const lvl = frac >= 1 ? 3 : frac >= 2 / 3 ? 2 : frac >= 1 / 3 ? 1 : 0;
       if (lvl <= w.level) continue;
       w.level = lvl;
-      if (lvl < 3) { events.push(wantEvent(state, lvl === 1 ? 'ask' : 'insist', w)); continue; }
+      if (lvl < 3) { if (!w.promised) events.push(wantEvent(state, lvl === 1 ? 'ask' : 'insist', w)); continue; }
       W.active.splice(W.active.indexOf(w), 1);
       W.history.push({ key: wantKey(w), outcome: 'ignored', t: state.time });
       const ch = [];
@@ -620,6 +621,89 @@
     return true;
   }
 
+  // ---------- promises: the captain's word, tracked and checked by the game ----------
+  const PROMISE = {
+    due: 600,      // ~10 min of active play to keep it
+    max: 3,
+    kept: 2,       // trust when kept (daily cap applies)
+    broken: 3,     // trust when broken (no cap: a broken word is a deliberate thing)
+    targets: ['rest', 'gift', 'item:music', 'item:books', 'item:tech', 'item:food', 'ore:ice', 'ore:ferrite', 'ore:cobalt', 'ore:crystal',
+      'place:new_sector', 'place:deep_sector', 'act:drill'],
+  };
+  function promises(state) {
+    const c = state.companion;
+    if (!c.promises) c.promises = { active: [], seq: 0 };
+    return c.promises;
+  }
+  function promiseDesc(p) {
+    const [k, v] = p.what.split(':');
+    if (p.what === 'rest') return 'downtime together at the station';
+    if (p.what === 'gift') return 'a gift for her';
+    if (k === 'item') return `a gift: ${{ music: 'something with music', books: 'a book', tech: 'some tech', food: 'something to eat or drink' }[v]}`;
+    if (k === 'ore') return `${ORES[v].name} ore (${p.need} units)`;
+    if (v === 'new_sector') return 'a trip to a new sector';
+    if (v === 'deep_sector') return 'a trip to a deeper sector';
+    if (v === 'drill') return `a proper mining run (${p.need} units)`;
+    return p.what;
+  }
+  function promiseShort(p) {
+    return promiseDesc(p) + (p.need && p.got ? ` ${p.got}/${p.need}` : '');
+  }
+  function promisesView(state) {
+    return promises(state).active.map(p => ({ id: p.id, what: p.what, short: promiseShort(p), desc: promiseDesc(p), left: Math.max(0, Math.round(p.due - state.time)), want: p.want || null }));
+  }
+  // The classifier heard a concrete promise. Only checkable promises are tracked.
+  function makePromise(state, raw) {
+    if (!raw || !PROMISE.targets.includes(raw.what)) return null;
+    const P = promises(state);
+    if (P.active.length >= PROMISE.max || P.active.some(p => p.what === raw.what)) return null;
+    const p = { id: 'p' + (++P.seq), what: raw.what, born: state.time, due: state.time + PROMISE.due, got: 0 };
+    if (raw.what.startsWith('ore:')) p.need = WANT.oreNeed;
+    if (raw.what === 'act:drill') p.need = WANT.drillNeed;
+    // a promise about one of her wishes: she waits patiently for it
+    const w = raw.want && wants(state).active.find(x => x.id === raw.want);
+    if (w) { p.want = w.id; w.due = Math.max(w.due, p.due); w.promised = true; }
+    P.active.push(p);
+    pushCompanionEvent(state, 'promise', 1, `The captain promised you: ${promiseDesc(p)}. You will see if they keep their word.`,
+      { stage: 'made', note: `Promise noted: ${promiseShort(p)} · ~${Math.round(PROMISE.due / 60)} min` });
+    return p;
+  }
+  function promisesTick(state) {
+    const P = promises(state), c = state.companion;
+    for (const p of P.active.slice()) {
+      if (state.time < p.due) continue;
+      P.active.splice(P.active.indexOf(p), 1);
+      const before = c.rel.trust;
+      c.rel.trust = clamp01(c.rel.trust - PROMISE.broken);
+      const d = c.rel.trust - before;
+      c.mood = 'sad';
+      stressAdd(state, 6);
+      pushCompanionEvent(state, 'promise', 3, `The captain broke a promise to you: ${promiseDesc(p)}. It did not happen. You are hurt; it is about their word, not the thing.`,
+        { stage: 'broken', note: `Promise broken: ${promiseShort(p)}` + (d ? ` · trust −${-d}` : ''), fact: `The captain promised me ${promiseDesc(p)} and broke that promise.` });
+      updateStage(state);
+    }
+  }
+  function keepPromise(state, p) {
+    const P = promises(state);
+    P.active.splice(P.active.indexOf(p), 1);
+    const d = gainCapped(state, 'trust', PROMISE.kept);
+    pushCompanionEvent(state, 'promise', 2, `The captain kept a promise to you: ${promiseDesc(p)}. They kept their word.`,
+      { stage: 'kept', note: `Promise kept: ${promiseShort(p)}` + (d ? ` · trust +${d}` : ''), fact: `The captain promised me ${promiseDesc(p)} and kept their word.` });
+    if (d) updateStage(state);
+  }
+  function promisesOnEvent(state, e, ctx) {
+    for (const p of promises(state).active.slice()) {
+      const w = p.what;
+      let done = false;
+      if (e.type === 'rested') done = w === 'rest';
+      else if (e.type === 'gift') done = w === 'gift' || w === 'item:' + (ITEMS[e.item] && ITEMS[e.item].cat);
+      else if (e.type === 'mined') {
+        if (w === 'ore:' + e.ore || w === 'act:drill') { p.got = (p.got || 0) + e.units; done = p.got >= p.need; }
+      } else if (e.type === 'jumped') done = (w === 'place:new_sector' && ctx.newSector) || (w === 'place:deep_sector' && sectorOf(state).depth >= 2);
+      if (done) keepPromise(state, p);
+    }
+  }
+
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
@@ -644,6 +728,7 @@
       locker: Object.entries(state.locker || {}).map(([k, n]) => `${n} x ${ITEMS[k].name}`),
       herThings: (state.companion.owned || []).map(o => ITEMS[o.item].name),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
+      promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
       help: crewEffects(state),
     };
   }
@@ -738,7 +823,7 @@
       const newSector = e.type === 'jumped' && !(c.sectorsSeen || [0]).includes(state.sector);
       if (newSector) wants(state).lastNew = state.time;
       lifeEffect(state, e);
-      if (e.type !== 'want') wantsOnEvent(state, e, { newSector });
+      if (e.type !== 'want') { wantsOnEvent(state, e, { newSector }); promisesOnEvent(state, e, { newSector }); }
     }
   }
   function drainEvents(state) {
@@ -974,7 +1059,7 @@
     if (state.ship.fuel > 40) state.warn.fuel = false;
     if (state.ship.o2 <= 0) events.push(...tow(state, 'oxygen').events);
     else if (state.ship.hull <= 0) events.push(...tow(state, 'hull').events);
-    if (state.companion) events.push(...wantsTick(state));
+    if (state.companion) { events.push(...wantsTick(state)); promisesTick(state); }
     for (const e of events) {
       if (e.type === 'hazard') stressAdd(state, 12);
       if (e.type === 'lowO2' || e.type === 'lowFuel') stressAdd(state, 6);
@@ -1047,6 +1132,7 @@
     if (!c.stage) c.stage = relStage(c.rel);
     if (!c.sectorsSeen) c.sectorsSeen = [state.sector || 0];
     wants(state);
+    promises(state);
     return state;
   }
 
@@ -1060,6 +1146,7 @@
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
     getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL, updateStage, LIFE,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, noteTalk, declineWant, wants,
+    PROMISE, makePromise, promisesView, promises,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SD = api;

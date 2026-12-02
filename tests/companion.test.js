@@ -640,6 +640,23 @@ test('0.4.6: reactions to small things are capped short; big moments keep room',
   assert.deepStrictEqual(caps, [C.CFG.smallReactTokens, C.CFG.replyTokens]);
 });
 
+test('0.4.8: the classifier hears concrete promises; she knows them; vague or unknown ones are dropped', async () => {
+  const sys = C.classifyPrompt('Lyra', '', 'x', [], [])[0].content;
+  assert.ok(/concrete promise/.test(sys) && /ore:crystal/.test(sys) && /Vague words/.test(sys));
+  assert.deepStrictEqual(C.parseClassify('{"attempt":false,"promise":{"what":"ore:crystal","want":"w2"}}'), { attempt: false, promise: { what: 'ore:crystal', want: 'w2' } });
+  assert.deepStrictEqual(C.parseClassify('{"attempt":false,"promise":{"what":"a pony"}}'), { attempt: false });
+  const s = SD.newGame(1); s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory();
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) return { text: '{"attempt":false,"promise":{"what":"place:new_sector","want":null}}', cost: 0 };
+    return { text: 'I will hold you to that.', cost: 0 };
+  } };
+  const comp = C.create({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, llm, now: () => s.time });
+  await comp.chat('Next run we jump somewhere new, I promise.', SD.getState(s), [], SD.relView(s), { decide: decideWith(s), onPromise: pr => SD.makePromise(s, pr) });
+  assert.strictEqual(SD.promisesView(s)[0].what, 'place:new_sector');
+  const p2 = C.buildPrompt({ character: s.companion.character, memory: s.companion.memory, game: SD.getState(s), rel: SD.relView(s), userText: 'hi' }).messages[0].content;
+  assert.ok(/The captain promised you .*a trip to a new sector \(~10 min left\)/.test(p2));
+});
+
 test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {
   const { s, comp } = setup(C.stubLLM('Lyra'));
   SD.setStartStage(s, 'friends');

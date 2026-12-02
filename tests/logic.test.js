@@ -700,6 +700,51 @@ test('0.4.7: a gift she asked for is never a stale repeat; no want for what she 
   assert.strictEqual(techWants.length, 0, 'no tech want while the last tech gift is fresh');
 });
 
+// ---------- promises (0.4.8) ----------
+test('promises: only checkable ones are tracked; kept -> trust +2, a note and a memory fact', () => {
+  const s = withChar(8, []);
+  assert.strictEqual(SD.makePromise(s, { what: 'a castle on the moon' }), null);
+  const p = SD.makePromise(s, { what: 'ore:crystal' });
+  assert.ok(p && p.need === 4);
+  assert.strictEqual(SD.makePromise(s, { what: 'ore:crystal' }), null, 'no duplicate');
+  assert.ok(SD.getState(s).promises[0].desc.includes('Crystal'));
+  const t0 = s.companion.rel.trust;
+  SD.recordEvents(s, [{ type: 'mined', ore: 'crystal', units: 2 }]);
+  assert.ok(SD.promisesView(s)[0].short.endsWith('2/4'));
+  SD.recordEvents(s, [{ type: 'mined', ore: 'crystal', units: 2 }]);
+  assert.strictEqual(SD.promisesView(s).length, 0);
+  assert.strictEqual(s.companion.rel.trust, t0 + 2);
+  const ev = SD.drainEvents(s).filter(e => e.type === 'promise');
+  assert.ok(ev.find(e => e.stage === 'made' && /^Promise noted: Crystal ore \(4 units\) · ~10 min$/.test(e.note)));
+  const kept = ev.find(e => e.stage === 'kept');
+  assert.ok(kept && /trust \+2/.test(kept.note) && /kept their word/.test(kept.fact));
+});
+
+test('promises: broken after ~10 min of play -> trust -3 (no cap), sad, remembered', () => {
+  const s = withChar(9, []);
+  SD.makePromise(s, { what: 'gift' });
+  const t0 = s.companion.rel.trust;
+  busy(s, 610);
+  assert.strictEqual(SD.promisesView(s).length, 0);
+  assert.strictEqual(s.companion.rel.trust, t0 - 3);
+  assert.strictEqual(s.companion.mood, 'sad');
+  const b = SD.drainEvents(s).find(e => e.type === 'promise' && e.stage === 'broken');
+  assert.ok(b && b.importance === 3 && /broke that promise/.test(b.fact) && /trust −3/.test(b.note));
+});
+
+test('promises: a promise about her wish makes her wait patiently (no nagging, longer deadline)', () => {
+  const s = withChar(10, []);
+  SD.wants(s).active.push({ id: 'w5', kind: 'hook', hook: 'item:tech', born: s.time, due: s.time + 480, level: 0, got: 0 });
+  SD.makePromise(s, { what: 'item:tech', want: 'w5' });
+  assert.strictEqual(SD.wants(s).active[0].due, s.time + 600);
+  const nags = busy(s, 500).filter(e => e.type === 'want' && e.want.id === 'w5' && (e.stage === 'ask' || e.stage === 'insist'));
+  assert.strictEqual(nags.length, 0);
+  s.credits = 500; SD.buyItem(s, 'modkit');
+  SD.recordEvents(s, SD.giveItem(s, 'modkit').events);
+  assert.strictEqual(SD.promisesView(s).length, 0, 'promise kept');
+  assert.ok(!SD.wants(s).active.some(w => w.id === 'w5'), 'wish fulfilled');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

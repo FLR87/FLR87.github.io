@@ -179,6 +179,7 @@
       g.energy != null ? `Your own condition: energy ${g.energy}%, stress ${g.stress}%. This is real and set by what happened; let it show (low energy: shorter, slower, yawning; high stress: tense, snappy). Words alone cannot change it.` : '',
       g.locker ? `Personal items aboard (ship locker): ${g.locker.length ? g.locker.join(', ') : 'nothing'}.` : '',
       g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
+      g.promises && g.promises.length ? `The captain promised you (the game checks whether they keep it): ${g.promises.map(p => `${p.desc} (~${p.minutesLeft} min left)`).join('; ')}.` : '',
       g.wants && g.wants.length ? `Your own wishes right now (things you want from the captain; the game tracks them): ${g.wants.map(w => w.desc + ['', ' (you already asked once)', ' (you asked twice; you are getting impatient)'][w.level || 0]).join('; ')}.` : '',
     ].filter(Boolean).join('\n');
   }
@@ -216,6 +217,7 @@
       'This turn the game sets relationship changes itself: put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
   }
   // Ask the model (cheap, short) whether the player's message is an attempt, and of what kind.
+  const PROMISE_TARGETS = ['rest', 'gift', 'item:music', 'item:books', 'item:tech', 'item:food', 'ore:ice', 'ore:ferrite', 'ore:cobalt', 'ore:crystal', 'place:new_sector', 'place:deep_sector', 'act:drill'];
   function classifyPrompt(name, recentLines, text, openGoals, wishes) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
@@ -230,6 +232,8 @@
       `goal: a short snake_case key for exactly what the captain wants (e.g. kiss, say_something_seductive, swear, fly_to_hazard, stay_late). ` +
       (openGoals && openGoals.length ? `If it is the same thing as one of these open goals, reuse its key exactly: ${openGoals.map(g => g.goal).join(', ')}. ` : '') +
       (wishes && wishes.length ? `${name}'s current wishes: ${wishes.map(w => `[${w.id}] ${w.desc}`).join('; ')}. If the captain clearly says no to one of them (not "later", a real no), add "declines":"<id>". ` : '') +
+      `If the captain makes a concrete promise to ${name} to do something later, add "promise":{"what":"<one of: ${PROMISE_TARGETS.join(', ')}>","want":"<id of her wish it is about, or null>"} ` +
+      `(rest = downtime together; gift = any gift; item:x = a gift of that kind; ore:x = bring that ore; act:drill = a mining run). Vague words ("someday", "maybe", "we will see") and things not in that list are not promises. ` +
       `Answer with JSON only, no other text: {"attempt":false} or {"attempt":true,"type":"<type>","size":1,"goal":"<key>"}`;
     const user = (recentLines ? `Recent conversation:\n${recentLines}\n\n` : '') + `The captain's new message:\n${text}`;
     return [{ role: 'system', content: sys }, { role: 'user', content: user }];
@@ -239,9 +243,11 @@
     if (!m) return { attempt: false };
     try {
       const j = JSON.parse(m[0]);
-      const declines = j && typeof j.declines === 'string' && /^w\d+$/.test(j.declines) ? { declines: j.declines } : {};
-      if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return Object.assign({ attempt: false }, declines);
-      return Object.assign({ attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) }, declines);
+      const extra = {};   // side findings: a declined wish, a promise
+      if (j && typeof j.declines === 'string' && /^w\d+$/.test(j.declines)) extra.declines = j.declines;
+      if (j && j.promise && PROMISE_TARGETS.includes(j.promise.what)) extra.promise = { what: j.promise.what, want: /^w\d+$/.test(j.promise.want || '') ? j.promise.want : null };
+      if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return Object.assign({ attempt: false }, extra);
+      return Object.assign({ attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) }, extra);
     } catch (e) { return { attempt: false }; }
   }
   // ---------- interests: map any character sheet onto the game's hook catalog (for her personal wants) ----------
@@ -628,6 +634,7 @@
         cls = await classify(text, opt.openGoals || [], opt.wishes || []);
         extraCost = cls.cost;
         if (cls.declines && opt.onDecline) opt.onDecline(cls.declines);
+        if (cls.promise && opt.onPromise) opt.onPromise(cls.promise);
         if (cls.attempt) {
           const d = opt.decide(cls) || {};
           check = d.check || null;

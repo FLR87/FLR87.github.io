@@ -111,8 +111,8 @@ input[type=range]{padding:0}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="logic.js?v=0.4.7.15"></script>
-<script src="companion.js?v=0.4.7.15"></script>
+<script src="logic.js?v=0.4.8.16"></script>
+<script src="companion.js?v=0.4.8.16"></script>
 <script>
 (function () {
 'use strict';
@@ -515,9 +515,10 @@ async function sendChat(text, inputEl) {
     // dice: the companion module asks whether this is an attempt; the game rolls and saves before she answers
     const decide = cls => { const check = SD.resolveAttempt(state, cls); save(); return { check, rel: SD.relView(state) }; };
     const onDecline = id => { SD.declineWant(state, id); save(); };
+    const onPromise = pr => { SD.makePromise(state, pr); save(); };
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })) });
+      { decide, onDecline, onPromise, openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })) });
     addSpend(r.cost);
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
@@ -569,7 +570,7 @@ function renderRel() {
   const r = SD.relView(state), k = state.companion.cond;
   el.innerHTML = `<div style="font-size:12px;color:var(--dim)">Mood: ${esc(r.mood)} · ${esc(r.stage)}</div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
     `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>` +
-    wantsLine() + pressureLine();
+    wantsLine() + promisesLine() + pressureLine();
   const g = $('giftbox'); if (!g) return;
   const have = Object.entries(state.locker || {});
   g.innerHTML = have.length
@@ -583,6 +584,12 @@ function wantsLine() {
   if (!w.length) return '';
   const list = w.map(x => `${esc(x.short)}${x.level ? ' (' + ['', 'asked', 'insists'][x.level] + ')' : ''} · ~${Math.max(1, Math.ceil(x.left / 60))} min`).join('; ');
   return `<div id="wants" style="font-size:12px;color:#ffd27a;margin-top:6px">${esc(cs().character.name)} wants: ${list}</div>`;
+}
+// Your promises to her, with the time left to keep them.
+function promisesLine() {
+  const p = SD.promisesView(state);
+  if (!p.length) return '';
+  return `<div id="promises" style="font-size:12px;color:#8fd3c7;margin-top:6px">You promised: ${p.map(x => `${esc(x.short)} · ~${Math.max(1, Math.ceil(x.left / 60))} min`).join('; ')}</div>`;
 }
 // Transparency: which asks she feels pushed about, and how that cools down.
 function pressureLine() {
@@ -612,8 +619,8 @@ function renderChatLog() {
     else h += `<div class="note">${esc(m.text)}</div>`;
   }
   // relationship changes and stage changes show at once; they move into her memory with the next message
-  for (const e of state.companion.events.filter(e => e.seq > state.companion.seen && (e.type === 'rel' || e.type === 'stage' || (e.type === 'want' && e.note))))
-    h += e.type === 'want' ? `<div class="note want">${esc(e.note)}</div>`
+  for (const e of state.companion.events.filter(e => e.seq > state.companion.seen && (e.type === 'rel' || e.type === 'stage' || ((e.type === 'want' || e.type === 'promise') && e.note))))
+    h += e.type === 'want' || e.type === 'promise' ? `<div class="note want">${esc(e.note)}</div>`
       : `<div class="note rel${e.type === 'stage' ? ' stage' : ''}">${esc(e.type === 'stage' ? `${cs().character.name} and you: ${e.from} → ${e.to}` : e.text)}</div>`;
   if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
   for (const n of notes) h += `<div class="note ${n.cls || ''}">${esc(n.text)}</div>`;

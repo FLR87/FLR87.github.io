@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.4.7** · Wants vs stale gifts; softer short-reaction cap · 2026-12-02
+Build: **0.4.8** · Promises: the captain's word is tracked · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,14 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.4.8 — promises
+- The classifier also listens for a concrete promise the game can check (`PROMISE.targets` in src/logic.js: rest together, a gift / gift of a kind, ore, new or deeper sector, a mining run); vague promises and things outside the list are not tracked.
+- A promise has ~10 min of active play. Kept (seen from game events) → trust +2 (daily cap), "Promise kept: …", memory fact. Broken → trust −3 (no cap: a broken word is deliberate), sad, "Promise broken: …", memory fact, importance 3 so she reacts.
+- A promise about one of her wishes extends that wish's deadline and stops her nagging about it; breaking it then hurts twice (broken promise + ignored wish).
+- Visible: card line "You promised: … · ~N min"; chat note "Promise noted: …"; she knows the promises and their time left in every prompt.
+- Next: consequences when you overrule her refusal of a risk; persuading her to wait (dice extends a wish).
+- Tests: 56 logic + 58 companion + 3 browser tests.
 
 ## 0.4.7 — what she asked for is never stale
 - Playtest on 0.4.6: wants work in play (she asked for a tech gift; "Done: a gift: tech · affinity +2"; "a good run together" trust +1). But the drone mod kit she asked for was also flagged "you already got this recently; react briefly" (diminishing returns), so she answered "the same kit again?" — contradictory.
