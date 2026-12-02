@@ -272,7 +272,7 @@ function renderComms() {
   v.innerHTML =
     `<div class="card"><div class="comms"><div class="ava" data-notr>${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b data-notr>${esc(c.name)}</b> <span data-notr style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
       <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div>
-      <div class="btns one" style="margin-top:8px">${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>
+      <div class="btns" style="margin-top:8px">${button('Time together', openInterior, null, { sub: 'the ship interior' })}${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>
      <div class="card"><div id="chatlog" class="chatlog"></div>
       <div class="chatin"><textarea id="chatin" rows="2" maxlength="2000" placeholder="Say something to ${esc(c.name)}…"></textarea><button id="chatsend" class="primary">Send</button></div>
       <div style="font-size:11px;color:var(--dim);margin-top:6px" id="chatstatus"></div></div>`;
@@ -424,6 +424,8 @@ function aiSettingsHTML() {
     <select id="ai-lang">${[['English', 'English'], ['Ukrainian', 'Українська (Ukrainian)'], ['Russian', 'Русский (Russian)']].map(([v, l]) => `<option value="${v}" data-notr ${st.lang === v ? 'selected' : ''}>${l}</option>`).join('')}<option value="other" ${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? '' : 'selected'}>Other…</option></select>
     <input id="ai-lang-other" style="margin-top:6px" value="${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? '' : esc(st.lang)}" placeholder="Language name in English, e.g. Polish" ${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? 'hidden' : ''}>
     <label class="f"><input type="checkbox" id="ai-react" ${st.react ? 'checked' : ''}>Let her react to big events on her own (costs a little)</label>
+    <label class="f" for="ai-scene">Time together aboard: how to show it</label>
+    <select id="ai-scene">${[['ask', 'Ask each time'], ['model', 'Always a scene by the AI'], ['short', 'Always short, no AI call']].map(([v, l]) => `<option value="${v}" ${(st.sceneMode || 'ask') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="f"><input type="checkbox" id="ai-rolls" ${st.showRolls !== false ? 'checked' : ''}>Show dice rolls in chat (🎲 line when she decides on your attempt)</label>
     <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
     <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
@@ -433,7 +435,7 @@ function aiSettingsHTML() {
 function readAIForm() {
   return {
     provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
-    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked,
+    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
   };
 }

@@ -73,6 +73,14 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .btns.four{grid-template-columns:repeat(2,1fr)}
 /* screen manager: one active mode; special modes are full-screen and lock the tabs */
 body.mode-combat header, body.mode-combat main{display:none}
+body.mode-interior main{display:none}
+.rooms{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.room{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+.room.here{border-color:var(--accent)}
+.room h4{margin:0 0 6px;font-size:14px}
+.room .who{font-size:12px;color:var(--accent);margin-bottom:4px}
+.room .btns{grid-template-columns:1fr}
+.room button{min-height:40px;font-size:13px}
 nav button.locked{opacity:.35}
 .screen{padding-top:8px;min-height:calc(100vh - 86px)}
 .cbhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 2px 8px}
@@ -149,6 +157,7 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
     <section id="view-settings" hidden></section>
   </main>
   <section id="screen-combat" class="screen" hidden></section>
+  <section id="screen-interior" class="screen" hidden></section>
   <nav>
     <button data-view="map" class="on">Map</button>
     <button data-view="comms">Comms</button>
@@ -922,6 +931,77 @@ I18N.add('ru', {
   'that needs adult content (18+) switched on': 'для этого нужен включённый контент 18+',
 });
 
+// ---- 0.9.0: the ship interior ----
+I18N.add('ru', {
+  "bridge": "мостик",
+  "galley": "камбуз",
+  "your cabin": "твоя каюта",
+  "her cabin": "её каюта",
+  "workshop": "мастерская",
+  "Bridge": "Мостик",
+  "Galley": "Камбуз",
+  "Your cabin": "Твоя каюта",
+  "Her cabin": "Её каюта",
+  "Workshop": "Мастерская",
+  "Coffee and a talk": "Кофе и разговор",
+  "Cook together": "Готовить вместе",
+  "Listen to music": "Слушать музыку",
+  "Fix her drones together": "Чинить её дронов вместе",
+  "Watch the stars from the bridge": "Смотреть на звёзды с мостика",
+  "coffee and a talk": "кофе и разговор",
+  "cook together": "готовить вместе",
+  "listen to music": "слушать музыку",
+  "fix her drones together": "чинить её дронов",
+  "watch the stars from the bridge": "звёзды с мостика",
+  "together coffee": "кофе вместе",
+  "together cook": "готовить вместе",
+  "together music": "музыка вместе",
+  "together drones": "дроны вместе",
+  "together stars": "звёзды вместе",
+  "Aboard the ship": "На борту",
+  "Time together: it costs game time; she can say no": "Время вместе: стоит игрового времени; она может отказаться",
+  "Back": "Назад",
+  "Together with": "Вместе с",
+  "is here": "здесь",
+  "The ship is busy ({x}): activities wait until it is done.": "Корабль занят ({x}): занятия подождут.",
+  "travel": "полёт",
+  "drill": "бурение",
+  "scan": "скан",
+  "jump": "прыжок",
+  "craft": "крафт",
+  "Play it as a scene": "Сыграть сценой",
+  "the AI plays the moment": "ИИ разыграет момент",
+  "Just do it": "Просто сделать",
+  "a short note, no AI call": "короткая заметка, без запроса к ИИ",
+  "{#p} she joins": "{p} что она согласится",
+  "she loves this": "она это любит",
+  "done today ×{#n}": "сегодня уже ×{n}",
+  "Nobody aboard to share it with.": "Не с кем разделить.",
+  "Not yet: this comes when you are closer.": "Пока рано: это придёт, когда вы станете ближе.",
+  "Docked: the station blocks the view. Out in space.": "В доке станция закрывает вид. В открытом космосе.",
+  "Needs something with {t} aboard.": "Нужно что-то с тегом «{t}» на борту.",
+  "Needs {t} to use up.": "Нужно потратить: {t}.",
+  "Needs {a} or {b} to use up.": "Нужно потратить: {a} или {b}.",
+  "Ship interior": "Интерьер корабля",
+  "rooms and time together": "комнаты и время вместе",
+  "Time together": "Время вместе",
+  "the ship interior": "интерьер корабля",
+  "Time together aboard: how to show it": "Время вместе на борту: как показывать",
+  "Ask each time": "Спрашивать каждый раз",
+  "Always a scene by the AI": "Всегда сценой от ИИ",
+  "Always short, no AI call": "Всегда коротко, без запроса к ИИ",
+  "{line} · uses {item}": "{line} · тратится: {item}",
+  "Time together: {act}.": "Время вместе: {act}.",
+  "Time together: {act}": "Время вместе: {act}",
+  "{name} went along, half-hearted": "{name} согласилась без особого желания",
+  "{name} loves this": "{name} это любит",
+  "again today: less": "сегодня уже было: меньше",
+  "{name} says not now": "{name}: не сейчас",
+  "time together: {act}": "время вместе: {act}",
+  "stars": "звёзды",
+});
+I18N.add('ru', { 'Her space: only when she invites you.': 'Её пространство: только когда она пригласит.', '@@(light)': '(лёгкое)', '@@(loves it)': '(она это любит)' });
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -1501,6 +1581,77 @@ I18N.add('uk', {
   'that needs adult content (18+) switched on': 'для цього потрібен увімкнений контент 18+',
 });
 
+// ---- 0.9.0: the ship interior ----
+I18N.add('uk', {
+  "bridge": "місток",
+  "galley": "камбуз",
+  "your cabin": "твоя каюта",
+  "her cabin": "її каюта",
+  "workshop": "майстерня",
+  "Bridge": "Місток",
+  "Galley": "Камбуз",
+  "Your cabin": "Твоя каюта",
+  "Her cabin": "Її каюта",
+  "Workshop": "Майстерня",
+  "Coffee and a talk": "Кава й розмова",
+  "Cook together": "Готувати разом",
+  "Listen to music": "Слухати музику",
+  "Fix her drones together": "Лагодити її дронів разом",
+  "Watch the stars from the bridge": "Дивитися на зорі з містка",
+  "coffee and a talk": "кава й розмова",
+  "cook together": "готувати разом",
+  "listen to music": "слухати музику",
+  "fix her drones together": "лагодити її дронів",
+  "watch the stars from the bridge": "зорі з містка",
+  "together coffee": "кава разом",
+  "together cook": "готувати разом",
+  "together music": "музика разом",
+  "together drones": "дрони разом",
+  "together stars": "зорі разом",
+  "Aboard the ship": "На борту",
+  "Time together: it costs game time; she can say no": "Час разом: коштує ігрового часу; вона може відмовитись",
+  "Back": "Назад",
+  "Together with": "Разом з",
+  "is here": "тут",
+  "The ship is busy ({x}): activities wait until it is done.": "Корабель зайнятий ({x}): заняття почекають.",
+  "travel": "політ",
+  "drill": "буріння",
+  "scan": "скан",
+  "jump": "стрибок",
+  "craft": "крафт",
+  "Play it as a scene": "Зіграти сценою",
+  "the AI plays the moment": "ШІ розіграє момент",
+  "Just do it": "Просто зробити",
+  "a short note, no AI call": "коротка нотатка, без запиту до ШІ",
+  "{#p} she joins": "{p} що вона погодиться",
+  "she loves this": "вона це любить",
+  "done today ×{#n}": "сьогодні вже ×{n}",
+  "Nobody aboard to share it with.": "Нема з ким розділити.",
+  "Not yet: this comes when you are closer.": "Поки рано: це прийде, коли ви станете ближчими.",
+  "Docked: the station blocks the view. Out in space.": "У доку станція закриває вид. У відкритому космосі.",
+  "Needs something with {t} aboard.": "Потрібно щось із тегом «{t}» на борту.",
+  "Needs {t} to use up.": "Потрібно витратити: {t}.",
+  "Needs {a} or {b} to use up.": "Потрібно витратити: {a} або {b}.",
+  "Ship interior": "Інтер'єр корабля",
+  "rooms and time together": "кімнати й час разом",
+  "Time together": "Час разом",
+  "the ship interior": "інтер'єр корабля",
+  "Time together aboard: how to show it": "Час разом на борту: як показувати",
+  "Ask each time": "Питати щоразу",
+  "Always a scene by the AI": "Завжди сценою від ШІ",
+  "Always short, no AI call": "Завжди коротко, без запиту до ШІ",
+  "{line} · uses {item}": "{line} · витрачається: {item}",
+  "Time together: {act}.": "Час разом: {act}.",
+  "Time together: {act}": "Час разом: {act}",
+  "{name} went along, half-hearted": "{name} погодилась без особого бажання",
+  "{name} loves this": "{name} це любить",
+  "again today: less": "сьогодні вже було: менше",
+  "{name} says not now": "{name}: не зараз",
+  "time together: {act}": "час разом: {act}",
+  "stars": "зорі",
+});
+I18N.add('uk', { 'Her space: only when she invites you.': 'Її простір: лише коли вона запросить.', '@@(light)': '(легке)', '@@(loves it)': '(вона це любить)' });
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -1508,7 +1659,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.8.1.63';      // game build, shown in-game and in the file name
+  const BUILD = '0.9.0.66';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1616,7 +1767,8 @@ I18N.add('uk', {
       ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {} },
       items: [], itemSeq: 0,              // 0.6.0: everything material (ore, gifts…) — see ITEM_DEFS
       skills: { craft: { xp: 0, recent: [] } },
-      wardrobe: { captain: {}, her: {} },   // 0.8.0: slot -> item id, for each of you   // 0.7.0: the captain's craft skill (more skills later)
+      wardrobe: { captain: {}, her: {} },   // 0.8.0: slot -> item id, for each of you
+      together: { recent: [], n: 0 },       // 0.9.0: time together aboard   // 0.7.0: the captain's craft skill (more skills later)
       sector: 0,
       loc: { kind: 'station' },          // station | asteroid | space
       pos: { x: CFG.station.x, y: CFG.station.y },
@@ -2383,6 +2535,91 @@ I18N.add('uk', {
     return { captain: list('captain'), her, shown, danger, hers, mine };
   }
 
+  // ---------- 0.9.0: the ship interior — rooms and time together ----------
+  // An activity is a proposal: she agrees, joins without much mood, or says no (the usual dice and pressure of a request).
+  // It costs game time (an act, like a rest) and sometimes a thing; what it gives is computed by the game, with the daily
+  // cap, less for the same activity again within a game day, more when it is something she loves (her interests by tags).
+  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop' };
+  const ACTIVITIES = {
+    coffee: { name: 'Coffee and a talk', room: 'galley', time: 30, ease: 3, tags: ['food'], fx: { stress: -6, affinity: 1 }, wants: ['attention', 'calm', 'together'] },
+    cook:   { name: 'Cook together', room: 'galley', time: 60, ease: 2, tags: ['food'], uses: ['food'], fx: { energy: 10, stress: -4, affinity: 2 }, wants: ['attention', 'together', 'date'] },
+    music:  { name: 'Listen to music', room: 'cabin', time: 45, ease: 1, tags: ['music'], needs: ['music'], fx: { stress: -10, affinity: 1, intimacyFrom: 'friends' }, wants: ['calm', 'together', 'date'] },
+    drones: { name: 'Fix her drones together', room: 'workshop', time: 60, ease: 1, tags: ['tech'], uses: ['metal', 'tech'], fx: { trust: 2, stress: -2 }, wants: ['attention', 'together'] },
+    stars:  { name: 'Watch the stars from the bridge', room: 'bridge', time: 45, tags: ['stars'], from: 'friends', notDocked: true, fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['calm', 'together', 'date'] },
+  };
+  const TOGETHER = { again: 0.5, love: 1, partial: 0.5 };
+  function together(state) { if (!state.together) state.together = { recent: [], n: 0 }; return state.together; }
+  // Where she is right now (the game decides; she moves on her own).
+  function herRoom(state) {
+    const a = state.act;
+    if (a && a.type === 'together') return ACTIVITIES[a.key].room;
+    if (a && (a.type === 'travel' || a.type === 'jump' || a.type === 'drill' || a.type === 'scan')) return 'bridge';
+    if (a && a.type === 'craft') return 'workshop';
+    if (a && a.type === 'rest') return 'hers';
+    return state.loc.kind === 'station' ? 'galley' : 'bridge';
+  }
+  // a thing aboard that fits (by tags), not hers unless only needed (a record she owns can be played)
+  function findFor(state, tags, consume) {
+    return items(state).find(x => (consume ? x.owner !== 'her' : true) && !(ITEM_DEFS[x.def] || {}).ore && itemTagsOf(x).some(t => tags.includes(t)));
+  }
+  function activityCheck(state, key) {
+    const A = ACTIVITIES[key];
+    if (!A) return 'Unknown action.';
+    if (!state.companion) return 'Nobody aboard to share it with.';
+    if (state.act) return 'Busy: finish the current operation first.';
+    if (state.encounter) return 'Finish the encounter first.';
+    if (A.from && CHECK.stages.indexOf(state.companion.stage || relStage(state.companion.rel)) < CHECK.stages.indexOf(A.from)) return 'Not yet: this comes when you are closer.';
+    if (A.notDocked && state.loc.kind === 'station') return 'Docked: the station blocks the view. Out in space.';
+    if (A.needs && !findFor(state, A.needs, false)) return `Needs something with ${A.needs.join(' or ')} aboard.`;
+    if (A.uses && !findFor(state, A.uses, true)) return `Needs ${A.uses.join(' or ')} to use up.`;
+    return null;
+  }
+  const askOf = (state, key) => ({ attempt: true, type: 'request', size: 1, goal: 'together_' + key, ease: ACTIVITIES[key].ease || 0, loves: lovesIt(state, key) });
+  const lovesIt = (state, key) => interests(state).some(x => ACTIVITIES[key].tags.some(t => tagFits(x.hook, [t])));
+  function activitiesView(state) {
+    const used = key => together(state).recent.filter(r => r.key === key && Math.floor(r.t / REL.gameDay) === Math.floor(state.time / REL.gameDay)).length;
+    return { her: herRoom(state), rooms: Object.entries(ROOMS).map(([k, name]) => ({ key: k, name })),
+      list: Object.entries(ACTIVITIES).map(([key, A]) => {
+        let chance = null;
+        if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
+        return { key, name: A.name, room: A.room, time: A.time, reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance };
+      }) };
+  }
+  function startActivity(state, key, scene) {
+    const why = activityCheck(state, key);
+    if (why) return fail(why);
+    const A = ACTIVITIES[key];
+    const ck = resolveAttempt(state, askOf(state, key));
+    commitAttempt(state);
+    if (ck.outcome === 'refused') return { ok: true, events: [{ type: 'togetherNo', key, name: A.name, line: ck.line }] };
+    let used = null;
+    if (A.uses) { const it = findFor(state, A.uses, true); used = itemName(it); it.qty -= 1; state.items = items(state).filter(x => x.qty > 0); }
+    state.act = { type: 'together', key, elapsed: 0, duration: A.time, outcome: ck.outcome, line: ck.line, scene: scene !== false, used };
+    return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used }] };
+  }
+  function finishActivity(state, act) {
+    const A = ACTIVITIES[act.key], c = state.companion, T = together(state);
+    const day = Math.floor(state.time / REL.gameDay);
+    const again = T.recent.filter(r => r.key === act.key && Math.floor(r.t / REL.gameDay) === day).length;
+    const loves = lovesIt(state, act.key);
+    const mult = Math.pow(TOGETHER.again, again) * (act.outcome === 'partial' ? TOGETHER.partial : 1);
+    const fx = A.fx, ch = [];
+    if (fx.stress) stressAdd(state, fx.stress * mult * (loves ? 1.5 : 1));
+    if (fx.energy) energyAdd(state, fx.energy * mult);
+    const gain = (k, n) => { if (!n) return; const d = gainCapped(state, k, Math.max(1, Math.round(n * mult))); if (d) ch.push(`${k} +${d}`); };
+    if (mult >= 0.5 || again === 0) {
+      gain('affinity', (fx.affinity || 0) + (loves ? TOGETHER.love : 0));
+      gain('trust', fx.trust || 0);
+      const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel));
+      if (fx.intimacy || (fx.intimacyFrom && stage >= CHECK.stages.indexOf(fx.intimacyFrom))) gain('intimacy', fx.intimacy || 1);
+    }
+    T.recent = T.recent.concat({ key: act.key, t: Math.floor(state.time) }).slice(-30);
+    T.n++;
+    if (ch.length) updateStage(state);
+    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, scene: act.scene, used: act.used,
+      relLines: ch.length ? [`${ch.join(', ')} (time together: ${A.name.toLowerCase()})`] : [] }];
+  }
+
   // ---------- 0.7.1: decor — things on display make the ship a home ----------
   const DECOR = { slots: 6, cosyMax: 10, perSec: 0.004 };
   const isDecor = x => (ITEM_DEFS[x.def] || {}).kind === 'decor';
@@ -2526,6 +2763,9 @@ I18N.add('uk', {
     add(moodMod, 'mood', moodMod < 0 ? `you are ${mood}` : `you are in a good mood (${mood})`);
     if ((c.gifts || []).some(g => state.time - g.t < CHECK.giftWindow)) add(1, 'gift', 'you are still warm from the captain\'s gift');
     if ((c.events || []).some(e => (e.type === 'hazard' || e.type === 'towed') && state.time - e.time < CHECK.badWindow)) add(-2, 'trouble', 'something bad just happened to the ship; you are not in the mood');
+    // 0.9.0: some asks are light by nature (a coffee together); something she loves is easier to say yes to
+    if (raw && raw.ease) add(Math.max(-5, Math.min(5, Math.round(raw.ease))), 'light', 'it is a light, pleasant thing to agree to');
+    if (raw && raw.loves) add(2, 'loves it', 'it is something you love doing');
     const pr = pressureRules(a), words = isWords(a);
     const pg = goalPressure(state, ck.goals[a.goal]);
     let po = 0;
@@ -2754,6 +2994,8 @@ I18N.add('uk', {
       const h = w.hook || '';
       let done = false;
       if (e.type === 'rested') done = ['rest', 'calm', 'together', 'date'].includes(w.kind) || h === 'act:rest';
+      else if (e.type === 'together') done = ACTIVITIES[e.key].wants.includes(w.kind) && (w.kind !== 'date' || CHECK.stages.indexOf(state.companion.stage || relStage(state.companion.rel)) >= 3) ||
+        (w.hook && ACTIVITIES[e.key].tags.some(t => tagFits(w.hook, [t])));
       else if (e.type === 'gift') {
         done = !e.returned && (w.kind === 'gift' || w.kind === 'calm' || giftFits(h, e));
       } else if (e.type === 'mined') {
@@ -3603,6 +3845,10 @@ I18N.add('uk', {
         if (e.wanted) return [3, `The captain gave you a gift: ${it.name}. This is exactly what you asked for: they listened, and it means a lot to you.`];
         return [big ? 3 : 2, `The captain gave you a gift: ${it.name}` + (e.repeat ? ' (you already got this recently; react briefly).' : big ? ' (a keepsake, something personal and meaningful; this matters to you).' : ' (a small everyday thing; a short reaction is enough).')];
       }
+      case 'together': return [e.scene ? 3 : 1, `You and the captain spent time together: ${e.name.toLowerCase()}` + (e.used ? ` (using ${e.used})` : '') +
+        (e.outcome === 'partial' ? '. You went along, but your heart was not quite in it.' : e.loves ? '. You love this.' : '.') + (e.again ? ' (Again today: it is nice, but not new.)' : '') + (e.scene ? ' Play the moment out: a short scene, in character.' : '')];
+      case 'togetherNo': return [2, `The captain suggested: ${e.name.toLowerCase()}. You said no for now (the game decided; play it in character, kindly or not).`];
+      case 'togetherStart': return [0, `You and the captain began: ${e.name.toLowerCase()}.`];
       case 'herDressed': return [1, `You changed into ${e.names.join(', ')} for the work ahead.`];
       case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'dressed': return [1, `The captain put on ${e.name}.`];
@@ -3708,6 +3954,8 @@ I18N.add('uk', {
       case 'crafted': return e.line + (e.outcome === 'fail' ? ' · part of the materials spoilt' : '');
       case 'askWear': return e.line + (e.yes ? ` · she puts on ${e.name}` : '');
       case 'herDressed': return `${name} changed into ${e.names.join(', ')}.`;
+      case 'togetherNo': return `${e.line} · ${name} says not now`;
+      case 'together': return `Time together: ${e.name}` + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
       default: return null;
     }
   }
@@ -3732,7 +3980,8 @@ I18N.add('uk', {
         extra = extra || {};
         if (!extra.note) { const n = eventNote(state, e); if (n) extra.note = n; }
         if (e.type === 'crafted' || e.type === 'askWear') extra.noteKind = 'roll';
-        if (e.type === 'herDressed') extra.noteKind = 'want';
+        if (e.type === 'herDressed' || e.type === 'together') extra.noteKind = 'want';
+        if (e.type === 'togetherNo') extra.noteKind = 'roll';
         pushCompanionEvent(state, e.type, importance, text, extra);
       }
       // relationship changes from an encounter or a gift: their own coloured lines, after the event
@@ -4111,6 +4360,8 @@ I18N.add('uk', {
           events.push(...finishScan(state, act.astId));
         } else if (act.type === 'craft') {
           events.push(...finishCraft(state, act.job));
+        } else if (act.type === 'together') {
+          events.push(...finishActivity(state, act));
         } else if (act.type === 'rest') {
           relaxPressure(state, 1);
           events.push({ type: 'rested' });
@@ -4285,6 +4536,7 @@ I18N.add('uk', {
     items(state);
     skills(state);
     wardrobe(state);
+    together(state);
     if (!state.scanned) state.scanned = {};
     if (!state.ship.up) state.ship.up = {};
     if (state.loc && state.loc.kind === 'station' && !state.act) dockRefill(state);
@@ -4313,6 +4565,7 @@ I18N.add('uk', {
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together,
     ADULT_TAGS, herLikes, herLimits, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
@@ -5406,6 +5659,9 @@ function handle(events) {
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
       case 'craftStart': sys('Work started at the workbench.'); break;
       case 'askWear': sys(e.line); break;
+      case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '')); break;
+      case 'togetherNo': sys(e.line); break;
+      case 'together': sys(`Time together: ${e.name}.`); if (e.scene && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
       case 'herDressed': sys(`${cs().character ? cs().character.name : 'She'} changed into ${e.names.join(', ')}.`); break;
       case 'dressed': sys(`You put on ${e.name}.`); break;
       case 'undressed': sys(`You took off ${e.name}.`); break;
@@ -5433,16 +5689,20 @@ function handle(events) {
 // ---------- screen manager: one active mode; special modes are full-screen and lock the tabs ----------
 function mode() {
   const e = state && state.encounter;
-  return e && (e.stage === 'fight' || (e.stage === 'done' && e.result && e.result.fight)) ? 'combat' : 'main';
+  if (e && (e.stage === 'fight' || (e.stage === 'done' && e.result && e.result.fight))) return 'combat';
+  return interiorOpen ? 'interior' : 'main';
 }
+let interiorOpen = false, interiorKey = '', pendingAct = null;   // 0.9.0: the ship interior (opened by the player, left any time)
 let lastMode = 'main', combatKey = '', barksBusy = false;
 function applyMode() {
   const m = mode();
   document.body.classList.toggle('mode-combat', m === 'combat');
+  document.body.classList.toggle('mode-interior', m === 'interior');
   $('screen-combat').hidden = m !== 'combat';
-  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('locked', m !== 'main');
+  $('screen-interior').hidden = m !== 'interior';
+  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('locked', m === 'combat');
   if (m !== lastMode) {
-    lastMode = m; combatKey = ''; panelKey = ''; mapKey = '';
+    lastMode = m; combatKey = ''; interiorKey = ''; panelKey = ''; mapKey = '';
     if (m === 'main') { setView('map'); window.scrollTo(0, 0); }
     else window.scrollTo(0, 0);
   }
@@ -5503,6 +5763,38 @@ function renderCombat() {
       `<div class="btns one" style="margin-top:10px">${button('Return to map', () => act('closeEncounter'), null, { primary: true })}</div></div>`;
   }
   el.innerHTML = h;
+}
+
+// ---------- 0.9.0: the ship interior — rooms, where she is, time together ----------
+function openInterior() { interiorOpen = true; pendingAct = null; interiorKey = ''; render(); window.scrollTo(0, 0); }
+function closeInterior() { interiorOpen = false; pendingAct = null; render(); }
+function doActivity(key, scene) {
+  pendingAct = null; interiorKey = '';
+  const r = SD.startActivity(state, key, scene);
+  if (!r.ok) { const w = document.querySelector('#screen-interior .why'); if (w) w.textContent = r.reason; return; }
+  onEvents(r.events); save();
+  if (r.events[0].type === 'togetherNo' && typeof maybeReact === 'function' && live()) maybeReact(true);
+  render();
+}
+function renderInterior() {
+  const v = SD.activitiesView(state), a = state.act, her = cs().character ? cs().character.name : 'Crew';
+  const key = JSON.stringify([v.her, v.list.map(x => [x.key, x.reason, x.today, x.chance && Math.round(x.chance * 20)]), a && a.type, a && Math.ceil(a.duration - a.elapsed), pendingAct]);
+  if (key === interiorKey) return;
+  interiorKey = key; handlers = {};
+  const mode = cs().settings.sceneMode || 'ask';
+  let h = `<div class="cbhead"><div><b>Aboard the ship</b><br><small>Time together: it costs game time; she can say no</small></div>${button('Back', closeInterior)}</div>`;
+  if (a && a.type === 'together') h += `<div class="card"><h3>${esc(SD.ACTIVITIES[a.key].name)}</h3><p>Together with <span data-notr>${esc(her)}</span> · ~${Math.ceil(a.duration - a.elapsed)}s</p><div class="progress"><div style="width:${(a.elapsed / a.duration * 100).toFixed(0)}%"></div></div></div>`;
+  else if (a) h += `<p class="t2">The ship is busy (${esc(a.type)}): activities wait until it is done.</p>`;
+  h += `<div class="rooms">` + v.rooms.map(r => {
+    const acts = v.list.filter(x => x.room === r.key);
+    return `<div class="room${v.her === r.key ? ' here' : ''}"><h4>${esc(r.name[0].toUpperCase() + r.name.slice(1))}</h4>` + (v.her === r.key ? `<div class="who"><span data-notr>${esc(her)}</span> is here</div>` : '') +
+      (acts.length ? `<div class="btns">` + acts.map(x => {
+        if (pendingAct === x.key) return button('Play it as a scene', () => doActivity(x.key, true), null, { primary: true, sub: 'the AI plays the moment' }) + button('Just do it', () => doActivity(x.key, false), null, { sub: 'a short note, no AI call' });
+        const sub = [`~${x.time}s`, x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.today ? `done today ×${x.today}` : ''].filter(Boolean).join(' · ');
+        return button(esc(x.name), () => { if (mode === 'ask' && live()) { pendingAct = x.key; interiorKey = ''; render(); } else doActivity(x.key, mode !== 'short'); }, x.reason, { sub: esc(sub) });
+      }).join('') + `</div>` : r.key === 'hers' ? `<p class="t2">Her space: only when she invites you.</p>` : '') + `</div>`;
+  }).join('') + `</div><div class="why"></div>`;
+  $('screen-interior').innerHTML = h;
 }
 
 // ---------- actions ----------
@@ -5820,6 +6112,7 @@ function renderShip() {
   handlers = {};
   const st = state.stats, min = Math.floor(state.time / 60);
   $('view-ship').innerHTML =
+    `<div class="btns one" style="margin-bottom:8px">${button('Ship interior', openInterior, null, { primary: true, sub: 'rooms and time together' })}</div>` +
     inventoryCard() + workbenchCard() + wardrobeCard() +
     `<div class="card"><h3>Ship</h3><table>
       <tr><td>Hold capacity</td><td class="n">${state.ship.cargoMax}</td></tr>
@@ -5878,7 +6171,9 @@ function newGame() {
 }
 
 function render() {
-  if (applyMode() === 'combat') { renderCombat(); return; }
+  const md = applyMode();
+  if (md === 'combat') { renderCombat(); return; }
+  if (md === 'interior') { renderInterior(); return; }
   const sec = SD.sectorOf(state);
   $('secName').innerHTML = `<span data-notr>${esc(sec.name)}</span><small>depth ${sec.depth}</small>`;
   $('credits').textContent = Math.floor(state.credits) + ' cr';
@@ -6177,7 +6472,7 @@ function renderComms() {
   v.innerHTML =
     `<div class="card"><div class="comms"><div class="ava" data-notr>${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b data-notr>${esc(c.name)}</b> <span data-notr style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
       <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div>
-      <div class="btns one" style="margin-top:8px">${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>
+      <div class="btns" style="margin-top:8px">${button('Time together', openInterior, null, { sub: 'the ship interior' })}${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>
      <div class="card"><div id="chatlog" class="chatlog"></div>
       <div class="chatin"><textarea id="chatin" rows="2" maxlength="2000" placeholder="Say something to ${esc(c.name)}…"></textarea><button id="chatsend" class="primary">Send</button></div>
       <div style="font-size:11px;color:var(--dim);margin-top:6px" id="chatstatus"></div></div>`;
@@ -6329,6 +6624,8 @@ function aiSettingsHTML() {
     <select id="ai-lang">${[['English', 'English'], ['Ukrainian', 'Українська (Ukrainian)'], ['Russian', 'Русский (Russian)']].map(([v, l]) => `<option value="${v}" data-notr ${st.lang === v ? 'selected' : ''}>${l}</option>`).join('')}<option value="other" ${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? '' : 'selected'}>Other…</option></select>
     <input id="ai-lang-other" style="margin-top:6px" value="${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? '' : esc(st.lang)}" placeholder="Language name in English, e.g. Polish" ${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? 'hidden' : ''}>
     <label class="f"><input type="checkbox" id="ai-react" ${st.react ? 'checked' : ''}>Let her react to big events on her own (costs a little)</label>
+    <label class="f" for="ai-scene">Time together aboard: how to show it</label>
+    <select id="ai-scene">${[['ask', 'Ask each time'], ['model', 'Always a scene by the AI'], ['short', 'Always short, no AI call']].map(([v, l]) => `<option value="${v}" ${(st.sceneMode || 'ask') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="f"><input type="checkbox" id="ai-rolls" ${st.showRolls !== false ? 'checked' : ''}>Show dice rolls in chat (🎲 line when she decides on your attempt)</label>
     <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
     <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
@@ -6338,7 +6635,7 @@ function aiSettingsHTML() {
 function readAIForm() {
   return {
     provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
-    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked,
+    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
   };
 }
@@ -6407,7 +6704,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button[data-h]');
   if (b && handlers[b.dataset.h]) handlers[b.dataset.h]();
   const n = e.target.closest('nav button');
-  if (n) { if (mode() !== 'main') { sys('Finish the fight first.'); return; } setView(n.dataset.view); }
+  if (n) { if (mode() === 'combat') { sys('Finish the fight first.'); return; } if (interiorOpen) { interiorOpen = false; applyMode(); } setView(n.dataset.view); }
 });
 $('map').addEventListener('pointerdown', e => {
   const g = e.target.closest('g[data-kind]');

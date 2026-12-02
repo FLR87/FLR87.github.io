@@ -1,0 +1,69 @@
+// Browser test of the ship interior (0.9.0): node tests/ui.interior.js
+// Comms → "Time together" opens the full-screen interior: rooms, where she is, activities with their chance; start one,
+// game time runs, the effects land; the tabs leave the interior; the screen in Ukrainian.
+const { chromium } = require('playwright');
+const path = require('path');
+const SD = require('../src/logic.js');
+const C = require('../src/companion.js');
+
+(async () => {
+  // a game whose first roll says yes to coffee, so the whole way is tested (the dice are fixed by the seed)
+  let s;
+  for (let seed = 71; ; seed++) {
+    s = SD.newGame(seed); s.time = 5000;
+    s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory();
+    s.companion.settings.sceneMode = 'short';
+    const t = SD.deserialize(SD.serialize(s));
+    if (SD.startActivity(t, 'coffee').events[0].type === 'togetherStart') break;
+  }
+  let browser;
+  try { browser = await chromium.launch(); } catch (e) { browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' }); }
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  const errors = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  await page.addInitScript(v => { if (!localStorage.getItem('test-seeded')) { localStorage.setItem('spacedream.save', v); localStorage.setItem('test-seeded', '1'); } }, SD.serialize(s));
+  const url = 'file://' + path.join(__dirname, (process.env.SD_PAGE || '../dist/spacedream.html'));
+  await page.goto(url); await page.waitForTimeout(300);
+  const saved = () => page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data));
+
+  await page.click('nav button[data-view="comms"]'); await page.waitForTimeout(150);
+  await page.locator('#view-comms button', { hasText: /^Time together/ }).click(); await page.waitForTimeout(200);
+  if (!(await page.evaluate(() => document.body.classList.contains('mode-interior')))) errors.push('the interior did not open');
+  const t = await page.textContent('#screen-interior');
+  for (const x of ['Aboard the ship', 'Bridge', 'Galley', 'Your cabin', 'Her cabin', 'Workshop', 'is here', 'Coffee and a talk', 'she joins']) if (!t.includes(x)) errors.push('interior lacks: ' + x);
+  if (!(await page.locator('.room.here', { hasText: 'Galley' }).count())) errors.push('docked: she should be in the galley');
+  await page.screenshot({ path: 'shots/interior.png', fullPage: true });
+
+  // coffee: time runs, then the effects
+  const a0 = (await saved()).companion.rel.affinity;
+  await page.locator('#screen-interior button', { hasText: /^Coffee and a talk/ }).click(); await page.waitForTimeout(200);
+  if ((await saved()).act?.type !== 'together') errors.push('the activity did not start');
+  await page.waitForFunction(() => !JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).act, null, { timeout: 60000 }).catch(() => errors.push('the activity never finished'));
+  await page.waitForTimeout(300);
+  const end = await saved();
+  if (!(end.companion.rel.affinity > a0)) errors.push('no effect after coffee');
+  if (!end.companion.events.some(e => e.type === 'together' && /Time together: Coffee and a talk/.test(e.note || ''))) errors.push('no chat note');
+
+  // a tab leaves the interior
+  await page.click('nav button[data-view="ship"]'); await page.waitForTimeout(200);
+  if (await page.evaluate(() => document.body.classList.contains('mode-interior'))) errors.push('the tab did not leave the interior');
+  if (!(await page.isVisible('#view-ship'))) errors.push('ship tab not shown');
+
+  // Ukrainian
+  const saveNow = await page.evaluate(() => localStorage.getItem('spacedream.save'));
+  const pageUk = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  pageUk.on('pageerror', e => errors.push('pageerror (uk): ' + e.message));
+  await pageUk.addInitScript(v => { localStorage.setItem('spacedream.uilang', 'uk'); localStorage.setItem('spacedream.save', v); }, saveNow);
+  await pageUk.goto(url); await pageUk.waitForTimeout(400);
+  await pageUk.click('nav button[data-view="ship"]'); await pageUk.waitForTimeout(150);
+  await pageUk.locator('#view-ship button', { hasText: /^Інтер'єр корабля/ }).click(); await pageUk.waitForTimeout(200);
+  const uk = await pageUk.textContent('#screen-interior');
+  for (const x of ['На борту', 'Камбуз', 'Кава й розмова']) if (!uk.includes(x)) errors.push('Ukrainian interior lacks: ' + x);
+  const misses = (await pageUk.evaluate(() => [...I18N.misses])).filter(m => m !== 'Lyra');
+  if (misses.length) errors.push('still English: ' + misses.join(' | '));
+  await pageUk.screenshot({ path: 'shots/interior-uk.png', fullPage: true });
+
+  console.log({ errors });
+  await browser.close();
+  if (errors.length) process.exit(1);
+})();

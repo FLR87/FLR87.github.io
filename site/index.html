@@ -73,6 +73,14 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .btns.four{grid-template-columns:repeat(2,1fr)}
 /* screen manager: one active mode; special modes are full-screen and lock the tabs */
 body.mode-combat header, body.mode-combat main{display:none}
+body.mode-interior main{display:none}
+.rooms{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.room{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+.room.here{border-color:var(--accent)}
+.room h4{margin:0 0 6px;font-size:14px}
+.room .who{font-size:12px;color:var(--accent);margin-bottom:4px}
+.room .btns{grid-template-columns:1fr}
+.room button{min-height:40px;font-size:13px}
 nav button.locked{opacity:.35}
 .screen{padding-top:8px;min-height:calc(100vh - 86px)}
 .cbhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 2px 8px}
@@ -149,6 +157,7 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
     <section id="view-settings" hidden></section>
   </main>
   <section id="screen-combat" class="screen" hidden></section>
+  <section id="screen-interior" class="screen" hidden></section>
   <nav>
     <button data-view="map" class="on">Map</button>
     <button data-view="comms">Comms</button>
@@ -156,9 +165,9 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.8.1.63"></script>
-<script src="logic.js?v=0.8.1.63"></script>
-<script src="companion.js?v=0.8.1.63"></script>
+<script src="i18n.js?v=0.9.0.66"></script>
+<script src="logic.js?v=0.9.0.66"></script>
+<script src="companion.js?v=0.9.0.66"></script>
 <script>
 (function () {
 'use strict';
@@ -257,6 +266,9 @@ function handle(events) {
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
       case 'craftStart': sys('Work started at the workbench.'); break;
       case 'askWear': sys(e.line); break;
+      case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '')); break;
+      case 'togetherNo': sys(e.line); break;
+      case 'together': sys(`Time together: ${e.name}.`); if (e.scene && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
       case 'herDressed': sys(`${cs().character ? cs().character.name : 'She'} changed into ${e.names.join(', ')}.`); break;
       case 'dressed': sys(`You put on ${e.name}.`); break;
       case 'undressed': sys(`You took off ${e.name}.`); break;
@@ -284,16 +296,20 @@ function handle(events) {
 // ---------- screen manager: one active mode; special modes are full-screen and lock the tabs ----------
 function mode() {
   const e = state && state.encounter;
-  return e && (e.stage === 'fight' || (e.stage === 'done' && e.result && e.result.fight)) ? 'combat' : 'main';
+  if (e && (e.stage === 'fight' || (e.stage === 'done' && e.result && e.result.fight))) return 'combat';
+  return interiorOpen ? 'interior' : 'main';
 }
+let interiorOpen = false, interiorKey = '', pendingAct = null;   // 0.9.0: the ship interior (opened by the player, left any time)
 let lastMode = 'main', combatKey = '', barksBusy = false;
 function applyMode() {
   const m = mode();
   document.body.classList.toggle('mode-combat', m === 'combat');
+  document.body.classList.toggle('mode-interior', m === 'interior');
   $('screen-combat').hidden = m !== 'combat';
-  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('locked', m !== 'main');
+  $('screen-interior').hidden = m !== 'interior';
+  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('locked', m === 'combat');
   if (m !== lastMode) {
-    lastMode = m; combatKey = ''; panelKey = ''; mapKey = '';
+    lastMode = m; combatKey = ''; interiorKey = ''; panelKey = ''; mapKey = '';
     if (m === 'main') { setView('map'); window.scrollTo(0, 0); }
     else window.scrollTo(0, 0);
   }
@@ -354,6 +370,38 @@ function renderCombat() {
       `<div class="btns one" style="margin-top:10px">${button('Return to map', () => act('closeEncounter'), null, { primary: true })}</div></div>`;
   }
   el.innerHTML = h;
+}
+
+// ---------- 0.9.0: the ship interior — rooms, where she is, time together ----------
+function openInterior() { interiorOpen = true; pendingAct = null; interiorKey = ''; render(); window.scrollTo(0, 0); }
+function closeInterior() { interiorOpen = false; pendingAct = null; render(); }
+function doActivity(key, scene) {
+  pendingAct = null; interiorKey = '';
+  const r = SD.startActivity(state, key, scene);
+  if (!r.ok) { const w = document.querySelector('#screen-interior .why'); if (w) w.textContent = r.reason; return; }
+  onEvents(r.events); save();
+  if (r.events[0].type === 'togetherNo' && typeof maybeReact === 'function' && live()) maybeReact(true);
+  render();
+}
+function renderInterior() {
+  const v = SD.activitiesView(state), a = state.act, her = cs().character ? cs().character.name : 'Crew';
+  const key = JSON.stringify([v.her, v.list.map(x => [x.key, x.reason, x.today, x.chance && Math.round(x.chance * 20)]), a && a.type, a && Math.ceil(a.duration - a.elapsed), pendingAct]);
+  if (key === interiorKey) return;
+  interiorKey = key; handlers = {};
+  const mode = cs().settings.sceneMode || 'ask';
+  let h = `<div class="cbhead"><div><b>Aboard the ship</b><br><small>Time together: it costs game time; she can say no</small></div>${button('Back', closeInterior)}</div>`;
+  if (a && a.type === 'together') h += `<div class="card"><h3>${esc(SD.ACTIVITIES[a.key].name)}</h3><p>Together with <span data-notr>${esc(her)}</span> · ~${Math.ceil(a.duration - a.elapsed)}s</p><div class="progress"><div style="width:${(a.elapsed / a.duration * 100).toFixed(0)}%"></div></div></div>`;
+  else if (a) h += `<p class="t2">The ship is busy (${esc(a.type)}): activities wait until it is done.</p>`;
+  h += `<div class="rooms">` + v.rooms.map(r => {
+    const acts = v.list.filter(x => x.room === r.key);
+    return `<div class="room${v.her === r.key ? ' here' : ''}"><h4>${esc(r.name[0].toUpperCase() + r.name.slice(1))}</h4>` + (v.her === r.key ? `<div class="who"><span data-notr>${esc(her)}</span> is here</div>` : '') +
+      (acts.length ? `<div class="btns">` + acts.map(x => {
+        if (pendingAct === x.key) return button('Play it as a scene', () => doActivity(x.key, true), null, { primary: true, sub: 'the AI plays the moment' }) + button('Just do it', () => doActivity(x.key, false), null, { sub: 'a short note, no AI call' });
+        const sub = [`~${x.time}s`, x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.today ? `done today ×${x.today}` : ''].filter(Boolean).join(' · ');
+        return button(esc(x.name), () => { if (mode === 'ask' && live()) { pendingAct = x.key; interiorKey = ''; render(); } else doActivity(x.key, mode !== 'short'); }, x.reason, { sub: esc(sub) });
+      }).join('') + `</div>` : r.key === 'hers' ? `<p class="t2">Her space: only when she invites you.</p>` : '') + `</div>`;
+  }).join('') + `</div><div class="why"></div>`;
+  $('screen-interior').innerHTML = h;
 }
 
 // ---------- actions ----------
@@ -671,6 +719,7 @@ function renderShip() {
   handlers = {};
   const st = state.stats, min = Math.floor(state.time / 60);
   $('view-ship').innerHTML =
+    `<div class="btns one" style="margin-bottom:8px">${button('Ship interior', openInterior, null, { primary: true, sub: 'rooms and time together' })}</div>` +
     inventoryCard() + workbenchCard() + wardrobeCard() +
     `<div class="card"><h3>Ship</h3><table>
       <tr><td>Hold capacity</td><td class="n">${state.ship.cargoMax}</td></tr>
@@ -729,7 +778,9 @@ function newGame() {
 }
 
 function render() {
-  if (applyMode() === 'combat') { renderCombat(); return; }
+  const md = applyMode();
+  if (md === 'combat') { renderCombat(); return; }
+  if (md === 'interior') { renderInterior(); return; }
   const sec = SD.sectorOf(state);
   $('secName').innerHTML = `<span data-notr>${esc(sec.name)}</span><small>depth ${sec.depth}</small>`;
   $('credits').textContent = Math.floor(state.credits) + ' cr';
@@ -1028,7 +1079,7 @@ function renderComms() {
   v.innerHTML =
     `<div class="card"><div class="comms"><div class="ava" data-notr>${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b data-notr>${esc(c.name)}</b> <span data-notr style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
       <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div>
-      <div class="btns one" style="margin-top:8px">${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>
+      <div class="btns" style="margin-top:8px">${button('Time together', openInterior, null, { sub: 'the ship interior' })}${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>
      <div class="card"><div id="chatlog" class="chatlog"></div>
       <div class="chatin"><textarea id="chatin" rows="2" maxlength="2000" placeholder="Say something to ${esc(c.name)}…"></textarea><button id="chatsend" class="primary">Send</button></div>
       <div style="font-size:11px;color:var(--dim);margin-top:6px" id="chatstatus"></div></div>`;
@@ -1180,6 +1231,8 @@ function aiSettingsHTML() {
     <select id="ai-lang">${[['English', 'English'], ['Ukrainian', 'Українська (Ukrainian)'], ['Russian', 'Русский (Russian)']].map(([v, l]) => `<option value="${v}" data-notr ${st.lang === v ? 'selected' : ''}>${l}</option>`).join('')}<option value="other" ${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? '' : 'selected'}>Other…</option></select>
     <input id="ai-lang-other" style="margin-top:6px" value="${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? '' : esc(st.lang)}" placeholder="Language name in English, e.g. Polish" ${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? 'hidden' : ''}>
     <label class="f"><input type="checkbox" id="ai-react" ${st.react ? 'checked' : ''}>Let her react to big events on her own (costs a little)</label>
+    <label class="f" for="ai-scene">Time together aboard: how to show it</label>
+    <select id="ai-scene">${[['ask', 'Ask each time'], ['model', 'Always a scene by the AI'], ['short', 'Always short, no AI call']].map(([v, l]) => `<option value="${v}" ${(st.sceneMode || 'ask') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="f"><input type="checkbox" id="ai-rolls" ${st.showRolls !== false ? 'checked' : ''}>Show dice rolls in chat (🎲 line when she decides on your attempt)</label>
     <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
     <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
@@ -1189,7 +1242,7 @@ function aiSettingsHTML() {
 function readAIForm() {
   return {
     provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
-    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked,
+    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
   };
 }
@@ -1258,7 +1311,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button[data-h]');
   if (b && handlers[b.dataset.h]) handlers[b.dataset.h]();
   const n = e.target.closest('nav button');
-  if (n) { if (mode() !== 'main') { sys('Finish the fight first.'); return; } setView(n.dataset.view); }
+  if (n) { if (mode() === 'combat') { sys('Finish the fight first.'); return; } if (interiorOpen) { interiorOpen = false; applyMode(); } setView(n.dataset.view); }
 });
 $('map').addEventListener('pointerdown', e => {
   const g = e.target.closest('g[data-kind]');

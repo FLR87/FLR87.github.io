@@ -2059,6 +2059,61 @@ test('0.8.1: she dresses for the moment herself: work when you head out, cosy to
   assert.deepStrictEqual(SD.dressFor(g, 'date'), ['Daring top']);
 });
 
+// ---------- 0.9.0: the ship interior ----------
+const togetherUntil = s => { for (let i = 0; i < 2000 && s.act; i++) { const ev = SD.tick(s, 0.1); SD.recordEvents(s, ev); const t = ev.find(e => e.type === 'together'); if (t) return t; } return null; };
+test('0.9.0: where she is follows what the ship does; activities have their conditions', () => {
+  const s = benchAt(60);
+  assert.strictEqual(SD.herRoom(s), 'galley', 'docked: the galley');
+  s.act = { type: 'craft', elapsed: 0, duration: 10, job: {} }; assert.strictEqual(SD.herRoom(s), 'workshop');
+  s.act = { type: 'travel', elapsed: 0, duration: 10 }; assert.strictEqual(SD.herRoom(s), 'bridge');
+  s.act = null;
+  assert.ok(/closer/.test(SD.activityCheck(s, 'stars')), 'the stars: from friends');
+  SD.setStartStage(s, 'friends');
+  assert.ok(/Docked/.test(SD.activityCheck(s, 'stars')), 'not from the dock');
+  assert.ok(/music/.test(SD.activityCheck(s, 'music')), 'music needs a record or a music box aboard');
+  assert.ok(/food/.test(SD.activityCheck(s, 'cook')), 'cooking uses food');
+  assert.strictEqual(SD.activityCheck(s, 'coffee'), null);
+  s.encounter = { stage: 'open', type: 'meteors' };
+  assert.ok(SD.activityCheck(s, 'coffee'), 'not during an encounter');
+});
+
+test('0.9.0: an activity is a proposal with dice; it takes game time; the effects land at the end; less the same day; more when she loves it', () => {
+  let yes = null, no = null;
+  for (let sd = 1; sd < 300 && !(yes && no); sd++) {
+    const s = benchAt(sd); s.time = 5000;
+    const r = SD.startActivity(s, 'coffee');
+    if (r.events[0].type === 'togetherNo') { assert.ok(!s.act && /^🎲 Request/.test(r.events[0].line)); no = s; continue; }
+    if (r.events[0].outcome !== 'success') continue;
+    assert.ok(s.act && s.act.type === 'together' && s.act.duration === SD.ACTIVITIES.coffee.time);
+    const a0 = s.companion.rel.affinity, t0 = s.time;
+    const e = togetherUntil(s);
+    assert.ok(e && s.time - t0 >= SD.ACTIVITIES.coffee.time - 0.2, 'game time passed');
+    assert.ok(s.companion.rel.affinity > a0);
+    yes = s;
+  }
+  assert.ok(yes && no, 'both a yes and a no happen');
+  // cooking uses food; she loves it when it matches her interests; again the same day: less
+  const g = benchAt(61); g.time = 5000; g.companion.character.interests = [{ hook: 'tag:food', why: 'loves cooking' }];
+  mat(g, 'spices', 2);
+  let first = null;
+  for (let i = 0; i < 6 && !first; i++) { const r = SD.startActivity(g, 'cook'); if (r.events[0].outcome === 'success') first = togetherUntil(g); else { g.act = null; togetherUntil(g); } }
+  assert.ok(first && first.loves && first.used === 'Spices', JSON.stringify(first));
+  assert.strictEqual(SD.countItem(g, 'mat.spices', 'ship') <= 1, true, 'a unit of spices was used');
+});
+
+test('0.9.0: her wishes "together", "attention" and "calm" are fulfilled by time together aboard', () => {
+  for (let sd = 1; sd < 200; sd++) {
+    const s = benchAt(sd); s.time = 5000;
+    SD.wants(s).active.push({ id: 'w1', kind: 'together', born: 0, due: 99999, level: 0, got: 0 });
+    const r = SD.startActivity(s, 'coffee');
+    if (r.events[0].type === 'togetherNo') continue;
+    togetherUntil(s);
+    assert.ok(!SD.wants(s).active.some(w => w.id === 'w1'), 'the wish is fulfilled');
+    return;
+  }
+  assert.fail('no activity happened');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.8.1** · Adult wardrobe, functional gear, she dresses for the moment, her limits — layer 0.8 complete · 2026-12-02
+Build: **0.9.0** · Ship interior: rooms and time together · 2026-12-02
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,12 +12,13 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.8.1) at a glance
+## The game today (0.9.0) at a glance
 - **World:** procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
 - **Craft (0.7.0):** a workbench in the Ship tab: 1-4 stacks + an idea in your words → the model only picks a category (13: jewellery, clothes, lingerie 18+, shoes, armour patch, decor, lamp, planter, music box, drone part, treat, sculpture) → the code checks materials by tags, rolls d20 + skill + her help (fixed in the save), spends game time → a unique handmade thing named by the model (safety-checked); craft skill. Anything (handmade, found, a material) can be a gift; decor on display makes the ship cosy; a drone part helps her drones.
 - **Equipment (0.8.0):** slots for both; the captain dresses himself; she decides about clothes she is given (taste, mood, stage, dice: wears / later / not her style), may change her mind after a rest, and can be asked (an attempt with dice); in danger her suit shows; the model knows what both wear; the captain's appearance field. 0.8.1: she dresses for the moment (work / rest / date), armour and work clothes help a little, an adult wardrobe (nightwear, revealing styles, an intimate toy) and her likes / limits in the character sheet (a limit is always a calm no).
+- **Interior (0.9.0):** a full-screen interior (bridge, galley, both cabins, workshop), where she is now, five activities with her will (a light request roll), game time, effects with the daily cap and less the same day; her wishes "together" / "attention" / "calm" / "date" fulfilled aboard; scenes by the AI or short — the player's choice.
 - **Items and trade (0.6):** everything material is an item (template, quality, condition, origin, owner); 4 station types with their own stock, gift shop and attitude; saturation both ways, a spread on every purchase; loot from wrecks, pirates, rescues, meteor streams, deep rock; wear on crates.
 - **Threat (0.5):** encounters (pirates, distress, wrecks, meteors) with visible costs and chances; she prefers an option and may insist; a full-screen turn-based fight with power distribution, abilities and her actions; losing means being boarded and her injury.
 - **Her (0.2-0.5):** Kindroid-style character and memory; energy and stress from events; trust / affinity / intimacy with stages by meaning and a daily cap; dice for attempts with pressure; her wishes (universal and from her interests, by tags), promises, refusals of risk; appreciation; reports with exact numbers; reactions to events.
@@ -25,7 +26,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. **0.9.0 — ship interior** (TZ «Інтер'єр корабля»): a full-screen interior with the base rooms (bridge, galley, both cabins, workshop), 5-6 activities with her will (dice, refusal), her wishes "together" / "date" fulfilled by activities, scenes by the model or a short summary — the player's choice. Then 0.9.1 rituals, room upgrades, the card game Speed; 0.9.2 joint projects, moments, the drinks machine and tipsy stages; 0.9.3 intimacy.
+1. **0.9.1 — rituals, room upgrades, the card game Speed** (TZ «Інтер'єр» §3, §7): a repeated activity becomes a ritual she notices; diversity counts; her skills grow from activities; room upgrades (observation dome, greenhouse, music corner, med bay); Speed (Spit) as a real mini-game. Then 0.9.2 joint projects, moments, the drinks machine «Поцілунок Безодні» with tipsy stages; 0.9.3 intimacy (her cabin by invitation, adult activities, a shared cabin as a milestone).
 3. 0.8.0 / 0.8.1 — equipment for both (functional and visible outfits), her choice to wear a gift, the adult wardrobe (18+), armour and work clothes with capped effects; the captain's appearance field.
 4. Layer 0.9 — **ship interior and shared activities** (approved direction, TZ section): rooms, activities with her will, rituals, the card game Speed (Spit), joint projects, moments, the drinks machine «Поцілунок Безодні» with tipsy events (consent rules in code), intimacy with her cabin and consent; scenes played by the model or as a short summary — the player's choice.
 4b. Layer 0.10 — procedural contracts and NPCs (proposal).
@@ -43,7 +44,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (126)
+node tests/logic.test.js      # logic tests (129)
 node tests/companion.test.js  # companion + contract tests (65)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -55,7 +56,8 @@ node tests/ui.combat.js       #   full-screen combat: enter, reload, exit
 node tests/ui.i18n.js         #   languages: switch, every tab, an encounter and a fight in Ukrainian
 node tests/ui.inventory.js    #   inventory, station shop, a 0.5-format save
 node tests/ui.craft.js        #   workbench: plan, craft, the result, display it, give it, Ukrainian
-node tests/ui.wardrobe.js     #   wardrobe: the captain dresses, a gift to wear, her decision, asking her, Ukrainian
+node tests/ui.wardrobe.js     #   wardrobe: the captain dresses, a gift to wear, her decision, asking her, her likes / limits, Ukrainian
+node tests/ui.interior.js     #   interior: rooms, where she is, an activity with game time, leaving by a tab, Ukrainian
 ```
 Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/spacedream.html`, or `SD_PAGE=../site/index.html` for the split site.
 
@@ -71,6 +73,15 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.9.0 — ship interior: rooms and time together (layer 0.9 starts)
+- A full-screen interior (screen manager mode `interior`, opened from Comms "Time together" or the Ship tab, left by Back or any tab): bridge, galley, your cabin, her cabin (her space: only by invitation — 0.9.3), workshop. Where she is follows what the ship does (`herRoom`: flight / drilling — the bridge, crafting — the workshop, resting — her cabin, docked — the galley).
+- Five activities (`ACTIVITIES`): coffee and a talk (galley), cook together (uses one food), listen to music (needs a record / music box aboard), fix her drones together (uses scrap or electronics), watch the stars from the bridge (from "friends", not from the dock). Each shows its time, her chance to join, "she loves this" (her interests by tags) and how often it was done today.
+- Her will: an activity is a request roll (`resolveAttempt`, with the usual pressure) plus a "light" bonus (coffee +3 … stars 0) and +2 when she loves it: yes (full effect), half-hearted (half), no (no time spent; she may say so in character).
+- It is an act with game time; the effects land at the end (`finishActivity`): stress / energy, affinity / trust / intimacy (the stars; music from "friends") through the daily cap; the same activity again the same game day gives half each time; something she loves gives more.
+- Her wishes "together", "attention", "calm" and (at "close") "date" are fulfilled by time together aboard; tag wishes too (music, food, tech).
+- Scenes: a setting in AI settings — ask each time (the default) / always a scene by the AI / always short (no AI call); with "ask", each activity offers "Play it as a scene" / "Just do it". A scene is an important event the model plays out.
+- Tests: 129 logic + 65 companion + 13 i18n + 9 browser tests (new `tests/ui.interior.js`). Coverage ~3360 lines, 0 untranslated in both languages.
 
 ## 0.8.1 — adult wardrobe, functional gear, dressing for the moment, her limits (layer 0.8 complete)
 - 18+ workbench categories: nightwear (top slot) and an intimate toy (owner's decision; given only at "close", her limits apply). Style words "revealing" / "sexy" for clothes only with 18+ (they mark the thing revealing + explicit). Without 18+ these categories are not even listed; the offline mapper says such an idea "needs 18+" instead of guessing a sculpture.
