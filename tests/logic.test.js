@@ -957,6 +957,14 @@ test('her wish is consent: after a risky wish is fulfilled, more of it is still 
   const t0 = s.companion.rel.trust;
   SD.recordEvents(s, [{ type: 'hazard', dmg: 9 }]);
   assert.strictEqual(s.companion.rel.trust, t0, 'her own idea: no blame');
+  // the drill that fulfils the wish is itself hit: no -1 next to the +2 (events come in this order from one drill)
+  const u = withChar(51, []);
+  SD.wants(u).active.push({ id: 'w1', kind: 'hook', hook: 'act:risk', born: u.time, due: u.time + 480, level: 0, got: 0 });
+  const r0 = Object.assign({}, u.companion.rel);
+  SD.recordEvents(u, [{ type: 'hazard', dmg: 9 }, { type: 'mined', ore: 'cobalt', units: 1, hazard: true }]);
+  assert.strictEqual(u.companion.rel.trust, r0.trust, 'no trust loss on the fulfilling drill');
+  assert.strictEqual(u.companion.rel.affinity, r0.affinity + 2, 'the wish still counts');
+  assert.ok(!SD.drainEvents(u).some(e => e.type === 'rel' && /the ship got hit/.test(e.text)));
   s.time += SD.WANT.consent + 1;
   assert.strictEqual(SD.getState(s).recentWish, null);
   SD.recordEvents(s, [{ type: 'hazard', dmg: 9 }]);

@@ -60,6 +60,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Playtest: she wished to drill a cracked rock; after the first drill she was happy, after the second her reaction cost affinity. The game never takes affinity for drilling: the model's reaction meta did ("how the talk went").
 - Reactions to events no longer change the relationship (meta rel ignored in react mode); event consequences come from the game's shared-life rules. Normal chat keeps the model's ±2.
 - Her wish is consent: ~10 min of play after a fulfilled wish (`WANT.consent`), the prompt says more of the same is still her wish; for the risky-rock wish, a hull hit in that window costs no trust.
+- Fix 3: one drill can both fulfil the risky-rock wish and get hit; the hit came first in the event order, so trust −1 landed next to affinity +2. A hit costs no trust while that wish is active too, not only after it.
 - Tests: 68 logic + 61 companion + 3 browser tests.
 
 ## 0.5.1 fix — her stance in encounters is honest

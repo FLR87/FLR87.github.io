@@ -1232,7 +1232,11 @@
     let rule = null;
     if (e.type === 'sold' && e.earned >= LIFE.sold.min) rule = LIFE.sold;
     else if (e.type === 'assistAvoid') rule = LIFE.assistAvoid;
-    else if (e.type === 'hazard') { const r = recentWish(state); if (!(r && r.key === 'act:risk')) rule = LIFE.hazard; }   // her own idea: no blame
+    else if (e.type === 'hazard') {
+      // her own idea, no blame: the risky-rock wish is being fulfilled right now (same drill) or was just fulfilled
+      const r = recentWish(state), asking = wants(state).active.some(w => w.hook === 'act:risk');
+      if (!asking && !(r && r.key === 'act:risk')) rule = LIFE.hazard;
+    }
     else if (e.type === 'towed') rule = LIFE.towed;
     else if (e.type === 'jumped') {
       if (!c.sectorsSeen) c.sectorsSeen = [0];
