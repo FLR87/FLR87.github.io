@@ -192,6 +192,7 @@ Full rules: docs/TZ.md, section «Кубик».
 ## Next
 0. Layer 0.5 (threat and decisions): 0.5.0 encounters with the combat engine (done) → 0.5.1 report (done) → 0.5.2 drilling depth → 0.5.3 upgrades → 0.5.4 turn-based combat screen (trial).
 0b. Keep tuning dice / wants numbers from playtests.
+0c. Material world (layers 0.6-0.8): design written in docs/TZ.md («Матеріальний світ»), waiting for the owner's approval before code: 0.6 items + loot + trade, 0.7 honest crafting, 0.8 equipment; module variants after ship upgrades.
 1. (done in 0.4.0) Dice checks with pressure / anti brute force.
 2. (done in 0.3.1) Automatic build number: build.js adds .N from build-number.txt; file name keeps x.y.z.
 3. (done) Publishing: every push to main runs tests, builds and deploys site/ to GitHub Pages (.github/workflows/pages.yml).
