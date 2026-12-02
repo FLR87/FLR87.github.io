@@ -657,6 +657,16 @@ test('0.4.8: the classifier hears concrete promises; she knows them; vague or un
   assert.ok(/The captain promised you .*a trip to a new sector \(~10 min left\)/.test(p2));
 });
 
+test('0.5.0: during an encounter she may talk about pirates and scanners (real danger), and knows what she would choose', () => {
+  const ev = { type: 'encounter', importance: 3, text: SD.eventInfo({ type: 'encounter', desc: 'A Pirate cutter cuts across our course and demands cargo.', prefer: 'Pay them off', insist: true })[1] };
+  assert.ok(/You think we should: Pay them off, and you feel strongly about it/.test(ev.text));
+  assert.ok(!C.inventsEvent('Сканер бачить піратський катер!', { game: { location: 'in flight', danger: 'A Pirate cutter cuts across our course' }, events: [ev], mode: 'react' }));
+  const g = { location: 'in flight', danger: '', injured: true };
+  const s = SD.newGame(1); s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory();
+  const sys = C.buildPrompt({ character: s.companion.character, memory: s.companion.memory, game: Object.assign(SD.getState(s), { injured: true }), rel: SD.relView(s), userText: 'hi' }).messages[0].content;
+  assert.ok(/You were hurt in a fight/.test(sys));
+});
+
 test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {
   const { s, comp } = setup(C.stubLLM('Lyra'));
   SD.setStartStage(s, 'friends');

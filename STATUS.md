@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.4.9** · Her will: overruling a refused risk has consequences · 2026-12-02
+Build: **0.5.0** · Layer 0.5 starts: encounters with a combat engine · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,18 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.5.0 — encounters with a combat engine (layer 0.5: threat and decisions)
+Design and the owner's decisions: docs/TZ.md, «Загроза і рішення».
+- Encounters happen mid-flight (`maybeEncounter`): never at depth 0; 40% / 45% / 55% per flight at depth 1 / 2 / 3+ (owner: twice the first plan), at least 90 s of play apart. Time stands still while one is open (clock shows "❚❚ decide").
+- Four kinds: pirates (run / pay off / negotiate / fight), distress signal (help / scan first / fly past; may be a trap), drifting wreck (search / leave), meteor stream (go around / push through). Every button shows its chance and its cost.
+- Combat engine from day one (`combatStep`, `autoFight`, `fightOdds`): range bands far / mid / close, shields, ship and companion actions (scan, repair, jam, drones), enemy morale, boarded below 20% hull, 8 turns then both ships pull apart. "Fight" auto-plays it now; the 0.5.3 turn screen will drive the same `combatStep`. The fight button shows win and lose chances from 60 simulated fights with separate dice.
+- Pirates tuned to win ~75% / 55% / 45% / 25% at depth 1-4 with a full hull; her trust (help) raises the odds noticeably.
+- She has a preferred option (on the button: "would choose this" / "insists on this"); going against her insistence costs affinity −1 (distress: −2 and a memory). Scanning first is not a decision.
+- Losing: boarded (half the cargo, a quarter of the credits, hull at least 10) and she is injured: energy capped at 50 for ~15 min of play; her card shows it and she knows it.
+- Results: loot and trust +1 when you get through together; she reacts to the encounter start and end (importance 3) and may talk about pirates and sensors then (the invented-events guard knows it is real danger).
+- Tests: 64 logic + 59 companion + 3 browser tests.
+- Next: 0.5.1 drilling depth (scan, rock stability 0-3, careful / fast, veins), then 0.5.2 upgrades, 0.5.3 turn-based combat screen.
 
 ## 0.4.9 — her will has teeth
 - When she refuses a risk on the dice (type risk, outcome refused), the refusal stands for ~10 min of play (`REFUSAL` in src/logic.js); a later yes on a risk lifts it.

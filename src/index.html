@@ -62,6 +62,8 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .note.rel{color:#8fd3c7}
 .note.stage{color:#ffd27a;font-weight:600}
 .note.want{color:#ffd27a}
+.card.enc{border-color:var(--warn)}
+.flog{font-size:12px;color:var(--dim);margin-top:6px;display:grid;gap:2px}
 .chatin{display:flex;gap:8px;margin-top:8px;align-items:stretch}
 .chatin textarea,.chatin input{flex:1;min-height:46px;font:14px system-ui;width:auto}
 .chatin button{flex:none;min-width:72px}
@@ -207,6 +209,7 @@ function handle(events) {
 }
 
 // ---------- actions ----------
+function chooseEnc(id) { act('chooseEncounter', id); if (typeof maybeReact === 'function') maybeReact(true); }
 function act(fn, ...args) {
   const r = SD[fn](state, ...args);
   if (r.ok) { onEvents(r.events); save(); }
@@ -278,12 +281,27 @@ let handlers = {};
 
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
-  const key = JSON.stringify([state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, SD.stranded(state), view, state.locker, shopMenu]);
+  const enc = SD.encounterView(state);
+  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id)], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, SD.stranded(state), view, state.locker, shopMenu]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
 
-  if (a) {
+  if (enc) {
+    // an encounter: time stands still until you decide; every option shows its cost and chance
+    const who = enc.companion;
+    if (enc.stage === 'open') {
+      h += `<div class="card enc"><h3>${esc(enc.title)}</h3><p>${esc(enc.desc)}</p><div class="btns one">` +
+        enc.options.map(o => button(esc(o.label), () => chooseEnc(o.id), o.reason, { primary: o.prefer,
+          sub: `${o.chance != null ? Math.round(o.chance * 100) + '% · ' : ''}${esc(o.cost)}` + (o.prefer && who ? ` · ${esc(who)} ${o.insist ? 'insists on this' : 'would choose this'}` : '') })).join('') +
+        `</div><div class="why"></div></div>`;
+    } else {
+      const r = enc.result;
+      h += `<div class="card enc"><h3>${esc(enc.title)}</h3>${r.lines.map(l => `<p>${esc(l)}</p>`).join('')}` +
+        (r.log.length ? `<details><summary>Fight log (${r.log.length})</summary><div class="flog">${r.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details>` : '') +
+        `<div class="btns one" style="margin-top:8px">${button('Continue', () => act('closeEncounter'), null, { primary: true })}</div></div>`;
+    }
+  } else if (a) {
     const label = a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : 'En route to asteroid')
       : a.type === 'drill' ? 'Drilling' : a.type === 'rest' ? 'Resting in the station quarters' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
@@ -429,7 +447,7 @@ function render() {
   $('secName').innerHTML = `${esc(sec.name)}<small>depth ${sec.depth}</small>`;
   $('credits').textContent = Math.floor(state.credits) + ' cr';
   const t = Math.floor(state.time), mm = String(Math.floor(t / 60)).padStart(2, '0'), ss = String(t % 60).padStart(2, '0');
-  $('clock').textContent = (state.act ? '▶ ' : '❚❚ time paused · ') + 'T+' + mm + ':' + ss;
+  $('clock').textContent = (state.encounter ? '❚❚ decide · ' : state.act ? '▶ ' : '❚❚ time paused · ') + 'T+' + mm + ':' + ss;
   $('ava').textContent = (cs().character ? cs().character.name : 'K').slice(0, 1).toUpperCase();
   if (view === 'map') { renderMap(); renderBars(); renderPanel(); }
 }

@@ -808,6 +808,123 @@ test('her will: a later yes lifts the refusal; it also fades with time; safe roc
   assert.strictEqual(SD.startDrill(t).events.length, 0, 'a safe rock does not overrule her');
 });
 
+// ---------- layer 0.5.0: encounters + combat engine ----------
+function inSector(seed, sector) { const s = SD.newGame(seed); s.sector = sector; s.companion.character = { name: 'Mira', interests: [] }; return s; }
+function fly(s) {   // one flight to the first asteroid; returns the encounter event if one happened
+  const a = SD.sectorOf(s).asteroids[0];
+  s.loc = { kind: 'station' }; s.pos = { x: SD.CFG.station.x, y: SD.CFG.station.y }; s.ship.fuel = 100; s.act = null;
+  assert.ok(SD.startTravel(s, { kind: 'asteroid', id: a.id }).ok);
+  const ev = run(s, 400);
+  return ev.find(e => e.type === 'encounter') || null;
+}
+function forceEncounter(seed, sector, type) {
+  for (let sd = seed; sd < seed + 3000; sd++) {
+    const s = inSector(sd, sector);
+    const e = fly(s);
+    if (e && e.kind === type) return { s, e };
+  }
+  throw new Error('no ' + type);
+}
+
+test('encounters: never at depth 0; at depth 1-2 about every 2-3 flights; time stops while one is open', () => {
+  let n0 = 0, n1 = 0;
+  for (let i = 1; i <= 60; i++) { if (fly(inSector(i, 0))) n0++; }
+  for (let i = 1; i <= 200; i++) { const s = inSector(i, 1); if (fly(s)) n1++; }
+  assert.strictEqual(n0, 0);
+  assert.ok(n1 > 55 && n1 < 110, `depth 1: ${n1}/200`);
+  const { s } = forceEncounter(1, 2, 'meteors');
+  const t = s.time, fuel = s.ship.fuel;
+  run(s, 50);
+  assert.strictEqual(s.time, t, 'no game time while deciding');
+  assert.strictEqual(s.ship.fuel, fuel);
+  assert.ok(SD.chooseEncounter(s, 'around').ok);
+  assert.ok(SD.closeEncounter(s).ok);
+  run(s, 400);
+  assert.strictEqual(s.loc.kind, 'asteroid', 'the flight goes on after the encounter');
+});
+
+test('encounters: every option has a visible cost and chance; pirates can be paid, outrun, talked to or fought', () => {
+  const { s } = forceEncounter(5, 2, 'pirates');
+  const opts = SD.encounterOptions(s);
+  assert.deepStrictEqual(opts.map(o => o.id), ['flee', 'pay', 'talk', 'fight']);
+  for (const o of opts) { assert.ok(typeof o.cost === 'string' && o.cost.length > 3); assert.ok(o.chance > 0 && o.chance <= 1); }
+  assert.strictEqual(opts.find(o => o.id === 'pay').chance, 1);
+  assert.ok(/lose ~\d+%/.test(opts.find(o => o.id === 'fight').cost));
+  const cr = s.credits, cargo = SD.cargoUsed(s);
+  const r = SD.chooseEncounter(s, 'pay');
+  assert.ok(r.ok);
+  assert.ok(s.credits < cr || SD.cargoUsed(s) < cargo, 'paying costs something');
+  assert.strictEqual(SD.encounterView(s).stage, 'done');
+  assert.ok(r.events[0].type === 'encounterEnd' && /pay|hand over/i.test(r.events[0].summary));
+});
+
+test('encounters: scanning a distress signal shows the truth; flying past when she insists costs affinity and is remembered', () => {
+  const { s } = forceEncounter(9, 2, 'distress');
+  const v = SD.encounterView(s);
+  const help = v.options.find(o => o.id === 'help');
+  assert.ok(help.prefer && help.insist, 'she wants to help');
+  assert.ok(/trap risk ~\d+%/.test(help.cost));
+  assert.ok(SD.chooseEncounter(s, 'scan').ok);
+  const after = SD.encounterOptions(s);
+  assert.ok(!after.some(o => o.id === 'scan'));
+  assert.ok(/it IS a trap|safe/.test(after.find(o => o.id === 'help').cost));
+  const a0 = s.companion.rel.affinity;
+  const r = SD.chooseEncounter(s, 'leave');
+  assert.strictEqual(s.companion.rel.affinity, a0 - 2);
+  assert.ok(/flew past a ship in distress/.test(r.events[0].fact));
+});
+
+test('combat engine: deterministic, odds do not touch the save dice, harder with depth, her trust helps', () => {
+  const s = SD.newGame(3);
+  const rng0 = s.rng;
+  const odds = [1, 2, 3, 4].map(d => SD.fightOdds(s, SD.pirate(d), 1, 'k' + d).win);
+  assert.strictEqual(s.rng, rng0, 'estimating does not consume the game dice');
+  for (let i = 1; i < 4; i++) assert.ok(odds[i] < odds[i - 1], 'deeper is harder: ' + odds.join(' '));
+  assert.ok(odds[0] >= 0.6 && odds[3] <= 0.4, odds.join(' '));
+  const low = SD.newGame(3); low.companion.rel.trust = 10;
+  const high = SD.newGame(3); high.companion.rel.trust = 90;
+  assert.ok(SD.fightOdds(high, SD.pirate(3), 1, 'z').win > SD.fightOdds(low, SD.pirate(3), 1, 'z').win);
+  const a = SD.autoFight(SD.newCombat(s, SD.pirate(2), 1), SD.mulberry32(42), 0.5, 'Mira');
+  const b = SD.autoFight(SD.newCombat(s, SD.pirate(2), 1), SD.mulberry32(42), 0.5, 'Mira');
+  assert.deepStrictEqual(a, b);
+  assert.ok(['won', 'foeFled', 'fled', 'lost', 'disengaged'].includes(a.over));
+});
+
+test('combat engine: turn by turn with chosen actions (ready for the 0.5.3 screen)', () => {
+  const s = SD.newGame(4);
+  const cb = SD.newCombat(s, SD.pirate(1), 0);
+  const r = SD.mulberry32(5);
+  SD.combatStep(cb, 'closer', 'scan', r, 0.9, 'Mira');
+  assert.strictEqual(cb.turn, 1);
+  assert.ok(cb.log.length >= 2);
+  for (const a of SD.YOU_ACTIONS) for (const c of SD.COMP_ACTIONS) { const x = SD.newCombat(s, SD.pirate(1), 1); SD.combatStep(x, a, c, SD.mulberry32(9), 0.5, 'Mira'); assert.strictEqual(x.turn, 1); }
+});
+
+test('losing a fight: boarded (half the cargo, a quarter of credits) and she is hurt: energy capped at 50 for a while', () => {
+  let found = null;
+  for (let sd = 1; sd < 4000 && !found; sd++) {
+    const s = inSector(sd, 4);
+    const e = fly(s);
+    if (!e || e.kind !== 'pirates') continue;
+    s.cargo.crystal = 10; s.credits = 400; s.ship.hull = 30;
+    const r = SD.chooseEncounter(s, 'fight');
+    if (r.events[0].fight === 'lost') found = s;
+  }
+  assert.ok(found, 'some fight at depth 4 with a weak hull is lost');
+  const s = found;
+  assert.strictEqual(s.cargo.crystal, 5);
+  assert.strictEqual(s.credits, 300);
+  assert.ok(s.ship.hull >= 10);
+  assert.ok(SD.injured(s));
+  s.companion.cond.energy = 50;
+  SD.closeEncounter(s);
+  s.act = { type: 'rest', elapsed: 0, duration: 30 }; s.loc = { kind: 'station' };
+  run(s, 31);
+  assert.ok(s.companion.cond.energy <= 50, 'rest cannot heal past the cap while injured');
+  s.time += SD.ENC.injury;
+  assert.ok(!SD.injured(s));
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

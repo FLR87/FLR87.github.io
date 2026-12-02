@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.4.9';      // game build, shown in-game and in the file name
+  const BUILD = '0.5.0';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -221,7 +221,12 @@
   function cond(state) { const c = state.companion; if (!c.cond) c.cond = { energy: 80, stress: 15 }; return c.cond; }
   function clamp01(v) { return Math.max(0, Math.min(100, v)); }
   function stressAdd(state, d) { const k = cond(state); k.stress = clamp01(k.stress + d); }
-  function energyAdd(state, d) { const k = cond(state); k.energy = clamp01(k.energy + d); }
+  function energyAdd(state, d) {
+    const k = cond(state);
+    k.energy = clamp01(k.energy + d);
+    const c = state.companion;
+    if (c && c.injury && state.time < c.injury.until) k.energy = Math.min(k.energy, 50);   // hurt in a fight (ENC.injuryCap)
+  }
 
   // How much her help counts right now: trust and energy help, stress hurts.
   function crewHelp(state) {
@@ -732,6 +737,315 @@
       fact: first ? `I refused to risk "${r.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')}", and the captain overruled me and drilled a cracked rock anyway.` : null };
   }
 
+  // ================= layer 0.5: encounters and the combat engine =================
+  // One combat engine from day one: in 0.5.0 "Fight" auto-plays it; the 0.5.3 turn screen will drive the same combatStep.
+  const ENC = {
+    chance: [0, 0.4, 0.45, 0.55],   // per flight, by sector depth (last value for deeper); owner chose twice the first plan
+    gap: 90,                         // at least this many game seconds between encounters
+    weights: { pirates: [0, 3, 3, 4], distress: [0, 2, 2, 2], wreck: [0, 2, 2, 2], meteors: [0, 2, 2, 2] },
+    fleeFuel: 6, aroundFuel: 6, scanFuel: 2, searchFuel: 2, helpFuel: 4, helpO2: 10,
+    injury: 900, injuryCap: 50,      // losing a fight injures her: energy capped for ~15 min of play
+    maxTurns: 8,
+    boardAt: 0.2,                    // below 20% hull you are crippled and boarded
+  };
+  const BANDS = ['far', 'mid', 'close'];
+  // The ship until upgrades arrive (0.5.2).
+  function shipCombat(state) {
+    return { hull: state.ship.hull, hullMax: CFG.hullMax, shields: 10, shieldMax: 10, engine: 2, weapon: { name: 'mining laser', dmg: 8, band: 1 } };
+  }
+  const PIRATE = { hull: [60, 4], shields: 3, dmg: [14, 2] };   // tuned: win ~80% / 60% / 40% / 25% at depth 1-4 with a full hull
+  function pirate(depth) {
+    const d = Math.max(1, depth);
+    const hull = PIRATE.hull[0] + PIRATE.hull[1] * d;
+    return { name: d >= 3 ? 'Pirate gunship' : 'Pirate cutter', hull, hullMax: hull, shields: PIRATE.shields * d, shieldMax: PIRATE.shields * d,
+      engine: 1 + (d >= 2 ? 1 : 0) + (d >= 4 ? 1 : 0), weapon: { name: d >= 3 ? 'missiles' : 'autocannon', dmg: PIRATE.dmg[0] + PIRATE.dmg[1] * d, band: d >= 3 ? 0 : 2 } };
+  }
+  const bandMul = (pref, band) => [1, 0.6, 0.3][Math.abs(pref - band)];
+  function hit(target, dmg) {
+    const sh = Math.min(target.shields, dmg);
+    target.shields -= sh;
+    target.hull = Math.max(0, target.hull - (dmg - sh));
+    return dmg;
+  }
+  function newCombat(state, foe, band) {
+    return { band: band == null ? 1 : band, you: shipCombat(state), foe: Object.assign({}, foe, { weapon: Object.assign({}, foe.weapon) }), turn: 0, log: [], over: null, scanNext: false };
+  }
+  const YOU_ACTIONS = ['attack', 'closer', 'farther', 'evade', 'shields', 'flee'];
+  const COMP_ACTIONS = ['scan', 'repair', 'jam', 'drones'];
+  // One turn. rnd() -> [0,1); help = companion help 0..1; name = companion's name for the log.
+  function combatStep(cb, action, compAct, rnd, help, name) {
+    if (cb.over) return cb;
+    const you = cb.you, foe = cb.foe, L = [];
+    cb.turn++;
+    let evade = false, jam = false;
+    const dmgMul = cb.scanNext ? 1.5 : 1;
+    cb.scanNext = false;
+    if (compAct && name) {
+      if (rnd() < 0.4 + 0.5 * help) {
+        if (compAct === 'scan') { cb.scanNext = true; L.push(`${name} scans the enemy and marks a weak spot.`); }
+        if (compAct === 'repair') { you.hull = Math.min(you.hullMax, you.hull + 6); L.push(`${name} patches the hull (+6).`); }
+        if (compAct === 'jam') { jam = true; L.push(`${name} jams their targeting.`); }
+        if (compAct === 'drones') { hit(foe, 4); L.push(`${name}'s drones hit them (4).`); }
+      } else L.push(`${name} tries to ${compAct === 'scan' ? 'scan them' : compAct === 'repair' ? 'patch the hull' : compAct === 'jam' ? 'jam them' : 'send the drones'}, but it does not work.`);
+    }
+    if (action === 'attack') {
+      if (rnd() < 0.8 * bandMul(you.weapon.band, cb.band)) { const d = Math.round(you.weapon.dmg * dmgMul); hit(foe, d); L.push(`You fire the ${you.weapon.name}: hit (${d}).`); }
+      else L.push(`You fire the ${you.weapon.name}: miss.`);
+    } else if (action === 'closer' || action === 'farther') {
+      const to = cb.band + (action === 'closer' ? 1 : -1);
+      if (to >= 0 && to <= 2 && rnd() < 0.5 + 0.15 * (you.engine - foe.engine)) { cb.band = to; L.push(`You move to ${BANDS[to]} range.`); }
+      else L.push('Your maneuver fails.');
+    } else if (action === 'evade') { evade = true; L.push('You evade.'); }
+    else if (action === 'shields') { you.shields = Math.min(you.shieldMax + 6, you.shields + 6); L.push('You push power to the shields (+6).'); }
+    else if (action === 'flee') {
+      const p = Math.min(0.95, Math.max(0.05, 0.3 + 0.15 * (you.engine - foe.engine) + 0.2 * help + (cb.band === 0 ? 0.2 : cb.band === 2 ? -0.15 : 0)));
+      if (rnd() < p) { cb.over = 'fled'; L.push('You break away and escape.'); }
+      else L.push('You try to break away, but they stay on you.');
+    }
+    if (!cb.over) {
+      if (foe.hull <= 0) { cb.over = 'won'; L.push(`The ${foe.name} breaks apart.`); }
+      else if (foe.hull < foe.hullMax * 0.3 && rnd() < 0.6) { cb.over = 'foeFled'; L.push(`The ${foe.name} turns and runs.`); }
+      else if (bandMul(foe.weapon.band, cb.band) < 0.6) {
+        const to = cb.band + (foe.weapon.band > cb.band ? 1 : -1);
+        if (rnd() < 0.5 + 0.15 * (foe.engine - you.engine)) { cb.band = to; L.push(`They close to ${BANDS[to]} range.`); }
+        else L.push('They try to reposition.');
+      } else {
+        const p = 0.75 * bandMul(foe.weapon.band, cb.band) * (evade ? 0.5 : 1) * (jam ? 0.6 : 1);
+        if (rnd() < p) { hit(you, foe.weapon.dmg); L.push(`Their ${foe.weapon.name} hits you (${foe.weapon.dmg}).`); }
+        else L.push(`Their ${foe.weapon.name} misses.`);
+      }
+      if (!cb.over && you.hull <= you.hullMax * ENC.boardAt) { cb.over = 'lost'; L.push('Your ship is crippled. They board you.'); }
+    }
+    you.shields = Math.min(you.shieldMax, you.shields + 2);
+    foe.shields = Math.min(foe.shieldMax, foe.shields + 1);
+    if (!cb.over && cb.turn >= ENC.maxTurns) { cb.over = 'disengaged'; L.push('Both ships pull apart; nobody wins.'); }
+    cb.log.push(...L);
+    return cb;
+  }
+  // Simple default choices (auto-play now; the turn screen will let the player choose instead).
+  function autoChoice(cb) {
+    const you = cb.you, foe = cb.foe;
+    let a = 'attack';
+    if (you.hull < you.hullMax * 0.25 && foe.hull > foe.hullMax * 0.4) a = 'flee';
+    else if (bandMul(you.weapon.band, cb.band) < 0.6) a = cb.band > you.weapon.band ? 'farther' : 'closer';
+    const c = you.hull < you.hullMax * 0.5 ? 'repair' : !cb.scanNext ? 'scan' : 'drones';
+    return [a, c];
+  }
+  function autoFight(cb, rnd, help, name) {
+    while (!cb.over) { const [a, c] = autoChoice(cb); combatStep(cb, a, c, rnd, help, name); }
+    return cb;
+  }
+  // Win chance shown on the Fight button: the same engine played many times with its own dice (the save's dice are untouched).
+  function fightOdds(state, foe, band, seedKey) {
+    const help = state.companion ? crewHelp(state) : 0;
+    let wins = 0, losses = 0;
+    const N = 60;
+    for (let i = 0; i < N; i++) {
+      const r = mulberry32(hash32(state.seed, 'odds', seedKey, i));
+      const cb = autoFight(newCombat(state, foe, band), r, help, 'x');
+      if (cb.over === 'won' || cb.over === 'foeFled') wins++;
+      else if (cb.over === 'lost') losses++;
+    }
+    return { win: wins / N, lose: losses / N };
+  }
+
+  // ---------- encounters ----------
+  function injured(state) { const c = state.companion; return !!(c && c.injury && state.time < c.injury.until); }
+  function companionName(state) { return (state.companion && state.companion.character && state.companion.character.name) || 'Your crewmate'; }
+  function maybeEncounter(state) {
+    const depth = sectorOf(state).depth;
+    const p = ENC.chance[Math.min(depth, ENC.chance.length - 1)];
+    if (!p || state.time - (state.lastEncounter == null ? -1e9 : state.lastEncounter) < ENC.gap) return null;
+    if (roll(state) >= p) return null;
+    const di = Math.min(depth, 3);
+    const types = Object.keys(ENC.weights).filter(t => ENC.weights[t][di] > 0);
+    const total = types.reduce((t, k) => t + ENC.weights[k][di], 0);
+    let x = roll(state) * total, type = types[0];
+    for (const k of types) { x -= ENC.weights[k][di]; if (x < 0) { type = k; break; } }
+    state.lastEncounterSeq = (state.lastEncounterSeq || 0) + 1;
+    const enc = { id: state.lastEncounterSeq, type, depth, stage: 'open' };
+    if (type === 'pirates') enc.foe = pirate(depth);
+    if (type === 'distress') enc.trap = roll(state) < 0.15 + 0.08 * depth;
+    state.encounter = enc;
+    state.lastEncounter = state.time;
+    const pref = preference(state);
+    enc.pref = pref.id; enc.insist = pref.insist;
+    return { type: 'encounter', kind: type, desc: encounterDesc(enc), prefer: optionLabel(enc, pref.id), insist: pref.insist };
+  }
+  function encounterDesc(enc) {
+    if (enc.type === 'pirates') return `A ${enc.foe.name} cuts across our course and demands cargo.`;
+    if (enc.type === 'distress') return enc.scanned ? (enc.trap ? 'The distress signal is a lure: a pirate ship hides behind the wreck.' : 'The distress signal is real: a damaged hauler with a stranded crew.') : 'A distress signal: a damaged ship asks for help.';
+    if (enc.type === 'wreck') return 'A drifting wreck, dark and silent. There may be something worth salvaging.';
+    return 'A meteor stream crosses our course.';
+  }
+  function optionLabel(enc, id) {
+    return { flee: 'Run', pay: 'Pay them off', talk: 'Negotiate', fight: 'Fight', help: 'Help them', scan: 'Scan first', leave: 'Fly past', search: 'Search it', skip: 'Leave it', around: 'Go around', through: 'Push through' }[id] || id;
+  }
+  function talkChance(state, enc) {
+    const r = state.companion ? state.companion.rel : { trust: 50 };
+    const mod = Math.round((r.trust - 50) / 10) + (state.companion && crewHelp(state) >= 0.6 ? 2 : 0) - enc.depth;
+    return Math.min(0.95, Math.max(0.05, (21 - (12 - mod)) / 20));
+  }
+  function payCost(state, enc) {
+    const units = cargoUsed(state);
+    if (units >= 4) return { cargo: Math.ceil(units / 2), credits: 0 };
+    return { cargo: 0, credits: Math.min(Math.floor(state.credits), 50 + 25 * enc.depth) };
+  }
+  // Options with a visible cost and a visible chance. Nothing is a slot machine.
+  function encounterOptions(state) {
+    const enc = state.encounter;
+    if (!enc || enc.stage !== 'open') return [];
+    const help = state.companion ? crewHelp(state) : 0, fuel = state.ship.fuel, out = [];
+    const add = (id, cost, chance, reason) => out.push({ id, label: optionLabel(enc, id), cost, chance, reason: reason || null, prefer: enc.pref === id, insist: enc.pref === id && enc.insist });
+    if (enc.type === 'pirates') {
+      const you = shipCombat(state), foe = enc.foe;
+      add('flee', `−${ENC.fleeFuel} fuel; if it fails, a fight at close range`, Math.min(0.95, Math.max(0.05, 0.35 + 0.15 * (you.engine - foe.engine) + 0.2 * help)), fuel < ENC.fleeFuel ? 'Not enough fuel to run.' : null);
+      const pc = payCost(state, enc);
+      add('pay', pc.cargo ? `−${pc.cargo} units of cargo` : `−${pc.credits} credits`, 1, !pc.cargo && pc.credits <= 0 ? 'Nothing to pay them with.' : null);
+      add('talk', 'dice; if it fails, a fight', talkChance(state, enc));
+      const odds = fightOdds(state, foe, 1, enc.id);
+      add('fight', `hull damage; win: loot; lose ~${Math.round(odds.lose * 100)}%: boarded, cargo and credits, ${state.companion ? companionName(state) + ' gets hurt' : ''}; otherwise both ships pull apart`, odds.win);
+    } else if (enc.type === 'distress') {
+      const trapP = 0.15 + 0.08 * enc.depth;
+      add('help', `time, −${ENC.helpFuel} fuel, −${ENC.helpO2}% oxygen` + (enc.scanned ? (enc.trap ? '; it IS a trap: a fight' : '; safe') : `; trap risk ~${Math.round(trapP * 100)}%`), enc.scanned ? (enc.trap ? null : 1) : 1 - trapP, fuel < ENC.helpFuel ? 'Not enough fuel.' : null);
+      if (!enc.scanned) add('scan', `−${ENC.scanFuel} fuel; shows whether it is a trap`, 1, fuel < ENC.scanFuel ? 'Not enough fuel.' : null);
+      add('leave', 'nothing', 1);
+    } else if (enc.type === 'wreck') {
+      add('search', `−${ENC.searchFuel} fuel; fail: hull damage`, Math.min(0.95, 0.5 + 0.35 * help), fuel < ENC.searchFuel ? 'Not enough fuel.' : null);
+      add('skip', 'nothing', 1);
+    } else {
+      add('around', `−${ENC.aroundFuel} fuel`, 1, fuel < ENC.aroundFuel ? 'Not enough fuel to go around.' : null);
+      add('through', 'fail: hull damage', Math.min(0.95, Math.max(0.05, 0.6 + 0.3 * help - 0.05 * enc.depth)));
+    }
+    return out;
+  }
+  // What she would choose (and whether she insists). Generic: from her state and the odds, not from her story.
+  function preference(state) {
+    const enc = state.encounter, c = state.companion;
+    if (!c) return { id: null, insist: false };
+    const k = cond(state), help = crewHelp(state);
+    if (enc.type === 'pirates') {
+      const odds = fightOdds(state, enc.foe, 1, enc.id);
+      if (odds.win >= 0.6 && c.rel.trust >= 40 && !injured(state)) return { id: 'fight', insist: false };
+      return { id: 'pay', insist: odds.lose >= 0.2 || injured(state) };
+    }
+    if (enc.type === 'distress') return { id: 'help', insist: k.stress < 60 && c.rel.trust >= 25 };
+    if (enc.type === 'wreck') return { id: help >= 0.5 ? 'search' : 'skip', insist: false };
+    return { id: 'around', insist: state.ship.hull < 50 };
+  }
+  // Fight with the engine (auto-play for now) and write the result back into the game.
+  function runFight(state, enc, band) {
+    const help = state.companion ? crewHelp(state) : 0;
+    const cb = autoFight(newCombat(state, enc.foe, band), () => roll(state), help, state.companion ? companionName(state) : null);
+    state.ship.hull = Math.max(1, cb.you.hull);
+    const res = { fight: cb.over, log: cb.log.slice(), lines: [] };
+    const c = state.companion;
+    if (c) { stressAdd(state, 8); energyAdd(state, -10); }
+    if (cb.over === 'won' || cb.over === 'foeFled') {
+      const loot = Math.round((30 + 25 * enc.depth) * (cb.over === 'won' ? 1 : 0.5));
+      state.credits += loot;
+      res.lines.push(cb.over === 'won' ? `You won. Salvage: +${loot} credits.` : `They ran. You pick up +${loot} credits of scrap.`);
+      if (c) { const d = gainCapped(state, 'trust', 1); if (d) res.lines.push(`trust +${d} (we fought our way out together)`); }
+    } else if (cb.over === 'fled') res.lines.push('You got away.');
+    else if (cb.over === 'disengaged') res.lines.push('Both ships pull apart. Nobody wins, nobody loses cargo.');
+    else {
+      let lostUnits = 0;
+      for (const k of ORE_KEYS) { const n = Math.floor((state.cargo[k] || 0) / 2); state.cargo[k] = (state.cargo[k] || 0) - n; lostUnits += n; }
+      const lostCr = Math.floor(state.credits * 0.25);
+      state.credits -= lostCr;
+      state.ship.hull = Math.max(state.ship.hull, 10);
+      res.lines.push(`Boarded: they took ${lostUnits} units of cargo and ${lostCr} credits.`);
+      if (c) {
+        c.injury = { until: state.time + ENC.injury };
+        energyAdd(state, -40);
+        stressAdd(state, 20);
+        res.lines.push(`${companionName(state)} is hurt: her energy stays low for a while.`);
+      }
+    }
+    return res;
+  }
+  function chooseEncounter(state, id) {
+    const enc = state.encounter;
+    if (!enc || enc.stage !== 'open') return fail('No encounter.');
+    const opt = encounterOptions(state).find(o => o.id === id);
+    if (!opt) return fail('Not an option here.');
+    if (opt.reason) return fail(opt.reason);
+    const c = state.companion, name = companionName(state);
+    const res = { lines: [], log: [] };
+    const events = [];
+    const rnd = () => roll(state);
+    // going against her strong wish costs a little (her will, owner's choice 3)
+    if (c && enc.insist && enc.pref && id !== enc.pref && id !== 'scan') {   // scanning is not a decision yet
+      const d = lose(state, 'affinity', enc.type === 'distress' ? 2 : 1);
+      res.lines.push(`${name} wanted: ${optionLabel(enc, enc.pref)}.` + (d ? ` affinity −${-d}` : ''));
+      if (enc.type === 'distress' && id === 'leave') res.fact = 'We flew past a ship in distress, though I wanted to help.';
+    }
+    if (enc.type === 'pirates') {
+      if (id === 'flee') {
+        state.ship.fuel = Math.max(0, state.ship.fuel - ENC.fleeFuel);
+        if (rnd() < opt.chance) res.lines.push('You burn hard and leave them behind.');
+        else { const f = runFight(state, enc, 2); res.lines.push('They catch you: a fight at close range.', ...f.lines); res.log = f.log; res.fight = f.fight; }
+      } else if (id === 'pay') {
+        const pc = payCost(state, enc);
+        if (pc.cargo) {
+          let left = pc.cargo;
+          for (const k of ORE_KEYS.slice().reverse()) { const n = Math.min(left, state.cargo[k] || 0); state.cargo[k] = (state.cargo[k] || 0) - n; left -= n; }
+          res.lines.push(`You hand over ${pc.cargo} units of cargo. They let you go.`);
+        } else { state.credits -= pc.credits; res.lines.push(`You pay ${pc.credits} credits. They let you go.`); }
+      } else if (id === 'talk') {
+        if (rnd() < opt.chance) res.lines.push(`You talk them down${c ? `, ${name} backing you up` : ''}. They let you pass.`);
+        else { const f = runFight(state, enc, 1); res.lines.push('Talks fail. They open fire.', ...f.lines); res.log = f.log; res.fight = f.fight; }
+      } else if (id === 'fight') { const f = runFight(state, enc, 1); res.lines.push(...f.lines); res.log = f.log; res.fight = f.fight; }
+    } else if (enc.type === 'distress') {
+      if (id === 'scan') {
+        state.ship.fuel = Math.max(0, state.ship.fuel - ENC.scanFuel);
+        enc.scanned = true;
+        return { ok: true, events: [{ type: 'encounterScan', desc: encounterDesc(enc) }] };
+      }
+      if (id === 'help') {
+        state.ship.fuel = Math.max(0, state.ship.fuel - ENC.helpFuel);
+        state.ship.o2 = Math.max(1, state.ship.o2 - ENC.helpO2);
+        if (enc.trap) {
+          enc.foe = pirate(enc.depth);
+          const f = runFight(state, enc, 2);
+          res.lines.push('It was a trap: pirates jump you at close range.', ...f.lines); res.log = f.log; res.fight = f.fight;
+        } else {
+          const reward = 40 + 20 * enc.depth;
+          state.credits += reward;
+          res.lines.push(`You help the stranded crew. They pay ${reward} credits.`);
+          if (c) { const d = gainCapped(state, 'trust', 1); if (d) res.lines.push(`trust +${d} (we helped someone together)`); }
+        }
+      } else res.lines.push('You fly past the signal.');
+    } else if (enc.type === 'wreck') {
+      if (id === 'search') {
+        state.ship.fuel = Math.max(0, state.ship.fuel - ENC.searchFuel);
+        if (rnd() < opt.chance) { const loot = 25 + 20 * enc.depth; state.credits += loot; res.lines.push(`${c ? name + "'s drones find" : 'You find'} salvage: +${loot} credits.`); }
+        else { const dmg = 5 + Math.floor(rnd() * 8); state.ship.hull = Math.max(1, state.ship.hull - dmg); res.lines.push(`Something in the wreck gives way: hull −${dmg}.`); }
+      } else res.lines.push('You leave the wreck to the dark.');
+    } else {
+      if (id === 'around') { state.ship.fuel = Math.max(0, state.ship.fuel - ENC.aroundFuel); res.lines.push('You swing wide around the stream.'); }
+      else if (rnd() < opt.chance) res.lines.push('You thread the stream without a scratch.');
+      else { const dmg = 8 + Math.floor(rnd() * 10); state.ship.hull = Math.max(1, state.ship.hull - dmg); res.lines.push(`Rocks hammer the hull: −${dmg}.`); }
+    }
+    enc.stage = 'done';
+    enc.choice = id;
+    enc.result = { lines: res.lines, log: res.log || [], fight: res.fight || null };
+    updateStage(state);
+    events.push({ type: 'encounterEnd', kind: enc.type, choice: optionLabel(enc, id), summary: res.lines.join(' '), fight: res.fight || null, fact: res.fact || null });
+    return { ok: true, events };
+  }
+  function closeEncounter(state) {
+    if (!state.encounter || state.encounter.stage !== 'done') return fail('Finish the encounter first.');
+    state.encounter = null;
+    return { ok: true, events: [] };
+  }
+  function encounterView(state) {
+    const enc = state.encounter;
+    if (!enc) return null;
+    const title = { pirates: 'Pirates', distress: 'Distress signal', wreck: 'Drifting wreck', meteors: 'Meteor stream' }[enc.type];
+    return { id: enc.id, type: enc.type, stage: enc.stage, title, desc: encounterDesc(enc), options: encounterOptions(state), result: enc.result || null, companion: state.companion ? companionName(state) : null };
+  }
+
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
@@ -748,7 +1062,7 @@
     const cargo = {};
     for (const k of ORE_KEYS) if (state.cargo[k]) cargo[ORES[k].name] = state.cargo[k];
     return {
-      location, target, sector: sec.name, depth: sec.depth, danger,
+      location, target, sector: sec.name, depth: sec.depth, danger: state.encounter && state.encounter.stage === 'open' ? encounterDesc(state.encounter) : danger,
       fuelPct: Math.round(state.ship.fuel / CFG.fuelMax * 100), o2Pct: Math.round(state.ship.o2 / CFG.o2Max * 100),
       hullPct: Math.round(state.ship.hull / CFG.hullMax * 100), cargo, cargoUsed: cargoUsed(state), cargoMax: state.ship.cargoMax,
       credits: Math.floor(state.credits), gameTime: Math.floor(state.time),
@@ -758,6 +1072,7 @@
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
       refusal: refusalView(state) ? refusalView(state).what : null,
+      injured: injured(state),
       help: crewEffects(state),
     };
   }
@@ -801,6 +1116,9 @@
         ? 'The captain overruled you: they are drilling a cracked asteroid, the risk you refused. Your drones stay out of it. You are angry and worried, and you say so.'
         : 'The captain is drilling a cracked rock again, against your refusal. Your drones stay out of it.'];
       case 'overruledHit': return [3, 'The cracked rock burst and hit the ship, exactly as you warned when you refused this risk.'];
+      case 'encounter': return [3, `Encounter: ${e.desc} The captain must decide. ` + (e.prefer ? `You think we should: ${e.prefer}${e.insist ? ', and you feel strongly about it' : ''}. Say so briefly, in character.` : '')];
+      case 'encounterScan': return [2, `Your scan shows: ${e.desc}`];
+      case 'encounterEnd': return [3, `The encounter is over. The captain chose: ${e.choice}. What happened: ${e.summary}`];
       case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
       case 'lowFuel': return [2, 'Fuel dropped below 20%.'];
       default: return [0, e.type];
@@ -852,6 +1170,7 @@
         extra = { stage: e.stage, note: `${name} ${WANT_NOTE[e.stage] || ''}: ${e.want.short}` + (e.changes && e.changes.length ? ` · ${e.changes.join(', ')}` : '') };
         if (e.stage === 'ignored') extra.fact = `I wanted ${e.want.desc}, and the captain ignored it.`;
       }
+      if (e.type === 'encounterEnd' && e.fact) extra = { fact: e.fact };
       if (e.type === 'overruled' || e.type === 'overruledHit') {
         const name = (c.character && c.character.name) || 'She';
         extra = { note: (e.type === 'overruled' ? `You overruled ${name}: no drone cover` : `${name} warned you`) + (e.trust ? ` · trust −${-e.trust}` : '') };
@@ -1040,6 +1359,7 @@
     const events = [];
     // Space Rangers rule: the universe only moves while the player does something.
     if (!dt || !state.act) return events;
+    if (state.encounter) return events;   // an open encounter stops time (Space Rangers rule)
     state.time += dt;
 
     for (const k in state.markets) {
@@ -1063,6 +1383,11 @@
         const burn = act.fuelTotal * t - act.fuelSpent;
         act.fuelSpent += burn;
         state.ship.fuel = Math.max(0, state.ship.fuel - burn);
+        if (!act.encRolled && t >= 0.5) {   // mid-flight: maybe an encounter
+          act.encRolled = true;
+          const e = maybeEncounter(state);
+          if (e) events.push(e);
+        }
       }
       if (act.elapsed >= act.duration) {
         state.act = null;
@@ -1191,6 +1516,8 @@
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
+    ENC, PIRATE, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
+    maybeEncounter, encounterOptions, chooseEncounter, closeEncounter, encounterView, injured,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SD = api;
