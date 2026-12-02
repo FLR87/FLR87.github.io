@@ -948,6 +948,21 @@ test('encounters: after a scan she reconsiders (trap -> fly past, insisting); th
   assert.ok(/you wanted the same thing \(Help them\)/.test(SD.eventInfo(e2)[1]));
 });
 
+test('her wish is consent: after a risky wish is fulfilled, more of it is still hers, and a hit costs no trust', () => {
+  const s = withChar(50, []);
+  SD.wants(s).active.push({ id: 'w1', kind: 'hook', hook: 'act:risk', born: s.time, due: s.time + 480, level: 0, got: 0 });
+  SD.recordEvents(s, [{ type: 'mined', ore: 'cobalt', units: 2, hazard: true }]);
+  assert.strictEqual(SD.wantsView(s).length, 0);
+  assert.ok(/cracked, hazardous asteroid/.test(SD.getState(s).recentWish));
+  const t0 = s.companion.rel.trust;
+  SD.recordEvents(s, [{ type: 'hazard', dmg: 9 }]);
+  assert.strictEqual(s.companion.rel.trust, t0, 'her own idea: no blame');
+  s.time += SD.WANT.consent + 1;
+  assert.strictEqual(SD.getState(s).recentWish, null);
+  SD.recordEvents(s, [{ type: 'hazard', dmg: 9 }]);
+  assert.strictEqual(s.companion.rel.trust, t0 - 1, 'later, a hit counts again');
+});
+
 // ---------- report (0.5.1) ----------
 test('report: exact numbers since the last report, with reasons; a new report starts from zero', () => {
   const s = withChar(30, [{ hook: 'item:tech', why: 'drones' }]);

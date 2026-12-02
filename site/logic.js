@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.5.1.23';      // game build, shown in-game and in the file name
+  const BUILD = '0.5.1.24';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -534,6 +534,7 @@
     attentionAfter: 240,  // game seconds of activity without a word from the captain
     giftAfter: 900, newPlaceAfter: 600,   // short on purpose: early on a character without hooks would want nothing
     oreNeed: 4, drillNeed: 6,
+    consent: 600,         // after a fulfilled wish: ~10 min of play in which more of the same is still her wish
   };
   // Personal wants come only from this catalog: things the game can verify. The model picks hooks from the character sheet.
   const HOOKS = {
@@ -582,6 +583,10 @@
     if (k === 'ore') return `${ORES[v].name} ×${w.need}` + (w.got ? ` (${w.got}/${w.need})` : '');
     if (k === 'item') return `a gift: ${v}`;
     return { new_sector: 'a new sector', deep_sector: 'a deep sector', rest: 'downtime together', drill: `a mining run (${w.got || 0}/${w.need})`, risk: 'a risky rock' }[v];
+  }
+  function recentWish(state) {
+    const r = state.companion && state.companion.wants && state.companion.wants.recent;
+    return r && state.time < r.until ? r : null;
   }
   function wantsView(state) {
     const W = wants(state);
@@ -658,6 +663,8 @@
     const W = wants(state), c = state.companion;
     W.active.splice(W.active.indexOf(w), 1);
     W.history.push({ key: wantKey(w), outcome: 'done', t: state.time });
+    // her wish is consent: for a while, more of the same is still what she wanted
+    W.recent = { key: wantKey(w), desc: wantDesc(w), until: state.time + WANT.consent };
     const ch = [];
     const d = gainCapped(state, 'affinity', 2); if (d) ch.push(`affinity +${d}`);
     stressAdd(state, -10);
@@ -1150,6 +1157,7 @@
       locker: Object.entries(state.locker || {}).map(([k, n]) => `${n} x ${ITEMS[k].name}`),
       herThings: (state.companion.owned || []).map(o => ITEMS[o.item].name),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
+      recentWish: recentWish(state) ? recentWish(state).desc : null,
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
       refusal: refusalView(state) ? refusalView(state).what : null,
       injured: injured(state),
@@ -1224,7 +1232,7 @@
     let rule = null;
     if (e.type === 'sold' && e.earned >= LIFE.sold.min) rule = LIFE.sold;
     else if (e.type === 'assistAvoid') rule = LIFE.assistAvoid;
-    else if (e.type === 'hazard') rule = LIFE.hazard;
+    else if (e.type === 'hazard') { const r = recentWish(state); if (!(r && r.key === 'act:risk')) rule = LIFE.hazard; }   // her own idea: no blame
     else if (e.type === 'towed') rule = LIFE.towed;
     else if (e.type === 'jumped') {
       if (!c.sectorsSeen) c.sectorsSeen = [0];
@@ -1600,7 +1608,7 @@
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
     getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, relStage, setStartStage, REL, updateStage, LIFE,
-    WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, noteTalk, declineWant, wants,
+    WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
     ENC, PIRATE, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,

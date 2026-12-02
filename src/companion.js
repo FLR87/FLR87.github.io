@@ -181,6 +181,7 @@
       g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
       g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
       g.refusal ? `You refused a risk (${g.refusal}). If the captain overrules you, your drones stay out of it and you will not pretend it is fine.` : '',
+      g.recentWish ? `The captain just did what you wished for: ${g.recentWish}. More of the same in the next minutes is still your own wish: enjoy it, do not turn against it.` : '',
       g.promises && g.promises.length ? `The captain promised you (the game checks whether they keep it): ${g.promises.map(p => `${p.desc} (~${p.minutesLeft} min left)`).join('; ')}.` : '',
       g.wants && g.wants.length ? `Your own wishes right now (things you want from the captain; the game tracks them): ${g.wants.map(w => w.desc + ['', ' (you already asked once)', ' (you asked twice; you are getting impatient)'][w.level || 0]).join('; ')}.` : '',
     ].filter(Boolean).join('\n');
@@ -681,7 +682,9 @@
       const { parsed, res } = await talk('react', '', game, rel, events);
       if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reaction', cost: res.cost };
       remember('assistant', parsed.text, { react: true });
-      return { text: parsed.text, meta: parsed.meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res) };
+      // what an event does to the relationship is decided by the game (shared-life rules), not by the model's mood
+      const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
+      return { text: parsed.text, meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res) };
     }
 
     function transcript(list) {

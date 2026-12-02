@@ -684,6 +684,16 @@ test('0.5.1: no invented points in talk; a report gets the exact numbers, is kep
   assert.ok(s.companion.memory.messages[0].text.startsWith('Report · last'));
 });
 
+test('reactions to events never change the relationship (the game decides); she is told about a fresh wish', async () => {
+  const { s, comp } = setup(fakeLLM('*She winces.* That again?\n<meta>{"mood":"annoyed","rel":{"trust":0,"affinity":-2,"intimacy":0},"hint":null}</meta>'));
+  const r = await comp.react(SD.getState(s), [{ type: 'mined', importance: 1, text: 'Drilled 2 Cobalt.' }], SD.relView(s));
+  assert.deepStrictEqual(r.meta.rel, { trust: 0, affinity: 0, intimacy: 0 });
+  assert.strictEqual(r.meta.mood, 'annoyed', 'her mood still shows');
+  const g = Object.assign(SD.getState(s), { recentWish: 'to drill a cracked, hazardous asteroid' });
+  const sys = C.buildPrompt({ character: s.companion.character, memory: s.companion.memory, game: g, rel: SD.relView(s), mode: 'react', events: [] }).messages[0].content;
+  assert.ok(/The captain just did what you wished for: to drill a cracked/.test(sys));
+});
+
 test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {
   const { s, comp } = setup(C.stubLLM('Lyra'));
   SD.setStartStage(s, 'friends');

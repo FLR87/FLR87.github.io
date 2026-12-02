@@ -56,6 +56,12 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
 
+## 0.5.1 fix 2 — reactions don't judge; her wish is consent
+- Playtest: she wished to drill a cracked rock; after the first drill she was happy, after the second her reaction cost affinity. The game never takes affinity for drilling: the model's reaction meta did ("how the talk went").
+- Reactions to events no longer change the relationship (meta rel ignored in react mode); event consequences come from the game's shared-life rules. Normal chat keeps the model's ±2.
+- Her wish is consent: ~10 min of play after a fulfilled wish (`WANT.consent`), the prompt says more of the same is still her wish; for the risky-rock wish, a hull hit in that window costs no trust.
+- Tests: 68 logic + 61 companion + 3 browser tests.
+
 ## 0.5.1 fix — her stance in encounters is honest
 - Playtest: a distress signal; the scan showed a trap, but the button still said she insists on helping; after the fight she said "I told you it was a trap". Her preference was computed once at the start, and the model was never told what she had actually advised.
 - After a scan she reconsiders (`preference` knows the scan): trap → fly past, insisting; safe → help.
