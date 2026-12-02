@@ -193,7 +193,12 @@
   }
   function pushCompanionEvent(state, type, importance, text, extra) {
     const c = state.companion;
-    c.events.push(Object.assign({ seq: ++c.seq, type, importance, text, time: Math.floor(state.time) }, extra || {}));
+    extra = Object.assign({}, extra || {});
+    // what the player sees in chat; `text` is written for the model and may carry instructions
+    if (type === 'rel' && !extra.note) extra.note = text;
+    if (type === 'stage' && !extra.note) extra.note = `${(c.character && c.character.name) || 'She'} and you: ${extra.from} → ${extra.to}`;
+    if (!extra.noteKind) extra.noteKind = type === 'rel' ? 'rel' : type === 'stage' ? 'stage' : ['want', 'promise', 'overruled', 'overruledHit'].includes(type) && extra.note ? 'want' : 'plain';
+    c.events.push(Object.assign({ seq: ++c.seq, type, importance, text, time: Math.floor(state.time) }, extra));
     if (c.events.length > 20) c.events.splice(0, c.events.length - 20);
     ledgerOnEvent(state, type, extra || {}, text);
   }
@@ -358,12 +363,12 @@
     if (it.fx.stress) stressAdd(state, it.fx.stress * mult);
     const giftCh = [];
     for (const k of REL_KEYS) if (it.fx[k]) { const b = c.rel[k]; c.rel[k] = clamp01(c.rel[k] + Math.round(it.fx[k] * mult)); if (c.rel[k] !== b) giftCh.push(`${k} +${c.rel[k] - b}`); }
-    if (giftCh.length) ledgerReason(state, `${giftCh.join(', ')} (gift: ${it.name})`);
+    const giftLine = giftCh.length ? `${giftCh.join(', ')} (gift: ${it.name})` : null;
     c.gifts.push({ item: id, t: state.time });
     if (c.gifts.length > 40) c.gifts.splice(0, c.gifts.length - 40);
     if (it.kind === 'keepsake') { if (!c.owned) c.owned = []; c.owned.push({ item: id, t: Math.floor(state.time) }); }
     updateStage(state);
-    return { ok: true, events: [{ type: 'gift', item: id, repeat: same, wanted }] };
+    return { ok: true, events: [{ type: 'gift', item: id, repeat: same, wanted, relLines: giftLine ? [giftLine] : [] }] };
   }
 
   function startRest(state) {
@@ -1377,14 +1382,14 @@
   }
   function finishEncounter(state, enc, id, res) {
     const c = state.companion;
-    for (const l of res.lines) if (STAT_CHANGE.test(l)) ledgerReason(state, l.replace(/^(.*?)(\.)? ((trust|affinity) [+−].*)$/, '$3 ($1)'));
+    const relLines = res.lines.filter(l => STAT_CHANGE.test(l)).map(l => l.replace(/^(.*?)(\.)? ((trust|affinity|intimacy) [+−].*)$/, '$3 ($1)'));
     enc.stage = 'done';
     enc.choice = id;
     enc.result = { lines: res.lines, log: res.log || [], fight: res.fight || null };
     delete enc.combat;
     updateStage(state);
     const herView = c && enc.pref ? { prefer: optionLabel(enc, enc.pref), insist: !!enc.insist, same: enc.pref === id } : null;
-    return { ok: true, events: [{ type: 'encounterEnd', kind: enc.type, choice: optionLabel(enc, id), choiceId: id, herView, summary: res.lines.join(' '), fight: res.fight || null, fightMode: res.mode || null, fact: res.fact || null }] };
+    return { ok: true, events: [{ type: 'encounterEnd', kind: enc.type, choice: optionLabel(enc, id), choiceId: id, herView, summary: res.lines.join(' '), lines: res.lines.slice(), relLines, fight: res.fight || null, fightMode: res.mode || null, fact: res.fact || null }] };
   }
   function closeEncounter(state) {
     if (!state.encounter || state.encounter.stage !== 'done') return fail('Finish the encounter first.');
@@ -1547,6 +1552,19 @@
     }
   }
   const WANT_NOTE = { new: 'wants', ask: 'is still waiting for', insist: 'insists on', ignored: 'feels ignored about' };
+  // A short line for the player (captain's point of view), never the model's instructions.
+  function eventNote(state, e) {
+    const name = (state.companion.character && state.companion.character.name) || 'She';
+    const pref = (p, ins) => p ? ` ${name} would choose: ${p}${ins ? ' (insists)' : ''}.` : '';
+    switch (e.type) {
+      case 'encounter': return `Encounter: ${e.desc}` + pref(e.prefer, e.insist);
+      case 'encounterScan': return `Scan: ${e.desc}` + pref(e.prefer, e.insist);
+      case 'encounterEnd': return (e.lines || []).filter(l => !STAT_CHANGE.test(l)).join(' ') || `Encounter over: ${e.choice}.`;
+      case 'gift': { const it = ITEMS[e.item]; return `You gave ${name}: ${it.name}` + (e.wanted ? ' — what she asked for.' : e.repeat ? ' (again).' : '.'); }
+      case 'scanned': return null;
+      default: return null;
+    }
+  }
   function recordEvents(state, events) {
     const c = state.companion;
     for (const e of events) {
@@ -1564,7 +1582,13 @@
         extra = { note: (e.type === 'overruled' ? `You overruled ${name}: no drone cover` : `${name} warned you`) + (e.trust ? ` · trust −${-e.trust}` : '') };
         if (e.fact) extra.fact = e.fact;
       }
-      if (importance > 0) pushCompanionEvent(state, e.type, importance, text, extra);
+      if (importance > 0) {
+        extra = extra || {};
+        if (!extra.note) { const n = eventNote(state, e); if (n) extra.note = n; }
+        pushCompanionEvent(state, e.type, importance, text, extra);
+      }
+      // relationship changes from an encounter or a gift: their own coloured lines, after the event
+      for (const l of e.relLines || []) pushCompanionEvent(state, 'rel', 1, 'Relationship: ' + l);
       const newSector = e.type === 'jumped' && !(c.sectorsSeen || [0]).includes(state.sector);
       if (newSector) wants(state).lastNew = state.time;
       lifeEffect(state, e);

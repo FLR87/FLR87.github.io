@@ -119,8 +119,8 @@ input[type=range]{padding:0}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="logic.js?v=0.5.5.33"></script>
-<script src="companion.js?v=0.5.5.33"></script>
+<script src="logic.js?v=0.5.5.35"></script>
+<script src="companion.js?v=0.5.5.35"></script>
 <script>
 (function () {
 'use strict';
@@ -699,6 +699,23 @@ function giveGift(id) {
   renderAllChat();
   if (live()) maybeReact(true);
 }
+// Event lines in chat: the player's note, coloured by kind (relationship changes, her wishes, a new stage).
+function eventLine(text, kind) {
+  const cls = kind === 'rel' ? 'note rel' : kind === 'stage' ? 'note rel stage' : kind === 'want' ? 'note want' : 'note';
+  return `<div class="${cls}">${esc(text)}</div>`;
+}
+// Older saves stored the model's instructions in event lines; show only the human part.
+function cleanOld(t) {
+  return String(t || '')
+    .replace(/ The captain must decide\..*$/s, '')
+    .replace(/ Now you think we should:.*$/s, '')
+    .replace(/ Before the choice you wanted.*$/s, '')
+    .replace(/ Be honest about what you advised.*$/s, '')
+    .replace(/ Say so briefly, in character\./g, '')
+    .replace(/ \((you already got this recently; react briefly|a keepsake, something personal and meaningful; this matters to you|a small everyday thing; a short reaction is enough)\)/g, '')
+    .replace(/ Bring it up yourself now, in your own words.*$/s, '')
+    .trim();
+}
 function renderChatLog() {
   const el = $('chatlog'); if (!el) return;
   const c = cs().character, mem = cs().memory;
@@ -708,15 +725,14 @@ function renderChatLog() {
   for (const m of mem.messages.slice(-80)) {
     if (m.role === 'user') h += `<div class="msg me">${fmt(m.text)}</div>`;
     else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b> ${fmt(m.text)}</div>`;
-    else if (m.role === 'event' && m.note) h += `<div class="note want">${esc(m.note)}</div>`;
+    else if (m.role === 'event') h += eventLine(m.note || cleanOld(m.text), m.note ? m.noteKind : (/^Relationship:/.test(m.text) ? 'rel' : 'plain'));
     else if (m.role === 'report') h += `<div class="report">${esc(m.text)}</div>`;
     else if (m.role === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(m.text)}</div>`; }
     else h += `<div class="note">${esc(m.text)}</div>`;
   }
   // relationship changes and stage changes show at once; they move into her memory with the next message
-  for (const e of state.companion.events.filter(e => e.seq > state.companion.seen && (e.type === 'rel' || e.type === 'stage' || ((e.type === 'want' || e.type === 'promise' || e.type === 'overruled' || e.type === 'overruledHit') && e.note))))
-    h += e.type === 'want' || e.type === 'promise' || e.type === 'overruled' || e.type === 'overruledHit' ? `<div class="note want">${esc(e.note)}</div>`
-      : `<div class="note rel${e.type === 'stage' ? ' stage' : ''}">${esc(e.type === 'stage' ? `${cs().character.name} and you: ${e.from} → ${e.to}` : e.text)}</div>`;
+  for (const e of state.companion.events.filter(e => e.seq > state.companion.seen && e.note && e.noteKind && e.noteKind !== 'plain'))
+    h += eventLine(e.note, e.noteKind);
   if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
   for (const n of notes) h += `<div class="note ${n.cls || ''}">${esc(n.text)}</div>`;
   if (pending) h += `<div class="msg her typing"><b>${esc(c.name)}</b> is typing…</div>`;

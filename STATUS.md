@@ -56,6 +56,13 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
 
+## 0.5.5 micro-fix — chat shows player notes, not model instructions
+- Playtest: event lines in chat showed the text written for the model ("The captain must decide… Say so briefly, in character", "Be honest about what you advised…", "react briefly"), and relationship changes from encounters were buried inside them.
+- Every companion event now carries a player-facing `note` and a `noteKind` (rel / stage / want / plain); the model still gets its own `text`. Encounter, scan, encounter end and gift lines are written from the captain's side ("Encounter: … Lyra would choose: Help them (insists).", "You gave Lyra: …").
+- Relationship changes from encounters and gifts are their own coloured lines ("Relationship: trust +2 (we helped someone together)") after the event; they also feed the report's reasons (no double counting).
+- Older saves: event lines stored with instructions are cleaned when shown.
+- Version stays 0.5.5 (owner's call: micro-fix, only the build number grows). Tests: 88 logic + 62 companion + 3 browser tests.
+
 ## 0.5.5 — progress & economy pass
 - Owner: stats barely move, fights are rare, the home field runs dry and deeper space is deadly without upgrades nobody can afford. A pace simulation (scratch script driving the real game functions as an attentive captain, model changes off) confirmed it: home runs burned more fuel than the ore paid (895 earned vs 964 fuel in 8 runs), a full hold sold at about half price, and friendship needed intimacy (stage = average of three stats).
 - Stages by meaning (`STAGE_NEEDS`): friends = trust & affinity ≥ 40 (no intimacy); close = 50 / 55 / 35; devoted = 70 / 70 / 60; margin 3. Old saves get the stage re-checked on load.

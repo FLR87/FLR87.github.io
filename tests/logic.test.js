@@ -1113,6 +1113,27 @@ test('appreciation: praising what she did is safe and counts once per new happen
   assert.deepStrictEqual(SD.appreciate(s, false).changes, ['affinity +1'], 'after something new, praise counts again');
 });
 
+test('chat notes are for the player: no model instructions; relationship changes are their own coloured lines', () => {
+  const { s } = forceEncounter(9, 2, 'distress');
+  s.encounter.trap = false;
+  SD.chooseEncounter(s, 'scan');
+  const end = SD.chooseEncounter(s, 'help');
+  SD.recordEvents(s, end.events);
+  const ev = SD.drainEvents(s);
+  const notes = ev.map(e => e.note || '').join(' | ');
+  assert.ok(!/in character|Be honest|must decide|react briefly|Say so/.test(notes), notes);
+  const endEv = ev.find(e => e.type === 'encounterEnd');
+  assert.ok(/You help the stranded crew/.test(endEv.note) && !/trust/.test(endEv.note));
+  assert.ok(/Be honest about what you advised/.test(endEv.text), 'the model still gets its instruction');
+  const rel = ev.find(e => e.type === 'rel');
+  assert.ok(rel && rel.noteKind === 'rel' && /^Relationship: trust \+2 \(we helped someone together\)$/.test(rel.note), rel && rel.note);
+  assert.ok(ev.indexOf(rel) > ev.indexOf(endEv), 'after the encounter line');
+  const g = SD.newGame(3); g.credits = 500; SD.buyItem(g, 'vinyl'); SD.recordEvents(g, SD.giveItem(g, 'vinyl').events);
+  const ge = SD.drainEvents(g);
+  assert.ok(ge.some(e => e.type === 'gift' && e.note === 'You gave She: Vintage vinyl record.' || e.type === 'gift' && /^You gave .*: Vintage vinyl record\.$/.test(e.note)));
+  assert.ok(ge.some(e => e.type === 'rel' && /gift: Vintage vinyl record/.test(e.note)));
+});
+
 // ---------- 0.5.5: progress & economy pass ----------
 test('0.5.5: friendship needs trust and liking, not flirting; close needs intimacy', () => {
   assert.strictEqual(SD.relStage({ trust: 40, affinity: 40, intimacy: 5 }), 'friends');

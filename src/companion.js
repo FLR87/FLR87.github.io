@@ -584,7 +584,7 @@
     // Game events go into her memory; a new relationship stage is a milestone she always keeps (pinned fact).
     function rememberEvents(events) {
       for (const e of events || []) {
-        remember('event', e.text, Object.assign({ importance: e.importance }, e.note ? { note: e.note } : {}));
+        remember('event', e.text, Object.assign({ importance: e.importance }, e.note ? { note: e.note, noteKind: e.noteKind || 'plain' } : {}));
         if (e.fact) addFact(mem, e.fact, e.type === 'stage');   // a new stage is a pinned milestone
       }
     }
