@@ -56,6 +56,12 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
 
+## 0.5.2 fix — appreciation (praise for what she did)
+- Playtest: she advised scanning first; the captain scanned, drilled and said "Розумниця 😀". The classifier read it as praise for work (no dice), the model reacted like to a compliment, and the game gave nothing.
+- New third path besides "attempt with dice" and "nothing": appreciation (`appreciate` in src/logic.js). The classifier flags praise for her work, advice or help ("you were right", a short "smart girl" right after her advice) and whether the captain took her advice; compliments to her as a person stay intimacy words with dice.
+- Appreciation: no dice, no pressure, affinity +1, and trust +1 when he took her advice (daily cap). Counts once per new happening in the game (scan, run, fight, gift…), so ten in a row give no more than the first. That turn the model's own rel change is ignored (no double counting).
+- Tests: 75 logic + 62 companion + 3 browser tests.
+
 ## 0.5.2 — drilling depth
 - Rock stability 0-3 (`DRILL` in src/logic.js), from a separate dice stream so rocks in old saves keep their ore, amount and cracked flag (cracked → 2 or 3; very unstable is commoner deeper). Risk per cycle 0 / 8% / 25% / 40% before her help (up to −60%).
 - Two drill modes every cycle: careful (4.5 s, 1 fuel, risk ×0.5) and fast (3 s, 2 fuel, +1 ore, risk ×1.5). Unstable rock gives +1 / +2 ore per cycle.

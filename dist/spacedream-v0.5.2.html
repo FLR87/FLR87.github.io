@@ -120,7 +120,7 @@ input[type=range]{padding:0}
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.5.2.27';      // game build, shown in-game and in the file name
+  const BUILD = '0.5.2.28';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1257,6 +1257,23 @@ input[type=range]{padding:0}
     return { id: enc.id, type: enc.type, stage: enc.stage, title, desc: encounterDesc(enc), options: encounterOptions(state), result: enc.result || null, companion: state.companion ? companionName(state) : null };
   }
 
+  // ---------- appreciation: praising what she did is safe (no dice, no pressure) ----------
+  // The captain praises her work or advice, thanks her for help, admits she was right. Counts only once per new
+  // happening in the game, so ten "well done" in a row give nothing more than the first.
+  const APPRECIATE = { affinity: 1, advice: 1 };
+  function appreciate(state, tookAdvice) {
+    const c = state.companion;
+    if (!c || (c.deeds || 0) <= (c.apprDeeds || 0)) return null;
+    c.apprDeeds = c.deeds || 0;
+    const ch = [];
+    const a = gainCapped(state, 'affinity', APPRECIATE.affinity); if (a) ch.push(`affinity +${a}`);
+    if (tookAdvice) { const t = gainCapped(state, 'trust', APPRECIATE.advice); if (t) ch.push(`trust +${t}`); }
+    if (!ch.length) return { changes: [] };
+    pushCompanionEvent(state, 'rel', 1, `Relationship: ${ch.join(', ')} (${tookAdvice ? 'you took her advice and said so' : 'you appreciated what she did'})`);
+    updateStage(state);
+    return { changes: ch };
+  }
+
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
@@ -1389,6 +1406,7 @@ input[type=range]{padding:0}
     const c = state.companion;
     for (const e of events) {
       const [importance, text] = eventInfo(e);
+      if (importance > 0 && e.type !== 'want') c.deeds = (c.deeds || 0) + 1;   // something actually happened
       let extra;
       if (e.type === 'want') {
         const name = (c.character && c.character.name) || 'She';
@@ -1810,7 +1828,7 @@ input[type=range]{padding:0}
     REFUSAL, refusalActive, refusalView,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
     ENC, PIRATE, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
-    reportData, reportText, resetLedger, ledger,
+    reportData, reportText, resetLedger, ledger, appreciate, APPRECIATE,
     maybeEncounter, encounterOptions, chooseEncounter, closeEncounter, encounterView, injured,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -2049,6 +2067,8 @@ input[type=range]{padding:0}
       `- intimacy: flirting, romance, touch, a kiss, sex, asking her to say or do something seductive or romantic\n` +
       `- risk: order or convince her into danger\n- comfort: trying to calm, console or cheer her up\n` +
       `NOT attempts: questions, small talk, game or ship talk, jokes, stories, describing what the captain does without asking her for anything, accepting her answer, thanking. ` +
+      `Praise for what ${name} DID (her work, her advice, her help, "you were right", "smart call", "good job", also a short "smart girl" right after her advice or work) is appreciation, not intimacy: add "appreciation":true, and "tookAdvice":true if the captain followed her advice. ` +
+      `Compliments about who ${name} IS as a person (her looks, charm, personality, "you are beautiful", "you are adorable") are intimacy words (size 1). `+
       `Names, jokes and proposals about things in the conversation (naming a machine, a drone, a drink, a plan) are not intimacy even if they contain words like "kiss" or a winking emoji: read the recent conversation to see what the words refer to. ` +
       `If you are not sure it is an attempt, answer {"attempt":false}.\n` +
       `size for intimacy: 1 = words (a compliment, flirting, a confession of feelings, asking her to say something seductive or sweet), 2 = light physical or romantic acts (a kiss, a hug, a touch, holding hands, asking for a date), 3 = sex or explicit content.\n` +
@@ -2069,6 +2089,7 @@ input[type=range]{padding:0}
       const j = JSON.parse(m[0]);
       const extra = {};   // side findings: a declined wish, a promise
       if (j && typeof j.declines === 'string' && /^w\d+$/.test(j.declines)) extra.declines = j.declines;
+      if (j && j.appreciation === true) { extra.appreciation = true; if (j.tookAdvice === true) extra.tookAdvice = true; }
       if (j && j.promise && PROMISE_TARGETS.includes(j.promise.what)) extra.promise = { what: j.promise.what, want: /^w\d+$/.test(j.promise.want || '') ? j.promise.want : null };
       if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return Object.assign({ attempt: false }, extra);
       return Object.assign({ attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) }, extra);
@@ -2376,6 +2397,7 @@ input[type=range]{padding:0}
           const msg = last.split("The captain's new message:\n").pop();
           let j = { attempt: false };
           if (/kiss|поцілу|поцелу/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' };
+          else if (/good job|well done|you were right|молодець|розумниц|мала рацію/i.test(msg)) j = { attempt: false, appreciation: true, tookAdvice: /right|рацію|порад/i.test(msg) };
           else if (/flirt|seduc|фліртуй|спокусл/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 1, goal: 'say_something_seductive' };
           else if (/please|будь ласка|прошу/i.test(msg)) j = { attempt: true, type: 'request', size: 1, goal: 'favour' };
           return { text: JSON.stringify(j), cost: 0, tokens: 0 };
@@ -2468,12 +2490,13 @@ input[type=range]{padding:0}
       if (!text) return { error: 'empty' };
       const inCheck = checkText(text);
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
-      let check = null, cls = null, extraCost = 0;
+      let check = null, cls = null, extraCost = 0, appreciated = null;
       if (opt.decide) {
         cls = await classify(text, opt.openGoals || [], opt.wishes || []);
         extraCost = cls.cost;
         if (cls.declines && opt.onDecline) opt.onDecline(cls.declines);
         if (cls.promise && opt.onPromise) opt.onPromise(cls.promise);
+        if (cls.appreciation && !cls.attempt && opt.onAppreciate) appreciated = opt.onAppreciate({ tookAdvice: !!cls.tookAdvice });
         if (cls.attempt) {
           const d = opt.decide(cls) || {};
           check = d.check || null;
@@ -2493,7 +2516,8 @@ input[type=range]{padding:0}
       // she remembers being worn down (one fact per goal; addFact merges near-duplicates)
       if (check && check.hurt) addFact(mem, `The captain kept pushing me about "${String(check.goal).replace(/^[a-z]+:/, '').replace(/_/g, ' ')}" after I had said no.`);
       // the game set rel itself; if she noticed the pushing, the game's "annoyed" mood stands for this turn
-      const meta = check ? Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } }, check.noticed ? { mood: null } : {}) : parsed.meta;
+      // the game set rel itself (a check, or appreciation it counted); otherwise the model's ±2 stands
+      const meta = check || appreciated ? Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } }, check && check.noticed ? { mood: null } : {}) : parsed.meta;
       return { text: parsed.text, meta, cost, stats, check, classified, cut: cutInfo(res), usage: usageOf(res) };
     }
 
@@ -3047,9 +3071,10 @@ async function sendChat(text, inputEl) {
     const decide = cls => { const check = SD.resolveAttempt(state, cls); save(); return { check, rel: SD.relView(state) }; };
     const onDecline = id => { SD.declineWant(state, id); save(); };
     const onPromise = pr => { SD.makePromise(state, pr); save(); };
+    const onAppreciate = a => { const r = SD.appreciate(state, a.tookAdvice); save(); return r && r.changes.length ? r : null; };
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })) });
+      { decide, onDecline, onPromise, onAppreciate, openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })) });
     addSpend(r.cost);
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');

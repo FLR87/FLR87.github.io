@@ -1140,6 +1140,23 @@
     return { id: enc.id, type: enc.type, stage: enc.stage, title, desc: encounterDesc(enc), options: encounterOptions(state), result: enc.result || null, companion: state.companion ? companionName(state) : null };
   }
 
+  // ---------- appreciation: praising what she did is safe (no dice, no pressure) ----------
+  // The captain praises her work or advice, thanks her for help, admits she was right. Counts only once per new
+  // happening in the game, so ten "well done" in a row give nothing more than the first.
+  const APPRECIATE = { affinity: 1, advice: 1 };
+  function appreciate(state, tookAdvice) {
+    const c = state.companion;
+    if (!c || (c.deeds || 0) <= (c.apprDeeds || 0)) return null;
+    c.apprDeeds = c.deeds || 0;
+    const ch = [];
+    const a = gainCapped(state, 'affinity', APPRECIATE.affinity); if (a) ch.push(`affinity +${a}`);
+    if (tookAdvice) { const t = gainCapped(state, 'trust', APPRECIATE.advice); if (t) ch.push(`trust +${t}`); }
+    if (!ch.length) return { changes: [] };
+    pushCompanionEvent(state, 'rel', 1, `Relationship: ${ch.join(', ')} (${tookAdvice ? 'you took her advice and said so' : 'you appreciated what she did'})`);
+    updateStage(state);
+    return { changes: ch };
+  }
+
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
@@ -1272,6 +1289,7 @@
     const c = state.companion;
     for (const e of events) {
       const [importance, text] = eventInfo(e);
+      if (importance > 0 && e.type !== 'want') c.deeds = (c.deeds || 0) + 1;   // something actually happened
       let extra;
       if (e.type === 'want') {
         const name = (c.character && c.character.name) || 'She';
@@ -1693,7 +1711,7 @@
     REFUSAL, refusalActive, refusalView,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
     ENC, PIRATE, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
-    reportData, reportText, resetLedger, ledger,
+    reportData, reportText, resetLedger, ledger, appreciate, APPRECIATE,
     maybeEncounter, encounterOptions, chooseEncounter, closeEncounter, encounterView, injured,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

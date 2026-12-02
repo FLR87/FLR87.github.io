@@ -1087,6 +1087,21 @@ test('old saves get the scanned map; drilling without a scan still works', () =>
   assert.strictEqual(back.act.mode, 'careful');
 });
 
+test('appreciation: praising what she did is safe and counts once per new happening; taking her advice adds trust', () => {
+  const s = withChar(60, []);
+  assert.strictEqual(SD.appreciate(s, false), null, 'nothing happened yet: praise is just talk');
+  SD.recordEvents(s, [{ type: 'scanned', ore: 'crystal', stability: 0, rich: false, left: 21 }]);
+  const r0 = Object.assign({}, s.companion.rel);
+  const r = SD.appreciate(s, true);
+  assert.deepStrictEqual(r.changes, ['affinity +1', 'trust +1']);
+  assert.strictEqual(s.companion.rel.affinity, r0.affinity + 1);
+  assert.strictEqual(s.companion.rel.trust, r0.trust + 1);
+  assert.ok(SD.drainEvents(s).some(e => e.type === 'rel' && /you took her advice/.test(e.text)));
+  for (let i = 0; i < 9; i++) assert.strictEqual(SD.appreciate(s, true), null, 'ten in a row give no more than the first');
+  SD.recordEvents(s, [{ type: 'sold', units: 3, earned: 60 }]);
+  assert.deepStrictEqual(SD.appreciate(s, false).changes, ['affinity +1'], 'after something new, praise counts again');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

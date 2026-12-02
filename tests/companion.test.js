@@ -694,6 +694,25 @@ test('reactions to events never change the relationship (the game decides); she 
   assert.ok(/The captain just did what you wished for: to drill a cracked/.test(sys));
 });
 
+test('appreciation: the classifier tells praise for her work from compliments to her person; the game counts it, not the model', async () => {
+  const sys = C.classifyPrompt('Lyra', '', 'x', [], [])[0].content;
+  assert.ok(/Praise for what Lyra DID .* is appreciation, not intimacy/.test(sys) && /"tookAdvice":true/.test(sys));
+  assert.ok(/Compliments about who Lyra IS as a person .* are intimacy words/.test(sys));
+  assert.deepStrictEqual(C.parseClassify('{"attempt":false,"appreciation":true,"tookAdvice":true}'), { attempt: false, appreciation: true, tookAdvice: true });
+  const s = SD.newGame(1); s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory();
+  SD.recordEvents(s, [{ type: 'scanned', ore: 'crystal', stability: 0, rich: false, left: 21 }]);
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) return { text: '{"attempt":false,"appreciation":true,"tookAdvice":true}', cost: 0 };
+    return { text: '*She blushes.* Told you.\n<meta>{"mood":"happy","rel":{"trust":2,"affinity":2,"intimacy":2},"hint":null}</meta>', cost: 0 };
+  } };
+  const comp = C.create({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, llm, now: () => s.time });
+  const a0 = s.companion.rel.affinity;
+  const r = await comp.chat('Розумниця 😀', SD.getState(s), [], SD.relView(s), { decide: decideWith(s), onAppreciate: a => { const x = SD.appreciate(s, a.tookAdvice); return x && x.changes.length ? x : null; } });
+  assert.strictEqual(s.companion.rel.affinity, a0 + 1);
+  assert.deepStrictEqual(r.meta.rel, { trust: 0, affinity: 0, intimacy: 0 }, 'no double counting from the model');
+  assert.strictEqual(r.check, null, 'no dice');
+});
+
 test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {
   const { s, comp } = setup(C.stubLLM('Lyra'));
   SD.setStartStage(s, 'friends');

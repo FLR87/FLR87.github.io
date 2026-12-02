@@ -228,6 +228,8 @@
       `- intimacy: flirting, romance, touch, a kiss, sex, asking her to say or do something seductive or romantic\n` +
       `- risk: order or convince her into danger\n- comfort: trying to calm, console or cheer her up\n` +
       `NOT attempts: questions, small talk, game or ship talk, jokes, stories, describing what the captain does without asking her for anything, accepting her answer, thanking. ` +
+      `Praise for what ${name} DID (her work, her advice, her help, "you were right", "smart call", "good job", also a short "smart girl" right after her advice or work) is appreciation, not intimacy: add "appreciation":true, and "tookAdvice":true if the captain followed her advice. ` +
+      `Compliments about who ${name} IS as a person (her looks, charm, personality, "you are beautiful", "you are adorable") are intimacy words (size 1). `+
       `Names, jokes and proposals about things in the conversation (naming a machine, a drone, a drink, a plan) are not intimacy even if they contain words like "kiss" or a winking emoji: read the recent conversation to see what the words refer to. ` +
       `If you are not sure it is an attempt, answer {"attempt":false}.\n` +
       `size for intimacy: 1 = words (a compliment, flirting, a confession of feelings, asking her to say something seductive or sweet), 2 = light physical or romantic acts (a kiss, a hug, a touch, holding hands, asking for a date), 3 = sex or explicit content.\n` +
@@ -248,6 +250,7 @@
       const j = JSON.parse(m[0]);
       const extra = {};   // side findings: a declined wish, a promise
       if (j && typeof j.declines === 'string' && /^w\d+$/.test(j.declines)) extra.declines = j.declines;
+      if (j && j.appreciation === true) { extra.appreciation = true; if (j.tookAdvice === true) extra.tookAdvice = true; }
       if (j && j.promise && PROMISE_TARGETS.includes(j.promise.what)) extra.promise = { what: j.promise.what, want: /^w\d+$/.test(j.promise.want || '') ? j.promise.want : null };
       if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return Object.assign({ attempt: false }, extra);
       return Object.assign({ attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) }, extra);
@@ -555,6 +558,7 @@
           const msg = last.split("The captain's new message:\n").pop();
           let j = { attempt: false };
           if (/kiss|поцілу|поцелу/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' };
+          else if (/good job|well done|you were right|молодець|розумниц|мала рацію/i.test(msg)) j = { attempt: false, appreciation: true, tookAdvice: /right|рацію|порад/i.test(msg) };
           else if (/flirt|seduc|фліртуй|спокусл/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 1, goal: 'say_something_seductive' };
           else if (/please|будь ласка|прошу/i.test(msg)) j = { attempt: true, type: 'request', size: 1, goal: 'favour' };
           return { text: JSON.stringify(j), cost: 0, tokens: 0 };
@@ -647,12 +651,13 @@
       if (!text) return { error: 'empty' };
       const inCheck = checkText(text);
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
-      let check = null, cls = null, extraCost = 0;
+      let check = null, cls = null, extraCost = 0, appreciated = null;
       if (opt.decide) {
         cls = await classify(text, opt.openGoals || [], opt.wishes || []);
         extraCost = cls.cost;
         if (cls.declines && opt.onDecline) opt.onDecline(cls.declines);
         if (cls.promise && opt.onPromise) opt.onPromise(cls.promise);
+        if (cls.appreciation && !cls.attempt && opt.onAppreciate) appreciated = opt.onAppreciate({ tookAdvice: !!cls.tookAdvice });
         if (cls.attempt) {
           const d = opt.decide(cls) || {};
           check = d.check || null;
@@ -672,7 +677,8 @@
       // she remembers being worn down (one fact per goal; addFact merges near-duplicates)
       if (check && check.hurt) addFact(mem, `The captain kept pushing me about "${String(check.goal).replace(/^[a-z]+:/, '').replace(/_/g, ' ')}" after I had said no.`);
       // the game set rel itself; if she noticed the pushing, the game's "annoyed" mood stands for this turn
-      const meta = check ? Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } }, check.noticed ? { mood: null } : {}) : parsed.meta;
+      // the game set rel itself (a check, or appreciation it counted); otherwise the model's ±2 stands
+      const meta = check || appreciated ? Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } }, check && check.noticed ? { mood: null } : {}) : parsed.meta;
       return { text: parsed.text, meta, cost, stats, check, classified, cut: cutInfo(res), usage: usageOf(res) };
     }
 
