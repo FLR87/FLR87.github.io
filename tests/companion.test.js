@@ -667,6 +667,23 @@ test('0.5.0: during an encounter she may talk about pirates and scanners (real d
   assert.ok(/You were hurt in a fight/.test(sys));
 });
 
+test('0.5.1: no invented points in talk; a report gets the exact numbers, is kept as a table, and asking changes nothing', async () => {
+  const s = SD.newGame(1); s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory();
+  const chat = C.buildPrompt({ character: s.companion.character, memory: s.companion.memory, game: SD.getState(s), rel: SD.relView(s), userText: 'hi' }).messages[0].content;
+  assert.ok(/Never invent points, scores or percentages/.test(chat));
+  let sys = '', last = '';
+  const llm = { async complete(msgs) { sys = msgs[0].content; last = msgs[msgs.length - 1].content;
+    return { text: 'Not bad, captain. A good run.\n<meta>{"mood":"happy","rel":{"trust":2,"affinity":2,"intimacy":2},"hint":null}</meta>', cost: 0.001 }; } };
+  const comp = C.create({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, llm, now: () => s.time });
+  const text = SD.reportText(SD.reportData(s));
+  const r = await comp.report(text, SD.getState(s), SD.relView(s));
+  assert.ok(/asked you for a report/.test(sys) && /Use ONLY these numbers/.test(sys) && sys.includes(text));
+  assert.strictEqual(last, '(The captain asks you for a report.)');
+  assert.deepStrictEqual(r.meta.rel, { trust: 0, affinity: 0, intimacy: 0 });
+  assert.deepStrictEqual(s.companion.memory.messages.map(m => m.role), ['report', 'assistant']);
+  assert.ok(s.companion.memory.messages[0].text.startsWith('Report · last'));
+});
+
 test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {
   const { s, comp } = setup(C.stubLLM('Lyra'));
   SD.setStartStage(s, 'friends');

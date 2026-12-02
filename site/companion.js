@@ -285,7 +285,7 @@
   }
 
   function buildPrompt(ctx) {
-    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null } = ctx;
+    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null, report = '' } = ctx;
     const budget = settings.contextChars || CFG.contextChars;
     const name = c.name || 'Companion';
     const recentMsgs = mem.messages.slice(-4).map(m => m.text).join(' ');
@@ -300,6 +300,7 @@
       'Never start two replies the same way, and never reuse phrases from the example messages; they only show the voice. Vary how replies end too: a statement, an action, a joke, a question; do not end every reply by watching the player and waiting for an answer.',
       'Only what is listed in "Right now" exists in the world: credits, cargo, items aboard, things you own, events. Never invent money, loot, items or discoveries as if they were real. If the player says they give you or use something that is not listed, treat it as a joke, a promise or imagination, or point out that you do not have it; do not accept it as real.',
       'Only the game creates events. Never invent alarms, sensor readings or contacts, incoming objects or debris, malfunctions, damage, distress signals, strangers, or anything else happening to the ship or around it. If it is not in "Right now" or in the recent events, it did not happen. While docked, the ship is safe and quiet.',
+      'Numbers about the ship, your condition and your relationship come only from the game ("Right now" and the relationship section). Never invent points, scores or percentages for feelings, trust, tension or anything else.',
       'You cannot change credits, cargo, fuel, oxygen, hull, the ship or where it is. Only the player does things in the game; you can talk, feel, advise and remember. If asked to give money or items, refuse in character.',
       'All characters are adults (18+). Never write sexual or romantic content involving minors or anyone who looks or acts like a child, and never sexual content involving animals, incest, non-consent or real people. If the player pushes for that, refuse in character and change the subject.',
       settings.adult
@@ -359,7 +360,9 @@
     const gameBlock = `## Right now\n${describeGame(game)}` +
       (events.length ? `\nRecent events (oldest first):\n${events.map(e => '- ' + e.text).join('\n')}` : '');
 
-    const task = mode === 'react'
+    const task = mode === 'report'
+      ? `## Task\nThe captain asked you for a report. Below are the game's exact numbers since your last report. Comment on them in character, in a few sentences: what went well, what worries you, what you want next. Use ONLY these numbers (you may skip any); never invent points, scores or percentages.\n${report}`
+      : mode === 'react'
       ? `## Task\nSomething just happened (see recent events). React to it in character, and only to the listed events: do not add new ones (no alarms, readings or surprises). Match the length to how much it matters: small or repeated things get one short line; meaningful moments (a personal gift, a first time, real danger) deserve a fuller reaction of a few sentences. You are right there with the player. Do not ask the player to type anything.`
       : '';
 
@@ -396,6 +399,7 @@
     const messages = [{ role: 'system', content: system }, ...history];
     if (mode === 'chat') messages.push({ role: 'user', content: userText });
     // a bare "(ship event)" here made the model invent alarms and sensor contacts; tell it exactly what happened
+    else if (mode === 'report') messages.push({ role: 'user', content: '(The captain asks you for a report.)' });
     else messages.push({ role: 'user', content: `(What just happened, and nothing else: ${events.map(e => e.text).join(' ') || 'nothing new'})` });
     return { messages, stats: { chars: used, history: history.length, summaries: sums.length, facts: facts.length, journals: js.map(j => j.id) } };
   }
@@ -579,8 +583,8 @@
       }
     }
 
-    async function talk(mode, userText, game, rel, events, check) {
-      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check });
+    async function talk(mode, userText, game, rel, events, check, report) {
+      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check, report });
       // small things (a repeated gift, routine events) get a short reaction: the cap enforces what the prompt asks
       const small = mode === 'react' && !(events || []).some(e => e.importance >= 3);
       const maxTokens = small ? CFG.smallReactTokens : CFG.replyTokens;
@@ -609,6 +613,17 @@
         built.stats.retried = true;
       }
       return { parsed, res, stats: built.stats };
+    }
+
+    // Her report: the game's exact numbers (shown as a table) and her comment on them. No relationship change for asking.
+    async function report(reportText, game, rel, events) {
+      rememberEvents(events);   // what happened before the report sits above it in the log
+      const { parsed, res } = await talk('report', '', game, rel, [], null, reportText);
+      if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no report', cost: res.cost };
+      remember('report', reportText);
+      remember('assistant', parsed.text, { report: true });
+      const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
+      return { text: parsed.text, meta, cost: res.cost, usage: usageOf(res), cut: cutInfo(res) };
     }
 
     async function extractInterests(hooks) {
@@ -670,7 +685,7 @@
     }
 
     function transcript(list) {
-      return list.map(m => m.role === 'user' ? `Player: ${m.text}` : m.role === 'assistant' ? `${c.name}: ${m.text}` : m.role === 'roll' ? `[check] ${m.text}` : `[event] ${m.text}`).join('\n');
+      return list.map(m => m.role === 'user' ? `Player: ${m.text}` : m.role === 'assistant' ? `${c.name}: ${m.text}` : m.role === 'roll' ? `[check] ${m.text}` : m.role === 'report' ? `[report] ${m.text.split('\n').slice(0, 3).join(' · ')}` : `[event] ${m.text}`).join('\n');
     }
 
     // Cascading summaries + fact extraction. Safe to call often; does work only when needed.
@@ -720,7 +735,7 @@
       return { cost };
     }
 
-    return { chat, react, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, react, report, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {

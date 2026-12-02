@@ -159,6 +159,23 @@ function pressureLine() {
   const list = p.map(g => `${esc(g.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' '))} ×${g.pressure}`).join(', ');
   return `<div id="pressure" style="font-size:12px;color:var(--warn);margin-top:6px">Feels pushed: ${list} · cools down with time on missions or rest</div>`;
 }
+// Report: the game's exact numbers since the last one, and her comment on them.
+async function askReport() {
+  if (pending) return;
+  if (live() && !canSpend()) { note('Daily AI spending limit reached.', 'bad'); return; }
+  if (!comp) buildComp();
+  commsSub = 'chat';
+  pending = true; notes = []; renderAllChat();
+  try {
+    const text = SD.reportText(SD.reportData(state));
+    const r = await comp.report(text, SD.getState(state), SD.relView(state), SD.drainEvents(state));
+    addSpend(r.cost); trackUsage(r);
+    if (r.error) note('No report: ' + r.error, 'bad');
+    else { SD.resetLedger(state); SD.applyCompanionMeta(state, r.meta); say(r.text); }
+    save();
+  } catch (e) { note('Comms down: ' + e.message, 'bad'); }
+  finally { pending = false; renderAllChat(); }
+}
 function giveGift(id) {
   const r = SD.giveItem(state, id);
   if (!r.ok) { note(r.reason, 'bad'); return; }
@@ -176,6 +193,7 @@ function renderChatLog() {
     if (m.role === 'user') h += `<div class="msg me">${fmt(m.text)}</div>`;
     else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b> ${fmt(m.text)}</div>`;
     else if (m.role === 'event' && m.note) h += `<div class="note want">${esc(m.note)}</div>`;
+    else if (m.role === 'report') h += `<div class="report">${esc(m.text)}</div>`;
     else if (m.role === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(m.text)}</div>`; }
     else h += `<div class="note">${esc(m.text)}</div>`;
   }
@@ -209,7 +227,8 @@ function renderComms() {
   const c = cs().character;
   v.innerHTML =
     `<div class="card"><div class="comms"><div class="ava">${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b>${esc(c.name)}</b> <span style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
-      <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div></div>
+      <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div>
+      <div class="btns one" style="margin-top:8px">${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>
      <div class="card"><div id="chatlog" class="chatlog"></div>
       <div class="chatin"><textarea id="chatin" rows="2" maxlength="2000" placeholder="Say something to ${esc(c.name)}…"></textarea><button id="chatsend" class="primary">Send</button></div>
       <div style="font-size:11px;color:var(--dim);margin-top:6px" id="chatstatus"></div></div>`;

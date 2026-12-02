@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.5.0** · Layer 0.5 starts: encounters with a combat engine · 2026-12-02
+Build: **0.5.1** · Her report: real numbers, her words · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,14 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.5.1 — her report (owner's idea)
+- Playtest: asked for "bookkeeping", she answered with invented points ("+10 trust for two jumps", "−30 tension for jumping without warning"). There is no such mechanic: a jump adds +4 stress, nothing else. Only the ship numbers were real.
+- The game keeps a ledger since the last report (`ledger`, `reportData`, `reportText` in src/logic.js): trust / affinity / intimacy with reasons (dice, gifts, wants, promises, overrules, encounters, shared life, talk), energy and stress, trips, mined, earned, jumps, encounters (won / escaped / paid / lost), wishes, promises, overrules, pressure.
+- "Report" button in her card: the exact numbers appear in chat as a table, then she comments in character using only those numbers (one call, `comp.report`); asking changes no stats; the next report starts from zero.
+- Prompt rule for all talk: numbers about the ship, her condition and the relationship come only from the game; no invented points or percentages.
+- Tests: 66 logic + 60 companion + 3 browser tests.
+- Next: drilling depth (scan, rock stability 0-3, careful / fast, veins) is now 0.5.2; upgrades 0.5.3; turn-based combat screen 0.5.4.
 
 ## 0.5.0 — encounters with a combat engine (layer 0.5: threat and decisions)
 Design and the owner's decisions: docs/TZ.md, «Загроза і рішення».
@@ -169,7 +177,7 @@ Full rules: docs/TZ.md, section «Кубик».
 - Settings footer no longer says "(stage 2: companion)"; it shows just the build.
 
 ## Next
-0. Layer 0.5 (threat and decisions): owner approves the design in docs/TZ.md, then 0.5.0 encounters with the combat engine (auto-play) → 0.5.1 drilling depth → 0.5.2 upgrades → 0.5.3 turn-based combat screen (trial).
+0. Layer 0.5 (threat and decisions): 0.5.0 encounters with the combat engine (done) → 0.5.1 report (done) → 0.5.2 drilling depth → 0.5.3 upgrades → 0.5.4 turn-based combat screen (trial).
 0b. Keep tuning dice / wants numbers from playtests.
 1. (done in 0.4.0) Dice checks with pressure / anti brute force.
 2. (done in 0.3.1) Automatic build number: build.js adds .N from build-number.txt; file name keeps x.y.z.

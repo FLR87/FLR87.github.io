@@ -925,6 +925,44 @@ test('losing a fight: boarded (half the cargo, a quarter of credits) and she is 
   assert.ok(!SD.injured(s));
 });
 
+// ---------- report (0.5.1) ----------
+test('report: exact numbers since the last report, with reasons; a new report starts from zero', () => {
+  const s = withChar(30, [{ hook: 'item:tech', why: 'drones' }]);
+  s.credits = 1000;
+  SD.recordEvents(s, [{ type: 'sold', units: 9, earned: 240 }]);                 // trust +1 (a good run together)
+  SD.buyItem(s, 'vinyl'); SD.recordEvents(s, SD.giveItem(s, 'vinyl').events);    // gift: affinity +3, intimacy +1
+  SD.makePromise(s, { what: 'rest' }); SD.recordEvents(s, [{ type: 'rested' }]);  // promise kept: trust +2
+  s.sector = 2; SD.recordEvents(s, [{ type: 'jumped', name: 'X' }]);              // jump, new sector: affinity +1
+  const d = SD.reportData(s);
+  assert.strictEqual(d.relDelta.trust, s.companion.rel.trust - 30);
+  assert.ok(d.relDelta.trust >= 3 && d.relDelta.affinity >= 4);
+  assert.strictEqual(d.jumps, 1);
+  assert.strictEqual(d.promises.kept, 1);
+  const t = SD.reportText(d);
+  assert.ok(/^Report · last \d+ min of play/.test(t));
+  assert.ok(/Trust \d+ \(\+\d+\)/.test(t) && /Jumps 1/.test(t) && /Your promises: kept 1, broken 0/.test(t));
+  assert.ok(/trust \+1 \(a good run together\)/.test(t), t);
+  assert.ok(/affinity \+3, intimacy \+1 \(gift: Vintage vinyl record\)/.test(t), t);
+  assert.ok(/Promise kept: downtime together at the station · trust \+2/.test(t), t);
+  SD.resetLedger(s);
+  const z = SD.reportData(s);
+  assert.deepStrictEqual(z.relDelta, { trust: 0, affinity: 0, intimacy: 0 });
+  assert.strictEqual(z.reasons.length, 0);
+  assert.strictEqual(z.jumps, 0);
+});
+
+test('report: dice, wants, encounters and overrules are counted', () => {
+  const { s } = forceEncounter(5, 2, 'pirates');
+  SD.recordEvents(s, SD.chooseEncounter(s, 'pay').events);
+  SD.closeEncounter(s); s.act = null; s.loc = { kind: 'station' };   // back at the station to shop
+  SD.wants(s).active.push({ id: 'w1', kind: 'gift', born: s.time, due: s.time + 480, level: 0, got: 0 });
+  s.credits = 500; assert.ok(SD.buyItem(s, 'snacks').ok); SD.recordEvents(s, SD.giveItem(s, 'snacks').events);
+  const d = SD.reportData(s);
+  assert.strictEqual(d.encounters.paid, 1);
+  assert.strictEqual(d.wants.done, 1);
+  assert.ok(d.reasons.some(r => /Done: a gift/.test(r)));
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

@@ -63,6 +63,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .note.stage{color:#ffd27a;font-weight:600}
 .note.want{color:#ffd27a}
 .card.enc{border-color:var(--warn)}
+.report{align-self:stretch;white-space:pre-wrap;font-size:12px;line-height:1.5;color:var(--text);background:var(--panel2);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;font-variant-numeric:tabular-nums}
 .flog{font-size:12px;color:var(--dim);margin-top:6px;display:grid;gap:2px}
 .chatin{display:flex;gap:8px;margin-top:8px;align-items:stretch}
 .chatin textarea,.chatin input{flex:1;min-height:46px;font:14px system-ui;width:auto}
@@ -119,7 +120,7 @@ input[type=range]{padding:0}
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.5.0.19';      // game build, shown in-game and in the file name
+  const BUILD = '0.5.1.22';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -213,7 +214,7 @@ input[type=range]{padding:0}
   // ---------- state ----------
   function newGame(seed) {
     seed = (seed == null ? Math.floor(Math.random() * 1e9) : seed) >>> 0;
-    return {
+    const state = {
       v: VERSION, seed, rng: 0, time: 0,
       credits: 100,
       ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax },
@@ -229,6 +230,8 @@ input[type=range]{padding:0}
       locker: {},                          // personal items aboard (bought at stations): { itemId: qty }
       companion: newCompanionState(),
     };
+    state.companion.ledger = newLedger(state);   // real numbers for her reports
+    return state;
   }
 
   // ---------- companion container (lives in the save; the companion module fills character/memory) ----------
@@ -290,7 +293,75 @@ input[type=range]{padding:0}
     const c = state.companion;
     c.events.push(Object.assign({ seq: ++c.seq, type, importance, text, time: Math.floor(state.time) }, extra || {}));
     if (c.events.length > 20) c.events.splice(0, c.events.length - 20);
+    ledgerOnEvent(state, type, extra || {}, text);
   }
+
+  // ---------- the ledger: real numbers since her last report (no invented "points") ----------
+  const STAT_CHANGE = /(trust|affinity|intimacy) [+−-]\d+/;
+  function newLedger(state) {
+    const c = state.companion, k = c.cond || { energy: 80, stress: 15 }, st = state.stats || {};
+    return { since: Math.floor(state.time), rel: { trust: Math.round(c.rel.trust), affinity: Math.round(c.rel.affinity), intimacy: Math.round(c.rel.intimacy) },
+      cond: { energy: Math.round(k.energy), stress: Math.round(k.stress) }, stats: { trips: st.trips || 0, mined: st.mined || 0, earned: st.earned || 0, tows: st.tows || 0 },
+      jumps: 0, encounters: { won: 0, escaped: 0, lost: 0, paid: 0, other: 0 }, wants: { done: 0, ignored: 0, declined: 0 }, promises: { kept: 0, broken: 0 },
+      overruled: 0, stage: c.stage || relStage(c.rel), reasons: [] };
+  }
+  function ledger(state) { const c = state.companion; if (!c.ledger) c.ledger = newLedger(state); return c.ledger; }
+  function ledgerReason(state, text) {
+    if (!state.companion || !STAT_CHANGE.test(text)) return;
+    const L = ledger(state);
+    L.reasons.push(String(text).replace(/^Relationship: /, ''));
+    if (L.reasons.length > 30) L.reasons.splice(0, L.reasons.length - 30);
+  }
+  function ledgerOnEvent(state, type, extra, text) {
+    const L = ledger(state);
+    if (type === 'rel') ledgerReason(state, text);
+    else if (extra.note) ledgerReason(state, extra.note);
+    if (type === 'jumped') L.jumps++;
+    if (type === 'want' && L.wants[extra.stage] != null) L.wants[extra.stage]++;
+    if (type === 'promise' && L.promises[extra.stage] != null) L.promises[extra.stage]++;
+    if (type === 'overruled') L.overruled++;
+    if (type === 'encounterEnd') {
+      const f = extra.fight, ch = extra.choiceId;
+      if (f === 'won' || f === 'foeFled') L.encounters.won++;
+      else if (f === 'lost') L.encounters.lost++;
+      else if (f === 'fled' || ch === 'flee') L.encounters.escaped++;
+      else if (ch === 'pay') L.encounters.paid++;
+      else L.encounters.other++;
+    }
+  }
+  // What the Report button shows: exact numbers, then she comments on them.
+  function reportData(state) {
+    const c = state.companion, L = ledger(state), k = cond(state), st = state.stats || {};
+    const rel = {}, rd = {};
+    for (const key of REL_KEYS) { rel[key] = Math.round(c.rel[key]); rd[key] = rel[key] - L.rel[key]; }
+    return {
+      minutes: Math.max(0, Math.round((state.time - L.since) / 60)),
+      rel, relDelta: rd, stage: c.stage || relStage(c.rel), stageBefore: L.stage,
+      cond: { energy: Math.round(k.energy), stress: Math.round(k.stress) }, condDelta: { energy: Math.round(k.energy) - L.cond.energy, stress: Math.round(k.stress) - L.cond.stress },
+      trips: (st.trips || 0) - L.stats.trips, mined: (st.mined || 0) - L.stats.mined, earned: (st.earned || 0) - L.stats.earned, tows: (st.tows || 0) - L.stats.tows,
+      jumps: L.jumps, encounters: Object.assign({}, L.encounters), wants: Object.assign({}, L.wants), promises: Object.assign({}, L.promises), overruled: L.overruled,
+      injured: injured(state), pressure: pressureView(state), reasons: L.reasons.slice(-12),
+    };
+  }
+  function reportText(d) {
+    const sg = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
+    const lines = [
+      `Report · last ${d.minutes} min of play`,
+      `Trust ${d.rel.trust} (${sg(d.relDelta.trust)}) · Affinity ${d.rel.affinity} (${sg(d.relDelta.affinity)}) · Intimacy ${d.rel.intimacy} (${sg(d.relDelta.intimacy)})` + (d.stage !== d.stageBefore ? ` · ${d.stageBefore} → ${d.stage}` : ` · ${d.stage}`),
+      `Energy ${d.cond.energy} (${sg(d.condDelta.energy)}) · Stress ${d.cond.stress} (${sg(d.condDelta.stress)})` + (d.injured ? ' · injured' : ''),
+      `Trips ${d.trips} · Mined ${d.mined} · Earned ${d.earned} cr · Jumps ${d.jumps}` + (d.tows ? ` · Tows ${d.tows}` : ''),
+    ];
+    const e = d.encounters, en = e.won + e.escaped + e.lost + e.paid + e.other;
+    if (en) lines.push(`Encounters ${en}: won ${e.won}, escaped ${e.escaped}, paid ${e.paid}, lost ${e.lost}, other ${e.other}`);
+    if (d.wants.done + d.wants.ignored + d.wants.declined) lines.push(`Her wishes: done ${d.wants.done}, ignored ${d.wants.ignored}, said no ${d.wants.declined}`);
+    if (d.promises.kept + d.promises.broken) lines.push(`Your promises: kept ${d.promises.kept}, broken ${d.promises.broken}`);
+    if (d.overruled) lines.push(`Overruled her refusal: ${d.overruled}`);
+    if (d.pressure.length) lines.push(`Feels pushed: ${d.pressure.map(p => p.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ') + ' ×' + p.pressure).join(', ')}`);
+    if (d.reasons.length) lines.push('Why: ' + d.reasons.join('; '));
+    return lines.join('\n');
+  }
+  // After her report: the next one starts from here.
+  function resetLedger(state) { state.companion.ledger = newLedger(state); }
   function relView(state) {
     const c = state.companion, r = c.rel;
     return { trust: Math.round(r.trust), affinity: Math.round(r.affinity), intimacy: Math.round(r.intimacy), stage: c.stage || relStage(r), mood: c.mood };
@@ -380,7 +451,9 @@ input[type=range]{padding:0}
     if (!state.locker[id]) delete state.locker[id];
     if (it.fx.energy) energyAdd(state, it.fx.energy * mult);
     if (it.fx.stress) stressAdd(state, it.fx.stress * mult);
-    for (const k of REL_KEYS) if (it.fx[k]) c.rel[k] = clamp01(c.rel[k] + Math.round(it.fx[k] * mult));
+    const giftCh = [];
+    for (const k of REL_KEYS) if (it.fx[k]) { const b = c.rel[k]; c.rel[k] = clamp01(c.rel[k] + Math.round(it.fx[k] * mult)); if (c.rel[k] !== b) giftCh.push(`${k} +${c.rel[k] - b}`); }
+    if (giftCh.length) ledgerReason(state, `${giftCh.join(', ')} (gift: ${it.name})`);
     c.gifts.push({ item: id, t: state.time });
     if (c.gifts.length > 40) c.gifts.splice(0, c.gifts.length - 40);
     if (it.kind === 'keepsake') { if (!c.owned) c.owned = []; c.owned.push({ item: id, t: Math.floor(state.time) }); }
@@ -558,6 +631,7 @@ input[type=range]{padding:0}
       : `🎲 ${what}: ${d20}${mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${word}`;
     const changeText = Object.entries(changes).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ');
     const fullLine = changeText ? `${line} · ${changeText}` : line;
+    if (changeText) ledgerReason(state, `${changeText} (${a.type}: ${word})`);
     if (Object.keys(changes).length) updateStage(state);
     ck.n = (ck.n || 0) + 1;
     const check = { id: ck.n, type: a.type, size: a.size, goal: a.goal, d20, dc, total, mods, outcome, crit, gated, noticed, hurt, changes, reasons, line: fullLine, t: Math.floor(state.time) };
@@ -1143,11 +1217,12 @@ input[type=range]{padding:0}
       else if (rnd() < opt.chance) res.lines.push('You thread the stream without a scratch.');
       else { const dmg = 8 + Math.floor(rnd() * 10); state.ship.hull = Math.max(1, state.ship.hull - dmg); res.lines.push(`Rocks hammer the hull: −${dmg}.`); }
     }
+    for (const l of res.lines) if (STAT_CHANGE.test(l)) ledgerReason(state, l.replace(/^(.*?)(\.)? ((trust|affinity) [+−].*)$/, '$3 ($1)'));
     enc.stage = 'done';
     enc.choice = id;
     enc.result = { lines: res.lines, log: res.log || [], fight: res.fight || null };
     updateStage(state);
-    events.push({ type: 'encounterEnd', kind: enc.type, choice: optionLabel(enc, id), summary: res.lines.join(' '), fight: res.fight || null, fact: res.fact || null });
+    events.push({ type: 'encounterEnd', kind: enc.type, choice: optionLabel(enc, id), choiceId: id, summary: res.lines.join(' '), fight: res.fight || null, fact: res.fact || null });
     return { ok: true, events };
   }
   function closeEncounter(state) {
@@ -1286,7 +1361,7 @@ input[type=range]{padding:0}
         extra = { stage: e.stage, note: `${name} ${WANT_NOTE[e.stage] || ''}: ${e.want.short}` + (e.changes && e.changes.length ? ` · ${e.changes.join(', ')}` : '') };
         if (e.stage === 'ignored') extra.fact = `I wanted ${e.want.desc}, and the captain ignored it.`;
       }
-      if (e.type === 'encounterEnd' && e.fact) extra = { fact: e.fact };
+      if (e.type === 'encounterEnd') extra = Object.assign({ fight: e.fight || null, choiceId: e.choiceId || null }, e.fact ? { fact: e.fact } : {});
       if (e.type === 'overruled' || e.type === 'overruledHit') {
         const name = (c.character && c.character.name) || 'She';
         extra = { note: (e.type === 'overruled' ? `You overruled ${name}: no drone cover` : `${name} warned you`) + (e.trust ? ` · trust −${-e.trust}` : '') };
@@ -1617,6 +1692,7 @@ input[type=range]{padding:0}
     if (!c.sectorsSeen) c.sectorsSeen = [state.sector || 0];
     wants(state);
     promises(state);
+    ledger(state);
     return state;
   }
 
@@ -1633,6 +1709,7 @@ input[type=range]{padding:0}
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
     ENC, PIRATE, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
+    reportData, reportText, resetLedger, ledger,
     maybeEncounter, encounterOptions, chooseEncounter, closeEncounter, encounterView, injured,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -1928,7 +2005,7 @@ input[type=range]{padding:0}
   }
 
   function buildPrompt(ctx) {
-    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null } = ctx;
+    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null, report = '' } = ctx;
     const budget = settings.contextChars || CFG.contextChars;
     const name = c.name || 'Companion';
     const recentMsgs = mem.messages.slice(-4).map(m => m.text).join(' ');
@@ -1943,6 +2020,7 @@ input[type=range]{padding:0}
       'Never start two replies the same way, and never reuse phrases from the example messages; they only show the voice. Vary how replies end too: a statement, an action, a joke, a question; do not end every reply by watching the player and waiting for an answer.',
       'Only what is listed in "Right now" exists in the world: credits, cargo, items aboard, things you own, events. Never invent money, loot, items or discoveries as if they were real. If the player says they give you or use something that is not listed, treat it as a joke, a promise or imagination, or point out that you do not have it; do not accept it as real.',
       'Only the game creates events. Never invent alarms, sensor readings or contacts, incoming objects or debris, malfunctions, damage, distress signals, strangers, or anything else happening to the ship or around it. If it is not in "Right now" or in the recent events, it did not happen. While docked, the ship is safe and quiet.',
+      'Numbers about the ship, your condition and your relationship come only from the game ("Right now" and the relationship section). Never invent points, scores or percentages for feelings, trust, tension or anything else.',
       'You cannot change credits, cargo, fuel, oxygen, hull, the ship or where it is. Only the player does things in the game; you can talk, feel, advise and remember. If asked to give money or items, refuse in character.',
       'All characters are adults (18+). Never write sexual or romantic content involving minors or anyone who looks or acts like a child, and never sexual content involving animals, incest, non-consent or real people. If the player pushes for that, refuse in character and change the subject.',
       settings.adult
@@ -2002,7 +2080,9 @@ input[type=range]{padding:0}
     const gameBlock = `## Right now\n${describeGame(game)}` +
       (events.length ? `\nRecent events (oldest first):\n${events.map(e => '- ' + e.text).join('\n')}` : '');
 
-    const task = mode === 'react'
+    const task = mode === 'report'
+      ? `## Task\nThe captain asked you for a report. Below are the game's exact numbers since your last report. Comment on them in character, in a few sentences: what went well, what worries you, what you want next. Use ONLY these numbers (you may skip any); never invent points, scores or percentages.\n${report}`
+      : mode === 'react'
       ? `## Task\nSomething just happened (see recent events). React to it in character, and only to the listed events: do not add new ones (no alarms, readings or surprises). Match the length to how much it matters: small or repeated things get one short line; meaningful moments (a personal gift, a first time, real danger) deserve a fuller reaction of a few sentences. You are right there with the player. Do not ask the player to type anything.`
       : '';
 
@@ -2039,6 +2119,7 @@ input[type=range]{padding:0}
     const messages = [{ role: 'system', content: system }, ...history];
     if (mode === 'chat') messages.push({ role: 'user', content: userText });
     // a bare "(ship event)" here made the model invent alarms and sensor contacts; tell it exactly what happened
+    else if (mode === 'report') messages.push({ role: 'user', content: '(The captain asks you for a report.)' });
     else messages.push({ role: 'user', content: `(What just happened, and nothing else: ${events.map(e => e.text).join(' ') || 'nothing new'})` });
     return { messages, stats: { chars: used, history: history.length, summaries: sums.length, facts: facts.length, journals: js.map(j => j.id) } };
   }
@@ -2222,8 +2303,8 @@ input[type=range]{padding:0}
       }
     }
 
-    async function talk(mode, userText, game, rel, events, check) {
-      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check });
+    async function talk(mode, userText, game, rel, events, check, report) {
+      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check, report });
       // small things (a repeated gift, routine events) get a short reaction: the cap enforces what the prompt asks
       const small = mode === 'react' && !(events || []).some(e => e.importance >= 3);
       const maxTokens = small ? CFG.smallReactTokens : CFG.replyTokens;
@@ -2252,6 +2333,17 @@ input[type=range]{padding:0}
         built.stats.retried = true;
       }
       return { parsed, res, stats: built.stats };
+    }
+
+    // Her report: the game's exact numbers (shown as a table) and her comment on them. No relationship change for asking.
+    async function report(reportText, game, rel, events) {
+      rememberEvents(events);   // what happened before the report sits above it in the log
+      const { parsed, res } = await talk('report', '', game, rel, [], null, reportText);
+      if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no report', cost: res.cost };
+      remember('report', reportText);
+      remember('assistant', parsed.text, { report: true });
+      const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
+      return { text: parsed.text, meta, cost: res.cost, usage: usageOf(res), cut: cutInfo(res) };
     }
 
     async function extractInterests(hooks) {
@@ -2313,7 +2405,7 @@ input[type=range]{padding:0}
     }
 
     function transcript(list) {
-      return list.map(m => m.role === 'user' ? `Player: ${m.text}` : m.role === 'assistant' ? `${c.name}: ${m.text}` : m.role === 'roll' ? `[check] ${m.text}` : `[event] ${m.text}`).join('\n');
+      return list.map(m => m.role === 'user' ? `Player: ${m.text}` : m.role === 'assistant' ? `${c.name}: ${m.text}` : m.role === 'roll' ? `[check] ${m.text}` : m.role === 'report' ? `[report] ${m.text.split('\n').slice(0, 3).join(' · ')}` : `[event] ${m.text}`).join('\n');
     }
 
     // Cascading summaries + fact extraction. Safe to call often; does work only when needed.
@@ -2363,7 +2455,7 @@ input[type=range]{padding:0}
       return { cost };
     }
 
-    return { chat, react, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, react, report, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -2929,6 +3021,23 @@ function pressureLine() {
   const list = p.map(g => `${esc(g.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' '))} ×${g.pressure}`).join(', ');
   return `<div id="pressure" style="font-size:12px;color:var(--warn);margin-top:6px">Feels pushed: ${list} · cools down with time on missions or rest</div>`;
 }
+// Report: the game's exact numbers since the last one, and her comment on them.
+async function askReport() {
+  if (pending) return;
+  if (live() && !canSpend()) { note('Daily AI spending limit reached.', 'bad'); return; }
+  if (!comp) buildComp();
+  commsSub = 'chat';
+  pending = true; notes = []; renderAllChat();
+  try {
+    const text = SD.reportText(SD.reportData(state));
+    const r = await comp.report(text, SD.getState(state), SD.relView(state), SD.drainEvents(state));
+    addSpend(r.cost); trackUsage(r);
+    if (r.error) note('No report: ' + r.error, 'bad');
+    else { SD.resetLedger(state); SD.applyCompanionMeta(state, r.meta); say(r.text); }
+    save();
+  } catch (e) { note('Comms down: ' + e.message, 'bad'); }
+  finally { pending = false; renderAllChat(); }
+}
 function giveGift(id) {
   const r = SD.giveItem(state, id);
   if (!r.ok) { note(r.reason, 'bad'); return; }
@@ -2946,6 +3055,7 @@ function renderChatLog() {
     if (m.role === 'user') h += `<div class="msg me">${fmt(m.text)}</div>`;
     else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b> ${fmt(m.text)}</div>`;
     else if (m.role === 'event' && m.note) h += `<div class="note want">${esc(m.note)}</div>`;
+    else if (m.role === 'report') h += `<div class="report">${esc(m.text)}</div>`;
     else if (m.role === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(m.text)}</div>`; }
     else h += `<div class="note">${esc(m.text)}</div>`;
   }
@@ -2979,7 +3089,8 @@ function renderComms() {
   const c = cs().character;
   v.innerHTML =
     `<div class="card"><div class="comms"><div class="ava">${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b>${esc(c.name)}</b> <span style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
-      <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div></div>
+      <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div>
+      <div class="btns one" style="margin-top:8px">${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>
      <div class="card"><div id="chatlog" class="chatlog"></div>
       <div class="chatin"><textarea id="chatin" rows="2" maxlength="2000" placeholder="Say something to ${esc(c.name)}…"></textarea><button id="chatsend" class="primary">Send</button></div>
       <div style="font-size:11px;color:var(--dim);margin-top:6px" id="chatstatus"></div></div>`;

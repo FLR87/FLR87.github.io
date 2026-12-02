@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.5.0';      // game build, shown in-game and in the file name
+  const BUILD = '0.5.1';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -97,7 +97,7 @@
   // ---------- state ----------
   function newGame(seed) {
     seed = (seed == null ? Math.floor(Math.random() * 1e9) : seed) >>> 0;
-    return {
+    const state = {
       v: VERSION, seed, rng: 0, time: 0,
       credits: 100,
       ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax },
@@ -113,6 +113,8 @@
       locker: {},                          // personal items aboard (bought at stations): { itemId: qty }
       companion: newCompanionState(),
     };
+    state.companion.ledger = newLedger(state);   // real numbers for her reports
+    return state;
   }
 
   // ---------- companion container (lives in the save; the companion module fills character/memory) ----------
@@ -174,7 +176,75 @@
     const c = state.companion;
     c.events.push(Object.assign({ seq: ++c.seq, type, importance, text, time: Math.floor(state.time) }, extra || {}));
     if (c.events.length > 20) c.events.splice(0, c.events.length - 20);
+    ledgerOnEvent(state, type, extra || {}, text);
   }
+
+  // ---------- the ledger: real numbers since her last report (no invented "points") ----------
+  const STAT_CHANGE = /(trust|affinity|intimacy) [+−-]\d+/;
+  function newLedger(state) {
+    const c = state.companion, k = c.cond || { energy: 80, stress: 15 }, st = state.stats || {};
+    return { since: Math.floor(state.time), rel: { trust: Math.round(c.rel.trust), affinity: Math.round(c.rel.affinity), intimacy: Math.round(c.rel.intimacy) },
+      cond: { energy: Math.round(k.energy), stress: Math.round(k.stress) }, stats: { trips: st.trips || 0, mined: st.mined || 0, earned: st.earned || 0, tows: st.tows || 0 },
+      jumps: 0, encounters: { won: 0, escaped: 0, lost: 0, paid: 0, other: 0 }, wants: { done: 0, ignored: 0, declined: 0 }, promises: { kept: 0, broken: 0 },
+      overruled: 0, stage: c.stage || relStage(c.rel), reasons: [] };
+  }
+  function ledger(state) { const c = state.companion; if (!c.ledger) c.ledger = newLedger(state); return c.ledger; }
+  function ledgerReason(state, text) {
+    if (!state.companion || !STAT_CHANGE.test(text)) return;
+    const L = ledger(state);
+    L.reasons.push(String(text).replace(/^Relationship: /, ''));
+    if (L.reasons.length > 30) L.reasons.splice(0, L.reasons.length - 30);
+  }
+  function ledgerOnEvent(state, type, extra, text) {
+    const L = ledger(state);
+    if (type === 'rel') ledgerReason(state, text);
+    else if (extra.note) ledgerReason(state, extra.note);
+    if (type === 'jumped') L.jumps++;
+    if (type === 'want' && L.wants[extra.stage] != null) L.wants[extra.stage]++;
+    if (type === 'promise' && L.promises[extra.stage] != null) L.promises[extra.stage]++;
+    if (type === 'overruled') L.overruled++;
+    if (type === 'encounterEnd') {
+      const f = extra.fight, ch = extra.choiceId;
+      if (f === 'won' || f === 'foeFled') L.encounters.won++;
+      else if (f === 'lost') L.encounters.lost++;
+      else if (f === 'fled' || ch === 'flee') L.encounters.escaped++;
+      else if (ch === 'pay') L.encounters.paid++;
+      else L.encounters.other++;
+    }
+  }
+  // What the Report button shows: exact numbers, then she comments on them.
+  function reportData(state) {
+    const c = state.companion, L = ledger(state), k = cond(state), st = state.stats || {};
+    const rel = {}, rd = {};
+    for (const key of REL_KEYS) { rel[key] = Math.round(c.rel[key]); rd[key] = rel[key] - L.rel[key]; }
+    return {
+      minutes: Math.max(0, Math.round((state.time - L.since) / 60)),
+      rel, relDelta: rd, stage: c.stage || relStage(c.rel), stageBefore: L.stage,
+      cond: { energy: Math.round(k.energy), stress: Math.round(k.stress) }, condDelta: { energy: Math.round(k.energy) - L.cond.energy, stress: Math.round(k.stress) - L.cond.stress },
+      trips: (st.trips || 0) - L.stats.trips, mined: (st.mined || 0) - L.stats.mined, earned: (st.earned || 0) - L.stats.earned, tows: (st.tows || 0) - L.stats.tows,
+      jumps: L.jumps, encounters: Object.assign({}, L.encounters), wants: Object.assign({}, L.wants), promises: Object.assign({}, L.promises), overruled: L.overruled,
+      injured: injured(state), pressure: pressureView(state), reasons: L.reasons.slice(-12),
+    };
+  }
+  function reportText(d) {
+    const sg = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
+    const lines = [
+      `Report · last ${d.minutes} min of play`,
+      `Trust ${d.rel.trust} (${sg(d.relDelta.trust)}) · Affinity ${d.rel.affinity} (${sg(d.relDelta.affinity)}) · Intimacy ${d.rel.intimacy} (${sg(d.relDelta.intimacy)})` + (d.stage !== d.stageBefore ? ` · ${d.stageBefore} → ${d.stage}` : ` · ${d.stage}`),
+      `Energy ${d.cond.energy} (${sg(d.condDelta.energy)}) · Stress ${d.cond.stress} (${sg(d.condDelta.stress)})` + (d.injured ? ' · injured' : ''),
+      `Trips ${d.trips} · Mined ${d.mined} · Earned ${d.earned} cr · Jumps ${d.jumps}` + (d.tows ? ` · Tows ${d.tows}` : ''),
+    ];
+    const e = d.encounters, en = e.won + e.escaped + e.lost + e.paid + e.other;
+    if (en) lines.push(`Encounters ${en}: won ${e.won}, escaped ${e.escaped}, paid ${e.paid}, lost ${e.lost}, other ${e.other}`);
+    if (d.wants.done + d.wants.ignored + d.wants.declined) lines.push(`Her wishes: done ${d.wants.done}, ignored ${d.wants.ignored}, said no ${d.wants.declined}`);
+    if (d.promises.kept + d.promises.broken) lines.push(`Your promises: kept ${d.promises.kept}, broken ${d.promises.broken}`);
+    if (d.overruled) lines.push(`Overruled her refusal: ${d.overruled}`);
+    if (d.pressure.length) lines.push(`Feels pushed: ${d.pressure.map(p => p.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ') + ' ×' + p.pressure).join(', ')}`);
+    if (d.reasons.length) lines.push('Why: ' + d.reasons.join('; '));
+    return lines.join('\n');
+  }
+  // After her report: the next one starts from here.
+  function resetLedger(state) { state.companion.ledger = newLedger(state); }
   function relView(state) {
     const c = state.companion, r = c.rel;
     return { trust: Math.round(r.trust), affinity: Math.round(r.affinity), intimacy: Math.round(r.intimacy), stage: c.stage || relStage(r), mood: c.mood };
@@ -264,7 +334,9 @@
     if (!state.locker[id]) delete state.locker[id];
     if (it.fx.energy) energyAdd(state, it.fx.energy * mult);
     if (it.fx.stress) stressAdd(state, it.fx.stress * mult);
-    for (const k of REL_KEYS) if (it.fx[k]) c.rel[k] = clamp01(c.rel[k] + Math.round(it.fx[k] * mult));
+    const giftCh = [];
+    for (const k of REL_KEYS) if (it.fx[k]) { const b = c.rel[k]; c.rel[k] = clamp01(c.rel[k] + Math.round(it.fx[k] * mult)); if (c.rel[k] !== b) giftCh.push(`${k} +${c.rel[k] - b}`); }
+    if (giftCh.length) ledgerReason(state, `${giftCh.join(', ')} (gift: ${it.name})`);
     c.gifts.push({ item: id, t: state.time });
     if (c.gifts.length > 40) c.gifts.splice(0, c.gifts.length - 40);
     if (it.kind === 'keepsake') { if (!c.owned) c.owned = []; c.owned.push({ item: id, t: Math.floor(state.time) }); }
@@ -442,6 +514,7 @@
       : `🎲 ${what}: ${d20}${mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${word}`;
     const changeText = Object.entries(changes).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ');
     const fullLine = changeText ? `${line} · ${changeText}` : line;
+    if (changeText) ledgerReason(state, `${changeText} (${a.type}: ${word})`);
     if (Object.keys(changes).length) updateStage(state);
     ck.n = (ck.n || 0) + 1;
     const check = { id: ck.n, type: a.type, size: a.size, goal: a.goal, d20, dc, total, mods, outcome, crit, gated, noticed, hurt, changes, reasons, line: fullLine, t: Math.floor(state.time) };
@@ -1027,11 +1100,12 @@
       else if (rnd() < opt.chance) res.lines.push('You thread the stream without a scratch.');
       else { const dmg = 8 + Math.floor(rnd() * 10); state.ship.hull = Math.max(1, state.ship.hull - dmg); res.lines.push(`Rocks hammer the hull: −${dmg}.`); }
     }
+    for (const l of res.lines) if (STAT_CHANGE.test(l)) ledgerReason(state, l.replace(/^(.*?)(\.)? ((trust|affinity) [+−].*)$/, '$3 ($1)'));
     enc.stage = 'done';
     enc.choice = id;
     enc.result = { lines: res.lines, log: res.log || [], fight: res.fight || null };
     updateStage(state);
-    events.push({ type: 'encounterEnd', kind: enc.type, choice: optionLabel(enc, id), summary: res.lines.join(' '), fight: res.fight || null, fact: res.fact || null });
+    events.push({ type: 'encounterEnd', kind: enc.type, choice: optionLabel(enc, id), choiceId: id, summary: res.lines.join(' '), fight: res.fight || null, fact: res.fact || null });
     return { ok: true, events };
   }
   function closeEncounter(state) {
@@ -1170,7 +1244,7 @@
         extra = { stage: e.stage, note: `${name} ${WANT_NOTE[e.stage] || ''}: ${e.want.short}` + (e.changes && e.changes.length ? ` · ${e.changes.join(', ')}` : '') };
         if (e.stage === 'ignored') extra.fact = `I wanted ${e.want.desc}, and the captain ignored it.`;
       }
-      if (e.type === 'encounterEnd' && e.fact) extra = { fact: e.fact };
+      if (e.type === 'encounterEnd') extra = Object.assign({ fight: e.fight || null, choiceId: e.choiceId || null }, e.fact ? { fact: e.fact } : {});
       if (e.type === 'overruled' || e.type === 'overruledHit') {
         const name = (c.character && c.character.name) || 'She';
         extra = { note: (e.type === 'overruled' ? `You overruled ${name}: no drone cover` : `${name} warned you`) + (e.trust ? ` · trust −${-e.trust}` : '') };
@@ -1501,6 +1575,7 @@
     if (!c.sectorsSeen) c.sectorsSeen = [state.sector || 0];
     wants(state);
     promises(state);
+    ledger(state);
     return state;
   }
 
@@ -1517,6 +1592,7 @@
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
     ENC, PIRATE, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
+    reportData, reportText, resetLedger, ledger,
     maybeEncounter, encounterOptions, chooseEncounter, closeEncounter, encounterView, injured,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
