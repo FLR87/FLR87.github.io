@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 2;          // save format version
-  const BUILD = '0.5.5.35';      // game build, shown in-game and in the file name
+  const BUILD = '0.5.6.38';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -954,6 +954,29 @@
     ram:         { name: 'Drill ram',          need: ['drill', 2],   cd: 3, close: true, desc: 'close range: 20 damage, 5 to you' },
     analyze:     { name: 'Analyze',            need: ['scanner', 1], cd: 3, desc: 'her next scan finds a deeper weak spot (×2)' },
   };
+  // ---- 0.5.6: power distribution — 4 units a turn between weapons, shields and engines (0-3 each) ----
+  const POWER = { max: 4, cap: 3, std: { weapons: 2, shields: 1, engines: 1 },
+    weapons: [0, 0.8, 1, 1.25], regen: [0, 2, 4, 6], move: [-0.15, 0, 0.1, 0.2], foeHit: [1, 1, 0.92, 0.85] };
+  function pw(cb) { return cb.power || POWER.std; }
+  function setPower(state, sys, delta) {
+    const enc = state.encounter;
+    if (!enc || enc.stage !== 'fight') return fail('No fight.');
+    const cb = enc.combat, p = Object.assign({}, pw(cb));
+    if (!(sys in POWER.std)) return fail('Unknown system.');
+    const to = p[sys] + (delta > 0 ? 1 : -1);
+    if (to < 0 || to > POWER.cap) return fail(to < 0 ? 'Already off.' : 'That system is at full power.');
+    if (delta > 0 && p.weapons + p.shields + p.engines >= POWER.max) return fail('No free power: take some from another system first.');
+    p[sys] = to; cb.power = p;
+    return { ok: true, events: [] };
+  }
+  // What auto-play (and the odds on the Fight button) does with power.
+  function autoPower(cb, action) {
+    const it = cb.intent || {};
+    if (action === 'flee' || action === 'afterburner' || action === 'closer' || action === 'farther') return { weapons: 1, shields: 0, engines: 3 };
+    if (it.kind === 'heavy' || it.kind === 'ram') return { weapons: 1, shields: 2, engines: 1 };
+    if (it.kind === 'flee') return { weapons: 3, shields: 0, engines: 1 };
+    return { weapons: 2, shields: 1, engines: 1 };
+  }
   function abilitiesOf(you) { return Object.keys(ABILITIES).filter(k => { const n = ABILITIES[k].need; return !n || (you.gear && you.gear[n[0]] >= n[1]); }); }
   function abilityState(cb, k) {
     const A = ABILITIES[k];
@@ -962,6 +985,7 @@
     if (A.uses && (cb.used[k] || 0) >= A.uses(cb.you.gear)) return { ok: false, reason: 'Used up for this fight.' };
     if (A.close && cb.band !== 2) return { ok: false, reason: 'Close range only.' };
     if ((k === 'aimed' || k === 'overload') && cb.heat) return { ok: false, reason: 'The gun is cooling.' };
+    if ((k === 'aimed' || k === 'overload') && !pw(cb).weapons) return { ok: false, reason: 'No power to weapons.' };
     return { ok: true };
   }
   // What the enemy will do this turn — shown before you choose.
@@ -992,15 +1016,15 @@
   function newCombat(state, foe, band) {
     const cb = { band: band == null ? 1 : band, you: shipCombat(state), foe: Object.assign({}, foe, { weapon: Object.assign({}, foe.weapon) }),
       turn: 0, log: [], over: null, scanNext: false, deepScan: false, analyze: false, cd: {}, used: {}, heat: 0, heatNext: false, intent: null,
-      trust: state.companion ? state.companion.rel.trust : null, auto: false };
+      trust: state.companion ? state.companion.rel.trust : null, auto: false, power: Object.assign({}, POWER.std) };
     cb.intent = nextIntent(cb);
     return cb;
   }
   const YOU_ACTIONS = ['attack', 'closer', 'farther', 'evade', 'shields', 'flee'];
   const COMP_ACTIONS = ['scan', 'repair', 'jam', 'drones'];
-  function moveChance(cb) { return Math.min(0.95, Math.max(0.05, 0.5 + 0.15 * (cb.you.engine - cb.foe.engine))); }
+  function moveChance(cb) { return Math.min(0.95, Math.max(0.05, 0.5 + 0.15 * (cb.you.engine - cb.foe.engine) + POWER.move[pw(cb).engines])); }
   function fleeChance(cb, help) {
-    return Math.min(0.95, Math.max(0.05, 0.3 + 0.15 * (cb.you.engine - cb.foe.engine) + 0.2 * help + (cb.band === 0 ? 0.2 : cb.band === 2 ? -0.15 : 0) + (cb.you.gear && cb.you.gear.engine >= 3 ? 0.2 : 0)));
+    return Math.min(0.95, Math.max(0.05, 0.3 + 0.15 * (cb.you.engine - cb.foe.engine) + 0.2 * help + (cb.band === 0 ? 0.2 : cb.band === 2 ? -0.15 : 0) + (cb.you.gear && cb.you.gear.engine >= 3 ? 0.2 : 0) + POWER.move[pw(cb).engines]));
   }
   function hitChance(cb, accMul) { return Math.min(0.95, 0.8 * bandMul(cb.you.weapon.band, cb.band) * (accMul || 1) * (cb.intent && cb.intent.kind === 'flee' ? 1.25 : 1)); }
   // One turn. rnd() -> [0,1); help = companion help 0..1; name = companion's name (null: nobody aboard).
@@ -1008,13 +1032,17 @@
     if (cb.over) return cb;
     const you = cb.you, foe = cb.foe, L = [], w = you.weapon;
     cb.turn++;
+    const hull0 = you.hull;
+    cb.last = { comp: compAct || null, compOk: null, refused: false, clutch: false };   // what just happened (for her one-liners)
     let evade = false, jam = false, brace = false, dealt = 0;
     const weak = cb.scanNext ? (cb.deepScan ? 2 : 1.5) : 1, critBonus = cb.scanNext ? 0.1 : 0;
     cb.scanNext = false; cb.deepScan = false;
     if (compAct && name) {
-      if (compAct === 'repair' && cb.band === 2 && cb.trust != null && cb.trust < 30) { L.push(`${name} refuses to go out on the hull at close range.`); compAct = null; }
+      if (compAct === 'repair' && cb.band === 2 && cb.trust != null && cb.trust < 30) { L.push(`${name} refuses to go out on the hull at close range.`); compAct = null; cb.last.refused = true; }
       if (compAct) {
+        cb.last.compOk = false;
         if (rnd() < 0.4 + 0.5 * help) {
+          cb.last.compOk = true;
           if (compAct === 'scan') { cb.scanNext = true; cb.deepScan = cb.analyze; L.push(`${name} scans them and marks ${cb.analyze ? 'a deep' : 'a'} weak spot.`); }
           if (compAct === 'repair') { you.hull = Math.min(you.hullMax, you.hull + 6); L.push(`${name} patches the hull (+6).`); }
           if (compAct === 'jam') { jam = true; L.push(`${name} jams their targeting.`); }
@@ -1023,10 +1051,11 @@
         if (compAct === 'scan') cb.analyze = false;
       }
       // a confident crewmate sometimes finds a second move
-      if (help >= 0.75 && rnd() < 0.1) { hit(foe, 6); dealt += 6; L.push(`${name} sees an opening: the drones strike again (6).`); }
+      if (help >= 0.75 && rnd() < 0.1) { hit(foe, 6); dealt += 6; cb.last.clutch = true; L.push(`${name} sees an opening: the drones strike again (6).`); }
     }
     const fire = (mul, acc, label) => {
-      const s = strike(rnd, w.dmg * mul * weak, hitChance(cb, acc), critBonus);
+      if (!pw(cb).weapons) { L.push('No power to weapons: the gun stays silent.'); return; }
+      const s = strike(rnd, w.dmg * mul * weak * POWER.weapons[pw(cb).weapons], hitChance(cb, acc), critBonus);
       if (s.dmg) { hit(foe, s.dmg); dealt += s.dmg; }
       L.push(`${label}: ${shotText(s)}.`);
     };
@@ -1069,7 +1098,7 @@
         } else if (it.kind === 'charge') L.push(`They charge their ${foe.weapon.name}.`);
         else {
           const mult = it.kind === 'heavy' ? ENC.heavy : it.kind === 'ram' ? 1.5 : 1;
-          const p = 0.75 * (it.kind === 'ram' ? 1 : bandMul(foe.weapon.band, cb.band)) * (evade ? 0.5 : 1) * (jam ? 0.6 : 1);
+          const p = 0.75 * (it.kind === 'ram' ? 1 : bandMul(foe.weapon.band, cb.band)) * (evade ? 0.5 : 1) * (jam ? 0.6 : 1) * POWER.foeHit[pw(cb).engines];
           const s = strike(rnd, foe.weapon.dmg * mult * (brace ? 0.6 : 1), Math.min(0.95, p), 0);
           if (s.dmg) hit(you, s.dmg);
           if (it.kind === 'ram') { hit(foe, 4); L.push(`They ram you: ${shotText(s)}; it costs them too (4).`); }
@@ -1081,12 +1110,26 @@
     }
     for (const k in cb.cd) cb.cd[k] = Math.max(0, cb.cd[k] - 1);
     cb.heat = cb.heatNext ? 1 : 0; cb.heatNext = false;
-    if (you.shields < you.shieldMax) you.shields = Math.min(you.shieldMax, you.shields + 2);   // overcharge may sit above max until hit
+    if (you.shields < you.shieldMax) you.shields = Math.min(you.shieldMax, you.shields + POWER.regen[pw(cb).shields]);   // overcharge may sit above max until hit
     foe.shields = Math.min(foe.shieldMax, foe.shields + 1);
     if (!cb.over && cb.turn >= ENC.maxTurns) { cb.over = 'disengaged'; L.push('Both ships pull apart; nobody wins.'); }
     if (!cb.over) cb.intent = nextIntent(cb, rnd);
+    cb.last.took = Math.max(0, Math.round(hull0 - you.hull)); cb.last.dealt = Math.round(dealt);
     cb.log.push(...L);
     return cb;
+  }
+  // Which of her one-liners fits the moment (the lines themselves come from the model once per fight, or defaults).
+  const BARK_KEYS = ['start', 'scanOk', 'scanFail', 'repairOk', 'repairFail', 'jamOk', 'jamFail', 'dronesOk', 'dronesFail', 'heavy', 'hurt', 'refuse', 'clutch', 'win', 'lose', 'escaped', 'enemyFlees', 'draw'];
+  function barkKey(cb) {
+    const L = cb.last;
+    if (cb.over) return { won: 'win', foeFled: 'enemyFlees', fled: 'escaped', lost: 'lose', disengaged: 'draw' }[cb.over];
+    if (!L) return 'start';
+    if (L.refused) return 'refuse';
+    if (L.clutch) return 'clutch';
+    if (cb.intent && (cb.intent.kind === 'heavy' || cb.intent.kind === 'charge')) return 'heavy';
+    if (L.took >= cb.you.hullMax * 0.15) return 'hurt';
+    if (L.comp && L.compOk != null) return L.comp + (L.compOk ? 'Ok' : 'Fail');
+    return 'start';
   }
   // Default choices: what auto-play does (and what she suggests for herself).
   function autoChoice(cb) {
@@ -1110,7 +1153,7 @@
     return [a, c];
   }
   function autoFight(cb, rnd, help, name) {
-    while (!cb.over) { const [a, c] = autoChoice(cb); combatStep(cb, a, c, rnd, help, name); }
+    while (!cb.over) { const [a, c] = autoChoice(cb); cb.power = autoPower(cb, a); combatStep(cb, a, c, rnd, help, name); }
     return cb;
   }
   // Win chance shown on the Fight button: the same engine played many times with its own dice (the save's dice are untouched).
@@ -1254,7 +1297,7 @@
   }
   function endFight(state) {
     const enc = state.encounter, cb = enc.combat, f = fightResult(state, enc, cb);
-    const res = { lines: enc.pre.lines.concat(f.lines), log: f.log, fight: f.fight, fact: enc.pre.fact, mode: cb.auto ? 'auto' : 'manual' };
+    const res = { lines: enc.pre.lines.concat(f.lines), log: f.log, fight: f.fight, fact: enc.pre.fact, mode: cb.auto ? 'auto' : 'manual', bark: barkKey(cb), barks: cb.barks || null };
     return finishEncounter(state, enc, enc.pre.id, res);
   }
   // Your turn on the combat screen: a ship action (or ability) and her action.
@@ -1283,7 +1326,7 @@
     if (!enc || enc.stage !== 'fight') return null;
     const cb = enc.combat, help = state.companion ? crewHelp(state) : 0, w = cb.you.weapon, pct = x => Math.round(x * 100) + '%';
     const base = [
-      { id: 'attack', label: 'Attack', sub: cb.heat ? 'gun cooling' : `${pct(hitChance(cb, 1))} · ${w.dmg} dmg`, reason: cb.heat ? 'The gun is cooling.' : null },
+      { id: 'attack', label: 'Attack', sub: cb.heat ? 'gun cooling' : !pw(cb).weapons ? 'no power' : `${pct(hitChance(cb, 1))} · ${Math.round(w.dmg * POWER.weapons[pw(cb).weapons])} dmg`, reason: cb.heat ? 'The gun is cooling.' : !pw(cb).weapons ? 'No power to weapons.' : null },
       { id: 'closer', label: 'Close in', sub: pct(moveChance(cb)), reason: cb.band >= 2 ? 'Already at close range.' : null },
       { id: 'farther', label: 'Back off', sub: pct(moveChance(cb)), reason: cb.band <= 0 ? 'Already at far range.' : null },
       { id: 'evade', label: 'Evade', sub: 'their hit chance ×0.5' },
@@ -1309,8 +1352,9 @@
       band: cb.band, bandName: BANDS[cb.band], turn: cb.turn, maxTurns: ENC.maxTurns,
       you: { hull: Math.round(cb.you.hull), hullMax: cb.you.hullMax, shields: Math.round(cb.you.shields), shieldMax: cb.you.shieldMax, weapon: w.name, best: BANDS[w.band] },
       foe: { name: cb.foe.name, desc: cb.foe.desc, hull: Math.round(cb.foe.hull), hullMax: cb.foe.hullMax, shields: Math.round(cb.foe.shields), shieldMax: cb.foe.shieldMax, weapon: cb.foe.weapon.name, best: BANDS[cb.foe.weapon.band] },
-      intent: intentView(cb), intentKind: (cb.intent || {}).kind, actions: base, abilities: abil, comp: compOpts, compChance: pct(0.4 + 0.5 * help), suggested: sugg,
-      companion: state.companion ? companionName(state) : null, log: cb.log.slice(-8),
+      intent: intentView(cb), intentKind: (cb.intent || {}).kind, power: Object.assign({}, pw(cb)), powerMax: POWER.max, powerCap: POWER.cap,
+      powerFx: { weapons: `damage ×${POWER.weapons[pw(cb).weapons]}`, shields: `+${POWER.regen[pw(cb).shields]} shield a turn`, engines: `move/run ${POWER.move[pw(cb).engines] >= 0 ? '+' : ''}${Math.round(POWER.move[pw(cb).engines] * 100)}%` }, actions: base, abilities: abil, comp: compOpts, compChance: pct(0.4 + 0.5 * help), suggested: sugg,
+      companion: state.companion ? companionName(state) : null, log: cb.log.slice(-8), bark: barkKey(cb), barks: cb.barks || null,
     };
   }
 
@@ -1385,7 +1429,7 @@
     const relLines = res.lines.filter(l => STAT_CHANGE.test(l)).map(l => l.replace(/^(.*?)(\.)? ((trust|affinity|intimacy) [+−].*)$/, '$3 ($1)'));
     enc.stage = 'done';
     enc.choice = id;
-    enc.result = { lines: res.lines, log: res.log || [], fight: res.fight || null };
+    enc.result = { lines: res.lines, log: res.log || [], fight: res.fight || null, bark: res.bark || null, barks: res.barks || null };
     delete enc.combat;
     updateStage(state);
     const herView = c && enc.pref ? { prefer: optionLabel(enc, enc.pref), insist: !!enc.insist, same: enc.pref === id } : null;
@@ -2018,7 +2062,7 @@
     UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
     ENC, PIRATE, PIRATE_KINDS, ABILITIES, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
-    abilitiesOf, abilityState, nextIntent, intentView, combatAct, combatAuto, combatView,
+    abilitiesOf, abilityState, nextIntent, intentView, combatAct, combatAuto, combatView, POWER, setPower, autoPower, BARK_KEYS, barkKey,
     reportData, reportText, resetLedger, ledger, appreciate, APPRECIATE,
     maybeEncounter, encounterOptions, chooseEncounter, closeEncounter, encounterView, injured,
   };

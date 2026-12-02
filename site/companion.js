@@ -257,6 +257,43 @@
       return Object.assign({ attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) }, extra);
     } catch (e) { return { attempt: false }; }
   }
+  // ---------- one-liners for the combat strip: one short call per fight, in her voice and language ----------
+  const BARK_KEYS = ['start', 'scanOk', 'scanFail', 'repairOk', 'repairFail', 'jamOk', 'jamFail', 'dronesOk', 'dronesFail', 'heavy', 'hurt', 'refuse', 'clutch', 'win', 'lose', 'escaped', 'enemyFlees', 'draw'];
+  const BARK_HINT = {
+    start: 'the fight begins', scanOk: 'her scan found their weak spot', scanFail: 'her scan failed', repairOk: 'she patched the hull', repairFail: 'her repair failed',
+    jamOk: 'she jammed their targeting', jamFail: 'her jamming failed', dronesOk: 'her drones hit them', dronesFail: 'her drones missed', heavy: 'they are charging a heavy shot',
+    hurt: 'our ship just took a bad hit', refuse: 'she refuses to go out on the hull at close range', clutch: 'she spotted an opening and struck again',
+    win: 'we won', lose: 'we lost and they board us', escaped: 'we escaped', enemyFlees: 'the enemy runs', draw: 'both ships pull apart',
+  };
+  const DEFAULT_BARKS = {
+    start: 'Shields up. Let\'s do this.', scanOk: 'Weak spot marked, hit it!', scanFail: 'Scanner\'s fuzzy, sorry!', repairOk: 'Patched! Hold her steady.',
+    repairFail: 'Couldn\'t seal it, trying again!', jamOk: 'Their targeting\'s scrambled!', jamFail: 'Jammer didn\'t take!', dronesOk: 'Drones away, direct hit!',
+    dronesFail: 'Drones missed, recalling!', heavy: 'Big shot charging, brace!', hurt: 'We\'re taking a beating!', refuse: 'Not going out there at this range!',
+    clutch: 'Opening! Got them again!', win: 'We did it. Breathe.', lose: 'They\'re boarding... stay with me.', escaped: 'Out! Burn, burn, burn!',
+    enemyFlees: 'They\'re running!', draw: 'They\'ve had enough. So have I.',
+  };
+  function barksPrompt(c, lang) {
+    return [
+      { role: 'system', content: `[TASK:BARKS] You write short combat one-liners for ${c.name || 'the companion'}, a crew member on a small mining ship in a space fight. ` +
+        `Personality: ${String(c.directive || '').slice(0, 300)} ${String(c.backstory || '').slice(0, 600)}\n` +
+        `Write one line for each situation, at most 8 words, in ${lang || 'English'}, in her own voice, no quotes, no emoji. Answer with JSON only: {${BARK_KEYS.map(k => `"${k}":"…"`).join(',')}}` },
+      { role: 'user', content: BARK_KEYS.map(k => `${k}: ${BARK_HINT[k]}`).join('\n') },
+    ];
+  }
+  function parseBarks(raw) {
+    const out = Object.assign({}, DEFAULT_BARKS);
+    const m = String(raw || '').match(/\{[\s\S]*\}/);
+    if (!m) return out;
+    try {
+      const j = JSON.parse(m[0]);
+      for (const k of BARK_KEYS) {
+        const t = typeof j[k] === 'string' ? j[k].replace(/\s+/g, ' ').replace(/^["«]|["»]$/g, '').trim().slice(0, 90) : '';
+        if (t && checkText(t).ok) out[k] = t;
+      }
+    } catch (e) {}
+    return out;
+  }
+
   // ---------- interests: map any character sheet onto the game's hook catalog (for her personal wants) ----------
   function interestsPrompt(character, hooks) {
     const sheet = [character.backstory, character.appearance, character.directive, character.role].filter(Boolean).join('\n').slice(0, 3500);
@@ -546,6 +583,7 @@
           const m = last.match(/my name is (\w+)/i);
           return { text: JSON.stringify(m ? [`The captain's name is ${m[1]}.`] : []), cost: 0, tokens: 0 };
         }
+        if (sys.startsWith('[TASK:BARKS]')) return { text: JSON.stringify(DEFAULT_BARKS), cost: 0, tokens: 0 };
         if (sys.startsWith('[TASK:INTERESTS]')) {
           const t = last.toLowerCase(), out = [];
           const kw = [['music|vinyl|song|музик|платів', 'item:music', 'loves music'], ['book|novel|read|книж|книг|читат', 'item:books', 'loves to read'],
@@ -630,6 +668,14 @@
       remember('assistant', parsed.text, { report: true });
       const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
       return { text: parsed.text, meta, cost: res.cost, usage: usageOf(res), cut: cutInfo(res) };
+    }
+
+    // Her combat one-liners for this fight (one call); falls back to defaults on any trouble.
+    async function combatBarks() {
+      try {
+        const r = await llm.complete(barksPrompt(c, settings.lang), { maxTokens: 500, temperature: 0.8 });
+        return { barks: parseBarks(r.text), cost: r.cost || 0 };
+      } catch (e) { return { barks: Object.assign({}, DEFAULT_BARKS), cost: 0, error: e.message }; }
     }
 
     async function extractInterests(hooks) {
@@ -745,7 +791,7 @@
       return { cost };
     }
 
-    return { chat, react, report, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, react, report, combatBarks, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -795,7 +841,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, DEFAULT_BARKS, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

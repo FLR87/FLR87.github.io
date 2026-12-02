@@ -713,6 +713,24 @@ test('appreciation: the classifier tells praise for her work from compliments to
   assert.strictEqual(r.check, null, 'no dice');
 });
 
+test('0.5.6: her combat one-liners come from one short call per fight; bad or unsafe lines fall back to defaults', async () => {
+  const sys = C.barksPrompt(C.defaultCharacter(), 'Ukrainian')[0].content;
+  assert.ok(/\[TASK:BARKS\]/.test(sys) && /in Ukrainian/.test(sys) && /"heavy"/.test(sys));
+  const b = C.parseBarks('{"start":"Поїхали!","heavy":"' + 'x'.repeat(200) + '","win":"a schoolgirl in sexual context"}');
+  assert.strictEqual(b.start, 'Поїхали!');
+  assert.ok(b.heavy.length <= 90);
+  assert.strictEqual(b.win, C.DEFAULT_BARKS.win, 'unsafe line dropped');
+  assert.strictEqual(C.parseBarks('nonsense').scanOk, C.DEFAULT_BARKS.scanOk);
+  let calls = 0;
+  const llm = { async complete() { calls++; return { text: '{"start":"Тримайся!"}', cost: 0.0004 }; } };
+  const { s } = setup(llm);
+  const comp = C.create({ character: s.companion.character, memory: s.companion.memory, settings: { lang: 'Ukrainian' }, llm });
+  const r = await comp.combatBarks();
+  assert.strictEqual(calls, 1); assert.strictEqual(r.barks.start, 'Тримайся!'); assert.strictEqual(r.cost, 0.0004);
+  const off = C.create({ character: s.companion.character, memory: s.companion.memory, llm: { async complete() { throw new Error('offline'); } } });
+  assert.strictEqual((await off.combatBarks()).barks.win, C.DEFAULT_BARKS.win, 'offline: defaults');
+});
+
 test('ten "ok" messages between pushes do not cool the pressure down (no game time passes in chat)', async () => {
   const { s, comp } = setup(C.stubLLM('Lyra'));
   SD.setStartStage(s, 'friends');

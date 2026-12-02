@@ -18,11 +18,11 @@ SpaceDream is a single-player "space miner" simulator with an AI companion (defa
 - `src/logic.js` — game rules, no UI, no AI. Exports via `module.exports` for tests. **Version lives here: `const BUILD = 'x.y.z'`.** Dice checks and pressure (`CHECK`, `resolveAttempt`), her wants / promises / refusal, encounters and the combat engine (`ENC`, `combatStep`, `autoFight`, `fightOdds`) live here too.
 - `src/companion.js` — companion: memory (Kindroid-style layers), prompts, attempt classifier (`[TASK:CLASSIFY]`), LLM providers, safety filter. No DOM.
 - `src/ui-companion.js` — Comms, character editor, memory screen, AI settings (inlined into the page script).
-- `src/index.html` — UI; contains placeholders `/*LOGIC*/`, `/*COMPANION*/`, `/*UI_COMPANION*/` that `build.js` fills.
+- `src/index.html` — UI with a screen manager (`mode()`: the map with tabs, or a full-screen special mode such as combat; tabs locked meanwhile); contains placeholders `/*LOGIC*/`, `/*COMPANION*/`, `/*UI_COMPANION*/` that `build.js` fills.
 - `build.js` — builds `dist/spacedream-v<x.y.z>.html` + `dist/spacedream.html` (one file) and `site/` (split files for Pages).
 - `build-number.txt` — auto build counter `b` in version `x.y.z.b`; `build.js` increments it on every run.
 - `tests/logic.test.js`, `tests/companion.test.js` — Node tests, no dependencies.
-- `tests/ui.*.js` — optional Playwright browser tests (`ui.smoke`, `ui.companion` with mocked OpenRouter, `ui.meaning`); they use `dist/spacedream.html` or `SD_PAGE`, screenshots go to `shots/` (git-ignored).
+- `tests/ui.*.js` — optional Playwright browser tests (`ui.smoke`, `ui.companion` with mocked OpenRouter, `ui.meaning`, `ui.combat` for the full-screen combat mode); they use `dist/spacedream.html` or `SD_PAGE`, screenshots go to `shots/` (git-ignored).
 - `dist/`, `site/` — build output (tracked in git; CI rebuilds `site/` anyway).
 - `docs/TZ.md` — design doc (Ukrainian). `STATUS.md` — project status (English).
 - `.github/workflows/pages.yml` — CI: tests → build → deploy to Pages.

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.5.5** · Progress & economy pass · 2026-12-02
+Build: **0.5.6** · Screen manager, full-screen combat, power distribution · 2026-12-02
 Design doc (ТЗ): docs/TZ.md (copy of https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB, the live version is the artifact)
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -55,6 +55,15 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Her help is mechanical: trust + energy - stress = help; cuts hazard damage chance by up to 60%, and at 60%+ help her drones give a 25% chance of extra ore per drill. Crew card on the Ship tab.
 - Prompt rules (0.2.3-0.2.8): face-to-face replies, anti-repetition, initiative slider, no option menus / own will, player actions only on request, stage behaviour guide.
 - Tests: 26 logic + 32 companion + 3 browser tests.
+
+## 0.5.6 — screen manager, full-screen combat, power distribution
+- Screen manager (src/index.html: `mode()`, `applyMode()`): one active mode decided by the game state — the normal map with tabs, or a full-screen special mode (combat now; craft, equipment, station later). During a special mode the bottom tabs are locked; the only way out is its end. The mode comes from the save, so after a restart the game returns to it.
+- Combat screen: top — your ship and the enemy (hull, shields, weapon and its best range); middle — range bands and the enemy's next move; her strip with one short line; bottom — power distribution, actions, abilities, her action, Auto, log. The result (Victory / They ran / Escaped / Boarded / Ships pulled apart) stays on the combat screen until "Return to map".
+- Power distribution (`POWER`, `setPower` in src/logic.js): 4 units between weapons (damage ×0.8 / ×1 / ×1.25, 0 = silent gun), shields (+0 / +2 / +4 / +6 a turn) and engines (move and run −15% / 0 / +10% / +20%, enemy hit ×1 / ×1 / ×0.92 / ×0.85); free to move; saved with the fight; standard 2/1/1 equals the old fight; auto-play and the Fight odds use it too. Balance kept (stock 83 / 63 / 37 / 22% at depth 1-4).
+- Her one-liners: one short model call when a fight opens (`comp.combatBarks`, `[TASK:BARKS]`) writes her lines for each situation in her voice and language; the game picks one per turn (`barkKey`). Offline or on any trouble: default lines. Safety filter on every line.
+- Fight state (turn, hull, power, cooldowns, log, her lines) is in the save: a reload shows the same turn, nothing re-rolled.
+- New browser test `tests/ui.combat.js`: enter a fight, locked tabs, move power, take a turn, reload (same turn), Auto, result, back to the map, tabs work again.
+- Tests: 91 logic + 63 companion + 4 browser tests.
 
 ## 0.5.5 micro-fix — chat shows player notes, not model instructions
 - Playtest: event lines in chat showed the text written for the model ("The captain must decide… Say so briefly, in character", "Be honest about what you advised…", "react briefly"), and relationship changes from encounters were buried inside them.
@@ -258,6 +267,7 @@ node build.js                # -> dist/spacedream-v<BUILD>.html
 node tests/ui.smoke.js       # optional browser test (game loop)
 node tests/ui.companion.js   # optional browser test (companion, mocked OpenRouter)
 node tests/ui.meaning.js     # optional browser test (shop, gift, rest, crew)
+node tests/ui.combat.js      # optional browser test (full-screen combat: enter, reload, exit)
 ```
 Version lives in one place: `BUILD` in `src/logic.js`.
 

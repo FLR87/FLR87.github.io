@@ -1134,6 +1134,57 @@ test('chat notes are for the player: no model instructions; relationship changes
   assert.ok(ge.some(e => e.type === 'rel' && /gift: Vintage vinyl record/.test(e.note)));
 });
 
+// ---------- 0.5.6: power distribution, her one-liners ----------
+test('power: 4 units between weapons, shields and engines; free to move, saved with the fight; standard is 2/1/1', () => {
+  const { s } = forceEncounter(5, 2, 'pirates');
+  SD.chooseEncounter(s, 'fight');
+  const v = () => SD.combatView(s);
+  assert.deepStrictEqual(v().power, { weapons: 2, shields: 1, engines: 1 });
+  assert.ok(/No free power/.test(SD.setPower(s, 'weapons', 1).reason));
+  assert.ok(SD.setPower(s, 'shields', -1).ok && SD.setPower(s, 'weapons', 1).ok);
+  assert.deepStrictEqual(v().power, { weapons: 3, shields: 0, engines: 1 });
+  assert.ok(/full power/.test(SD.setPower(s, 'weapons', 1).reason));
+  assert.strictEqual(v().turn, 0, 'moving power costs no turn');
+  assert.ok(/1\.25/.test(v().powerFx.weapons) && /\+0 shield/.test(v().powerFx.shields));
+  const back = SD.deserialize(SD.serialize(s));
+  assert.deepStrictEqual(SD.combatView(back).power, { weapons: 3, shields: 0, engines: 1 });
+  SD.setPower(s, 'weapons', -1); SD.setPower(s, 'weapons', -1); SD.setPower(s, 'weapons', -1);
+  assert.ok(/No power to weapons/.test(v().actions.find(a => a.id === 'attack').reason));
+});
+
+test('power changes the fight: engines help running, weapons hit harder', () => {
+  const st = SD.newGame(5);
+  const a = SD.newCombat(st, SD.pirate(2, 'raider'), 1); a.power = { weapons: 0, shields: 1, engines: 3 };
+  const b = SD.newCombat(st, SD.pirate(2, 'raider'), 1); b.power = { weapons: 2, shields: 2, engines: 0 };
+  let ra = 0, rb = 0;
+  for (let i = 0; i < 300; i++) {
+    const x = JSON.parse(JSON.stringify(a)), y = JSON.parse(JSON.stringify(b));
+    SD.combatStep(x, 'flee', null, SD.mulberry32(i + 1), 0.5, null); if (x.over === 'fled') ra++;
+    SD.combatStep(y, 'flee', null, SD.mulberry32(i + 1), 0.5, null); if (y.over === 'fled') rb++;
+  }
+  assert.ok(ra > rb, `run with engines 3: ${ra}, with 0: ${rb}`);
+  let dW = 0, dL = 0;
+  for (let i = 0; i < 200; i++) {
+    const x = SD.newCombat(st, SD.pirate(1, 'brute'), 1); x.power = { weapons: 3, shields: 0, engines: 1 };
+    const y = SD.newCombat(st, SD.pirate(1, 'brute'), 1); y.power = { weapons: 1, shields: 2, engines: 1 };
+    SD.combatStep(x, 'attack', null, SD.mulberry32(i + 7), 0.5, null); SD.combatStep(y, 'attack', null, SD.mulberry32(i + 7), 0.5, null);
+    dW += x.foe.hullMax - x.foe.hull + (x.foe.shieldMax - x.foe.shields); dL += y.foe.hullMax - y.foe.hull + (y.foe.shieldMax - y.foe.shields);
+  }
+  assert.ok(dW > dL, `damage with weapons 3: ${dW} vs 1: ${dL}`);
+});
+
+test('her one-liner fits the moment: start, her action result, heavy shot coming, outcome', () => {
+  const st = SD.newGame(5);
+  const cb = SD.newCombat(st, SD.pirate(2, 'gunner'), 1);
+  assert.strictEqual(SD.barkKey(cb), 'start');
+  SD.combatStep(cb, 'attack', 'scan', () => 0.1, 0.9, 'Mira');
+  assert.ok(['scanOk', 'heavy', 'clutch', 'hurt'].includes(SD.barkKey(cb)), SD.barkKey(cb));
+  cb.intent = { kind: 'heavy' }; cb.last = { comp: null };
+  assert.strictEqual(SD.barkKey(cb), 'heavy');
+  cb.over = 'won'; assert.strictEqual(SD.barkKey(cb), 'win');
+  for (const k of ['win', 'lose', 'escaped', 'enemyFlees', 'draw', 'start', 'scanOk', 'heavy']) assert.ok(SD.BARK_KEYS.includes(k));
+});
+
 // ---------- 0.5.5: progress & economy pass ----------
 test('0.5.5: friendship needs trust and liking, not flirting; close needs intimacy', () => {
   assert.strictEqual(SD.relStage({ trust: 40, affinity: 40, intimacy: 5 }), 'friends');

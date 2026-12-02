@@ -70,6 +70,27 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .range span.on{border-color:var(--warn);color:var(--warn);font-weight:600}
 .intent{color:var(--warn);font-size:13px;margin:6px 0}
 .btns.four{grid-template-columns:repeat(2,1fr)}
+/* screen manager: one active mode; special modes are full-screen and lock the tabs */
+body.mode-combat header, body.mode-combat main{display:none}
+nav button.locked{opacity:.35}
+.screen{padding-top:8px;min-height:calc(100vh - 86px)}
+.cbhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 2px 8px}
+.cbhead b{font-size:17px}
+.cbhead small{color:var(--dim)}
+.cbtop{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ship{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+.ship.foe{border-color:#5b2c34}
+.ship h4{margin:0 0 6px;font-size:13px}
+.ship small{color:var(--dim);font-size:11px}
+.lyra{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin:8px 0;min-height:40px}
+.lyra .ava{width:28px;height:28px;font-size:13px;flex:none}
+.lyra span{font-size:14px;font-style:italic}
+.power{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
+.power .prow{display:grid;grid-template-columns:72px 1fr 40px 40px;gap:6px;align-items:center;margin:4px 0}
+.power .pips{letter-spacing:3px;color:var(--accent)}
+.power .prow button{min-height:34px;padding:2px}
+.power .fx{grid-column:2 / 5;font-size:11px;color:var(--dim);margin-top:-4px}
+.cbresult h2{margin:6px 0}
 .chatin{display:flex;gap:8px;margin-top:8px;align-items:stretch}
 .chatin textarea,.chatin input{flex:1;min-height:46px;font:14px system-ui;width:auto}
 .chatin button{flex:none;min-width:72px}
@@ -112,6 +133,7 @@ input[type=range]{padding:0}
     <section id="view-ship" hidden></section>
     <section id="view-settings" hidden></section>
   </main>
+  <section id="screen-combat" class="screen" hidden></section>
   <nav>
     <button data-view="map" class="on">Map</button>
     <button data-view="comms">Comms</button>
@@ -217,12 +239,87 @@ function handle(events) {
   }
 }
 
+// ---------- screen manager: one active mode; special modes are full-screen and lock the tabs ----------
+function mode() {
+  const e = state && state.encounter;
+  return e && (e.stage === 'fight' || (e.stage === 'done' && e.result && e.result.fight)) ? 'combat' : 'main';
+}
+let lastMode = 'main', combatKey = '', barksBusy = false;
+function applyMode() {
+  const m = mode();
+  document.body.classList.toggle('mode-combat', m === 'combat');
+  $('screen-combat').hidden = m !== 'combat';
+  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('locked', m !== 'main');
+  if (m !== lastMode) {
+    lastMode = m; combatKey = ''; panelKey = ''; mapKey = '';
+    if (m === 'main') { setView('map'); window.scrollTo(0, 0); }
+    else window.scrollTo(0, 0);
+  }
+  return m;
+}
+// Her one-liners for this fight: one short model call when the fight opens (defaults offline).
+function ensureBarks() {
+  const cb = state.encounter && state.encounter.combat;
+  if (!cb || cb.barks || barksBusy || typeof comp === 'undefined' || !comp) return;
+  if (live() && !canSpend()) { cb.barks = Object.assign({}, Companion.DEFAULT_BARKS); return; }
+  barksBusy = true;
+  comp.combatBarks().then(r => {
+    addSpend(r.cost);
+    if (state.encounter && state.encounter.combat) { state.encounter.combat.barks = r.barks; save(); combatKey = ''; render(); }
+  }).finally(() => { barksBusy = false; });
+}
+function renderCombat() {
+  const enc = SD.encounterView(state);
+  const el = $('screen-combat');
+  const key = JSON.stringify([enc.stage, enc.combat && [enc.combat.turn, enc.combat.band, enc.combat.you, enc.combat.foe.hull, enc.combat.power, enc.combat.barks && 1, enc.combat.intent], compSel]);
+  if (key === combatKey) return;
+  combatKey = key; handlers = {};
+  const who = enc.companion, line = (barks, k) => (barks || Companion.DEFAULT_BARKS)[k] || '';
+  const hp = (x, max) => `${x}/${max}`;
+  const strip = (text) => who ? `<div class="lyra"><div class="ava">${esc(who.slice(0, 1).toUpperCase())}</div><span>${esc(text)}</span></div>` : '';
+  let h = '';
+  if (enc.stage === 'fight') {
+    ensureBarks();
+    const cv = enc.combat, pick = compSel || cv.suggested, P = cv.power, used = P.weapons + P.shields + P.engines;
+    h += `<div class="cbhead"><div><b>⚔ ${esc(cv.foe.name)}</b><br><small>${esc(cv.foe.desc)}</small></div><small class="turn">Turn ${cv.turn + 1}/${cv.maxTurns}</small></div>` +
+      `<div class="cbtop"><div class="ship"><h4>Your ship</h4>` +
+        bar('Hull', cv.you.hull, cv.you.hullMax, lvlColor(cv.you.hull / cv.you.hullMax * 100), hp(cv.you.hull, cv.you.hullMax)) +
+        bar('Shield', cv.you.shields, Math.max(cv.you.shieldMax, cv.you.shields), 'var(--accent)', String(cv.you.shields)) +
+        `<small>${esc(cv.you.weapon)} · best at ${cv.you.best}</small></div>` +
+      `<div class="ship foe"><h4>${esc(cv.foe.name)}</h4>` +
+        bar('Hull', cv.foe.hull, cv.foe.hullMax, 'var(--bad)', hp(cv.foe.hull, cv.foe.hullMax)) +
+        bar('Shield', cv.foe.shields, Math.max(1, cv.foe.shieldMax), 'var(--accent)', String(cv.foe.shields)) +
+        `<small>${esc(cv.foe.weapon)} · best at ${cv.foe.best}</small></div></div>` +
+      `<div class="range">${['far', 'mid', 'close'].map(b => `<span class="${b === cv.bandName ? 'on' : ''}">${b}</span>`).join('')}</div>` +
+      `<p class="intent">⚠ Next: ${esc(cv.intent)}</p>` +
+      strip(line(cv.barks, cv.bark)) +
+      `<div class="power"><div style="font-size:12px;color:var(--dim)">Power ${used}/${cv.powerMax} · free to move, works from your next action</div>` +
+      ['weapons', 'shields', 'engines'].map(k => `<div class="prow"><span>${k[0].toUpperCase() + k.slice(1)}</span><span class="pips">${'●'.repeat(P[k])}${'○'.repeat(cv.powerCap - P[k])}</span>` +
+        button('−', () => act('setPower', k, -1), P[k] ? null : 'Already off.') + button('+', () => act('setPower', k, 1), P[k] >= cv.powerCap ? 'That system is at full power.' : used >= cv.powerMax ? 'No free power: take some from another system first.' : null) +
+        `<span class="fx">${esc(cv.powerFx[k])}</span></div>`).join('') + `</div>` +
+      `<div class="btns">` + cv.actions.map(o => button(esc(o.label), () => combatTurn(o.id), o.reason, { primary: o.id === 'attack', sub: esc(o.sub) })).join('') + `</div>` +
+      (cv.abilities.length ? `<div class="btns">` + cv.abilities.map(o => button('◆ ' + esc(o.label), () => combatTurn(o.id), o.reason, { sub: esc(o.sub) })).join('') + `</div>` : '') +
+      (cv.comp.length ? `<p style="font-size:12px;margin:8px 0 4px">${esc(who)} this turn (${cv.compChance} to work):</p><div class="btns four">` +
+        cv.comp.map(o => button((o.id === pick ? '✓ ' : '') + esc(o.label), () => { compSel = o.id; render(); }, null, { sub: esc(o.sub) + (o.suggested ? ' · her idea' : '') })).join('') + `</div>` : '') +
+      `<div class="btns one" style="margin-top:8px">${button('Auto', () => { compSel = null; act('combatAuto'); if (typeof maybeReact === 'function') maybeReact(true); }, null, { sub: 'let the ship fight the rest' })}</div>` +
+      (cv.log.length ? `<details style="margin-top:8px"><summary>Log</summary><div class="flog">${cv.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details>` : '') +
+      `<div class="why"></div>`;
+  } else {
+    const r = enc.result, title = { won: 'Victory', foeFled: 'They ran', fled: 'Escaped', lost: 'Boarded', disengaged: 'Ships pulled apart' }[r.fight] || 'Fight over';
+    h += `<div class="card cbresult"><h2>${title}</h2>${strip(line(r.barks, r.bark))}${r.lines.map(l => `<p style="margin:4px 0">${esc(l)}</p>`).join('')}` +
+      (r.log.length ? `<details><summary>Fight log (${r.log.length})</summary><div class="flog">${r.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details>` : '') +
+      `<div class="btns one" style="margin-top:10px">${button('Return to map', () => act('closeEncounter'), null, { primary: true })}</div></div>`;
+  }
+  el.innerHTML = h;
+}
+
 // ---------- actions ----------
 function chooseEnc(id) { act('chooseEncounter', id); if (typeof maybeReact === 'function' && state.encounter && state.encounter.stage === 'done') maybeReact(true); }
 let compSel = null;   // her action picked on the combat screen (null = her own suggestion)
 function combatTurn(id) {
   const pick = compSel || (state.encounter && state.encounter.combat ? SD.combatView(state).suggested : null);
   compSel = null;
+  combatKey = '';
   act('combatAct', id, pick);
   if (typeof maybeReact === 'function' && state.encounter && state.encounter.stage === 'done') maybeReact(true);
 }
@@ -232,7 +329,7 @@ function act(fn, ...args) {
   else sys(r.reason);
   panelKey = ''; render();
 }
-function whyEl() { return document.querySelector('#view-' + view + ' .why') || { set textContent(v) { sys(v); } }; }
+function whyEl() { return (mode() === 'combat' ? document.querySelector('#screen-combat .why') : document.querySelector('#view-' + view + ' .why')) || { set textContent(v) { sys(v); } }; }
 function why(fn, ...args) { const r = SD[fn](clone(state), ...args); return r.ok ? null : r.reason; }
 
 // ---------- rendering ----------
@@ -299,7 +396,7 @@ let handlers = {};
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), enc.combat && [enc.combat.turn, enc.combat.band, enc.combat.you.hull], compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, state.locker, shopMenu, upMenu]);
+  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.cargo, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, state.locker, shopMenu, upMenu]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
@@ -307,25 +404,7 @@ function renderPanel() {
   if (enc) {
     // an encounter: time stands still until you decide; every option shows its cost and chance
     const who = enc.companion;
-    if (enc.stage === 'fight') {
-      // the combat screen: you see their intent, choose your move (or an ability) and hers; Auto plays the rest
-      const cv = enc.combat, pick = compSel || cv.suggested;
-      const hp = (hull, max, sh) => `${hull}/${max}` + (sh ? ` · shield ${sh}` : '');
-      h += `<div class="card enc"><h3>${esc(cv.foe.name)} <small style="color:var(--dim);font-weight:400">· ${esc(cv.foe.desc)}</small></h3>` +
-        (cv.turn === 0 && enc.pre.length ? enc.pre.map(l => `<p style="margin:2px 0">${esc(l)}</p>`).join('') : '') +
-        `<div class="range">${['far', 'mid', 'close'].map(b => `<span class="${b === cv.bandName ? 'on' : ''}">${b}</span>`).join('')}</div>` +
-        `<p style="font-size:12px;margin:2px 0 6px">Turn ${cv.turn + 1}/${cv.maxTurns} · your ${esc(cv.you.weapon)} is best at ${cv.you.best} range, their ${esc(cv.foe.weapon)} at ${cv.foe.best}</p>` +
-        bar('You', cv.you.hull, cv.you.hullMax, lvlColor(cv.you.hull / cv.you.hullMax * 100), hp(cv.you.hull, cv.you.hullMax, cv.you.shields)) +
-        bar('Them', cv.foe.hull, cv.foe.hullMax, 'var(--bad)', hp(cv.foe.hull, cv.foe.hullMax, cv.foe.shields)) +
-        `<p class="intent">⚠ ${esc(cv.intent)}</p>` +
-        `<div class="btns">` + cv.actions.map(o => button(esc(o.label), () => combatTurn(o.id), o.reason, { primary: o.id === 'attack', sub: esc(o.sub) })).join('') + `</div>` +
-        (cv.abilities.length ? `<div class="btns">` + cv.abilities.map(o => button('◆ ' + esc(o.label), () => combatTurn(o.id), o.reason, { sub: esc(o.sub) })).join('') + `</div>` : '') +
-        (cv.comp.length ? `<p style="font-size:12px;margin:8px 0 4px">${esc(cv.companion)} this turn (${cv.compChance} to work):</p><div class="btns four">` +
-          cv.comp.map(o => button((o.id === pick ? '✓ ' : '') + esc(o.label), () => { compSel = o.id; panelKey = ''; render(); }, null, { sub: esc(o.sub) + (o.suggested ? ' · her idea' : '') })).join('') + `</div>` : '') +
-        `<div class="btns one" style="margin-top:8px">${button('Auto', () => { compSel = null; act('combatAuto'); if (typeof maybeReact === 'function') maybeReact(true); }, null, { sub: 'let the ship fight the rest' })}</div>` +
-        (cv.log.length ? `<div class="flog">${cv.log.map(l => `<div>${esc(l)}</div>`).join('')}</div>` : '') +
-        `<div class="why"></div></div>`;
-    } else if (enc.stage === 'open') {
+    if (enc.stage === 'open') {
       h += `<div class="card enc"><h3>${esc(enc.title)}</h3><p>${esc(enc.desc)}</p><div class="btns one">` +
         enc.options.map(o => button(esc(o.label), () => chooseEnc(o.id), o.reason, { primary: o.prefer,
           sub: `${o.chance != null ? Math.round(o.chance * 100) + '% · ' : ''}${esc(o.cost)}` + (o.prefer && who ? ` · ${esc(who)} ${o.insist ? 'insists on this' : 'would choose this'}` : '') })).join('') +
@@ -493,6 +572,7 @@ function newGame() {
 }
 
 function render() {
+  if (applyMode() === 'combat') { renderCombat(); return; }
   const sec = SD.sectorOf(state);
   $('secName').innerHTML = `${esc(sec.name)}<small>depth ${sec.depth}</small>`;
   $('credits').textContent = Math.floor(state.credits) + ' cr';
@@ -524,7 +604,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button[data-h]');
   if (b && handlers[b.dataset.h]) handlers[b.dataset.h]();
   const n = e.target.closest('nav button');
-  if (n) setView(n.dataset.view);
+  if (n) { if (mode() !== 'main') { sys('Finish the fight first.'); return; } setView(n.dataset.view); }
 });
 $('map').addEventListener('pointerdown', e => {
   const g = e.target.closest('g[data-kind]');
