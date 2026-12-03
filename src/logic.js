@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.9.4';      // game build, shown in-game and in the file name
+  const BUILD = '0.10.0';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -465,7 +465,7 @@
   // Which units of the chosen stacks meet the category's needs. Every chosen stack not needed adds one unit as an accent.
   function matchCraft(state, catKey, stackIds) {
     const C = CRAFT.cats[catKey];
-    const stacks = (stackIds || []).map(id => items(state).find(x => x.id === id && x.owner !== 'her')).filter(Boolean);
+    const stacks = (stackIds || []).map(id => items(state).find(x => x.id === id && x.owner !== 'her' && x.def !== 'cargo.crate')).filter(Boolean);
     const tryNeeds = needs => {
       const left = new Map(stacks.map(x => [x.id, x.qty])), use = new Map(), missing = [];
       for (const need of needs) {
@@ -639,7 +639,7 @@
     const stack = x => {
       const D = ITEM_DEFS[x.def] || {};
       return { id: x.id, def: x.def, name: itemName(x), desc: x.desc || D.desc || null, looks: x.looks || null, kind: D.kind, qty: x.qty, q: x.q, cond: x.cond, origin: x.origin, tags: itemTagsOf(x),
-        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique, named: x.named !== false, placed: !!x.placed, decor: isDecor(x),
+        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x),
         value: D.ore ? price(state, D.ore) : itemPrice(state, x, 0), shop: D.shop || null, ore: D.ore || null };
     };
     const of = o => items(state).filter(x => x.owner === o).map(stack);
@@ -720,6 +720,7 @@
     if (!it || it.owner === 'her') return fail('Unknown item.');
     const D = ITEM_DEFS[it.def] || {};
     if (D.ore) return fail('Ore is for the market.');
+    if (it.def === 'cargo.crate') return fail('A contract crate is not yours to give.');
     if (D.shop && !it.unique) return giveItem(state, D.shop);
     const c = state.companion, tags = itemTagsOf(it), name = itemName(it), rar = itemRarity(it);
     const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel)), at = k => CHECK.stages.indexOf(k);
@@ -2524,6 +2525,166 @@
     return { changes: ch };
   }
 
+  // ---------- 0.10.0: contracts — a station's board of jobs (TZ «Процедурні квести й NPC») ----------
+  // A contract is a game object: what, where, until when, the pay and the price of failing. The code makes it from
+  // the seed, checks it and pays it; nobody can talk it into existence or out of its terms.
+  const CONTRACT = {
+    refresh: 1200,          // the board changes every 2 game days (game time, not the phone clock)
+    offers: 3, maxActive: 3,
+    fine: 0.25,             // a failed or dropped contract costs a quarter of its pay (as far as credits go)
+    rep: { done: 5, late: -8, lost: -8, dropped: -6 },
+    crateMass: 3,
+    due: { delivery: 900, survey: 1200, cargo: 1500 }, away: 600,   // game seconds; another sector adds time
+    oreQty: { ice: [8, 14], ferrite: [6, 12], cobalt: [4, 8], crystal: [2, 4] },
+  };
+  const CONTRACT_WHY = {
+    delivery: ['The smelter is running short.', 'A refinery order came in short.', 'The station stores are low.'],
+    survey: ['The mining guild wants fresh scans.', 'A prospector pays for rock data.', 'The charts here are out of date.'],
+    cargo: ['A sealed crate, no questions asked.', 'Spare parts for a crew out there.', 'A private parcel, paid in advance.'],
+  };
+  const CONTRACT_FAIL = { late: 'too late', lost: 'the crate was lost', dropped: 'dropped' };
+  ITEM_DEFS['cargo.crate'] = { kind: 'cargo', name: 'Sealed cargo crate', desc: 'Someone else\'s crate under contract. Not yours to open, sell or give.', tags: ['cargo'], rarity: 0, mass: CONTRACT.crateMass, value: 0, store: 'hold' };
+  function contracts(state) {
+    if (!state.contracts) state.contracts = { seq: 0, boards: {}, active: [], done: 0, failed: 0, rep: {} };
+    return state.contracts;
+  }
+  function standing(state, sectorId) { return contracts(state).rep[sectorId == null ? state.sector : sectorId] || 0; }
+  function standingAdd(state, sectorId, d) { const R = contracts(state).rep; R[sectorId] = Math.max(-100, Math.min(100, (R[sectorId] || 0) + d)); return R[sectorId]; }
+  function standingName(v) { return v >= 30 ? 'trusted' : v >= 10 ? 'known' : v <= -30 ? 'unwelcome' : v <= -10 ? 'doubted' : 'new here'; }
+  function placeName(state, sectorId) { return sectorId === state.sector ? 'this station' : `the station in ${sectorName(state.seed, sectorId)}`; }
+  function contractTitle(state, k) {
+    if (k.type === 'delivery') return `Deliver ${k.qty} ${ORES[k.ore].name} to ${placeName(state, k.dest)}`;
+    if (k.type === 'survey') return `Scan ${k.qty} rocks in ${k.dest === state.sector ? 'this sector' : 'sector ' + sectorName(state.seed, k.dest)}`;
+    return `Carry a sealed crate to ${placeName(state, k.dest)}`;
+  }
+  // One offer: the same seed, station and board period always give the same job (no re-roll by reload).
+  function genOffer(state, sectorId, epoch, i) {
+    const r = mulberry32(hash32(state.seed, 'contract', sectorId, epoch, i));
+    const depth = Math.max(0, sectorId), x = r();
+    const type = x < 0.45 ? 'delivery' : x < 0.75 ? 'survey' : 'cargo';
+    const k = { id: `${sectorId}:${epoch}:${i}`, type, from: sectorId, why: Math.floor(r() * 3) };
+    const near = () => sectorId === 0 || r() < 0.6 ? sectorId + 1 : sectorId - 1;
+    if (type === 'delivery') {
+      const y = r() + depth * 0.08;
+      k.ore = y < 0.4 ? 'ice' : y < 0.75 ? 'ferrite' : y < 0.96 ? 'cobalt' : 'crystal';
+      const [lo, hi] = CONTRACT.oreQty[k.ore];
+      k.qty = lo + Math.floor(r() * (hi - lo + 1));
+      k.dest = r() < 0.7 ? sectorId : near();
+      k.pay = k.qty * ORES[k.ore].base * (1.35 + r() * 0.25) + (k.dest !== sectorId ? 60 : 0);
+    } else if (type === 'survey') {
+      k.qty = 2 + Math.floor(r() * 2);
+      k.dest = r() < 0.6 ? sectorId : sectorId + 1;
+      k.pay = 40 + 25 * k.qty + 15 * Math.max(0, k.dest) + (k.dest !== sectorId ? 50 : 0) + r() * 20;
+    } else {
+      k.dest = near();
+      k.pay = 90 + 40 * Math.max(0, k.dest) + r() * 40;
+    }
+    k.time = CONTRACT.due[type] + (k.dest !== sectorId ? CONTRACT.away : 0);
+    return k;
+  }
+  function board(state) {
+    const C = contracts(state), epoch = Math.floor(state.time / CONTRACT.refresh), s = state.sector;
+    let b = C.boards[s];
+    if (!b || b.epoch !== epoch) {
+      const st = standing(state, s), n = CONTRACT.offers + (st >= 30 ? 1 : st <= -30 ? -1 : 0);
+      b = C.boards[s] = { epoch, offers: [] };
+      for (let i = 0; i < n; i++) b.offers.push(genOffer(state, s, epoch, i));
+      for (const k of Object.keys(C.boards)) if (C.boards[k].epoch < epoch - 1) delete C.boards[k];   // old boards are forgotten
+    }
+    return b;
+  }
+  // The pay a station offers you: your standing with it moves it up to ±25%.
+  function contractPay(state, k) { return Math.round(k.pay * (1 + standing(state, k.from) / 400)); }
+  function crateOf(state, k) { return items(state).find(x => x.def === 'cargo.crate' && x.contract === k.id && x.owner === 'ship'); }
+  function contractReady(state, k) {
+    if (!docked(state) || state.sector !== k.dest) return false;
+    if (k.type === 'delivery') return countItem(state, 'ore.' + k.ore, 'ship') >= k.qty;
+    if (k.type === 'cargo') return !!crateOf(state, k);
+    return false;
+  }
+  function takeWhy(state, k) {
+    const C = contracts(state);
+    if (!docked(state)) return 'Contracts are taken at a station.';
+    if (C.active.length >= CONTRACT.maxActive) return `At most ${CONTRACT.maxActive} contracts at a time.`;
+    if (k.type === 'cargo' && cargoUsed(state) + CONTRACT.crateMass > state.ship.cargoMax) return `The crate needs ${CONTRACT.crateMass} free space in the hold.`;
+    return null;
+  }
+  function takeContract(state, offerId) {
+    const b = board(state), k = b.offers.find(o => o.id === offerId);
+    if (!k) return fail('That offer is gone.');
+    const why = takeWhy(state, k);
+    if (why) return fail(why);
+    const C = contracts(state);
+    b.offers = b.offers.filter(o => o !== k);
+    const a = Object.assign({}, k, { pay: contractPay(state, k), taken: Math.floor(state.time), due: Math.floor(state.time) + k.time, scans: 0 });
+    delete a.time;
+    C.active.push(a);
+    if (a.type === 'cargo') addItem(state, 'cargo.crate', 1, { unique: true, contract: a.id, origin: 'contract', name: `Sealed crate for ${sectorName(state.seed, a.dest)}` });
+    return { ok: true, events: [{ type: 'contractTaken', id: a.id, title: contractTitle(state, a), pay: a.pay, kind: a.type }] };
+  }
+  function closeContract(state, a, ok, why) {
+    const C = contracts(state);
+    C.active = C.active.filter(x => x !== a);
+    const crate = crateOf(state, a);
+    if (crate) state.items = items(state).filter(x => x !== crate);
+    if (ok) {
+      state.credits += a.pay; state.stats.earned += a.pay; C.done++;
+      const rep = standingAdd(state, a.from, CONTRACT.rep.done);
+      return { type: 'contractDone', id: a.id, title: contractTitle(state, a), pay: a.pay, standing: standingName(rep), kind: a.type };
+    }
+    const fine = Math.min(Math.floor(state.credits), Math.round(a.pay * CONTRACT.fine));
+    state.credits -= fine; C.failed++;
+    standingAdd(state, a.from, CONTRACT.rep[why]);
+    return { type: 'contractFailed', id: a.id, title: contractTitle(state, a), fine, why, kind: a.type };
+  }
+  function handOver(state, id) {
+    const a = contracts(state).active.find(x => x.id === id);
+    if (!a) return fail('No such contract.');
+    if (!docked(state) || state.sector !== a.dest) return fail(`Hand it over at ${placeName(state, a.dest)}.`);
+    if (a.type === 'survey') return fail('Scan data goes out by itself when the scans are done.');
+    if (!contractReady(state, a)) return fail(a.type === 'delivery' ? `Needs ${a.qty} ${ORES[a.ore].name} in the hold (have ${countItem(state, 'ore.' + a.ore, 'ship')}).` : 'The crate is not aboard.');
+    if (a.type === 'delivery') takeItem(state, 'ore.' + a.ore, a.qty, 'ship');
+    return { ok: true, events: [closeContract(state, a, true)] };
+  }
+  function dropContract(state, id) {
+    const a = contracts(state).active.find(x => x.id === id);
+    if (!a) return fail('No such contract.');
+    return { ok: true, events: [closeContract(state, a, false, 'dropped')] };
+  }
+  // A rock scanned in the right sector counts for every survey there (the scan goes out by itself when they are done).
+  function contractsOnScan(state) {
+    const out = [];
+    for (const a of contracts(state).active.slice()) {
+      if (a.type !== 'survey' || a.dest !== state.sector) continue;
+      a.scans++;
+      if (a.scans >= a.qty) out.push(closeContract(state, a, true));
+    }
+    return out;
+  }
+  // Each tick: a deadline passed, or a crate is gone (a tow takes the hold).
+  function contractsTick(state) {
+    const out = [];
+    if (!state.contracts) return out;
+    for (const a of contracts(state).active.slice()) {
+      if (a.type === 'cargo' && !crateOf(state, a)) out.push(closeContract(state, a, false, 'lost'));
+      else if (state.time > a.due) out.push(closeContract(state, a, false, 'late'));
+    }
+    return out;
+  }
+  function contractsView(state) {
+    const C = contracts(state), here = docked(state);
+    const view = a => ({ id: a.id, type: a.type, title: contractTitle(state, a), pay: a.pay, why: CONTRACT_WHY[a.type][a.why || 0],
+      dest: a.dest, destName: sectorName(state.seed, a.dest), destHere: a.dest === state.sector, depth: Math.max(0, a.dest) });
+    return {
+      here, standing: standing(state), standingName: standingName(standing(state)), max: CONTRACT.maxActive, done: C.done, failed: C.failed,
+      nextBoard: Math.ceil(CONTRACT.refresh - state.time % CONTRACT.refresh),
+      board: here ? board(state).offers.map(k => Object.assign(view(k), { pay: contractPay(state, k), time: k.time, reason: takeWhy(state, k) })) : [],
+      active: C.active.map(a => Object.assign(view(a), { left: Math.max(0, Math.ceil(a.due - state.time)), ready: contractReady(state, a),
+        progress: a.type === 'survey' ? `${a.scans}/${a.qty} scans` : a.type === 'delivery' ? `${Math.min(a.qty, countItem(state, 'ore.' + a.ore, 'ship'))}/${a.qty} in the hold` : crateOf(state, a) ? 'crate aboard' : 'crate lost',
+        fine: Math.round(a.pay * CONTRACT.fine) })),
+    };
+  }
+
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
@@ -2557,6 +2718,7 @@
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
+      contracts: state.contracts ? state.contracts.active.map(a => ({ title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60) })) : [],
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
@@ -2587,6 +2749,9 @@
       case 'repair': return [1, 'Repaired the hull at the station.'];
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
       case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
+      case 'contractTaken': return [1, `We took a contract: ${e.title}, for ${e.pay} credits.`];
+      case 'contractDone': return [2, `Contract done: ${e.title}. Paid ${e.pay} credits.`];
+      case 'contractFailed': return [2, `Contract failed (${CONTRACT_FAIL[e.why]}): ${e.title}. Fine ${e.fine} credits.`];
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
       case 'gift': {
         if (!e.item) {   // 0.7.1: any thing — handmade, found, a material
@@ -2679,6 +2844,8 @@
       if (!asking && !(r && r.key === 'act:risk')) rule = LIFE.hazard;
     }
     else if (e.type === 'towed') rule = LIFE.towed;
+    else if (e.type === 'contractDone') { stressAdd(state, -3); if (e.pay >= 250) celebrate(state, 'a finished contract'); }
+    else if (e.type === 'contractFailed') stressAdd(state, 5);
     else if (e.type === 'jumped') {
       if (!c.sectorsSeen) c.sectorsSeen = [0];
       if (!c.sectorsSeen.includes(state.sector)) { c.sectorsSeen.push(state.sector); rule = LIFE.jumpedNew; celebrate(state, 'a new sector'); }
@@ -2731,6 +2898,9 @@
       case 'cabinOffer': return `${name} asks you to share her cabin`;
       case 'cabinLost': return `${name} moved back into her own cabin`;
       case 'roomBuilt': return null;
+      case 'contractTaken': return `Contract taken: ${e.title} · ${e.pay} cr`;
+      case 'contractDone': return `Contract done: ${e.title} · +${e.pay} cr · standing: ${e.standing}`;
+      case 'contractFailed': return `Contract failed: ${e.title} · ${CONTRACT_FAIL[e.why]}` + (e.fine ? ` · fine ${e.fine} cr` : '');
       case 'together': return `Time together: ${e.name}` + (e.toast ? ` · a toast to ${e.toast}` : '') + (e.tipsy && e.tipsy !== 'sober' ? ` · ${name} is ${e.tipsy}` : '') + (e.project ? (e.project.done ? ` · finished: ${e.project.result}` : ` · ${e.project.n}/${e.project.of}`) : '') + (e.moment ? ` · a moment: ${e.moment}` : '') + (e.watch ? ` · the ${e.watch} watch suits it` : '') + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
       default: return null;
     }
@@ -2759,7 +2929,7 @@
         if (!extra.note) { const n = eventNote(state, e); if (n) extra.note = n; }
         if (e.fact && !extra.fact) extra.fact = e.fact;   // 0.9.2: any event may carry a memory (a moment, a secret)
         if (e.type === 'crafted' || e.type === 'askWear') extra.noteKind = 'roll';
-        if (e.type === 'herDressed' || e.type === 'together') extra.noteKind = 'want';
+        if (e.type === 'herDressed' || e.type === 'together' || e.type === 'contractDone') extra.noteKind = 'want';
         if (e.type === 'togetherNo' || e.type === 'cabinAsk' || (e.type === 'cabinShare' && e.line)) extra.noteKind = 'roll';
         if (e.type === 'cabinOffer' || e.type === 'cabinShare' && e.yes) extra.noteKind = 'want';
         pushCompanionEvent(state, e.type, importance, text, extra);
@@ -2880,6 +3050,7 @@
     const it = items(state).find(x => x.id === itemId);
     if (!it) return fail('Unknown item.');
     if (it.owner === 'her') return fail('That is hers. It cannot be sold.');
+    if (it.def === 'cargo.crate') return fail('A contract crate is not yours to sell.');
     it.placed = false;
     if (wardrobe(state).captain[slotOf(it)] === it.id) delete wardrobe(state).captain[slotOf(it)];
     qty = Math.min(it.qty, Math.max(1, Math.floor(qty || it.qty)));
@@ -3074,6 +3245,7 @@
     if (!stranded(state)) return fail('You can still make it back on your own fuel.');
     const r = tow(state, 'stranded');
     if (state.companion) { stressAdd(state, 25); energyAdd(state, -15); }
+    r.events.push(...contractsTick(state));   // 0.10.0: a crate under contract is lost with the hold
     return r;
   }
 
@@ -3133,9 +3305,11 @@
           if (act.target.kind === 'asteroid') {
             const a = sectorOf(state).asteroids[act.target.id];
             ev.ore = a.ore; ev.hazard = a.hazard;
+            ev.newScan = up(state, 'scanner') >= 3 && !scanned(state, sectorOf(state), a);
             if (up(state, 'scanner') >= 3) { if (!state.scanned) state.scanned = {}; state.scanned[rockKey(sectorOf(state), a)] = true; }
           }
           events.push(ev);
+          if (ev.newScan) events.push(...contractsOnScan(state));
         } else if (act.type === 'drill') {
           events.push(...finishDrill(state, act.astId, act.mode));
         } else if (act.type === 'scan') {
@@ -3165,6 +3339,7 @@
     if (state.ship.o2 <= 0) events.push(...tow(state, 'oxygen').events);
     else if (state.ship.hull <= 0) events.push(...tow(state, 'hull').events);
     if (state.companion) { events.push(...wantsTick(state)); promisesTick(state); }
+    events.push(...contractsTick(state));   // 0.10.0: deadlines and lost crates
     for (const e of events) {
       if (e.type === 'hazard') stressAdd(state, 12);
       if (e.type === 'lowO2' || e.type === 'lowFuel') stressAdd(state, 6);
@@ -3232,7 +3407,7 @@
     const sec = sectorOf(state), a = sec.asteroids[astId];
     if (!state.scanned) state.scanned = {};
     state.scanned[rockKey(sec, a)] = true;
-    return [{ type: 'scanned', ore: a.ore, stability: a.stability || 0, rich: !!a.rich, left: asteroidLeft(state, sec, a) }];
+    return [{ type: 'scanned', ore: a.ore, stability: a.stability || 0, rich: !!a.rich, left: asteroidLeft(state, sec, a) }, ...contractsOnScan(state)];
   }
 
   function finishDrill(state, astId, mode) {
@@ -3357,6 +3532,7 @@
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
+    CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together,
     ADULT_TAGS, herLikes, herLimits, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,

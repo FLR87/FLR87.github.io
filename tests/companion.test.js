@@ -824,6 +824,15 @@ test('prompt: her suggestions come from the game\'s list of things to do now, no
   assert.ok(busy.messages[0].content.includes('nothing to do together aboard'));
 });
 
+test('prompt: taken contracts reach her with the game\'s fixed terms', () => {
+  const s = SD.newGame(5); s.items = [];
+  const k = SD.board(s).offers[0]; SD.takeContract(s, k.id);
+  const g = SD.getState(s);
+  assert.strictEqual(g.contracts.length, 1);
+  const p = C.buildPrompt({ character: { name: 'Lyra', age: 28 }, memory: { messages: [], summaries: [], facts: [], journals: [] }, settings: {}, game: g, rel: SD.relView(s), events: [], userText: 'hi' });
+  assert.ok(p.messages[0].content.includes('Contracts you two have taken') && p.messages[0].content.includes(g.contracts[0].title));
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

@@ -185,6 +185,24 @@ for (let seed = 1; seed < 40; seed++) {
   { const t = clone(s); SD.recordEvents(t, SD.cabinTick(t)); notes(t); for (const yes of [true, false]) { const u = clone(t); const r = SD.answerShare(u, yes); if (r.ok) { SD.recordEvents(u, r.events); notes(u); SD.setStartStage(u, 'acquaintances'); SD.recordEvents(u, SD.cabinTick(u)); notes(u); } else put('interior', r.reason); } }
   { const t = clone(s); t.companion.mood = 'happy'; t.companion.cond = { energy: 80, stress: 10 }; t.companion.injury = null; SD.tipsy(t).her = 0; t.companion.wants.next = 0; for (let i = 0; i < 30; i++) { t.act = { type: 'wait', elapsed: 0, duration: 1e9 }; SD.recordEvents(t, SD.tick(t, 1)); t.act = null; } notes(t); }
 }
+// 7. 0.10.0: contracts — the board, taking, handing over, dropping, failing
+for (let seed = 1; seed <= 30; seed++) {
+  const s = SD.newGame(seed); s.companion.character = { name: 'Lyra' }; s.credits = 500;
+  for (let e = 0; e < 3; e++) {
+    s.time = e * SD.CONTRACT.refresh;
+    const v = SD.contractsView(s);
+    put('contract', [v.standingName]); for (const c of v.board) put('contract', [c.title, c.why, c.reason]);
+    for (const c of v.board) { const t = clone(s); const r = SD.takeContract(t, c.id); if (!r.ok) { put('contract', r.reason); continue; }
+      SD.recordEvents(t, r.events); notes(t);
+      for (const a of SD.contractsView(t).active) { put('contract', [a.title, a.progress]); const h = SD.handOver(t, a.id); if (!h.ok) put('contract', h.reason); }
+      const u = clone(t); SD.recordEvents(u, SD.dropContract(u, t.contracts.active[0].id).events); notes(u);
+      const w = clone(t); w.time = 1e7; w.act = { type: 'rest', elapsed: 0, duration: 10 }; SD.recordEvents(w, SD.tick(w, 1)); notes(w);
+      if (t.contracts.active[0].type === 'delivery') { const x = clone(t), a = x.contracts.active[0]; x.sector = a.dest; SD.addItem(x, 'ore.' + a.ore, a.qty, { origin: 'mined', owner: 'ship' }); SD.recordEvents(x, SD.handOver(x, a.id).events); notes(x); }
+      for (const it of SD.inventoryView(t).hold.stacks) put('contract', [it.name, it.desc]);
+      for (const it of t.items) { const g = SD.giveThing(clone(t), it.id); if (!g.ok) put('contract', g.reason); const so = SD.sellItem(clone(t), it.id); if (!so.ok) put('contract', so.reason); }
+    }
+  }
+}
 const miss = [...seen].filter(([x]) => I.tr(x) === x);
 console.error('encounter kinds', kinds, 'lines', seen.size, 'untranslated', miss.length);
 const by = {}; for (const [x, w] of miss) (by[w.split(' ')[0]] = by[w.split(' ')[0]] || []).push(x);

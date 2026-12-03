@@ -1475,7 +1475,7 @@ test('0.6.0: her wishes and your promises recognise a gift by its tags', () => {
   assert.ok(SD.hookFits('tag:books', 'gift.scifi'));
   assert.ok(!SD.hookFits('tag:music', 'gift.coffee'));
   assert.ok(!SD.hookFits('ore:ice', 'ore.ice'));
-  for (const d of Object.values(SD.ITEM_DEFS)) assert.ok(d.name && d.kind && Array.isArray(d.tags) && d.rarity >= 0 && d.rarity < SD.RARITY.length && d.value > 0, d.name);
+  for (const d of Object.values(SD.ITEM_DEFS)) assert.ok(d.name && d.kind && Array.isArray(d.tags) && d.rarity >= 0 && d.rarity < SD.RARITY.length && (d.value > 0 || d.kind === 'cargo'), d.name);
 });
 
 test('0.6.0: the inventory view: three tabs, stacks with name, rarity and value; her keepsakes marked', () => {
@@ -2417,6 +2417,107 @@ test('her ideas: the game lists what the two of them can really do aboard now; n
   assert.ok(!g.canDo.includes(SD.ACTIVITIES.love.name), 'no gated activity at the start');
   s.act = { type: 'travel', elapsed: 0, duration: 100, target: { kind: 'station' } };
   assert.deepStrictEqual(SD.getState(s).canDo, [], 'busy: nothing');
+});
+
+
+// ---------- 0.10.0: contracts ----------
+// find a board offer of a kind (the board changes every CONTRACT.refresh of game time)
+const findOffer = (s, pred) => { for (let e = 0; e < 80; e++) { s.time = e * SD.CONTRACT.refresh; const k = SD.board(s).offers.find(pred); if (k) return k; } throw new Error('no such offer'); };
+
+test('0.10.0 contracts: the board comes from the seed, stays put through a reload, changes with game time; a taken offer leaves it', () => {
+  const a = SD.newGame(77), b = SD.newGame(77);
+  const ba = SD.board(a).offers, bb = SD.board(b).offers;
+  assert.strictEqual(ba.length, SD.CONTRACT.offers);
+  assert.deepStrictEqual(ba, bb, 'same seed, same jobs');
+  const t = SD.deserialize(SD.serialize(a));
+  assert.deepStrictEqual(SD.board(t).offers, ba, 'a reload changes nothing');
+  a.time = SD.CONTRACT.refresh;
+  assert.notDeepStrictEqual(SD.board(a).offers.map(o => o.id), ba.map(o => o.id), 'a new board later');
+  const k = SD.board(a).offers[0];
+  if (k.type === 'cargo') a.items = [];
+  const r = SD.takeContract(a, k.id);
+  assert.ok(r.ok && r.events[0].type === 'contractTaken');
+  assert.ok(!SD.board(a).offers.some(o => o.id === k.id), 'gone from the board');
+  assert.ok(!SD.takeContract(a, k.id).ok, 'cannot take it twice');
+  for (const o of SD.board(a).offers) assert.ok(o.pay > 0 && o.time > 0 && ['delivery', 'survey', 'cargo'].includes(o.type));
+});
+
+test('0.10.0 contracts: a delivery pays more than the market, only with the ore in the hold, at the right station', () => {
+  const s = SD.newGame(5);
+  const k = findOffer(s, o => o.type === 'delivery' && o.dest === 0);
+  assert.ok(SD.takeContract(s, k.id).ok);
+  const a = s.contracts.active[0];
+  assert.ok(!SD.handOver(s, a.id).ok, 'no ore yet');
+  setHold(s, { [a.ore]: a.qty + 2 });
+  const market = SD.sellPreview(s) * a.qty / (a.qty + 2);
+  assert.ok(a.pay > market, `pay ${a.pay} beats selling ${market}`);
+  const cr = s.credits, r = SD.handOver(s, a.id);
+  assert.ok(r.ok && r.events[0].type === 'contractDone');
+  assert.strictEqual(s.credits, cr + a.pay);
+  assert.strictEqual(SD.countItem(s, 'ore.' + a.ore, 'ship'), 2, 'only the contract amount taken');
+  assert.strictEqual(SD.standing(s, 0), SD.CONTRACT.rep.done);
+  assert.strictEqual(s.contracts.active.length, 0);
+});
+
+test('0.10.0 contracts: a sealed crate takes hold space, cannot be sold or given, is lost with a tow (fine, standing down)', () => {
+  const s = SD.newGame(9);
+  const k = findOffer(s, o => o.type === 'cargo');
+  s.items = []; s.credits = 500;
+  assert.ok(SD.takeContract(s, k.id).ok);
+  const crate = s.items.find(x => x.def === 'cargo.crate');
+  assert.ok(crate && SD.cargoUsed(s) === SD.CONTRACT.crateMass);
+  assert.ok(!SD.sellItem(s, crate.id).ok && !SD.giveThing(s, crate.id).ok);
+  const a = s.contracts.active[0];
+  s.loc = { kind: 'space' }; s.pos = { x: 300, y: 20 }; s.ship.fuel = 0;
+  const r = SD.requestTow(s);
+  const f = r.events.find(e => e.type === 'contractFailed');
+  assert.ok(f && f.why === 'lost' && f.fine === Math.round(a.pay * SD.CONTRACT.fine));
+  assert.ok(SD.standing(s, a.from) < 0);
+  // delivered at its station: paid on the button
+  const t = SD.newGame(9); const k2 = findOffer(t, o => o.type === 'cargo'); t.items = [];
+  SD.takeContract(t, k2.id); const a2 = t.contracts.active[0];
+  assert.ok(!SD.handOver(t, a2.id).ok, 'not at this station');
+  t.sector = a2.dest;
+  const r2 = SD.handOver(t, a2.id);
+  assert.ok(r2.ok && !t.items.some(x => x.def === 'cargo.crate'));
+});
+
+test('0.10.0 contracts: a deadline passes only in game time; dropping costs a fine; at most three at once', () => {
+  const s = SD.newGame(11); s.credits = 1000;
+  const k = findOffer(s, o => o.type === 'delivery');
+  SD.takeContract(s, k.id);
+  const a = s.contracts.active[0];
+  s.time = a.due + 5;   // docked and idle: nothing happens until the ship does something
+  assert.strictEqual(s.contracts.active.length, 1);
+  s.act = { type: 'rest', elapsed: 0, duration: 10 };
+  const ev = SD.tick(s, 1);
+  assert.ok(ev.some(e => e.type === 'contractFailed' && e.why === 'late'));
+  const t = SD.newGame(12); t.credits = 1000; t.items = []; t.ship.cargoMax = 100;
+  let taken = 0;
+  for (let e = 0; e < 40 && taken < 4; e++) { t.time = e * SD.CONTRACT.refresh; for (const o of SD.board(t).offers) if (SD.takeContract(t, o.id).ok) taken++; }
+  assert.strictEqual(t.contracts.active.length, SD.CONTRACT.maxActive);
+  const d = t.contracts.active[0], cr = t.credits, r = SD.dropContract(t, d.id);
+  assert.ok(r.ok && r.events[0].why === 'dropped' && t.credits === cr - Math.round(d.pay * SD.CONTRACT.fine));
+});
+
+test('0.10.0 contracts: a survey counts new scans in its sector and pays by itself; standing changes the pay', () => {
+  const s = SD.newGame(21);
+  const k = findOffer(s, o => o.type === 'survey' && o.dest === 0);
+  SD.takeContract(s, k.id);
+  const a = s.contracts.active[0], cr = s.credits;
+  const sec = SD.sectorOf(s);
+  let done = null;
+  for (const rock of sec.asteroids) {
+    s.loc = { kind: 'asteroid', id: rock.id }; s.pos = { x: rock.x, y: rock.y };
+    assert.ok(SD.startScan(s).ok);
+    const ev = run(s, 10);
+    done = ev.find(e => e.type === 'contractDone') || done;
+    if (done) break;
+  }
+  assert.ok(done && s.credits === cr + a.pay && a.scans === a.qty);
+  const t = SD.newGame(21), base = SD.board(t).offers[0];
+  t.contracts.rep[0] = 100;
+  assert.ok(SD.contractsView(t).board[0].pay > Math.round(base.pay), 'a trusted captain is paid more');
 });
 
 for (const [name, fn] of tests) {

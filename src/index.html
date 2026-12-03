@@ -24,6 +24,8 @@ main{flex:1}
 .bar .fill{height:100%;border-radius:3px;transition:width .2s}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
 .card h3{margin:0 0 4px;font-size:15px}
+.constrip{padding:8px 12px;font-size:12px;color:var(--dim)}.constrip div{padding:2px 0}.constrip .ready{color:var(--good)}.constrip .late{color:var(--warn)}
+.conitem{margin:8px 0 4px;font-size:13px}.conitem small{display:block;color:var(--dim);font-size:12px;margin-top:2px}.conitem.ready b{color:var(--good)}
 .card p{margin:0 0 8px;color:var(--dim);font-size:13px}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btns.one{grid-template-columns:1fr}
@@ -600,7 +602,7 @@ let handlers = {};
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu]);
+  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu, conMenu, dropArm, state.contracts && state.contracts.active.map(c => c.id + ':' + c.scans), state.contracts && Math.floor(state.time / 30)]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
@@ -647,10 +649,12 @@ function renderPanel() {
       button('Refuel', () => act('refuel'), why('refuel'), { sub: fuelNeed ? `${fuelNeed * SD.CFG.fuelPrice} cr` : 'full' }) +
       button('Repair hull', () => act('repair'), why('repair'), { sub: hullNeed ? `${hullNeed * SD.CFG.repairPrice} cr` : 'intact' }) +
       button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
-      button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: 'goods and gifts' }) +
-      button('Upgrades', () => { upMenu = !upMenu; shopMenu = false; jumpMenu = false; panelKey = ''; render(); }, null, { sub: 'engine, shields, weapon, hold…' }) +
+      button('Contracts', () => { conMenu = !conMenu; shopMenu = false; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: conSub() }) +
+      button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: 'goods and gifts' }) +
+      button('Upgrades', () => { upMenu = !upMenu; shopMenu = false; jumpMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: 'engine, shields, weapon, hold…' }) +
       button('Rest in quarters', () => act('startRest'), why('startRest'), { sub: `${SD.REST.price} cr · restores ${esc(cs().character ? cs().character.name : 'crew')}` }) +
       `</div>`;
+    if (conMenu) h += contractsMenu();
     if (upMenu) {
       h += `<p style="margin-top:10px">Fitted here, paid in credits. Each system has 3 levels.</p><div class="btns">` +
         SD.upgradeView(state).map(u => button(`${esc(u.name)} ${'●'.repeat(u.level)}${'○'.repeat(u.max - u.level)}`, () => act('buyUpgrade', u.key), why('buyUpgrade', u.key),
@@ -698,10 +702,39 @@ function renderPanel() {
         : button('Return to station', () => act('startTravel', { kind: 'station' }), why('startTravel', { kind: 'station' }), { sub: `${back.fuel} fuel · ~${Math.ceil(back.time)}s` })) +
       `</div><div class="why"></div></div>`;
   }
+  if (!enc && !(state.loc.kind === 'station' && !a && !sel && conMenu)) h += contractsStrip();
   $('panel').innerHTML = h;
   updateProgress();
 }
-let jumpMenu = false, shopMenu = false, upMenu = false;
+let jumpMenu = false, shopMenu = false, upMenu = false, conMenu = false, dropArm = null;
+// ---------- 0.10.0: contracts ----------
+const mins = s => Math.max(1, Math.ceil(s / 60));
+function conSub() {
+  const v = SD.contractsView(state), ready = v.active.filter(c => c.ready).length;
+  return ready ? `${ready} ready to hand over` : `${v.active.length}/${v.max} taken · ${v.board.length} on the board`;
+}
+// what is taken, wherever the ship is: one short line each
+function contractsStrip() {
+  const v = SD.contractsView(state);
+  if (!v.active.length) return '';
+  return `<div class="card constrip">` + v.active.map(c => `<div class="${c.ready ? 'ready' : c.left < 120 ? 'late' : ''}">📋 ${esc(c.title)} · ${esc(c.progress)} · ${mins(c.left)} min left</div>`).join('') + `</div>`;
+}
+function contractsMenu() {
+  const v = SD.contractsView(state);
+  let h = `<p style="margin-top:10px">Standing here: ${esc(v.standingName)} · done ${v.done} · failed ${v.failed}</p><p>New board in ~${mins(v.nextBoard)} min of play. Deadlines run in game time.</p>`;
+  if (v.active.length) {
+    h += `<h3 style="margin-top:10px">Taken (${v.active.length}/${v.max})</h3>`;
+    for (const c of v.active) {
+      const where = c.destHere ? 'here' : `at ${c.destName}`;
+      h += `<div class="conitem${c.ready ? ' ready' : ''}"><b>${esc(c.title)}</b><small>${c.pay} cr · ${esc(c.progress)} · ${mins(c.left)} min left · ${c.type === 'survey' ? 'the data goes out by itself' : 'hand over ' + where}</small></div><div class="btns">` +
+        (c.ready ? button('Hand over', () => act('handOver', c.id), null, { primary: true, sub: `+${c.pay} cr` }) : '') +
+        button(dropArm === c.id ? 'Tap again to drop it' : 'Drop it', () => { if (dropArm === c.id) { dropArm = null; act('dropContract', c.id); } else { dropArm = c.id; panelKey = ''; render(); } }, null, { sub: `fine ${c.fine} cr, standing down` }) + `</div>`;
+    }
+  }
+  h += `<h3 style="margin-top:10px">The board</h3>` + (v.board.length ? `<div class="btns one">` + v.board.map(c => button(esc(c.title), () => act('takeContract', c.id), c.reason,
+    { sub: `${c.pay} cr · ${mins(c.time)} min · ${esc(c.why)}` })).join('') + `</div>` : `<p>Nothing on the board now.</p>`);
+  return h;
+}
 function updateProgress() {
   const a = state.act; if (!a || !$('prog')) return;
   $('prog').style.width = (a.elapsed / a.duration * 100).toFixed(1) + '%';
@@ -721,7 +754,7 @@ function crewCard() {
 }
 // ---------- inventory (0.6.0): one screen, three tabs; things find their place by themselves ----------
 let invTab = 'hold', invKind = 'all';
-const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink' };
+const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
 function inventoryCard() {
   const v = SD.inventoryView(state), docked = state.loc.kind === 'station' && !state.act;
@@ -740,6 +773,7 @@ function inventoryCard() {
     const info = [x.rarityName].concat(x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.cond < 100 ? [`condition ${x.cond}%`] : [], x.origin === 'found' ? ['found'] : [], x.crafted ? ['handmade'] : [], x.placed ? ['on display'] : [],
       x.keepsake ? ['keepsake'] : docked ? [`${x.value} cr/unit here`] : []).join(' · ');
     let btn = '';
+    if (x.contract) { h += `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">under contract · Station → Contracts</div><div class="t2">${esc(x.desc || '')}</div></div></div></div>`; continue; }   // 0.10.0: someone else's crate
     const herName = esc(cs().character ? cs().character.name : '');
     if (invTab === 'mine' && x.shop && !x.crafted && typeof giveGift === 'function') btn += button('Give', () => { giveGift(x.shop); renderShip(); }, why('giveItem', x.shop), { sub: herName });
     else if (invTab !== 'hers' && !x.ore && typeof giveThingUI === 'function') btn += button('Give', () => { giveThingUI(x.id); renderShip(); }, why('giveThing', x.id), { sub: herName });

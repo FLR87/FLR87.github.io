@@ -24,6 +24,8 @@ main{flex:1}
 .bar .fill{height:100%;border-radius:3px;transition:width .2s}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
 .card h3{margin:0 0 4px;font-size:15px}
+.constrip{padding:8px 12px;font-size:12px;color:var(--dim)}.constrip div{padding:2px 0}.constrip .ready{color:var(--good)}.constrip .late{color:var(--warn)}
+.conitem{margin:8px 0 4px;font-size:13px}.conitem small{display:block;color:var(--dim);font-size:12px;margin-top:2px}.conitem.ready b{color:var(--good)}
 .card p{margin:0 0 8px;color:var(--dim);font-size:13px}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btns.one{grid-template-columns:1fr}
@@ -1257,6 +1259,76 @@ I18N.add('ru', {
   "Reply…": "Ответить…",
 });
 
+// ---- 0.10.0: contracts ----
+I18N.add('ru', {
+  "Contracts": "Контракты",
+  "{n} ready to hand over": "{n} готовы к сдаче",
+  "{a}/{b} taken": "взято {a}/{b}",
+  "{n} on the board": "{n} на доске",
+  "📋 {x}": "📋 {x}",
+  "{n} min left": "осталось {n} мин",
+  "Standing here: {x}": "Репутация здесь: {x}",
+  "done {n}": "выполнено {n}",
+  "failed {n}": "провалено {n}",
+  "New board in ~{n} min of play. Deadlines run in game time.": "Новая доска через ~{n} мин игры. Сроки идут в игровом времени.",
+  "trusted": "доверяют", "known": "знают", "unwelcome": "нежеланный", "doubted": "сомневаются", "new here": "новичок",
+  "Taken ({a}/{b})": "Взятые ({a}/{b})",
+  "The board": "Доска",
+  "Nothing on the board now.": "Сейчас на доске пусто.",
+  "hand over here": "сдать здесь",
+  "hand over at {x}": "сдать в {x}",
+  "the data goes out by itself": "данные уйдут сами",
+  "{a}/{b} scans": "сканов {a}/{b}",
+  "{a}/{b} in the hold": "{a}/{b} в трюме",
+  "crate aboard": "ящик на борту",
+  "crate lost": "ящик потерян",
+  "Hand over": "Сдать",
+  "Drop it": "Отказаться",
+  "Tap again to drop it": "Нажми ещё раз, чтобы отказаться",
+  "fine {n} cr, standing down": "штраф {n} кр, репутация упадёт",
+  "Deliver {n} {x} to {y}": "Доставить {x} ×{n} на {y}",
+  "this station": "эту станцию",
+  "the station in {x}": "станцию в {x}",
+  "Scan {n} rocks in {x}": "Просканировать {n} скалы в {x}",
+  "this sector": "этом секторе",
+  "sector {x}": "секторе {x}",
+  "Carry a sealed crate to {x}": "Довезти запечатанный ящик на {x}",
+  "The smelter is running short.": "Плавильне не хватает сырья.",
+  "A refinery order came in short.": "Заказ для завода недоукомплектован.",
+  "The station stores are low.": "Склады станции пустеют.",
+  "The mining guild wants fresh scans.": "Гильдии шахтёров нужны свежие сканы.",
+  "A prospector pays for rock data.": "Разведчик платит за данные о скалах.",
+  "The charts here are out of date.": "Здешние карты устарели.",
+  "A sealed crate, no questions asked.": "Запечатанный ящик, без лишних вопросов.",
+  "Spare parts for a crew out there.": "Запчасти для экипажа где-то там.",
+  "A private parcel, paid in advance.": "Частная посылка, оплачена заранее.",
+  "Contracts are taken at a station.": "Контракты берут на станции.",
+  "At most {n} contracts at a time.": "Не больше {n} контрактов одновременно.",
+  "The crate needs {n} free space in the hold.": "Ящику нужно {n} свободного места в трюме.",
+  "That offer is gone.": "Этого предложения уже нет.",
+  "No such contract.": "Такого контракта нет.",
+  "Hand it over at {x}.": "Сдать можно на {x}.",
+  "Scan data goes out by itself when the scans are done.": "Данные сканов уйдут сами, как только сканы будут сделаны.",
+  "Needs {n} {x} in the hold (have {m}).": "Нужно {x} ×{n} в трюме (есть {m}).",
+  "The crate is not aboard.": "Ящика нет на борту.",
+  "A contract crate is not yours to sell.": "Ящик по контракту — не твой, его не продать.",
+  "A contract crate is not yours to give.": "Ящик по контракту — не твой, его не подарить.",
+  "Contract taken: {x}": "Контракт взят: {x}",
+  "Contract done: {x}": "Контракт выполнен: {x}",
+  "Contract failed: {x}": "Контракт провален: {x}",
+  "standing: {x}": "репутация: {x}",
+  "too late": "опоздали",
+  "the crate was lost": "ящик потерян",
+  "dropped": "отказались",
+  "fine {n} cr": "штраф {n} кр",
+  "Sealed cargo crate": "Запечатанный грузовой ящик",
+  "Someone else's crate under contract. Not yours to open, sell or give.": "Чужой ящик по контракту. Не тебе его открывать, продавать или дарить.",
+  "Sealed crate for {x}": "Запечатанный ящик для {x}",
+  "under contract": "по контракту",
+  "Station → Contracts": "Станция → Контракты",
+  "Contract cargo": "Груз по контракту",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -2138,6 +2210,76 @@ I18N.add('uk', {
   "Reply…": "Відповісти…",
 });
 
+// ---- 0.10.0: contracts ----
+I18N.add('uk', {
+  "Contracts": "Контракти",
+  "{n} ready to hand over": "{n} готові до здачі",
+  "{a}/{b} taken": "взято {a}/{b}",
+  "{n} on the board": "{n} на дошці",
+  "📋 {x}": "📋 {x}",
+  "{n} min left": "лишилось {n} хв",
+  "Standing here: {x}": "Репутація тут: {x}",
+  "done {n}": "виконано {n}",
+  "failed {n}": "провалено {n}",
+  "New board in ~{n} min of play. Deadlines run in game time.": "Нова дошка через ~{n} хв гри. Строки йдуть в ігровому часі.",
+  "trusted": "довіряють", "known": "знають", "unwelcome": "небажаний", "doubted": "сумніваються", "new here": "новенький",
+  "Taken ({a}/{b})": "Взяті ({a}/{b})",
+  "The board": "Дошка",
+  "Nothing on the board now.": "Зараз на дошці нічого.",
+  "hand over here": "здати тут",
+  "hand over at {x}": "здати в {x}",
+  "the data goes out by itself": "дані підуть самі",
+  "{a}/{b} scans": "сканів {a}/{b}",
+  "{a}/{b} in the hold": "{a}/{b} у трюмі",
+  "crate aboard": "ящик на борту",
+  "crate lost": "ящик втрачено",
+  "Hand over": "Здати",
+  "Drop it": "Відмовитись",
+  "Tap again to drop it": "Натисни ще раз, щоб відмовитись",
+  "fine {n} cr, standing down": "штраф {n} кр, репутація впаде",
+  "Deliver {n} {x} to {y}": "Доставити {x} ×{n} на {y}",
+  "this station": "цю станцію",
+  "the station in {x}": "станцію в {x}",
+  "Scan {n} rocks in {x}": "Просканувати {n} скелі в {x}",
+  "this sector": "цьому секторі",
+  "sector {x}": "секторі {x}",
+  "Carry a sealed crate to {x}": "Довезти запечатаний ящик на {x}",
+  "The smelter is running short.": "Плавильні бракує сировини.",
+  "A refinery order came in short.": "Замовлення для заводу недоукомплектоване.",
+  "The station stores are low.": "На складах станції порожньо.",
+  "The mining guild wants fresh scans.": "Гільдії шахтарів потрібні свіжі скани.",
+  "A prospector pays for rock data.": "Розвідник платить за дані про скелі.",
+  "The charts here are out of date.": "Тутешні карти застаріли.",
+  "A sealed crate, no questions asked.": "Запечатаний ящик, без зайвих питань.",
+  "Spare parts for a crew out there.": "Запчастини для екіпажу десь там.",
+  "A private parcel, paid in advance.": "Приватна посилка, оплачена наперед.",
+  "Contracts are taken at a station.": "Контракти беруть на станції.",
+  "At most {n} contracts at a time.": "Не більше {n} контрактів одночасно.",
+  "The crate needs {n} free space in the hold.": "Ящику потрібно {n} вільного місця в трюмі.",
+  "That offer is gone.": "Цієї пропозиції вже немає.",
+  "No such contract.": "Такого контракту немає.",
+  "Hand it over at {x}.": "Здати можна на {x}.",
+  "Scan data goes out by itself when the scans are done.": "Дані сканів підуть самі, щойно скани буде зроблено.",
+  "Needs {n} {x} in the hold (have {m}).": "Потрібно {x} ×{n} у трюмі (є {m}).",
+  "The crate is not aboard.": "Ящика немає на борту.",
+  "A contract crate is not yours to sell.": "Ящик за контрактом — не твій, його не продати.",
+  "A contract crate is not yours to give.": "Ящик за контрактом — не твій, його не подарувати.",
+  "Contract taken: {x}": "Контракт узято: {x}",
+  "Contract done: {x}": "Контракт виконано: {x}",
+  "Contract failed: {x}": "Контракт провалено: {x}",
+  "standing: {x}": "репутація: {x}",
+  "too late": "запізнились",
+  "the crate was lost": "ящик втрачено",
+  "dropped": "відмовились",
+  "fine {n} cr": "штраф {n} кр",
+  "Sealed cargo crate": "Запечатаний вантажний ящик",
+  "Someone else's crate under contract. Not yours to open, sell or give.": "Чужий ящик за контрактом. Не тобі його відкривати, продавати чи дарувати.",
+  "Sealed crate for {x}": "Запечатаний ящик для {x}",
+  "under contract": "за контрактом",
+  "Station → Contracts": "Станція → Контракти",
+  "Contract cargo": "Вантаж за контрактом",
+});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -2145,7 +2287,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.9.4.84';      // game build, shown in-game and in the file name
+  const BUILD = '0.10.0.88';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2607,7 +2749,7 @@ I18N.add('uk', {
   // Which units of the chosen stacks meet the category's needs. Every chosen stack not needed adds one unit as an accent.
   function matchCraft(state, catKey, stackIds) {
     const C = CRAFT.cats[catKey];
-    const stacks = (stackIds || []).map(id => items(state).find(x => x.id === id && x.owner !== 'her')).filter(Boolean);
+    const stacks = (stackIds || []).map(id => items(state).find(x => x.id === id && x.owner !== 'her' && x.def !== 'cargo.crate')).filter(Boolean);
     const tryNeeds = needs => {
       const left = new Map(stacks.map(x => [x.id, x.qty])), use = new Map(), missing = [];
       for (const need of needs) {
@@ -2781,7 +2923,7 @@ I18N.add('uk', {
     const stack = x => {
       const D = ITEM_DEFS[x.def] || {};
       return { id: x.id, def: x.def, name: itemName(x), desc: x.desc || D.desc || null, looks: x.looks || null, kind: D.kind, qty: x.qty, q: x.q, cond: x.cond, origin: x.origin, tags: itemTagsOf(x),
-        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique, named: x.named !== false, placed: !!x.placed, decor: isDecor(x),
+        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x),
         value: D.ore ? price(state, D.ore) : itemPrice(state, x, 0), shop: D.shop || null, ore: D.ore || null };
     };
     const of = o => items(state).filter(x => x.owner === o).map(stack);
@@ -2862,6 +3004,7 @@ I18N.add('uk', {
     if (!it || it.owner === 'her') return fail('Unknown item.');
     const D = ITEM_DEFS[it.def] || {};
     if (D.ore) return fail('Ore is for the market.');
+    if (it.def === 'cargo.crate') return fail('A contract crate is not yours to give.');
     if (D.shop && !it.unique) return giveItem(state, D.shop);
     const c = state.companion, tags = itemTagsOf(it), name = itemName(it), rar = itemRarity(it);
     const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel)), at = k => CHECK.stages.indexOf(k);
@@ -4666,6 +4809,166 @@ I18N.add('uk', {
     return { changes: ch };
   }
 
+  // ---------- 0.10.0: contracts — a station's board of jobs (TZ «Процедурні квести й NPC») ----------
+  // A contract is a game object: what, where, until when, the pay and the price of failing. The code makes it from
+  // the seed, checks it and pays it; nobody can talk it into existence or out of its terms.
+  const CONTRACT = {
+    refresh: 1200,          // the board changes every 2 game days (game time, not the phone clock)
+    offers: 3, maxActive: 3,
+    fine: 0.25,             // a failed or dropped contract costs a quarter of its pay (as far as credits go)
+    rep: { done: 5, late: -8, lost: -8, dropped: -6 },
+    crateMass: 3,
+    due: { delivery: 900, survey: 1200, cargo: 1500 }, away: 600,   // game seconds; another sector adds time
+    oreQty: { ice: [8, 14], ferrite: [6, 12], cobalt: [4, 8], crystal: [2, 4] },
+  };
+  const CONTRACT_WHY = {
+    delivery: ['The smelter is running short.', 'A refinery order came in short.', 'The station stores are low.'],
+    survey: ['The mining guild wants fresh scans.', 'A prospector pays for rock data.', 'The charts here are out of date.'],
+    cargo: ['A sealed crate, no questions asked.', 'Spare parts for a crew out there.', 'A private parcel, paid in advance.'],
+  };
+  const CONTRACT_FAIL = { late: 'too late', lost: 'the crate was lost', dropped: 'dropped' };
+  ITEM_DEFS['cargo.crate'] = { kind: 'cargo', name: 'Sealed cargo crate', desc: 'Someone else\'s crate under contract. Not yours to open, sell or give.', tags: ['cargo'], rarity: 0, mass: CONTRACT.crateMass, value: 0, store: 'hold' };
+  function contracts(state) {
+    if (!state.contracts) state.contracts = { seq: 0, boards: {}, active: [], done: 0, failed: 0, rep: {} };
+    return state.contracts;
+  }
+  function standing(state, sectorId) { return contracts(state).rep[sectorId == null ? state.sector : sectorId] || 0; }
+  function standingAdd(state, sectorId, d) { const R = contracts(state).rep; R[sectorId] = Math.max(-100, Math.min(100, (R[sectorId] || 0) + d)); return R[sectorId]; }
+  function standingName(v) { return v >= 30 ? 'trusted' : v >= 10 ? 'known' : v <= -30 ? 'unwelcome' : v <= -10 ? 'doubted' : 'new here'; }
+  function placeName(state, sectorId) { return sectorId === state.sector ? 'this station' : `the station in ${sectorName(state.seed, sectorId)}`; }
+  function contractTitle(state, k) {
+    if (k.type === 'delivery') return `Deliver ${k.qty} ${ORES[k.ore].name} to ${placeName(state, k.dest)}`;
+    if (k.type === 'survey') return `Scan ${k.qty} rocks in ${k.dest === state.sector ? 'this sector' : 'sector ' + sectorName(state.seed, k.dest)}`;
+    return `Carry a sealed crate to ${placeName(state, k.dest)}`;
+  }
+  // One offer: the same seed, station and board period always give the same job (no re-roll by reload).
+  function genOffer(state, sectorId, epoch, i) {
+    const r = mulberry32(hash32(state.seed, 'contract', sectorId, epoch, i));
+    const depth = Math.max(0, sectorId), x = r();
+    const type = x < 0.45 ? 'delivery' : x < 0.75 ? 'survey' : 'cargo';
+    const k = { id: `${sectorId}:${epoch}:${i}`, type, from: sectorId, why: Math.floor(r() * 3) };
+    const near = () => sectorId === 0 || r() < 0.6 ? sectorId + 1 : sectorId - 1;
+    if (type === 'delivery') {
+      const y = r() + depth * 0.08;
+      k.ore = y < 0.4 ? 'ice' : y < 0.75 ? 'ferrite' : y < 0.96 ? 'cobalt' : 'crystal';
+      const [lo, hi] = CONTRACT.oreQty[k.ore];
+      k.qty = lo + Math.floor(r() * (hi - lo + 1));
+      k.dest = r() < 0.7 ? sectorId : near();
+      k.pay = k.qty * ORES[k.ore].base * (1.35 + r() * 0.25) + (k.dest !== sectorId ? 60 : 0);
+    } else if (type === 'survey') {
+      k.qty = 2 + Math.floor(r() * 2);
+      k.dest = r() < 0.6 ? sectorId : sectorId + 1;
+      k.pay = 40 + 25 * k.qty + 15 * Math.max(0, k.dest) + (k.dest !== sectorId ? 50 : 0) + r() * 20;
+    } else {
+      k.dest = near();
+      k.pay = 90 + 40 * Math.max(0, k.dest) + r() * 40;
+    }
+    k.time = CONTRACT.due[type] + (k.dest !== sectorId ? CONTRACT.away : 0);
+    return k;
+  }
+  function board(state) {
+    const C = contracts(state), epoch = Math.floor(state.time / CONTRACT.refresh), s = state.sector;
+    let b = C.boards[s];
+    if (!b || b.epoch !== epoch) {
+      const st = standing(state, s), n = CONTRACT.offers + (st >= 30 ? 1 : st <= -30 ? -1 : 0);
+      b = C.boards[s] = { epoch, offers: [] };
+      for (let i = 0; i < n; i++) b.offers.push(genOffer(state, s, epoch, i));
+      for (const k of Object.keys(C.boards)) if (C.boards[k].epoch < epoch - 1) delete C.boards[k];   // old boards are forgotten
+    }
+    return b;
+  }
+  // The pay a station offers you: your standing with it moves it up to ±25%.
+  function contractPay(state, k) { return Math.round(k.pay * (1 + standing(state, k.from) / 400)); }
+  function crateOf(state, k) { return items(state).find(x => x.def === 'cargo.crate' && x.contract === k.id && x.owner === 'ship'); }
+  function contractReady(state, k) {
+    if (!docked(state) || state.sector !== k.dest) return false;
+    if (k.type === 'delivery') return countItem(state, 'ore.' + k.ore, 'ship') >= k.qty;
+    if (k.type === 'cargo') return !!crateOf(state, k);
+    return false;
+  }
+  function takeWhy(state, k) {
+    const C = contracts(state);
+    if (!docked(state)) return 'Contracts are taken at a station.';
+    if (C.active.length >= CONTRACT.maxActive) return `At most ${CONTRACT.maxActive} contracts at a time.`;
+    if (k.type === 'cargo' && cargoUsed(state) + CONTRACT.crateMass > state.ship.cargoMax) return `The crate needs ${CONTRACT.crateMass} free space in the hold.`;
+    return null;
+  }
+  function takeContract(state, offerId) {
+    const b = board(state), k = b.offers.find(o => o.id === offerId);
+    if (!k) return fail('That offer is gone.');
+    const why = takeWhy(state, k);
+    if (why) return fail(why);
+    const C = contracts(state);
+    b.offers = b.offers.filter(o => o !== k);
+    const a = Object.assign({}, k, { pay: contractPay(state, k), taken: Math.floor(state.time), due: Math.floor(state.time) + k.time, scans: 0 });
+    delete a.time;
+    C.active.push(a);
+    if (a.type === 'cargo') addItem(state, 'cargo.crate', 1, { unique: true, contract: a.id, origin: 'contract', name: `Sealed crate for ${sectorName(state.seed, a.dest)}` });
+    return { ok: true, events: [{ type: 'contractTaken', id: a.id, title: contractTitle(state, a), pay: a.pay, kind: a.type }] };
+  }
+  function closeContract(state, a, ok, why) {
+    const C = contracts(state);
+    C.active = C.active.filter(x => x !== a);
+    const crate = crateOf(state, a);
+    if (crate) state.items = items(state).filter(x => x !== crate);
+    if (ok) {
+      state.credits += a.pay; state.stats.earned += a.pay; C.done++;
+      const rep = standingAdd(state, a.from, CONTRACT.rep.done);
+      return { type: 'contractDone', id: a.id, title: contractTitle(state, a), pay: a.pay, standing: standingName(rep), kind: a.type };
+    }
+    const fine = Math.min(Math.floor(state.credits), Math.round(a.pay * CONTRACT.fine));
+    state.credits -= fine; C.failed++;
+    standingAdd(state, a.from, CONTRACT.rep[why]);
+    return { type: 'contractFailed', id: a.id, title: contractTitle(state, a), fine, why, kind: a.type };
+  }
+  function handOver(state, id) {
+    const a = contracts(state).active.find(x => x.id === id);
+    if (!a) return fail('No such contract.');
+    if (!docked(state) || state.sector !== a.dest) return fail(`Hand it over at ${placeName(state, a.dest)}.`);
+    if (a.type === 'survey') return fail('Scan data goes out by itself when the scans are done.');
+    if (!contractReady(state, a)) return fail(a.type === 'delivery' ? `Needs ${a.qty} ${ORES[a.ore].name} in the hold (have ${countItem(state, 'ore.' + a.ore, 'ship')}).` : 'The crate is not aboard.');
+    if (a.type === 'delivery') takeItem(state, 'ore.' + a.ore, a.qty, 'ship');
+    return { ok: true, events: [closeContract(state, a, true)] };
+  }
+  function dropContract(state, id) {
+    const a = contracts(state).active.find(x => x.id === id);
+    if (!a) return fail('No such contract.');
+    return { ok: true, events: [closeContract(state, a, false, 'dropped')] };
+  }
+  // A rock scanned in the right sector counts for every survey there (the scan goes out by itself when they are done).
+  function contractsOnScan(state) {
+    const out = [];
+    for (const a of contracts(state).active.slice()) {
+      if (a.type !== 'survey' || a.dest !== state.sector) continue;
+      a.scans++;
+      if (a.scans >= a.qty) out.push(closeContract(state, a, true));
+    }
+    return out;
+  }
+  // Each tick: a deadline passed, or a crate is gone (a tow takes the hold).
+  function contractsTick(state) {
+    const out = [];
+    if (!state.contracts) return out;
+    for (const a of contracts(state).active.slice()) {
+      if (a.type === 'cargo' && !crateOf(state, a)) out.push(closeContract(state, a, false, 'lost'));
+      else if (state.time > a.due) out.push(closeContract(state, a, false, 'late'));
+    }
+    return out;
+  }
+  function contractsView(state) {
+    const C = contracts(state), here = docked(state);
+    const view = a => ({ id: a.id, type: a.type, title: contractTitle(state, a), pay: a.pay, why: CONTRACT_WHY[a.type][a.why || 0],
+      dest: a.dest, destName: sectorName(state.seed, a.dest), destHere: a.dest === state.sector, depth: Math.max(0, a.dest) });
+    return {
+      here, standing: standing(state), standingName: standingName(standing(state)), max: CONTRACT.maxActive, done: C.done, failed: C.failed,
+      nextBoard: Math.ceil(CONTRACT.refresh - state.time % CONTRACT.refresh),
+      board: here ? board(state).offers.map(k => Object.assign(view(k), { pay: contractPay(state, k), time: k.time, reason: takeWhy(state, k) })) : [],
+      active: C.active.map(a => Object.assign(view(a), { left: Math.max(0, Math.ceil(a.due - state.time)), ready: contractReady(state, a),
+        progress: a.type === 'survey' ? `${a.scans}/${a.qty} scans` : a.type === 'delivery' ? `${Math.min(a.qty, countItem(state, 'ore.' + a.ore, 'ship'))}/${a.qty} in the hold` : crateOf(state, a) ? 'crate aboard' : 'crate lost',
+        fine: Math.round(a.pay * CONTRACT.fine) })),
+    };
+  }
+
   // Contract: snapshot the companion is allowed to see.
   function getState(state) {
     const sec = sectorOf(state), a = state.act;
@@ -4699,6 +5002,7 @@ I18N.add('uk', {
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
+      contracts: state.contracts ? state.contracts.active.map(a => ({ title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60) })) : [],
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
@@ -4729,6 +5033,9 @@ I18N.add('uk', {
       case 'repair': return [1, 'Repaired the hull at the station.'];
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
       case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
+      case 'contractTaken': return [1, `We took a contract: ${e.title}, for ${e.pay} credits.`];
+      case 'contractDone': return [2, `Contract done: ${e.title}. Paid ${e.pay} credits.`];
+      case 'contractFailed': return [2, `Contract failed (${CONTRACT_FAIL[e.why]}): ${e.title}. Fine ${e.fine} credits.`];
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
       case 'gift': {
         if (!e.item) {   // 0.7.1: any thing — handmade, found, a material
@@ -4821,6 +5128,8 @@ I18N.add('uk', {
       if (!asking && !(r && r.key === 'act:risk')) rule = LIFE.hazard;
     }
     else if (e.type === 'towed') rule = LIFE.towed;
+    else if (e.type === 'contractDone') { stressAdd(state, -3); if (e.pay >= 250) celebrate(state, 'a finished contract'); }
+    else if (e.type === 'contractFailed') stressAdd(state, 5);
     else if (e.type === 'jumped') {
       if (!c.sectorsSeen) c.sectorsSeen = [0];
       if (!c.sectorsSeen.includes(state.sector)) { c.sectorsSeen.push(state.sector); rule = LIFE.jumpedNew; celebrate(state, 'a new sector'); }
@@ -4873,6 +5182,9 @@ I18N.add('uk', {
       case 'cabinOffer': return `${name} asks you to share her cabin`;
       case 'cabinLost': return `${name} moved back into her own cabin`;
       case 'roomBuilt': return null;
+      case 'contractTaken': return `Contract taken: ${e.title} · ${e.pay} cr`;
+      case 'contractDone': return `Contract done: ${e.title} · +${e.pay} cr · standing: ${e.standing}`;
+      case 'contractFailed': return `Contract failed: ${e.title} · ${CONTRACT_FAIL[e.why]}` + (e.fine ? ` · fine ${e.fine} cr` : '');
       case 'together': return `Time together: ${e.name}` + (e.toast ? ` · a toast to ${e.toast}` : '') + (e.tipsy && e.tipsy !== 'sober' ? ` · ${name} is ${e.tipsy}` : '') + (e.project ? (e.project.done ? ` · finished: ${e.project.result}` : ` · ${e.project.n}/${e.project.of}`) : '') + (e.moment ? ` · a moment: ${e.moment}` : '') + (e.watch ? ` · the ${e.watch} watch suits it` : '') + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
       default: return null;
     }
@@ -4901,7 +5213,7 @@ I18N.add('uk', {
         if (!extra.note) { const n = eventNote(state, e); if (n) extra.note = n; }
         if (e.fact && !extra.fact) extra.fact = e.fact;   // 0.9.2: any event may carry a memory (a moment, a secret)
         if (e.type === 'crafted' || e.type === 'askWear') extra.noteKind = 'roll';
-        if (e.type === 'herDressed' || e.type === 'together') extra.noteKind = 'want';
+        if (e.type === 'herDressed' || e.type === 'together' || e.type === 'contractDone') extra.noteKind = 'want';
         if (e.type === 'togetherNo' || e.type === 'cabinAsk' || (e.type === 'cabinShare' && e.line)) extra.noteKind = 'roll';
         if (e.type === 'cabinOffer' || e.type === 'cabinShare' && e.yes) extra.noteKind = 'want';
         pushCompanionEvent(state, e.type, importance, text, extra);
@@ -5022,6 +5334,7 @@ I18N.add('uk', {
     const it = items(state).find(x => x.id === itemId);
     if (!it) return fail('Unknown item.');
     if (it.owner === 'her') return fail('That is hers. It cannot be sold.');
+    if (it.def === 'cargo.crate') return fail('A contract crate is not yours to sell.');
     it.placed = false;
     if (wardrobe(state).captain[slotOf(it)] === it.id) delete wardrobe(state).captain[slotOf(it)];
     qty = Math.min(it.qty, Math.max(1, Math.floor(qty || it.qty)));
@@ -5216,6 +5529,7 @@ I18N.add('uk', {
     if (!stranded(state)) return fail('You can still make it back on your own fuel.');
     const r = tow(state, 'stranded');
     if (state.companion) { stressAdd(state, 25); energyAdd(state, -15); }
+    r.events.push(...contractsTick(state));   // 0.10.0: a crate under contract is lost with the hold
     return r;
   }
 
@@ -5275,9 +5589,11 @@ I18N.add('uk', {
           if (act.target.kind === 'asteroid') {
             const a = sectorOf(state).asteroids[act.target.id];
             ev.ore = a.ore; ev.hazard = a.hazard;
+            ev.newScan = up(state, 'scanner') >= 3 && !scanned(state, sectorOf(state), a);
             if (up(state, 'scanner') >= 3) { if (!state.scanned) state.scanned = {}; state.scanned[rockKey(sectorOf(state), a)] = true; }
           }
           events.push(ev);
+          if (ev.newScan) events.push(...contractsOnScan(state));
         } else if (act.type === 'drill') {
           events.push(...finishDrill(state, act.astId, act.mode));
         } else if (act.type === 'scan') {
@@ -5307,6 +5623,7 @@ I18N.add('uk', {
     if (state.ship.o2 <= 0) events.push(...tow(state, 'oxygen').events);
     else if (state.ship.hull <= 0) events.push(...tow(state, 'hull').events);
     if (state.companion) { events.push(...wantsTick(state)); promisesTick(state); }
+    events.push(...contractsTick(state));   // 0.10.0: deadlines and lost crates
     for (const e of events) {
       if (e.type === 'hazard') stressAdd(state, 12);
       if (e.type === 'lowO2' || e.type === 'lowFuel') stressAdd(state, 6);
@@ -5374,7 +5691,7 @@ I18N.add('uk', {
     const sec = sectorOf(state), a = sec.asteroids[astId];
     if (!state.scanned) state.scanned = {};
     state.scanned[rockKey(sec, a)] = true;
-    return [{ type: 'scanned', ore: a.ore, stability: a.stability || 0, rich: !!a.rich, left: asteroidLeft(state, sec, a) }];
+    return [{ type: 'scanned', ore: a.ore, stability: a.stability || 0, rich: !!a.rich, left: asteroidLeft(state, sec, a) }, ...contractsOnScan(state)];
   }
 
   function finishDrill(state, astId, mode) {
@@ -5499,6 +5816,7 @@ I18N.add('uk', {
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
+    CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together,
     ADULT_TAGS, herLikes, herLimits, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
@@ -5720,6 +6038,7 @@ I18N.add('uk', {
       g.tipsy && ['merry', 'drunk', 'wasted'].includes(g.tipsy.captain) ? `The captain has been drinking too (${g.tipsy.captain}).` : '',
       g.cabin && g.cabin.shared ? 'You and the captain share one cabin now (your own choice): you live together aboard.' : g.cabin && g.cabin.open ? 'Your cabin is open to the captain tonight: you let them in.' : '',
       Array.isArray(g.canDo) ? (g.canDo.length ? `Things you two can actually do aboard right now (the game's list): ${g.canDo.join('; ')}. Anything else is not available now.` : 'Right now there is nothing to do together aboard: the ship is busy (flying, drilling, a fight) or nothing is open.') : '',
+      g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left)`).join('; ')}.` : '',
       g.cabin && g.cabin.offer ? 'You have asked the captain to move into your cabin and wait for their answer.' : '',
       g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
       g.refusal ? `You refused a risk (${g.refusal}). If the captain overrules you, your drones stay out of it and you will not pretend it is fine.` : '',
@@ -6909,7 +7228,7 @@ let handlers = {};
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu]);
+  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu, conMenu, dropArm, state.contracts && state.contracts.active.map(c => c.id + ':' + c.scans), state.contracts && Math.floor(state.time / 30)]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
@@ -6956,10 +7275,12 @@ function renderPanel() {
       button('Refuel', () => act('refuel'), why('refuel'), { sub: fuelNeed ? `${fuelNeed * SD.CFG.fuelPrice} cr` : 'full' }) +
       button('Repair hull', () => act('repair'), why('repair'), { sub: hullNeed ? `${hullNeed * SD.CFG.repairPrice} cr` : 'intact' }) +
       button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
-      button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: 'goods and gifts' }) +
-      button('Upgrades', () => { upMenu = !upMenu; shopMenu = false; jumpMenu = false; panelKey = ''; render(); }, null, { sub: 'engine, shields, weapon, hold…' }) +
+      button('Contracts', () => { conMenu = !conMenu; shopMenu = false; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: conSub() }) +
+      button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: 'goods and gifts' }) +
+      button('Upgrades', () => { upMenu = !upMenu; shopMenu = false; jumpMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: 'engine, shields, weapon, hold…' }) +
       button('Rest in quarters', () => act('startRest'), why('startRest'), { sub: `${SD.REST.price} cr · restores ${esc(cs().character ? cs().character.name : 'crew')}` }) +
       `</div>`;
+    if (conMenu) h += contractsMenu();
     if (upMenu) {
       h += `<p style="margin-top:10px">Fitted here, paid in credits. Each system has 3 levels.</p><div class="btns">` +
         SD.upgradeView(state).map(u => button(`${esc(u.name)} ${'●'.repeat(u.level)}${'○'.repeat(u.max - u.level)}`, () => act('buyUpgrade', u.key), why('buyUpgrade', u.key),
@@ -7007,10 +7328,39 @@ function renderPanel() {
         : button('Return to station', () => act('startTravel', { kind: 'station' }), why('startTravel', { kind: 'station' }), { sub: `${back.fuel} fuel · ~${Math.ceil(back.time)}s` })) +
       `</div><div class="why"></div></div>`;
   }
+  if (!enc && !(state.loc.kind === 'station' && !a && !sel && conMenu)) h += contractsStrip();
   $('panel').innerHTML = h;
   updateProgress();
 }
-let jumpMenu = false, shopMenu = false, upMenu = false;
+let jumpMenu = false, shopMenu = false, upMenu = false, conMenu = false, dropArm = null;
+// ---------- 0.10.0: contracts ----------
+const mins = s => Math.max(1, Math.ceil(s / 60));
+function conSub() {
+  const v = SD.contractsView(state), ready = v.active.filter(c => c.ready).length;
+  return ready ? `${ready} ready to hand over` : `${v.active.length}/${v.max} taken · ${v.board.length} on the board`;
+}
+// what is taken, wherever the ship is: one short line each
+function contractsStrip() {
+  const v = SD.contractsView(state);
+  if (!v.active.length) return '';
+  return `<div class="card constrip">` + v.active.map(c => `<div class="${c.ready ? 'ready' : c.left < 120 ? 'late' : ''}">📋 ${esc(c.title)} · ${esc(c.progress)} · ${mins(c.left)} min left</div>`).join('') + `</div>`;
+}
+function contractsMenu() {
+  const v = SD.contractsView(state);
+  let h = `<p style="margin-top:10px">Standing here: ${esc(v.standingName)} · done ${v.done} · failed ${v.failed}</p><p>New board in ~${mins(v.nextBoard)} min of play. Deadlines run in game time.</p>`;
+  if (v.active.length) {
+    h += `<h3 style="margin-top:10px">Taken (${v.active.length}/${v.max})</h3>`;
+    for (const c of v.active) {
+      const where = c.destHere ? 'here' : `at ${c.destName}`;
+      h += `<div class="conitem${c.ready ? ' ready' : ''}"><b>${esc(c.title)}</b><small>${c.pay} cr · ${esc(c.progress)} · ${mins(c.left)} min left · ${c.type === 'survey' ? 'the data goes out by itself' : 'hand over ' + where}</small></div><div class="btns">` +
+        (c.ready ? button('Hand over', () => act('handOver', c.id), null, { primary: true, sub: `+${c.pay} cr` }) : '') +
+        button(dropArm === c.id ? 'Tap again to drop it' : 'Drop it', () => { if (dropArm === c.id) { dropArm = null; act('dropContract', c.id); } else { dropArm = c.id; panelKey = ''; render(); } }, null, { sub: `fine ${c.fine} cr, standing down` }) + `</div>`;
+    }
+  }
+  h += `<h3 style="margin-top:10px">The board</h3>` + (v.board.length ? `<div class="btns one">` + v.board.map(c => button(esc(c.title), () => act('takeContract', c.id), c.reason,
+    { sub: `${c.pay} cr · ${mins(c.time)} min · ${esc(c.why)}` })).join('') + `</div>` : `<p>Nothing on the board now.</p>`);
+  return h;
+}
 function updateProgress() {
   const a = state.act; if (!a || !$('prog')) return;
   $('prog').style.width = (a.elapsed / a.duration * 100).toFixed(1) + '%';
@@ -7030,7 +7380,7 @@ function crewCard() {
 }
 // ---------- inventory (0.6.0): one screen, three tabs; things find their place by themselves ----------
 let invTab = 'hold', invKind = 'all';
-const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink' };
+const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
 function inventoryCard() {
   const v = SD.inventoryView(state), docked = state.loc.kind === 'station' && !state.act;
@@ -7049,6 +7399,7 @@ function inventoryCard() {
     const info = [x.rarityName].concat(x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.cond < 100 ? [`condition ${x.cond}%`] : [], x.origin === 'found' ? ['found'] : [], x.crafted ? ['handmade'] : [], x.placed ? ['on display'] : [],
       x.keepsake ? ['keepsake'] : docked ? [`${x.value} cr/unit here`] : []).join(' · ');
     let btn = '';
+    if (x.contract) { h += `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">under contract · Station → Contracts</div><div class="t2">${esc(x.desc || '')}</div></div></div></div>`; continue; }   // 0.10.0: someone else's crate
     const herName = esc(cs().character ? cs().character.name : '');
     if (invTab === 'mine' && x.shop && !x.crafted && typeof giveGift === 'function') btn += button('Give', () => { giveGift(x.shop); renderShip(); }, why('giveItem', x.shop), { sub: herName });
     else if (invTab !== 'hers' && !x.ore && typeof giveThingUI === 'function') btn += button('Give', () => { giveThingUI(x.id); renderShip(); }, why('giveThing', x.id), { sub: herName });
