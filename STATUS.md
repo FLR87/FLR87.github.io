@@ -79,6 +79,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - At most 3 active; deadlines only in game time (`contractsTick` inside `tick`, and after a requested tow); a failed or dropped contract costs 25% of its pay (as far as credits go) and standing; done: pay, standing +5, her stress −3 (a toast for 250+).
 - Station → Contracts: standing, the taken ones (progress, minutes left, Hand over, Drop it with a second tap), the board; a line of taken contracts under the map panel everywhere. Journal notes for taken / done / failed; the model sees taken contracts with their fixed terms.
 - Tests: logic 154, companion 68; new `tests/ui.contracts.js`; i18n coverage section 7, 0 untranslated (uk, ru).
+- Owner's request: the big "Talk" button in Comms is gone; the journal bar above the tabs opens the conversation from anywhere.
 
 ## 0.9.4 — the journal (owner's request 03.12, inspired by the Fallout 2 message window)
 - The map card with her last line and the quick reply is gone. Above the tabs there is one log line: the latest entry (her words with her name, my words with ›, events, rolls). Counters split by kind: 💬 her messages, 🔔 everything else; while anything is unread the line glows softly.

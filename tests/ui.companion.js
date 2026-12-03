@@ -29,9 +29,9 @@ const path = require('path');
   await page.goto('file://' + path.join(__dirname, (process.env.SD_PAGE || '../dist/spacedream.html')));
   await page.waitForTimeout(400);
 
-  // 1. stub chat from the journal (opened from Comms' Talk button)
+  // 1. stub chat from the journal (the log bar above the tabs opens it from any tab)
   await page.click('nav button:has-text("Comms")');
-  await page.click('#view-comms button:has-text("Talk")');
+  await page.click('#jbar');
   await page.fill('#chatin', 'Hello there');
   await page.click('#chatsend');
   await page.waitForSelector('.msg.her');

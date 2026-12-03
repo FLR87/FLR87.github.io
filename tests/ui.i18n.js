@@ -42,7 +42,7 @@ const path = require('path');
   await page.click('nav button[data-view="comms"]'); await page.waitForTimeout(150);
   const comms = await page.textContent('#view-comms');
   for (const t of ['Довіра', 'Симпатія', 'Близькість', 'Настрій:', 'Звіт']) if (!comms.includes(t)) errors.push('comms lacks: ' + t);
-  await page.click('#view-comms button:has-text("Поговорити")'); await page.waitForTimeout(150);
+  await page.click('#jbar'); await page.waitForTimeout(150);
   if (!(await page.textContent('#jstat')).includes('енергія')) errors.push('journal header not translated: ' + await page.textContent('#jstat'));
   if (!(await page.getAttribute('#chatin', 'placeholder')).startsWith('Скажи щось')) errors.push('chat placeholder not translated');
   await page.fill('#chatin', 'Report Map Send');
