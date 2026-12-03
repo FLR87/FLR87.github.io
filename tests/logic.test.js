@@ -2308,6 +2308,98 @@ test('0.9.2: moments — a first time is kept once and goes to her memory', () =
   assert.strictEqual(SD.activitiesView(s).moments.length, 1);
 });
 
+// ---------- 0.9.3: closeness — her cabin, invitation, intimate time, a shared cabin ----------
+const closeGame = (seed, stage) => { const s = benchAt(seed); s.time = 5000 + 0.8 * SD.REL.gameDay; SD.setStartStage(s, stage || 'close'); s.companion.cond = { energy: 80, stress: 10 }; return s; };
+const untilYes = (mk, fn) => { for (let sd = 1; sd < 300; sd++) { const s = mk(sd); const r = fn(s); if (r) return [s, r]; } assert.fail('never a yes'); };
+
+test('0.9.3: her cabin is closed until she invites you; asking is an intimacy roll; a yes opens it for the rest of the game day', () => {
+  const s0 = closeGame(1, 'acquaintances');
+  assert.ok(/closer/.test(SD.cabinAskCheck(s0)), 'too early to ask');
+  assert.ok(/invites you in/.test(SD.activityCheck(closeGame(1, 'friends'), 'cuddle')));
+  const [s, e] = untilYes(sd => closeGame(sd), g => { const r = SD.askCabin(g); assert.ok(r.ok); return r.events[0].yes ? r.events[0] : null; });
+  assert.ok(SD.cabinOpen(s) && e.line.startsWith('🎲 Intimacy'));
+  assert.ok(e.moment && /first time she let you/.test(e.moment));
+  assert.strictEqual(SD.activityCheck(s, 'cuddle'), null);
+  s.time = (Math.floor(s.time / SD.REL.gameDay) + 1) * SD.REL.gameDay + 5;
+  assert.ok(!SD.cabinOpen(s), 'closed again the next day');
+  const [t] = untilYes(sd => closeGame(sd), g => { const r = SD.askCabin(g); return r.events[0].outcome === 'refused' ? r : null; });
+  assert.ok(!SD.cabinOpen(t), 'a no keeps it closed');
+});
+
+test('0.9.3: she invites you herself (a wish when close and in a good mood); time in her cabin fulfils it', () => {
+  const s = closeGame(2); s.companion.mood = 'happy';
+  assert.ok(SD.wantCandidates(s).wishes.some(w => w.kind === 'invite'));
+  SD.wants(s).active.push({ id: 'w1', kind: 'invite', born: s.time, due: s.time + 480, level: 0, got: 0 });
+  assert.ok(SD.cabinOpen(s), 'her wish opens her cabin');
+  const e = doTogether(s, 'cuddle');
+  assert.ok(e && e.type === 'together', JSON.stringify(e));
+  assert.ok(!SD.wants(s).active.some(w => w.kind === 'invite'), 'fulfilled');
+  s.companion.injury = { until: s.time + 999 };
+  assert.ok(!SD.wantCandidates(s).wishes.some(w => w.kind === 'invite'), 'not when she is hurt');
+});
+
+test('0.9.3: her limits are always a no without a roll; her likes make it easier; 18+ rooms only with 18+ on', () => {
+  const s = closeGame(3); SD.cabin(s).until = 1e9;
+  s.companion.character.limits = ['massage'];
+  assert.ok(/limits \(massage\)/.test(SD.activityCheck(s, 'massage')));
+  s.companion.character.limits = []; s.companion.character.likes = ['massage'];
+  assert.ok(!SD.activitiesView(s).list.find(x => x.key === 'massage').loves, 'likes count only with 18+ on');
+  s.companion.settings.adult = true;
+  assert.ok(SD.activitiesView(s).list.find(x => x.key === 'massage').loves, 'she likes it');
+  s.companion.settings.adult = false; s.loc = { kind: 'station' }; s.credits = 2000;
+  assert.ok(!SD.activitiesView(s).upgrades.some(u => u.key === 'shower') && !SD.activitiesView(s).list.some(x => x.key === 'shower'), 'hidden without 18+');
+  assert.ok(!SD.buyRoom(s, 'shower').ok);
+  s.companion.settings.adult = true;
+  assert.ok(SD.buyRoom(s, 'shower').ok && SD.buyRoom(s, 'zerog').ok);
+  assert.ok(/ice/.test(SD.activityCheck(s, 'shower')), 'hot water from your own ice');
+  SD.addItem(s, 'ore.ice', 1, { origin: 'mined', owner: 'ship' });
+  assert.strictEqual(SD.activityCheck(s, 'shower'), null);
+});
+
+test('0.9.3: closeness respects her state — not when hurt, not when drunk (a "not like this" without a roll), the night only in the evening or night', () => {
+  const s = closeGame(4); SD.cabin(s).until = 1e9;
+  s.companion.injury = { until: s.time + 500 };
+  assert.ok(/hurt/.test(SD.activityCheck(s, 'love')));
+  assert.strictEqual(SD.activityCheck(s, 'cuddle'), null, 'a hug is fine');
+  s.companion.injury = null;
+  SD.tipsy(s).her = 70;
+  const r = SD.startActivity(s, 'love');
+  assert.ok(r.ok && r.events[0].type === 'togetherNo' && /too much to drink/.test(r.events[0].line));
+  assert.ok(!s.companion.checks.goals['intimacy:together_love'] || !s.companion.checks.goals['intimacy:together_love'].p, 'no pressure');
+  SD.tipsy(s).her = 0;
+  s.time = Math.floor(s.time / SD.REL.gameDay) * SD.REL.gameDay + 0.3 * SD.REL.gameDay;
+  assert.ok(/evening or night/.test(SD.activityCheck(s, 'night')));
+});
+
+test('0.9.3: the intimate scene is off-screen without 18+; with 18+ the model may describe it', () => {
+  const [s, e] = untilYes(sd => { const g = closeGame(sd, 'devoted'); SD.cabin(g).until = 1e9; return g; }, g => { const x = doTogether(g, 'love'); return x && x.type === 'together' ? x : null; });
+  assert.ok(e.intimate && e.offscreen && e.moment && /first time together/.test(e.moment));
+  assert.ok(/off-screen/.test(SD.eventInfo(e)[1]));
+  const e2 = Object.assign({}, e, { offscreen: false });
+  assert.ok(/describe it openly/.test(SD.eventInfo(e2)[1]));
+});
+
+test('0.9.3: a shared cabin — after nights together, through dice or her own offer; it ends if you drift apart', () => {
+  const s = closeGame(5);
+  assert.ok(/nights together \(0\/2\)/.test(SD.shareCheck(s)));
+  SD.cabin(s).until = 1e9;
+  for (let i = 0; i < 20 && SD.cabin(s).nights < 2; i++) { s.time = (Math.floor(s.time / SD.REL.gameDay) + 1) * SD.REL.gameDay + 0.8 * SD.REL.gameDay; SD.cabin(s).until = 1e9; doTogether(s, 'night'); }
+  assert.ok(SD.cabin(s).nights >= 2, 'nights counted');
+  assert.strictEqual(SD.shareCheck(s), null);
+  const [t] = untilYes(sd => { const g = SD.deserialize(SD.serialize(s)); g.rng = sd; return g; }, g => { const r = SD.askShare(g); return r.events[0].yes ? r : null; });
+  assert.ok(SD.cabin(t).shared && SD.cabinOpen(t) && t.together.moments.some(m => m.key === 'shared'));
+  assert.ok(SD.activitiesView(t).rooms.some(r => r.name === 'your shared cabin'));
+  SD.setStartStage(t, 'friends');
+  const ev = SD.cabinTick(t);
+  assert.ok(ev.some(x => x.type === 'cabinLost') && !SD.cabin(t).shared, 'drifted apart');
+  // her own offer: devoted, nights, trust, good mood — once in a few days; your yes needs no roll
+  const u = closeGame(6, 'devoted'); u.companion.rel.trust = 80; SD.cabin(u).nights = 3; u.companion.mood = 'happy';
+  assert.ok(SD.cabinTick(u).some(x => x.type === 'cabinOffer'));
+  assert.ok(!SD.cabinTick(u).some(x => x.type === 'cabinOffer'), 'not again right away');
+  const a = SD.answerShare(u, true);
+  assert.ok(a.ok && a.events[0].hers && SD.cabin(u).shared);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

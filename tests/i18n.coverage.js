@@ -161,6 +161,30 @@ for (let seed = 1; seed < 30; seed++) {
   for (const x of v.list) put('interior', [x.reason, x.name]);
   for (const x of s.items.filter(x => x.unique)) put('craft item', [x.name, x.looks]);
 }
+// 6. 0.9.3: her cabin — asks, invitations, closeness activities (18+ on and off), a shared cabin, her offer, drifting apart
+for (let seed = 1; seed < 40; seed++) {
+  const s = game(seed); s.time = 5000 + 0.8 * SD.REL.gameDay + seed; SD.setStartStage(s, ['friends', 'close', 'devoted'][seed % 3]); s.companion.settings.adult = seed % 2 === 0; s.credits = 5000;
+  if (seed % 5 === 0) s.companion.character.limits = ['massage', 'shower'];
+  if (seed % 4 === 0) s.companion.injury = { until: s.time + 300 };
+  if (seed % 7 === 0) SD.tipsy(s).her = 70;
+  for (const k of Object.keys(SD.ROOM_UPGRADES)) { const r = SD.buyRoom(s, k); if (!r.ok) put('room', r.reason); }
+  for (const u of SD.activitiesView(s).upgrades) put('room', [u.name, u.what]);
+  put('interior', [SD.cabinAskCheck(s), SD.shareCheck(s)]);
+  for (const x of SD.activitiesView(s).list) put('interior', [x.reason, x.name]);
+  for (const x of SD.activitiesView(s).rooms) put('interior', x.name);
+  { const t = clone(s); const r = SD.askCabin(t); if (r.ok) { SD.recordEvents(t, r.events); notes(t); } else put('interior', r.reason); }
+  SD.cabin(s).until = 1e9; SD.addItem(s, 'ore.ice', 3, { origin: 'mined', owner: 'ship' });
+  for (const x of SD.activitiesView(s).list) put('interior', x.reason);
+  for (const key of ['cuddle', 'massage', 'night', 'love', 'shower', 'zerog']) {
+    const t = clone(s); const r = SD.startActivity(t, key, seed % 2 === 0);
+    if (!r.ok) { put('interior', r.reason); continue; }
+    SD.recordEvents(t, r.events); for (let i = 0; i < 2000 && t.act; i++) SD.recordEvents(t, SD.tick(t, 0.1)); notes(t);
+  }
+  SD.cabin(s).nights = 3; s.companion.rel.trust = 80; s.companion.mood = 'happy';
+  { const t = clone(s); const r = SD.askShare(t); if (r.ok) { SD.recordEvents(t, r.events); notes(t); for (const x of SD.activitiesView(t).rooms) put('interior', x.name); } else put('interior', r.reason); put('interior', SD.shareCheck(t)); }
+  { const t = clone(s); SD.recordEvents(t, SD.cabinTick(t)); notes(t); for (const yes of [true, false]) { const u = clone(t); const r = SD.answerShare(u, yes); if (r.ok) { SD.recordEvents(u, r.events); notes(u); SD.setStartStage(u, 'acquaintances'); SD.recordEvents(u, SD.cabinTick(u)); notes(u); } else put('interior', r.reason); } }
+  { const t = clone(s); t.companion.mood = 'happy'; t.companion.cond = { energy: 80, stress: 10 }; t.companion.injury = null; SD.tipsy(t).her = 0; t.companion.wants.next = 0; for (let i = 0; i < 30; i++) { t.act = { type: 'wait', elapsed: 0, duration: 1e9 }; SD.recordEvents(t, SD.tick(t, 1)); t.act = null; } notes(t); }
+}
 const miss = [...seen].filter(([x]) => I.tr(x) === x);
 console.error('encounter kinds', kinds, 'lines', seen.size, 'untranslated', miss.length);
 const by = {}; for (const [x, w] of miss) (by[w.split(' ')[0]] = by[w.split(' ')[0]] || []).push(x);

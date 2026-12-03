@@ -282,6 +282,10 @@ function handle(events) {
       case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '')); break;
       case 'roomBuilt': sys(`Fitted: ${e.name}.`); break;
       case 'togetherNo': sys(e.line); break;
+      case 'cabinAsk': sys(e.line); if (typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
+      case 'cabinShare': if (e.line) sys(e.line); if (e.yes) sys('You share a cabin now.'); if (typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
+      case 'cabinOffer': sys(`${cs().character ? cs().character.name : 'She'} asks you to move into her cabin (Interior → her cabin).`); break;
+      case 'cabinLost': sys(`${cs().character ? cs().character.name : 'She'} moved back into her own cabin.`); break;
       case 'together': sys(`Time together: ${e.name}.`); if (e.scene && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
       case 'herDressed': sys(`${cs().character ? cs().character.name : 'She'} changed into ${e.names.join(', ')}.`); break;
       case 'dressed': sys(`You put on ${e.name}.`); break;
@@ -454,10 +458,19 @@ function renderWatch() {
   el.innerHTML = `<i class="arc" style="--p:${(w.progress * 100).toFixed(0)}%"></i>${WATCH_ICON[w.watch]} <span>Day ${w.day}</span> · `;
   el.onclick = () => { const v = SD.watchView(state); sys(`${v.watch[0].toUpperCase() + v.watch.slice(1)} watch, day ${v.day}: a new day in ${Math.floor(v.nextIn / 60)}:${String(v.nextIn % 60).padStart(2, '0')} of game time`); };
 }
+// 0.9.3: her cabin — closed until she invites you; ask to come in, ask to share a cabin, answer her offer
+const pct = c => c != null ? `${Math.round(c * 100)}% she says yes` : '';
+function cabinBlock(c) {
+  let h = `<p class="t2">` + (c.shared ? 'You live here together.' : c.invited ? 'She invited you in: open until the end of the day.' : 'Closed: her space.') + (c.nights ? ` <span>Nights together: ${c.nights}</span>` : '') + `</p><div class="btns">`;
+  if (c.offer) h += button('Yes, move in together', () => { act('answerShare', true); interiorKey = ''; render(); }, null, { primary: true, sub: 'her own wish: no roll' }) + button('Not yet', () => { act('answerShare', false); interiorKey = ''; render(); });
+  if (!c.open) h += button('Ask to come in', () => { act('askCabin'); interiorKey = ''; render(); }, c.ask.reason, { sub: esc([pct(c.ask.chance), 'she decides (dice)'].filter(Boolean).join(' · ')) });
+  if (!c.shared && !c.offer) h += button('Ask to share a cabin', () => { act('askShare'); interiorKey = ''; render(); }, c.share.reason, { sub: esc([pct(c.share.chance), 'a milestone'].filter(Boolean).join(' · ')) });
+  return h + `</div>`;
+}
 function renderInterior() {
   if (speedUI) { renderSpeed(); return; }
   const v = SD.activitiesView(state), a = state.act, her = cs().character ? cs().character.name : 'Crew';
-  const key = JSON.stringify([v.her, v.list.map(x => [x.key, x.reason, x.today, x.chance && Math.round(x.chance * 20), x.best, x.project]), a && a.type, a && Math.ceil(a.duration - a.elapsed), pendingAct, v.watch.watch, v.tipsy, v.toast, v.moments.length]);
+  const key = JSON.stringify([v.her, v.list.map(x => [x.key, x.reason, x.today, x.chance && Math.round(x.chance * 20), x.best, x.project]), a && a.type, a && Math.ceil(a.duration - a.elapsed), pendingAct, v.watch.watch, v.tipsy, v.toast, v.moments.length, v.cabin, v.rooms.length]);
   if (key === interiorKey) return;
   interiorKey = key; handlers = {};
   const mode = cs().settings.sceneMode || 'ask';
@@ -477,7 +490,7 @@ function renderInterior() {
         const sub = [`~${x.time}s`, x.price ? `${x.price} cr` : '', x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.best ? 'a good time for it' : '',
           x.project ? (x.project.done ? 'finished' : `project ${x.project.n}/${x.project.of} → ${x.project.result}`) : '', x.today ? `done today ×${x.today}` : ''].filter(Boolean).join(' · ');
         return button(esc(x.name), () => { if (mode === 'ask' && live()) { pendingAct = x.key; interiorKey = ''; render(); } else doActivity(x.key, mode !== 'short'); }, x.reason, { sub: esc(sub) });
-      }).join('') + `</div>` : r.key === 'hers' ? `<p class="t2">Her space: only when she invites you.</p>` : '') + `</div>`;
+      }).join('') + `</div>` : r.key === 'hers' ? `<p class="t2">Her space: only when she invites you.</p>` : '') + (r.key === 'hers' ? cabinBlock(v.cabin) : '') + `</div>`;
   }).join('') + `</div>`;
   if (v.moments.length) h += `<p style="margin-top:10px"><b>Moments you keep</b></p>` + v.moments.map(m => `<p class="t2">✦ Day ${m.day}: ${esc(m.text)}</p>`).join('');
   // rooms to fit at a station

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.9.2** · Ship watches, the drinks machine and being tipsy, toasts, joint projects, moments · 2026-12-02
+Build: **0.9.3** · Closeness: her cabin by invitation, intimate time, a shared cabin (layer 0.9 complete) · 2026-12-03
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,13 +12,13 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.9.2) at a glance
+## The game today (0.9.3) at a glance
 - **World:** procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
 - **Craft (0.7.0):** a workbench in the Ship tab: 1-4 stacks + an idea in your words → the model only picks a category (13: jewellery, clothes, lingerie 18+, shoes, armour patch, decor, lamp, planter, music box, drone part, treat, sculpture) → the code checks materials by tags, rolls d20 + skill + her help (fixed in the save), spends game time → a unique handmade thing named by the model (safety-checked); craft skill. Anything (handmade, found, a material) can be a gift; decor on display makes the ship cosy; a drone part helps her drones.
 - **Equipment (0.8.0):** slots for both; the captain dresses himself; she decides about clothes she is given (taste, mood, stage, dice: wears / later / not her style), may change her mind after a rest, and can be asked (an attempt with dice); in danger her suit shows; the model knows what both wear; the captain's appearance field. 0.8.1: she dresses for the moment (work / rest / date), armour and work clothes help a little, an adult wardrobe (nightwear, revealing styles, an intimate toy) and her likes / limits in the character sheet (a limit is always a calm no).
-- **Interior (0.9.0):** a full-screen interior (bridge, galley, both cabins, workshop), where she is now, five activities with her will (a light request roll), game time, effects with the daily cap and less the same day; her wishes "together" / "attention" / "calm" / "date" fulfilled aboard; scenes by the AI or short — the player's choice. 0.9.1: rituals (three days of the same thing make it yours; she notices a missed one), variety, her drone skill, room upgrades (observation dome, greenhouse, music corner, med bay: stars from the dock, gardening with a harvest, dance, tending her wound), and the card game Speed played on screen against her. 0.9.2: ship watches by the clock (morning / day / evening / night, Day N), the drinks machine «Abyss Kiss» with tipsy stages for both (dice, her speech, events, the consent line in code, hangover), toasts for big events, joint projects (a drone, a record player, a garden) and moments kept in her memory.
+- **Interior (0.9.0):** a full-screen interior (bridge, galley, both cabins, workshop), where she is now, five activities with her will (a light request roll), game time, effects with the daily cap and less the same day; her wishes "together" / "attention" / "calm" / "date" fulfilled aboard; scenes by the AI or short — the player's choice. 0.9.1: rituals (three days of the same thing make it yours; she notices a missed one), variety, her drone skill, room upgrades (observation dome, greenhouse, music corner, med bay: stars from the dock, gardening with a harvest, dance, tending her wound), and the card game Speed played on screen against her. 0.9.2: ship watches by the clock (morning / day / evening / night, Day N), the drinks machine «Abyss Kiss» with tipsy stages for both (dice, her speech, events, the consent line in code, hangover), toasts for big events, joint projects (a drone, a record player, a garden) and moments kept in her memory. 0.9.3: closeness — her cabin only by invitation (her wish or a yes to your ask), cuddles, a massage, a night together, making love (dice, her limits, her state; off-screen without 18+), an 18+ shower room and zero-g bay, a shared cabin as a milestone (your ask or her offer; lost if you drift apart).
 - **Items and trade (0.6):** everything material is an item (template, quality, condition, origin, owner); 4 station types with their own stock, gift shop and attitude; saturation both ways, a spread on every purchase; loot from wrecks, pirates, rescues, meteor streams, deep rock; wear on crates.
 - **Threat (0.5):** encounters (pirates, distress, wrecks, meteors) with visible costs and chances; she prefers an option and may insist; a full-screen turn-based fight with power distribution, abilities and her actions; losing means being boarded and her injury.
 - **Her (0.2-0.5):** Kindroid-style character and memory; energy and stress from events; trust / affinity / intimacy with stages by meaning and a daily cap; dice for attempts with pressure; her wishes (universal and from her interests, by tags), promises, refusals of risk; appreciation; reports with exact numbers; reactions to events.
@@ -26,8 +26,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. **0.9.3 — intimacy** (TZ «Інтер'єр» §5): her cabin by invitation, adult activities by stage through dice and her limits, a shared cabin as a milestone.
-2. Layer 0.10 — procedural contracts and NPCs (proposal, TZ section).
+1. Layer 0.10 — procedural contracts and NPCs (proposal, TZ section «Процедурні квести й NPC»; to agree with the owner first).
+2. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
 3. Later: skills for the captain and for her (TZ «Прогресія»), module variants, graphics.
 
 Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
@@ -42,7 +42,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (141)
+node tests/logic.test.js      # logic tests (147)
 node tests/companion.test.js  # companion + contract tests (66)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -55,7 +55,7 @@ node tests/ui.i18n.js         #   languages: switch, every tab, an encounter and
 node tests/ui.inventory.js    #   inventory, station shop, a 0.5-format save
 node tests/ui.craft.js        #   workbench: plan, craft, the result, display it, give it, Ukrainian
 node tests/ui.wardrobe.js     #   wardrobe: the captain dresses, a gift to wear, her decision, asking her, her likes / limits, Ukrainian
-node tests/ui.interior.js     #   interior: rooms, where she is, an activity with game time, a game of Speed, the watch, a drink and a moment, leaving by a tab, Ukrainian
+node tests/ui.interior.js     #   interior: rooms, where she is, an activity with game time, a game of Speed, the watch, a drink and a moment, asking to come into her cabin, leaving by a tab, Ukrainian
 ```
 Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/spacedream.html`, or `SD_PAGE=../site/index.html` for the split site.
 
@@ -71,6 +71,26 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.9.3 — closeness: her cabin, intimate time, a shared cabin (layer 0.9 complete)
+- Her cabin is her space (`cabin`, `cabinOpen`): open while her own "invite" wish waits (close, good mood, not hurt, not drunk), after a yes to "Ask to come in" (an intimacy roll, size 2; open until the end of the game day), or always in a shared cabin.
+- Activities there, each a roll with her will:
+  - "Hold each other" (comfort, from friends; fine when she is hurt).
+  - "Give her a massage" (intimacy 2, from friends).
+  - "Spend the night together" (intimacy 2, from close; evening or night watch; energy +; nights are counted).
+  - "Make love" (intimacy 3, from close).
+  - 18+ rooms: a shower room (a shower together, hot water from your own ice) and a zero-g bay; hidden without 18+.
+- Rules:
+  - Her limits (now also massage, shower, zero-g) are always a no without a roll; her likes count as "she loves it".
+  - Not when she is hurt (except a hug); drunk means a "not like this" without a roll (0.9.2).
+  - Her invitation gives +2 to rolls there.
+  - Off-screen without 18+ (the model is told so); with 18+ the model may describe it within the safety rules. Care afterwards.
+- A shared cabin, a milestone (`askShare` / `answerShare` / `cabinTick`):
+  - Your ask after 2+ nights: intimacy 3, easier with each night.
+  - Her own offer: devoted, 3+ nights, trust ≥70, a good mood, at most every 3 days. Your yes needs no roll; "not yet" stings a little.
+  - It keeps her cabin open, makes things there easier (+2), and the model knows you live together. It ends if you drift below "close".
+- Moments: her first invitation, the first night, the first time, the first shower, zero-g, moving in.
+- Tests: logic 147 (+6); `ui.interior` covers asking to come in; coverage 0 untranslated (uk, ru).
 
 ## 0.9.2 — ship watches, the drinks machine, toasts, joint projects, moments
 - Balance (owner, 02.12): getting tipsy is a little slower — +16 a round instead of +22 (tipsy after 1, merry after 3, drunk after 4-5, very drunk after ~6).

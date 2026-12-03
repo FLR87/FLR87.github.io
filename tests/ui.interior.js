@@ -97,6 +97,23 @@ const C = require('../src/companion.js');
     await pageD.screenshot({ path: 'shots/interior-drink.png', fullPage: true });
   } else console.log('she said no to the drink (dice); the drink part is skipped');
 
+  // 0.9.3: her cabin — closed; ask to come in (a game whose roll says yes), it opens, the closeness activities are there
+  const cl = SD.deserialize(SD.serialize(s)); SD.setStartStage(cl, 'close'); cl.companion.cond = { energy: 80, stress: 10 }; cl.companion.mood = 'happy';
+  for (let k = 0; k < 80; k++) { const t = SD.deserialize(SD.serialize(cl)); if (SD.askCabin(t).events[0].yes) break; cl.rng += 1; }
+  const pageC = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  pageC.on('pageerror', e => errors.push('pageerror (cabin): ' + e.message));
+  await pageC.addInitScript(v => { localStorage.setItem('spacedream.uilang', 'en'); localStorage.setItem('spacedream.save', v); }, SD.serialize(cl));
+  await pageC.goto(url); await pageC.waitForTimeout(400);
+  await pageC.click('nav button[data-view="comms"]'); await pageC.waitForTimeout(100);
+  await pageC.locator('#view-comms button', { hasText: /^Time together/ }).click(); await pageC.waitForTimeout(200);
+  if (!(await pageC.textContent('#screen-interior')).includes('Closed: her space.')) errors.push('her cabin is not shown as closed');
+  await pageC.locator('#screen-interior button', { hasText: /^Ask to come in/ }).click(); await pageC.waitForTimeout(300);
+  const cg = await pageC.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data));
+  if (!(cg.together.cabin && cg.together.cabin.until > cg.time)) errors.push('her cabin did not open after a yes');
+  const ct = await pageC.textContent('#screen-interior');
+  for (const x of ['She invited you in', 'Hold each other', 'Make love', 'Ask to share a cabin']) if (!ct.includes(x)) errors.push('cabin lacks: ' + x);
+  await pageC.screenshot({ path: 'shots/interior-cabin.png', fullPage: true });
+
   // a tab leaves the interior
   await page.click('nav button[data-view="ship"]'); await page.waitForTimeout(200);
   if (await page.evaluate(() => document.body.classList.contains('mode-interior'))) errors.push('the tab did not leave the interior');

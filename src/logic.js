@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.9.2';      // game build, shown in-game and in the file name
+  const BUILD = '0.9.3';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -768,7 +768,7 @@
   // Two lists of tags the player sets in the editor. A like makes a thing / an ask more welcome; a limit is always "no",
   // whatever the stage, the dice or her mood — no roll, no pressure, nothing lost. The hard bans of the safety filter are
   // not settable at all.
-  const ADULT_TAGS = ['lingerie', 'revealing', 'nightwear', 'toy', 'silk', 'lace', 'leather'];
+  const ADULT_TAGS = ['lingerie', 'revealing', 'nightwear', 'toy', 'silk', 'lace', 'leather', 'massage', 'shower', 'zerog'];   // 0.9.3: also activities
   function herTagList(state, key) { const ch = state.companion && state.companion.character; return ((ch && ch[key]) || []).filter(t => ADULT_TAGS.includes(t)); }
   function herLikes(state) { return state.companion && state.companion.settings && state.companion.settings.adult ? herTagList(state, 'likes') : []; }
   function herLimits(state) { return herTagList(state, 'limits'); }   // limits hold even with 18+ off
@@ -884,11 +884,12 @@
   // An activity is a proposal: she agrees, joins without much mood, or says no (the usual dice and pressure of a request).
   // It costs game time (an act, like a rest) and sometimes a thing; what it gives is computed by the game, with the daily
   // cap, less for the same activity again within a game day, more when it is something she loves (her interests by tags).
-  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop', dome: 'observation dome', greenhouse: 'greenhouse', music: 'music corner', medbay: 'med bay', bar: 'bar' };
+  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop', dome: 'observation dome', greenhouse: 'greenhouse', music: 'music corner', medbay: 'med bay', bar: 'bar', shower: 'shower room', zerog: 'zero-g bay' };
   const hasRoom = (state, k) => !!(state.ship.rooms && state.ship.rooms[k]);
   function buyRoom(state, k) {
     const R = ROOM_UPGRADES[k];
     if (!R) return fail('Unknown upgrade.');
+    if (R.adult && !(state.companion && state.companion.settings && state.companion.settings.adult)) return fail('Only with 18+ on (Settings).');
     if (!docked(state)) return fail('Upgrades are fitted at a station.');
     if (hasRoom(state, k)) return fail('Already fitted.');
     if (state.credits < R.price) return fail(`Not enough credits (${R.price} needed).`);
@@ -911,6 +912,13 @@
     tend:   { name: 'Tend her wound', room: 'medbay', time: 30, ease: 4, tags: ['care'], needsRoom: 'medbay', injured: true, fx: { stress: -6, trust: 2 }, heal: 0.5, wants: ['attention'] },
     // 0.9.2
     drink:  { name: 'Have a drink together', room: 'bar', time: 20, ease: 2, tags: ['drink', 'playful'], needsRoom: 'bar', price: 12, fx: { stress: -6, affinity: 1 }, wants: ['together', 'calm'], best: ['evening', 'night'] },
+    // 0.9.3: closeness. Her cabin is hers: only by invitation (or a shared cabin). Each is an attempt with dice, her limits and her state.
+    cuddle: { name: 'Hold each other', room: 'hers', time: 30, ease: 3, tags: ['romantic', 'calm'], invite: true, from: 'friends', check: { type: 'comfort', size: 1 }, fx: { stress: -8, trust: 1, affinity: 1 }, wants: ['date', 'calm', 'invite'], best: ['evening', 'night'] },
+    massage: { name: 'Give her a massage', room: 'hers', time: 30, ease: 1, tags: ['care', 'romantic'], invite: true, from: 'friends', check: { type: 'intimacy', size: 2 }, adultTag: 'massage', fx: { stress: -12, affinity: 1, intimacy: 1 }, wants: ['calm', 'date', 'invite'] },
+    night:  { name: 'Spend the night together', room: 'hers', time: 120, ease: 1, tags: ['romantic'], invite: true, from: 'close', check: { type: 'intimacy', size: 2 }, watch: ['evening', 'night'], fx: { energy: 25, stress: -10, intimacy: 1, trust: 1 }, wants: ['date', 'invite', 'rest'] },
+    love:   { name: 'Make love', room: 'hers', time: 60, ease: 0, tags: ['romantic'], invite: true, from: 'close', check: { type: 'intimacy', size: 3 }, intimate: true, notInjured: true, fx: { stress: -12, intimacy: 2, trust: 1, energy: -5 }, wants: ['date', 'invite'] },
+    shower: { name: 'Shower together', room: 'shower', time: 30, ease: 0, tags: ['romantic'], needsRoom: 'shower', usesOre: 'ice', from: 'close', check: { type: 'intimacy', size: 3 }, intimate: true, adult: true, adultTag: 'shower', notInjured: true, fx: { stress: -10, intimacy: 2, energy: 5 }, wants: ['date', 'invite'] },
+    zerog:  { name: 'Zero-g together', room: 'zerog', time: 40, ease: 0, tags: ['romantic', 'stars'], needsRoom: 'zerog', from: 'close', check: { type: 'intimacy', size: 3 }, intimate: true, adult: true, adultTag: 'zerog', notInjured: true, fx: { stress: -12, intimacy: 2, affinity: 1 }, wants: ['date', 'invite'] },
   };
   ACTIVITIES.coffee.best = ['morning']; ACTIVITIES.stars.best = ['evening', 'night']; ACTIVITIES.music.best = ['evening', 'night']; ACTIVITIES.dance.best = ['evening', 'night'];
   // 0.9.1: rooms bought at a station; some open activities, some make others stronger
@@ -920,6 +928,9 @@
     music:      { name: 'Music corner', price: 250, what: 'music means more; from "friends": dance' },
     medbay:     { name: 'Med bay', price: 350, what: 'her injury heals twice as fast; tend her wound' },
     bar:        { name: 'Drinks machine «Abyss Kiss»', price: 200, what: 'have a drink together, celebrate; being tipsy changes things' },
+    // 0.9.3 (18+)
+    shower:     { name: 'Shower room', price: 300, what: 'hot water from your own ice; a shower together (18+, from "close")', adult: true },
+    zerog:      { name: 'Zero-g bay', price: 450, what: 'gravity off in a padded bay: something only space can give (18+, from "close")', adult: true },
   };
   const RITUAL = { days: 3, window: 5, missAfter: 2, lapseAfter: 5, bonusStress: -3, bonusAff: 1, varietyAt: 3 };
   const TOGETHER = { again: 0.5, love: 1, partial: 0.5 };
@@ -947,6 +958,12 @@
     if (A.needsRoom && !hasRoom(state, A.needsRoom)) return `Needs the ${ROOMS[A.needsRoom]} (a station upgrade).`;
     if (A.notDocked && state.loc.kind === 'station' && !hasRoom(state, 'dome')) return 'Docked: the station blocks the view. Out in space.';
     if (A.injured && !injured(state)) return 'She is not hurt.';
+    // 0.9.3: closeness — her space, the hour, her state, her limits (a limit is always a no, no roll)
+    if (A.adult && !(state.companion.settings && state.companion.settings.adult)) return 'Only with 18+ on (Settings).';
+    if (A.adultTag && herLimits(state).includes(A.adultTag)) return `Past her limits (${A.adultTag}): always a no.`;
+    if (A.invite && !cabinOpen(state)) return 'Her cabin: only when she invites you in.';
+    if (A.watch && !A.watch.includes(watchOf(state))) return 'Only in the evening or night watch.';
+    if (A.notInjured && injured(state)) return 'She is hurt: not now.';
     if (A.usesOre && !countItem(state, 'ore.' + A.usesOre, 'ship')) return `Needs ${ORES[A.usesOre].name.toLowerCase()} in the hold.`;
     if (A.price && state.credits < A.price) return `Not enough credits (${A.price} needed).`;
     if (key === 'drink') {
@@ -964,13 +981,16 @@
     if (A.uses && !findFor(state, A.uses, true)) return `Needs ${A.uses.join(' or ')} to use up.`;
     return null;
   }
-  const askOf = (state, key) => ({ attempt: true, type: 'request', size: 1, goal: 'together_' + key, ease: ACTIVITIES[key].ease || 0, loves: lovesIt(state, key) });
-  const lovesIt = (state, key) => interests(state).some(x => ACTIVITIES[key].tags.some(t => tagFits(x.hook, [t])));
+  const askOf = (state, key) => { const A = ACTIVITIES[key], ck = A.check || { type: 'request', size: 1 };
+    return { attempt: true, type: ck.type, size: ck.size, goal: 'together_' + key, ease: (A.ease || 0) + (A.invite && cabin(state).shared ? CABIN.sharedEase : 0) + (A.check && inviteWant(state) ? CABIN.wishEase : 0), loves: lovesIt(state, key) }; };
+  const lovesIt = (state, key) => interests(state).some(x => ACTIVITIES[key].tags.some(t => tagFits(x.hook, [t]))) || (ACTIVITIES[key].adultTag ? herLikes(state).includes(ACTIVITIES[key].adultTag) : false);
   function activitiesView(state) {
     const used = key => together(state).recent.filter(r => r.key === key && Math.floor(r.t / REL.gameDay) === Math.floor(state.time / REL.gameDay)).length;
-    return { her: herRoom(state), rooms: Object.entries(ROOMS).filter(([k]) => !ROOM_UPGRADES[k] || hasRoom(state, k)).map(([k, name]) => ({ key: k, name })), rituals: ritualsView(state),
-      upgrades: Object.entries(ROOM_UPGRADES).map(([k, R]) => ({ key: k, name: R.name, price: R.price, what: R.what, have: hasRoom(state, k) })),
-      list: Object.entries(ACTIVITIES).map(([key, A]) => {
+    const adult = !!(state.companion && state.companion.settings && state.companion.settings.adult);
+    return { her: herRoom(state), rooms: Object.entries(ROOMS).filter(([k]) => !ROOM_UPGRADES[k] || hasRoom(state, k)).map(([k, name]) => ({ key: k, name: k === 'hers' && cabin(state).shared ? 'your shared cabin' : name })), rituals: ritualsView(state),
+      upgrades: Object.entries(ROOM_UPGRADES).filter(([, R]) => !R.adult || adult).map(([k, R]) => ({ key: k, name: R.name, price: R.price, what: R.what, have: hasRoom(state, k) })),
+      cabin: cabinView(state),
+      list: Object.entries(ACTIVITIES).filter(([, A]) => !A.adult || adult).map(([key, A]) => {
         let chance = null;
         if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
         const pr = A.project ? (projects(state)[A.project] || { n: 0, done: false }) : null;
@@ -1066,6 +1086,91 @@
     const m = { key, text, day: watchView(state).day };
     T.moments.push(m);
     return m;
+  }
+
+  // ---------- 0.9.3: closeness — her cabin, her invitation, a shared cabin ----------
+  // Her cabin is her space: open when she invites you (her own wish, or a yes to your ask: an intimacy roll, size 2),
+  // until the end of the game day; always open once you share a cabin. Sharing is a milestone: her yes to your ask
+  // (an intimacy roll, size 3, easier after nights together) or her own offer; it ends if you drift apart (below "close").
+  const CABIN = { sharedEase: 2, wishEase: 2, shareFrom: 'close', nightsToShare: 2, offerFrom: 'devoted', offerNights: 3, offerTrust: 70, offerEvery: 3, offerLasts: 600 };
+  function cabin(state) { const T = together(state); if (!T.cabin) T.cabin = { until: -1, shared: false, nights: 0, offer: null, lastOffer: -99, asked: 0 }; return T.cabin; }
+  const inviteWant = state => !!(state.companion && state.companion.wants && state.companion.wants.active.some(w => w.kind === 'invite'));
+  function cabinOpen(state) { const C = cabin(state); return C.shared || state.time < C.until || inviteWant(state); }
+  const stageIx = state => CHECK.stages.indexOf(state.companion.stage || relStage(state.companion.rel));
+  const dayEnd = state => (Math.floor(state.time / REL.gameDay) + 1) * REL.gameDay;
+  function cabinAskCheck(state) {
+    if (!state.companion) return 'Nobody aboard.';
+    if (state.act) return 'Busy: finish the current operation first.';
+    if (state.encounter) return 'Finish the encounter first.';
+    if (cabinOpen(state)) return 'Her cabin is open to you.';
+    if (stageIx(state) < CHECK.stages.indexOf('friends')) return 'Not yet: this comes when you are closer.';
+    return null;
+  }
+  function shareCheck(state) {
+    if (!state.companion) return 'Nobody aboard.';
+    if (state.act) return 'Busy: finish the current operation first.';
+    if (state.encounter) return 'Finish the encounter first.';
+    const C = cabin(state);
+    if (C.shared) return 'You already share a cabin.';
+    if (stageIx(state) < CHECK.stages.indexOf(CABIN.shareFrom)) return 'Not yet: this comes when you are close.';
+    if (C.nights < CABIN.nightsToShare) return `First spend a few nights together (${C.nights}/${CABIN.nightsToShare}).`;
+    return null;
+  }
+  const chanceOf = (state, raw) => { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, raw); return ck && ck.d20 !== null ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : ck ? 0 : null; };
+  const askCabinRaw = () => ({ attempt: true, type: 'intimacy', size: 2, goal: 'her_cabin', ease: 1 });
+  const askShareRaw = state => ({ attempt: true, type: 'intimacy', size: 3, goal: 'shared_cabin', ease: Math.min(4, cabin(state).nights - CABIN.nightsToShare + 2) });
+  function cabinView(state) {
+    const C = cabin(state), a = cabinAskCheck(state), sh = shareCheck(state);
+    return { open: cabinOpen(state), shared: C.shared, invited: inviteWant(state) || state.time < C.until, nights: C.nights, offer: C.offer && state.time < C.offer.until ? true : false,
+      ask: { reason: a, chance: a ? null : chanceOf(state, askCabinRaw()) }, share: { reason: sh, chance: sh ? null : chanceOf(state, askShareRaw(state)) } };
+  }
+  // ask to come in: her yes opens her cabin until the end of the day
+  function askCabin(state) {
+    const why = cabinAskCheck(state);
+    if (why) return fail(why);
+    const ck = resolveAttempt(state, askCabinRaw()); commitAttempt(state);
+    const yes = ck.outcome === 'success';
+    if (yes) cabin(state).until = dayEnd(state);
+    const mo = yes ? moment(state, 'cabin', 'the first time she let you into her cabin') : null;
+    return { ok: true, events: [{ type: 'cabinAsk', yes, outcome: ck.outcome, line: ck.line, moment: mo ? mo.text : null, fact: mo ? `A moment I keep: ${mo.text}.` : null }] };
+  }
+  function moveIn(state) {
+    const C = cabin(state); C.shared = true; C.offer = null; C.since = Math.floor(state.time);
+    celebrate(state, 'moving into one cabin');
+    const mo = moment(state, 'shared', 'the day you moved into one cabin');
+    return mo;
+  }
+  // ask her to share a cabin: her yes through dice
+  function askShare(state) {
+    const why = shareCheck(state);
+    if (why) return fail(why);
+    const ck = resolveAttempt(state, askShareRaw(state)); commitAttempt(state);
+    const yes = ck.outcome === 'success';
+    const mo = yes ? moveIn(state) : null;
+    return { ok: true, events: [{ type: 'cabinShare', yes, outcome: ck.outcome, line: ck.line, moment: mo ? mo.text : null, fact: yes ? 'The captain and I moved into one cabin. It was my choice too.' : null }] };
+  }
+  // her own offer: no roll (it is her wish); the captain says yes or not yet
+  function answerShare(state, yes) {
+    const C = cabin(state);
+    if (!C.offer || state.time >= C.offer.until) return fail('No offer.');
+    C.offer = null;
+    if (!yes) { const d = lose(state, 'affinity', 1); return { ok: true, events: [{ type: 'cabinShare', yes: false, declined: true, line: d ? `affinity −${-d}` : '' }] }; }
+    const mo = moveIn(state);
+    return { ok: true, events: [{ type: 'cabinShare', yes: true, hers: true, moment: mo ? mo.text : null, fact: 'I asked the captain to share my cabin, and they said yes.' }] };
+  }
+  // once a game day: she may offer to share; a shared cabin ends if you drift apart
+  function cabinTick(state) {
+    const C = cabin(state), events = [], day = Math.floor(state.time / REL.gameDay), c = state.companion;
+    if (C.shared && stageIx(state) < CHECK.stages.indexOf(CABIN.shareFrom)) {
+      C.shared = false; C.until = -1;
+      events.push({ type: 'cabinLost', fact: 'I moved back into my own cabin: we have drifted apart.' });
+    }
+    if (!C.shared && !C.offer && day - C.lastOffer >= CABIN.offerEvery && stageIx(state) >= CHECK.stages.indexOf(CABIN.offerFrom) && C.nights >= CABIN.offerNights &&
+        c.rel.trust >= CABIN.offerTrust && !['annoyed', 'sad'].includes(c.mood) && !injured(state)) {
+      C.lastOffer = day; C.offer = { until: Math.floor(state.time) + CABIN.offerLasts };
+      events.push({ type: 'cabinOffer' });
+    }
+    return events;
   }
 
   // ---------- 0.9.1: rituals — what you do regularly becomes yours ----------
@@ -1221,7 +1326,9 @@
       projectStep = { n: pr.n, of: P.sessions, done: pr.done, name: P.name, result: P.result };
     }
     // 0.9.2: a first time worth remembering
-    const firsts = { stars: 'the first time you watched the stars together', dance: 'your first dance together', drink: 'your first drink together', cards: 'your first game of Speed', garden: 'the first time you gardened together' };
+    const firsts = { stars: 'the first time you watched the stars together', dance: 'your first dance together', drink: 'your first drink together', cards: 'your first game of Speed', garden: 'the first time you gardened together',
+      night: 'your first night together', love: 'your first time together', shower: 'your first shower together', zerog: 'the first time in zero-g together' };
+    if (act.key === 'night' && act.outcome !== 'refused') cabin(state).nights++;   // 0.9.3
     let mo = act.outcome !== 'refused' && firsts[act.key] ? moment(state, act.key, firsts[act.key]) : null;
     if (projectStep && projectStep.done) mo = moment(state, 'project_' + A.project, PROJECTS[A.project].moment);
     // 0.9.2: being tipsy: something happens (the game picks; the model plays it)
@@ -1231,6 +1338,7 @@
     return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, scene: act.scene || !!mo || !!te, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
       watch: watchBoost ? watchOf(state) : null, toast: cel, tipsy: act.key === 'drink' ? tipsyStage(state, 'her') : null, tipsyEvent: te ? te.text : null, project: projectStep, moment: mo ? mo.text : null,
       fact: mo ? `A moment I keep: ${mo.text} with the captain.` : te && te.fact ? te.fact : null,
+      intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null, shared: A.invite ? cabin(state).shared : null,
       relLines: ch.length ? [`${ch.join(', ')} (time together: ${A.name.toLowerCase()})`] : [] }];
   }
 
@@ -1482,7 +1590,7 @@
     'act:rest': 'downtime', 'act:drill': 'mining runs', 'act:risk': 'risky work on cracked rocks',
   };
   const HOOK_KEYS = Object.keys(HOOKS);
-  const UNIVERSAL = ['rest', 'calm', 'attention', 'together', 'date', 'newPlace', 'gift'];
+  const UNIVERSAL = ['rest', 'calm', 'attention', 'together', 'date', 'newPlace', 'gift', 'invite'];
 
   function wants(state) {
     const c = state.companion;
@@ -1502,6 +1610,7 @@
       case 'attention': return 'the captain\'s attention: just talk to her';
       case 'together': return 'downtime together after the run (rest together at the station)';
       case 'date': return 'a date: downtime together at the station';
+      case 'invite': return 'the captain in her cabin: she invites them in (time together there)';
       case 'newPlace': return 'to see a new sector (an FTL jump somewhere new)';
       case 'gift': return 'a small gift from the captain';
     }
@@ -1516,7 +1625,7 @@
     return 'something';
   }
   function wantShort(w) {
-    if (w.kind !== 'hook') return { rest: 'rest', calm: 'some quiet', attention: 'your attention', together: 'time together', date: 'a date', newPlace: 'a new sector', gift: 'a gift' }[w.kind];
+    if (w.kind !== 'hook') return { rest: 'rest', calm: 'some quiet', attention: 'your attention', together: 'time together', date: 'a date', newPlace: 'a new sector', gift: 'a gift', invite: 'come to her cabin' }[w.kind];
     const [k, v] = w.hook.split(':');
     if (k === 'ore') return `${ORES[v].name} ×${w.need}` + (w.got ? ` (${w.got}/${w.need})` : '');
     if (k === 'tag') return `a gift: ${v}`;
@@ -1546,6 +1655,9 @@
     if (k.stress > 55) add(needs, { kind: 'calm' });
     if (state.time - W.lastTalk > WANT.attentionAfter) add(needs, { kind: 'attention' });
     if (stage >= 3) add(wishes, { kind: 'date' });
+    // 0.9.3: close and in a good mood, she invites the captain in herself (not hurt, not drunk, not already living together)
+    if (stage >= 3 && ['happy', 'tender', 'playful', 'excited', 'calm'].includes(c.mood || 'calm') && k.energy > 40 && k.stress < 50 && !injured(state) &&
+        !(state.together && cabin(state).shared) && !(state.together && STAGE_IX(tipsyStage(state, 'her')) >= STAGE_IX('drunk'))) add(wishes, { kind: 'invite' });
     else if (stage === 2) add(wishes, { kind: 'together' });
     if (state.time - W.lastNew > WANT.newPlaceAfter) add(wishes, { kind: 'newPlace' });
     if (state.time - lastGift > WANT.giftAfter) add(wishes, { kind: 'gift' });
@@ -1620,7 +1732,7 @@
       const h = w.hook || '';
       let done = false;
       if (e.type === 'rested') done = ['rest', 'calm', 'together', 'date'].includes(w.kind) || h === 'act:rest';
-      else if (e.type === 'together') done = ACTIVITIES[e.key].wants.includes(w.kind) && (w.kind !== 'date' || CHECK.stages.indexOf(state.companion.stage || relStage(state.companion.rel)) >= 3) ||
+      else if (e.type === 'together') done = ACTIVITIES[e.key].wants.includes(w.kind) && (w.kind !== 'date' || CHECK.stages.indexOf(state.companion.stage || relStage(state.companion.rel)) >= 3) && (w.kind !== 'invite' || e.outcome !== 'refused') ||
         (w.hook && ACTIVITIES[e.key].tags.some(t => tagFits(w.hook, [t])));
       else if (e.type === 'gift') {
         done = !e.returned && (w.kind === 'gift' || w.kind === 'calm' || giftFits(h, e));
@@ -2425,6 +2537,7 @@
       herThings: items(state).filter(x => x.owner === 'her').map(itemName),
       decor: decorItems(state).map(itemName), cosiness: cosiness(state),
       watch: watchView(state).watch, gameDay: watchView(state).day,
+      cabin: state.together && state.together.cabin ? { shared: state.together.cabin.shared, open: cabinOpen(state), offer: !!(state.together.cabin.offer && state.time < state.together.cabin.offer.until) } : null,
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
@@ -2480,8 +2593,14 @@
         (e.toast ? ` It is a toast: to ${e.toast}.` : '') + (e.tipsyEvent ? ' ' + e.tipsyEvent : '') +
         (e.project ? (e.project.done ? ` You finished it together: ${e.project.result}. A real thing you made together.` : ` Progress on the project: ${e.project.n}/${e.project.of}.`) : '') +
         (e.moment ? ` This is a moment you will keep: ${e.moment}. Play it out fully.` : '') +
+        (e.intimate ? (e.offscreen ? ' Keep the intimate part off-screen (a fade to black, a warm mention afterwards); no description.' : ' Adult mode is on: you may describe it openly, within the safety rules, between adults, as yourself; only what the game decided happened.') + ' Afterwards: closeness and care.' : '') +
         (e.outcome === 'partial' ? '. You went along, but your heart was not quite in it.' : e.loves ? '. You love this.' : '.') + (e.again ? ' (Again today: it is nice, but not new.)' : '') + (e.scene ? ' Play the moment out: a short scene, in character.' : '')];
       case 'togetherNo': return [2, `The captain suggested: ${e.name.toLowerCase()}. You said no for now (the game decided; play it in character, kindly or not).`];
+      case 'cabinAsk': return [2, e.yes ? 'The captain asked to come into your cabin, and you said yes: it is open to them tonight.' : 'The captain asked to come into your cabin. Not tonight: you said no (the game decided; play it in character, kindly).'];
+      case 'cabinShare': return [3, e.yes ? (e.hers ? 'You asked the captain to share your cabin, and they said yes. You live in one cabin now.' : 'The captain asked you to share a cabin, and you said yes. You live in one cabin now.') + ' A big step: play it out.'
+        : e.declined ? 'You asked the captain to share a cabin; they said not yet. It stings a little, but you understand.' : 'The captain asked you to share a cabin. Not yet: you said no (the game decided; play it kindly, it is not a no to them).'];
+      case 'cabinOffer': return [3, 'You feel ready to ask the captain to share your cabin, to live together aboard. Ask them, in your own words.'];
+      case 'cabinLost': return [3, 'You have drifted apart, and you moved back into your own cabin. Say it, in your own way.'];
       case 'togetherStart': return [0, `You and the captain began: ${e.name.toLowerCase()}.`];
       case 'herDressed': return [1, `You changed into ${e.names.join(', ')} for the work ahead.`];
       case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
@@ -2591,6 +2710,10 @@
       case 'askWear': return e.line + (e.yes ? ` · she puts on ${e.name}` : '');
       case 'herDressed': return `${name} changed into ${e.names.join(', ')}.`;
       case 'togetherNo': return `${e.line} · ${name} says not now`;
+      case 'cabinAsk': return `${e.line} · ` + (e.yes ? `${name} lets you in` : `${name}: not tonight`) + (e.moment ? ` · a moment: ${e.moment}` : '');
+      case 'cabinShare': return e.declined ? `You said not yet to sharing a cabin` + (e.line ? ` · ${e.line}` : '') : (e.line ? `${e.line} · ` : '') + (e.yes ? `You share a cabin now` : `${name}: not yet`) + (e.moment ? ` · a moment: ${e.moment}` : '');
+      case 'cabinOffer': return `${name} asks you to share her cabin`;
+      case 'cabinLost': return `${name} moved back into her own cabin`;
       case 'roomBuilt': return null;
       case 'together': return `Time together: ${e.name}` + (e.toast ? ` · a toast to ${e.toast}` : '') + (e.tipsy && e.tipsy !== 'sober' ? ` · ${name} is ${e.tipsy}` : '') + (e.project ? (e.project.done ? ` · finished: ${e.project.result}` : ` · ${e.project.n}/${e.project.of}`) : '') + (e.moment ? ` · a moment: ${e.moment}` : '') + (e.watch ? ` · the ${e.watch} watch suits it` : '') + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
       default: return null;
@@ -2621,7 +2744,8 @@
         if (e.fact && !extra.fact) extra.fact = e.fact;   // 0.9.2: any event may carry a memory (a moment, a secret)
         if (e.type === 'crafted' || e.type === 'askWear') extra.noteKind = 'roll';
         if (e.type === 'herDressed' || e.type === 'together') extra.noteKind = 'want';
-        if (e.type === 'togetherNo') extra.noteKind = 'roll';
+        if (e.type === 'togetherNo' || e.type === 'cabinAsk' || (e.type === 'cabinShare' && e.line)) extra.noteKind = 'roll';
+        if (e.type === 'cabinOffer' || e.type === 'cabinShare' && e.yes) extra.noteKind = 'want';
         pushCompanionEvent(state, e.type, importance, text, extra);
       }
       // relationship changes from an encounter or a gift: their own coloured lines, after the event
@@ -2967,7 +3091,7 @@
       if (act.type === 'craft' && act.job.help) energyAdd(state, -0.05 * dt);
       if (state.companion) { const cz = cosiness(state); if (cz) stressAdd(state, -DECOR.perSec * cz * dt); }   // 0.7.1: a cosy ship
       if (state.companion) tipsyTick(state, dt);   // 0.9.2
-      if (state.companion) { const dd = Math.floor(state.time / REL.gameDay), T = together(state); if (T.lastDay !== dd) { T.lastDay = dd; ritualsTick(state); } }   // 0.9.1: missed rituals, once a game day   // her drones and hands at the bench
+      if (state.companion) { const dd = Math.floor(state.time / REL.gameDay), T = together(state); if (T.lastDay !== dd) { T.lastDay = dd; ritualsTick(state); events.push(...cabinTick(state)); } }   // 0.9.3: her cabin, once a game day   // 0.9.1: missed rituals, once a game day   // her drones and hands at the bench
       if (act.type === 'rest') { energyAdd(state, 3 * dt); stressAdd(state, -1.5 * dt); }
       act.elapsed = Math.min(act.duration, act.elapsed + dt);
       if (act.type === 'travel') {
@@ -3213,6 +3337,7 @@
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
