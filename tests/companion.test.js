@@ -659,6 +659,45 @@ test('0.4.8: the classifier hears concrete promises; she knows them; vague or un
   assert.ok(/The captain promised you .*a trip to a new sector \(~10 min left\)/.test(p2));
 });
 
+test('0.11.3 course orders: the classifier names a target from the list; the game flies it; she hears the result before she answers', async () => {
+  const sys = C.classifyPrompt('Lyra', '', 'x', [], [])[0].content;
+  assert.ok(/"course":"<one of: contract, station, inward, outward, ore:ice/.test(sys) && /not a question about the way/.test(sys));
+  assert.deepStrictEqual(C.parseClassify('{"attempt":false,"course":"contract"}'), { attempt: false, course: 'contract' });
+  assert.deepStrictEqual(C.parseClassify('{"attempt":false,"course":"the moon"}'), { attempt: false });
+  // without a model: keywords (an order needs a verb of going; a question is not an order)
+  assert.strictEqual(C.courseKeywords('Ліро, вези нас до активного квесту'), 'contract');
+  assert.strictEqual(C.courseKeywords('давай додому'), 'station');
+  assert.strictEqual(C.courseKeywords('летимо глибше'), 'outward');
+  assert.strictEqual(C.courseKeywords('стоп двигуни'), 'stop');
+  assert.strictEqual(C.courseKeywords('fly us to the nearest ice'), 'ore:ice');
+  assert.strictEqual(C.courseKeywords('куди летіти до квесту?'), null);
+  assert.strictEqual(C.courseKeywords('я люблю лід'), null);
+  // the whole loop with a model that only names the target
+  const s = SD.newGame(5); s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory(); s.lastEncounter = 1e9;
+  let k = null; for (let e = 0; e < 80 && !k; e++) { s.time = e * SD.CONTRACT.refresh; k = SD.board(s).offers.find(o => o.dest === 1 && o.type === 'delivery'); }
+  SD.takeContract(s, k.id);
+  let seen = '';
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) return { text: '{"attempt":false,"course":"contract"}', cost: 0 };
+    seen = msgs.map(m => m.content).join('\n'); return { text: 'Course laid in.', cost: 0 };
+  } };
+  const comp = C.create({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, llm, now: () => s.time });
+  const onCourse = to => { const r = SD.orderCourse(s, to); SD.recordEvents(s, r.events); return SD.drainEvents(s); };
+  await comp.chat('Lyra, take us to the contract', SD.getState(s), [], SD.relView(s), { decide: decideWith(s), onCourse });
+  assert.strictEqual(s.act.type, 'jump', 'docked: the autopilot starts with the jump');
+  assert.ok(/At the captain's word you set the autopilot to the contract/.test(seen), seen.slice(-600));
+  assert.ok(/Never claim you set, changed or will set a course on your own/.test(seen));
+  // a refused course: she hears why
+  const t = SD.newGame(5); t.companion.character = C.defaultCharacter(); t.companion.memory = C.newMemory(); seen = '';
+  const comp2 = C.create({ character: t.companion.character, memory: t.companion.memory, settings: t.companion.settings, llm, now: () => t.time });
+  await comp2.chat('Lyra, take us to the contract', SD.getState(t), [], SD.relView(t), { decide: decideWith(t), onCourse: to => { const r = SD.orderCourse(t, to); SD.recordEvents(t, r.events); return SD.drainEvents(t); } });
+  assert.ok(/the game cannot set that course: There is no contract to follow/.test(seen));
+  // the test stub hears it too
+  const u = setup(); let got = null;
+  await u.comp.chat('Ліро, вези нас додому', SD.getState(u.s), [], SD.relView(u.s), { decide: decideWith(u.s), onCourse: to => { got = to; return []; } });
+  assert.strictEqual(got, 'station');
+});
+
 test('0.5.0: during an encounter she may talk about pirates and scanners (real danger), and knows what she would choose', () => {
   const ev = { type: 'encounter', importance: 3, text: SD.eventInfo({ type: 'encounter', desc: 'A Pirate cutter cuts across our course and demands cargo.', prefer: 'Pay them off', insist: true })[1] };
   assert.ok(/You think we should: Pay them off, and you feel strongly about it/.test(ev.text));

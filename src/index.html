@@ -286,6 +286,7 @@ function say(text) { jpush('her', String(text), false, true); }   // her canned 
 function line(arr) { if (!live()) say(pick(arr)); }
 function sys(text) { jpush('sys', String(text)); }   // the game's own lines: into the journal
 
+const COURSE_WHY = { order: 'stopped by the captain', encounter: 'something in our path', fuel: 'fuel too low for the rest of the way', oxygen: 'oxygen is low', towed: 'towed to the station', nothing: 'no charted rock left to scan here', failed: 'the next leg could not start' };
 function onEvents(events) { handle(events); SD.recordEvents(state, events); }
 function handle(events) {
   for (const e of events) {
@@ -297,6 +298,10 @@ function handle(events) {
         else if (e.target === 'point') sys('Stopped in open space.');
         else { line(e.hazard ? LINES.arrive_hazard : e.ore === 'crystal' ? LINES.arrive_crystal : LINES.arrive_asteroid); sys('Arrived at ' + SD.ORES[e.ore].name + ' asteroid.'); }
         sel = null; break;
+      case 'courseSet': sys(`Autopilot: ${e.desc}` + (e.legs > 1 ? ` · ${e.legs} legs` : '')); sel = null; mapKey = ''; break;   // 0.11.3
+      case 'courseNo': sys(`No course: ${e.reason}`); break;
+      case 'courseDone': sys('Autopilot: we are there.'); break;
+      case 'courseStopped': sys(`Autopilot off: ${COURSE_WHY[e.why] || e.why}` + (e.reason ? ` (${e.reason})` : '') + '.'); break;
       case 'charted': sys(`Sensors charted ${e.rocks} new rock${e.rocks === 1 ? '' : 's'}.`); mapKey = ''; break;
       case 'scanned': sys(`Scan: ${e.left} units, ${SD.DRILL.names[e.stability]}${e.rich ? ', rich vein' : ''}.`); break;
       case 'upgrade': sys(`${e.name} upgraded to level ${e.level}.`); break;
@@ -743,7 +748,7 @@ let handlers = {};
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu, conMenu, dropArm, state.contracts && state.contracts.active.map(c => c.id + ':' + c.scans), state.contracts && Math.floor(state.time / 30)]);
+  const key = JSON.stringify([state.course && [state.course.desc, state.course.i], enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu, conMenu, dropArm, state.contracts && state.contracts.active.map(c => c.id + ':' + c.scans), state.contracts && Math.floor(state.time / 30)]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
@@ -765,8 +770,11 @@ function renderPanel() {
   } else if (a) {
     const label = a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : a.target.kind === 'point' ? 'Heading into open space' : 'En route to asteroid')
       : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : a.type === 'craft' ? 'Working at the workbench' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
+    const cv = SD.courseView(state);   // 0.11.3: the autopilot she flies on the captain's order
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
-      (a.type === 'travel' ? `<div class="btns one">${button('Stop engines', () => act('stopTravel'), null, { sub: 'halt here, keep unused fuel' })}</div>` : '') + `</div>`;
+      (cv ? `<p class="t2">🧭 <span>Autopilot</span>: <span>${esc(cv.desc)}</span> · <span>leg ${cv.step} of ${cv.of}</span></p>` : '') +
+      (a.type === 'travel' || cv ? `<div class="btns${a.type === 'travel' && cv ? '' : ' one'}">` + (a.type === 'travel' ? button('Stop engines', () => act('stopTravel'), null, { sub: 'halt here, keep unused fuel' }) : '') +
+        (cv ? button('Autopilot off', () => act('cancelCourse'), null, { sub: 'finish this leg, then wait' }) : '') + `</div>` : '') + `</div>`;
   } else if (sel) {
     const c = SD.travelCost(state, sel);
     let title, info;

@@ -2780,6 +2780,107 @@ test('0.11.2 the route: depth and jumps counted by the game; the map points to t
   assert.strictEqual(SD.navView(s), null);
 });
 
+test('0.11.3 course orders: to a contract in the next sector — fly to the station, jump, arrive; the game flies leg by leg', () => {
+  const s = SD.newGame(5); s.lastEncounter = 1e9;   // no encounters in this test
+  const k = findOffer(s, o => o.dest === 1 && o.type === 'delivery');
+  assert.ok(SD.takeContract(s, k.id).ok);
+  const rock = SD.sectorOf(s).asteroids.find(a => SD.rockSeen(s, a));
+  s.loc = { kind: 'asteroid', id: rock.id }; s.pos = { x: rock.x, y: rock.y };
+  const r = SD.orderCourse(s, 'contract');
+  assert.ok(r.ok, r.reason);
+  assert.strictEqual(r.events[0].type, 'courseSet'); assert.strictEqual(r.events[0].legs, 2);
+  assert.ok(/the station → FTL outward/.test(r.events[0].route), r.events[0].route);
+  assert.strictEqual(s.act.type, 'travel');
+  assert.deepStrictEqual(SD.courseView(s).step, 1);
+  const ev = run(s, 120);
+  assert.ok(ev.some(e => e.type === 'jumped'), 'jumped');
+  assert.ok(ev.some(e => e.type === 'courseDone'), 'done');
+  assert.strictEqual(s.sector, 1); assert.strictEqual(s.loc.kind, 'station'); assert.strictEqual(s.course, null);
+  assert.strictEqual(SD.getState(s).course, null);
+});
+
+test('0.11.3 course orders: the code checks — fuel for the whole way, busy, unknown targets, nothing to do; ore picks a safe rock; her refusal stands', () => {
+  const s = SD.newGame(5);
+  assert.ok(!SD.orderCourse(s, 'teleport').ok);
+  assert.ok(!SD.orderCourse(s, 'station').ok, 'already docked');
+  assert.ok(!SD.orderCourse(s, 'inward').ok, 'nothing below depth 0');
+  assert.ok(!SD.orderCourse(s, 'contract').ok, 'no contract');
+  const no = SD.orderCourse(s, 'contract');
+  assert.strictEqual(no.events[0].type, 'courseNo'); assert.ok(no.events[0].reason);
+  s.ship.fuel = 20;
+  const f = SD.orderCourse(s, 'outward');
+  assert.ok(!f.ok && /Not enough fuel for the whole way/.test(f.reason), f.reason);
+  s.ship.fuel = 100;
+  // ore: the nearest rock with that ore, a stable one before a cracked one
+  const sec = SD.sectorOf(s), seen = sec.asteroids.filter(a => SD.rockSeen(s, a));
+  const ore = seen[0].ore;
+  const o = SD.orderCourse(s, 'ore:' + ore);
+  assert.ok(o.ok, o.reason);
+  const tgt = sec.asteroids[s.act.target.id];
+  assert.strictEqual(tgt.ore, ore);
+  const safe = seen.filter(a => a.ore === ore && !a.hazard);
+  if (safe.length) assert.ok(!tgt.hazard, 'a stable rock first');
+  // busy: drilling or a fight
+  const b = SD.newGame(5); b.act = { type: 'drill', elapsed: 0, duration: 5 };
+  assert.ok(/Busy/.test(SD.orderCourse(b, 'outward').reason));
+  // her refusal: only cracked rocks of that ore left -> she will not fly there
+  const h = SD.newGame(5), hs = SD.sectorOf(h);
+  const cracked = hs.asteroids.find(a => a.hazard);
+  if (cracked) {
+    h.fog = {}; SD.reveal(h, cracked.x, cracked.y, 5);
+    const others = hs.asteroids.filter(a => a.ore === cracked.ore && !a.hazard && SD.rockSeen(h, a));
+    for (const a of others) h.mined[hs.id + ':' + a.id] = a.amount;
+    h.companion.refusal = { goal: 'risk:drill', t: 0, until: h.time + 600, overruled: 0 };
+    const rr = SD.orderCourse(h, 'ore:' + cracked.ore);
+    assert.ok(!rr.ok && /refuses/.test(rr.reason), rr.reason);
+  }
+});
+
+test('0.11.3 course orders: stop on an order, a manual flight takes the helm, a survey flies to a rock to scan', () => {
+  const s = SD.newGame(5); s.lastEncounter = 1e9;
+  const rock = SD.sectorOf(s).asteroids.find(a => SD.rockSeen(s, a));
+  s.loc = { kind: 'asteroid', id: rock.id }; s.pos = { x: rock.x, y: rock.y };
+  assert.ok(SD.orderCourse(s, 'station').ok);
+  run(s, 1);
+  const st = SD.orderCourse(s, 'stop');
+  assert.ok(st.ok && st.events.some(e => e.type === 'courseStopped') && st.events.some(e => e.type === 'stopped'));
+  assert.strictEqual(s.act, null); assert.strictEqual(s.course, null);
+  assert.ok(!SD.orderCourse(s, 'stop').ok, 'nothing to stop');
+  // a manual flight cancels the course
+  assert.ok(SD.orderCourse(s, 'outward').ok);
+  assert.ok(s.course);
+  s.act = null; assert.ok(SD.startTravel(s, { kind: 'asteroid', id: rock.id }).ok);
+  assert.strictEqual(s.course, null);
+  // Stop engines turns the autopilot off too
+  s.act = null; s.loc = { kind: 'space' };
+  assert.ok(SD.orderCourse(s, 'station').ok);
+  assert.ok(SD.stopTravel(s).events.some(e => e.type === 'courseStopped'));
+  // a survey here: to the nearest charted rock not yet scanned
+  const v = SD.newGame(21); v.lastEncounter = 1e9;
+  const k = findOffer(v, o => o.type === 'survey' && o.dest === 0);
+  SD.takeContract(v, k.id);
+  const c = SD.orderCourse(v, 'contract');
+  assert.ok(c.ok, c.reason);
+  assert.strictEqual(v.act.target.kind, 'asteroid');
+  const ev = run(v, 120);
+  assert.ok(ev.some(e => e.type === 'courseDone'));
+  assert.strictEqual(v.loc.kind, 'asteroid');
+});
+
+test('0.11.3 course orders: an encounter on the way turns the autopilot off', () => {
+  let stopped = null;
+  for (let seed = 1; seed < 80 && !stopped; seed++) {
+    const s = SD.newGame(seed); s.stats.trips = 10; s.sector = 2; s.pos = SD.stationPos(s); s.loc = { kind: 'station' };
+    const far = SD.sectorOf(s).asteroids.filter(a => SD.rockSeen(s, a)).sort((a, b) => b.y - a.y)[0];
+    if (!far) continue;
+    s.loc = { kind: 'asteroid', id: far.id }; s.pos = { x: far.x, y: far.y };
+    if (!SD.orderCourse(s, 'station').ok) continue;
+    const ev = run(s, 90);
+    if (ev.some(e => e.type === 'encounter')) stopped = ev.find(e => e.type === 'courseStopped');
+  }
+  assert.ok(stopped && stopped.why === 'encounter', JSON.stringify(stopped));
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

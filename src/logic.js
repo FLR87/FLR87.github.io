@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.11.2';      // game build, shown in-game and in the file name
+  const BUILD = '0.11.3';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2913,6 +2913,99 @@
     const atTarget = target && target.kind === 'station' && docked(state);
     return { id: a.id, title: contractTitle(state, a), route: r, step, target, atTarget, chosen: contracts(state).track === a.id };
   }
+  // ---------- 0.11.3: course orders — the captain asks her to take the ship somewhere; the game plans and flies it ----------
+  // The model only names a target from a fixed list; the code checks it (charted, fuel, oxygen, busy, her refusal of
+  // risk) and flies it leg by leg: to the station, FTL jumps, then to the target. It stops for trouble or on an order.
+  const COURSE = { reserve: 5, minO2: 25, targets: ['contract', 'station', 'inward', 'outward', 'stop'] };
+  const COURSE_ASK = { contract: 'to the tracked contract', station: 'to the station', inward: 'one sector inward', outward: 'one sector outward', stop: 'to stop' };
+  const COURSE_WHY = { order: 'the captain stopped it', encounter: 'something in our path', fuel: 'fuel is too low for the rest of the way', oxygen: 'oxygen is low', towed: 'we were towed', nothing: 'no charted rock left to scan here', failed: 'the next leg could not start' };
+  function courseTargetOk(to) { return typeof to === 'string' && (COURSE.targets.includes(to) || (/^ore:[a-z]+$/.test(to) && !!ORES[to.slice(4)])); }
+  function rockToScan(state) {
+    const sec = sectorOf(state), p = state.pos;
+    return sec.asteroids.filter(x => rockSeen(state, x) && !scanned(state, sec, x))
+      .sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0] || null;
+  }
+  function legWords(l) {
+    return l.k === 'jump' ? `FTL ${l.dir > 0 ? 'outward' : 'inward'}` : l.k === 'scanRock' ? 'a rock to scan' : l.target.kind === 'station' ? 'the station' : `${ORES[l.ore].name} rock`;
+  }
+  function planCourse(state, to) {
+    if (!courseTargetOk(to) || to === 'stop') return fail('Unknown course.');
+    if (state.encounter) return fail('Not now: deal with what is in front of the ship first.');
+    if (state.act && state.act.type !== 'travel') return fail('Busy: finish the current operation first.');
+    const atStation = docked(state) && !state.act;
+    const toStation = atStation ? [] : [{ k: 'fly', target: { kind: 'station' } }];
+    let legs, desc;
+    if (to === 'station') {
+      if (atStation) return fail('We are already docked.');
+      legs = toStation; desc = 'to the station';
+    } else if (to === 'inward' || to === 'outward') {
+      const dir = to === 'outward' ? 1 : -1;
+      if (state.sector + dir < 0) return fail('No charted sector in that direction.');
+      legs = toStation.concat([{ k: 'jump', dir }]); desc = dir > 0 ? 'one sector outward' : 'one sector inward';
+    } else if (to === 'contract') {
+      const a = trackedContract(state);
+      if (!a) return fail('There is no contract to follow.');
+      const r = routeOf(state, a);
+      legs = r.here ? [] : toStation.concat(Array.from({ length: r.jumps }, () => ({ k: 'jump', dir: r.dir })));
+      if (r.goal === 'scan') legs.push({ k: 'scanRock' });
+      else if (r.here) { if (atStation) return fail('We are already here: hand it over at the station.'); legs = toStation; }
+      if (r.goal === 'scan' && r.here && !rockToScan(state)) return fail('No charted rock left to scan here: explore the sector first.');
+      desc = `to the contract: ${contractTitle(state, a)}`;
+    } else {
+      const ore = to.slice(4), sec = sectorOf(state), p = state.pos;
+      const rocks = sec.asteroids.filter(x => x.ore === ore && rockSeen(state, x) && asteroidLeft(state, sec, x) > 0 && !(state.loc.kind === 'asteroid' && state.loc.id === x.id))
+        .sort((x, y) => (x.hazard - y.hazard) || (Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y)));
+      if (!rocks.length) return fail(`No charted ${ORES[ore].name} rock with ore left in this sector.`);
+      if (rocks[0].hazard && refusalActive(state)) return fail('She refuses to fly to a cracked rock right now; you can fly there yourself.');
+      legs = [{ k: 'fly', target: { kind: 'asteroid', id: rocks[0].id }, ore }]; desc = `to the nearest ${ORES[ore].name} rock`;
+    }
+    if (!legs.length) return fail('We are already there.');
+    // what the whole way costs: the flight in this sector and every jump (a scan target in another sector is not known yet)
+    const first = legs[0].k === 'fly' ? travelCost(state, legs[0].target) : null;
+    const jumps = legs.filter(l => l.k === 'jump').length;
+    const need = (first ? first.fuel : 0) + jumps * CFG.jumpFuel + COURSE.reserve;
+    if (state.ship.fuel < need) return fail(`Not enough fuel for the whole way: about ${need} needed, ${Math.floor(state.ship.fuel)} in the tank.`);
+    if (!atStation && state.ship.o2 < COURSE.minO2 && !(legs[0].k === 'fly' && legs[0].target.kind === 'station')) return fail('Oxygen is low: dock first.');
+    return { ok: true, legs, desc, route: legs.map(legWords).join(' → '), fuel: need, events: [] };
+  }
+  function courseLeg(state) {
+    const C = state.course, l = C.legs[C.i];
+    if (!l) { state.course = null; return [{ type: 'courseDone', desc: C.desc }]; }
+    let r;
+    if (l.k === 'fly') r = startTravel(state, l.target, true);
+    else if (l.k === 'jump') r = startJump(state, l.dir);
+    else {
+      const rock = rockToScan(state);
+      if (!rock) { state.course = null; return [{ type: 'courseStopped', why: 'nothing', desc: C.desc }]; }
+      r = startTravel(state, { kind: 'asteroid', id: rock.id }, true);
+    }
+    if (!r.ok) { state.course = null; return [{ type: 'courseStopped', why: 'failed', reason: r.reason, desc: C.desc }]; }
+    return r.events;
+  }
+  // the captain's order, as the classifier heard it: set the course, or say why not (her answer follows the result)
+  function orderCourse(state, to) {
+    if (to === 'stop') {
+      const evs = [];
+      if (state.course) { evs.push({ type: 'courseStopped', why: 'order', desc: state.course.desc }); state.course = null; }
+      if (state.act && state.act.type === 'travel') evs.push(...stopTravel(state).events);
+      return evs.length ? { ok: true, events: evs } : { ok: false, reason: 'The engines are already quiet.', events: [{ type: 'courseNo', to, reason: 'the engines are already quiet' }] };
+    }
+    const plan = planCourse(state, to);
+    if (!plan.ok) return { ok: false, reason: plan.reason, events: [{ type: 'courseNo', to, reason: plan.reason }] };
+    if (state.act) { state.act = null; state.loc = { kind: 'space' }; }   // a flight under way: turn onto the new course
+    state.course = { to, legs: plan.legs, i: 0, desc: plan.desc, route: plan.route };
+    const evs = [{ type: 'courseSet', to, desc: plan.desc, route: plan.route, legs: plan.legs.length }];
+    return { ok: true, events: evs.concat(courseLeg(state)) };
+  }
+  function cancelCourse(state) {
+    if (!state.course) return fail('No autopilot course.');
+    const desc = state.course.desc; state.course = null;
+    return { ok: true, events: [{ type: 'courseStopped', why: 'order', desc }] };
+  }
+  function courseView(state) {
+    const C = state.course;
+    return C ? { to: C.to, desc: C.desc, route: C.route, step: Math.min(C.i + 1, C.legs.length), of: C.legs.length } : null;
+  }
   function contractsView(state) {
     const C = contracts(state), here = docked(state);
     const view = a => ({ id: a.id, type: a.type, title: contractTitle(state, a), pay: a.pay, why: CONTRACT_WHY[a.type][a.why || 0], npc: npcCard(state, npcOf(state, npcIdFor(a))),
@@ -2964,6 +3057,7 @@
       contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
         route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
         ready: contractReady(state, a) }; }) : [],
+      course: state.course ? { desc: state.course.desc, route: state.course.route, leg: state.course.i + 1, of: state.course.legs.length } : null,   // 0.11.3: the autopilot
       people: contactsView(state).slice(0, 6).map(p => ({ name: p.name, role: p.role, station: p.station, traits: p.traits, attitude: p.attName, facts: p.facts.slice(-2) })),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
@@ -2981,6 +3075,10 @@
       case 'depart': return [1, e.target === 'station' ? 'We set course back to the station.' : e.target === 'point' ? 'We headed out into open space to look around.' : 'We left for an asteroid.'];
       case 'charted': return [0, `The sensors charted ${e.rocks} more rock${e.rocks === 1 ? '' : 's'} in this sector.`];
       case 'stopped': return [1, 'The captain cut the engines mid-flight; we are drifting.'];
+      case 'courseSet': return [2, `At the captain's word you set the autopilot ${e.desc} (${e.route}). The game flies it leg by leg and stops for trouble.`];
+      case 'courseNo': return [2, `The captain asked you to fly ${COURSE_ASK[e.to] || (String(e.to).startsWith('ore:') ? 'to a ' + String(e.to).slice(4) + ' rock' : e.to)}, but the game cannot set that course: ${e.reason}`];
+      case 'courseDone': return [1, `The autopilot got us there: ${e.desc}.`];
+      case 'courseStopped': return [e.why === 'order' ? 1 : 2, `The autopilot is off (${COURSE_WHY[e.why] || e.why}${e.reason ? ': ' + e.reason : ''}); the captain has the helm.`];
       case 'arrive':
         if (e.target === 'station') return [1, 'We docked at the station.'];
         if (e.target === 'point') return [0, 'We stopped in open space.'];
@@ -3356,8 +3454,9 @@
   // ---------- actions: each returns { ok, reason?, events[] } ----------
   const fail = reason => ({ ok: false, reason, events: [] });
 
-  function startTravel(state, target) {
+  function startTravel(state, target, auto) {
     if (state.act) return fail('Busy: finish the current operation first.');
+    if (!auto) state.course = null;   // 0.11.3: the captain takes the helm
     if (target.kind === state.loc.kind && target.id === state.loc.id && target.kind !== 'point') return fail('Already here.');
     if (target.kind === 'asteroid') { const ra = sectorOf(state).asteroids[target.id]; if (ra && !rockSeen(state, ra)) return fail('Not charted yet: fly closer first.'); }
     const c = travelCost(state, target);
@@ -3378,7 +3477,9 @@
     if (!a || a.type !== 'travel') return fail('Not flying.');
     state.act = null;
     state.loc = { kind: 'space' };
-    return { ok: true, events: [{ type: 'stopped', fuelSaved: Math.round(a.fuelTotal - a.fuelSpent) }] };
+    const ev = [{ type: 'stopped', fuelSaved: Math.round(a.fuelTotal - a.fuelSpent) }];
+    if (state.course) { ev.push({ type: 'courseStopped', why: 'order', desc: state.course.desc }); state.course = null; }
+    return { ok: true, events: ev };
   }
 
   function startDrill(state, mode) {
@@ -3609,6 +3710,7 @@
           dockRefill(state);
           events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name });
         }
+        if (state.course && (act.type === 'travel' || act.type === 'jump') && !state.encounter) { state.course.i++; events.push(...courseLeg(state)); }   // 0.11.3: the next leg
       }
     }
 
@@ -3621,6 +3723,10 @@
     else if (state.ship.hull <= 0) events.push(...tow(state, 'hull').events);
     if (state.companion) { events.push(...wantsTick(state)); promisesTick(state); }
     events.push(...contractsTick(state));   // 0.10.0: deadlines and lost crates
+    if (state.course) {   // 0.11.3: the autopilot stops for trouble; the captain decides what next
+      const why = state.encounter ? 'encounter' : events.some(e => e.type === 'towed') ? 'towed' : events.some(e => e.type === 'lowFuel') && state.ship.fuel < state.course.legs.slice(state.course.i + 1).filter(l => l.k === 'jump').length * CFG.jumpFuel + COURSE.reserve ? 'fuel' : events.some(e => e.type === 'lowO2') ? 'oxygen' : null;
+      if (why) { events.push({ type: 'courseStopped', why, desc: state.course.desc }); state.course = null; }
+    }
     for (const e of events) {
       if (e.type === 'hazard') stressAdd(state, 12);
       if (e.type === 'lowO2' || e.type === 'lowFuel') stressAdd(state, 6);
@@ -3816,7 +3922,7 @@
 
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
-    hash32, mulberry32, sectorName, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
+    hash32, mulberry32, sectorName, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,

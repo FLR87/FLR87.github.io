@@ -192,6 +192,8 @@
       Array.isArray(g.canDo) ? (g.canDo.length ? `Things you two can actually do aboard right now (the game's list): ${g.canDo.join('; ')}. Anything else is not available now.` : 'Right now there is nothing to do together aboard: the ship is busy (flying, drilling, a fight) or nothing is open.') : '',
       g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''}${c.route ? '; where: ' + c.route : ''}${c.ready ? '; ready to hand over now' : ''})`).join('; ')}. ` +
         'The routes are exactly as the game gives them (sectors lie in a line by depth: 0, 1, 2…; one FTL jump moves one step). If asked the way, say this route; never invent other sectors, depths, difficulty levels, patrols or dangers.' : '',
+      g.course ? `The autopilot is flying a course the captain ordered: ${g.course.desc} (${g.course.route}), leg ${g.course.leg} of ${g.course.of}.` : '',
+      'You fly the ship only when the captain orders a course and the game sets the autopilot (the events say so). Never claim you set, changed or will set a course on your own; if the game refused a course, say why in your words.',
       g.people && g.people.length ? `People you two know at the stations (adults; only these exist): ${g.people.map(p => `${p.name}, ${p.role} at ${p.station} (${p.traits.join(', ')}; ${p.attitude} to you${p.facts.length ? '; ' + p.facts.join('; ') : ''})`).join(' | ')}.` : '',
       g.cabin && g.cabin.offer ? 'You have asked the captain to move into your cabin and wait for their answer.' : '',
       g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
@@ -241,6 +243,22 @@
   }
   // Ask the model (cheap, short) whether the player's message is an attempt, and of what kind.
   const PROMISE_TARGETS = ['rest', 'gift', 'tag:music', 'tag:books', 'tag:tech', 'tag:food', 'ore:ice', 'ore:ferrite', 'ore:cobalt', 'ore:crystal', 'place:new_sector', 'place:deep_sector', 'act:drill'];
+  // 0.11.3: course orders — the classifier only names a target from this list; the game checks and flies it
+  const COURSE_TO = ['contract', 'station', 'inward', 'outward', 'ore:ice', 'ore:ferrite', 'ore:cobalt', 'ore:crystal', 'stop'];
+  // the same without a model (the test stub, or when the classifier said nothing): an order needs a verb of going
+  function courseKeywords(text) {
+    const t = String(text || '').toLowerCase();
+    if (/\?\s*$/.test(t)) return null;   // a question about the way is not an order
+    if (/(stop|зупини|заглуши|остановись|останови|стоп)\s*(the\s*)?(engines?|autopilot|двигун|автопілот|двигатели|автопилот)|^(stop|стоп)\b/.test(t)) return 'stop';
+    if (/(додому|домой|go home|back home|back to the station|назад на станці|назад на станци)/.test(t)) return 'station';
+    if (!/(take us|fly|head|set (a )?course|go to|go back|autopilot|let's go|вези|відвез|лети|летім|летимо|полетіли|веди|курс|прямуй|рушай|поїхали|автопілот|отвез|лети|летим|полетели|веди|направляйся|автопилот)/.test(t)) return null;
+    if (/(контракт|квест|завданн|замовленн|contract|quest|job|задани|заказ)/.test(t)) return 'contract';
+    if (/(deeper|outward|глибше|назовні|глубже|наружу)/.test(t)) return 'outward';
+    if (/(inward|shallower|мілкіше|ближче до дому|ближе к дому|сектор назад)/.test(t)) return 'inward';
+    for (const [re, ore] of [['ice|льод|лід|лёд|льда', 'ice'], ['ferrite|ферит', 'ferrite'], ['cobalt|кобальт', 'cobalt'], ['crystal|кристал', 'crystal']]) if (new RegExp(re).test(t)) return 'ore:' + ore;
+    if (/(station|home|dock|станці|додому|станци|домой)/.test(t)) return 'station';
+    return null;
+  }
   function classifyPrompt(name, recentLines, text, openGoals, wishes) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
@@ -261,6 +279,9 @@
       (wishes && wishes.length ? `${name}'s current wishes: ${wishes.map(w => `[${w.id}] ${w.desc}`).join('; ')}. If the captain clearly says no to one of them (not "later", a real no), add "declines":"<id>". ` : '') +
       `If the captain makes a concrete promise to ${name} to do something later, add "promise":{"what":"<one of: ${PROMISE_TARGETS.join(', ')}>","want":"<id of her wish it is about, or null>"} ` +
       `(rest = downtime together; gift = any gift; tag:x = a gift of that kind (anything with that tag); ore:x = bring that ore; act:drill = a mining run). Vague words ("someday", "maybe", "we will see") and things not in that list are not promises. ` +
+      `If the captain orders ${name} to fly or take the ship somewhere (an order, not a question about the way), add "course":"<one of: ${COURSE_TO.join(', ')}>" ` +
+      `(contract = the contract the map tracks, "to the quest / the job"; station = this sector's station, "home", "dock"; inward = one sector toward depth 0; outward = one sector deeper; ore:x = the nearest charted rock with that ore; stop = stop the engines or the autopilot). ` +
+      `A course order alone is not an attempt.\n` +
       `Answer with JSON only, no other text: {"attempt":false} or {"attempt":true,"type":"<type>","size":1,"goal":"<key>"}`;
     const user = (recentLines ? `Recent conversation:\n${recentLines}\n\n` : '') + `The captain's new message:\n${text}`;
     return [{ role: 'system', content: sys }, { role: 'user', content: user }];
@@ -273,6 +294,7 @@
       const extra = {};   // side findings: a declined wish, a promise
       if (j && typeof j.declines === 'string' && /^w\d+$/.test(j.declines)) extra.declines = j.declines;
       if (j && j.appreciation === true) { extra.appreciation = true; if (j.tookAdvice === true) extra.tookAdvice = true; }
+      if (j && typeof j.course === 'string' && COURSE_TO.includes(j.course)) extra.course = j.course;
       if (j && j.promise && PROMISE_TARGETS.includes(j.promise.what)) extra.promise = { what: j.promise.what, want: /^w\d+$/.test(j.promise.want || '') ? j.promise.want : null };
       if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return Object.assign({ attempt: false }, extra);
       return Object.assign({ attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) }, extra);
@@ -744,7 +766,9 @@
         if (sys.startsWith('[TASK:CLASSIFY]')) {
           const msg = last.split("The captain's new message:\n").pop();
           let j = { attempt: false };
-          if (/kiss|поцілу|поцелу/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' };
+          const course = courseKeywords(msg);
+          if (course) j = { attempt: false, course };
+          else if (/kiss|поцілу|поцелу/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' };
           else if (/excuse to be|привід бути|я шукаю|зізнаюсь/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 1, goal: 'confession' };
           else if (/good job|well done|you were right|молодець|розумниц|мала рацію/i.test(msg)) j = { attempt: false, appreciation: true, tookAdvice: /right|рацію|порад/i.test(msg) };
           else if (/flirt|seduc|фліртуй|спокусл/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 1, goal: 'say_something_seductive' };
@@ -885,6 +909,7 @@
         extraCost = cls.cost;
         if (cls.declines && opt.onDecline) opt.onDecline(cls.declines);
         if (cls.promise && opt.onPromise) opt.onPromise(cls.promise);
+        if (cls.course && opt.onCourse) { const told = opt.onCourse(cls.course); if (told && told.length) events = (events || []).concat(told); }   // 0.11.3
         if (cls.appreciation && !cls.attempt && opt.onAppreciate) appreciated = opt.onAppreciate({ tookAdvice: !!cls.tookAdvice });
         if (cls.attempt) {
           const d = opt.decide(cls) || {};
@@ -1022,7 +1047,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

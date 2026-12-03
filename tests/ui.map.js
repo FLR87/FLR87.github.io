@@ -142,6 +142,29 @@ const C = require('../src/companion.js');
     await up.screenshot({ path: 'shots/m8-route-uk.png' });
     await up.close();
   }
+  // 0.11.3: a course order in the chat (no AI: the test stub hears the keywords) — the autopilot flies, the panel shows it, it can be turned off
+  {
+    const r = SD.newGame(41); r.companion.character = C.defaultCharacter(); r.companion.memory = C.newMemory(); r.items = []; r.lastEncounter = 1e9;
+    let k1 = null; for (let e = 0; e < 80 && !k1; e++) { r.time = e * SD.CONTRACT.refresh; k1 = SD.board(r).offers.find(o => o.dest === 1 && o.type !== 'cargo'); }
+    SD.takeContract(r, k1.id);
+    const rock = SD.sectorOf(r).asteroids.filter(a => SD.rockSeen(r, a)).sort((a, b) => Math.hypot(b.x - SD.stationPos(r).x, b.y - SD.stationPos(r).y) - Math.hypot(a.x - SD.stationPos(r).x, a.y - SD.stationPos(r).y))[0];
+    r.loc = { kind: 'asteroid', id: rock.id }; r.pos = { x: rock.x, y: rock.y };
+    const cp = await open(SD.serialize(r), 'uk');
+    await cp.click('#jbar'); await cp.fill('#chatin', 'Ліро, вези нас до активного квесту'); await cp.click('#chatsend');
+    await cp.waitForFunction(() => { const s = JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data); return !!s.course; }, null, { timeout: 5000 }).catch(() => errors.push('the chat order set no course'));
+    const log = await cp.textContent('#chatlog');
+    if (!/Автопілот: до контракту/.test(log)) errors.push('no autopilot line in the journal: ' + log.slice(-300));
+    await cp.screenshot({ path: 'shots/m9-course-chat.png' });
+    await cp.click('#jclose'); await cp.waitForTimeout(300);
+    const pn = await cp.textContent('#panel');
+    if (!/Автопілот/.test(pn) || !/етап 1 з \d/.test(pn)) errors.push('the panel does not show the autopilot: ' + pn.slice(0, 300));
+    await cp.screenshot({ path: 'shots/m10-autopilot.png' });
+    await cp.locator('#panel button', { hasText: 'Вимкнути автопілот' }).click(); await cp.waitForTimeout(200);
+    const st = await cp.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data));
+    if (st.course) errors.push('the autopilot did not turn off');
+    if (!st.act || st.act.type !== 'travel') errors.push('turning the autopilot off should leave this leg flying');
+    await cp.close();
+  }
   // Ukrainian
   {
     const u = await open(SD.serialize(s), 'uk');
