@@ -953,7 +953,7 @@ I18N.add('uk', {
 I18N.add('uk', {
   "quartermaster": "інтендант", "surveyor": "розвідник", "cargo broker": "вантажний брокер",
   "greedy": "жадібність", "honest": "чесність", "talkative": "балакучість", "nervous": "нервовість", "proud": "гордість", "quiet": "мовчазність", "cheerful": "життєрадісність", "gruff": "грубуватість",
-  "friendly": "дружнє ставлення", "warm": "тепле ставлення", "neutral": "нейтральне ставлення", "cold": "холодне ставлення", "hostile": "вороже ставлення",
+  "friendly": "дружнє ставлення", "att|warm": "тепле ставлення", "neutral": "нейтральне ставлення", "cold": "холодне ставлення", "hostile": "вороже ставлення",
   "{x}: friendly": "{x}: дружнє ставлення", "{x}: warm": "{x}: тепле ставлення", "{x}: neutral": "{x}: нейтральне ставлення", "{x}: cold": "{x}: холодне ставлення", "{x}: hostile": "{x}: вороже ставлення",
   "from {x}": "від {x}",
   "new face": "нове обличчя",
@@ -1007,4 +1007,31 @@ I18N.add('uk', {
   "Next time we keep the hold out of trouble.": "Наступного разу бережімо трюм від халепи.",
   "Maybe it was the right call. Maybe not.": "Може, це було правильне рішення. А може, й ні.",
   "Better to drop it than to fail it, I suppose.": "Краще відмовитись, ніж провалити, мабуть.",
+});
+
+// ---- 0.10.2: workbench orders ----
+I18N.add('uk', {
+  "Handmade {x} wanted": "Замовлення: {x} ручної роботи",
+  "quality: {x} or better": "якість: {x} або краща",
+  "with: warm": "з ознакою: тепле",
+  "with: {x}": "з ознакою: {x}",
+  "buyer": "замовник",
+  "you have one that fits": "є річ, що підходить",
+  "nothing that fits yet": "поки нічого не підходить",
+  "bonus {#n} cr": "бонус {n} кр",
+  "Nothing that fits yet: a handmade {x}.": "Поки нічого не підходить: потрібна річ ручної роботи — {x}.",
+  "That thing does not fit the order.": "Ця річ не підходить під замовлення.",
+  "A gift for someone special.": "Подарунок для особливої людини.",
+  "Printed goods all look the same.": "Друковані речі всі однакові.",
+  "A collector of handmade things.": "Збирає речі ручної роботи.",
+  "the captain made what I asked": "зроблено, як просили",
+  "the captain made it better than I asked": "зроблено краще, ніж просили",
+  "Handmade, mind. I can tell printed junk at a glance.": "Ручна робота, зважте. Друкований мотлох я бачу одразу.",
+  "Make it well and I will pay well.": "Зробіть добре, і я добре заплачу.",
+  "Take your time with it. Not too much time.": "Не поспішайте. Але й не барітеся.",
+  "Better than I asked. Here is a little extra.": "Краще, ніж я просив. Ось трохи зверху.",
+  "Now that is real handwork.": "Оце справжня ручна робота.",
+  "Fine work. I will tell people about you.": "Добротна робота. Розкажу про вас людям.",
+  "Told you it came out well.": "Казала ж, вийшло добре.",
+  "Our work. I am a little proud of it.": "Наша робота. Я трохи нею пишаюся.",
 });

@@ -124,6 +124,44 @@ const C = require('../src/companion.js');
     await pg.close();
   }
 
+  // 0.10.2: a workbench order — the needs on the board, a handmade thing to choose, the bonus for quality over the order
+  {
+    let o, k2;
+    for (let seed = 1; seed < 800 && !k2; seed++) { o = SD.newGame(seed); k2 = SD.board(o).offers.find(x => x.type === 'order' && x.minQ < 3); }
+    o.companion.character = C.defaultCharacter(); o.companion.memory = C.newMemory(); delete o.contracts;
+    const mk = (q, name) => SD.addItem(o, 'craft.' + k2.cat, 1, { unique: true, origin: 'crafted', owner: 'captain', q, cond: 100, rarity: 0, tags: SD.CRAFT.cats[k2.cat].tags.concat('handmade', k2.tag || []), value: 40 + q, name, named: true });
+    mk(k2.minQ, 'Plain one'); mk(3, 'Best one');
+    const go = async lang => {
+      const pg = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      pg.on('pageerror', e => errors.push('pageerror: ' + e.message));
+      await pg.addInitScript(([v, l]) => { localStorage.setItem('spacedream.save', v); if (l) localStorage.setItem('spacedream.uilang', l); }, [SD.serialize(o), lang]);
+      await pg.goto('file://' + path.join(__dirname, (process.env.SD_PAGE || '../dist/spacedream.html')));
+      await pg.waitForTimeout(400);
+      return pg;
+    };
+    const pg = await go(null);
+    await pg.click('#panel button:has-text("Contracts")');
+    const t2 = `Handmade ${SD.CRAFT.cats[k2.cat].name} wanted`;
+    const bt = await pg.textContent('#panel');
+    if (!bt.includes(t2) || !bt.includes('or better')) errors.push('order offer not shown: ' + t2);
+    await pg.click(`#panel button:has-text("${t2}")`); await pg.waitForTimeout(150);
+    const hb = pg.locator('#panel button', { hasText: /^Hand over/ });
+    if ((await hb.count()) !== 2) errors.push('two things to choose from: ' + (await hb.count()));
+    await pg.screenshot({ path: 'shots/k6-order.png', fullPage: true });
+    const cr = (await save(pg)).credits;
+    await pg.locator('#panel button', { hasText: 'Best one' }).click(); await pg.waitForTimeout(150);
+    const so = await save(pg);
+    if (!(so.credits - cr > SD.contracts(o).active.length + 0 && so.contracts.done === 1)) errors.push('order not paid');
+    if (so.items.some(x => x.name === 'Best one') || !so.items.some(x => x.name === 'Plain one')) errors.push('the wrong thing left');
+    await pg.close();
+    const ukp = await go('uk');
+    await ukp.click('#panel button:has-text("Контракти")'); await ukp.waitForTimeout(200);
+    const ut = await ukp.textContent('#panel');
+    if (!/ручної роботи/.test(ut) || /wanted|or better|buyer|handmade things/.test(ut)) errors.push('order not translated: ' + ut.slice(0, 300));
+    await ukp.screenshot({ path: 'shots/k7-order-uk.png', fullPage: true });
+    await ukp.close();
+  }
+
   console.log({ errors });
   await browser.close();
   if (errors.length) process.exit(1);

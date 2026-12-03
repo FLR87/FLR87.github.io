@@ -2578,6 +2578,75 @@ test('0.10.1 people: the list forgets the people you share least with when it gr
   assert.ok(s.npcs['0:delivery'], 'the one with a history stays');
 });
 
+test('0.10.2 orders: a handmade thing for a person here — never an 18+ category; the code checks category, quality and tag', () => {
+  const s = SD.newGame(21);
+  let seen = 0;
+  for (let e = 0; e < 200; e++) { s.time = e * SD.CONTRACT.refresh; for (const o of SD.board(s).offers.filter(o => o.type === 'order')) {
+    seen++;
+    assert.ok(SD.CRAFT.cats[o.cat] && !SD.CRAFT.cats[o.cat].adult, 'never an 18+ thing: ' + o.cat);
+    assert.strictEqual(o.dest, o.from, 'handed over where it was asked');
+    assert.ok(o.minQ >= 1 && o.minQ <= 3 && o.pay > 0);
+  } delete s.contracts; }
+  assert.ok(seen > 10, 'orders show up on boards: ' + seen);
+  const k = findOffer(s, o => o.type === 'order' && o.minQ === 2 && !o.tag);
+  s.sector = k.from; s.items = [];
+  assert.ok(SD.takeContract(s, k.id).ok);
+  const a = SD.contracts(s).active[0];
+  assert.strictEqual(SD.contractTitle(s, a), `Handmade ${SD.CRAFT.cats[a.cat].name} wanted`);
+  assert.strictEqual(SD.handOver(s, a.id).ok, false, 'nothing made yet');
+  const make = (cat, q, extra) => SD.addItem(s, 'craft.' + cat, 1, Object.assign({ unique: true, origin: 'crafted', owner: 'captain', q, cond: 100, rarity: 0, tags: SD.CRAFT.cats[cat].tags.concat('handmade'), value: 50 + q, name: 'Thing q' + q }, extra));
+  make(a.cat, 1);
+  assert.strictEqual(SD.handOver(s, a.id).ok, false, 'too rough for the order');
+  const other = Object.keys(SD.CRAFT.cats).find(c => c !== a.cat && !SD.CRAFT.cats[c].adult);
+  make(other, 3);
+  assert.strictEqual(SD.contractsView(s).active[0].ready, false, 'another kind of thing does not count');
+  make(a.cat, 2, { owner: 'her' });
+  assert.strictEqual(SD.contractsView(s).active[0].ready, false, 'a thing given to her is hers');
+  const plain = make(a.cat, 2), best = make(a.cat, 3);
+  const v = SD.contractsView(s).active[0];
+  assert.ok(v.ready && v.fits.length === 2 && v.fits[0].id === plain.id, 'the plainest fitting thing comes first');
+  assert.ok(v.fits[1].bonus > 0 && v.fits[0].bonus === 0, 'quality over the order earns more');
+  assert.deepStrictEqual(v.needs, ['quality: decent or better']);
+  const cr = s.credits, r = SD.handOver(s, a.id, best.id);
+  assert.ok(r.ok);
+  const e = r.events[0];
+  assert.strictEqual(e.type, 'contractDone'); assert.strictEqual(e.talk, 'praise'); assert.strictEqual(e.gave, 'Thing q3');
+  assert.strictEqual(s.credits - cr, a.pay + e.bonus);
+  assert.ok(!s.items.some(x => x.id === best.id), 'the thing left for good');
+  assert.ok(s.items.some(x => x.id === plain.id), 'the other stays');
+  const p = s.npcs[`${a.from}:order`];
+  assert.strictEqual(p.role, 'buyer'); assert.ok(p.facts.includes('the captain made it better than I asked'));
+  assert.strictEqual(p.att, SD.NPC.att.done + SD.CONTRACT.order.attPerQ);
+});
+
+test('0.10.2 orders: an asked tag must be there; explicit things never go; a proud buyer adds, a greedy one haggles; late fails', () => {
+  const s = SD.newGame(5);
+  const k = findOffer(s, o => o.type === 'order' && o.tag);
+  s.sector = k.from; s.items = [];
+  SD.takeContract(s, k.id);
+  const a = SD.contracts(s).active[0];
+  const make = (tags, extra) => SD.addItem(s, 'craft.' + a.cat, 1, Object.assign({ unique: true, origin: 'crafted', owner: 'captain', q: 3, cond: 100, rarity: 0, tags, value: 40, name: 'T' }, extra));
+  make(['handmade']);
+  assert.strictEqual(SD.orderFits(s, a).length, 0, 'without the asked tag');
+  make([a.tag, 'explicit']);
+  assert.strictEqual(SD.orderFits(s, a).length, 0, 'explicit things never go to a buyer');
+  make([a.tag], { origin: 'shop' });
+  assert.strictEqual(SD.orderFits(s, a).length, 0, 'only handmade');
+  const it = make([a.tag]);
+  assert.strictEqual(SD.orderFits(s, a).length, 1);
+  const p = SD.npcOf(s, `${a.from}:order`), base = SD.orderBonus(s, Object.assign({}, a), it).credits;
+  p.traits = ['proud', 'quiet']; s.npcs[p.id] = p;
+  const proud = SD.orderBonus(s, a, it).credits;
+  p.traits = ['greedy', 'quiet'];
+  const greedy = SD.orderBonus(s, a, it).credits;
+  if (a.minQ < 3) assert.ok(proud > greedy, `proud ${proud} > greedy ${greedy}`);
+  assert.ok(base >= 0);
+  s.time = a.due + 1;
+  const out = SD.contractsTick(s);
+  assert.strictEqual(out[0].type, 'contractFailed'); assert.strictEqual(out[0].why, 'late');
+  assert.ok(s.items.some(x => x.id === it.id), 'a late order keeps the thing');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

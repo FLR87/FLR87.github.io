@@ -163,7 +163,7 @@ function renderContacts(v) {
   const cls = a => a >= 15 ? 'good' : a <= -15 ? 'bad' : '';
   v.innerHTML = `<div class="card"><h3>Contacts</h3><p>People at the stations you have dealt with. Only deeds change what they think of you; those you share nothing with are forgotten in time.</p>` +
     (list.length ? list.map(p => `<div class="contact"><div class="npcava" data-notr>${esc(p.name[0])}</div><div style="flex:1;min-width:0"><b data-notr>${esc(p.name)}</b> <span class="chip">${esc(p.role)}</span>` +
-      `<div class="t2"><span data-notr>${esc(p.station)}</span> · <span class="${cls(p.att)}">${esc(p.attName)}</span>${p.deals ? ` · <span>jobs done ${p.deals}</span>` : ''} · ${p.traits.map(t => `<span>${esc(t)}</span>`).join(', ')}</div>` +
+      `<div class="t2"><span data-notr>${esc(p.station)}</span> · <span class="${cls(p.att)}" data-ctx="att">${esc(p.attName)}</span>${p.deals ? ` · <span>jobs done ${p.deals}</span>` : ''} · ${p.traits.map(t => `<span>${esc(t)}</span>`).join(', ')}</div>` +
       (p.facts.length ? `<div class="t2">${esc(p.facts[p.facts.length - 1])}</div>` : '') +
       (p.her ? `<div class="t2 herv"><span data-notr>${her}:</span> <span${p.her.g ? '' : ' data-notr'}>«${esc(p.her.text)}»</span></div>` : '') + `</div></div>`).join('')
       : `<p>Nobody yet. Station → Contracts: every job comes from someone.</p>`) +

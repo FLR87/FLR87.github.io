@@ -377,7 +377,8 @@
 
   // ---------- 0.10.1: a short exchange with a person at a station (one line each) ----------
   const NPC_MOMENT = { meet: 'You two meet this person for the first time: they just gave you a job.', done: 'You just handed the job over: done, paid.',
-    late: 'The job failed: you were too late.', lost: 'The job failed: you lost their crate.', dropped: 'You just walked away from their job.' };
+    late: 'The job failed: you were too late.', lost: 'The job failed: you lost their crate.', dropped: 'You just walked away from their job.',
+    praise: 'You just handed over a thing the captain made by hand; it came out better than they asked, and they paid a little extra.' };
   function npcPrompt(c, npc, moment, job, rel, lang) {
     return [
       { role: 'system', content: `[TASK:NPC] Write a very short exchange at a space station between ${npc.name} (${npc.role}; traits: ${npc.traits.join(', ')}; ${npc.attName} to the crew) and ${c.name || 'the companion'}, ` +
@@ -822,7 +823,7 @@
     async function npcExchange(game, events, rel, e) {
       rememberEvents(events);
       let r;
-      try { r = await llm.complete(npcPrompt(c, e.npc, e.talk, e.title, rel, settings.lang), { maxTokens: 220, temperature: 0.9 }); }
+      try { r = await llm.complete(npcPrompt(c, e.npc, e.talk, e.title + (e.gave ? `; the captain handed over "${e.gave}", made by hand at the ship's workbench` : ''), rel, settings.lang), { maxTokens: 220, temperature: 0.9 }); }
       catch (err) { return { error: err.message, cost: 0 }; }
       const x = parseNpc(r.text);
       if (!x) return { error: 'no exchange', cost: r.cost || 0 };

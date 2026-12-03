@@ -833,6 +833,11 @@ test('prompt: taken contracts reach her with the game\'s fixed terms', () => {
   assert.ok(p.messages[0].content.includes('Contracts you two have taken') && p.messages[0].content.includes(g.contracts[0].title));
 });
 
+test('0.10.2 orders: the exchange after a handmade thing knows it was better than asked', () => {
+  const m = C.npcPrompt({ name: 'Lyra', directive: 'kind' }, { name: 'Ines Vey', role: 'buyer', traits: ['proud', 'quiet'], attName: 'warm', facts: [] }, 'praise', 'Handmade lamp wanted; the captain handed over "Glow"', null, 'English');
+  assert.ok(/better than they asked/.test(m[0].content) && /Glow/.test(m[0].content));
+});
+
 test('0.10.1 people: the exchange is one short sentence each, filtered, and goes to her memory', async () => {
   const x = C.parseNpc('{"npc":"*smirks* Bring it on time. And do not open it, ever, or else.","her":"Charming. Let us go."}');
   assert.strictEqual(x.npc, 'Bring it on time.');

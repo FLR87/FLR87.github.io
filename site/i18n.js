@@ -1139,7 +1139,7 @@ I18N.add('ru', {
 I18N.add('ru', {
   "quartermaster": "интендант", "surveyor": "разведчик", "cargo broker": "грузовой брокер",
   "greedy": "жадность", "honest": "честность", "talkative": "болтливость", "nervous": "нервозность", "proud": "гордость", "quiet": "молчаливость", "cheerful": "жизнерадостность", "gruff": "грубоватость",
-  "friendly": "дружеское отношение", "warm": "тёплое отношение", "neutral": "нейтральное отношение", "cold": "холодное отношение", "hostile": "враждебное отношение",
+  "friendly": "дружеское отношение", "att|warm": "тёплое отношение", "neutral": "нейтральное отношение", "cold": "холодное отношение", "hostile": "враждебное отношение",
   "{x}: friendly": "{x}: дружеское отношение", "{x}: warm": "{x}: тёплое отношение", "{x}: neutral": "{x}: нейтральное отношение", "{x}: cold": "{x}: холодное отношение", "{x}: hostile": "{x}: враждебное отношение",
   "from {x}": "от {x}",
   "new face": "новое лицо",
@@ -1193,6 +1193,33 @@ I18N.add('ru', {
   "Next time we keep the hold out of trouble.": "В следующий раз бережём трюм от беды.",
   "Maybe it was the right call. Maybe not.": "Может, это было правильное решение. А может, и нет.",
   "Better to drop it than to fail it, I suppose.": "Лучше отказаться, чем провалить, наверное.",
+});
+
+// ---- 0.10.2: workbench orders ----
+I18N.add('ru', {
+  "Handmade {x} wanted": "Заказ: {x} ручной работы",
+  "quality: {x} or better": "качество: {x} или лучше",
+  "with: warm": "с признаком: тёплое",
+  "with: {x}": "с признаком: {x}",
+  "buyer": "заказчик",
+  "you have one that fits": "есть вещь, которая подходит",
+  "nothing that fits yet": "пока ничего не подходит",
+  "bonus {#n} cr": "бонус {n} кр",
+  "Nothing that fits yet: a handmade {x}.": "Пока ничего не подходит: нужна вещь ручной работы — {x}.",
+  "That thing does not fit the order.": "Эта вещь не подходит под заказ.",
+  "A gift for someone special.": "Подарок для особенного человека.",
+  "Printed goods all look the same.": "Печатные вещи все одинаковые.",
+  "A collector of handmade things.": "Собирает вещи ручной работы.",
+  "the captain made what I asked": "сделано, как просили",
+  "the captain made it better than I asked": "сделано лучше, чем просили",
+  "Handmade, mind. I can tell printed junk at a glance.": "Ручная работа, учтите. Печатный хлам я вижу сразу.",
+  "Make it well and I will pay well.": "Сделайте хорошо, и я хорошо заплачу.",
+  "Take your time with it. Not too much time.": "Не спешите. Но и не тяните.",
+  "Better than I asked. Here is a little extra.": "Лучше, чем я просил. Вот немного сверху.",
+  "Now that is real handwork.": "Вот это настоящая ручная работа.",
+  "Fine work. I will tell people about you.": "Добротная работа. Расскажу о вас людям.",
+  "Told you it came out well.": "Говорила же, вышло хорошо.",
+  "Our work. I am a little proud of it.": "Наша работа. Я немного ею горжусь.",
 });
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
@@ -2150,7 +2177,7 @@ I18N.add('uk', {
 I18N.add('uk', {
   "quartermaster": "інтендант", "surveyor": "розвідник", "cargo broker": "вантажний брокер",
   "greedy": "жадібність", "honest": "чесність", "talkative": "балакучість", "nervous": "нервовість", "proud": "гордість", "quiet": "мовчазність", "cheerful": "життєрадісність", "gruff": "грубуватість",
-  "friendly": "дружнє ставлення", "warm": "тепле ставлення", "neutral": "нейтральне ставлення", "cold": "холодне ставлення", "hostile": "вороже ставлення",
+  "friendly": "дружнє ставлення", "att|warm": "тепле ставлення", "neutral": "нейтральне ставлення", "cold": "холодне ставлення", "hostile": "вороже ставлення",
   "{x}: friendly": "{x}: дружнє ставлення", "{x}: warm": "{x}: тепле ставлення", "{x}: neutral": "{x}: нейтральне ставлення", "{x}: cold": "{x}: холодне ставлення", "{x}: hostile": "{x}: вороже ставлення",
   "from {x}": "від {x}",
   "new face": "нове обличчя",
@@ -2204,4 +2231,31 @@ I18N.add('uk', {
   "Next time we keep the hold out of trouble.": "Наступного разу бережімо трюм від халепи.",
   "Maybe it was the right call. Maybe not.": "Може, це було правильне рішення. А може, й ні.",
   "Better to drop it than to fail it, I suppose.": "Краще відмовитись, ніж провалити, мабуть.",
+});
+
+// ---- 0.10.2: workbench orders ----
+I18N.add('uk', {
+  "Handmade {x} wanted": "Замовлення: {x} ручної роботи",
+  "quality: {x} or better": "якість: {x} або краща",
+  "with: warm": "з ознакою: тепле",
+  "with: {x}": "з ознакою: {x}",
+  "buyer": "замовник",
+  "you have one that fits": "є річ, що підходить",
+  "nothing that fits yet": "поки нічого не підходить",
+  "bonus {#n} cr": "бонус {n} кр",
+  "Nothing that fits yet: a handmade {x}.": "Поки нічого не підходить: потрібна річ ручної роботи — {x}.",
+  "That thing does not fit the order.": "Ця річ не підходить під замовлення.",
+  "A gift for someone special.": "Подарунок для особливої людини.",
+  "Printed goods all look the same.": "Друковані речі всі однакові.",
+  "A collector of handmade things.": "Збирає речі ручної роботи.",
+  "the captain made what I asked": "зроблено, як просили",
+  "the captain made it better than I asked": "зроблено краще, ніж просили",
+  "Handmade, mind. I can tell printed junk at a glance.": "Ручна робота, зважте. Друкований мотлох я бачу одразу.",
+  "Make it well and I will pay well.": "Зробіть добре, і я добре заплачу.",
+  "Take your time with it. Not too much time.": "Не поспішайте. Але й не барітеся.",
+  "Better than I asked. Here is a little extra.": "Краще, ніж я просив. Ось трохи зверху.",
+  "Now that is real handwork.": "Оце справжня ручна робота.",
+  "Fine work. I will tell people about you.": "Добротна робота. Розкажу про вас людям.",
+  "Told you it came out well.": "Казала ж, вийшло добре.",
+  "Our work. I am a little proud of it.": "Наша робота. Я трохи нею пишаюся.",
 });

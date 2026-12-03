@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.10.1.94';      // game build, shown in-game and in the file name
+  const BUILD = '0.10.2.96';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2533,18 +2533,21 @@
     first: ['Vargo', 'Mira', 'Reyna', 'Tomas', 'Ilse', 'Dario', 'Kenji', 'Sabine', 'Oskar', 'Yara', 'Marek', 'Noor', 'Bastian', 'Talia', 'Pavel', 'Ines', 'Hugo', 'Zofia', 'Emre', 'Greta'],
     last: ['Thane', 'Olen', 'Kos', 'Brandt', 'Ruiz', 'Halloran', 'Vey', 'Sato', 'Moreau', 'Ekdahl', 'Novak', 'Lind', 'Farrow', 'Quist', 'Dorne', 'Achebe'],
     traits: ['greedy', 'honest', 'talkative', 'nervous', 'proud', 'quiet', 'cheerful', 'gruff'],
-    roles: { delivery: 'quartermaster', survey: 'surveyor', cargo: 'cargo broker' },
+    roles: { delivery: 'quartermaster', survey: 'surveyor', cargo: 'cargo broker', order: 'buyer' },
     att: { done: 12, late: -15, lost: -20, dropped: -10 },
     keep: 40, facts: 4,
   };
-  const NPC_FACT = { done: 'the captain delivered on time', late: 'the captain was too late', lost: 'the captain lost my crate', dropped: 'the captain walked away from my job' };
+  const NPC_FACT = { done: 'the captain delivered on time', late: 'the captain was too late', lost: 'the captain lost my crate', dropped: 'the captain walked away from my job',
+    made: 'the captain made what I asked', praise: 'the captain made it better than I asked' };
   // template lines (the "templates" setting, or when no AI is connected): short, no names or numbers inside
   const NPC_SAY = {
     meet: {
       quartermaster: ['Bring it in on time and we will get along.', 'The smelter does not wait. Neither do I.', 'Good. I like captains who do not haggle.'],
       surveyor: ['Clean scans, please. The last crew sent me noise.', 'Fresh data is worth more than ore to me.', 'Mind the cracked rocks out there.'],
       'cargo broker': ['Do not open it. Do not ask. Just deliver.', 'The seal stays intact, or the deal is off.', 'Paid in advance. Do not make me regret it.'],
+      buyer: ['Handmade, mind. I can tell printed junk at a glance.', 'Make it well and I will pay well.', 'Take your time with it. Not too much time.'],
     },
+    praise: ['Better than I asked. Here is a little extra.', 'Now that is real handwork.', 'Fine work. I will tell people about you.'],
     done: ['On time. There may be more work.', 'Good work, captain. I will remember it.', 'That is how it is done.'],
     late: ['Late is the same as never, captain.', 'I had to find someone else. Do not expect favours.', 'Time was the whole job.'],
     lost: ['You lost my crate? Do you know what was in it?', 'Lost. Just like that. Unbelievable.', 'That crate was worth more than your ship.'],
@@ -2558,6 +2561,7 @@
     late: ['We should have watched the clock.', 'That one is on us. Let us not repeat it.'],
     lost: ['We lost the crate. That stings.', 'Next time we keep the hold out of trouble.'],
     dropped: ['Maybe it was the right call. Maybe not.', 'Better to drop it than to fail it, I suppose.'],
+    praise: ['Told you it came out well.', 'Our work. I am a little proud of it.'],
   };
   function npcs(state) { if (!state.npcs) state.npcs = {}; return state.npcs; }
   function npcIdFor(k) { return `${k.from}:${k.type}`; }
@@ -2585,11 +2589,11 @@
     }
     return N[id];
   }
-  function npcAfter(state, id, how) {
+  function npcAfter(state, id, how, fact, extra) {
     const p = meetNpc(state, id);
-    p.att = Math.max(-100, Math.min(100, p.att + NPC.att[how]));
+    p.att = Math.max(-100, Math.min(100, p.att + NPC.att[how] + (extra || 0)));
     if (how === 'done') p.deals++;
-    p.facts.push(NPC_FACT[how]);
+    p.facts.push(NPC_FACT[fact || how]);
     if (p.facts.length > NPC.facts) p.facts.splice(0, p.facts.length - NPC.facts);
     return p;
   }
@@ -2604,8 +2608,8 @@
   function npcTemplate(state, e) {
     const p = npcOf(state, e.npc.id), r = mulberry32(hash32(state.seed, 'npcsay', e.npc.id, e.talk, e.cid || ''));
     const pick = a => a[Math.floor(r() * a.length)];
-    const npc = e.talk === 'meet' ? pick(NPC_SAY.meet[p.role] || NPC_SAY.done) : pick(NPC_SAY[e.talk]);
-    const her = e.talk === 'meet' ? HER_SAY.meet[p.traits[0]] : pick(HER_SAY[e.talk]);
+    const npc = e.talk === 'meet' ? pick(NPC_SAY.meet[p.role] || NPC_SAY.done) : pick(NPC_SAY[e.talk] || NPC_SAY.done);
+    const her = e.talk === 'meet' ? HER_SAY.meet[p.traits[0]] : pick(HER_SAY[e.talk] || HER_SAY.done);
     return { npc, her };
   }
   // what was said goes to her memory as a line about the moment (no journal note: the journal shows the lines)
@@ -2626,14 +2630,25 @@
     fine: 0.25,             // a failed or dropped contract costs a quarter of its pay (as far as credits go)
     rep: { done: 5, late: -8, lost: -8, dropped: -6 },
     crateMass: 3,
-    due: { delivery: 900, survey: 1200, cargo: 1500 }, away: 600,   // game seconds; another sector adds time
+    due: { delivery: 900, survey: 1200, cargo: 1500, order: 1800 }, away: 600,   // game seconds; another sector adds time
     oreQty: { ice: [8, 14], ferrite: [6, 12], cobalt: [4, 8], crystal: [2, 4] },
+    // 0.10.2: a handmade thing for a person at the station (never an 18+ category). w: how often; tags: what may be
+    // asked on top (from materials or a style word in the idea); extra: pay for a rare material it needs.
+    order: {
+      cats: { decor: { w: 3, tags: ['crystal', 'metal', 'plant', 'cute'] }, sculpture: { w: 3, tags: ['crystal', 'metal', 'elegant'] }, jewelry: { w: 3, tags: ['crystal', 'elegant'] },
+        treat: { w: 2, tags: [] }, planter: { w: 2, tags: ['crystal'] }, top: { w: 2, tags: ['leather', 'silk', 'warm'] }, bottom: { w: 1, tags: ['leather'] },
+        shoes: { w: 1, tags: ['leather'] }, armor: { w: 1, tags: ['leather'] }, musicbox: { w: 1, tags: ['conductive'] }, droneparts: { w: 1, tags: ['conductive'] },
+        lamp: { w: 1, tags: [], extra: 150 } },
+      tagP: 0.35, bonusPerQ: 0.15, bonusRare: 0.1, attPerQ: 3,
+    },
   };
   const CONTRACT_WHY = {
     delivery: ['The smelter is running short.', 'A refinery order came in short.', 'The station stores are low.'],
     survey: ['The mining guild wants fresh scans.', 'A prospector pays for rock data.', 'The charts here are out of date.'],
     cargo: ['A sealed crate, no questions asked.', 'Spare parts for a crew out there.', 'A private parcel, paid in advance.'],
+    order: ['A gift for someone special.', 'Printed goods all look the same.', 'A collector of handmade things.'],
   };
+  const ORDER_Q = ['', 'rough', 'decent', 'fine'];
   const CONTRACT_FAIL = { late: 'too late', lost: 'the crate was lost', dropped: 'dropped' };
   ITEM_DEFS['cargo.crate'] = { kind: 'cargo', name: 'Sealed cargo crate', desc: 'Someone else\'s crate under contract. Not yours to open, sell or give.', tags: ['cargo'], rarity: 0, mass: CONTRACT.crateMass, value: 0, store: 'hold' };
   function contracts(state) {
@@ -2647,13 +2662,14 @@
   function contractTitle(state, k) {
     if (k.type === 'delivery') return `Deliver ${k.qty} ${ORES[k.ore].name} to ${placeName(state, k.dest)}`;
     if (k.type === 'survey') return `Scan ${k.qty} rocks in ${k.dest === state.sector ? 'this sector' : 'sector ' + sectorName(state.seed, k.dest)}`;
+    if (k.type === 'order') return `Handmade ${CRAFT.cats[k.cat].name} wanted`;
     return `Carry a sealed crate to ${placeName(state, k.dest)}`;
   }
   // One offer: the same seed, station and board period always give the same job (no re-roll by reload).
   function genOffer(state, sectorId, epoch, i) {
     const r = mulberry32(hash32(state.seed, 'contract', sectorId, epoch, i));
     const depth = Math.max(0, sectorId), x = r();
-    const type = x < 0.45 ? 'delivery' : x < 0.75 ? 'survey' : 'cargo';
+    const type = x < 0.4 ? 'delivery' : x < 0.65 ? 'survey' : x < 0.82 ? 'cargo' : 'order';
     const k = { id: `${sectorId}:${epoch}:${i}`, type, from: sectorId, why: Math.floor(r() * 3) };
     const near = () => sectorId === 0 || r() < 0.6 ? sectorId + 1 : sectorId - 1;
     if (type === 'delivery') {
@@ -2667,6 +2683,16 @@
       k.qty = 2 + Math.floor(r() * 2);
       k.dest = r() < 0.6 ? sectorId : sectorId + 1;
       k.pay = 40 + 25 * k.qty + 15 * Math.max(0, k.dest) + (k.dest !== sectorId ? 50 : 0) + r() * 20;
+    } else if (type === 'order') {   // 0.10.2: made at the workbench, handed over here
+      const O = CONTRACT.order, cats = Object.entries(O.cats);
+      let y = r() * cats.reduce((t, [, c]) => t + c.w, 0);
+      k.cat = cats.find(([, c]) => (y -= c.w) < 0)[0];
+      const z = r();
+      k.minQ = z < 0.4 ? 1 : z < 0.9 ? 2 : 3;
+      const tags = O.cats[k.cat].tags, tz = r();
+      k.tag = tags.length && tz < O.tagP ? tags[Math.floor(r() * tags.length)] : null;
+      k.dest = sectorId;
+      k.pay = 70 + 9 * CRAFT.cats[k.cat].dc + 45 * (k.minQ - 1) + (k.tag ? 35 : 0) + (O.cats[k.cat].extra || 0) + 10 * depth + r() * 30;
     } else {
       k.dest = near();
       k.pay = 90 + 40 * Math.max(0, k.dest) + r() * 40;
@@ -2687,11 +2713,26 @@
   }
   // The pay a station offers you: your standing with it moves it up to ±25%.
   function contractPay(state, k) { return Math.round(k.pay * (1 + standing(state, k.from) / 400 + npcOf(state, npcIdFor(k)).att / 500)); }   // 0.10.1: and the person's attitude
+  // 0.10.2: the captain's handmade things that meet an order (the code checks: category, quality, the asked tag), plainest first
+  function orderFits(state, k) {
+    return items(state).filter(x => x.def === 'craft.' + k.cat && x.unique && x.origin === 'crafted' && x.owner === 'captain' && (x.q || 2) >= k.minQ
+      && (!k.tag || itemTagsOf(x).includes(k.tag)) && !itemTagsOf(x).includes('explicit')).sort((a, b) => (a.value || 0) - (b.value || 0));
+  }
+  function orderNeeds(k) { return [`quality: ${ORDER_Q[k.minQ]} or better`].concat(k.tag ? [`with: ${k.tag}`] : []); }
+  // what a thing earns above the order: quality over the minimum, a rare material; a proud buyer adds, a greedy one haggles
+  function orderBonus(state, k, it) {
+    const O = CONTRACT.order, over = Math.max(0, (it.q || 2) - k.minQ), p = npcOf(state, npcIdFor(k));
+    let f = O.bonusPerQ * over + (itemRarity(it) >= 2 ? O.bonusRare : 0);
+    if (p.traits.includes('proud')) f *= 1.5;
+    if (p.traits.includes('greedy')) f *= 0.5;
+    return { credits: Math.round(k.pay * f), att: O.attPerQ * over };
+  }
   function crateOf(state, k) { return items(state).find(x => x.def === 'cargo.crate' && x.contract === k.id && x.owner === 'ship'); }
   function contractReady(state, k) {
     if (!docked(state) || state.sector !== k.dest) return false;
     if (k.type === 'delivery') return countItem(state, 'ore.' + k.ore, 'ship') >= k.qty;
     if (k.type === 'cargo') return !!crateOf(state, k);
+    if (k.type === 'order') return orderFits(state, k).length > 0;
     return false;
   }
   function takeWhy(state, k) {
@@ -2722,8 +2763,11 @@
     if (crate) state.items = items(state).filter(x => x !== crate);
     if (ok) {
       state.credits += a.pay; state.stats.earned += a.pay; C.done++;
-      const rep = standingAdd(state, a.from, CONTRACT.rep.done), p = npcAfter(state, npcIdFor(a), 'done');
-      return { type: 'contractDone', id: a.id, title: contractTitle(state, a), pay: a.pay, standing: standingName(rep), kind: a.type, npc: npcCard(state, p), talk: 'done', cid: a.id };
+      const bonus = a.bonus || 0, att = a.bonusAtt || 0;
+      if (bonus) { state.credits += bonus; state.stats.earned += bonus; }
+      const rep = standingAdd(state, a.from, CONTRACT.rep.done), p = npcAfter(state, npcIdFor(a), 'done', a.type === 'order' ? (bonus || att ? 'praise' : 'made') : null, att);
+      return { type: 'contractDone', id: a.id, title: contractTitle(state, a), pay: a.pay + bonus, bonus, gave: a.gave || null, standing: standingName(rep), kind: a.type, npc: npcCard(state, p),
+        talk: bonus || att ? 'praise' : 'done', cid: a.id };
     }
     const fine = Math.min(Math.floor(state.credits), Math.round(a.pay * CONTRACT.fine));
     state.credits -= fine; C.failed++;
@@ -2731,11 +2775,20 @@
     const p = npcAfter(state, npcIdFor(a), why);
     return { type: 'contractFailed', id: a.id, title: contractTitle(state, a), fine, why, kind: a.type, npc: npcCard(state, p), talk: why, cid: a.id };
   }
-  function handOver(state, id) {
+  function handOver(state, id, itemId) {
     const a = contracts(state).active.find(x => x.id === id);
     if (!a) return fail('No such contract.');
     if (!docked(state) || state.sector !== a.dest) return fail(`Hand it over at ${placeName(state, a.dest)}.`);
     if (a.type === 'survey') return fail('Scan data goes out by itself when the scans are done.');
+    if (a.type === 'order') {   // 0.10.2: the thing leaves for good; which one is the captain's choice
+      const fits = orderFits(state, a), it = itemId == null ? fits[0] : fits.find(x => x.id === itemId);
+      if (!it) return fail(itemId == null ? `Nothing that fits yet: a handmade ${CRAFT.cats[a.cat].name}.` : 'That thing does not fit the order.');
+      const b = orderBonus(state, a, it);
+      a.bonus = b.credits; a.bonusAtt = b.att; a.gave = itemName(it);
+      state.items = items(state).filter(x => x !== it);
+      pruneWardrobe(state);
+      return { ok: true, events: [closeContract(state, a, true)] };
+    }
     if (!contractReady(state, a)) return fail(a.type === 'delivery' ? `Needs ${a.qty} ${ORES[a.ore].name} in the hold (have ${countItem(state, 'ore.' + a.ore, 'ship')}).` : 'The crate is not aboard.');
     if (a.type === 'delivery') takeItem(state, 'ore.' + a.ore, a.qty, 'ship');
     return { ok: true, events: [closeContract(state, a, true)] };
@@ -2768,14 +2821,15 @@
   function contractsView(state) {
     const C = contracts(state), here = docked(state);
     const view = a => ({ id: a.id, type: a.type, title: contractTitle(state, a), pay: a.pay, why: CONTRACT_WHY[a.type][a.why || 0], npc: npcCard(state, npcOf(state, npcIdFor(a))),
-      dest: a.dest, destName: sectorName(state.seed, a.dest), destHere: a.dest === state.sector, depth: Math.max(0, a.dest) });
+      dest: a.dest, destName: sectorName(state.seed, a.dest), destHere: a.dest === state.sector, depth: Math.max(0, a.dest), needs: a.type === 'order' ? orderNeeds(a) : null });
     return {
       here, standing: standing(state), standingName: standingName(standing(state)), max: CONTRACT.maxActive, done: C.done, failed: C.failed,
       nextBoard: Math.ceil(CONTRACT.refresh - state.time % CONTRACT.refresh),
       board: here ? board(state).offers.map(k => Object.assign(view(k), { pay: contractPay(state, k), time: k.time, reason: takeWhy(state, k) })) : [],
       active: C.active.map(a => Object.assign(view(a), { left: Math.max(0, Math.ceil(a.due - state.time)), ready: contractReady(state, a),
-        progress: a.type === 'survey' ? `${a.scans}/${a.qty} scans` : a.type === 'delivery' ? `${Math.min(a.qty, countItem(state, 'ore.' + a.ore, 'ship'))}/${a.qty} in the hold` : crateOf(state, a) ? 'crate aboard' : 'crate lost',
-        fine: Math.round(a.pay * CONTRACT.fine) })),
+        progress: a.type === 'survey' ? `${a.scans}/${a.qty} scans` : a.type === 'order' ? (orderFits(state, a).length ? 'you have one that fits' : 'nothing that fits yet') : a.type === 'delivery' ? `${Math.min(a.qty, countItem(state, 'ore.' + a.ore, 'ship'))}/${a.qty} in the hold` : crateOf(state, a) ? 'crate aboard' : 'crate lost',
+        fine: Math.round(a.pay * CONTRACT.fine),
+        fits: a.type === 'order' ? orderFits(state, a).map(x => ({ id: x.id, name: itemName(x), q: x.q || 2, bonus: orderBonus(state, a, x).credits })) : null })),
     };
   }
 
@@ -2845,7 +2899,7 @@
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
       case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
       case 'contractTaken': return [1, `We took a contract: ${e.title}, for ${e.pay} credits` + (e.npc ? `, from ${e.npc.name} (${e.npc.role}).` : '.')];
-      case 'contractDone': return [2, `Contract done: ${e.title}. Paid ${e.pay} credits` + (e.npc ? `; ${e.npc.name} is ${e.npc.attName} to us now.` : '.')];
+      case 'contractDone': return [2, `Contract done: ${e.title}. Paid ${e.pay} credits` + (e.gave ? ` for "${e.gave}", made by hand at the workbench` + (e.bonus ? `, better than they asked (${e.bonus} of it a bonus)` : '') : '') + (e.npc ? `; ${e.npc.name} is ${e.npc.attName} to us now.` : '.')];
       case 'contractFailed': return [2, `Contract failed (${CONTRACT_FAIL[e.why]}): ${e.title}. Fine ${e.fine} credits` + (e.npc ? `; ${e.npc.name} is ${e.npc.attName} to us now.` : '.')];
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
       case 'gift': {
@@ -2994,7 +3048,7 @@
       case 'cabinLost': return `${name} moved back into her own cabin`;
       case 'roomBuilt': return null;
       case 'contractTaken': return `Contract taken: ${e.title} · ${e.pay} cr` + (e.npc ? ` · from ${e.npc.name}` : '');
-      case 'contractDone': return `Contract done: ${e.title} · +${e.pay} cr · standing: ${e.standing}` + (e.npc ? ` · ${e.npc.name}: ${e.npc.attName}` : '');
+      case 'contractDone': return `Contract done: ${e.title} · +${e.pay} cr` + (e.bonus ? ` · bonus ${e.bonus} cr` : '') + ` · standing: ${e.standing}` + (e.npc ? ` · ${e.npc.name}: ${e.npc.attName}` : '');
       case 'contractFailed': return `Contract failed: ${e.title} · ${CONTRACT_FAIL[e.why]}` + (e.fine ? ` · fine ${e.fine} cr` : '') + (e.npc ? ` · ${e.npc.name}: ${e.npc.attName}` : '');
       case 'together': return `Time together: ${e.name}` + (e.toast ? ` · a toast to ${e.toast}` : '') + (e.tipsy && e.tipsy !== 'sober' ? ` · ${name} is ${e.tipsy}` : '') + (e.project ? (e.project.done ? ` · finished: ${e.project.result}` : ` · ${e.project.n}/${e.project.of}`) : '') + (e.moment ? ` · a moment: ${e.moment}` : '') + (e.watch ? ` · the ${e.watch} watch suits it` : '') + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
       default: return null;
@@ -3629,7 +3683,7 @@
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
-    CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName,
+    CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together,
     ADULT_TAGS, herLikes, herLimits, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,

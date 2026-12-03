@@ -214,6 +214,25 @@ for (let seed = 1; seed <= 20; seed++) {
   for (const p of SD.contactsView(s)) put('people', p.facts);
 }
 for (const f of ['the captain delivered on time', 'the captain was too late', 'the captain lost my crate', 'the captain walked away from my job']) put('people', f);
+// 9. 0.10.2: workbench orders — needs, progress, a hand-over with a bonus, the buyer's words
+for (let seed = 1; seed <= 30; seed++) {
+  const s = SD.newGame(seed); s.companion.character = { name: 'Lyra' };
+  for (let e = 0; e < 6; e++) {
+    s.time = e * SD.CONTRACT.refresh;
+    for (const c of SD.contractsView(s).board.filter(c => c.type === 'order')) {
+      const t = clone(s); const r = SD.takeContract(t, c.id); if (!r.ok) continue;
+      SD.recordEvents(t, r.events); notes(t);
+      const a = t.contracts.active[0], v = SD.contractsView(t).active[0];
+      put('order', [v.title, v.progress, ...v.needs]);
+      const h = SD.handOver(t, a.id); if (!h.ok) put('order', h.reason);
+      SD.addItem(t, 'craft.' + a.cat, 1, { unique: true, origin: 'crafted', owner: 'captain', q: 3, cond: 100, rarity: 2, tags: [a.tag || 'handmade'], value: 80, name: 'Handmade ' + SD.CRAFT.cats[a.cat].name });
+      put('order', SD.contractsView(t).active[0].progress);
+      SD.recordEvents(t, SD.handOver(t, a.id).events); notes(t);
+      for (const p of SD.contactsView(t)) put('order', [p.role, ...p.facts]);
+    }
+  }
+}
+put('order', [...SD.NPC_SAY.praise, ...SD.HER_SAY.praise, ...SD.NPC_SAY.meet.buyer]);
 const miss = [...seen].filter(([x]) => I.tr(x) === x);
 console.error('encounter kinds', kinds, 'lines', seen.size, 'untranslated', miss.length);
 const by = {}; for (const [x, w] of miss) (by[w.split(' ')[0]] = by[w.split(' ')[0]] || []).push(x);

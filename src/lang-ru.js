@@ -954,7 +954,7 @@ I18N.add('ru', {
 I18N.add('ru', {
   "quartermaster": "интендант", "surveyor": "разведчик", "cargo broker": "грузовой брокер",
   "greedy": "жадность", "honest": "честность", "talkative": "болтливость", "nervous": "нервозность", "proud": "гордость", "quiet": "молчаливость", "cheerful": "жизнерадостность", "gruff": "грубоватость",
-  "friendly": "дружеское отношение", "warm": "тёплое отношение", "neutral": "нейтральное отношение", "cold": "холодное отношение", "hostile": "враждебное отношение",
+  "friendly": "дружеское отношение", "att|warm": "тёплое отношение", "neutral": "нейтральное отношение", "cold": "холодное отношение", "hostile": "враждебное отношение",
   "{x}: friendly": "{x}: дружеское отношение", "{x}: warm": "{x}: тёплое отношение", "{x}: neutral": "{x}: нейтральное отношение", "{x}: cold": "{x}: холодное отношение", "{x}: hostile": "{x}: враждебное отношение",
   "from {x}": "от {x}",
   "new face": "новое лицо",
@@ -1008,4 +1008,31 @@ I18N.add('ru', {
   "Next time we keep the hold out of trouble.": "В следующий раз бережём трюм от беды.",
   "Maybe it was the right call. Maybe not.": "Может, это было правильное решение. А может, и нет.",
   "Better to drop it than to fail it, I suppose.": "Лучше отказаться, чем провалить, наверное.",
+});
+
+// ---- 0.10.2: workbench orders ----
+I18N.add('ru', {
+  "Handmade {x} wanted": "Заказ: {x} ручной работы",
+  "quality: {x} or better": "качество: {x} или лучше",
+  "with: warm": "с признаком: тёплое",
+  "with: {x}": "с признаком: {x}",
+  "buyer": "заказчик",
+  "you have one that fits": "есть вещь, которая подходит",
+  "nothing that fits yet": "пока ничего не подходит",
+  "bonus {#n} cr": "бонус {n} кр",
+  "Nothing that fits yet: a handmade {x}.": "Пока ничего не подходит: нужна вещь ручной работы — {x}.",
+  "That thing does not fit the order.": "Эта вещь не подходит под заказ.",
+  "A gift for someone special.": "Подарок для особенного человека.",
+  "Printed goods all look the same.": "Печатные вещи все одинаковые.",
+  "A collector of handmade things.": "Собирает вещи ручной работы.",
+  "the captain made what I asked": "сделано, как просили",
+  "the captain made it better than I asked": "сделано лучше, чем просили",
+  "Handmade, mind. I can tell printed junk at a glance.": "Ручная работа, учтите. Печатный хлам я вижу сразу.",
+  "Make it well and I will pay well.": "Сделайте хорошо, и я хорошо заплачу.",
+  "Take your time with it. Not too much time.": "Не спешите. Но и не тяните.",
+  "Better than I asked. Here is a little extra.": "Лучше, чем я просил. Вот немного сверху.",
+  "Now that is real handwork.": "Вот это настоящая ручная работа.",
+  "Fine work. I will tell people about you.": "Добротная работа. Расскажу о вас людям.",
+  "Told you it came out well.": "Говорила же, вышло хорошо.",
+  "Our work. I am a little proud of it.": "Наша работа. Я немного ею горжусь.",
 });

@@ -728,7 +728,7 @@ function contractsStrip() {
 function personLine(p) {
   if (!p) return '';
   const cls = p.att >= 15 ? 'good' : p.att <= -15 ? 'bad' : '';
-  return `<span data-notr>${esc(p.name)}</span> · <span>${esc(p.role)}</span> · ${p.traits.map(t => `<span>${esc(t)}</span>`).join(', ')}` + (p.met ? ` · <span class="${cls}">${esc(p.attName)}</span>` : ' · <span>new face</span>') +
+  return `<span data-notr>${esc(p.name)}</span> · <span>${esc(p.role)}</span> · ${p.traits.map(t => `<span>${esc(t)}</span>`).join(', ')}` + (p.met ? ` · <span class="${cls}" data-ctx="att">${esc(p.attName)}</span>` : ' · <span>new face</span>') +
     (p.her ? `<br><span class="herv"><span data-notr>${esc(cs().character ? cs().character.name : '')}:</span> <span${p.her.g ? '' : ' data-notr'}>«${esc(p.her.text)}»</span></span>` : '');
 }
 function contractsMenu() {
@@ -738,13 +738,15 @@ function contractsMenu() {
     h += `<h3 style="margin-top:10px">Taken (${v.active.length}/${v.max})</h3>`;
     for (const c of v.active) {
       const where = c.destHere ? 'here' : `at ${c.destName}`;
-      h += `<div class="conitem${c.ready ? ' ready' : ''}"><b>${esc(c.title)}</b><small>${c.pay} cr · ${esc(c.progress)} · ${mins(c.left)} min left · ${c.type === 'survey' ? 'the data goes out by itself' : 'hand over ' + where}</small></div><div class="btns">` +
-        (c.ready ? button('Hand over', () => act('handOver', c.id), null, { primary: true, sub: `+${c.pay} cr` }) : '') +
+      h += `<div class="conitem${c.ready ? ' ready' : ''}"><b>${esc(c.title)}</b><small>${c.pay} cr · ${esc(c.progress)} · ${mins(c.left)} min left · ${c.type === 'survey' ? 'the data goes out by itself' : 'hand over ' + where}</small>` +
+        (c.needs ? `<small>${c.needs.map(n => `<span>${esc(n)}</span>`).join(' · ')}</small>` : '') + `</div><div class="btns">` +
+        (c.ready && c.fits ? c.fits.slice(0, 3).map(f => button('Hand over', () => act('handOver', c.id, f.id), null, { primary: true, sub: `<span data-notr>${esc(f.name)}</span> · +${c.pay + f.bonus} cr` })).join('')   // 0.10.2: which thing goes is the captain's choice
+          : c.ready ? button('Hand over', () => act('handOver', c.id), null, { primary: true, sub: `+${c.pay} cr` }) : '') +
         button(dropArm === c.id ? 'Tap again to drop it' : 'Drop it', () => { if (dropArm === c.id) { dropArm = null; act('dropContract', c.id); } else { dropArm = c.id; panelKey = ''; render(); } }, null, { sub: `fine ${c.fine} cr, standing down` }) + `</div>`;
     }
   }
   h += `<h3 style="margin-top:10px">The board</h3>` + (v.board.length ? `<div class="btns one">` + v.board.map(c => button(esc(c.title), () => act('takeContract', c.id), c.reason,
-    { sub: `${c.pay} cr · ${mins(c.time)} min · ${esc(c.why)}`, sub2: personLine(c.npc) })).join('') + `</div>` : `<p>Nothing on the board now.</p>`);
+    { sub: `${c.pay} cr · ${mins(c.time)} min · <span>${esc(c.why)}</span>` + (c.needs ? c.needs.map(n => ` · <span>${esc(n)}</span>`).join('') : ''), sub2: personLine(c.npc) })).join('') + `</div>` : `<p>Nothing on the board now.</p>`);
   return h;
 }
 function updateProgress() {
