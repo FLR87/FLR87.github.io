@@ -1573,3 +1573,4 @@ I18N.add('ru', {
 });
 I18N.add('ru', { "{#n} hidden": "{n} скрыто" });
 I18N.add('ru', { "Make love here": "Заняться любовью здесь", "Not yet: when you are devoted, or share a cabin.": "Ещё нет: когда вы преданы друг другу или делите каюту." });
+I18N.add('ru', { "🎲 {what}: she said no a moment ago — no roll": "🎲 {what}: она только что сказала «нет» — без броска" });

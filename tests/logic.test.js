@@ -401,8 +401,8 @@ test('dice: brute force — every push lowers the odds, she notices, then it cos
   }
   const refused = checks.filter(c => c.outcome !== 'success');
   assert.ok(refused.length >= 3, 'friends + flirt should not pass 3 pushes in a row on this seed: ' + checks.map(c => c.line).join(' | '));
-  const sum = c => c.mods.reduce((t, m) => t + m.v, 0);
-  for (let i = 1; i < refused.length; i++) assert.ok(sum(refused[i]) < sum(refused[i - 1]), 'odds drop with every push');
+  // 0.12.2: right after a no, asking again is not rolled (her no holds for the moment), but it still counts as pushing
+  assert.ok(refused[0].d20 != null && refused.slice(1).every(c => c.held && c.d20 == null), 'after a no: no roll');
   assert.ok(!refused[0].noticed && refused[1].noticed, 'second try: she notices');
   assert.ok(!refused[1].hurt && refused[2].hurt, 'third try: it costs trust');
   assert.strictEqual(refused[2].changes.trust, -1);
@@ -2117,7 +2117,7 @@ test('0.9.0: her wishes "together", "attention" and "calm" are fulfilled by time
 });
 
 // ---------- 0.9.1: rituals, rooms, her skills, Speed ----------
-const doTogether = (s, key) => { for (let i = 0; i < 12; i++) { const r = SD.startActivity(s, key); if (!r.ok) return r; if (r.events[0].type === 'togetherStart') return togetherUntil(s); s.time += 1; } return null; };
+const doTogether = (s, key) => { for (let i = 0; i < 12; i++) { const r = SD.startActivity(s, key); if (!r.ok) return r; if (r.events[0].type === 'togetherStart') return togetherUntil(s); s.time += 1; if (s.companion.checks) s.companion.checks.held = null; } return null; };   // retries stand for other moments: her no holds only within one (0.12.2)
 
 test('0.9.1: Speed — the rules, a deterministic deal, every game ends (with flips when nobody can play)', () => {
   assert.ok(SD.speedFits(5, 6) && SD.speedFits(6, 5) && SD.speedFits(1, 13) && SD.speedFits(13, 1) && !SD.speedFits(5, 7) && !SD.speedFits(5, 5));
@@ -3514,6 +3514,26 @@ test('0.12.2 anywhere (owner 03.12): devoted, or a shared cabin — "Make love h
   const r = SD.startActivity(s, 'love_galley');
   assert.ok(r.ok);
   if (r.events[0].type === 'togetherStart') assert.strictEqual(r.events[0].where, 'galley');
+});
+
+test('0.12.2 her no holds for the moment (owner 03.12): after a refused touch, the same or a bigger ask is not rolled until a watch passes; words still roll; then a new moment', () => {
+  let s = null, first = null;
+  for (let sd = 1; sd < 300 && !first; sd++) {
+    const t = SD.newGame(sd); t.companion.stage = 'close'; t.companion.rel = { trust: 40, affinity: 40, intimacy: 30 };
+    const ck = SD.resolveAttempt(t, { attempt: true, type: 'intimacy', size: 2, goal: 'touch_through_clothes' }); SD.commitAttempt(t);
+    if (ck.outcome === 'refused' && !ck.gated) { s = t; first = ck; }
+  }
+  assert.ok(first, 'a refusal found');
+  const again = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 2, goal: 'touch_through_clothes' }); SD.commitAttempt(s);
+  assert.ok(again.held && again.outcome === 'refused' && again.d20 == null, 'no roll: ' + again.line);
+  assert.ok(/she said no a moment ago — no roll/.test(again.line));
+  const bigger = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 3, goal: 'sex' }); SD.commitAttempt(s);
+  assert.ok(bigger.held, 'a bigger ask is held too');
+  const words = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 1, goal: 'compliment' }); SD.commitAttempt(s);
+  assert.ok(!words.held && words.d20 != null, 'words still roll');
+  s.time += 151;
+  const later = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 2, goal: 'touch_through_clothes' }); SD.commitAttempt(s);
+  assert.ok(!later.held && later.d20 != null, 'a new moment: a roll again');
 });
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }

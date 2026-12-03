@@ -1758,6 +1758,7 @@ I18N.add('ru', {
 });
 I18N.add('ru', { "{#n} hidden": "{n} скрыто" });
 I18N.add('ru', { "Make love here": "Заняться любовью здесь", "Not yet: when you are devoted, or share a cabin.": "Ещё нет: когда вы преданы друг другу или делите каюту." });
+I18N.add('ru', { "🎲 {what}: she said no a moment ago — no roll": "🎲 {what}: она только что сказала «нет» — без броска" });
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -3333,3 +3334,4 @@ I18N.add('uk', {
 });
 I18N.add('uk', { "{#n} hidden": "{n} приховано" });
 I18N.add('uk', { "Make love here": "Займатися коханням тут", "Not yet: when you are devoted, or share a cabin.": "Ще ні: коли ви віддані одне одному або маєте спільну каюту." });
+I18N.add('uk', { "🎲 {what}: she said no a moment ago — no roll": "🎲 {what}: вона щойно сказала «ні» — без кидка" });

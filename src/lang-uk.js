@@ -1572,3 +1572,4 @@ I18N.add('uk', {
 });
 I18N.add('uk', { "{#n} hidden": "{n} приховано" });
 I18N.add('uk', { "Make love here": "Займатися коханням тут", "Not yet: when you are devoted, or share a cabin.": "Ще ні: коли ви віддані одне одному або маєте спільну каюту." });
+I18N.add('uk', { "🎲 {what}: she said no a moment ago — no roll": "🎲 {what}: вона щойно сказала «ні» — без кидка" });

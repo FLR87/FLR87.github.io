@@ -224,6 +224,9 @@
   };
   function checkPrompt(ck) {
     const goal = String(ck.goal || '').replace(/^[a-z]+:/, '').replace(/_/g, ' ');
+    if (ck.held) return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
+      'The captain is asking again for something intimate you said no to a moment ago. Your no still stands right now: stay warm or firm as fits you, but nothing more happens. ' +
+      'It is not forever: you may hint that another time could be different, but not "yes" now and no conditions that make it a yes. Never mention dice, rolls or the game. Put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
     if (ck.consent) return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
       'The captain is trying to get closer, intimately. You have had too much to drink for that: the answer is a soft, clear "not like this, not tonight". ' +
       'Not a rejection of the captain: you may be affectionate, ask to just sit together or be helped to bed, but nothing intimate happens. ' +

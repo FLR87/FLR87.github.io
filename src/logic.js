@@ -637,7 +637,8 @@
 
   // ---------- companion container (lives in the save; the companion module fills character/memory) ----------
   const REL_KEYS = ['trust', 'affinity', 'intimacy'];
-  const REL = { step: 2, dayCap: 8, gameDay: 600 };   // max +8 per stat per "game day" = 10 minutes of game time (it moves only while flying, drilling…)
+  const REL = { step: 2, dayCap: 8, gameDay: 600 };
+  const HOLD_NO = 150;   // 0.12.2: one watch of game time: her no to a touch or more holds that long   // max +8 per stat per "game day" = 10 minutes of game time (it moves only while flying, drilling…)
   const STAGE_START = { acquaintances: [30, 25, 5], friends: [55, 50, 20], close: [72, 70, 45], devoted: [88, 85, 75] };
   function newCompanionState() {
     return {
@@ -1727,7 +1728,7 @@
         let chance = null;
         const idea = activityCheck(state, key) ? null : herIdea(state, key);
         if (idea) chance = 1;
-        else if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
+        else if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck && (ck.held || ck.consent || ck.gated) ? 0 : ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
         const pr = A.project ? (projects(state)[A.project] || { n: 0, done: false }) : null;
         return { key, name: A.name, room: A.room, time: A.time, reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance, idea,
           price: A.price || 0, best: A.best ? A.best.includes(watchOf(state)) : false, project: pr ? { n: pr.n, of: PROJECTS[A.project].sessions, done: pr.done, result: PROJECTS[A.project].result } : null };
@@ -2278,6 +2279,19 @@
         ck.n = check.id; ck.pending = check; return check;
       }
     }
+    // 0.12.2 (owner 03.12): her "no" to a touch or more holds for the moment — the same or a bigger ask is not rolled again
+    // until a watch of game time has passed (time moves only while you fly, drill, spend time together). Then it is a new moment.
+    if (a.type === 'intimacy' && a.size >= 2 && ck.held && ck.held.until > state.time && a.size >= ck.held.size) {
+      const pr0 = pressureRules(a), pg0 = goalPressure(state, ck.goals[a.goal]);
+      setPressure(state, a.goal, pg0 + 1, false);
+      const noticed0 = pg0 >= pr0.noticeAt, hurt0 = pg0 >= pr0.hurtAt, ch0 = {};
+      if (noticed0) c.mood = 'annoyed';
+      if (hurt0) { const t1 = lose(state, 'trust', 1), a1 = lose(state, 'affinity', 1); if (t1) ch0.trust = t1; if (a1) ch0.affinity = a1; stressAdd(state, 5); updateStage(state); }
+      const chText = Object.entries(ch0).map(([k, d]) => `${k} −${Math.abs(d)}`).join(', ');
+      const check = { id: (ck.n || 0) + 1, type: a.type, size: a.size, goal: a.goal, d20: null, dc: 0, total: null, mods: [], outcome: 'refused', crit: null, gated: false, held: true, noticed: noticed0, hurt: hurt0, changes: ch0,
+        line: `🎲 ${cap(a.type)} (${a.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')}): she said no a moment ago — no roll` + (chText ? ' · ' + chText : ''), t: Math.floor(state.time) };
+      ck.n = check.id; ck.pending = check; return check;
+    }
     // 0.9.0: some asks are light by nature (a coffee together); something she loves is easier to say yes to
     if (raw && raw.ease) add(Math.max(-5, Math.min(5, Math.round(raw.ease))), 'light', 'it is a light, pleasant thing to agree to');
     if (raw && raw.loves) add(2, 'loves it', 'it is something you love doing');
@@ -2309,6 +2323,10 @@
     const noted = (key, d) => { if (d) changes[key] = (changes[key] || 0) + d; };
     let noticed = false, hurt = false;
     // her will has teeth: a refused risk stands for a while; a later yes lifts it
+    if (a.type === 'intimacy' && a.size >= 2) {
+      if (outcome === 'refused') ck.held = { size: a.size, until: Math.floor(state.time) + HOLD_NO };
+      else if (outcome === 'success') ck.held = null;
+    }
     if (a.type === 'risk') {
       if (outcome === 'refused') c.refusal = { goal: a.goal, t: Math.floor(state.time), until: Math.floor(state.time) + REFUSAL.lasts, overruled: 0 };
       else if (outcome === 'success') c.refusal = null;
