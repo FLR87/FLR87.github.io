@@ -1571,3 +1571,4 @@ I18N.add('uk', {
   "wounded, ~{#n} min to heal": "рана, ~{n} хв до загоєння",
 });
 I18N.add('uk', { "{#n} hidden": "{n} приховано" });
+I18N.add('uk', { "Make love here": "Займатися коханням тут", "Not yet: when you are devoted, or share a cabin.": "Ще ні: коли ви віддані одне одному або маєте спільну каюту." });

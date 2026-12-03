@@ -1572,3 +1572,4 @@ I18N.add('ru', {
   "wounded, ~{#n} min to heal": "рана, ~{n} мин до заживления",
 });
 I18N.add('ru', { "{#n} hidden": "{n} скрыто" });
+I18N.add('ru', { "Make love here": "Заняться любовью здесь", "Not yet: when you are devoted, or share a cabin.": "Ещё нет: когда вы преданы друг другу или делите каюту." });

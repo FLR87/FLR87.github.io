@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.12.2.131** · Boarding: the captain's body, belt kits, a turn-based fight on foot after a won pirate fight · 2026-12-03
+Build: **0.12.2.132** · Boarding: the captain's body, belt kits, a turn-based fight on foot after a won pirate fight · 2026-12-03
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -35,7 +35,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
 4. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
 5. Owner's request 03.12: make the whole interface denser like the boarding screen (smaller paddings, button height ~40px, text not below 13px), keeping where things are. **Show before/after screenshots first, publish only after approval.**
-6. Owner's notes 03.12 (in memory too): (a) when she invites the captain somewhere in chat (her cabin), the game should follow — an invite in meta, checked by code, "Go / Stay", the current room in the prompt; (b) a farce in intimacy: the classifier named the wrong act, the roll was a success, yet she played a refusal from her earlier "no today" — make a refusal hold (no re-roll of the same ask that day), name the act from the captain's actual words, and tell the model the game's outcome wins over what she said earlier.
+6. Owner's notes 03.12 (in memory too): (a) when she invites the captain somewhere in chat (her cabin), the game should follow — an invite in meta, checked by code, "Go / Stay", the current room in the prompt; (b) a farce in intimacy (wrong act named, a success played as a refusal): prompt and classifier fixed in 0.12.2; open — should a refusal hold for the day (owner to decide).
 7. Later (owner's request 03.12): the Ship tab is getting crowded — split it into sub-tabs. **Show an interface preview to the owner first, build only after approval.**
 
 Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
@@ -93,6 +93,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - Balance (sim, 200 fights each): stock captain with a gun wins ~99% at depth 1, ~90% at 2; at depth 3-4 an unprepared captain mostly goes down; armour, a belt with kits and sensible play give ~74% / 60%, skill 40 ~94% / 87%.
 - UI: `renderFoot` — the compact screen approved by the owner (field in rows, "Last turn" right under it, 3-column actions, tap an action then a foe), her short calls from code; result screen "Board them" / "Leave them adrift"; kits in the station shop; health on the skills card. Translations uk / ru.
 - Tests: logic 194 (+6), browser `ui.board` (en + uk).
+- Same build, owner 03.12: "Make love here" in every room aboard (`love_<room>`, `ANYWHERE`, `anywhereOpen`: devoted or a shared cabin; hidden before; still her roll, state, limits, 18+); the scene is told the room. Fixes for the owner's note: the check prompt says the game's outcome wins over her earlier yes / no; the classifier names only the act the captain's message describes (touch over clothes = size 2). Still open: should her "no" hold for the rest of the day (owner to decide). logic 195.
 
 ## 0.12.1 — slots, stats, gear craft (layer 0.12, step 2)
 - `OUTFIT.slots` + helmet, hands, neck, ring / ring2 (`slotFor`, `fitsSlot`, `isWorn`), back, belt, weapon, offhand, tool; functional slots show in danger.

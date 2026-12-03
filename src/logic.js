@@ -1645,6 +1645,11 @@
     shower: { name: 'Shower together', room: 'shower', time: 30, ease: 0, tags: ['romantic'], needsRoom: 'shower', usesOre: 'ice', from: 'close', check: { type: 'intimacy', size: 3 }, intimate: true, adult: true, adultTag: 'shower', notInjured: true, fx: { stress: -10, intimacy: 2, energy: 5 }, wants: ['date', 'invite'] },
     zerog:  { name: 'Zero-g together', room: 'zerog', time: 40, ease: 0, tags: ['romantic', 'stars'], needsRoom: 'zerog', from: 'close', check: { type: 'intimacy', size: 3 }, intimate: true, adult: true, adultTag: 'zerog', notInjured: true, fx: { stress: -12, intimacy: 2, affinity: 1 }, wants: ['date', 'invite'] },
   };
+  // 0.12.2 (owner 03.12): far along — devoted, or a shared cabin — making love is not tied to her cabin: any room aboard.
+  // Still her roll, her state and her limits; still 18+ rules. These show only once it is open.
+  const ANYWHERE = { from: 'devoted' };
+  for (const room of ['cabin', 'bridge', 'galley', 'workshop', 'dome', 'greenhouse', 'music', 'medbay', 'bar'])
+    ACTIVITIES['love_' + room] = Object.assign({}, ACTIVITIES.love, { name: 'Make love here', room, invite: false, anywhere: true, wants: ['date'] }, ['dome', 'greenhouse', 'music', 'medbay', 'bar'].includes(room) ? { needsRoom: room } : {});
   ACTIVITIES.coffee.best = ['morning']; ACTIVITIES.stars.best = ['evening', 'night']; ACTIVITIES.music.best = ['evening', 'night']; ACTIVITIES.dance.best = ['evening', 'night'];
   // 0.9.1: rooms bought at a station; some open activities, some make others stronger
   const ROOM_UPGRADES = {
@@ -1673,6 +1678,7 @@
   function findFor(state, tags, consume) {
     return items(state).find(x => (consume ? x.owner !== 'her' : true) && !(ITEM_DEFS[x.def] || {}).ore && itemTagsOf(x).some(t => tags.includes(t)));
   }
+  const anywhereOpen = state => !!state.companion && (cabin(state).shared || CHECK.stages.indexOf(state.companion.stage || relStage(state.companion.rel)) >= CHECK.stages.indexOf(ANYWHERE.from));
   function activityCheck(state, key) {
     const A = ACTIVITIES[key];
     if (!A) return 'Unknown action.';
@@ -1688,6 +1694,7 @@
     if (A.adult && !(state.companion.settings && state.companion.settings.adult)) return 'Only with 18+ on (Settings).';
     if (A.adultTag && herLimits(state).includes(A.adultTag)) return `Past her limits (${A.adultTag}): always a no.`;
     if (A.invite && !cabinOpen(state)) return 'Her cabin: only when she invites you in.';
+    if (A.anywhere && !anywhereOpen(state)) return 'Not yet: when you are devoted, or share a cabin.';
     if (A.watch && !A.watch.includes(watchOf(state))) return 'Only in the evening or night watch.';
     if (A.notInjured && injured(state)) return 'She is hurt: not now.';
     if (A.usesOre && !countItem(state, 'ore.' + A.usesOre, 'ship')) return `Needs ${ORES[A.usesOre].name.toLowerCase()} in the hold.`;
@@ -1716,7 +1723,7 @@
     return { her: herRoom(state), rooms: Object.entries(ROOMS).filter(([k]) => !ROOM_UPGRADES[k] || hasRoom(state, k)).map(([k, name]) => ({ key: k, name: k === 'hers' && cabin(state).shared ? 'your shared cabin' : name })), rituals: ritualsView(state),
       upgrades: Object.entries(ROOM_UPGRADES).filter(([, R]) => !R.adult || adult).map(([k, R]) => ({ key: k, name: R.name, price: R.price, what: R.what, have: hasRoom(state, k) })),
       cabin: cabinView(state),
-      list: Object.entries(ACTIVITIES).filter(([, A]) => !A.adult || adult).map(([key, A]) => {
+      list: Object.entries(ACTIVITIES).filter(([, A]) => (!A.adult || adult) && (!A.anywhere || (anywhereOpen(state) && (!A.needsRoom || hasRoom(state, A.needsRoom))))).map(([key, A]) => {
         let chance = null;
         const idea = activityCheck(state, key) ? null : herIdea(state, key);
         if (idea) chance = 1;
@@ -1775,7 +1782,7 @@
     const T = together(state), c = state.companion;
     return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used, idea, scene: sceneStart, time: A.time,
       loves: lovesIt(state, key), first: !!TOGETHER_FIRSTS[key] && !(T.moments || []).some(m => m.key === key) ? TOGETHER_FIRSTS[key] : null,
-      intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null }] };
+      where: A.anywhere ? ROOMS[A.room] : null, intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null }] };
   }
   // ---------- 0.9.2: ship watches — the phase of the game day ----------
   const WATCHES = ['morning', 'day', 'evening', 'night'];
@@ -4242,7 +4249,7 @@
         : e.declined ? 'You asked the captain to share a cabin; they said not yet. It stings a little, but you understand.' : 'The captain asked you to share a cabin. Not yet: you said no (the game decided; play it kindly, it is not a no to them).'];
       case 'cabinOffer': return [3, 'You feel ready to ask the captain to share your cabin, to live together aboard. Ask them, in your own words.'];
       case 'cabinLost': return [3, 'You have drifted apart, and you moved back into your own cabin. Say it, in your own way.'];
-      case 'togetherStart': if (e.scene && !e.speed) return [3, `You and the captain are starting now: ${e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes)' : e.idea === 'wish' ? ' (what you wanted)' : '') + (e.used ? ` (using ${e.used})` : '') +
+      case 'togetherStart': if (e.scene && !e.speed) return [3, `You and the captain are starting now: ${e.where ? `making love right here, in the ${e.where} (not in a cabin: this room, with what is in it)` : e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes)' : e.idea === 'wish' ? ' (what you wanted)' : '') + (e.used ? ` (using ${e.used})` : '') +
           `. It takes a while of game time; the game counts it and will tell you how it ended. Play the scene as it begins and goes on, in character, and leave room for the captain to answer; do not wrap it up yet.` +
           (e.first ? ` It is a first for you two: ${e.first}. Make it count.` : '') + (e.outcome === 'partial' ? ' You went along, but your heart is not quite in it.' : e.loves ? ' You love this.' : '') +
           (e.intimate ? (e.offscreen ? ' Keep the intimate part off-screen (a fade to black, a warm mention afterwards); no description.' : ' Adult mode is on: you may describe it openly, within the safety rules, between adults, as yourself; only what the game decided happened.') : '')];

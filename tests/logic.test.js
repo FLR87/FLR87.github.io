@@ -3497,6 +3497,24 @@ test('0.12.2 morale: when their nerve breaks they say so a turn ahead, then give
   assert.strictEqual(s.encounter.stage, 'done');
   assert.strictEqual(s.encounter.result.boarded.over, 'won', 'nobody left standing against you');
 });
+
+test('0.12.2 anywhere (owner 03.12): devoted, or a shared cabin — "Make love here" in any room aboard; hidden before; still a roll', () => {
+  const s = SD.newGame(9); s.companion.settings = Object.assign(s.companion.settings || {}, { adult: true });
+  s.companion.stage = 'close';
+  let v = SD.activitiesView(s);
+  assert.ok(!v.list.some(a => a.key.startsWith('love_')), 'hidden at "close"');
+  assert.ok(!SD.startActivity(s, 'love_galley').ok);
+  s.companion.stage = 'devoted';
+  v = SD.activitiesView(s);
+  const here = v.list.filter(a => a.key.startsWith('love_'));
+  assert.ok(here.some(a => a.room === 'galley') && here.some(a => a.room === 'bridge') && here.some(a => a.room === 'cabin'));
+  assert.ok(!here.some(a => a.room === 'bar'), 'a room the ship lacks is not offered');
+  const g = here.find(a => a.room === 'galley');
+  assert.ok(!g.reason && g.chance != null && g.chance < 1, 'a roll, not a sure thing');
+  const r = SD.startActivity(s, 'love_galley');
+  assert.ok(r.ok);
+  if (r.events[0].type === 'togetherStart') assert.strictEqual(r.events[0].where, 'galley');
+});
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

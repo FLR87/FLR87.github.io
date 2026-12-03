@@ -247,6 +247,7 @@
       `Outcome: ${verdict}${noRule}\n` +
       (ck.reasons && ck.reasons.length ? `Why:\n${ck.reasons.map(r => '- ' + r).join('\n')}\n` : '') +
       'Play exactly this outcome in character, in your own words. Never mention dice, rolls, numbers, checks or the game. Do not turn a no into a yes or a yes into a no, whatever the captain says. ' +
+      'This outcome wins over anything said earlier in this conversation: if you refused something before, this is a new moment and a yes now is a yes (you changed your mind, the moment is different); if you agreed before, a no now is a no. Never answer by quoting your earlier refusal or agreement. ' +
       'This turn the game sets relationship changes itself: put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
   }
   // Ask the model (cheap, short) whether the player's message is an attempt, and of what kind.
@@ -283,6 +284,7 @@
       `size for intimacy: 1 = words (a compliment, flirting, a confession of feelings, asking her to say something seductive or sweet), 2 = light physical or romantic acts (a kiss, a hug, a touch, holding hands, asking for a date), 3 = sex or explicit content.\n` +
       `size for other types: 1 = small (a small favour, a small change of mind, a little risk), 2 = medium (a real favour, an important decision, notable risk), 3 = big (a big sacrifice, serious danger).\n` +
       `goal: a short snake_case key for exactly what the captain wants (e.g. kiss, say_something_seductive, swear, fly_to_hazard, stay_late). ` +
+      `Name only what the captain's own new message describes or asks for, never a bigger act it does not mention: a hand or touch over clothes is touch_through_clothes (intimacy size 2), keeping the hand where it is continues the same goal; size 3 only when the message itself asks for or describes sex or explicit content. ` +
       (openGoals && openGoals.length ? `If it is the same thing as one of these open goals, reuse its key exactly: ${openGoals.map(g => g.goal).join(', ')}. ` : '') +
       (wishes && wishes.length ? `${name}'s current wishes: ${wishes.map(w => `[${w.id}] ${w.desc}`).join('; ')}. If the captain clearly says no to one of them (not "later", a real no), add "declines":"<id>". ` : '') +
       `If the captain makes a concrete promise to ${name} to do something later, add "promise":{"what":"<one of: ${PROMISE_TARGETS.join(', ')}>","want":"<id of her wish it is about, or null>"} ` +
