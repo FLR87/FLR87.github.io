@@ -201,7 +201,7 @@
       'You fly the ship only when the captain orders a course and the game sets the autopilot (the events say so). Never claim you set, changed or will set a course on your own; if the game refused a course, say why in your words.',
       g.people && g.people.length ? `People you two know at the stations (adults; only these exist): ${g.people.map(p => `${p.name}, ${p.role} at ${p.station} (${p.traits.join(', ')}; ${p.attitude} to you${p.facts.length ? '; ' + p.facts.join('; ') : ''})`).join(' | ')}.` : '',
       g.cabin && g.cabin.offer ? 'You have asked the captain to move into your cabin and wait for their answer.' : '',
-      g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
+      g.injured ? (g.tended ? 'You were hurt in a fight; the captain dressed your wound in the med bay: it still aches, but you feel steadier and it heals faster (the game tracks it).' : 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).') : '',
       g.refusal ? `You refused a risk (${g.refusal}). If the captain overrules you, your drones stay out of it and you will not pretend it is fine.` : '',
       g.recentWish ? `The captain just did what you wished for: ${g.recentWish}. More of the same in the next minutes is still your own wish: enjoy it, do not turn against it.` : '',
       g.promises && g.promises.length ? `The captain promised you (the game checks whether they keep it): ${g.promises.map(p => `${p.desc} (~${p.minutesLeft} min left)`).join('; ')}.` : '',

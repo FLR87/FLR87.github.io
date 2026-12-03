@@ -1228,3 +1228,9 @@ I18N.add('uk', {
   "her idea: she joins": "її ідея: вона з радістю",
   "what she wants: she joins": "вона цього хоче: погодиться",
 });
+
+// 0.11.5: a dressed wound
+I18N.add('uk', {
+  "wound dressed: it heals faster": "рану перев'язано: загоїться швидше",
+  "energy +{#n}": "енергія +{n}",
+});

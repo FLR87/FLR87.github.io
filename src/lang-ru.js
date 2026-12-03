@@ -1229,3 +1229,9 @@ I18N.add('ru', {
   "her idea: she joins": "её идея: она с радостью",
   "what she wants: she joins": "она этого хочет: согласится",
 });
+
+// 0.11.5: a dressed wound
+I18N.add('ru', {
+  "wound dressed: it heals faster": "рана перевязана: заживёт быстрее",
+  "energy +{#n}": "энергия +{n}",
+});

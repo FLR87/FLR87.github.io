@@ -980,7 +980,7 @@
     const k = cond(state);
     k.energy = clamp01(k.energy + d);
     const c = state.companion;
-    if (c && c.injury && state.time < c.injury.until) k.energy = Math.min(k.energy, 50);   // hurt in a fight (ENC.injuryCap)
+    if (c && c.injury && state.time < c.injury.until) k.energy = Math.min(k.energy, c.injury.tended ? ENC.tendedCap : ENC.injuryCap);   // hurt in a fight; 0.11.5: a tended wound lets her rest more
   }
 
   // How much her help counts right now: trust and energy help, stress hurts.
@@ -1237,7 +1237,7 @@
     cards:  { name: 'Play Speed', room: 'galley', time: 0, ease: 3, tags: ['game', 'playful'], minigame: true, fx: { stress: -8, affinity: 1 }, wants: ['attention', 'together'] },
     garden: { name: 'Tend the greenhouse together', room: 'greenhouse', time: 60, ease: 2, tags: ['plant'], needsRoom: 'greenhouse', uses: ['plant'], usesOre: 'ice', fx: { stress: -8, affinity: 1 }, harvest: 'mat.spices', wants: ['calm', 'together'] },
     dance:  { name: 'Dance', room: 'music', time: 30, ease: 0, tags: ['music', 'romantic'], needsRoom: 'music', from: 'friends', needs: ['music'], fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['together', 'date'] },
-    tend:   { name: 'Tend her wound', room: 'medbay', time: 30, ease: 4, tags: ['care'], needsRoom: 'medbay', injured: true, fx: { stress: -6, trust: 2 }, heal: 0.5, wants: ['attention'] },
+    tend:   { name: 'Tend her wound', room: 'medbay', time: 30, ease: 4, tags: ['care'], needsRoom: 'medbay', injured: true, fx: { stress: -6, trust: 2, energy: 15 }, heal: 0.5, wants: ['attention'] },
     // 0.9.2
     drink:  { name: 'Have a drink together', room: 'bar', time: 20, ease: 2, tags: ['drink', 'playful'], needsRoom: 'bar', price: 12, fx: { stress: -6, affinity: 1 }, wants: ['together', 'calm'], best: ['evening', 'night'] },
     // 0.9.3: closeness. Her cabin is hers: only by invitation (or a shared cabin). Each is an attempt with dice, her limits and her state.
@@ -1662,7 +1662,10 @@
     if (act.key === 'drink') { const tp = tipsy(state); tp.her = Math.min(100, tp.her + TIPSY.perDrink); tp.captain = Math.min(100, tp.captain + TIPSY.perDrink); if (cel) T.celebrate = null; }
     if (ritual) stressAdd(state, RITUAL.bonusStress);
     if (fx.stress) stressAdd(state, fx.stress * mult * (loves ? 1.5 : 1) * (roomBoost ? 1.5 : 1));
+    const healed = A.heal && injured(state) ? { e0: cond(state).energy } : null;
+    if (healed) state.companion.injury.tended = true;   // 0.11.5: a dressed wound: the energy cap rises
     if (fx.energy) energyAdd(state, fx.energy * mult);
+    if (healed) healed.energy = Math.round(cond(state).energy - healed.e0);
     const gain = (k, n) => { if (!n) return; const d = gainCapped(state, k, Math.max(1, Math.round(n * mult))); if (d) ch.push(`${k} +${d}`); };
     if (mult >= 0.5 || again === 0) {
       gain('affinity', (fx.affinity || 0) + (loves ? TOGETHER.love : 0) + roomBoost + watchBoost + (cel ? 1 : 0) + (ritual && again === 0 ? RITUAL.bonusAff : 0));
@@ -1702,7 +1705,7 @@
     const te = act.key === 'drink' ? tipsyEvent(state) : null;
     if (ch.length) updateStage(state);
     if (A.harvest && projectDone(state, 'garden')) addItem(state, A.harvest, 1, { origin: 'crafted', owner: 'ship', q: 2 });   // a real garden: twice the harvest
-    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, scene: act.scene || !!mo || !!te, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
+    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, healed: healed ? healed.energy : undefined, scene: act.scene || !!mo || !!te, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
       watch: watchBoost ? watchOf(state) : null, toast: cel, tipsy: act.key === 'drink' ? tipsyStage(state, 'her') : null, tipsyEvent: te ? te.text : null, project: projectStep, moment: mo ? mo.text : null,
       fact: mo ? `A moment I keep: ${mo.text} with the captain.` : te && te.fact ? te.fact : null,
       intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null, shared: A.invite ? cabin(state).shared : null,
@@ -2281,7 +2284,7 @@
     gap: 90,                         // at least this many game seconds between encounters
     weights: { pirates: [2, 5, 5, 5], distress: [1, 2, 2, 2], wreck: [2, 2, 2, 2], meteors: [1, 1, 1, 2] },
     fleeFuel: 6, aroundFuel: 6, scanFuel: 2, searchFuel: 2, helpFuel: 4, helpO2: 10,
-    injury: 900, injuryCap: 50,      // losing a fight injures her: energy capped for ~15 min of play
+    injury: 900, injuryCap: 50, tendedCap: 70,   // losing a fight injures her: energy capped for ~15 min of play (70 once the wound is tended)
     maxTurns: 10,
     heavy: 1.6,                      // a charged shot hits this much harder (telegraphed a turn ahead)
     boardAt: 0.2,                    // below 20% hull you are crippled and boarded
@@ -3364,7 +3367,7 @@
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
       refusal: refusalView(state) ? refusalView(state).what : null,
       upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`),
-      injured: injured(state),
+      injured: injured(state), tended: injured(state) && !!state.companion.injury.tended,
       help: crewEffects(state),
     };
   }
@@ -3564,7 +3567,7 @@
       case 'contractTaken': return `Contract taken: ${e.title} · ${e.pay} cr` + (e.npc ? ` · from ${e.npc.name}` : '');
       case 'contractDone': return `Contract done: ${e.title} · +${e.pay} cr` + (e.bonus ? ` · bonus ${e.bonus} cr` : '') + ` · standing: ${e.standing}` + (e.npc ? ` · ${e.npc.name}: ${e.npc.attName}` : '');
       case 'contractFailed': return `Contract failed: ${e.title} · ${CONTRACT_FAIL[e.why]}` + (e.fine ? ` · fine ${e.fine} cr` : '') + (e.npc ? ` · ${e.npc.name}: ${e.npc.attName}` : '');
-      case 'together': return `Time together: ${e.name}` + (e.toast ? ` · a toast to ${e.toast}` : '') + (e.tipsy && e.tipsy !== 'sober' ? ` · ${name} is ${e.tipsy}` : '') + (e.project ? (e.project.done ? ` · finished: ${e.project.result}` : ` · ${e.project.n}/${e.project.of}`) : '') + (e.moment ? ` · a moment: ${e.moment}` : '') + (e.watch ? ` · the ${e.watch} watch suits it` : '') + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
+      case 'together': return `Time together: ${e.name}` + (e.toast ? ` · a toast to ${e.toast}` : '') + (e.tipsy && e.tipsy !== 'sober' ? ` · ${name} is ${e.tipsy}` : '') + (e.project ? (e.project.done ? ` · finished: ${e.project.result}` : ` · ${e.project.n}/${e.project.of}`) : '') + (e.moment ? ` · a moment: ${e.moment}` : '') + (e.watch ? ` · the ${e.watch} watch suits it` : '') + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.healed != null ? ` · wound dressed: it heals faster` + (e.healed > 0 ? ` · energy +${e.healed}` : '') : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
       default: return null;
     }
   }

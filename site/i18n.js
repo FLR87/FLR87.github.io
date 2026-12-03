@@ -1415,6 +1415,12 @@ I18N.add('ru', {
   "what she wants: she joins": "она этого хочет: согласится",
 });
 
+// 0.11.5: a dressed wound
+I18N.add('ru', {
+  "wound dressed: it heals faster": "рана перевязана: заживёт быстрее",
+  "energy +{#n}": "энергия +{n}",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -2644,4 +2650,10 @@ I18N.add('uk', {
   "🎲 {what}: what she wanted — no roll": "🎲 {what}: те, чого вона хотіла — без кидка",
   "her idea: she joins": "її ідея: вона з радістю",
   "what she wants: she joins": "вона цього хоче: погодиться",
+});
+
+// 0.11.5: a dressed wound
+I18N.add('uk', {
+  "wound dressed: it heals faster": "рану перев'язано: загоїться швидше",
+  "energy +{#n}": "енергія +{n}",
 });

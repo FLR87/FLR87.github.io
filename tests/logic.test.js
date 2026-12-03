@@ -2185,8 +2185,13 @@ test('0.9.1: rooms — bought at a station; the greenhouse gives a harvest; the 
   SD.buyRoom(s, 'medbay');
   assert.ok(s.companion.injury.until <= s.time + 200, 'the med bay halves what is left');
   assert.strictEqual(SD.activityCheck(s, 'tend'), null);
+  s.companion.cond.energy = 20;
   const u0 = s.companion.injury.until; doTogether(s, 'tend');
   assert.ok(s.companion.injury.until < u0, 'tending shortens it');
+  // 0.11.5: tending gives her energy back and lifts the injury cap from 50 to 70
+  assert.ok(s.companion.injury.tended && s.companion.cond.energy >= 30, 'energy after tending: ' + s.companion.cond.energy);
+  assert.strictEqual(SD.getState(s).tended, true);
+  assert.ok(SD.ENC.tendedCap > SD.ENC.injuryCap);
   const t = benchAt(82); t.time = 5000; t.companion.cond = { energy: 80, stress: 15 };
   for (let i = 0; i < 4; i++) { mat(t, 'scrap', 1); t.time += SD.REL.gameDay; doTogether(t, 'drones'); }
   assert.ok(SD.herDroneLevel(t) >= 1, 'her drone skill grew');
