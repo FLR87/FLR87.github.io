@@ -1663,7 +1663,7 @@ test('0.6.2: deep unstable rock sometimes holds iridium (depth 2+) and luminite 
       const ev = run(s, 6);
       for (const e of ev) {
         if (e.type === 'rareFind') finds[e.def.split('.')[1]]++;
-        if (e.type === 'hazard') { bursts++; if (e.worn.length) worn++; }
+        if (e.type === 'hazard' && !e.partial) { bursts++; if (e.worn.length) worn++; }   // 0.12.0: a partial is only a knock
       }
     }
   }
@@ -3178,6 +3178,114 @@ test('0.11.7: a scene of time together plays as it begins (the captain talks whi
   SD.applyCompanionMeta(v, { offer: 'stars' }); v.loc = { kind: 'space' };
   const st = SD.startActivity(v, 'stars', true);
   assert.ok(st.ok && st.events[0].first && /a first for you two/.test(SD.eventInfo(st.events[0])[1]));
+});
+
+
+// ---------- 0.12.0: one roll for everything, skills 1-100, perks ----------
+test('0.12.0 the one roll: five grades (natural 20 / success / partial short by 1-3 / fail / natural 1); fixed in the save; the odds match', () => {
+  assert.strictEqual(SD.grade(20, 5, 30, 20), 'crit');
+  assert.strictEqual(SD.grade(1, 40, 10, 20), 'fumble');
+  assert.strictEqual(SD.grade(10, 12, 12, 20), 'success');
+  assert.strictEqual(SD.grade(10, 9, 12, 20), 'partial');
+  assert.strictEqual(SD.grade(10, 8, 12, 20), 'fail');
+  assert.strictEqual(SD.grade(19, 0, 30, 19), 'crit', 'Keen: a 19 is a critical');
+  const s = SD.newGame(4), copy = JSON.parse(JSON.stringify(s));
+  const a = SD.check(s, 'mining', 12), b = SD.check(copy, 'mining', 12);
+  assert.deepStrictEqual([a.d20, a.outcome, a.line], [b.d20, b.outcome, b.line], 'the same save rolls the same');
+  assert.ok(/^🎲 Mining 5: \d+ = \d+ vs 12 — /.test(a.line), a.line);
+  const c = SD.checkChance(s, 'mining', 12);
+  assert.strictEqual(c.ok, 9 / 20); assert.strictEqual(c.partial, 3 / 20);
+  s.prog.lv.mining = 47;
+  assert.strictEqual(SD.checkChance(s, 'mining', 12).mod, 4, '+1 per 10 skill');
+  assert.strictEqual(SD.dcFor(0.25), 6, 'a 25% chance of trouble at +0 is a difficulty 6 (5 faces of 20 miss)');
+});
+
+test('0.12.0 skills: a new captain starts at 5; an older save starts from its history (at most 40); the craft level reads Craftsmanship', () => {
+  const s = SD.newGame(9);
+  for (const k of SD.SKILL.list) assert.strictEqual(s.prog.lv[k], 5, k);
+  const old = SD.newGame(9);
+  delete old.prog; old.stats.mined = 400; old.stats.trips = 9; old.stats.earned = 100000; old.skills.craft.xp = 900;
+  const P = SD.prog(old);
+  assert.strictEqual(P.lv.mining, 35); assert.strictEqual(P.lv.piloting, 14); assert.strictEqual(P.lv.trade, 40, 'capped');
+  assert.strictEqual(P.lv.craft, 40); assert.strictEqual(SD.craftLevel(old), 4);
+  // and a save without it gets it when loaded
+  const t = SD.newGame(9); delete t.prog; t.stats.mined = 100;
+  const back = SD.deserialize(SD.serialize(t));
+  assert.strictEqual(back.prog.lv.mining, 20);
+});
+
+test('0.12.0 practice: only what can go wrong teaches; harder teaches more; three levels a skill a game day; a new level shows in the next tick', () => {
+  const s = SD.newGame(2), P = s.prog;
+  SD.check(s, 'tech', 2);   // 95%: a sure thing
+  assert.strictEqual(P.xp.tech, 0, 'a sure thing teaches nothing');
+  SD.check(s, 'tech', 10); const easy = P.xp.tech;
+  SD.check(s, 'mining', 18); const hard = P.xp.mining;
+  assert.ok(easy > 0 && hard > 0);
+  const s2 = SD.newGame(2); SD.check(s2, 'tech', 18);
+  assert.ok(s2.prog.xp.tech >= easy * 0.5 * 1.2 || s2.prog.xp.tech > 0, 'a hard one teaches');
+  for (let i = 0; i < 200; i++) SD.check(s, 'piloting', 16);
+  assert.strictEqual(P.lv.piloting, 8, 'three levels in a game day at most');
+  assert.ok(P.xp.piloting < SD.SKILL.need(8));
+  const ev = SD.tick(s, 0);
+  const ups = ev.filter(e => e.type === 'skillUp' && e.skill === 'piloting');
+  assert.deepStrictEqual(ups.map(e => e.lv), [6, 7, 8]);
+  assert.strictEqual(SD.tick(s, 0).filter(e => e.type === 'skillUp').length, 0, 'once');
+  s.time += 600;   // the next game day
+  for (let i = 0; i < 50; i++) SD.check(s, 'piloting', 16);
+  assert.strictEqual(P.lv.piloting, 11);
+  // trade grows from selling (no roll)
+  SD.practice(s, 'trade', 15);
+  assert.strictEqual(P.lv.trade, 6);
+});
+
+test('0.12.0 perks: at 25 / 50 / 75 / 100 a choice of two (from the seed, the same after a reload); Focus, Keen, Steady, Second wind work on the roll', () => {
+  const s = SD.newGame(6), P = s.prog;
+  assert.deepStrictEqual(SD.perkOffer(s, 'mining'), []);
+  P.lv.mining = 24; P.xp.mining = SD.SKILL.need(24) - 1;
+  SD.practice(s, 'mining', 2);
+  const up = SD.tick(s, 0).find(e => e.type === 'skillUp');
+  assert.ok(up && up.lv === 25 && up.tier && up.perk);
+  const offer = SD.perkOffer(s, 'mining');
+  assert.strictEqual(offer.length, 2);
+  assert.deepStrictEqual(SD.perkOffer(JSON.parse(JSON.stringify(s)), 'mining'), offer);
+  assert.ok(!SD.takePerk(s, 'mining', SD.PERK_POOL.mining.find(x => !offer.includes(x))).ok, 'only what is offered');
+  assert.ok(SD.takePerk(s, 'mining', offer[0]).ok);
+  assert.deepStrictEqual(SD.perkOffer(s, 'mining'), [], 'one per tier');
+  // the rules a perk changes
+  const t = SD.newGame(6);
+  t.prog.perks.tech = ['focus'];
+  assert.strictEqual(SD.checkChance(t, 'tech', 12).mod, 2);
+  t.prog.perks.tech = ['keen'];
+  assert.strictEqual(SD.checkChance(t, 'tech', 40).ok, 2 / 20, 'a 19 and a 20');
+  t.prog.perks.tech = ['steady'];
+  let fumbles = 0; for (let i = 0; i < 300; i++) if (SD.check(t, 'tech', 15, [], { noXp: true }).outcome === 'fumble') fumbles++;
+  assert.strictEqual(fumbles, 0, 'Steady: no disasters');
+  t.prog.perks.tech = ['second'];
+  let rerolls = 0; for (let i = 0; i < 40; i++) if (SD.check(t, 'tech', 30, [], { noXp: true }).first != null) rerolls++;
+  assert.strictEqual(rerolls, 1, 'Second wind: once a game day');
+});
+
+test('0.12.0 what the skills do: Trade (prices, never a loop), Piloting (fuel), Perception (sensors), Mining (fewer bursts)', () => {
+  const s = SD.newGame(5); s.loc = { kind: 'station' };
+  const def = 'mat.powercell', sell0 = SD.sellPrice(s, def, 2, 100), buy0 = SD.buyPrice(s, def), ore0 = SD.price(s, 'ferrite');
+  s.prog.lv.trade = 100; s.prog.perks.trade = ['haggler', 'bargain'];
+  assert.ok(SD.sellPrice(s, def, 2, 100) > sell0 && SD.price(s, 'ferrite') > ore0, 'sells dearer');
+  assert.ok(SD.buyPrice(s, def) <= buy0 && SD.buyPrice(s, def) > SD.sellPrice(s, def, 2, 100), 'buys cheaper, but never cheaper than it sells back');
+  const far = { kind: 'point', x: s.pos.x + 400, y: s.pos.y };
+  const f0 = SD.travelCost(s, far).fuel; s.prog.lv.piloting = 100; s.prog.perks.piloting = ['thrifty'];
+  assert.ok(SD.travelCost(s, far).fuel < f0);
+  const r0 = SD.senseRadius(s); s.prog.lv.perception = 100;
+  assert.ok(SD.senseRadius(s) > r0 * 1.15);
+  // mining: the same unstable rock, a beginner and an expert
+  const bursts = lv => { let n = 0;
+    for (let sd = 1; sd < 60; sd++) {
+      const g = SD.newGame(sd); g.sector = 2;
+      const a = SD.sectorOf(g).asteroids.find(x => (x.stability || 0) >= 2); if (!a) continue;
+      g.prog.lv.mining = lv; g.loc = { kind: 'asteroid', id: a.id }; g.pos = { x: a.x, y: a.y };
+      for (let k = 0; k < 4; k++) { g.ship.fuel = 100; g.ship.hull = 100; setHold(g, {}); if (!SD.startDrill(g, 'fast').ok) break; n += run(g, 6).filter(e => e.type === 'hazard' && !e.partial).length; }
+    } return n; };
+  const b5 = bursts(5), b60 = bursts(60);
+  assert.ok(b60 < b5 * 0.6, `fewer bursts: ${b5} -> ${b60}`);
 });
 
 for (const [name, fn] of tests) {

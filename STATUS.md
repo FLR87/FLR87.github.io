@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.11.7** · Time together: the scene plays as it begins, so you talk with her while the time runs; ⏩ skip to the end · 2026-12-03
+Build: **0.12.0** · Layer 0.12 starts: one d20 rule for every risky thing and the captain's skills 1-100 with knacks · 2026-12-03
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.11.7) at a glance
+## The game today (0.12.0) at a glance
+- **Skills (0.12.0):** one rule for everything risky — d20 + skill/10 + circumstances vs a difficulty, five grades (critical / success / partial at a price / failure / critical failure), a 🎲 line in the journal; the captain's six skills 1-100 (Mining, Piloting, Trade, Craftsmanship, Tech, Perception) grow by use under risk (a sure thing teaches nothing, 3 levels a skill a game day), an older save starts from its history (at most 40); a knack (perk) at 25 / 50 / 75 / 100, a choice of two; Ship tab → Skills.
 - **World (0.11.0, the open sector):** a big sector (1000×1200) with the station anywhere and rocks in 3-5 fields (common ore near the station, richer and riskier farther); fog: the station's charts cover its neighbourhood, the rest is what the ship has seen (kept in the save); a flight to any point to look around; the map is a camera (pinch, drag, double tap, wheel, buttons ＋ － ⤢ ◎) and fills the free screen height. Procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
@@ -27,12 +28,11 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. Map 2.0 step 2 (agreed 03.12, with gameplay depth): 0.11.4 ✓ signatures, wrecks, debris fields; (0.11.5 went to a fix: her own idea, see history); 0.11.6 ✓ a nebula and an outpost; (0.11.7 went to the owner's note: scenes at the start); next 0.11.8 — a pirate lair with a named leader who remembers you (avoid / pay tribute / tip off the station / raid when weak).
-1b. Layer 0.11, the open sector (preview approved 03.12): next step 2 — points of interest (a wreck as a place, a nebula, a debris field, an outpost, a pirate lair); step 3 — station functions (market, refinery, shipyard, med bay, bar, black market) and 2-3 factions as a property of the stations, standing with a faction. One station per sector stays.
-1a. Then layer 0.10's dangerous contracts on those places: rescue a ship, hunt a named pirate who remembers you, escort; chains through people (a rescued captain offers work later), light factions and reputation. To agree with the owner which one first.
-2. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
-3. Later (owner's request 03.12): the Ship tab is getting crowded — split it into sub-tabs (e.g. Hold & things / Ship / Workbench). **Show an interface preview to the owner first, build only after approval.**
-4. Later: skills for the captain and for her (TZ «Прогресія»), module variants, graphics.
+1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; next 0.12.1 — more slots (hands, neck, 2 rings/implants, back, belt with 3 pockets, main weapon, off hand, tool), stats on things from material / category / quality, new craft categories (weapons, shields, helmets, gloves, packs, rings, grenades, medkits, stims, mods), the player's own name with marks of quality and material; 0.12.2 — the captain's body, combat on foot (turn-based like Star Traders: Frontiers, two rows, actions from gear / skills / the room, intents shown, morale) and boarding a disabled pirate; 0.12.3 — ship combat on the same rule, Lyra as a squadmate (orders by a request roll, joint moves, her skills 1-100); 0.12.4 — sorties into wrecks (4-8 rooms, suit air, retreat with what you found); 0.12.5 — the pirate lair and its leader (replaces 0.11.8).
+2. Layer 0.13 (later): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
+3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
+4. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
+5. Later (owner's request 03.12): the Ship tab is getting crowded — split it into sub-tabs. **Show an interface preview to the owner first, build only after approval.**
 
 Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
 
@@ -47,8 +47,8 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (174)
-node tests/companion.test.js  # companion + contract tests (73)
+node tests/logic.test.js      # logic tests (184)
+node tests/companion.test.js  # companion + contract tests (75)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
 node build.js                 # -> dist/spacedream-v<BUILD>.html, dist/spacedream.html, site/
@@ -62,6 +62,7 @@ node tests/ui.craft.js        #   workbench: plan, craft, the result, display it
 node tests/ui.wardrobe.js     #   wardrobe: the captain dresses, a gift to wear, her decision, asking her, her likes / limits, Ukrainian
 node tests/ui.map.js          #   the open sector: pinch, drag, buttons, a flight to a point, the zoom kept, an older save, the contract route marker and Track, a course order in chat and the autopilot, Ukrainian
 node tests/ui.poi.js          #   points of interest: a signature probed, a wreck scouted and salvaged, through / around a debris field, picking inside, Ukrainian
+node tests/ui.skills.js       #   skills: the card, taking a knack, a level and a roll in the journal, Ukrainian
 node tests/ui.interior.js     #   interior: rooms, where she is, an activity with game time, a game of Speed, the watch, a drink and a moment, asking to come into her cabin, leaving by a tab, Ukrainian
 ```
 Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/spacedream.html`, or `SD_PAGE=../site/index.html` for the split site.
@@ -78,6 +79,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.12.0 — one roll and skills 1-100 (layer 0.12 starts; owner: "the die must be everywhere", skills like The Elder Scrolls)
+- `check(state, skill, dc, mods)`: d20 + skill/10 (+ Focus) + circumstances; grades crit / success / partial (short by 1-3) / fail / fumble; fixed where made; `checkChance` for the screen; `dcFor(p)` keeps the old odds at +0.
+- `state.prog`: six skills 1-100 (start 5; an older save from its history, at most 40), practice under risk (none at ≥95%, more for harder, ×1 / ¾ / ½ by grade), 3 levels a skill a game day, `skillUp` events from `tick` (a tier is importance 2); knacks at 25/50/75/100 from `PERK_POOL` (a choice of two from the seed).
+- Moved onto the rule: drilling bursts (Mining), nebula / debris / skimming (Piloting — the captain flies, her help is a modifier), probing (Perception + her drone), salvage and picking (Tech), the workbench (Craftsmanship replaces the craft level). Passive: Trade prices ±5% (buying never cheaper than selling back), Piloting fuel −10%, Perception sensors +20%.
+- UI: Ship → Skills card (a knack to choose comes first), the 🎲 line in the journal for every check; the model knows the captain's skills.
+- Tests: logic 184; `ui.skills`.
 
 ## 0.11.7 — time together without the wait (owner's note: "waiting 30 s like a fool for the scene")
 - The scene of an activity (coffee, music, stars, a night together…) now plays as it begins: `startActivity` gives `togetherStart` a `scene` (and `first`, `loves`, intimate rules), told to her with importance 3 ("play it as it begins, leave room for the captain, do not wrap it up"), so the captain reads and answers while the game time runs. At the end the event carries `played`: she only knows how it ended (no second call), unless something new happened then (a tipsy turn, a finished project) — then a line or two. The card game keeps its scene at the end (the result is the point). `TOGETHER_FIRSTS` moved to module level.

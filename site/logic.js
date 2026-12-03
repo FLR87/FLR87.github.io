@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.11.7.119';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.0.123';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -170,7 +170,8 @@
   function stationPos(state) { const s = sectorOf(state).station; return { x: s.x, y: s.y }; }
 
   // ---------- 0.11.0: the fog — what you have seen of a sector stays seen (kept in the save) ----------
-  function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * up(state, 'scanner')) * (state.pos && inNebula(state) ? NEB.senseMul : 1); }   // 0.11.6: nearly blind in a nebula
+  function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * up(state, 'scanner')) * (state.pos && inNebula(state) ? NEB.senseMul : 1)
+    * (1 + 0.002 * skillLv(state, 'perception')) * (hasPerk(state, 'perception', 'farsight') ? 1.15 : 1); }   // 0.12.0: Perception   // 0.11.6: nearly blind in a nebula
   function fogOf(state, sectorId) {
     if (!state.fog) state.fog = {};
     const k = sectorId == null ? state.sector : sectorId;
@@ -248,6 +249,7 @@
     for (const p of poisOf(state)) {
       if (poiKnown(state, p) || !seen(state, p.x, p.y, p.kind === 'debris' ? -p.rad * 0.4 : p.kind === 'nebula' ? p.rad : p.kind === 'outpost' ? 120 : 0)) continue;   // 0.11.6: a nebula glows, an outpost has a beacon
       poiMem(state, p).found = state.time;
+      if (!how) practice(state, 'perception', 3);   // 0.12.0: spotting it yourself teaches
       ev.push(poiFoundEvent(p, how || 'sensors'));
     }
     return ev;
@@ -327,17 +329,19 @@
     if (!p || !poiSignal(state, p)) return fail('No signature there.');
     if (state.ship.fuel < POI.probe.fuel) return fail(`Not enough fuel (${POI.probe.fuel} needed).`);
     state.ship.fuel -= POI.probe.fuel;
-    const d20 = 1 + Math.floor(roll(state) * 20), bonus = probeBonus(state);
-    state.act = { type: 'probe', poiId: id, elapsed: 0, duration: POI.probe.time, d20, bonus, ok: d20 === 20 || (d20 !== 1 && d20 + bonus >= POI.probe.dc) };
-    return { ok: true, events: [{ type: 'probeStart', d20, bonus, dc: POI.probe.dc }] };
+    const ck = check(state, 'perception', POI.probe.dc, [{ v: probeBonus(state), label: 'her drone' }]);   // 0.12.0: the captain reads what her drone sends
+    // a partial: it is identified, but the drone flew long and burned a unit more
+    if (ck.outcome === 'partial' || ck.outcome === 'fumble') state.ship.fuel = Math.max(0, state.ship.fuel - 1);
+    state.act = { type: 'probe', poiId: id, elapsed: 0, duration: POI.probe.time, d20: ck.d20, line: ck.line, outcome: ck.outcome, ok: ck.outcome !== 'fail' && ck.outcome !== 'fumble' };
+    return { ok: true, events: [{ type: 'probeStart', d20: ck.d20, dc: POI.probe.dc, outcome: ck.outcome }] };
   }
   function finishProbe(state, act) {
     const p = poiById(state, act.poiId);
     if (!p || poiKnown(state, p)) return [];
-    if (!act.ok) return [{ type: 'probeFail', d20: act.d20, bonus: act.bonus, dc: POI.probe.dc }];
+    if (!act.ok) return [{ type: 'probeFail', d20: act.d20, check: act.line || null, outcome: act.outcome || 'fail' }];
     poiMem(state, p).found = state.time;
     herSkillUse(state);
-    return [Object.assign(poiFoundEvent(p, 'probe'), { d20: act.d20, bonus: act.bonus, dc: POI.probe.dc })];
+    return [Object.assign(poiFoundEvent(p, 'probe'), { d20: act.d20, check: act.line || null, outcome: act.outcome || 'success' })];
   }
   function herSkillUse(state) { if (state.companion && state.together) { const k = herSkills(state); k.drones = (k.drones || 0) + 1; } }
   // ---- a wreck: three sections, each taken once; scavengers strip the hold, then the bridge ----
@@ -383,22 +387,22 @@
     if (S.o2 && state.ship.o2 < S.o2 + 10) return fail('Not enough oxygen to open the bridge.');
     const events = [];
     if (k === 'reactor' && state.companion && refusalActive(state)) events.push(overrule(state));
-    const risk = sectionRisk(state, p, k, m.scouted);
-    state.act = { type: 'salvage', poiId: p.id, section: k, elapsed: 0, duration: S.time, bad: roll(state) < risk };
+    const risk = sectionRisk(state, p, k, m.scouted), ck = check(state, 'tech', dcFor(risk));   // 0.12.0: a Tech roll, fixed now
+    state.act = { type: 'salvage', poiId: p.id, section: k, elapsed: 0, duration: S.time, bad: !passed(ck), grade: ck.outcome, mul: techDmg(state, ck), line: ck.line };
     return { ok: true, events };
   }
   function finishSalvage(state, act) {
     const p = poiById(state, act.poiId), S = POI.sections[act.section], m = poiMem(state, p);
     if (!m.taken) m.taken = {};
     m.taken[act.section] = true;
-    const depth = sectorOf(state).depth, ev = { type: 'salvaged', section: act.section, sectionName: S.name, name: p.name, cls: p.cls, found: [], left: [] };
-    const rng = a => a[0] + Math.floor(roll(state) * (a[1] - a[0] + 1));
+    const depth = sectorOf(state).depth, ev = { type: 'salvaged', section: act.section, sectionName: S.name, name: p.name, cls: p.cls, found: [], left: [], check: act.line || null };
+    const mul = act.mul == null ? 1 : act.mul, rng = a => Math.max(1, Math.round((a[0] + Math.floor(roll(state) * (a[1] - a[0] + 1))) * mul));
     if (act.section === 'hold') {
       const loot = rollLoot(state, 'wreck', depth);
       ev.found = loot.found; ev.left = loot.left;
       if (act.bad) { ev.dmg = rng(S.dmg); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); }
     } else if (act.section === 'bridge') {
-      if (act.bad) { ev.o2 = S.o2; state.ship.o2 = Math.max(0, state.ship.o2 - S.o2); }
+      if (act.bad) { ev.o2 = Math.max(1, Math.round(S.o2 * mul)); state.ship.o2 = Math.max(0, state.ship.o2 - ev.o2); }
       addItem(state, 'mat.datalog', 1, { origin: 'found', q: 2, cond: 80 });
       ev.found = [{ def: 'mat.datalog', qty: 1 }];
       ev.log = { cause: p.cause, crew: p.crew };
@@ -408,11 +412,16 @@
         if (far) { const before = sectorOf(state).asteroids.filter(a => rockSeen(state, a)).length; reveal(state, far.x, far.y, 200); ev.chart = sectorOf(state).asteroids.filter(a => rockSeen(state, a)).length - before; ev.charted = true; }
       }
     } else if (!p.reactor) ev.empty = true;
-    else if (act.bad) { ev.dmg = rng(S.dmg); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); ev.lostCell = true; if (state.companion) stressAdd(state, 10); }
+    else if (act.bad && act.grade !== 'partial') { ev.dmg = rng(S.dmg); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); ev.lostCell = true; if (state.companion) stressAdd(state, 10); }
+    else if (act.bad) {   // 0.12.0: a partial — the reactor flared, but the cell came out
+      ev.dmg = rng(S.dmg); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg);
+      const room = state.ship.cargoMax - cargoUsed(state); if (room >= 1) { addItem(state, 'mat.powercell', 1, { origin: 'found', q: 2, cond: 50 }); ev.found = [{ def: 'mat.powercell', qty: 1 }]; } else ev.left = [{ def: 'mat.powercell', qty: 1 }];
+    }
     else { const room = state.ship.cargoMax - cargoUsed(state); if (room >= 1) { addItem(state, 'mat.powercell', 1, { origin: 'found', q: 2, cond: 70 }); ev.found = [{ def: 'mat.powercell', qty: 1 }]; } else ev.left = [{ def: 'mat.powercell', qty: 1 }]; }
     const more = ev.charted ? spotPois(state, 'charts') : [];
     return [ev].concat(more);
   }
+  function techDmg(state, ck) { return gradeDmg(ck) * (hasPerk(state, 'tech', 'careful') ? 0.5 : 1); }   // 0.12.0
   function finishScout(state, act) {
     const p = poiById(state, act.poiId);
     poiMem(state, p).scouted = true;
@@ -431,15 +440,18 @@
     if (m.picks >= POI.debris.pick.perDay) return fail('Picked clean for now: the drift brings more in a game day.');
     state.ship.fuel -= POI.debris.pick.fuel;
     m.picks++;
-    state.act = { type: 'pick', poiId: p.id, elapsed: 0, duration: POI.debris.pick.time, bad: roll(state) < POI.debris.pick.hit };
+    const ck = check(state, 'tech', dcFor(POI.debris.pick.hit));   // 0.12.0
+    state.act = { type: 'pick', poiId: p.id, elapsed: 0, duration: POI.debris.pick.time, bad: !passed(ck), mul: techDmg(state, ck), line: ck.line };
     return { ok: true, events: [] };
   }
   // ---------- 0.11.6: the nebula ----------
   function inNebula(state, pos, pad) { pos = pos || state.pos; return poisOf(state).find(p => p.kind === 'nebula' && Math.hypot(p.x - pos.x, p.y - pos.y) <= p.rad + (pad || 0)) || null; }
   const nearNebula = state => !!inNebula(state, null, NEB.near) && state.loc.kind !== 'station';
   // her hands on the helm in the haze: d20 + her help vs dc (no companion: a flat chance of a discharge)
-  function steerBonus(state) { return state.companion ? Math.round(crewHelp(state) * 6 + herDroneLevel(state)) : null; }
-  function steerChance(state) { const b = steerBonus(state); return b == null ? 1 - NEB.noHelp : Math.max(0.05, Math.min(0.95, (21 - (NEB.dc - b)) / 20)); }
+  // 0.12.0: the captain's Piloting at the helm, her help beside it
+  function steerBonus(state) { return state.companion ? Math.round(crewHelp(state) * 6 + herDroneLevel(state)) : 0; }
+  const steerMods = state => [{ v: steerBonus(state), label: 'her help' }];
+  function steerChance(state) { return checkChance(state, 'piloting', NEB.dc, steerMods(state)).ok; }
   function nebulaOnPath(state, path) {
     const out = [];
     let done = 0;
@@ -455,11 +467,11 @@
     return out;
   }
   function steerRoll(state) {
-    const b = steerBonus(state), d = NEB.dmg, dmg = () => d[0] + Math.floor(roll(state) * (d[1] - d[0] + 1));
-    if (b == null) { const bad = roll(state) < NEB.noHelp; return { d20: null, bonus: null, dmg: bad ? dmg() : 0 }; }
-    const d20 = 1 + Math.floor(roll(state) * 20), ok = d20 === 20 || (d20 !== 1 && d20 + b >= NEB.dc);
-    return { d20, bonus: b, dmg: ok ? 0 : dmg() };
+    const d = NEB.dmg, ck = check(state, 'piloting', NEB.dc, steerMods(state)), raw = d[0] + Math.floor(roll(state) * (d[1] - d[0] + 1));
+    return { d20: ck.d20, outcome: ck.outcome, line: ck.line, dmg: passed(ck) ? 0 : Math.max(1, Math.round(raw * gradeDmg(ck))) };
   }
+  // what a miss costs by its grade: a partial is half, a fumble half again more
+  function gradeDmg(ck) { return ck.outcome === 'partial' ? 0.5 : ck.outcome === 'fumble' ? 1.5 : 1; }
   function skimNebula(state) {
     const p = inNebula(state);
     if (state.act) return fail('Busy: finish the current operation first.');
@@ -471,16 +483,17 @@
     if (m.skims >= NEB.skim.perDay) return fail('The gas here is thin for now: the nebula drifts back in a game day.');
     state.ship.fuel -= NEB.skim.fuel;
     m.skims++;
-    state.act = { type: 'skim', poiId: p.id, elapsed: 0, duration: NEB.skim.time, find: roll(state) < NEB.skim.find, bad: roll(state) < NEB.skim.hit };
+    const ck = check(state, 'piloting', dcFor(NEB.skim.hit));   // 0.12.0
+    state.act = { type: 'skim', poiId: p.id, elapsed: 0, duration: NEB.skim.time, find: roll(state) < NEB.skim.find, bad: !passed(ck), mul: gradeDmg(ck), line: ck.line };
     return { ok: true, events: [] };
   }
   function finishSkim(state, act) {
-    const p = poiById(state, act.poiId), ev = { type: 'skimmed', name: p ? p.name : '', found: [] };
+    const p = poiById(state, act.poiId), ev = { type: 'skimmed', name: p ? p.name : '', found: [], check: act.line || null };
     if (act.find) {
       const deep = sectorOf(state).depth >= 2 && roll(state) < 0.15, def = deep ? 'mat.fogpearl' : 'mat.luminite';
       if (lockerUsed(state) < STORE.captainMax) { addItem(state, def, 1, { origin: 'found', q: 2, cond: 100 }); ev.found.push({ def, qty: 1 }); }
     }
-    if (act.bad) { const d = NEB.skim.dmg; ev.dmg = d[0] + Math.floor(roll(state) * (d[1] - d[0] + 1)); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); }
+    if (act.bad) { const d = NEB.skim.dmg; ev.dmg = Math.max(1, Math.round((d[0] + Math.floor(roll(state) * (d[1] - d[0] + 1))) * (act.mul == null ? 1 : act.mul))); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); }
     return [ev];
   }
 
@@ -576,8 +589,8 @@
     return { ok: true, events: ev };
   }
   function finishPick(state, act) {
-    const loot = rollLoot(state, 'debris', sectorOf(state).depth), ev = { type: 'picked', found: loot.found, left: loot.left };
-    if (act.bad) { const d = POI.debris.pick.dmg; ev.dmg = d[0] + Math.floor(roll(state) * (d[1] - d[0] + 1)); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); }
+    const loot = rollLoot(state, 'debris', sectorOf(state).depth), ev = { type: 'picked', found: loot.found, left: loot.left, check: act.line || null };
+    if (act.bad) { const d = POI.debris.pick.dmg; ev.dmg = Math.max(1, Math.round((d[0] + Math.floor(roll(state) * (d[1] - d[0] + 1))) * (act.mul == null ? 1 : act.mul))); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); }
     return [ev];
   }
   function poisView(state) {
@@ -617,6 +630,7 @@
     state.pos = stationPos(state);
     revealHome(state);
     state.pois = {}; spotPois(state);   // 0.11.4
+    prog(state);   // 0.12.0: every skill at 5
     return state;
   }
 
@@ -956,8 +970,148 @@
     adultStyles: ['revealing', 'sexy'],   // 0.8.1: only with 18+ on; they also mark the thing explicit
   };
   for (const [k, C] of Object.entries(CRAFT.cats)) ITEM_DEFS['craft.' + k] = { kind: C.kind, name: C.name, desc: null, tags: C.tags.slice(), rarity: 0, mass: 0, value: 1, store: 'captain', craft: k, adult: !!C.adult };
+  // ---------- 0.12.0: one rule for every risky thing, and the captain's skills 1-100 ----------
+  // d20 + skill/10 + gear + circumstances vs a difficulty; five grades: crit (a natural 20), success, partial (short by 1-3:
+  // it works, at a price), fail, fumble (a natural 1: it fails and something goes worse). A skill grows by use under risk
+  // (a sure thing teaches nothing; the harder it was, the more it teaches), with a cap per game day; perks at 25/50/75/100.
+  const SKILL = {
+    list: ['mining', 'piloting', 'trade', 'craft', 'tech', 'perception'],
+    names: { mining: 'Mining', piloting: 'Piloting', trade: 'Trade', craft: 'Craftsmanship', tech: 'Tech', perception: 'Perception' },
+    what: { mining: 'drilling, bursts of unstable rock', piloting: 'flying through a nebula or debris, fuel', trade: 'prices, contracts',
+      craft: 'the workbench', tech: 'wrecks, picking through debris', perception: 'sensor range, reading a signature' },
+    start: 5, max: 100, per: 10, fromPast: 40,   // a new captain starts at 5; an older save starts from its history, at most 40
+    partial: 3, dayCap: 3,                       // levels per skill per game day
+    need: v => 10 + v,                           // practice points for the next level
+    sure: 0.95,                                  // a check this likely teaches nothing
+    tiers: [25, 50, 75, 100],
+  };
+  const PERK = {
+    focus:    { name: 'Focus', desc: '+2 to every roll of this skill' },
+    keen:     { name: 'Keen', desc: 'a natural 19 is a critical too' },
+    steady:   { name: 'Steady', desc: 'a natural 1 is only a failure, never a disaster' },
+    second:   { name: 'Second wind', desc: 'once a game day, a failed roll of this skill is rolled again' },
+    rich:     { name: 'Rich cuts', desc: 'now and then a drill cycle gives one more unit (1 in 4)' },
+    thrifty:  { name: 'Light hand', desc: 'flights burn 10% less fuel' },
+    haggler:  { name: 'Haggler', desc: 'stations pay 5% more for what you sell' },
+    bargain:  { name: 'Bargain hunter', desc: 'things at stations cost you 8% less' },
+    broker:   { name: 'Broker', desc: 'contracts pay 10% more' },
+    ledger:   { name: 'Fine print', desc: 'fines for failed contracts are halved' },
+    quick:    { name: 'Quick hands', desc: 'the workbench takes a quarter less time' },
+    careful:  { name: 'Careful', desc: 'damage from wrecks and debris picking is halved' },
+    farsight: { name: 'Far sight', desc: 'sensors see 15% farther' },
+  };
+  const PERK_POOL = {
+    mining: ['focus', 'keen', 'steady', 'second', 'rich'], piloting: ['focus', 'keen', 'steady', 'second', 'thrifty'],
+    trade: ['haggler', 'bargain', 'broker', 'ledger'], craft: ['focus', 'keen', 'steady', 'second', 'quick'],
+    tech: ['focus', 'keen', 'steady', 'second', 'careful'], perception: ['focus', 'keen', 'steady', 'second', 'farsight'],
+  };
+  const OUTCOME_WORD = { crit: 'critical success', success: 'success', partial: 'partial success', fail: 'failure', fumble: 'critical failure' };
+  function prog(state) {
+    if (!state.prog) {
+      const st = state.stats || {}, old = state.skills && state.skills.craft ? state.skills.craft.xp || 0 : 0;
+      const mem = Object.values(state.pois || {});
+      const from = n => Math.max(SKILL.start, Math.min(SKILL.fromPast, SKILL.start + Math.floor(n)));
+      state.prog = { lv: {
+        mining: from(Math.sqrt(st.mined || 0) * 1.5), piloting: from(Math.sqrt(st.trips || 0) * 3), trade: from(Math.sqrt((st.earned || 0) / 50)),
+        craft: from(Math.sqrt(old) * 1.5), tech: from(mem.reduce((t, m) => t + Object.keys(m.taken || {}).length, 0) * 4),
+        perception: from(mem.filter(m => m.found != null).length * 2),
+      }, xp: {}, day: -1, today: {}, perks: {}, second: {}, news: [] };
+    }
+    const P = state.prog;
+    for (const k of SKILL.list) { if (!P.lv[k]) P.lv[k] = SKILL.start; if (P.xp[k] == null) P.xp[k] = 0; if (!P.perks[k]) P.perks[k] = []; }
+    if (!P.news) P.news = [];
+    return P;
+  }
+  const skillLv = (state, k) => prog(state).lv[k];
+  const hasPerk = (state, k, perk) => prog(state).perks[k].includes(perk);
+  // the bonus a skill gives a roll: +1 per 10, and Focus
+  function skillMods(state, k) {
+    return [{ v: Math.floor(skillLv(state, k) / SKILL.per), label: 'skill' }].concat(hasPerk(state, k, 'focus') ? [{ v: 2, label: 'focus' }] : []);
+  }
+  function grade(d20, total, dc, critAt) {
+    if (d20 >= critAt) return 'crit';
+    if (d20 === 1) return 'fumble';
+    return total >= dc ? 'success' : total >= dc - SKILL.partial ? 'partial' : 'fail';
+  }
+  // the odds, for the screen: success or better, and a partial
+  function checkChance(state, k, dc, mods) {
+    const all = skillMods(state, k).concat(mods || []), mod = all.reduce((t, m) => t + m.v, 0), critAt = hasPerk(state, k, 'keen') ? 19 : 20;
+    let ok = 0, part = 0;
+    for (let d = 1; d <= 20; d++) { const g = grade(d, d + mod, dc, critAt); if (g === 'crit' || g === 'success') ok++; else if (g === 'partial') part++; }
+    return { ok: ok / 20, partial: part / 20, mod };
+  }
+  // A skill's day: the cap counts levels gained today.
+  function skillDay(state) {
+    const P = prog(state), day = Math.floor(state.time / REL.gameDay);
+    if (P.day !== day) { P.day = day; P.today = {}; P.second = {}; }
+    return P;
+  }
+  // Practice: points toward the next level (capped per game day); news of a new level and a perk to choose go to the queue.
+  function practice(state, k, pts) {
+    const P = skillDay(state);
+    if (!(pts > 0) || P.lv[k] >= SKILL.max || (P.today[k] || 0) >= SKILL.dayCap) return 0;
+    P.xp[k] += pts;
+    if (!P.sum) P.sum = {};
+    P.sum[k] = (P.sum[k] || 0) + pts;   // all practice ever, for the record
+    let ups = 0;
+    while (P.xp[k] >= SKILL.need(P.lv[k]) && P.lv[k] < SKILL.max && (P.today[k] || 0) < SKILL.dayCap) {
+      P.xp[k] -= SKILL.need(P.lv[k]); P.lv[k]++; P.today[k] = (P.today[k] || 0) + 1; ups++;
+      const tier = SKILL.tiers.includes(P.lv[k]);
+      P.news.push({ type: 'skillUp', skill: k, name: SKILL.names[k], lv: P.lv[k], tier, perk: tier && perkOffer(state, k).length > 0 });
+    }
+    if ((P.today[k] || 0) >= SKILL.dayCap || P.lv[k] >= SKILL.max) P.xp[k] = Math.min(P.xp[k], SKILL.need(P.lv[k]) - 1);
+    return ups;
+  }
+  // The one roll. Fixed where it is made (the RNG is in the save). o: { what, xpMul, noXp }.
+  function check(state, k, dc, mods, o) {
+    o = o || {};
+    const all = skillMods(state, k).concat((mods || []).filter(m => m && m.v)), mod = all.reduce((t, m) => t + m.v, 0);
+    const critAt = hasPerk(state, k, 'keen') ? 19 : 20, P = skillDay(state);
+    const chance = checkChance(state, k, dc, mods).ok;
+    let d20 = 1 + Math.floor(roll(state) * 20), outcome = grade(d20, d20 + mod, dc, critAt), first = null;
+    if ((outcome === 'fail' || outcome === 'fumble') && hasPerk(state, k, 'second') && !P.second[k]) {
+      P.second[k] = true; first = d20;
+      d20 = 1 + Math.floor(roll(state) * 20); outcome = grade(d20, d20 + mod, dc, critAt);
+    }
+    if (outcome === 'fumble' && hasPerk(state, k, 'steady')) outcome = 'fail';
+    const lv = P.lv[k];
+    if (!o.noXp && chance < SKILL.sure) {
+      const base = 3 + Math.round(9 * (1 - chance)), got = outcome === 'crit' || outcome === 'success' ? 1 : outcome === 'partial' ? 0.75 : 0.5;
+      practice(state, k, base * got * (o.xpMul == null ? 1 : o.xpMul));
+    }
+    const total = d20 + mod, sign = v => (v < 0 ? ' − ' : ' + ') + Math.abs(v);
+    const line = `🎲 ${SKILL.names[k]} ${lv}: ${first != null ? `${first} → ` : ''}${d20}${all.filter(m => m.v).map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${OUTCOME_WORD[outcome]}`;
+    return { skill: k, lv, d20, first, mods: all, mod, total, dc, outcome, chance, line, what: o.what || null };
+  }
+  const passed = c => c.outcome === 'crit' || c.outcome === 'success';
+  // a chance of a bad thing, said as a difficulty: at +0 the odds of a miss stay what they were
+  const dcFor = p => Math.max(1, Math.round(1 + 20 * p));
+  function perkOffer(state, k) {
+    const P = prog(state), owed = SKILL.tiers.filter(t => P.lv[k] >= t).length;
+    if (P.perks[k].length >= owed) return [];
+    const left = PERK_POOL[k].filter(x => !P.perks[k].includes(x));
+    const r = mulberry32(hash32(state.seed, 'perk', k, P.perks[k].length));
+    const pick = [];
+    while (pick.length < Math.min(2, left.length)) { const x = left[Math.floor(r() * left.length)]; if (!pick.includes(x)) pick.push(x); }
+    return pick;
+  }
+  function takePerk(state, k, perk) {
+    if (!SKILL.list.includes(k)) return fail('Unknown skill.');
+    if (!perkOffer(state, k).includes(perk)) return fail('That perk is not on offer.');
+    prog(state).perks[k].push(perk);
+    return { ok: true, events: [{ type: 'perkTaken', skill: k, skillName: SKILL.names[k], perk, name: PERK[perk].name, desc: PERK[perk].desc }] };
+  }
+  function skillsView(state) {
+    const P = skillDay(state);
+    return SKILL.list.map(k => ({ key: k, name: SKILL.names[k], what: SKILL.what[k], lv: P.lv[k], xp: Math.floor(P.xp[k]), need: SKILL.need(P.lv[k]),
+      bonus: Math.floor(P.lv[k] / SKILL.per), capped: (P.today[k] || 0) >= SKILL.dayCap && P.lv[k] < SKILL.max,
+      perks: P.perks[k].map(x => ({ key: x, name: PERK[x].name, desc: PERK[x].desc })),
+      offer: perkOffer(state, k).map(x => ({ key: x, name: PERK[x].name, desc: PERK[x].desc })),
+      next: SKILL.tiers.find(t => t > P.lv[k]) || null }));
+  }
+  function drainSkillNews(state) { const P = prog(state), out = P.news; P.news = []; return out; }
   function skills(state) { if (!state.skills) state.skills = { craft: { xp: 0, recent: [] } }; return state.skills; }
-  function craftLevel(state) { return Math.min(10, Math.floor(Math.sqrt(skills(state).craft.xp / 5))); }
+  function craftLevel(state) { return Math.floor(skillLv(state, 'craft') / SKILL.per); }   // 0.12.0: from Craftsmanship
   const fitsNeed = (x, need) => !need.tags || (need.mode === 'all' ? need.tags.every(t => itemTagsOf(x).includes(t)) : need.tags.some(t => itemTagsOf(x).includes(t)));
   // Which units of the chosen stacks meet the category's needs. Every chosen stack not needed adds one unit as an accent.
   function matchCraft(state, catKey, stackIds) {
@@ -997,11 +1151,11 @@
     const q = units ? Math.max(1, Math.min(3, Math.round(used.reduce((t, u) => t + (u.x.q || 2) * u.qty, 0) / units))) : 2;
     const matValue = used.reduce((t, u) => t + (u.x.unique ? (u.x.value || 1) : unitValue(u.x.def, u.x.q, u.x.cond)) * u.qty, 0);
     const lvl = craftLevel(state), help = state.companion ? crewHelp(state) : 0;
-    const mods = [{ v: Math.floor(lvl / 2), label: 'skill' }, { v: help >= 0.6 ? 2 : help >= 0.3 ? 1 : 0, label: 'her help' }].filter(x => x.v);
+    const extra = [{ v: help >= 0.6 ? 2 : help >= 0.3 ? 1 : 0, label: 'her help' }].filter(x => x.v);   // 0.12.0: the skill comes from Craftsmanship
+    const mods = skillMods(state, 'craft').concat(extra).filter(x => x.v);
     const dc = C.dc + 2 * Math.max(0, maxR - 1);
-    const mod = mods.reduce((t, x) => t + x.v, 0);
-    let p = 0; for (let d = 1; d <= 20; d++) if (d === 20 || (d !== 1 && d + mod >= dc)) p++;
-    const time = Math.round(C.time * (1 - 0.04 * lvl));
+    const p = checkChance(state, 'craft', dc, extra).ok * 20;
+    const time = Math.round(C.time * (1 - 0.004 * skillLv(state, 'craft')) * (hasPerk(state, 'craft', 'quick') ? 0.75 : 1));
     const adultOn = !!(state.companion && state.companion.settings && state.companion.settings.adult);
     const style = (plan.tags || []).filter(t => CRAFT.styles.includes(t) || (adultOn && C.kind === 'clothing' && CRAFT.adultStyles.includes(t))).slice(0, 3);
     if (style.some(t => CRAFT.adultStyles.includes(t))) style.push('revealing', 'explicit');
@@ -1009,15 +1163,18 @@
     const roomNeeded = !used.some(u => u.x.owner === 'captain' && u.qty === u.x.qty) && lockerUsed(state) >= STORE.captainMax;
     return { ok: !m.missing.length && !roomNeeded, reason: m.missing.length ? 'Missing materials.' : roomNeeded ? `Your locker is full (${STORE.captainMax} things).` : null,
       cat: plan.cat, catName: C.name, kind: C.kind, missing: m.missing, use: m.use.map(u => ({ id: u.id, qty: u.qty, name: itemName(items(state).find(y => y.id === u.id)) })),
-      dc, mods, chance: p / 20, time, q, rarity, rarityName: RARITY[rarity], tags, value: Math.max(1, Math.round(matValue * CRAFT.valueByQ[q])), matValue: Math.round(matValue), level: lvl };
+      dc, mods, extra, chance: p / 20, time, q, rarity, rarityName: RARITY[rarity], tags, value: Math.max(1, Math.round(matValue * CRAFT.valueByQ[q])), matValue: Math.round(matValue), level: lvl };
   }
   function startCraft(state, plan) {
     if (state.act) return fail('Busy: finish the current operation first.');
     if (state.encounter) return fail('Finish the encounter first.');
     const v = craftPlanView(state, plan);
     if (!v.ok) return fail(v.reason);
-    const d20 = 1 + Math.floor(roll(state) * 20), mod = v.mods.reduce((t, x) => t + x.v, 0), total = d20 + mod;
-    const outcome = d20 === 20 ? 'crit' : d20 === 1 ? 'fail' : total >= v.dc ? 'success' : total >= v.dc - CRAFT.partial ? 'partial' : 'fail';
+    // 0.12.0: the one roll (Craftsmanship); the same category again soon teaches less
+    const same = skills(state).craft.recent.filter(k => k === v.cat).length;
+    const ck = check(state, 'craft', v.dc, v.extra, { xpMul: Math.pow(0.5, same) });
+    const d20 = ck.d20, total = ck.total;
+    const outcome = ck.outcome === 'fumble' ? 'fail' : ck.outcome;
     const q = Math.max(1, Math.min(3, v.q + (outcome === 'crit' ? 1 : outcome === 'partial' ? -1 : 0)));
     const duration = Math.max(10, Math.round(v.time * (0.85 + 0.3 * roll(state))));
     // the materials leave the inventory now; a failure gives part of them back
@@ -1028,7 +1185,7 @@
       x.qty -= u.qty;
     }
     state.items = items(state).filter(x => x.qty > 0);
-    const job = { cat: v.cat, used, d20, mods: v.mods, total, dc: v.dc, outcome, q, rarity: v.rarity, tags: v.tags, value: Math.max(1, Math.round(v.matValue * CRAFT.valueByQ[q])),
+    const job = { cat: v.cat, used, d20, first: ck.first, mods: ck.mods, total, dc: v.dc, outcome, q, rarity: v.rarity, tags: v.tags, value: Math.max(1, Math.round(v.matValue * CRAFT.valueByQ[q])),
       idea: String(plan.idea || '').replace(/\s+/g, ' ').slice(0, 200), help: v.mods.some(x => x.label === 'her help') };
     state.act = { type: 'craft', elapsed: 0, duration, job };
     return { ok: true, events: [{ type: 'craftStart', cat: v.cat }] };
@@ -1036,12 +1193,10 @@
   const CRAFT_WORD = { crit: 'a masterpiece', success: 'success', partial: 'it works, but rough', fail: 'failed' };
   function craftLine(job) {
     const sign = v => (v < 0 ? ' − ' : ' + ') + Math.abs(v);
-    return `🛠 Craft (${CRAFT.cats[job.cat].name}): ${job.d20}${job.mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${job.total} vs ${job.dc} — ${CRAFT_WORD[job.outcome]}`;
+    return `🛠 Craft (${CRAFT.cats[job.cat].name}): ${job.first != null ? `${job.first} → ` : ''}${job.d20}${job.mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${job.total} vs ${job.dc} — ${CRAFT_WORD[job.outcome]}`;
   }
   function finishCraft(state, job) {
     const sk = skills(state).craft, C = CRAFT.cats[job.cat];
-    const same = sk.recent.filter(k => k === job.cat).length;
-    sk.xp += Math.max(1, Math.round(C.dc / 2 * (job.outcome === 'fail' ? 0.6 : 1) * Math.pow(0.5, same)));
     sk.recent = sk.recent.concat(job.cat).slice(-CRAFT.recent);
     const events = [];
     if (job.outcome === 'fail') {
@@ -1075,7 +1230,7 @@
   }
   function craftView(state) {
     const a = state.act && state.act.type === 'craft' ? state.act : null;
-    return { level: craftLevel(state), xp: skills(state).craft.xp, cats: Object.entries(CRAFT.cats).filter(([, C]) => !C.adult || (state.companion && state.companion.settings.adult)).map(([k, C]) => ({ key: k, name: C.name, kind: C.kind, need: C.need, alt: C.alt || null, dc: C.dc })),
+    return { level: craftLevel(state), skill: skillLv(state, 'craft'), xp: Math.round(((prog(state).sum || {}).craft || 0) * 100) / 100, cats: Object.entries(CRAFT.cats).filter(([, C]) => !C.adult || (state.companion && state.companion.settings.adult)).map(([k, C]) => ({ key: k, name: C.name, kind: C.kind, need: C.need, alt: C.alt || null, dc: C.dc })),
       busy: a ? { cat: a.job.cat, catName: CRAFT.cats[a.job.cat].name, left: Math.ceil(a.duration - a.elapsed) } : null,
       bench: items(state).filter(x => x.owner !== 'her').map(x => ({ id: x.id, name: itemName(x), qty: x.qty, tags: itemTagsOf(x), rarity: itemRarity(x), owner: x.owner })) };
   }
@@ -3245,7 +3400,7 @@
     return b;
   }
   // The pay a station offers you: your standing with it moves it up to ±25%.
-  function contractPay(state, k) { return Math.round(k.pay * (1 + standing(state, k.from) / 400 + npcOf(state, npcIdFor(k)).att / 500)); }   // 0.10.1: and the person's attitude
+  function contractPay(state, k) { return Math.round(k.pay * (1 + standing(state, k.from) / 400 + npcOf(state, npcIdFor(k)).att / 500) * (hasPerk(state, 'trade', 'broker') ? 1.1 : 1)); }   // 0.10.1: and the person's attitude
   // 0.10.2: the captain's handmade things that meet an order (the code checks: category, quality, the asked tag), plainest first
   function orderFits(state, k) {
     return items(state).filter(x => x.def === 'craft.' + k.cat && x.unique && x.origin === 'crafted' && x.owner === 'captain' && (x.q || 2) >= k.minQ
@@ -3296,13 +3451,14 @@
     if (crate) state.items = items(state).filter(x => x !== crate);
     if (ok) {
       state.credits += a.pay; state.stats.earned += a.pay; C.done++;
+      practice(state, 'trade', a.pay / 40);   // 0.12.0
       const bonus = a.bonus || 0, att = a.bonusAtt || 0;
       if (bonus) { state.credits += bonus; state.stats.earned += bonus; }
       const rep = standingAdd(state, a.from, CONTRACT.rep.done), p = npcAfter(state, npcIdFor(a), 'done', a.type === 'order' ? (bonus || att ? 'praise' : 'made') : null, att);
       return { type: 'contractDone', id: a.id, title: contractTitle(state, a), pay: a.pay + bonus, bonus, gave: a.gave || null, standing: standingName(rep), kind: a.type, npc: npcCard(state, p),
         talk: bonus || att ? 'praise' : 'done', cid: a.id };
     }
-    const fine = Math.min(Math.floor(state.credits), Math.round(a.pay * CONTRACT.fine));
+    const fine = Math.min(Math.floor(state.credits), Math.round(a.pay * CONTRACT.fine * (hasPerk(state, 'trade', 'ledger') ? 0.5 : 1)));
     state.credits -= fine; C.failed++;
     standingAdd(state, a.from, CONTRACT.rep[why]);
     const p = npcAfter(state, npcIdFor(a), why);
@@ -3551,6 +3707,7 @@
       refusal: refusalView(state) ? refusalView(state).what : null,
       upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`),
       injured: injured(state), tended: injured(state) && !!state.companion.injury.tended,
+      skills: skillsView(state).map(k => `${k.name} ${k.lv}` + (k.perks.length ? ` (${k.perks.map(x => x.name).join(', ')})` : '')),   // 0.12.0: the captain's skills, 1-100
       help: crewEffects(state),
     };
   }
@@ -3579,8 +3736,10 @@
       case 'picked': return [1, `We picked through the debris.${e.found.length ? ' Found: ' + e.found.map(f => `${ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ') + '.' : ' Nothing worth keeping.'}${e.dmg ? ` A shard hit the hull (−${e.dmg}).` : ''}`];
       case 'debrisHit': return [2, `Debris hit the hull as we crossed the field (−${e.dmg} hull).`];
       case 'debrisClear': return [1, 'We threaded the debris field without a scratch.'];
-      case 'nebulaSteer': return e.d20 == null ? [e.dmg ? 2 : 1, e.dmg ? `A static discharge in the nebula ${e.name} hit the hull (−${e.dmg}).` : `We crossed the nebula ${e.name} blind, and nothing hit us.`]
-        : [e.dmg ? 2 : 1, `You steered the ship through the nebula ${e.name} by feel (the game rolled d20 ${e.d20} + ${e.bonus} vs ${e.dc}): ` + (e.dmg ? `a static discharge caught the hull anyway (−${e.dmg}).` : 'clean, not a spark touched us.')];
+      case 'nebulaSteer': return [e.dmg ? 2 : 1, `The captain flew us through the nebula ${e.name}, with you helping by feel (the game rolled: ${e.outcome || 'done'}): ` + (e.dmg ? `a static discharge caught the hull anyway (−${e.dmg}).` : 'clean, not a spark touched us.')];
+      case 'skillUp': return e.tier ? [2, `The captain has grown in ${e.name.toLowerCase()}: level ${e.lv} now (${e.lv >= 75 ? 'an expert' : e.lv >= 50 ? 'really skilled' : 'properly capable'}). You noticed it in how they work.`] : [0, ''];
+      case 'perkTaken': return [1, `The captain has a new knack in ${e.skillName.toLowerCase()}: ${e.name} (${e.desc}).`];
+      case 'cleanCut': return [0, ''];
       case 'nebulaHid': return [2, `A pirate ship came hunting, but lost us in the haze of the nebula ${e.name}.`];
       case 'skimmed': return [1, `We skimmed the gas of the nebula ${e.name}.${e.found.length ? ' Found: ' + e.found.map(f => ITEM_DEFS[f.def].name).join(', ') + '.' : ' Nothing but haze this time.'}${e.dmg ? ` A spark hit the hull (−${e.dmg}).` : ''}`];
       case 'outpostFuel': return [0, `Bought ${e.units} fuel at the outpost, at a steep price.`];
@@ -3842,8 +4001,13 @@
   function price(state, ore, sectorId) {
     const sat = market(state, sectorId)[ore] || 0;
     const id = sectorId == null ? state.sector : sectorId;
-    return Math.max(1, Math.round(ORES[ore].base * STATIONS[stationType(state, id)].ore * Math.pow(CFG.marketDecay, sat)));
+    return Math.max(1, Math.round(ORES[ore].base * STATIONS[stationType(state, id)].ore * Math.pow(CFG.marketDecay, sat) * sellMul(state)));
   }
+  // 0.12.0: Trade — from the start (5) up to +5% when you sell and −5% when you buy at 100, and its perks;
+  // buying stays dearer than selling the same thing back, whatever the skill
+  const tradeK = state => 0.05 * (skillLv(state, 'trade') - SKILL.start) / (SKILL.max - SKILL.start);
+  function sellMul(state) { return (1 + tradeK(state)) * (hasPerk(state, 'trade', 'haggler') ? 1.05 : 1); }
+  function buyMul(state) { return (1 - tradeK(state)) * (hasPerk(state, 'trade', 'bargain') ? 0.92 : 1); }
   // ---------- 0.6.1: the station market for any item ----------
   // saturation in both directions: selling pushes the price down, buying pushes it up; it drifts back with game time.
   const marketKey = def => (ITEM_DEFS[def] && ITEM_DEFS[def].ore) || def;
@@ -3861,14 +4025,14 @@
     const D = ITEM_DEFS[def];
     const sat = (market(state)[marketKey(def)] || 0) + (satShift || 0);
     const base = D.shop ? D.value * TRADE.giftSell : unitValue(def, q, cond) * demand(state, def);
-    return Math.max(1, Math.round(base * Math.pow(CFG.marketDecay, sat)));
+    return Math.max(1, Math.round(base * Math.pow(CFG.marketDecay, sat) * sellMul(state)));
   }
   // What the station asks for one unit: the sell price plus the spread; a hub's spread is smaller.
   function buyPrice(state, def, satShift) {
     const D = ITEM_DEFS[def];
     if (D.shop) return D.value;   // shop gifts keep their fixed price
     const sat = (market(state)[marketKey(def)] || 0) + (satShift || 0);
-    return Math.max(2, Math.round(unitValue(def, 2, 100) * demand(state, def) * (1 + STATIONS[stationType(state)].spread) * Math.pow(CFG.marketDecay, sat)));
+    return Math.max(2, sellPrice(state, def, 2, 100, satShift) + 1, Math.round(unitValue(def, 2, 100) * demand(state, def) * (1 + STATIONS[stationType(state)].spread) * Math.pow(CFG.marketDecay, sat) * buyMul(state)));
   }
   // The station's stock of trade goods: fixed by seed, sector and delivery (one per game day); buying takes from it.
   function stationStock(state) {
@@ -3934,6 +4098,7 @@
     state.items = items(state).filter(x => x.qty > 0);
     state.credits += earned;
     state.stats.earned += earned;
+    practice(state, 'trade', earned / 40);   // 0.12.0
     if (state.companion && earned >= 200) stressAdd(state, -5);
     return { ok: true, events: [{ type: 'sold', units: qty, earned, def: it.def }] };
   }
@@ -3967,14 +4132,15 @@
     const p = targetPos(state, target);
     if (!p) return null;
     const e = up(state, 'engine');
-    const cost = path => { const dist = pathLen(path); return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * (1 - 0.1 * e)), time: dist / (CFG.speed * (1 + 0.15 * e)) }; };
+    const cost = path => { const dist = pathLen(path); return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * (1 - 0.1 * e) * (1 - 0.001 * skillLv(state, 'piloting')) * (hasPerk(state, 'piloting', 'thrifty') ? 0.9 : 1)), time: dist / (CFG.speed * (1 + 0.15 * e)) }; };
     const from = { x: state.pos.x, y: state.pos.y }, direct = [from, p];
     const debris = debrisOnPath(state, direct);   // 0.11.4: known debris fields on the straight line
-    const c = Object.assign(cost(direct), { path: direct, debris, risk: debris.length ? 1 - debris.reduce((q, d) => q * (1 - d.chance), 1) : 0 });
+    const risk = list => list.length ? 1 - list.reduce((q, d) => q * checkChance(state, 'piloting', dcFor(d.chance)).ok, 1) : 0;   // 0.12.0: a Piloting roll per field
+    const c = Object.assign(cost(direct), { path: direct, debris, risk: risk(debris) });
     if (nebulaOnPath(state, direct).length) c.nebula = { steer: steerChance(state), her: !!state.companion };   // 0.11.6
     if (debris.length) {
       const dp = detour(state, from, p), left = debrisOnPath(state, dp);
-      c.around = Object.assign(cost(dp), { path: dp, debris: left, risk: left.length ? 1 - left.reduce((q, d) => q * (1 - d.chance), 1) : 0 });
+      c.around = Object.assign(cost(dp), { path: dp, debris: left, risk: risk(left) });
       if (around) return Object.assign({}, c.around, { around: c.around, aroundUsed: true });
     }
     return c;
@@ -4000,7 +4166,10 @@
       elapsed: 0, duration: Math.max(1, c.time), fuelTotal: c.fuel, fuelSpent: 0 };
     if (c.path.length > 2) state.act.path = c.path.map(q => ({ x: Math.round(q.x), y: Math.round(q.y) }));   // 0.11.4: around a debris field
     { const nb = nebulaOnPath(state, c.path); if (nb.length) state.act.nebula = nb.map(n => Object.assign({ id: n.id, at: n.at }, steerRoll(state))); }   // 0.11.6: her hands in the haze, fixed at departure
-    if (c.debris.length) state.act.debris = c.debris.map(d => ({ id: d.id, at: d.at, dmg: roll(state) < d.chance ? POI.debris.dmg[0] + Math.floor(roll(state) * (POI.debris.dmg[1] - POI.debris.dmg[0] + 1)) : 0 }));   // fixed at departure
+    if (c.debris.length) state.act.debris = c.debris.map(d => {   // fixed at departure; 0.12.0: a Piloting roll, a partial is a glancing hit
+      const ck = check(state, 'piloting', dcFor(d.chance)), D = POI.debris.dmg, raw = D[0] + Math.floor(roll(state) * (D[1] - D[0] + 1));
+      return { id: d.id, at: d.at, dmg: passed(ck) ? 0 : Math.round(raw * gradeDmg(ck)), line: ck.line };
+    });
     state.loc = { kind: 'space' };
     const dressed = target.kind === 'asteroid' ? dressFor(state, 'work') : [];
     return { ok: true, events: [{ type: 'depart', target: target.kind }].concat(dressed.length ? [{ type: 'herDressed', ctx: 'work', names: dressed }] : []) };
@@ -4071,6 +4240,7 @@
     if (!units) return fail(kept.length ? 'Nothing to sell: what is left is kept for the workbench.' : 'Nothing to sell.');
     state.credits += earned;
     state.stats.earned += earned;
+    practice(state, 'trade', earned / 40);   // 0.12.0
     if (state.companion && earned >= 200) stressAdd(state, -5);
     return { ok: true, events: [{ type: 'sold', units, earned, kept }] };
   }
@@ -4086,6 +4256,7 @@
     takeItem(state, 'ore.' + ore, Infinity, 'ship');
     state.credits += earned;
     state.stats.earned += earned;
+    practice(state, 'trade', earned / 40);   // 0.12.0
     if (state.companion && earned >= 200) stressAdd(state, -5);
     return { ok: true, events: [{ type: 'sold', units, earned }] };
   }
@@ -4166,6 +4337,7 @@
     dt = Math.min(CFG.maxTickDt, Math.max(0, Number(dt) || 0));
     const events = [];
     // Space Rangers rule: the universe only moves while the player does something.
+    events.push(...drainSkillNews(state));   // 0.12.0: a new level from anything done since the last tick
     if (!dt || !state.act) return events;
     if (state.encounter) return events;   // an open encounter stops time (Space Rangers rule)
     state.time += dt;
@@ -4205,12 +4377,12 @@
           n.done = true;
           if (n.dmg) state.ship.hull = Math.max(0, state.ship.hull - n.dmg);
           const q = poiById(state, n.id);
-          events.push({ type: 'nebulaSteer', name: q ? q.name : '', d20: n.d20, bonus: n.bonus, dc: NEB.dc, dmg: n.dmg });
+          events.push({ type: 'nebulaSteer', name: q ? q.name : '', d20: n.d20, outcome: n.outcome || null, check: n.line || null, dmg: n.dmg });
         }
         for (const d of act.debris || []) if (!d.done && t >= d.at) {   // 0.11.4: through a debris field
           d.done = true;
-          if (d.dmg) { state.ship.hull = Math.max(0, state.ship.hull - d.dmg); events.push({ type: 'debrisHit', dmg: d.dmg }); }
-          else events.push({ type: 'debrisClear' });
+          if (d.dmg) { state.ship.hull = Math.max(0, state.ship.hull - d.dmg); events.push({ type: 'debrisHit', dmg: d.dmg, check: d.line || null }); }
+          else events.push({ type: 'debrisClear', check: d.line || null });
         }
         const burn = act.fuelTotal * t - act.fuelSpent;
         act.fuelSpent += burn;
@@ -4267,6 +4439,7 @@
           state.pos = stationPos(state);
           revealHome(state);
           dockRefill(state);
+          practice(state, 'piloting', 2);   // 0.12.0
           events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name });
           spotPois(state);   // what the station's charts cover is known on arrival (quietly)
         }
@@ -4288,12 +4461,12 @@
       if (why) { events.push({ type: 'courseStopped', why, desc: state.course.desc }); state.course = null; }
     }
     for (const e of events) {
-      if (e.type === 'hazard') stressAdd(state, 12);
+      if (e.type === 'hazard') stressAdd(state, e.partial ? 6 : 12);
       if (e.type === 'lowO2' || e.type === 'lowFuel') stressAdd(state, 6);
       if (e.type === 'jumped') stressAdd(state, 4);
       if (e.type === 'towed') { stressAdd(state, 25); energyAdd(state, -15); }
     }
-    return events;
+    return events.concat(drainSkillNews(state));
   }
 
   // ---------- 0.5.2: drilling depth — scan, rock stability, careful / fast, veins ----------
@@ -4354,6 +4527,7 @@
     const sec = sectorOf(state), a = sec.asteroids[astId];
     if (!state.scanned) state.scanned = {};
     state.scanned[rockKey(sec, a)] = true;
+    practice(state, 'perception', 1);   // 0.12.0
     return [{ type: 'scanned', ore: a.ore, stability: a.stability || 0, rich: !!a.rich, left: asteroidLeft(state, sec, a) }, ...contractsOnScan(state)];
   }
 
@@ -4370,19 +4544,25 @@
     const help = state.companion && !refused ? crewHelp(state) : 0;
     const risky = (a.stability || 0) > 0;
     const base = DRILL.risk[a.stability || 0] * DRILL.modes[mode].risk * tipsyDrill(state);   // 0.9.2: drilling tipsy
-    const hazardRoll = risky ? roll(state) : 1;
-    if (risky && hazardRoll >= base * (1 - 0.6 * help) && hazardRoll < base) {
-      events.push({ type: 'assistAvoid' });
-    }
-    if (risky && hazardRoll < base * (1 - 0.6 * help)) {
-      const dmg = Math.round((DRILL.hitDmg[0] + Math.floor(roll(state) * DRILL.hitDmg[1]) + ((a.stability || 0) >= 3 ? DRILL.hitDmgVery : 0)) * (wears(state, 'captain', 'armour') ? GEAR.burst : 1));
+    // 0.12.0: a Mining roll against the burst; her drones make it easier (the difficulty with and without her help)
+    const dc = dcFor(base * (1 - 0.6 * help)), ck = risky ? check(state, 'mining', dc) : null;
+    if (ck && passed(ck) && ck.total < dcFor(base) && ck.d20 < 20) events.push({ type: 'assistAvoid' });
+    if (ck && !passed(ck)) {
+      const part = ck.outcome === 'partial';
+      const dmg = Math.max(1, Math.round((DRILL.hitDmg[0] + Math.floor(roll(state) * DRILL.hitDmg[1]) + ((a.stability || 0) >= 3 ? DRILL.hitDmgVery : 0)) * (wears(state, 'captain', 'armour') ? GEAR.burst : 1) * gradeDmg(ck)));
       state.ship.hull = Math.max(0, state.ship.hull - dmg);
-      if (refused) events.push({ type: 'overruledHit', trust: lose(state, 'trust', REFUSAL.hitTrust) });
-      const lostUnit = got > 0 ? 1 : 0;
+      if (refused && !part) events.push({ type: 'overruledHit', trust: lose(state, 'trust', REFUSAL.hitTrust) });
+      const lostUnit = got > 0 && !part ? 1 : 0;   // a partial: a knock, the ore stays
       got -= lostUnit;
       state.mined[key] = (state.mined[key] || 0) + lostUnit;
-      const worn = wearHold(state, WEAR.hazard.stacks, WEAR.hazard.dmg);
-      events.push({ type: 'hazard', dmg, lostUnit, worn });
+      const worn = part ? [] : wearHold(state, WEAR.hazard.stacks, WEAR.hazard.dmg);
+      events.push({ type: 'hazard', dmg, lostUnit, worn, partial: part, outcome: ck.outcome, check: ck.line });
+    }
+    // a clean cut (a critical), or Rich cuts now and then: one unit more
+    if (got > 0 && asteroidLeft(state, sec, a) - got > 0 && cargoUsed(state) + got < state.ship.cargoMax
+      && ((ck && ck.outcome === 'crit') || (hasPerk(state, 'mining', 'rich') && roll(state) < 0.25))) {
+      got += 1;
+      events.push({ type: 'cleanCut', check: ck && ck.outcome === 'crit' ? ck.line : null });
     }
     if (help >= 0.6 && got > 0 && roll(state) < 0.25 && asteroidLeft(state, sec, a) - got > 0 && cargoUsed(state) + got < state.ship.cargoMax) {
       got += 1;
@@ -4440,6 +4620,7 @@
     if (state.v !== VERSION) throw new Error('version');
     items(state);
     skills(state);
+    prog(state);   // 0.12.0: the captain's skills start from the save's history
     wardrobe(state);
     together(state);
     if (!state.ship.rooms) state.ship.rooms = {};
@@ -4482,6 +4663,7 @@
 
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
+    SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,

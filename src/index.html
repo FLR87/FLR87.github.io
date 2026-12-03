@@ -291,7 +291,11 @@ const COURSE_WHY = { order: 'stopped by the captain', encounter: 'something in o
 function onEvents(events) { handle(events); SD.recordEvents(state, events); }
 function handle(events) {
   for (const e of events) {
+    if (typeof e.check === 'string') sys(e.check);   // 0.12.0: the roll, as the game made it
     switch (e.type) {
+      case 'skillUp': sys(e.tier ? (e.perk ? `Skill up: ${e.name} ${e.lv}: a new knack to choose (Ship → Skills).` : `Skill up: ${e.name} ${e.lv}: a new tier.`) : `Skill up: ${e.name} ${e.lv}.`); if (view === 'ship') renderShip(); break;
+      case 'perkTaken': sys(`New knack: ${e.name} (${e.skillName}): ${e.desc}.`); if (view === 'ship') setTimeout(renderShip); break;
+      case 'cleanCut': sys('A clean cut: one unit more.'); break;
       case 'depart': line(LINES.depart); break;
       case 'stopped': line(LINES.stopped); sys(`Engines stopped. Saved ${e.fuelSaved} fuel.`); sel = null; break;
       case 'arrive':
@@ -302,12 +306,12 @@ function handle(events) {
         else { line(e.hazard ? LINES.arrive_hazard : e.ore === 'crystal' ? LINES.arrive_crystal : LINES.arrive_asteroid); sys('Arrived at ' + SD.ORES[e.ore].name + ' asteroid.'); }
         sel = null; break;
       case 'poiFound': {   // 0.11.4
-        const who = e.how === 'probe' ? `🎲 Her drone identified it (d20 ${e.d20} + ${e.bonus} vs ${e.dc})` : e.how === 'charts' ? 'From the dead ship\'s charts' : e.how === 'bought' ? 'From the charts' : 'Sensors';
+        const who = e.how === 'probe' ? 'Her drone identified it' : e.how === 'charts' ? 'From the dead ship\'s charts' : e.how === 'bought' ? 'From the charts' : 'Sensors';
         sys(e.kind === 'wreck' ? `${who}: a wreck, the ${e.name}.` : e.kind === 'nebula' ? `${who}: a nebula, ${e.name}.` : e.kind === 'outpost' ? `${who}: an outpost, ${e.name}.` : `${who}: a debris field.`);
         if (sel && sel.kind === 'sig' && sel.id === e.id) sel = e.kind === 'wreck' || e.kind === 'outpost' ? { kind: 'poi', id: e.id } : null;
         mapKey = ''; panelKey = ''; break;
       }
-      case 'probeFail': sys(`🎲 Her drone lost the signal: d20 ${e.d20} + ${e.bonus} vs ${e.dc}.`); break;
+      case 'probeFail': sys('Her drone lost the signal.'); break;
       case 'scouted': sys(`Her drones went through the wreck: ${e.reactor ? 'the reactor holds a power cell' : 'the reactor is a melted shell'}${e.chart ? '; the bridge has charts' : ''}.`); break;
       case 'salvaged':
         if (e.found.length) sys(`Salvaged: ${e.found.map(f => `${SD.ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ')}.`);
@@ -323,8 +327,7 @@ function handle(events) {
       case 'debrisHit': line(LINES.hazard); sys(`Debris hit the hull: −${e.dmg}.`); break;
       case 'debrisClear': sys('Through the debris field without a scratch.'); break;
       case 'nebulaSteer':   // 0.11.6
-        if (e.d20 == null) sys(e.dmg ? `A static discharge in the nebula: hull −${e.dmg}.` : 'Through the nebula: not a spark.');
-        else sys(`🎲 She steers through the nebula (d20 ${e.d20} + ${e.bonus} vs ${e.dc}): ` + (e.dmg ? `a discharge hits, hull −${e.dmg}.` : 'clean.'));
+        sys(e.dmg ? `A static discharge in the nebula: hull −${e.dmg}.` : 'Through the nebula: not a spark.');
         if (e.dmg) line(LINES.hazard); break;
       case 'nebulaHid': sys('A pirate ship hunted for us and lost us in the nebula.'); break;
       case 'skimmed': sys(e.found.length ? `Skimmed the nebula: ${e.found.map(f => SD.ITEM_DEFS[f.def].name).join(', ')}.` : 'Skimmed the nebula: nothing but haze.'); if (e.dmg) sys(`Hull −${e.dmg}.`); break;
@@ -345,7 +348,7 @@ function handle(events) {
         sys(`+${e.units} ${SD.ORES[e.ore].name} (${e.left} left in rock)`);
         if (e.full) line(LINES.full); else if (e.left === 0) line(LINES.depleted); else if (Math.random() < .3) line(LINES.mined);
         break;
-      case 'hazard': line(LINES.hazard); sys(`Hazard: hull -${e.dmg}` + (e.lostUnit ? ', 1 unit lost' : '')); if (e.worn && e.worn.length) sys(`Crates knocked about: ${e.worn.map(w => SD.ITEM_DEFS[w.def].name).join(', ')}.`); break;
+      case 'hazard': line(LINES.hazard); sys(e.partial ? `The rock shifted: a knock, hull -${e.dmg}.` : `Hazard: hull -${e.dmg}` + (e.lostUnit ? ', 1 unit lost' : '')); if (e.worn && e.worn.length) sys(`Crates knocked about: ${e.worn.map(w => SD.ITEM_DEFS[w.def].name).join(', ')}.`); break;
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
       case 'craftStart': sys('Work started at the workbench.'); break;
       case 'askWear': sys(e.line); break;
@@ -1110,9 +1113,21 @@ async function nameCraft(id) {
     if (r.result && SD.nameCrafted(state, id, r.result).ok) { save(); sys(`Named: ${r.result.name}`); if (view === 'ship') renderShip(); }
   } catch (e) {}
 }
+// 0.12.0: the captain's skills 1-100 (they grow by use under risk) and the knacks (perks) at 25 / 50 / 75 / 100
+function skillsCard() {
+  const list = SD.skillsView(state), offer = list.filter(k => k.offer.length);
+  let h = `<div class="card" id="skills"><h3>Skills</h3><p class="t2">They grow by doing what can go wrong; a sure thing teaches nothing. Each 10 points is +1 to the roll.</p>`;
+  for (const k of offer) {
+    h += `<p style="margin-top:8px">Choose a knack: ${esc(k.name)} ${k.lv}</p><div class="btns">` +
+      k.offer.map(o => button(esc(o.name), () => act('takePerk', k.key, o.key), null, { sub: esc(o.desc) })).join('') + `</div>`;
+  }
+  h += list.map(k => `<div style="margin-top:8px">` + bar(`${esc(k.name)} ${k.lv} · +${k.bonus}`, k.lv >= 100 ? 1 : k.xp, k.lv >= 100 ? 1 : k.need, 'var(--accent)', k.lv >= 100 ? 'master' : k.capped ? 'enough for today' : `${k.xp}/${k.need}`) +
+    `<div class="t2" style="font-size:12px;color:var(--dim)">${esc(k.what)}${k.perks.length ? ' · ' + k.perks.map(x => `★&nbsp;<span title="${esc(x.desc)}">${esc(x.name)}</span>`).join(', ') : ''}${k.next && !k.offer.length ? ` · knack at ${k.next}` : ''}</div></div>`).join('');
+  return h + `</div>`;
+}
 function workbenchCard() {
   const cv = SD.craftView(state);
-  let h = `<div class="card"><h3>Workbench</h3><p class="t2">Craft skill: level ${cv.level}</p>`;
+  let h = `<div class="card"><h3>Workbench</h3><p class="t2">Craftsmanship ${cv.skill} (+${cv.level} to the roll)</p>`;
   if (cv.busy) return h + `<p>Making: ${esc(cv.busy.catName)} · ~${cv.busy.left}s left</p></div>`;
   bench.sel = bench.sel.filter(id => cv.bench.some(b => b.id === id));
   h += `<p>Put 1-4 things on the bench, then say what you want to make.</p><div style="margin:6px 0">` + cv.bench.map(b => {
@@ -1155,7 +1170,9 @@ function renderShip() {
   const st = state.stats, min = Math.floor(state.time / 60);
   $('view-ship').innerHTML =
     `<div class="btns one" style="margin-bottom:8px">${button('Ship interior', openInterior, null, { primary: true, sub: 'rooms and time together' })}</div>` +
+    (SD.skillsView(state).some(k => k.offer.length) ? skillsCard() : '') +   // 0.12.0: a knack to choose comes first
     inventoryCard() + workbenchCard() + wardrobeCard() +
+    (SD.skillsView(state).some(k => k.offer.length) ? '' : skillsCard()) +
     `<div class="card"><h3>Ship</h3><table>
       <tr><td>Hold capacity</td><td class="n">${state.ship.cargoMax}</td></tr>
       <tr><td>Max hull</td><td class="n">${SD.hullMax(state)}</td></tr>
