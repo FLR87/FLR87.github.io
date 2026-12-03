@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.12.1** · Gear: 17 slots, stats from materials and quality, weapons and gear at the workbench, your words in the name · 2026-12-03
+Build: **0.12.2.131** · Boarding: the captain's body, belt kits, a turn-based fight on foot after a won pirate fight · 2026-12-03
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.12.1) at a glance
+## The game today (0.12.2) at a glance
+- **Fight on foot (0.12.2):** a won pirate fight offers "Board them" (or leave them adrift); one compact full-screen fight: you and Lyra vs 1-3 of their crew in two rows each, intents a turn ahead (hit chance and damage; a brute telegraphs a ×1.8 blow), every attack a d20 check of the new skills Shooting / Melee (melee reaches only the front row, the back row is harder to shoot), cover, stepping between rows, Read the room (Perception: hidden things, weak spots), belt kits (medkit, frag grenade, combat stim; as many per fight as the belt has pockets), room features (steam pipe, door console, light panel, crates), retreat to the ship; nerve: they give up or run; win: their stash, a doubled loot roll, maybe a kit. The captain has health (30, heals while time moves, twice as fast with a med bay); ending low leaves a wound (−10 health, −2 to fighting rolls). Kits sold at every station. Lyra fights on her own for now (orders in 0.12.3).
 - **Gear (0.12.1):** slots for both beside the clothes — helmet, hands, neck, two rings, back, belt (3 pockets), weapon, off hand, tool; stats computed by the code from the kind, the material tags and the quality (armour, aim, power with a damage type, crit, dodge, air, skill points); ten new workbench kinds (melee weapon, gun, shield, helmet, gloves, pack, ring / implant, amulet, tool, belt), the plan shows what it will give, a natural 20 makes a masterpiece; the name is built from your own words with a hint of quality and material. Works now: skill points from gear count in every roll, armour softens a burst, a helmet / pack keeps air; combat stats wait for 0.12.2.
 - **Skills (0.12.0):** one rule for everything risky — d20 + skill/10 + circumstances vs a difficulty, five grades (critical / success / partial at a price / failure / critical failure), a 🎲 line in the journal; the captain's six skills 1-100 (Mining, Piloting, Trade, Craftsmanship, Tech, Perception) grow by use under risk (a sure thing teaches nothing, 3 levels a skill a game day), an older save starts from its history (at most 40); a knack (perk) at 25 / 50 / 75 / 100, a choice of two; Ship tab → Skills.
 - **World (0.11.0, the open sector):** a big sector (1000×1200) with the station anywhere and rocks in 3-5 fields (common ore near the station, richer and riskier farther); fog: the station's charts cover its neighbourhood, the rest is what the ship has seen (kept in the save); a flight to any point to look around; the map is a camera (pinch, drag, double tap, wheel, buttons ＋ － ⤢ ◎) and fills the free screen height. Procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
@@ -29,11 +30,13 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; next 0.12.2 — the captain's body, consumables for the belt pockets (grenades, medkits, stims) and weapon mods, combat on foot (turn-based like Star Traders: Frontiers, two rows, actions from gear / skills / the room, intents shown, morale) and boarding a disabled pirate; 0.12.3 — ship combat on the same rule, Lyra as a squadmate (orders by a request roll, joint moves, her skills 1-100); 0.12.4 — sorties into wrecks (4-8 rooms, suit air, retreat with what you found); 0.12.5 — the pirate lair and its leader (replaces 0.11.8).
+1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); next 0.12.3 — ship combat on the same rule, Lyra as a squadmate (orders by a request roll, joint moves, her skills 1-100); 0.12.4 — sorties into wrecks (4-8 rooms, suit air, retreat with what you found); 0.12.5 — the pirate lair and its leader (replaces 0.11.8).
 2. Layer 0.13 (later): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
 3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
 4. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
-5. Later (owner's request 03.12): the Ship tab is getting crowded — split it into sub-tabs. **Show an interface preview to the owner first, build only after approval.**
+5. Owner's request 03.12: make the whole interface denser like the boarding screen (smaller paddings, button height ~40px, text not below 13px), keeping where things are. **Show before/after screenshots first, publish only after approval.**
+6. Owner's notes 03.12 (in memory too): (a) when she invites the captain somewhere in chat (her cabin), the game should follow — an invite in meta, checked by code, "Go / Stay", the current room in the prompt; (b) a farce in intimacy: the classifier named the wrong act, the roll was a success, yet she played a refusal from her earlier "no today" — make a refusal hold (no re-roll of the same ask that day), name the act from the captain's actual words, and tell the model the game's outcome wins over what she said earlier.
+7. Later (owner's request 03.12): the Ship tab is getting crowded — split it into sub-tabs. **Show an interface preview to the owner first, build only after approval.**
 
 Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
 
@@ -81,6 +84,15 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.12.2 — the captain's body, the belt, the fight on foot, boarding (layer 0.12, step 3)
+- `BODY`, `body` / `bodyView` / `wounded` / `bodyMax` / `bodyTick` (in `tick`; med bay ×2 regen, halves a wound); `getState.health`.
+- `KIT` (medkit, grenade, stim; `kit.*` items in the locker), `buyKit` at any station; pockets = the worn belt's `pockets` (1 without).
+- Skills `shooting`, `melee` (perks marksman / brawler). `FOOT`, `FOES` (thug, gunman, brute, boss), `CREWS` by depth, `ROOM_FX` (crates, console, pipe, lights; the second one hidden until Read the room).
+- `canBoard` / `boardShip` (from a won pirate encounter; `enc.stage = 'board'`, `enc.foot`), `footActions` (targets with chances), `footAct` (your check → her drones → their intents; cooldowns; morale: surrender / flee), `footEnd` (body carries over, wound, her injury, stash + loot ×2 + maybe a kit, trust; `enc.result.boarded`; event `boardEnd`), `footView`.
+- Balance (sim, 200 fights each): stock captain with a gun wins ~99% at depth 1, ~90% at 2; at depth 3-4 an unprepared captain mostly goes down; armour, a belt with kits and sensible play give ~74% / 60%, skill 40 ~94% / 87%.
+- UI: `renderFoot` — the compact screen approved by the owner (field in rows, "Last turn" right under it, 3-column actions, tap an action then a foe), her short calls from code; result screen "Board them" / "Leave them adrift"; kits in the station shop; health on the skills card. Translations uk / ru.
+- Tests: logic 194 (+6), browser `ui.board` (en + uk).
 
 ## 0.12.1 — slots, stats, gear craft (layer 0.12, step 2)
 - `OUTFIT.slots` + helmet, hands, neck, ring / ring2 (`slotFor`, `fitsSlot`, `isWorn`), back, belt, weapon, offhand, tool; functional slots show in danger.

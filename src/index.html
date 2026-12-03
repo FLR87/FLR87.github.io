@@ -117,6 +117,25 @@ body.mode-interior main{display:none}
 nav button.locked{opacity:.35}
 .screen{padding-top:8px;min-height:calc(100vh - 86px)}
 .watch{cursor:pointer}.watch .arc{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;background:conic-gradient(var(--accent) var(--p),rgba(127,127,127,.25) 0)}
+.ft .field{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px}
+.ft .rl{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin:3px 2px}
+.ft .frow{display:flex;gap:5px}.ft .frow .u{flex:1;min-width:0}
+.ft .u{display:block;width:auto;min-height:0;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:5px 7px;font-size:12.5px;line-height:1.3}
+.ft .u.pick{border-color:var(--accent)}.ft .u.down{opacity:.4}
+.ft .l1{display:flex;align-items:center;gap:5px}.ft .l1 b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft .nv{font-size:8px;color:var(--dim);letter-spacing:1px}.ft .aim{margin-left:auto;color:var(--accent);font-weight:600;font-size:12px}
+.ft .rw{margin-left:auto;font-size:10px;color:var(--dim)}.ft .tag{font-size:10px;background:#16413f;color:var(--accent);border-radius:6px;padding:0 5px}
+.ft .l2{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim);margin-top:3px}
+.ft .mb{flex:1;height:5px;background:#0b0e17;border-radius:3px;overflow:hidden}.ft .mb div{height:100%}
+.ft .it{font-size:11.5px;color:var(--warn);margin-top:3px}.ft .it.hot{color:var(--bad);font-weight:600}
+.ft .gap{text-align:center;font-size:10px;color:var(--dim);margin:5px 0;border-top:1px dashed var(--line);line-height:1;padding-top:3px}
+.ft .empty{color:var(--dim);font-size:11px;padding:2px 6px}
+.ft .turnbox{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:6px 9px;margin:7px 0;font-size:12.5px}
+.ft .turnbox .h{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.ft .turnbox .dice{color:#b9a3f0}.ft .turnbox .bad{color:var(--bad)}.ft .turnbox .good{color:var(--good)}.ft .turnbox .her{color:#c9a7ff;font-style:italic;margin-top:4px}
+.ft .roomc{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 6px;font-size:11.5px}.ft .roomc i{font-style:normal}.ft .roomc span{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:2px 7px;color:var(--dim)}.ft .roomc .used{text-decoration:line-through;opacity:.6}
+.ft .btns.g{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.ft .btns.g button{padding:6px 3px;min-height:44px;font-size:13px;line-height:1.2}.ft .btns.g small{display:block;font-size:10.5px;color:var(--dim);margin-top:1px}
+.ft .hint{font-size:11.5px;color:var(--accent);margin:2px 2px 5px}
 .cbhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 2px 8px}
 .cbhead b{font-size:17px}
 .cbhead small{color:var(--dim)}
@@ -388,7 +407,7 @@ function handle(events) {
 // ---------- screen manager: one active mode; special modes are full-screen and lock the tabs ----------
 function mode() {
   const e = state && state.encounter;
-  if (e && (e.stage === 'fight' || (e.stage === 'done' && e.result && e.result.fight))) return 'combat';
+  if (e && (e.stage === 'fight' || e.stage === 'board' || (e.stage === 'done' && e.result && e.result.fight))) return 'combat';
   return interiorOpen ? 'interior' : 'main';
 }
 let interiorOpen = false, interiorKey = '', pendingAct = null;   // 0.9.0: the ship interior (opened by the player, left any time)
@@ -421,13 +440,14 @@ function ensureBarks() {
 function renderCombat() {
   const enc = SD.encounterView(state);
   const el = $('screen-combat');
+  if (enc.stage === 'board') return renderFoot(enc, el);
   const key = JSON.stringify([enc.stage, enc.combat && [enc.combat.turn, enc.combat.band, enc.combat.you, enc.combat.foe.hull, enc.combat.power, enc.combat.barks && 1, enc.combat.intent], compSel]);
   if (key === combatKey) return;
   combatKey = key; handlers = {};
   // her lines come from the model in her language; the offline defaults are English, so they get the dictionary
   const who = enc.companion, line = (barks, k) => { const t = (barks || Companion.DEFAULT_BARKS)[k] || ''; return t === Companion.DEFAULT_BARKS[k] ? tr(t) : t; };
   const hp = (x, max) => `${x}/${max}`;
-  const strip = (text) => who ? `<div class="lyra"><div class="ava">${esc(who.slice(0, 1).toUpperCase())}</div><span>${esc(text)}</span></div>` : '';
+  const strip = (text) => who && text ? `<div class="lyra"><div class="ava">${esc(who.slice(0, 1).toUpperCase())}</div><span>${esc(text)}</span></div>` : '';
   let h = '';
   if (enc.stage === 'fight') {
     ensureBarks();
@@ -456,11 +476,72 @@ function renderCombat() {
       (cv.log.length ? `<details style="margin-top:8px"><summary>Log</summary><div class="flog">${cv.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details>` : '') +
       `<div class="why"></div>`;
   } else {
-    const r = enc.result, title = { won: 'Victory', foeFled: 'They ran', fled: 'Escaped', lost: 'Boarded', disengaged: 'Ships pulled apart' }[r.fight] || 'Fight over';
+    const r = enc.result, title = r.boarded ? ({ won: 'Their ship is yours', down: 'You went down', retreated: 'You fell back' }[r.boarded.over]) : { won: 'Victory', foeFled: 'They ran', fled: 'Escaped', lost: 'Boarded', disengaged: 'Ships pulled apart' }[r.fight] || 'Fight over';
     h += `<div class="card cbresult"><h2>${title}</h2>${strip(line(r.barks, r.bark))}${r.lines.map(l => `<p style="margin:4px 0">${esc(l)}</p>`).join('')}` +
       (r.log.length ? `<details><summary>Fight log (${r.log.length})</summary><div class="flog">${r.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details>` : '') +
-      `<div class="btns one" style="margin-top:10px">${button('Return to map', () => act('closeEncounter'), null, { primary: true })}</div></div>`;
+      (enc.canBoard ? `<div class="btns one" style="margin-top:10px">${button('⚔ Board them', () => { footSel = null; act('boardShip'); }, null, { sub: 'their crew fights on foot; win: their stash and hold; you may get hurt' })}</div>` : '') +
+      `<div class="btns one" style="margin-top:10px">${button(enc.canBoard ? 'Leave them adrift' : 'Return to map', () => act('closeEncounter'), null, { primary: !enc.canBoard })}</div></div>`;
   }
+  el.innerHTML = h;
+}
+
+// ---------- 0.12.2: the fight on foot (boarding) — one compact screen: the field, the last turn, the actions ----------
+let footSel = null, footLast = [];
+function footTurn(id, target) {
+  const r = SD.footAct(state, id, target);
+  if (!r.ok) { const w = document.querySelector('#screen-combat .why'); if (w) w.textContent = r.reason; return; }
+  footLast = (r.checks || []).concat(r.lines || []);
+  footSel = null; combatKey = '';
+  onEvents(r.events); save(); panelKey = ''; render();
+  if (typeof maybeReact === 'function' && state.encounter && state.encounter.stage === 'done') maybeReact(true);
+}
+// her short calls in the fight come from the code (no model call a turn)
+function footHer(v) {
+  const me = v.us[0], her = v.us[1];
+  if (!her || her.state !== 'up') return '';
+  if (v.foes.some(f => f.intent && f.intent.target === 'cap' && (f.intent.kind === 'charge' || f.intent.kind === 'smash'))) return 'Watch out, the big one is winding up on you!';
+  if (me.hp < me.max * 0.4) return 'You are hurt. Fall back or patch yourself up!';
+  if (v.foes.some(f => f.intent && (f.intent.kind === 'surrender' || f.intent.kind === 'flee'))) return 'They are breaking. Keep the pressure on!';
+  if (v.hidden && v.turn <= 2) return 'Something else is in this room. Take a look around.';
+  return '';
+}
+function renderFoot(enc, el) {
+  const v = enc.foot;
+  const acts = v.actions, pickable = acts.filter(a => (a.targets || a.id === 'grenade') && !a.reason);
+  if (footSel && !pickable.find(a => a.id === footSel)) footSel = null;
+  const sel = acts.find(a => a.id === footSel) || pickable.find(a => a.id === 'shoot') || pickable.find(a => a.id === 'strike') || null;
+  const key = JSON.stringify([v.turn, v.log.length, sel && sel.id, v.foes.map(f => f.hp + f.state)]);
+  if (key === combatKey) return;
+  combatKey = key; handlers = {};
+  const mini = (x, m, col) => `<div class="mb"><div style="width:${Math.round(Math.max(0, x) / m * 100)}%;background:${col}"></div></div>`;
+  const nerve = m => { const n = Math.max(0, Math.min(4, Math.ceil(m / 25))); return '●'.repeat(n) + '○'.repeat(4 - n); };
+  const foeCard = f => {
+    const t = sel && sel.targets ? sel.targets.find(x => x.id === f.id) : null, row = sel && sel.id === 'grenade', I = f.intent, hot = I && (I.kind === 'charge' || I.kind === 'smash');
+    const id = 'b' + Math.random().toString(36).slice(2, 8);
+    if (t || row) handlers[id] = () => footTurn(sel.id, row ? (f.row === 1 ? 'back' : 'front') : f.id);
+    else handlers[id] = () => { const w = document.querySelector('#screen-combat .why'); if (w) w.textContent = sel ? 'Out of reach for this action.' : 'Pick an action first.'; };
+    return `<button data-h="${id}" class="u foe ${t || row ? 'pick' : ''}"><div class="l1"><b>${esc(f.name)}</b><span class="nv" title="nerve">${nerve(f.morale)}</span>` +
+      (f.weak ? `<span class="tag">+${f.weak}</span>` : '') + (t ? `<span class="aim">🎯${Math.round(t.chance * 100)}%</span>` : '') + `</div>` +
+      `<div class="l2">${mini(f.hp, f.max, 'var(--bad)')}<span>${f.hp}/${f.max}</span></div>` +
+      (I ? `<div class="it ${hot ? 'hot' : ''}">${hot ? '‼' : '⚠'} <span>${esc(I.text)}</span>${I.chance != null ? ` <b>${I.chance}%</b> ~${I.dmg}` : ''}</div>` : '') + `</button>`;
+  };
+  const usCard = u => `<div class="u us ${u.state !== 'up' ? 'down' : ''}"><div class="l1"><b data-notr>${esc(u.who === 'captain' ? tr('You') : u.name)}</b>${u.cover ? '<span class="tag">cover</span>' : ''}<span class="rw">${u.row === 0 ? 'front row' : 'back row'}</span></div>` +
+    `<div class="l2">${mini(u.hp, u.max, u.hp / u.max > 0.5 ? 'var(--good)' : 'var(--warn)')}<span>${u.hp}/${u.max}</span></div></div>`;
+  const frow = r => { const list = v.foes.filter(f => f.state === 'up' && f.row === r); return list.length ? `<div class="frow">${list.map(foeCard).join('')}</div>` : '<div class="empty">—</div>'; };
+  const last = (footLast.length ? footLast : v.log.slice(-1)).map(l => {
+    const c = /^🎲/.test(l) ? 'dice' : / (hits|grazes) (you|\S+)\b/.test(l) && !/^(You|A graze|A clean)/.test(l) && !/drones hit/.test(l) ? 'bad' : /^(A graze|You hit|A clean|The grenade catches|Steam hits)|drones hit/.test(l) ? 'good' : '';
+    return `<div class="${c}">${esc(l)}</div>`;
+  }).join('');
+  const herLine = footHer(v), her = v.us[1];
+  const hint = sel ? (sel.id === 'grenade' ? `${sel.label} → tap someone in the row to hit` : `${sel.label} → tap a target (🎯 your chance)`) : 'Pick an action';
+  let h = `<div class="ft"><div class="cbhead" style="padding-bottom:6px"><div><b>⚔ Boarding</b></div><small>Turn ${v.turn}/${v.maxTurns} · belt ${v.belt.pockets - v.belt.used}/${v.belt.pockets}${v.stim ? ' · stim' : ''}${v.dark ? ' · lights out' : ''}${v.wound ? ' · wounded' : ''}</small></div>` +
+    `<div class="field"><div class="rl">Their back row</div>${frow(1)}<div class="rl">Their front row</div>${frow(0)}<div class="gap">corridor</div><div class="frow">${v.us.map(usCard).join('')}</div></div>` +
+    `<div class="turnbox"><div class="h">Last turn</div>${last}${herLine && her ? `<div class="her"><span data-notr>${esc(her.name)}:</span> <span>${esc(herLine)}</span></div>` : ''}</div>` +
+    (v.room.length || v.hidden ? `<div class="roomc">${v.room.map(x => `<span class="${x.used ? 'used' : ''}">${{ crates: '📦', console: '🖥', pipe: '♨', lights: '💡' }[x.k]} <i>${esc(x.name)}</i></span>`).join('')}${v.hidden ? `<span>❔ <i>${v.hidden} hidden</i></span>` : ''}</div>` : '') +
+    `<div class="hint">${esc(hint)}</div><div class="btns g">` +
+    acts.map(a => button(esc(a.label), a.targets || a.id === 'grenade' ? () => { footSel = a.id; combatKey = ''; render(); } : () => footTurn(a.id), a.reason, { primary: sel && sel.id === a.id, sub: esc(a.sub) })).join('') +
+    `</div><div class="why"></div>` +
+    `<details style="margin-top:8px"><summary style="font-size:12px;color:var(--dim)">Whole fight log (${v.log.length})</summary><div class="flog">${v.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details></div>`;
   el.innerHTML = h;
 }
 
@@ -900,7 +981,10 @@ function renderPanel() {
           { sub: g.left ? `buy ${g.buy} cr · sells ${g.sell} cr · ${g.left} left` : 'sold out' })).join('') + `</div>` : `<p>Nothing in stock.</p>`);
       h += `<p style="margin-top:10px">Things you buy go to the ship locker. Give them from Comms.</p><div class="btns">` +
         Object.entries(SD.ITEMS).filter(([id]) => mv.gifts.includes(id)).map(([id, it]) => button(esc(it.name), () => act('buyItem', id), why('buyItem', id),
-          { sub: `${it.price} cr · ${esc(it.desc)}${SD.countItem(state, 'gift.' + id, 'captain') ? ' · have ' + SD.countItem(state, 'gift.' + id, 'captain') : ''}` })).join('') + `</div>`;
+          { sub: `${it.price} cr · ${esc(it.desc)}${SD.countItem(state, 'gift.' + id, 'captain') ? ' · have ' + SD.countItem(state, 'gift.' + id, 'captain') : ''}` })).join('') + `</div>` +
+        `<p style="margin-top:10px">For your belt (a fight on foot uses as many as it has pockets):</p><div class="btns">` +
+        Object.entries(SD.KIT).map(([k, it]) => { const n = SD.countItem(state, 'kit.' + k, 'captain'); return button(esc(it.name), () => act('buyKit', k), why('buyKit', k),
+          { sub: `${it.price} cr · ${esc(it.desc)}${n ? ' · have ' + n : ''}` }); }).join('') + `</div>`;
     }
     if (jumpMenu) {
       const prev = state.sector > 0 ? SD.genSector(state.seed, state.sector - 1) : null;
@@ -1117,7 +1201,8 @@ async function nameCraft(id) {
 // 0.12.0: the captain's skills 1-100 (they grow by use under risk) and the knacks (perks) at 25 / 50 / 75 / 100
 function skillsCard() {
   const list = SD.skillsView(state), offer = list.filter(k => k.offer.length);
-  let h = `<div class="card" id="skills"><h3>Skills</h3><p class="t2">They grow by doing what can go wrong; a sure thing teaches nothing. Each 10 points is +1 to the roll.</p>`;
+  const bv = SD.bodyView(state);
+  let h = `<div class="card" id="skills"><h3>Skills</h3><p id="health">Health ${bv.hp}/${bv.max}${bv.wound ? ` · wounded, ~${bv.wound} min to heal` : ''}</p><p class="t2">They grow by doing what can go wrong; a sure thing teaches nothing. Each 10 points is +1 to the roll.</p>`;
   for (const k of offer) {
     h += `<p style="margin-top:8px">Choose a knack: ${esc(k.name)} ${k.lv}</p><div class="btns">` +
       k.offer.map(o => button(esc(o.name), () => act('takePerk', k.key, o.key), null, { sub: esc(o.desc) })).join('') + `</div>`;

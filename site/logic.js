@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.1.125';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.2.131';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -631,6 +631,7 @@
     revealHome(state);
     state.pois = {}; spotPois(state);   // 0.11.4
     prog(state);   // 0.12.0: every skill at 5
+    body(state);   // 0.12.2: the captain's health
     return state;
   }
 
@@ -986,10 +987,11 @@
   // it works, at a price), fail, fumble (a natural 1: it fails and something goes worse). A skill grows by use under risk
   // (a sure thing teaches nothing; the harder it was, the more it teaches), with a cap per game day; perks at 25/50/75/100.
   const SKILL = {
-    list: ['mining', 'piloting', 'trade', 'craft', 'tech', 'perception'],
-    names: { mining: 'Mining', piloting: 'Piloting', trade: 'Trade', craft: 'Craftsmanship', tech: 'Tech', perception: 'Perception' },
+    list: ['mining', 'piloting', 'trade', 'craft', 'tech', 'perception', 'shooting', 'melee'],
+    names: { mining: 'Mining', piloting: 'Piloting', trade: 'Trade', craft: 'Craftsmanship', tech: 'Tech', perception: 'Perception', shooting: 'Shooting', melee: 'Melee' },
     what: { mining: 'drilling, bursts of unstable rock', piloting: 'flying through a nebula or debris, fuel', trade: 'prices, contracts',
-      craft: 'the workbench', tech: 'wrecks, picking through debris', perception: 'sensor range, reading a signature' },
+      craft: 'the workbench', tech: 'wrecks, picking through debris, medkits and grenades', perception: 'sensor range, reading a signature, reading a room in a fight',
+      shooting: 'guns in a fight on foot', melee: 'blades, clubs and fists in a fight on foot' },
     start: 5, max: 100, per: 10, fromPast: 40,   // a new captain starts at 5; an older save starts from its history, at most 40
     partial: 3, dayCap: 3,                       // levels per skill per game day
     need: v => 10 + v,                           // practice points for the next level
@@ -1010,11 +1012,14 @@
     quick:    { name: 'Quick hands', desc: 'the workbench takes a quarter less time' },
     careful:  { name: 'Careful', desc: 'damage from wrecks and debris picking is halved' },
     farsight: { name: 'Far sight', desc: 'sensors see 15% farther' },
+    marksman: { name: 'Marksman', desc: 'your shots do 2 more damage' },
+    brawler:  { name: 'Brawler', desc: 'your strikes do 2 more damage' },
   };
   const PERK_POOL = {
     mining: ['focus', 'keen', 'steady', 'second', 'rich'], piloting: ['focus', 'keen', 'steady', 'second', 'thrifty'],
     trade: ['haggler', 'bargain', 'broker', 'ledger'], craft: ['focus', 'keen', 'steady', 'second', 'quick'],
     tech: ['focus', 'keen', 'steady', 'second', 'careful'], perception: ['focus', 'keen', 'steady', 'second', 'farsight'],
+    shooting: ['focus', 'keen', 'steady', 'second', 'marksman'], melee: ['focus', 'keen', 'steady', 'second', 'brawler'],
   };
   const OUTCOME_WORD = { crit: 'critical success', success: 'success', partial: 'partial success', fail: 'failure', fumble: 'critical failure' };
   function prog(state) {
@@ -3156,6 +3161,373 @@
     };
   }
 
+  // ---------- 0.12.2: the captain's body, the belt, combat on foot ----------
+  // The captain has health of his own. It comes back slowly while time moves (twice as fast with a med bay);
+  // a fight that ends low leaves a wound: less health and −2 to fighting rolls until it heals.
+  const BODY = { hp: 30, regen: 40, wound: 1500, woundHp: 10, woundRoll: 2, woundAt: 0.3 };
+  function body(state) {
+    if (!state.body) state.body = { hp: BODY.hp, wound: null };
+    return state.body;
+  }
+  const wounded = state => { const b = body(state); return !!(b.wound && state.time < b.wound.until); };
+  const bodyMax = state => BODY.hp - (wounded(state) ? BODY.woundHp : 0);
+  function bodyTick(state, dt) {
+    const b = body(state);
+    if (b.wound && state.time >= b.wound.until) b.wound = null;
+    b.hp = Math.min(bodyMax(state), b.hp + dt / BODY.regen * (hasRoom(state, 'medbay') ? 2 : 1));
+  }
+  function bodyView(state) {
+    const b = body(state);
+    return { hp: Math.round(b.hp), max: bodyMax(state), wound: wounded(state) ? Math.ceil((b.wound.until - state.time) / 60) : 0 };
+  }
+  // The belt: consumables bought at any station, kept in the locker. A fight lets you use as many as the belt has
+  // pockets (one without a belt).
+  const KIT = {
+    medkit:  { name: 'Medkit', price: 40, desc: 'Closes a wound in the middle of a fight: up to +12 health.', heal: 12 },
+    grenade: { name: 'Frag grenade', price: 55, desc: 'Hits everyone in one row. Tech decides how well it lands.', dmg: 7 },
+    stim:    { name: 'Combat stim', price: 35, desc: '+2 to every roll for three turns.', bonus: 2, turns: 3 },
+  };
+  for (const [k, it] of Object.entries(KIT)) ITEM_DEFS['kit.' + k] = { kind: 'consumable', name: it.name, desc: it.desc, tags: ['kit'], rarity: 0, mass: 0, value: it.price, store: 'captain', kit: k };
+  function buyKit(state, k) {
+    const it = KIT[k];
+    if (!it) return fail('Unknown item.');
+    if (!docked(state)) return fail('Dock at a station to shop.');
+    if (state.credits < it.price) return fail(`Not enough credits (${it.price} needed).`);
+    if (lockerUsed(state) >= STORE.captainMax) return fail(`Your locker is full (${STORE.captainMax} things).`);
+    state.credits -= it.price;
+    addItem(state, 'kit.' + k, 1, { origin: 'bought', owner: 'captain' });
+    return { ok: true, events: [{ type: 'bought', item: 'kit.' + k }] };
+  }
+  const pocketsOf = state => Math.max(1, gearStats(state, 'captain').pockets || 0);
+
+  // The fight on foot: your side (you, and her if she is aboard and not hurt) against 1-4 of them, in two rows each.
+  // Melee reaches only the front row; shots reach either, the back row is harder to hit. Every attack is a d20 check;
+  // their intents are shown a turn ahead; strong moves have cooldowns; when their nerve breaks they give up or run.
+  const FOOT = {
+    maxTurns: 12, dc: 12, back: 2, cover: 3, crates: 2, wild: 3,
+    unarmed: 2, melee: 6, gun: 4, butt: 3,
+    cd: { aimed: 3, scan: 2, rally: 3 }, aimedMul: 1.6, aimedMod: 2, scanDc: 12, kitDc: { medkit: 8, grenade: 12 },
+    morale: { allyDown: 30, leaderDown: 50, hurt: 20, rally: 25 },
+    her: { hp: 26, mod: 2, dmg: 4 },
+    heavy: 1.8,
+  };
+  const FOES = {
+    thug:   { name: 'Pirate thug',    hp: 13, def: 1, atk: 3, dmg: 5, row: 0, melee: true,  morale: 60 },
+    gunman: { name: 'Pirate gunman',  hp: 10, def: 2, atk: 3, dmg: 5, row: 1, melee: false, morale: 50 },
+    brute:  { name: 'Pirate brute',   hp: 20, def: 0, atk: 2, dmg: 7, row: 0, melee: true,  morale: 70, heavy: true },
+    boss:   { name: 'Pirate captain', hp: 18, def: 2, atk: 4, dmg: 6, row: 1, melee: false, morale: 90, leader: true },
+  };
+  // the crew of a disabled pirate ship: more and harder the deeper you are
+  const CREWS = [['thug'], ['thug', 'gunman'], ['brute', 'gunman'], ['boss', 'brute', 'gunman'], ['boss', 'brute', 'thug']];
+  const ROOM_FX = {
+    crates:  { name: 'Cargo crates', desc: 'cover: +2 more when you take cover', fx: 'better cover' },
+    console: { name: 'Door console', skill: 'tech', dc: 13, desc: 'seal a blast door on their back row: they lose a turn', fx: 'their back row loses a turn' },
+    pipe:    { name: 'Steam pipe', skill: 'tech', dc: 12, desc: 'vent steam on their front row: 5 damage each', fx: '5 dmg to their front row' },
+    lights:  { name: 'Light panel', skill: 'tech', dc: 11, desc: 'kill the lights: their hits −3 for two turns', fx: 'their hits −3, two turns' },
+  };
+  function newFoe(kind, depth, i) {
+    const F = FOES[kind], d = Math.max(0, depth);
+    const hp = F.hp + 2 * d;
+    return { id: 'f' + i, side: 'foe', kind, name: F.name, row: F.row, hp, max: hp, def: F.def, atk: F.atk + Math.floor(d / 3), dmg: F.dmg + Math.floor(d / 2),
+      melee: F.melee, heavy: !!F.heavy, leader: !!F.leader, morale: F.morale, state: 'up', hurt: false, cd: {} };
+  }
+  // what the captain fights with: the weapon slot decides (a gun shoots, a blade or club strikes; a gun butt is a poor club)
+  function captainArms(state) {
+    const W = wardrobe(state).captain || {}, it = W.weapon ? items(state).find(x => x.id === W.weapon) : null;
+    const cat = it ? (ITEM_DEFS[it.def] || {}).craft : null, st = gearStats(state, 'captain');
+    return { gun: cat === 'gun', melee: cat === 'melee', name: it ? itemName(it) : null, power: st.power || 0, aim: st.aim || 0, crit: st.crit || 0,
+      armor: st.armor || 0, dodge: st.dodge || 0, dmgType: st.dmg || null };
+  }
+  function newFoot(state, o) {
+    const r = mulberry32(hash32(state.seed, 'foot', o.key));
+    const crew = (o.crew || CREWS[Math.min(CREWS.length - 1, Math.max(0, o.depth))]).map((k, i) => newFoe(k, o.depth, i));
+    const fx = Object.keys(ROOM_FX), room = [];
+    while (room.length < 2) { const k = fx[Math.floor(r() * fx.length)]; if (!room.some(x => x.k === k)) room.push({ k, used: false, hidden: room.length > 0 }); }
+    const b = body(state), arms = captainArms(state), us = [{ id: 'cap', side: 'us', who: 'captain', name: 'You', row: 0, hp: Math.max(1, Math.round(b.hp)), max: bodyMax(state),
+      armor: arms.armor, dodge: arms.dodge, state: 'up', cd: {}, cover: 0 }];
+    const c = state.companion;
+    if (c && !injured(state)) {
+      const hs = gearStats(state, 'her');
+      us.push({ id: 'her', side: 'us', who: 'her', name: companionName(state), row: 1, hp: FOOT.her.hp, max: FOOT.her.hp, armor: hs.armor || 0, dodge: hs.dodge || 0,
+        power: hs.power || 0, aim: hs.aim || 0, state: 'up', cd: {}, cover: 0 });
+    }
+    const f = { where: o.where, depth: o.depth, turn: 1, us, foes: crew, room, pockets: pocketsOf(state), used: 0, stim: 0, dark: 0, weak: {}, log: [], over: null, start: Math.round(b.hp) };
+    f.log.push(o.intro || (crew.length === 1 ? 'You go in. One of them waits inside.' : `You go in. ${crew.length} of them wait inside.`));
+    for (const e of f.foes) pickIntent(state, f, e);
+    return f;
+  }
+  const alive = u => u.state === 'up';
+  // the front row is whoever stands in front; with nobody there, the back row is the front
+  function frontOf(list) { const up = list.filter(alive); const fr = up.filter(u => u.row === 0); return fr.length ? fr : up; }
+  const reachable = (list, melee) => melee ? frontOf(list) : list.filter(alive);
+  function defenceOf(f, u) {
+    let d = FOOT.dc + (u.dodge || 0) + (u.def || 0);
+    if (u.cover) d += FOOT.cover + (f.room.some(x => x.k === 'crates' && !x.hidden) && u.side === 'us' ? FOOT.crates : 0);
+    return d;
+  }
+  // their hit: d20 + attack vs your defence; graded like any roll (a graze does half)
+  function foeHitChance(f, e, t) {
+    const dc = defenceOf(f, t), mod = e.atk - (f.dark ? FOOT.wild : 0);
+    let ok = 0; for (let d = 1; d <= 20; d++) { const g = grade(d, d + mod, dc, 20); if (g === 'crit' || g === 'success' || g === 'partial') ok++; }
+    return ok / 20;
+  }
+  function pickIntent(state, f, e) {
+    if (!alive(e)) { e.intent = null; return; }
+    if (e.morale <= 0) {
+      const lead = f.foes.find(x => x.leader);
+      e.intent = { kind: e.hp < e.max / 2 || (lead && !alive(lead)) || !lead ? 'surrender' : 'flee' };
+      return;
+    }
+    if (e.intent && e.intent.kind === 'charge') { e.intent = { kind: 'smash', target: e.intent.target }; return; }
+    const us = f.us.filter(alive);
+    if (e.leader && !e.cd.rally && f.foes.some(x => x.state !== 'up' && x !== e) && f.foes.some(x => alive(x) && x.morale < 60)) { e.intent = { kind: 'rally' }; return; }
+    const pool = reachable(f.us, e.melee);
+    if (e.melee && e.row === 1 && !f.foes.some(x => alive(x) && x.row === 0 && x !== e)) e.row = 0;
+    if (e.melee && e.row === 1) { e.intent = { kind: 'advance' }; return; }
+    if (!pool.length) { e.intent = null; return; }
+    const r = roll(state), t = pool.length === 1 ? pool[0] : (r < 0.6 ? (pool.find(u => u.who === 'captain') || pool[0]) : (pool.find(u => u.who !== 'captain') || pool[0]));
+    if (e.heavy && r > 0.65) { e.intent = { kind: 'charge', target: t.id }; return; }
+    e.intent = { kind: e.melee ? 'strike' : 'shoot', target: t.id };
+  }
+  function unit(f, id) { return f.us.find(u => u.id === id) || f.foes.find(u => u.id === id); }
+  function intentText(f, e) {
+    const I = e.intent; if (!I) return null;
+    const t = I.target ? unit(f, I.target) : null, who = t ? (t.who === 'captain' ? 'you' : t.name) : '';
+    const dmg = Math.max(1, Math.round(e.dmg * (I.kind === 'smash' ? FOOT.heavy : 1)));
+    switch (I.kind) {
+      case 'strike': case 'shoot': case 'smash': return { kind: I.kind, target: I.target, chance: Math.round(foeHitChance(f, e, t) * 100), dmg,
+        text: `${I.kind === 'shoot' ? 'shoots' : I.kind === 'smash' ? 'smashes' : 'strikes'} ${who}` };
+      case 'charge': return { kind: 'charge', target: I.target, text: `heavy blow at ${who} next turn (×${FOOT.heavy})` };
+      case 'advance': return { kind: 'advance', text: 'moves to the front' };
+      case 'rally': return { kind: 'rally', text: 'rallies the crew (+morale)' };
+      case 'surrender': return { kind: 'surrender', text: 'is about to give up' };
+      case 'flee': return { kind: 'flee', text: 'is about to run' };
+    }
+    return null;
+  }
+  function hurt(f, t, dmg, L) {
+    const got = Math.max(1, Math.round(dmg - (t.armor || 0) / 2));
+    t.hp = Math.max(0, t.hp - got);
+    if (t.hp <= 0) {
+      t.state = 'down';
+      L.push(`${t.who === 'captain' ? 'You go down' : t.name + ' goes down'}.`);
+      if (t.side === 'foe') for (const x of f.foes) if (alive(x)) x.morale -= t.leader ? FOOT.morale.leaderDown : FOOT.morale.allyDown;
+    } else if (t.side === 'foe' && !t.hurt && t.hp < t.max / 2) { t.hurt = true; t.morale -= FOOT.morale.hurt; }
+    return got;
+  }
+  const GRADE_MUL = { crit: 1.5, success: 1, partial: 0.5, fail: 0, fumble: 0 };
+  // the captain's roll mods in a fight: a wound, a stim, a scanned weak spot
+  function footMods(state, f, t) {
+    return [{ v: wounded(state) ? -BODY.woundRoll : 0, label: 'wound' }, { v: f.stim ? KIT.stim.bonus : 0, label: 'stim' }, { v: t && f.weak[t.id] ? f.weak[t.id] : 0, label: 'weak spot' }];
+  }
+  // What the captain can do now, with the odds (for the screen and the checks alike).
+  function footActions(state) {
+    const f = state.encounter && state.encounter.foot; if (!f || f.over) return [];
+    const me = f.us[0], arms = captainArms(state), out = [], pct = x => Math.round(x * 100) + '%';
+    const add = (id, label, sub, reason, extra) => out.push(Object.assign({ id, label, sub, reason: reason || null }, extra || {}));
+    const front = frontOf(f.foes), all = f.foes.filter(alive);
+    const tgt = (melee, mods) => (melee ? front : all).map(t => {
+      const dc = defenceOf(f, t) + (!melee && t.row === 1 && front.length && !front.includes(t) ? FOOT.back : 0);
+      return { id: t.id, name: t.name, dc, chance: checkChance(state, melee ? 'melee' : 'shooting', dc, footMods(state, f, t).concat(mods)).ok };
+    });
+    const inFront = frontOf(f.us).includes(me);
+    if (arms.gun) {
+      const dmg = FOOT.gun + arms.power + (hasPerk(state, 'shooting', 'marksman') ? 2 : 0);
+      add('shoot', 'Shoot', `${dmg} dmg`, null, { targets: tgt(false, [{ v: arms.aim, label: 'aim' }]), dmg, skill: 'shooting' });
+      add('aimed', 'Aimed shot', `${Math.round(dmg * FOOT.aimedMul)} dmg, +${FOOT.aimedMod}`, f.us[0].cd.aimed ? `Ready in ${f.us[0].cd.aimed} turn${f.us[0].cd.aimed === 1 ? '' : 's'}.` : null,
+        { targets: tgt(false, [{ v: arms.aim + FOOT.aimedMod, label: 'aim' }]), dmg: Math.round(dmg * FOOT.aimedMul), skill: 'shooting', cd: FOOT.cd.aimed });
+    }
+    const sdmg = (arms.melee ? FOOT.melee + arms.power : arms.gun ? FOOT.butt : FOOT.unarmed + Math.floor(arms.power / 2)) + (hasPerk(state, 'melee', 'brawler') ? 2 : 0);
+    add('strike', arms.melee ? 'Strike' : arms.gun ? 'Gun butt' : 'Punch', `${sdmg} dmg`, inFront ? null : 'Only from the front row.', { targets: tgt(true, []), dmg: sdmg, skill: 'melee' });
+    add('cover', 'Take cover', `their hits −${FOOT.cover + (f.room.some(x => x.k === 'crates' && !x.hidden) ? FOOT.crates : 0)}`);
+    add('move', me.row === 0 ? 'Step back' : 'Step forward', me.row === 0 ? 'to the back row' : 'to the front row');
+    const sc = checkChance(state, 'perception', FOOT.scanDc, footMods(state, f, null));
+    add('scan', 'Read the room', `${pct(sc.ok)} · weak spots`, me.cd.scan ? `Ready in ${me.cd.scan} turn${me.cd.scan === 1 ? '' : 's'}.` : null, { cd: FOOT.cd.scan });
+    for (const k of Object.keys(KIT)) {
+      const n = countItem(state, 'kit.' + k, 'captain'); if (!n) continue;
+      const reason = f.used >= f.pockets ? `Your belt is empty (${f.pockets} pocket${f.pockets === 1 ? '' : 's'}).` : null;
+      const sub = k === 'medkit' ? `+${KIT.medkit.heal} health · ${pct(checkChance(state, 'tech', FOOT.kitDc.medkit, footMods(state, f, null)).ok)}`
+        : k === 'grenade' ? `${KIT.grenade.dmg} dmg to a row · ${pct(checkChance(state, 'tech', FOOT.kitDc.grenade, footMods(state, f, null)).ok)}` : `+${KIT.stim.bonus} to rolls, ${KIT.stim.turns} turns`;
+      add(k, KIT[k].name, `${sub} · ×${n}`, reason || (k === 'stim' && f.stim ? 'Already on a stim.' : null), { kit: true });
+    }
+    for (const x of f.room) if (!x.hidden && !x.used && ROOM_FX[x.k].skill) {
+      const R = ROOM_FX[x.k];
+      add('room:' + x.k, R.name, `${R.fx} · ${pct(checkChance(state, R.skill, R.dc, footMods(state, f, null)).ok)}`, null, { room: true });
+    }
+    if (f.where === 'board') add('retreat', 'Back to the ship', 'they get one last attack');
+    return out;
+  }
+  // One turn: your action, her action, theirs; then new intents.
+  function footAct(state, action, targetId) {
+    const enc = state.encounter, f = enc && enc.foot;
+    if (!f || f.over) return fail('No fight.');
+    const act = footActions(state).find(a => a.id === action);
+    if (!act) return fail('Not possible now.');
+    if (act.reason) return fail(act.reason);
+    const L = [], me = f.us[0], arms = captainArms(state), checks = [];
+    me.cover = 0;
+    if (act.targets) {
+      const t = act.targets.find(x => x.id === targetId) || act.targets[0];
+      if (!t) return fail('Nobody to hit.');
+      const foe = unit(f, t.id);
+      const mods = footMods(state, f, foe).concat(action === 'strike' ? [] : [{ v: arms.aim + (action === 'aimed' ? FOOT.aimedMod : 0), label: 'aim' }]);
+      const ck = check(state, act.skill, t.dc, mods, { what: action });
+      if (arms.crit && ck.outcome === 'success' && ck.d20 >= 20 - arms.crit) ck.outcome = 'crit';
+      checks.push(ck.line);
+      const mul = GRADE_MUL[ck.outcome];
+      if (mul) { const got = hurt(f, foe, act.dmg * mul, L); L.push(`${ck.outcome === 'crit' ? 'A clean hit' : ck.outcome === 'partial' ? 'A graze' : 'You hit'}: ${foe.name} −${got}.`); }
+      else L.push(ck.outcome === 'fumble' ? (act.skill === 'shooting' ? 'Your gun jams for a moment.' : 'You stumble and open yourself up.') : `You miss ${foe.name}.`);
+      if (ck.outcome === 'fumble' && act.skill === 'shooting') me.cd.aimed = Math.max(me.cd.aimed || 0, 1);
+      if (ck.outcome === 'fumble' && act.skill === 'melee') me.dodge = (me.dodge || 0) - 2, me.exposed = true;
+      if (action === 'aimed') me.cd.aimed = FOOT.cd.aimed + 1;
+    } else if (action === 'cover') { me.cover = 1; L.push('You get behind cover.'); }
+    else if (action === 'move') { me.row = me.row === 0 ? 1 : 0; L.push(me.row === 0 ? 'You step to the front.' : 'You step back.'); }
+    else if (action === 'scan') {
+      const ck = check(state, 'perception', FOOT.scanDc, footMods(state, f, null), { what: 'scan' }); checks.push(ck.line);
+      me.cd.scan = FOOT.cd.scan + 1;
+      if (ck.outcome !== 'fail' && ck.outcome !== 'fumble') {
+        const hid = f.room.filter(x => x.hidden); hid.forEach(x => { x.hidden = false; });
+        if (hid.length) L.push(`You spot: ${hid.map(x => ROOM_FX[x.k].name).join(', ')}.`);
+        if (ck.outcome !== 'partial') { const v = ck.outcome === 'crit' ? 3 : 2; for (const e of f.foes.filter(alive)) f.weak[e.id] = Math.max(f.weak[e.id] || 0, v); L.push(`You see where they are open: +${v} against them.`); }
+        else if (!hid.length) L.push('You take in the room, nothing new.');
+      } else L.push('You cannot make sense of the room in the noise.');
+    } else if (act.kit) {
+      takeItem(state, 'kit.' + action, 1, 'captain'); f.used++;
+      if (action === 'stim') { f.stim = KIT.stim.turns + 1; L.push('You jab the stim: everything sharpens.'); }
+      else if (action === 'medkit') {
+        const ck = check(state, 'tech', FOOT.kitDc.medkit, footMods(state, f, null), { what: 'medkit' }); checks.push(ck.line);
+        const who = me.hp <= me.max / 2 || !f.us[1] || !alive(f.us[1]) || f.us[1].hp / f.us[1].max >= me.hp / me.max ? me : f.us[1];
+        const heal = Math.round(KIT.medkit.heal * (GRADE_MUL[ck.outcome] || 0.25)), was = who.hp;
+        who.hp = Math.min(who.max, who.hp + heal);
+        L.push(`Medkit on ${who === me ? 'yourself' : who.name}: +${who.hp - was} health.`);
+      } else {
+        const ck = check(state, 'tech', FOOT.kitDc.grenade, footMods(state, f, null), { what: 'grenade' }); checks.push(ck.line);
+        const backN = f.foes.filter(e => alive(e) && e.row === 1).length, frontN = f.foes.filter(e => alive(e) && e.row === 0).length;
+        const row = targetId === 'back' || (targetId !== 'front' && backN > frontN) ? 1 : 0, mul = GRADE_MUL[ck.outcome];
+        if (mul) { const hit = f.foes.filter(e => alive(e) && e.row === row); for (const e of hit) { const got = hurt(f, e, KIT.grenade.dmg * mul, L); L.push(`The grenade catches ${e.name}: −${got}.`); } }
+        else L.push(ck.outcome === 'fumble' ? 'The grenade bounces back and goes off short: you duck.' : 'The grenade lands wide.');
+        if (ck.outcome === 'fumble') hurt(f, me, 3, L);
+      }
+    } else if (act.room) {
+      const k = action.slice(5), x = f.room.find(r => r.k === k), R = ROOM_FX[k];
+      const ck = check(state, R.skill, R.dc, footMods(state, f, null), { what: k }); checks.push(ck.line);
+      x.used = true;
+      const mul = GRADE_MUL[ck.outcome];
+      if (!mul) L.push(`${R.name}: nothing happens.`);
+      else if (k === 'pipe') for (const e of frontOf(f.foes)) { const got = hurt(f, e, 5 * mul, L); L.push(`Steam hits ${e.name}: −${got}.`); }
+      else if (k === 'console') { const back = f.foes.filter(e => alive(e) && e.row === 1); back.forEach(e => { e.stun = 1; }); L.push(back.length ? 'The blast door slams between you and their back row.' : 'The door slams on an empty corridor.'); }
+      else if (k === 'lights') { f.dark = mul >= 1 ? 2 : 1; L.push('The lights die. They shoot at shadows.'); }
+    } else if (action === 'retreat') {
+      for (const e of f.foes.filter(x => alive(x) && x.intent && ['strike', 'shoot', 'smash'].includes(x.intent.kind))) foeAttack(state, f, e, L);
+      if (!f.over) f.over = 'retreated', L.push('You fall back to your ship and seal the hatch.');
+      return footEnd(state, L, checks);
+    }
+    if (!alive(me)) f.over = 'down';
+    if (!f.over && !foesLeft(f)) f.over = 'won';
+    if (!f.over) herTurn(state, f, L);
+    if (!f.over && !foesLeft(f)) f.over = 'won';
+    if (!f.over) theirTurn(state, f, L);
+    if (!f.over && !foesLeft(f)) f.over = 'won';
+    if (!f.over && ++f.turn > FOOT.maxTurns) { f.over = 'retreated'; L.push('More of them are coming. You fall back to your ship.'); }
+    if (f.over) return footEnd(state, L, checks);
+    for (const u of f.us) for (const k in u.cd) if (u.cd[k] > 0) u.cd[k]--;
+    if (me.exposed) { me.dodge += 2; me.exposed = false; }
+    if (f.stim) f.stim--;
+    if (f.dark) f.dark--;
+    for (const e of f.foes) { for (const k in e.cd) if (e.cd[k] > 0) e.cd[k]--; pickIntent(state, f, e); }
+    f.log.push(...checks, ...L);
+    return { ok: true, events: [], lines: L, checks };
+  }
+  const foesLeft = f => f.foes.some(alive);
+  // She fights on her own for now (her orders come in 0.12.3): she shoots whoever threatens the captain most.
+  function herTurn(state, f, L) {
+    const h = f.us[1]; if (!h || !alive(h)) return;
+    const all = f.foes.filter(alive); if (!all.length) return;
+    const t = all.find(e => e.intent && e.intent.target === 'cap' && e.intent.kind === 'smash') || all.find(e => e.intent && e.intent.target === 'cap') || all.slice().sort((a, b) => a.hp - b.hp)[0];
+    const dc = defenceOf(f, t) + (t.row === 1 && frontOf(f.foes).length && !frontOf(f.foes).includes(t) ? FOOT.back : 0);
+    const d20 = 1 + Math.floor(roll(state) * 20), out = grade(d20, d20 + FOOT.her.mod + (h.aim || 0) + (f.weak[t.id] || 0), dc, 20), mul = GRADE_MUL[out];
+    if (mul) { const got = hurt(f, t, (FOOT.her.dmg + (h.power || 0)) * mul, L); L.push(`${h.name}'s drones hit ${t.name}: −${got}.`); }
+    else L.push(`${h.name}'s drones miss ${t.name}.`);
+  }
+  function foeAttack(state, f, e, L) {
+    const t = unit(f, e.intent.target);
+    const tt = t && alive(t) && (!e.melee || frontOf(f.us).includes(t)) ? t : reachable(f.us, e.melee)[0];
+    if (!tt) return;
+    const d20 = 1 + Math.floor(roll(state) * 20), out = grade(d20, d20 + e.atk - (f.dark ? FOOT.wild : 0), defenceOf(f, tt), 20), mul = GRADE_MUL[out];
+    const dmg = e.dmg * (e.intent.kind === 'smash' ? FOOT.heavy : 1) * (tt.who === 'captain' ? armorMul(state, 'captain') : 1);
+    if (mul) { const got = hurt(f, tt, dmg * mul, L); L.push(`${e.name} ${out === 'partial' ? 'grazes' : 'hits'} ${tt.who === 'captain' ? 'you' : tt.name}: −${got}.`); }
+    else L.push(`${e.name} misses ${tt.who === 'captain' ? 'you' : tt.name}.`);
+    if (!alive(f.us[0])) f.over = 'down';
+  }
+  function theirTurn(state, f, L) {
+    for (const e of f.foes) {
+      if (f.over) break;
+      if (!alive(e) || !e.intent) continue;
+      if (e.stun) { e.stun = 0; L.push(`${e.name} is cut off and loses a turn.`); continue; }
+      const k = e.intent.kind;
+      if (k === 'surrender') { e.state = 'gave'; L.push(`${e.name} drops the weapon and gives up.`); for (const x of f.foes) if (alive(x)) x.morale -= 10; }
+      else if (k === 'flee') { e.state = 'fled'; L.push(`${e.name} runs for it.`); }
+      else if (k === 'advance') { e.row = 0; L.push(`${e.name} moves to the front.`); }
+      else if (k === 'rally') { e.cd.rally = FOOT.cd.rally; for (const x of f.foes) if (alive(x)) x.morale += FOOT.morale.rally; L.push(`${e.name} barks orders: they steady.`); }
+      else if (k === 'charge') L.push(`${e.name} winds up.`);
+      else foeAttack(state, f, e, L);
+    }
+  }
+  // The end: the captain's health carries over; a fight that ends low leaves a wound; her hurt is an injury.
+  function footEnd(state, L, checks) {
+    const enc = state.encounter, f = enc.foot, me = f.us[0], b = body(state), c = state.companion;
+    f.log.push(...(checks || []), ...L);
+    b.hp = Math.max(1, me.hp);
+    const lines = [];
+    if (me.hp <= 0 || me.hp < me.max * BODY.woundAt) {
+      b.wound = { until: state.time + BODY.wound * (hasRoom(state, 'medbay') ? 0.5 : 1) };
+      b.hp = Math.min(b.hp, bodyMax(state));
+      lines.push('You are wounded: less health and −2 to fighting rolls until it heals' + (hasRoom(state, 'medbay') ? ' (the med bay halves it).' : '.'));
+    }
+    const h = f.us[1];
+    if (c && h && h.hp <= 0) {
+      c.injury = { until: state.time + ENC.injury * (wears(state, 'her', 'armour') ? GEAR.injury : 1) * (hasRoom(state, 'medbay') ? 0.5 : 1) };
+      energyAdd(state, -30); stressAdd(state, 15);
+      lines.push(`${companionName(state)} is hurt.`);
+    } else if (c && h) { stressAdd(state, 6); energyAdd(state, -8); }
+    const gave = f.foes.filter(e => e.state === 'gave').length, d = Math.max(0, f.depth);
+    if (f.over === 'won') {
+      const cr = Math.round((40 + 30 * d) * (1 + 0.25 * gave));
+      state.credits += cr;
+      lines.unshift(`You take their ship${gave ? ` (${gave} gave up)` : ''}: +${cr} credits from their stash.`);
+      const res = { lines: [] }; lootLines(res, rollLoot(state, 'pirates', d, 2)); lines.push(...res.lines);
+      if (roll(state) < 0.5) { const k = Object.keys(KIT)[Math.floor(roll(state) * 3)]; if (lockerUsed(state) < STORE.captainMax) { addItem(state, 'kit.' + k, 1, { origin: 'found', owner: 'captain' }); lines.push(`Found: ${KIT[k].name}.`); } }
+      if (c && h) { const g = gainCapped(state, 'trust', 2); if (g) lines.push(`trust +${g} (we took their ship together)`); }
+    } else if (f.over === 'down') lines.unshift(`You go down. ${c && h && alive(h) ? companionName(state) + ' drags you back to the ship.' : 'You crawl back to your ship.'} Nothing taken.`);
+    else lines.unshift('You fall back to your ship. Nothing taken.');
+    enc.stage = 'done';
+    enc.result.boarded = { over: f.over, lines };
+    enc.result.lines = enc.result.lines.concat(lines);
+    const log = f.log.slice();
+    delete enc.foot;
+    return { ok: true, events: [{ type: 'boardEnd', over: f.over, lines, summary: lines.filter(l => !STAT_CHANGE.test(l)).join(' '), relLines: lines.filter(l => STAT_CHANGE.test(l)) }], lines: L, checks, log };
+  }
+  // A won ship fight leaves them adrift: you may board (risk, their hold) or leave it at the salvage you have.
+  function canBoard(state) {
+    const enc = state.encounter;
+    return !!(enc && enc.type === 'pirates' && enc.stage === 'done' && enc.result && enc.result.fight === 'won' && !enc.result.boarded);
+  }
+  function boardShip(state) {
+    if (!canBoard(state)) return fail('Nothing to board.');
+    const enc = state.encounter;
+    enc.stage = 'board';
+    enc.foot = newFoot(state, { where: 'board', depth: enc.depth, key: enc.id, intro: 'You dock with the crippled ship and cut through the hatch.' });
+    return { ok: true, events: [{ type: 'boardStart', foes: enc.foot.foes.length }] };
+  }
+  function footView(state) {
+    const enc = state.encounter, f = enc && enc.foot; if (!f) return null;
+    const side = u => ({ id: u.id, name: u.name, who: u.who || u.kind, row: u.row, hp: Math.round(u.hp), max: u.max, state: u.state, cover: !!u.cover, weak: f.weak[u.id] || 0,
+      morale: u.side === 'foe' ? Math.max(0, u.morale) : null, intent: u.side === 'foe' && alive(u) ? intentText(f, u) : null });
+    return { turn: f.turn, maxTurns: FOOT.maxTurns, us: f.us.map(side), foes: f.foes.map(side), actions: footActions(state),
+      room: f.room.filter(x => !x.hidden).map(x => ({ k: x.k, name: ROOM_FX[x.k].name, desc: ROOM_FX[x.k].desc, used: x.used })), hidden: f.room.filter(x => x.hidden).length,
+      belt: { pockets: f.pockets, used: f.used }, stim: f.stim, dark: f.dark, wound: wounded(state), log: f.log.slice(-10) };
+  }
+
   function chooseEncounter(state, id) {
     const enc = state.encounter;
     if (!enc || enc.stage !== 'open') return fail('No encounter.');
@@ -3254,7 +3626,7 @@
     const enc = state.encounter;
     if (!enc) return null;
     const title = { pirates: 'Pirates', distress: 'Distress signal', wreck: 'Drifting wreck', meteors: 'Meteor stream' }[enc.type];
-    return { id: enc.id, type: enc.type, stage: enc.stage, title, desc: encounterDesc(enc), options: encounterOptions(state), result: enc.result || null, combat: combatView(state), pre: enc.pre ? enc.pre.lines : [], companion: state.companion ? companionName(state) : null };
+    return { id: enc.id, type: enc.type, stage: enc.stage, title, desc: encounterDesc(enc), options: encounterOptions(state), result: enc.result || null, combat: combatView(state), foot: footView(state), canBoard: canBoard(state), pre: enc.pre ? enc.pre.lines : [], companion: state.companion ? companionName(state) : null };
   }
 
   // ---------- appreciation: praising what she did is safe (no dice, no pressure) ----------
@@ -3774,6 +4146,7 @@
       upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`),
       injured: injured(state), tended: injured(state) && !!state.companion.injury.tended,
       gear: statsText(gearStats(state, 'captain')),   // 0.12.1
+      health: (b => `${b.hp}/${b.max}` + (b.wound ? `, wounded (${b.wound} min left)` : ''))(bodyView(state)),   // 0.12.2: the captain's body
       skills: skillsView(state).map(k => `${k.name} ${k.lv}` + (k.perks.length ? ` (${k.perks.map(x => x.name).join(', ')})` : '')),   // 0.12.0: the captain's skills, 1-100
       help: crewEffects(state),
     };
@@ -3905,6 +4278,8 @@
           : ` Before the choice you wanted something else: ${v.prefer}${v.insist ? ' (you insisted)' : ''}.`;
         return [3, `The encounter is over. The captain chose: ${e.choice}. What happened: ${e.summary}${her} Be honest about what you advised: never claim you warned against something you did not warn against.`];
       }
+      case 'boardStart': return [2, `The captain is boarding the crippled pirate ship: ${e.foes === 1 ? 'one of them is' : e.foes + ' of them are'} still inside.`];
+      case 'boardEnd': return [3, `The boarding is over. What happened: ${e.summary}`];
       case 'upgrade': return [2, `The captain had the ship upgraded: ${e.name} level ${e.level}.`];
       case 'charity': return [1, 'We were broke with an empty tank; the station gave us a little fuel on credit.'];
       case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
@@ -4408,6 +4783,7 @@
     if (!dt || !state.act) return events;
     if (state.encounter) return events;   // an open encounter stops time (Space Rangers rule)
     state.time += dt;
+    bodyTick(state, dt);   // 0.12.2: the captain heals while time moves
 
     state.regrowT = (state.regrowT || 0) + dt;
     while (state.regrowT >= CFG.regrow) {   // asteroid fields slowly refill: mined counters shrink
@@ -4688,6 +5064,7 @@
     items(state);
     skills(state);
     prog(state);   // 0.12.0: the captain's skills start from the save's history
+    body(state);
     wardrobe(state);
     together(state);
     if (!state.ship.rooms) state.ship.rooms = {};
@@ -4731,6 +5108,7 @@
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     STAT, TAG_STAT, itemStats, gearStats, statsText, skillEff, slotFor,
+    BODY, KIT, FOOT, FOES, ROOM_FX, body, bodyView, wounded, buyKit, canBoard, boardShip, footAct, footActions, footView, newFoot, captainArms,
     SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,

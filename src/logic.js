@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.1';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.2';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -3220,10 +3220,10 @@
   // the crew of a disabled pirate ship: more and harder the deeper you are
   const CREWS = [['thug'], ['thug', 'gunman'], ['brute', 'gunman'], ['boss', 'brute', 'gunman'], ['boss', 'brute', 'thug']];
   const ROOM_FX = {
-    crates:  { name: 'Cargo crates', desc: 'cover: +2 more when you take cover' },
-    console: { name: 'Door console', skill: 'tech', dc: 13, desc: 'seal a blast door on their back row: they lose a turn' },
-    pipe:    { name: 'Steam pipe', skill: 'tech', dc: 12, desc: 'vent steam on their front row: 5 damage each' },
-    lights:  { name: 'Light panel', skill: 'tech', dc: 11, desc: 'kill the lights: their hits −3 for two turns' },
+    crates:  { name: 'Cargo crates', desc: 'cover: +2 more when you take cover', fx: 'better cover' },
+    console: { name: 'Door console', skill: 'tech', dc: 13, desc: 'seal a blast door on their back row: they lose a turn', fx: 'their back row loses a turn' },
+    pipe:    { name: 'Steam pipe', skill: 'tech', dc: 12, desc: 'vent steam on their front row: 5 damage each', fx: '5 dmg to their front row' },
+    lights:  { name: 'Light panel', skill: 'tech', dc: 11, desc: 'kill the lights: their hits −3 for two turns', fx: 'their hits −3, two turns' },
   };
   function newFoe(kind, depth, i) {
     const F = FOES[kind], d = Math.max(0, depth);
@@ -3252,7 +3252,7 @@
         power: hs.power || 0, aim: hs.aim || 0, state: 'up', cd: {}, cover: 0 });
     }
     const f = { where: o.where, depth: o.depth, turn: 1, us, foes: crew, room, pockets: pocketsOf(state), used: 0, stim: 0, dark: 0, weak: {}, log: [], over: null, start: Math.round(b.hp) };
-    f.log.push(o.intro || `You go in. ${crew.length === 1 ? 'One of them' : crew.length + ' of them'} wait inside.`);
+    f.log.push(o.intro || (crew.length === 1 ? 'You go in. One of them waits inside.' : `You go in. ${crew.length} of them wait inside.`));
     for (const e of f.foes) pickIntent(state, f, e);
     return f;
   }
@@ -3297,7 +3297,7 @@
     switch (I.kind) {
       case 'strike': case 'shoot': case 'smash': return { kind: I.kind, target: I.target, chance: Math.round(foeHitChance(f, e, t) * 100), dmg,
         text: `${I.kind === 'shoot' ? 'shoots' : I.kind === 'smash' ? 'smashes' : 'strikes'} ${who}` };
-      case 'charge': return { kind: 'charge', target: I.target, text: `winds up a heavy blow at ${who} (next turn, ×${FOOT.heavy})` };
+      case 'charge': return { kind: 'charge', target: I.target, text: `heavy blow at ${who} next turn (×${FOOT.heavy})` };
       case 'advance': return { kind: 'advance', text: 'moves to the front' };
       case 'rally': return { kind: 'rally', text: 'rallies the crew (+morale)' };
       case 'surrender': return { kind: 'surrender', text: 'is about to give up' };
@@ -3342,7 +3342,7 @@
     add('cover', 'Take cover', `their hits −${FOOT.cover + (f.room.some(x => x.k === 'crates' && !x.hidden) ? FOOT.crates : 0)}`);
     add('move', me.row === 0 ? 'Step back' : 'Step forward', me.row === 0 ? 'to the back row' : 'to the front row');
     const sc = checkChance(state, 'perception', FOOT.scanDc, footMods(state, f, null));
-    add('scan', 'Read the room', `${pct(sc.ok)} · weak spots, what is here`, me.cd.scan ? `Ready in ${me.cd.scan} turn${me.cd.scan === 1 ? '' : 's'}.` : null, { cd: FOOT.cd.scan });
+    add('scan', 'Read the room', `${pct(sc.ok)} · weak spots`, me.cd.scan ? `Ready in ${me.cd.scan} turn${me.cd.scan === 1 ? '' : 's'}.` : null, { cd: FOOT.cd.scan });
     for (const k of Object.keys(KIT)) {
       const n = countItem(state, 'kit.' + k, 'captain'); if (!n) continue;
       const reason = f.used >= f.pockets ? `Your belt is empty (${f.pockets} pocket${f.pockets === 1 ? '' : 's'}).` : null;
@@ -3352,9 +3352,9 @@
     }
     for (const x of f.room) if (!x.hidden && !x.used && ROOM_FX[x.k].skill) {
       const R = ROOM_FX[x.k];
-      add('room:' + x.k, R.name, `${R.desc} · ${pct(checkChance(state, R.skill, R.dc, footMods(state, f, null)).ok)}`, null, { room: true });
+      add('room:' + x.k, R.name, `${R.fx} · ${pct(checkChance(state, R.skill, R.dc, footMods(state, f, null)).ok)}`, null, { room: true });
     }
-    if (f.where === 'board') add('retreat', 'Back to the ship', 'end the fight; each of them gets one last attack');
+    if (f.where === 'board') add('retreat', 'Back to the ship', 'they get one last attack');
     return out;
   }
   // One turn: your action, her action, theirs; then new intents.
@@ -3413,7 +3413,7 @@
       const ck = check(state, R.skill, R.dc, footMods(state, f, null), { what: k }); checks.push(ck.line);
       x.used = true;
       const mul = GRADE_MUL[ck.outcome];
-      if (!mul) L.push(`The ${R.name.toLowerCase()} does not answer.`);
+      if (!mul) L.push(`${R.name}: nothing happens.`);
       else if (k === 'pipe') for (const e of frontOf(f.foes)) { const got = hurt(f, e, 5 * mul, L); L.push(`Steam hits ${e.name}: −${got}.`); }
       else if (k === 'console') { const back = f.foes.filter(e => alive(e) && e.row === 1); back.forEach(e => { e.stun = 1; }); L.push(back.length ? 'The blast door slams between you and their back row.' : 'The door slams on an empty corridor.'); }
       else if (k === 'lights') { f.dark = mul >= 1 ? 2 : 1; L.push('The lights die. They shoot at shadows.'); }
@@ -3516,7 +3516,7 @@
     if (!canBoard(state)) return fail('Nothing to board.');
     const enc = state.encounter;
     enc.stage = 'board';
-    enc.foot = newFoot(state, { where: 'board', depth: enc.depth, key: enc.id, intro: `You dock with the crippled ${enc.foe ? enc.foe.name.toLowerCase() : 'ship'} and cut through the hatch.` });
+    enc.foot = newFoot(state, { where: 'board', depth: enc.depth, key: enc.id, intro: 'You dock with the crippled ship and cut through the hatch.' });
     return { ok: true, events: [{ type: 'boardStart', foes: enc.foot.foes.length }] };
   }
   function footView(state) {
