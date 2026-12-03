@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.11.0** · The open sector: a big sector with rock fields and fog, a camera (pinch, drag, double tap, buttons), flights to any point, the map fills the free screen · 2026-12-03
+Build: **0.11.1** · Selling part of a stack, and ore kept for the workbench when you sell everything (the open sector of 0.11.0 stays) · 2026-12-03
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.11.0) at a glance
+## The game today (0.11.1) at a glance
 - **World (0.11.0, the open sector):** a big sector (1000×1200) with the station anywhere and rocks in 3-5 fields (common ore near the station, richer and riskier farther); fog: the station's charts cover its neighbourhood, the rest is what the ship has seen (kept in the save); a flight to any point to look around; the map is a camera (pinch, drag, double tap, wheel, buttons ＋ － ⤢ ◎) and fills the free screen height. Procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
@@ -20,14 +20,15 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **Equipment (0.8.0):** slots for both; the captain dresses himself; she decides about clothes she is given (taste, mood, stage, dice: wears / later / not her style), may change her mind after a rest, and can be asked (an attempt with dice); in danger her suit shows; the model knows what both wear; the captain's appearance field. 0.8.1: she dresses for the moment (work / rest / date), armour and work clothes help a little, an adult wardrobe (nightwear, revealing styles, an intimate toy) and her likes / limits in the character sheet (a limit is always a calm no).
 - **Interior (0.9.0):** a full-screen interior (bridge, galley, both cabins, workshop), where she is now, five activities with her will (a light request roll), game time, effects with the daily cap and less the same day; her wishes "together" / "attention" / "calm" / "date" fulfilled aboard; scenes by the AI or short — the player's choice. 0.9.1: rituals (three days of the same thing make it yours; she notices a missed one), variety, her drone skill, room upgrades (observation dome, greenhouse, music corner, med bay: stars from the dock, gardening with a harvest, dance, tending her wound), and the card game Speed played on screen against her. 0.9.2: ship watches by the clock (morning / day / evening / night, Day N), the drinks machine «Abyss Kiss» with tipsy stages for both (dice, her speech, events, the consent line in code, hangover), toasts for big events, joint projects (a drone, a record player, a garden) and moments kept in her memory. 0.9.3: closeness — her cabin only by invitation (her wish or a yes to your ask), cuddles, a massage, a night together, making love (dice, her limits, her state; off-screen without 18+), an 18+ shower room and zero-g bay, a shared cabin as a milestone (your ask or her offer; lost if you drift apart).
 - **Contracts (0.10.0):** a board at every station (2-4 offers from the seed, a new board every 2 game days): deliver ore here or to a neighbour sector, scan rocks in a sector, carry a sealed crate (takes hold space, cannot be sold or given, lost with a tow); at most 3 at once; deadlines run in game time; pay above the market, a fine of a quarter of the pay for a failed or dropped job; standing with each station (pay ±25%, one offer more or less). Taken contracts show as a line on the map panel; she knows them and reacts. 0.10.1: every job comes from a person (three per station from the seed: quartermaster, surveyor, cargo broker; name, two traits); met people are kept with their attitude (only deeds move it; it changes the pay a little) and a few facts, the least shared are forgotten past 40; at a first meeting and when a job ends, one line from the person and one from her (by the AI in one short call, or templates, or off — Settings); Comms → Contacts lists them with her impression. 0.10.2: workbench orders — a buyer asks for a handmade thing (a non-18+ craft category, a minimum quality, sometimes a tag from materials or style); the code checks it; with several that fit, the captain picks which one goes; better than asked (quality, a rare material) adds a bonus and attitude (proud buyers add more, greedy ones haggle); the same thing could be her gift instead.
-- **Items and trade (0.6):** everything material is an item (template, quality, condition, origin, owner); 4 station types with their own stock, gift shop and attitude; saturation both ways, a spread on every purchase; loot from wrecks, pirates, rescues, meteor streams, deep rock; wear on crates.
+- **Items and trade (0.6):** 0.11.1: any stack can be sold in part (− / + , 1 / half / all), and each ore has a "keep for the workbench" reserve that Sell cargo / Sell all ore leave in the hold (saved); everything material is an item (template, quality, condition, origin, owner); 4 station types with their own stock, gift shop and attitude; saturation both ways, a spread on every purchase; loot from wrecks, pirates, rescues, meteor streams, deep rock; wear on crates.
 - **Threat (0.5):** encounters (pirates, distress, wrecks, meteors) with visible costs and chances; she prefers an option and may insist; a full-screen turn-based fight with power distribution, abilities and her actions; losing means being boarded and her injury.
 - **Her (0.2-0.5):** Kindroid-style character and memory; energy and stress from events; trust / affinity / intimacy with stages by meaning and a daily cap; dice for attempts with pressure; her wishes (universal and from her interests, by tags), promises, refusals of risk; appreciation; reports with exact numbers; reactions to events.
 - **Interface:** phone-first, offline as one HTML file; screen manager (map / full-screen combat); the journal (0.9.4): one log line above the tabs with unread counters (💬 her / 🔔 the rest, a soft glow), tap → a full-screen sheet with everything that happens and the conversation; languages: English base + Ukrainian and Russian dictionaries; conversation language follows the interface.
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. Layer 0.11, the open sector (preview approved 03.12): next step 2 — points of interest (a wreck as a place, a nebula, a debris field, an outpost, a pirate lair); step 3 — station functions (market, refinery, shipyard, med bay, bar, black market) and 2-3 factions as a property of the stations, standing with a faction. One station per sector stays.
+1. Queued by the owner (03.12): 0.11.2 — the route from the game (depth and jumps in every contract, a marker on the map for the tracked contract, she knows the exact route and stops inventing it); 0.11.3 — course orders in chat ("Lyra, take us to the contract": the classifier names a target, the code checks and flies step by step; her refusal of risk still applies).
+1b. Layer 0.11, the open sector (preview approved 03.12): next step 2 — points of interest (a wreck as a place, a nebula, a debris field, an outpost, a pirate lair); step 3 — station functions (market, refinery, shipyard, med bay, bar, black market) and 2-3 factions as a property of the stations, standing with a faction. One station per sector stays.
 1a. Then layer 0.10's dangerous contracts on those places: rescue a ship, hunt a named pirate who remembers you, escort; chains through people (a rescued captain offers work later), light factions and reputation. To agree with the owner which one first.
 2. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
 3. Later (owner's request 03.12): the Ship tab is getting crowded — split it into sub-tabs (e.g. Hold & things / Ship / Workbench). **Show an interface preview to the owner first, build only after approval.**
@@ -46,7 +47,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (163)
+node tests/logic.test.js      # logic tests (164)
 node tests/companion.test.js  # companion + contract tests (70)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -76,6 +77,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.11.1 — sell part of a stack, keep ore for the workbench
+- `KEEP_MAX`, `keepOf`, `setKeep`, `keptView`; `state.keep` (ore -> units); `sellAll` / `sellPreview` leave the reserve, the `sold` event lists `kept`; `inventoryView` stacks carry `keep`. `sellItem(state, id, qty)` already sold part of a stack; the UI now offers it.
+- UI: each stack row has − / n / + and 1 / half / all, the Sell button says "Sell n" with the price; ore rows have "Keep for the workbench: − n +"; Sell cargo and Sell all ore say what they keep ("all kept" when nothing is left to sell).
+- Tests: logic 164; `ui.inventory` sells half a stack and keeps 2 ice through Sell all ore.
 
 ## 0.11.0 — the open sector (map 2.0, step 1)
 - `genSector` rewritten (stream `sector2`): `CFG.mapW/H` 1000×1200, the station from the seed, `fields` (3-5; the first 170-280 from the station), rocks keep id / ore / amount / hazard / stability / rich, plus `field`; `stationPos(state)` replaces `CFG.station`; `sectorOf` is cached. Speed 24, fuel 0.028 per unit.

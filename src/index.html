@@ -153,6 +153,7 @@ input[type=range]{padding:0}
 p.t2{font-size:12px;color:var(--dim)}
 button.chip{min-height:30px;font-size:12px;cursor:pointer;color:var(--text)}
 button.chip.on{border-color:var(--accent);color:var(--accent)}
+.qtyrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--dim)}.qtyrow button.chip{min-width:34px;margin:0}.qtyrow .qn{min-width:22px;text-align:center;color:var(--text)}.qtyrow.keep span{margin-right:2px}
 .chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);margin:2px 4px 2px 0}
 .hint{font-size:12px;color:var(--accent);margin-top:6px}
 .item{border-top:1px solid var(--line);padding:8px 0}
@@ -321,7 +322,7 @@ function handle(events) {
       case 'decor': sys(e.placed ? `On display: ${e.name}.` : `Taken down: ${e.name}.`); break;
       case 'crafted': sys(e.line); if (e.outcome !== 'fail') setTimeout(() => nameCraft(e.itemId), 0); break;
       case 'contractTaken': case 'contractDone': case 'contractFailed': npcTalk(e); break;   // 0.10.1: a word from the person, and hers
-      case 'sold': line(e.earned > 200 ? LINES.sold_big : LINES.sold); sys(`Sold ${e.units} units for ${e.earned} cr.`); break;
+      case 'sold': line(e.earned > 200 ? LINES.sold_big : LINES.sold); sys(`Sold ${e.units} units for ${e.earned} cr.`); if (e.kept && e.kept.length) sys(`Kept for the workbench: ${e.kept.map(k => `${k.name} ×${k.n}`).join(' · ')}`); break;
       case 'refuel': line(LINES.refuel); sys(`Refuelled +${e.units}.`); break;
       case 'repair': line(LINES.repair); sys(`Repaired +${e.pts} hull.`); break;
       case 'jumpCharge': line(LINES.jumpCharge); break;
@@ -765,7 +766,7 @@ function renderPanel() {
     const fuelNeed = Math.ceil(SD.CFG.fuelMax - state.ship.fuel - 1e-9), hullNeed = Math.ceil(SD.hullMax(state) - state.ship.hull - 1e-9);
     const mv = SD.marketView(state);
     h += `<div class="card"><h3>Station · ${esc(sec.name)}</h3><p class="sttype">${esc(mv.typeName[0].toUpperCase() + mv.typeName.slice(1))}${mv.needs.length ? ` · pays more for: ${esc(mv.needs.join(', '))}` : ' · fair prices, small margin'}</p><p>Docked. Oxygen refilled. Tap an asteroid on the map to head out.</p><div class="btns">` +
-      button('Sell cargo', () => act('sellAll'), why('sellAll'), { primary: true, sub: preview ? `+${preview} cr` : 'hold empty' }) +
+      button('Sell cargo', () => act('sellAll'), why('sellAll'), { primary: true, sub: (preview ? `+${preview} cr` : SD.keptView(state).length ? 'all kept' : 'hold empty') + keptSub() }) +
       button('Refuel', () => act('refuel'), why('refuel'), { sub: fuelNeed ? `${fuelNeed * SD.CFG.fuelPrice} cr` : 'full' }) +
       button('Repair hull', () => act('repair'), why('repair'), { sub: hullNeed ? `${hullNeed * SD.CFG.repairPrice} cr` : 'intact' }) +
       button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
@@ -885,6 +886,10 @@ function crewCard() {
 let invTab = 'hold', invKind = 'all';
 const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
+// 0.11.1: what "sell everything" leaves in the hold
+function keptSub() { const k = SD.keptView(state); return k.length ? ' · keeping ' + k.map(x => `${x.name} ×${x.n}`).join(' · ') : ''; }
+const sellQty = {};   // item id -> how many to sell (the stack's row)
+function hbtn(label, fn, cls) { const id = 'q' + Math.random().toString(36).slice(2, 8); handlers[id] = fn; return `<button class="chip${cls ? ' ' + cls : ''}" data-h="${id}">${label}</button>`; }
 function inventoryCard() {
   const v = SD.inventoryView(state), docked = state.loc.kind === 'station' && !state.act;
   const tab = v[invTab] || v.hold, kinds = [...new Set(tab.stacks.map(x => x.kind))];
@@ -908,11 +913,18 @@ function inventoryCard() {
     else if (invTab !== 'hers' && !x.ore && typeof giveThingUI === 'function') btn += button('Give', () => { giveThingUI(x.id); renderShip(); }, why('giveThing', x.id), { sub: herName });
     if (invTab === 'mine' && x.decor) btn += button(x.placed ? 'Take down' : 'Put on display', () => invAct('placeDecor', x.id), why('placeDecor', x.id), { sub: x.placed ? 'on display' : 'makes the ship cosier' });
     if (x.crafted && !x.named) btn += button('Name it', () => nameCraft(x.id), null, { sub: 'ask the AI' });
-    if (invTab !== 'hers') btn += button('Sell', () => invAct('sellItem', x.id), why('sellItem', x.id), { sub: docked ? `+${SD.sellItemPreview(state, x.id)} cr` : '' });
-    h += `<div class="item inv"><div class="row"><div><b${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">${esc(info)}</div>${x.desc ? `<div class="t2"${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.desc)}</div>` : ''}${x.looks ? `<div class="t2" data-notr><i>${esc(x.looks)}</i></div>` : ''}</div>${btn ? `<div class="act">${btn}</div>` : ''}</div></div>`;
+    let qrow = '';
+    if (invTab !== 'hers') {
+      const n = Math.max(1, Math.min(x.qty, sellQty[x.id] || x.qty)), set = v => () => { sellQty[x.id] = Math.max(1, Math.min(x.qty, v)); renderShip(); };
+      btn += button(x.qty > 1 ? `Sell ${n}` : 'Sell', () => { delete sellQty[x.id]; invAct('sellItem', x.id, n); }, why('sellItem', x.id), { sub: docked ? `+${SD.sellItemPreview(state, x.id, n)} cr` : '' });
+      if (x.qty > 1 && docked) qrow += `<div class="qtyrow">` + hbtn('−', set(n - 1)) + `<b class="qn">${n}</b>` + hbtn('+', set(n + 1)) + hbtn('1', set(1)) + hbtn('half', set(Math.ceil(x.qty / 2))) + hbtn('all', set(x.qty)) + `</div>`;
+      if (x.ore) { const kn = x.keep || 0, kset = v => () => { SD.setKeep(state, x.ore, v); save(); panelKey = ''; renderShip(); };
+        qrow += `<div class="qtyrow keep"><span>Keep for the workbench:</span>` + hbtn('−', kset(kn - 1)) + `<b class="qn">${kn}</b>` + hbtn('+', kset(kn + 1)) + (kn !== x.qty ? hbtn('this many', kset(x.qty)) : '') + `</div>`; }
+    }
+    h += `<div class="item inv"><div class="row"><div><b${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">${esc(info)}</div>${x.desc ? `<div class="t2"${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.desc)}</div>` : ''}${x.looks ? `<div class="t2" data-notr><i>${esc(x.looks)}</i></div>` : ''}</div>${btn ? `<div class="act">${btn}</div>` : ''}</div>${qrow}</div>`;
   }
   if (invTab === 'hold') h += `<p style="margin-top:8px">Prices drop when you sell a lot of one ore and recover over time.</p>` +
-    (shown.some(x => x.ore) ? `<div class="btns one">${button('Sell all ore', () => invAct('sellAll'), why('sellAll'), { sub: docked ? `+${SD.sellPreview(state)} cr` : '' })}</div>` : '');
+    (shown.some(x => x.ore) ? `<div class="btns one">${button('Sell all ore', () => invAct('sellAll'), why('sellAll'), { sub: (docked ? (SD.sellPreview(state) ? `+${SD.sellPreview(state)} cr` : 'all kept') : '') + keptSub() })}</div>` : '');
   if (invTab === 'mine') h += `<p style="margin-top:8px">Cosiness ${SD.cosiness(state)}/${SD.DECOR.cosyMax} · on display ${state.items.filter(i => i.placed).length}/${SD.DECOR.slots}</p>` +
     `<p style="margin-top:4px">Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.</p>`;
   if (invTab === 'hers') h += `<p style="margin-top:8px">What she was given and kept. Her things are hers: they cannot be sold.</p>`;

@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.11.0.100';      // game build, shown in-game and in the file name
+  const BUILD = '0.11.1.102';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -701,7 +701,7 @@
       const D = ITEM_DEFS[x.def] || {};
       return { id: x.id, def: x.def, name: itemName(x), desc: x.desc || D.desc || null, looks: x.looks || null, kind: D.kind, qty: x.qty, q: x.q, cond: x.cond, origin: x.origin, tags: itemTagsOf(x),
         rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x),
-        value: D.ore ? price(state, D.ore) : itemPrice(state, x, 0), shop: D.shop || null, ore: D.ore || null };
+        value: D.ore ? price(state, D.ore) : itemPrice(state, x, 0), shop: D.shop || null, ore: D.ore || null, keep: D.ore ? keepOf(state, D.ore) : 0 };
     };
     const of = o => items(state).filter(x => x.owner === o).map(stack);
     return { hold: { used: cargoUsed(state), max: state.ship.cargoMax, stacks: of('ship') }, mine: { used: lockerUsed(state), max: STORE.captainMax, stacks: of('captain') }, hers: { stacks: of('her') } };
@@ -2956,7 +2956,7 @@
       case 'crafted': return e.outcome === 'fail' ? [1, `The captain tried to make a ${CRAFT.cats[e.cat].name} at the workbench and spoilt part of the materials.`]
         : [2, `The captain made a ${CRAFT.cats[e.cat].name} at the workbench` + (e.help ? ', with your drones helping' : '') + (e.outcome === 'crit' ? ' — it came out beautifully' : e.outcome === 'partial' ? ' — it works, but it is rough' : '') + '.'];
       case 'rareFind': return [2, `A rare find in the rock: ${ITEM_DEFS[e.def].name}. Something worth showing off.`];
-      case 'sold': return [e.earned >= 200 ? 2 : 1, `Sold ${e.units} units of ore for ${e.earned} credits.`];
+      case 'sold': return [e.earned >= 200 ? 2 : 1, `Sold ${e.units} units of ore for ${e.earned} credits` + (e.kept && e.kept.length ? `; kept ${e.kept.map(k => k.n + ' ' + k.name).join(', ')} for the workbench.` : '.')];
       case 'refuel': return [0, 'Refuelled at the station.'];
       case 'repair': return [1, 'Repaired the hull at the station.'];
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
@@ -3372,20 +3372,36 @@
     return { ok: true, events: [{ type: 'jumpCharge' }] };
   }
 
+  // 0.11.1: how much of each ore stays in the hold when you sell "everything" (for the workbench); kept in the save
+  const KEEP_MAX = 99;
+  function keepOf(state, ore) { return (state.keep && state.keep[ore]) || 0; }
+  function setKeep(state, ore, n) {
+    if (!ORES[ore]) return fail('Unknown item.');
+    if (!state.keep) state.keep = {};
+    n = Math.max(0, Math.min(KEEP_MAX, Math.floor(+n || 0)));
+    if (n) state.keep[ore] = n; else delete state.keep[ore];
+    return { ok: true, events: [] };
+  }
+  // what "sell everything" keeps right now: ore with a reserve that is in the hold
+  function keptView(state) {
+    return ORE_KEYS.map(ore => ({ ore, name: ORES[ore].name, n: Math.min(keepOf(state, ore), countItem(state, 'ore.' + ore, 'ship')) })).filter(k => k.n > 0);
+  }
   function sellAll(state) {
     if (!docked(state)) return fail('Dock at a station to trade.');
     let earned = 0, units = 0;
     const m = market(state);
     for (const ore of ORE_KEYS) {
-      let q = countItem(state, 'ore.' + ore, 'ship');
+      let q = Math.max(0, countItem(state, 'ore.' + ore, 'ship') - keepOf(state, ore));
+      const n = q;
       while (q > 0) { earned += price(state, ore); m[ore] = (m[ore] || 0) + 1; q--; units++; }
-      takeItem(state, 'ore.' + ore, Infinity, 'ship');
+      if (n) takeItem(state, 'ore.' + ore, n, 'ship');
     }
-    if (!units) return fail('Nothing to sell.');
+    const kept = keptView(state);
+    if (!units) return fail(kept.length ? 'Nothing to sell: what is left is kept for the workbench.' : 'Nothing to sell.');
     state.credits += earned;
     state.stats.earned += earned;
     if (state.companion && earned >= 200) stressAdd(state, -5);
-    return { ok: true, events: [{ type: 'sold', units, earned }] };
+    return { ok: true, events: [{ type: 'sold', units, earned, kept }] };
   }
 
   // Sell one kind of ore from the hold (the inventory screen).
@@ -3407,7 +3423,7 @@
     let earned = 0;
     const m = market(copy);
     for (const ore of ORE_KEYS) {
-      for (let q = countItem(copy, 'ore.' + ore, 'ship'); q > 0; q--) { earned += price(copy, ore); m[ore] = (m[ore] || 0) + 1; }
+      for (let q = Math.max(0, countItem(copy, 'ore.' + ore, 'ship') - keepOf(copy, ore)); q > 0; q--) { earned += price(copy, ore); m[ore] = (m[ore] || 0) + 1; }
     }
     return earned;
   }
@@ -3764,7 +3780,7 @@
 
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
-    hash32, mulberry32, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
+    hash32, mulberry32, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,

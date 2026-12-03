@@ -2709,6 +2709,32 @@ test('0.11.0 distances: a trip to the near field is cheap, crossing the sector c
   assert.ok(far / 200 >= 12 && far / 200 <= 30, 'far ' + far / 200);
 });
 
+test('0.11.1 keep for the workbench: "sell everything" leaves the reserve; part of a stack can be sold; the reserve is saved', () => {
+  const s = SD.newGame(8);
+  SD.addItem(s, 'ore.ferrite', 10, { origin: 'mined', owner: 'ship' });
+  SD.addItem(s, 'ore.ice', 6, { origin: 'mined', owner: 'ship' });
+  assert.ok(SD.setKeep(s, 'ferrite', 4).ok);
+  assert.strictEqual(SD.setKeep(s, 'nonsense', 4).ok, false);
+  assert.strictEqual(SD.keepOf(s, 'ferrite'), 4);
+  assert.deepStrictEqual(SD.keptView(s).map(k => [k.ore, k.n]), [['ferrite', 4]]);
+  const pv = SD.sellPreview(s), cr = s.credits;
+  const r = SD.sellAll(s);
+  assert.ok(r.ok);
+  assert.strictEqual(s.credits - cr, pv, 'the preview matches');
+  assert.strictEqual(r.events[0].units, 12); assert.deepStrictEqual(r.events[0].kept.map(k => k.n), [4]);
+  assert.strictEqual(SD.countItem(s, 'ore.ferrite', 'ship'), 4); assert.strictEqual(SD.countItem(s, 'ore.ice', 'ship'), 0);
+  const again = SD.sellAll(s);
+  assert.strictEqual(again.ok, false); assert.ok(/kept for the workbench/.test(again.reason));
+  // part of a stack
+  const st = s.items.find(x => x.def === 'ore.ferrite');
+  assert.ok(SD.sellItem(s, st.id, 3).ok);
+  assert.strictEqual(SD.countItem(s, 'ore.ferrite', 'ship'), 1);
+  // the reserve is capped and saved; 0 clears it
+  SD.setKeep(s, 'ice', 500); assert.strictEqual(SD.keepOf(s, 'ice'), SD.KEEP_MAX);
+  const t = SD.deserialize(SD.serialize(s)); assert.strictEqual(SD.keepOf(t, 'ferrite'), 4);
+  SD.setKeep(t, 'ferrite', 0); assert.ok(!('ferrite' in t.keep));
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

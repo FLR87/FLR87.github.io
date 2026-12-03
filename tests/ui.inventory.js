@@ -33,6 +33,23 @@ const C = require('../src/companion.js');
   if (after.items.some(x => x.def === 'ore.crystal')) errors.push('crystal still in the hold');
   if (!after.items.some(x => x.def === 'ore.ice' && x.qty === 6)) errors.push('ice was touched');
   if ((await inv()).includes('Crystal')) errors.push('crystal still listed');
+  // 0.11.1: sell part of a stack (half of 6 ice), then keep 2 for the workbench and "sell all ore" leaves them
+  {
+    const ice = () => page.locator('#view-ship .item.inv', { hasText: 'Ice' });
+    await ice().locator('button.chip', { hasText: /^half$/ }).click(); await page.waitForTimeout(150);
+    if (!(await ice().textContent()).includes('Sell 3')) errors.push('half did not set 3');
+    await page.screenshot({ path: 'shots/inv-sell-part.png', fullPage: true });
+    await ice().locator('button', { hasText: /^Sell 3/ }).click(); await page.waitForTimeout(200);
+    if ((await saved()).items.find(x => x.def === 'ore.ice').qty !== 3) errors.push('not 3 ice left');
+    const keepPlus = () => ice().locator('.qtyrow.keep button.chip', { hasText: '+' });
+    await keepPlus().click(); await page.waitForTimeout(100); await keepPlus().click(); await page.waitForTimeout(150);
+    if ((await saved()).keep.ice !== 2) errors.push('keep not saved: ' + JSON.stringify((await saved()).keep));
+    if (!(await inv()).includes('keeping Ice ×2')) errors.push('"sell all ore" does not say what it keeps');
+    await page.locator('#view-ship button', { hasText: /^Sell all ore/ }).click(); await page.waitForTimeout(200);
+    const k = await saved();
+    if ((k.items.find(x => x.def === 'ore.ice') || {}).qty !== 2) errors.push('the reserve was sold');
+    await page.screenshot({ path: 'shots/inv-keep.png', fullPage: true });
+  }
 
   // Mine: a gift and a food item → the kind filter shows up; give the book
   await page.locator('#view-ship button', { hasText: /^Mine/ }).click(); await page.waitForTimeout(150);

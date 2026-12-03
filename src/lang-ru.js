@@ -1055,3 +1055,16 @@ I18N.add('ru', {
   "Not charted yet: fly closer first.": "Ещё не разведано: сначала подлети ближе.",
   "The sectors were charted anew in this version: the rocks moved, so the ship waits at the station. Pinch or use the buttons to zoom the map; tap anywhere to fly there and look around.": "В этой версии секторы нанесены на карту заново: скалы сместились, поэтому корабль ждёт на станции. Карту можно приближать щипком или кнопками; тап в любое место — полёт туда на разведку.",
 });
+
+// ---- 0.11.1: selling part of a stack, keeping ore for the workbench ----
+I18N.add('ru', {
+  "Sell {#n}": "Продать {n}",
+  "half": "половину",
+  "all": "всё",
+  "this many": "столько, сколько есть",
+  "Keep for the workbench:": "Оставлять для верстака:",
+  "keeping {x}": "оставляю {x}",
+  "all kept": "всё оставлено",
+  "Kept for the workbench: {x}": "Оставлено для верстака: {x}",
+  "Nothing to sell: what is left is kept for the workbench.": "Нечего продавать: остальное оставлено для верстака.",
+});

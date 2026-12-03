@@ -1241,6 +1241,19 @@ I18N.add('ru', {
   "The sectors were charted anew in this version: the rocks moved, so the ship waits at the station. Pinch or use the buttons to zoom the map; tap anywhere to fly there and look around.": "В этой версии секторы нанесены на карту заново: скалы сместились, поэтому корабль ждёт на станции. Карту можно приближать щипком или кнопками; тап в любое место — полёт туда на разведку.",
 });
 
+// ---- 0.11.1: selling part of a stack, keeping ore for the workbench ----
+I18N.add('ru', {
+  "Sell {#n}": "Продать {n}",
+  "half": "половину",
+  "all": "всё",
+  "this many": "столько, сколько есть",
+  "Keep for the workbench:": "Оставлять для верстака:",
+  "keeping {x}": "оставляю {x}",
+  "all kept": "всё оставлено",
+  "Kept for the workbench: {x}": "Оставлено для верстака: {x}",
+  "Nothing to sell: what is left is kept for the workbench.": "Нечего продавать: остальное оставлено для верстака.",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -2296,4 +2309,17 @@ I18N.add('uk', {
   "Sensors charted {n} new rocks.": "Сенсори нанесли на мапу {n} {n|нову скелю|нові скелі|нових скель}.",
   "Not charted yet: fly closer first.": "Ще не розвідано: спершу підлети ближче.",
   "The sectors were charted anew in this version: the rocks moved, so the ship waits at the station. Pinch or use the buttons to zoom the map; tap anywhere to fly there and look around.": "У цій версії сектори нанесено на мапу наново: скелі змістилися, тож корабель чекає на станції. Мапу можна наближати щипком або кнопками; тап у будь-яке місце — політ туди на розвідку.",
+});
+
+// ---- 0.11.1: selling part of a stack, keeping ore for the workbench ----
+I18N.add('uk', {
+  "Sell {#n}": "Продати {n}",
+  "half": "половину",
+  "all": "усе",
+  "this many": "стільки, скільки є",
+  "Keep for the workbench:": "Залишати для верстата:",
+  "keeping {x}": "залишаю {x}",
+  "all kept": "усе залишено",
+  "Kept for the workbench: {x}": "Залишено для верстата: {x}",
+  "Nothing to sell: what is left is kept for the workbench.": "Нічого продавати: решта залишена для верстата.",
 });
