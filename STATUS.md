@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.12.0** · Layer 0.12 starts: one d20 rule for every risky thing and the captain's skills 1-100 with knacks · 2026-12-03
+Build: **0.12.1** · Gear: 17 slots, stats from materials and quality, weapons and gear at the workbench, your words in the name · 2026-12-03
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.12.0) at a glance
+## The game today (0.12.1) at a glance
+- **Gear (0.12.1):** slots for both beside the clothes — helmet, hands, neck, two rings, back, belt (3 pockets), weapon, off hand, tool; stats computed by the code from the kind, the material tags and the quality (armour, aim, power with a damage type, crit, dodge, air, skill points); ten new workbench kinds (melee weapon, gun, shield, helmet, gloves, pack, ring / implant, amulet, tool, belt), the plan shows what it will give, a natural 20 makes a masterpiece; the name is built from your own words with a hint of quality and material. Works now: skill points from gear count in every roll, armour softens a burst, a helmet / pack keeps air; combat stats wait for 0.12.2.
 - **Skills (0.12.0):** one rule for everything risky — d20 + skill/10 + circumstances vs a difficulty, five grades (critical / success / partial at a price / failure / critical failure), a 🎲 line in the journal; the captain's six skills 1-100 (Mining, Piloting, Trade, Craftsmanship, Tech, Perception) grow by use under risk (a sure thing teaches nothing, 3 levels a skill a game day), an older save starts from its history (at most 40); a knack (perk) at 25 / 50 / 75 / 100, a choice of two; Ship tab → Skills.
 - **World (0.11.0, the open sector):** a big sector (1000×1200) with the station anywhere and rocks in 3-5 fields (common ore near the station, richer and riskier farther); fog: the station's charts cover its neighbourhood, the rest is what the ship has seen (kept in the save); a flight to any point to look around; the map is a camera (pinch, drag, double tap, wheel, buttons ＋ － ⤢ ◎) and fills the free screen height. Procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
@@ -28,7 +29,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; next 0.12.1 — more slots (hands, neck, 2 rings/implants, back, belt with 3 pockets, main weapon, off hand, tool), stats on things from material / category / quality, new craft categories (weapons, shields, helmets, gloves, packs, rings, grenades, medkits, stims, mods), the player's own name with marks of quality and material; 0.12.2 — the captain's body, combat on foot (turn-based like Star Traders: Frontiers, two rows, actions from gear / skills / the room, intents shown, morale) and boarding a disabled pirate; 0.12.3 — ship combat on the same rule, Lyra as a squadmate (orders by a request roll, joint moves, her skills 1-100); 0.12.4 — sorties into wrecks (4-8 rooms, suit air, retreat with what you found); 0.12.5 — the pirate lair and its leader (replaces 0.11.8).
+1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; next 0.12.2 — the captain's body, consumables for the belt pockets (grenades, medkits, stims) and weapon mods, combat on foot (turn-based like Star Traders: Frontiers, two rows, actions from gear / skills / the room, intents shown, morale) and boarding a disabled pirate; 0.12.3 — ship combat on the same rule, Lyra as a squadmate (orders by a request roll, joint moves, her skills 1-100); 0.12.4 — sorties into wrecks (4-8 rooms, suit air, retreat with what you found); 0.12.5 — the pirate lair and its leader (replaces 0.11.8).
 2. Layer 0.13 (later): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
 3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
 4. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
@@ -47,7 +48,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (184)
+node tests/logic.test.js      # logic tests (188)
 node tests/companion.test.js  # companion + contract tests (75)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -62,6 +63,7 @@ node tests/ui.craft.js        #   workbench: plan, craft, the result, display it
 node tests/ui.wardrobe.js     #   wardrobe: the captain dresses, a gift to wear, her decision, asking her, her likes / limits, Ukrainian
 node tests/ui.map.js          #   the open sector: pinch, drag, buttons, a flight to a point, the zoom kept, an older save, the contract route marker and Track, a course order in chat and the autopilot, Ukrainian
 node tests/ui.poi.js          #   points of interest: a signature probed, a wreck scouted and salvaged, through / around a debris field, picking inside, Ukrainian
+node tests/ui.gear.js         #   gear: a gun planned with its stats, wearing a gun, a tool and two rings, the gear bonus on the skills card, Ukrainian
 node tests/ui.skills.js       #   skills: the card, taking a knack, a level and a roll in the journal, Ukrainian
 node tests/ui.interior.js     #   interior: rooms, where she is, an activity with game time, a game of Speed, the watch, a drink and a moment, asking to come into her cabin, leaving by a tab, Ukrainian
 ```
@@ -79,6 +81,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.12.1 — slots, stats, gear craft (layer 0.12, step 2)
+- `OUTFIT.slots` + helmet, hands, neck, ring / ring2 (`slotFor`, `fitsSlot`, `isWorn`), back, belt, weapon, offhand, tool; functional slots show in danger.
+- `itemStats(x)`: kind base + `TAG_STAT` per material tag (only the stats in the kind's `takes`) × quality (`Q_MUL`, `master`) × rarity; `gearStats(state, who)`, `statsText`; `skillEff` = learnt + gear (rolls and passives), `armorMul` for bursts, air for a blown hatch.
+- `CRAFT.cats` + melee, gun, shield, helmet, gloves, pack, ring, amulet, tool, belt; `craftPlanView.stats`; the craft map prompt allows weapons; the name prompt builds on the captain's words with marks of quality and the main material; stub keywords (with Cyrillic word starts, so «ніжна» is not a knife).
+- UI: slot names, stats under each thing, "Gear in all", "It will give" on the plan, the gear bonus on the skills card.
+- Tests: logic 188; `ui.gear`.
 
 ## 0.12.0 — one roll and skills 1-100 (layer 0.12 starts; owner: "the die must be everywhere", skills like The Elder Scrolls)
 - `check(state, skill, dc, mods)`: d20 + skill/10 (+ Focus) + circumstances; grades crit / success / partial (short by 1-3) / fail / fumble; fixed where made; `checkChance` for the screen; `dcFor(p)` keeps the old odds at +0.

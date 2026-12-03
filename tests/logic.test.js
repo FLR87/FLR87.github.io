@@ -3288,6 +3288,85 @@ test('0.12.0 what the skills do: Trade (prices, never a loop), Piloting (fuel), 
   assert.ok(b60 < b5 * 0.6, `fewer bursts: ${b5} -> ${b60}`);
 });
 
+
+// ---------- 0.12.1: slots, stats, gear craft ----------
+const gearItem = (s, cat, tags, q, extra) => SD.addItem(s, 'craft.' + cat, 1, Object.assign({ unique: true, origin: 'crafted', owner: 'captain', q: q || 2, cond: 100, rarity: 1, value: 50,
+  tags: tags.concat(SD.CRAFT.cats[cat].tags, ['handmade']), name: 'Test ' + cat }, extra || {}));
+test('0.12.1 stats: the code computes them from the kind, the materials and the quality; a kind takes only its stats; old things get them too', () => {
+  const s = SD.newGame(3);
+  const gun = gearItem(s, 'gun', ['metal', 'tech', 'conductive']);
+  const st = SD.itemStats(gun);
+  assert.ok(st.power >= 5 && st.aim >= 2 && st.dmg === 'energy', JSON.stringify(st));
+  assert.ok(!st.armor && !st.tech, 'a gun takes no armour and no Tech points');
+  const kin = SD.itemStats(gearItem(s, 'gun', ['metal', 'tech']));
+  assert.strictEqual(kin.dmg, 'kinetic');
+  const rough = SD.itemStats(gearItem(s, 'melee', ['metal', 'leather'], 1)), fine = SD.itemStats(gearItem(s, 'melee', ['metal', 'leather'], 3)), master = SD.itemStats(gearItem(s, 'melee', ['metal', 'leather'], 3, { master: true }));
+  assert.ok(rough.power < fine.power && fine.power <= master.power, [rough.power, fine.power, master.power].join());
+  assert.strictEqual(fine.dmg, 'blade');
+  const ring = SD.itemStats(gearItem(s, 'ring', ['crystal', 'metal']));
+  assert.ok(ring.crit && !ring.armor && !ring.power, JSON.stringify(ring));
+  // a 0.8 armour patch, made before stats existed
+  const old = SD.addItem(s, 'craft.armor', 1, { unique: true, origin: 'crafted', owner: 'captain', q: 2, rarity: 1, tags: ['metal', 'flexible', 'armour', 'work', 'handmade'], name: 'Old patch' });
+  assert.ok(SD.itemStats(old).armor >= 3);
+  assert.deepStrictEqual(SD.statsText({ power: 5, dmg: 'blade', mining: 4 }), ['Power +5 (blade)', 'Mining +4']);
+  assert.deepStrictEqual(SD.itemStats(SD.addItem(s, 'craft.decor', 1, { unique: true, owner: 'captain', tags: ['decor'] })), {}, 'decor has no stats');
+});
+
+test('0.12.1 slots: weapon, off hand, helmet, hands, neck, two rings, back, belt, tool; layers over clothes; a third ring takes the first hand', () => {
+  const s = SD.newGame(3);
+  const shirt = gearItem(s, 'top', ['fabric']), armour = gearItem(s, 'armor', ['metal', 'leather']), gun = gearItem(s, 'gun', ['metal', 'tech']);
+  const r1 = gearItem(s, 'ring', ['metal']), r2 = gearItem(s, 'ring', ['crystal']), r3 = gearItem(s, 'ring', ['gem']), belt = gearItem(s, 'belt', ['leather']);
+  for (const it of [shirt, armour, gun, r1, r2, belt]) assert.ok(SD.wearItem(s, it.id).ok);
+  const W = s.wardrobe.captain;
+  assert.ok(W.top === shirt.id && W.suit === armour.id && W.weapon === gun.id && W.belt === belt.id, 'layers: the shirt stays under the armour');
+  assert.ok(W.ring === r1.id && W.ring2 === r2.id);
+  SD.wearItem(s, r3.id);
+  assert.ok(W.ring === r3.id && W.ring2 === r2.id);
+  const o = SD.outfitView(s);
+  assert.ok(o.mine.find(x => x.id === r2.id).wearing && o.mine.find(x => x.id === r2.id).slot === 'ring2');
+  assert.ok(!o.mine.find(x => x.id === r1.id).wearing);
+  assert.ok(o.gear.captain.some(x => /^Power \+\d+ \(kinetic\)$/.test(x)) && o.gear.captain.includes('3 pockets'), o.gear.captain.join());
+  // given away: it comes off
+  r2.owner = 'her';
+  SD.outfitView(s);
+  assert.ok(!W.ring2);
+});
+
+test('0.12.1 gear works now: a tool and gloves add skill points to every roll; armour softens a burst; a helmet keeps air', () => {
+  const s = SD.newGame(3);
+  const before = SD.checkChance(s, 'mining', 12).mod;
+  const tool = gearItem(s, 'tool', ['metal', 'tech'], 3), gloves = gearItem(s, 'gloves', ['leather', 'flexible'], 3);
+  SD.wearItem(s, tool.id); SD.wearItem(s, gloves.id);
+  assert.ok(SD.skillEff(s, 'mining') >= 5 + 6, 'Mining ' + SD.skillEff(s, 'mining'));
+  assert.ok(SD.checkChance(s, 'mining', 12).mod > before);
+  assert.strictEqual(s.prog.lv.mining, 5, 'what is learnt stays what it was');
+  assert.ok(SD.skillsView(s).find(k => k.key === 'mining').gear >= 6);
+  const g = SD.newGame(3), helm = gearItem(g, 'helmet', ['metal', 'flexible'], 3);
+  SD.wearItem(g, helm.id);
+  assert.ok(SD.gearStats(g, 'captain').air >= 6 && SD.gearStats(g, 'captain').armor >= 2);
+  assert.ok(SD.getState(g).gear.some(x => /^Air \+/.test(x)), 'she knows what his gear gives');
+});
+
+test('0.12.1 the workbench: weapons and gear from materials by tags; the plan shows what it will give; a critical marks a masterpiece', () => {
+  const s = SD.newGame(8); s.loc = { kind: 'station' };
+  const a = SD.addItem(s, 'mat.scrap', 2, { origin: 'bought', owner: 'captain' }), b = SD.addItem(s, 'mat.electronics', 1, { origin: 'bought', owner: 'captain' });
+  const v = SD.craftPlanView(s, { cat: 'gun', stackIds: [a.id, b.id], idea: 'a rivet sawn-off' });
+  assert.ok(v.ok, v.reason);
+  assert.ok(v.stats.some(x => /^Power \+\d+ \(energy\)$/.test(x)), v.stats.join());
+  const noTech = SD.craftPlanView(s, { cat: 'gun', stackIds: [a.id] });
+  assert.ok(!noTech.ok && noTech.missing.length, 'a gun needs something tech');
+  let master = null;
+  for (let sd = 1; sd < 300 && !master; sd++) {
+    const g = SD.newGame(sd); g.loc = { kind: 'station' };
+    const x = SD.addItem(g, 'mat.scrap', 2, { origin: 'bought', owner: 'captain' }), y = SD.addItem(g, 'mat.electronics', 1, { origin: 'bought', owner: 'captain' });
+    if (!SD.startCraft(g, { cat: 'gun', stackIds: [x.id, y.id] }).ok) continue;
+    if (g.act.job.outcome !== 'crit') continue;
+    run(g, Math.ceil(g.act.duration) + 1);
+    master = g.items.find(z => z.def === 'craft.gun');
+  }
+  assert.ok(master && master.master, 'a masterpiece');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

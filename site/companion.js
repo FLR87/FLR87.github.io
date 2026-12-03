@@ -195,6 +195,7 @@
       g.herOffer ? `You just suggested: ${g.herOffer}. It was your idea: if the captain agrees, you are glad and it happens; never turn down your own invitation.` : '',
       g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''}${c.route ? '; where: ' + c.route : ''}${c.ready ? '; ready to hand over now' : ''})`).join('; ')}. ` +
         'The routes are exactly as the game gives them (sectors lie in a line by depth: 0, 1, 2…; one FTL jump moves one step). If asked the way, say this route; never invent other sectors, depths, difficulty levels, patrols or dangers.' : '',
+      g.gear && g.gear.length ? `What the captain's gear gives (the game computes it): ${g.gear.join(', ')}.` : '',
       g.skills ? `The captain's skills (1-100; 5 is a beginner, 25 capable, 50 skilled, 75 expert, 100 a master): ${g.skills.join(', ')}.` : '',
       g.places ? (g.places.length ? `Places the sensors know in this sector besides the station and the rocks: ${g.places.join('; ')}.` : 'The sensors know no wrecks or debris fields in this sector yet.') +
         (g.signatures ? ` ${g.signatures} unidentified signature${g.signatures === 1 ? '' : 's'} at the edge of sensor range (unknown until your drone probes it or the ship flies closer).` : '') + ' Never invent other wrecks, stations or places.' : '',
@@ -339,7 +340,8 @@
     return [
       { role: 'system', content: `[TASK:CRAFTMAP] A space miner wants to make something at the ship's workbench. Map the idea onto ONE category from this list: ` +
         cats.map(k => k.key + ' (' + k.name + ')').join(', ') + `. ` +
-        `If the idea is impossible with handwork and these materials (a living being, an engine, a weapon, food from metal, anything not a small handmade thing) answer {"impossible":true,"why":"<one short sentence, at most 15 words, in ${lang || 'English'}>"}. ` +
+        `Hand weapons, armour pieces, tools, packs and jewellery are fine to make. ` +
+        `If the idea is impossible with handwork and these materials (a living being, a ship engine, explosives, food from metal, anything not a handmade thing a person can carry) answer {"impossible":true,"why":"<one short sentence, at most 15 words, in ${lang || 'English'}>"}. ` +
         `Answer with JSON only: {"cat":"<key>","tags":["<up to 3 words for its style or use, e.g. romantic, warm, glowing, cute, elegant, sturdy>"]}` },
       { role: 'user', content: `Idea: ${String(idea || '').slice(0, 300)}\nMaterials on the bench: ${materials.join(', ') || 'none'}` },
     ];
@@ -359,7 +361,8 @@
     return [
       { role: 'system', content: `[TASK:CRAFTNAME] Name and describe a handmade thing the captain just made at a space ship's workbench. ` +
         `Use ONLY the given materials and qualities; do not add materials, magic or powers. Write in ${lang || 'English'}. ` +
-        `name: at most 5 words; desc: one sentence (at most 25 words) about how it is made; looks: one sentence (at most 25 words) describing how it looks, for a picture later. ` +
+        `name: at most 7 words. Build it from the captain's own words in the idea (keep their nouns as they wrote them), and weave in a natural hint of its quality (${['', 'rough', 'decent', 'fine'][info.q] || 'decent'}${info.master ? ', a masterpiece' : ''})${info.main ? ` and of its main material (${info.main})` : ''} — for example "Masterwork luminite rivet sawn-off"; ` +
+        `desc: one sentence (at most 25 words) about how it is made; looks: one sentence (at most 25 words) describing how it looks, for a picture later. ` +
         `All people involved are adults. Answer with JSON only: {"name":"…","desc":"…","looks":"…"}` },
       { role: 'user', content: `Kind: ${info.catName}. Made from: ${info.materials.join(', ')}. Quality: ${['', 'rough', 'decent', 'fine'][info.q] || 'decent'}. Tags: ${info.tags.join(', ')}.` +
         (info.idea ? ` The captain's idea: ${String(info.idea).slice(0, 200)}` : '') },
@@ -379,6 +382,17 @@
   }
   // Offline (test stub) mapping by keywords, in English, Ukrainian and Russian.
   const CRAFT_WORDS = [
+    // 0.12.1: gear
+    ['gun', 'gun|pistol|rifle|blaster|shotgun|sawn-off|revolver|пістолет|рушниц|гвинтівк|бластер|обріз|револьвер|пистолет|ружь|винтовк|обрез'],
+    ['melee', 'knife|blade|sword|machete|club|\\bbat\\b|\\baxe\\b|(?:^|\\s)ніж(?:[^н]|$)|клинок|(?:^|\\s)меч(?:[^т]|$)|мачете|кийок|(?:^|\\s)бит[аиу](?:\\s|$)|сокир|(?:^|\\s)нож(?:[^нк]|$)|ножик|дубин|топор'],
+    ['shield', 'shield|щит'],
+    ['helmet', 'helmet|шолом|шлем|каск'],
+    ['gloves', 'glove|gauntlet|рукавиц|рукавичк|перчатк'],
+    ['pack', 'backpack|\\bpack\\b|рюкзак|ранець|ранец'],
+    ['belt', 'belt|пояс|ремін|ремень'],
+    ['tool', '\\btool|drill|cutter|wrench|інструмент|різак|(?:^|\\s)ключ|инструмент|резак'],
+    ['ring', '\\bring|implant|кільц|каблучк|перстень|перстн|імплант|кольц|имплант'],
+    ['amulet', 'amulet|pendant|necklace|medallion|кулон|амулет|намист|медальй|медальон|ожерель'],
     ['toy', 'sex toy|vibrator|dildo|toy for sex|adult toy|секс-іграшк|іграшк\\S* для сексу|доросл\\S* іграшк|вібратор|секс-игрушк|игрушк\\S* для секса|взросл\\S* игрушк|вибратор'],
     ['nightwear', 'nightgown|negligee|nightie|robe|пеньюар|нічн\\S* сороч|халат|ночн\\S* рубаш|нічнушк|ночнушк'],
     ['lingerie', 'lingerie|bra|panties|stocking|білизн|ліфчик|трусик|панчох|бельё|белье|лифчик|трусик|чулк'],
@@ -397,7 +411,7 @@
   ];
   function stubCraftMap(idea, catKeys) {
     const t = String(idea || '').toLowerCase();
-    if (/engine|alive|living|weapon|gun|двигун|живий|живу|зброю|оружие|живое/.test(t)) return { impossible: true, why: 'that is not something you make by hand at a workbench' };
+    if (/engine|alive|living|explosive|двигун|живий|живу|вибухівк|оружие массового|живое|взрывчатк/.test(t)) return { impossible: true, why: 'that is not something you make by hand at a workbench' };
     for (const [cat, re] of CRAFT_WORDS) {
       if (!new RegExp(re).test(t)) continue;
       if (catKeys.includes(cat)) return { cat, tags: /romant|романт/.test(t) ? ['romantic'] : [] };

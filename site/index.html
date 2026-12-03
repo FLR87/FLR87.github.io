@@ -201,9 +201,9 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.12.0.123"></script>
-<script src="logic.js?v=0.12.0.123"></script>
-<script src="companion.js?v=0.12.0.123"></script>
+<script src="i18n.js?v=0.12.1.125"></script>
+<script src="logic.js?v=0.12.1.125"></script>
+<script src="companion.js?v=0.12.1.125"></script>
 <script>
 (function () {
 'use strict';
@@ -1100,7 +1100,8 @@ async function nameCraft(id) {
   if (!it || it.named) return;
   if (!comp) buildComp();
   if (live() && !canSpend()) return;
-  const info = { catName: SD.CRAFT.cats[it.def.split('.')[1]].name, materials: [String(it.desc || '').replace(/^Made at the workbench from |\.$/g, '')], q: it.q, tags: it.tags || [], idea: it.idea || '' };
+  const info = { catName: SD.CRAFT.cats[it.def.split('.')[1]].name, materials: [String(it.desc || '').replace(/^Made at the workbench from |\.$/g, '')], q: it.q, tags: it.tags || [], idea: it.idea || '',
+    master: !!it.master, main: it.mainMat && SD.ITEM_DEFS[it.mainMat] ? SD.ITEM_DEFS[it.mainMat].name : '' };   // 0.12.1: marks of quality and material in the name
   try {
     const r = await comp.craftName(info);
     addSpend(r.cost);
@@ -1115,7 +1116,7 @@ function skillsCard() {
     h += `<p style="margin-top:8px">Choose a knack: ${esc(k.name)} ${k.lv}</p><div class="btns">` +
       k.offer.map(o => button(esc(o.name), () => act('takePerk', k.key, o.key), null, { sub: esc(o.desc) })).join('') + `</div>`;
   }
-  h += list.map(k => `<div style="margin-top:8px">` + bar(`${esc(k.name)} ${k.lv} · +${k.bonus}`, k.lv >= 100 ? 1 : k.xp, k.lv >= 100 ? 1 : k.need, 'var(--accent)', k.lv >= 100 ? 'master' : k.capped ? 'enough for today' : `${k.xp}/${k.need}`) +
+  h += list.map(k => `<div style="margin-top:8px">` + bar(`${esc(k.name)} ${k.lv}${k.gear ? ` · gear +${k.gear}` : ''} · +${k.bonus}`, k.lv >= 100 ? 1 : k.xp, k.lv >= 100 ? 1 : k.need, 'var(--accent)', k.lv >= 100 ? 'master' : k.capped ? 'enough for today' : `${k.xp}/${k.need}`) +
     `<div class="t2" style="font-size:12px;color:var(--dim)">${esc(k.what)}${k.perks.length ? ' · ' + k.perks.map(x => `★&nbsp;<span title="${esc(x.desc)}">${esc(x.name)}</span>`).join(', ') : ''}${k.next && !k.offer.length ? ` · knack at ${k.next}` : ''}</div></div>`).join('');
   return h + `</div>`;
 }
@@ -1138,7 +1139,8 @@ function workbenchCard() {
     else {
       h += `<div class="plan"><p><b>It will be: ${esc(v.catName)}</b></p>` +
         (v.missing.length ? `<p class="bad">Missing: ${esc(v.missing.map(needText).join('; '))}</p>` : `<p>Uses: ${esc(v.use.map(u => `${u.name} ×${u.qty}`).join(', '))}</p>`) +
-        `<p class="t2">Chance ${benchPct(v.chance)} · ~${v.time}s · quality ${['', 'rough', 'decent', 'fine'][v.q]} · ${v.rarityName}</p>`;
+        `<p class="t2">Chance ${benchPct(v.chance)} · ~${v.time}s · quality ${['', 'rough', 'decent', 'fine'][v.q]} · ${v.rarityName}</p>` +
+        (v.stats.length ? `<p class="t2">It will give: ${v.stats.map(x => `<span>${esc(x)}</span>`).join(' · ')} <span>(a critical makes it better)</span></p>` : '');
       h += `<div class="btns">` + button('Craft', () => { const p = bench.plan; bench.plan = null; bench.sel = []; bench.idea = ''; bench.note = ''; invAct('startCraft', p); }, v.ok ? why('startCraft', bench.plan) : v.reason, { primary: true, sub: `~${v.time}s of game time` }) +
         button('Change', () => { bench.plan = null; renderShip(); }) + `</div></div>`;
     }
@@ -1146,15 +1148,17 @@ function workbenchCard() {
   return h + `<div class="why"></div></div>`;
 }
 // ---------- wardrobe (0.8.0): what you wear (your choice) and what she wears (hers) ----------
-const SLOT_LABEL = { head: 'head', top: 'top', bottom: 'bottom', underwear: 'underwear', feet: 'feet', accessory: 'accessory', suit: 'suit / armour' };
+const SLOT_LABEL = { head: 'head', top: 'top', bottom: 'bottom', underwear: 'underwear', feet: 'feet', accessory: 'accessory', suit: 'suit / armour',
+  helmet: 'helmet', hands: 'hands', neck: 'neck', ring: 'ring', ring2: 'ring', back: 'back', belt: 'belt', weapon: 'weapon', offhand: 'off hand', tool: 'tool' };   // 0.12.1
+const statsSpan = list => list && list.length ? `<div class="t2">${list.map(x => `<span>${esc(x)}</span>`).join(' · ')}</div>` : '';
 const WEAR_LABEL = { wearing: 'wearing it', later: 'for later', kept: 'not her style' };
 function wardrobeCard() {
   const o = SD.outfitView(state), her = esc(cs().character ? cs().character.name : 'Crew');
-  if (!o.mine.length && !o.hers.length && !o.captain.length) return `<div class="card"><h3>Wardrobe</h3><p class="t2">Nothing to wear yet: clothes, shoes and jewellery are made at the workbench.</p></div>`;
+  if (!o.mine.length && !o.hers.length && !o.captain.length) return `<div class="card"><h3>Wardrobe</h3><p class="t2">Nothing to wear yet: clothes, gear, weapons and jewellery are made at the workbench.</p></div>`;
   let h = `<div class="card"><h3>Wardrobe</h3>`;
-  h += `<p><b>You</b></p>` + (o.mine.length ? o.mine.map(x => `<div class="item inv"><div class="row"><div><b${x.wearing ? '' : ''} data-notr>${esc(x.name)}</b><div class="t2">${esc(SLOT_LABEL[x.slot])}${x.wearing ? ' · wearing it' : ''}</div></div><div class="act">` +
+  h += `<p><b>You</b></p>` + (o.gear.captain.length ? `<p class="t2">Gear in all: ${o.gear.captain.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>` : '') + (o.mine.length ? o.mine.map(x => `<div class="item inv"><div class="row"><div><b${x.wearing ? '' : ''} data-notr>${esc(x.name)}</b><div class="t2">${esc(SLOT_LABEL[x.slot])}${x.wearing ? ' · wearing it' : ''}</div>${statsSpan(x.stats)}</div><div class="act">` +
     (x.wearing ? button('Take off', () => invAct('takeOff', 'captain', x.slot)) : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id))) + `</div></div></div>`).join('') : `<p class="t2">Nothing of yours to wear.</p>`);
-  h += `<p style="margin-top:8px"><b>${her}</b>${o.danger ? ' · in danger: her work suit shows' : ''}</p>` + (o.hers.length ? o.hers.map(x => `<div class="item inv"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${esc(SLOT_LABEL[x.slot])} · ${esc(WEAR_LABEL[x.wear] || x.wear)}</div></div><div class="act">` +
+  h += `<p style="margin-top:8px"><b>${her}</b>${o.danger ? ' · in danger: her work suit shows' : ''}</p>` + (o.gear.her.length ? `<p class="t2">Gear in all: ${o.gear.her.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>` : '') + (o.hers.length ? o.hers.map(x => `<div class="item inv"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${esc(SLOT_LABEL[x.slot])} · ${esc(WEAR_LABEL[x.wear] || x.wear)}</div>${statsSpan(x.stats)}</div><div class="act">` +
     (x.wear === 'wearing' ? '' : button('Ask her to wear it', () => { invAct('askToWear', x.id); if (typeof maybeReact === 'function') maybeReact(true); }, why('askToWear', x.id), { sub: x.intimate ? 'an intimate ask: dice' : 'a request: dice' })) + `</div></div></div>`).join('') :
     `<p class="t2">She has nothing to wear from you yet. What you give her, she decides about herself.</p>`);
   return h + `<div class="why"></div></div>`;

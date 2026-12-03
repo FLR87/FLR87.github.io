@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.0.123';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.1.125';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -171,7 +171,7 @@
 
   // ---------- 0.11.0: the fog — what you have seen of a sector stays seen (kept in the save) ----------
   function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * up(state, 'scanner')) * (state.pos && inNebula(state) ? NEB.senseMul : 1)
-    * (1 + 0.002 * skillLv(state, 'perception')) * (hasPerk(state, 'perception', 'farsight') ? 1.15 : 1); }   // 0.12.0: Perception   // 0.11.6: nearly blind in a nebula
+    * (1 + 0.002 * skillEff(state, 'perception')) * (hasPerk(state, 'perception', 'farsight') ? 1.15 : 1); }   // 0.12.0: Perception   // 0.11.6: nearly blind in a nebula
   function fogOf(state, sectorId) {
     if (!state.fog) state.fog = {};
     const k = sectorId == null ? state.sector : sectorId;
@@ -402,7 +402,7 @@
       ev.found = loot.found; ev.left = loot.left;
       if (act.bad) { ev.dmg = rng(S.dmg); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); }
     } else if (act.section === 'bridge') {
-      if (act.bad) { ev.o2 = Math.max(1, Math.round(S.o2 * mul)); state.ship.o2 = Math.max(0, state.ship.o2 - ev.o2); }
+      if (act.bad) { ev.o2 = Math.max(1, Math.round(S.o2 * mul * (1 - Math.min(0.5, (gearStats(state, 'captain').air || 0) / 40)))); state.ship.o2 = Math.max(0, state.ship.o2 - ev.o2); }   // 0.12.1: a helmet or a pack keeps some air
       addItem(state, 'mat.datalog', 1, { origin: 'found', q: 2, cond: 80 });
       ev.found = [{ def: 'mat.datalog', qty: 1 }];
       ev.log = { cause: p.cause, crew: p.crew };
@@ -947,12 +947,12 @@
   const CRAFT = {
     max: 4, nameMax: 40, descMax: 160, looksMax: 160,
     cats: {
-      jewelry:    { name: 'jewellery',      kind: 'accessory', slot: 'accessory', dc: 12, time: 60, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery'] },
+      jewelry:    { name: 'jewellery',      kind: 'accessory', slot: 'accessory', dc: 12, time: 60, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery'], base: {}, takes: ['crit', 'perception', 'trade'] },
       top:        { name: 'top',            kind: 'clothing',  slot: 'top',       dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
       bottom:     { name: 'trousers or skirt', kind: 'clothing', slot: 'bottom',  dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
       lingerie:   { name: 'lingerie',       kind: 'clothing',  slot: 'underwear', dc: 13, time: 70, need: [{ tags: ['fabric', 'soft'], mode: 'all', n: 1 }], tags: ['clothing', 'lingerie', 'explicit'], adult: true },
-      shoes:      { name: 'shoes',          kind: 'clothing',  slot: 'feet',      dc: 12, time: 70, need: [{ tags: ['leather'], n: 1 }], alt: [{ tags: ['fabric'], n: 1 }, { tags: ['flexible'], n: 1 }], tags: ['clothing'] },
-      armor:      { name: 'armour patch',   kind: 'armor',     slot: 'suit',      dc: 13, time: 90, need: [{ tags: ['metal'], n: 1 }, { tags: ['flexible', 'fabric', 'leather'], n: 1 }], tags: ['armour', 'work'] },
+      shoes:      { name: 'shoes',          kind: 'clothing',  slot: 'feet',      dc: 12, time: 70, need: [{ tags: ['leather'], n: 1 }], alt: [{ tags: ['fabric'], n: 1 }, { tags: ['flexible'], n: 1 }], tags: ['clothing'], base: {}, takes: ['dodge'] },
+      armor:      { name: 'armour patch',   kind: 'armor',     slot: 'suit',      dc: 13, time: 90, need: [{ tags: ['metal'], n: 1 }, { tags: ['flexible', 'fabric', 'leather'], n: 1 }], tags: ['armour', 'work'], base: { armor: 2 }, takes: ['armor', 'air', 'dodge'] },
       decor:      { name: 'decoration',     kind: 'decor',                        dc: 8,  time: 40, need: [{ tags: null, n: 1 }], tags: ['decor', 'cosy'] },
       lamp:       { name: 'lamp',           kind: 'decor',                        dc: 12, time: 60, need: [{ tags: ['conductive'], n: 1 }, { tags: ['glowing'], n: 1 }], tags: ['decor', 'glowing', 'cosy'] },
       planter:    { name: 'planter',        kind: 'decor',                        dc: 9,  time: 45, need: [{ tags: ['plant'], n: 1 }, { tags: null, n: 1 }], tags: ['decor', 'plant'] },
@@ -960,6 +960,17 @@
       droneparts: { name: 'drone part',     kind: 'gadget',                       dc: 12, time: 80, need: [{ tags: ['tech'], n: 1 }, { tags: ['metal'], n: 1 }], tags: ['tech', 'drone'] },
       treat:      { name: 'treat',          kind: 'consumable',                   dc: 8,  time: 40, need: [{ tags: ['food'], n: 1 }], tags: ['food'] },
       sculpture:  { name: 'sculpture',      kind: 'decor',                        dc: 9,  time: 50, need: [{ tags: null, n: 1 }], tags: ['art'] },
+      // 0.12.1: gear — what it can give comes from its materials (TAG_STAT), only in the stats its kind takes
+      melee:      { name: 'melee weapon',   kind: 'weapon',    slot: 'weapon',    dc: 13, time: 90,  need: [{ tags: ['metal'], n: 1 }, { tags: ['leather', 'flexible', 'fabric'], n: 1 }], tags: ['weapon', 'melee'], base: { power: 3 }, takes: ['power', 'crit', 'aim'] },
+      gun:        { name: 'gun',            kind: 'weapon',    slot: 'weapon',    dc: 15, time: 120, need: [{ tags: ['metal'], n: 1 }, { tags: ['tech'], n: 1 }], tags: ['weapon', 'gun'], base: { power: 3, aim: 1 }, takes: ['power', 'aim', 'crit'] },
+      shield:     { name: 'shield',         kind: 'armor',     slot: 'offhand',   dc: 12, time: 80,  need: [{ tags: ['metal'], n: 2 }], tags: ['shield', 'sturdy'], base: { armor: 3 }, takes: ['armor', 'dodge'] },
+      helmet:     { name: 'helmet',         kind: 'armor',     slot: 'helmet',    dc: 12, time: 70,  need: [{ tags: ['metal'], n: 1 }, { tags: ['flexible', 'fabric'], n: 1 }], tags: ['helmet', 'work'], base: { armor: 1, air: 5 }, takes: ['armor', 'air', 'perception'] },
+      gloves:     { name: 'gloves',         kind: 'armor',     slot: 'hands',     dc: 11, time: 60,  need: [{ tags: ['leather', 'fabric', 'flexible'], n: 1 }], tags: ['gloves', 'work'], base: {}, takes: ['dodge', 'armor', 'mining', 'tech', 'craft'] },
+      pack:       { name: 'pack',           kind: 'armor',     slot: 'back',      dc: 12, time: 80,  need: [{ tags: ['fabric', 'leather', 'flexible'], n: 2 }], tags: ['pack', 'work'], base: { air: 5 }, takes: ['air', 'armor', 'piloting'] },
+      ring:       { name: 'ring or implant', kind: 'accessory', slot: 'ring',   dc: 13, time: 60,  need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'ring'], base: { aim: 1 }, takes: ['crit', 'aim', 'perception', 'piloting', 'trade', 'tech'] },
+      amulet:     { name: 'amulet',         kind: 'accessory', slot: 'neck',      dc: 12, time: 60,  need: [{ tags: ['crystal', 'gem', 'metal'], n: 1 }], tags: ['jewellery', 'amulet'], base: { perception: 2 }, takes: ['crit', 'perception', 'trade', 'piloting'] },
+      tool:       { name: 'tool',           kind: 'gadget',    slot: 'tool',      dc: 12, time: 80,  need: [{ tags: ['metal'], n: 1 }, { tags: ['tech'], n: 1 }], tags: ['tool', 'work'], base: { mining: 3, tech: 3 }, takes: ['mining', 'tech', 'craft', 'power'] },
+      belt:       { name: 'belt',           kind: 'armor',     slot: 'belt',      dc: 10, time: 50,  need: [{ tags: ['leather', 'fabric'], n: 1 }], tags: ['belt', 'work'], base: {}, takes: ['dodge', 'mining', 'tech'], pockets: 3 },
       // 0.8.1, 18+ only
       nightwear:  { name: 'nightwear',      kind: 'clothing',  slot: 'top',       dc: 12, time: 70, need: [{ tags: ['fabric', 'soft'], mode: 'all', n: 2 }], tags: ['clothing', 'nightwear', 'romantic', 'explicit'], adult: true },
       toy:        { name: 'intimate toy',   kind: 'toy',                          dc: 12, time: 60, need: [{ tags: ['soft', 'flexible'], n: 1 }], alt: [{ tags: ['leather'], n: 1 }], tags: ['toy', 'explicit', 'intimate'], adult: true },
@@ -1026,7 +1037,7 @@
   const hasPerk = (state, k, perk) => prog(state).perks[k].includes(perk);
   // the bonus a skill gives a roll: +1 per 10, and Focus
   function skillMods(state, k) {
-    return [{ v: Math.floor(skillLv(state, k) / SKILL.per), label: 'skill' }].concat(hasPerk(state, k, 'focus') ? [{ v: 2, label: 'focus' }] : []);
+    return [{ v: Math.floor(skillEff(state, k) / SKILL.per), label: 'skill' }].concat(hasPerk(state, k, 'focus') ? [{ v: 2, label: 'focus' }] : []);
   }
   function grade(d20, total, dc, critAt) {
     if (d20 >= critAt) return 'crit';
@@ -1104,14 +1115,14 @@
   function skillsView(state) {
     const P = skillDay(state);
     return SKILL.list.map(k => ({ key: k, name: SKILL.names[k], what: SKILL.what[k], lv: P.lv[k], xp: Math.floor(P.xp[k]), need: SKILL.need(P.lv[k]),
-      bonus: Math.floor(P.lv[k] / SKILL.per), capped: (P.today[k] || 0) >= SKILL.dayCap && P.lv[k] < SKILL.max,
+      gear: skillEff(state, k) - P.lv[k], bonus: Math.floor(skillEff(state, k) / SKILL.per), capped: (P.today[k] || 0) >= SKILL.dayCap && P.lv[k] < SKILL.max,
       perks: P.perks[k].map(x => ({ key: x, name: PERK[x].name, desc: PERK[x].desc })),
       offer: perkOffer(state, k).map(x => ({ key: x, name: PERK[x].name, desc: PERK[x].desc })),
       next: SKILL.tiers.find(t => t > P.lv[k]) || null }));
   }
   function drainSkillNews(state) { const P = prog(state), out = P.news; P.news = []; return out; }
   function skills(state) { if (!state.skills) state.skills = { craft: { xp: 0, recent: [] } }; return state.skills; }
-  function craftLevel(state) { return Math.floor(skillLv(state, 'craft') / SKILL.per); }   // 0.12.0: from Craftsmanship
+  function craftLevel(state) { return Math.floor(skillEff(state, 'craft') / SKILL.per); }   // 0.12.0: from Craftsmanship
   const fitsNeed = (x, need) => !need.tags || (need.mode === 'all' ? need.tags.every(t => itemTagsOf(x).includes(t)) : need.tags.some(t => itemTagsOf(x).includes(t)));
   // Which units of the chosen stacks meet the category's needs. Every chosen stack not needed adds one unit as an accent.
   function matchCraft(state, catKey, stackIds) {
@@ -1155,7 +1166,7 @@
     const mods = skillMods(state, 'craft').concat(extra).filter(x => x.v);
     const dc = C.dc + 2 * Math.max(0, maxR - 1);
     const p = checkChance(state, 'craft', dc, extra).ok * 20;
-    const time = Math.round(C.time * (1 - 0.004 * skillLv(state, 'craft')) * (hasPerk(state, 'craft', 'quick') ? 0.75 : 1));
+    const time = Math.round(C.time * (1 - 0.004 * Math.min(SKILL.max, skillEff(state, 'craft'))) * (hasPerk(state, 'craft', 'quick') ? 0.75 : 1));
     const adultOn = !!(state.companion && state.companion.settings && state.companion.settings.adult);
     const style = (plan.tags || []).filter(t => CRAFT.styles.includes(t) || (adultOn && C.kind === 'clothing' && CRAFT.adultStyles.includes(t))).slice(0, 3);
     if (style.some(t => CRAFT.adultStyles.includes(t))) style.push('revealing', 'explicit');
@@ -1163,6 +1174,7 @@
     const roomNeeded = !used.some(u => u.x.owner === 'captain' && u.qty === u.x.qty) && lockerUsed(state) >= STORE.captainMax;
     return { ok: !m.missing.length && !roomNeeded, reason: m.missing.length ? 'Missing materials.' : roomNeeded ? `Your locker is full (${STORE.captainMax} things).` : null,
       cat: plan.cat, catName: C.name, kind: C.kind, missing: m.missing, use: m.use.map(u => ({ id: u.id, qty: u.qty, name: itemName(items(state).find(y => y.id === u.id)) })),
+      stats: statsText(itemStats({ def: 'craft.' + plan.cat, tags, q, rarity })),   // 0.12.1: what it will give at this quality
       dc, mods, extra, chance: p / 20, time, q, rarity, rarityName: RARITY[rarity], tags, value: Math.max(1, Math.round(matValue * CRAFT.valueByQ[q])), matValue: Math.round(matValue), level: lvl };
   }
   function startCraft(state, plan) {
@@ -1214,7 +1226,7 @@
     const main = job.used.slice().sort((a, b) => b.qty - a.qty)[0];
     const it = addItem(state, 'craft.' + job.cat, 1, { unique: true, origin: 'crafted', owner: 'captain', q: job.q, cond: 100, rarity: job.rarity, tags: job.tags, value: job.value,
       name: `Handmade ${C.name}`, desc: `Made at the workbench from ${job.used.map(u => u.unique ? u.unique.name : ITEM_DEFS[u.def].name).join(', ')}.`, looks: null,
-      madeBy: 'captain', helped: !!job.help, idea: job.idea, named: false, mainMat: main ? main.def : null });
+      madeBy: 'captain', helped: !!job.help, idea: job.idea, named: false, mainMat: main ? main.def : null, master: job.outcome === 'crit' || undefined });
     events.push({ type: 'crafted', outcome: job.outcome, cat: job.cat, itemId: it.id, line: craftLine(job), q: job.q, help: job.help });
     return events;
   }
@@ -1434,23 +1446,35 @@
   // Slots for both. The captain dresses himself; she decides about what she was given (taste, mood, stage, dice) and may
   // be asked to wear something (an attempt with the usual dice and pressure). Realism: in danger the functional outfit
   // (suit / armour) is what shows; the rest of the time, her choice. What both wear goes to the model.
-  const OUTFIT = { slots: ['head', 'top', 'bottom', 'underwear', 'feet', 'accessory', 'suit'], functional: ['suit'], dc: 10, later: 4, laterBonus: 2,
+  // 0.12.1: gear slots beside the clothes (layers: a shirt under the armour); two rings
+  const OUTFIT = { slots: ['head', 'top', 'bottom', 'underwear', 'feet', 'accessory', 'suit', 'helmet', 'hands', 'neck', 'ring', 'ring2', 'back', 'belt', 'weapon', 'offhand', 'tool'],
+    functional: ['suit', 'helmet', 'hands', 'back', 'belt', 'weapon', 'offhand', 'tool'], dc: 10, later: 4, laterBonus: 2,
     taste: { interest: 3, handmade: 2, rare: 1, fine: 1, rough: -1, stage: 1, good: 1, bad: -2 } };
   const WEAR_WORD = { worn: 'put it on', later: 'kept it for later', kept: 'kept it, not her style' };
   function wardrobe(state) { if (!state.wardrobe) state.wardrobe = { captain: {}, her: {} }; return state.wardrobe; }
   function slotOf(x) { const D = ITEM_DEFS[x.def] || {}; return D.craft ? CRAFT.cats[D.craft].slot || null : D.slot || null; }
+  const fitsSlot = (it, sl) => slotOf(it) === sl || (sl === 'ring2' && slotOf(it) === 'ring');
+  // where a thing goes: a ring takes the free hand (the first one when both are taken)
+  function slotFor(W, it) {
+    const sl = slotOf(it);
+    if (sl !== 'ring') return sl;
+    if (W.ring === it.id || W.ring2 === it.id) return W.ring === it.id ? 'ring' : 'ring2';
+    return W.ring && !W.ring2 ? 'ring2' : 'ring';
+  }
+  const isWorn = (state, who, it) => Object.values(wardrobe(state)[who] || {}).includes(it.id);
   // nothing worn that no longer belongs to the one wearing it (given, sold, eaten)
   function pruneWardrobe(state) {
     const W = wardrobe(state);
     for (const [who, owner] of [['captain', 'captain'], ['her', 'her']])
-      for (const sl of Object.keys(W[who])) { const it = items(state).find(x => x.id === W[who][sl]); if (!it || it.owner !== owner || slotOf(it) !== sl) delete W[who][sl]; }
+      for (const sl of Object.keys(W[who])) { const it = items(state).find(x => x.id === W[who][sl]); if (!it || it.owner !== owner || !fitsSlot(it, sl)) delete W[who][sl]; }
   }
   function wearItem(state, itemId) {
     const it = items(state).find(x => x.id === itemId && x.owner === 'captain');
     if (!it || !slotOf(it)) return fail('That is not something to wear.');
     if (itemTagsOf(it).includes('explicit') && !(state.companion && state.companion.settings.adult)) return fail('That needs adult content (18+) switched on.');
-    wardrobe(state).captain[slotOf(it)] = it.id;
-    return { ok: true, events: [{ type: 'dressed', who: 'captain', name: itemName(it), slot: slotOf(it) }] };
+    const W = wardrobe(state).captain, sl = slotFor(W, it);
+    W[sl] = it.id;
+    return { ok: true, events: [{ type: 'dressed', who: 'captain', name: itemName(it), slot: sl }] };
   }
   function takeOff(state, who, slot) {
     const W = wardrobe(state);
@@ -1479,26 +1503,66 @@
     const d20 = 1 + Math.floor(roll(state) * 20), total = d20 + mod;
     const out = d20 === 20 || (d20 !== 1 && total >= OUTFIT.dc) ? 'worn' : total >= OUTFIT.dc - OUTFIT.later ? 'later' : 'kept';
     it.wear = out;
-    if (out === 'worn') wardrobe(state).her[slotOf(it)] = it.id;
+    if (out === 'worn') { const W = wardrobe(state).her; W[slotFor(W, it)] = it.id; }
     return { out, d20, mods, total };
   }
   // The captain asks her to wear one of her things: an attempt like any other (request; intimate things: intimacy).
   function askToWear(state, itemId) {
     const it = items(state).find(x => x.id === itemId && x.owner === 'her');
     if (!it || !slotOf(it)) return fail('That is not something to wear.');
-    if (wardrobe(state).her[slotOf(it)] === it.id) return fail('She is already wearing it.');
+    if (isWorn(state, 'her', it)) return fail('She is already wearing it.');
     const lim = hitsLimit(state, it);
     if (lim) return { ok: true, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: 'refused', line: `${companionName(state)}: that is past her limits (${lim}) — no`, yes: false, limit: lim }] };
     const intimate = itemTagsOf(it).some(t => t === 'explicit' || t === 'lingerie');
     const ck = resolveAttempt(state, { attempt: true, type: intimate ? 'intimacy' : 'request', size: intimate ? 2 : 1, goal: 'wear_' + slotOf(it) });
     commitAttempt(state);
     const yes = ck.outcome === 'success';
-    if (yes) { wardrobe(state).her[slotOf(it)] = it.id; it.wear = 'worn'; }
+    if (yes) { const W = wardrobe(state).her; W[slotFor(W, it)] = it.id; it.wear = 'worn'; }
     return { ok: true, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: ck.outcome, line: ck.line, yes }] };
   }
   // 0.8.1: what the gear does (small, capped): armour on her — a shorter injury and less fight stress; work clothes on her —
   // a little more help; armour on the captain — a fracture burst hits a little softer; work clothes on him — a little faster drilling.
   const GEAR = { injury: 0.5, fightStress: 0.5, herWorkHelp: 0.03, burst: 0.85, drillTime: 0.95 };
+  // ---------- 0.12.1: what a thing does — stats from its kind, materials and quality ----------
+  // The code computes them: a kind gives a base and takes only some stats; each material tag adds what it is good for;
+  // quality (rough 0.75, decent 1, fine 1.25, a masterpiece +0.25) and rarity (+10% a step) scale it. Skills are points.
+  const STAT = { armor: 'Armour', aim: 'Aim', power: 'Power', crit: 'Crit', dodge: 'Dodge', air: 'Air' };
+  const TAG_STAT = {
+    metal: { armor: 1, power: 1 }, conductive: { power: 1, tech: 2 }, energy: { power: 2 }, crystal: { crit: 1, aim: 1 }, gem: { crit: 1, trade: 3 },
+    glowing: { perception: 3 }, tech: { tech: 3, aim: 1 }, data: { perception: 2, piloting: 2 }, leather: { armor: 1, dodge: 1 }, fabric: { dodge: 1 },
+    flexible: { dodge: 1, mining: 2 }, silk: { dodge: 1 }, water: { air: 3 }, sturdy: { armor: 1 },
+  };
+  const Q_MUL = [0, 0.75, 1, 1.25];
+  function itemStats(x) {
+    const D = ITEM_DEFS[x.def] || {}, C = D.craft ? CRAFT.cats[D.craft] : null;
+    if (!C || !C.takes) return {};
+    const tags = itemTagsOf(x), raw = Object.assign({}, C.base || {});
+    for (const t of tags) for (const [k, v] of Object.entries(TAG_STAT[t] || {})) if (C.takes.includes(k)) raw[k] = (raw[k] || 0) + v;
+    const mul = (Q_MUL[x.q || 2] + (x.master ? 0.25 : 0)) * (1 + 0.1 * itemRarity(x)), out = {};
+    for (const [k, v] of Object.entries(raw)) { const n = Math.round(v * mul); if (n) out[k] = n; }
+    if (C.kind === 'weapon') out.dmg = C.slot === 'weapon' && D.craft === 'gun' ? (tags.includes('energy') || tags.includes('conductive') ? 'energy' : 'kinetic') : (tags.includes('metal') ? 'blade' : 'blunt');
+    if (C.pockets) out.pockets = C.pockets;
+    return out;
+  }
+  function gearStats(state, who) {
+    const W = wardrobe(state)[who] || {}, out = {};
+    for (const id of new Set(Object.values(W))) {
+      const it = items(state).find(x => x.id === id); if (!it) continue;
+      for (const [k, v] of Object.entries(itemStats(it))) { if (k === 'dmg') out.dmg = v; else out[k] = (out[k] || 0) + v; }
+    }
+    return out;
+  }
+  // "Armour +3", "Power +5 (blade)", "Mining +6" — one piece per stat, for the screen
+  function statsText(st) {
+    const out = [];
+    for (const k of Object.keys(STAT)) if (st[k]) out.push(k === 'power' && st.dmg ? `${STAT[k]} +${st[k]} (${st.dmg})` : `${STAT[k]} +${st[k]}`);
+    for (const k of SKILL.list) if (st[k]) out.push(`${SKILL.names[k]} +${st[k]}`);
+    if (st.pockets) out.push(`${st.pockets} pockets`);
+    return out;
+  }
+  // the captain's skill as it works: what he has learnt plus what his gear gives
+  function skillEff(state, k) { return Math.min(SKILL.max + 20, skillLv(state, k) + (gearStats(state, 'captain')[k] || 0)); }
+  const armorMul = (state, who) => Math.max(0.6, 1 - 0.04 * (gearStats(state, who).armor || 0));
   function wornTags(state, who) { const W = wardrobe(state)[who] || {}; return Object.values(W).map(id => items(state).find(x => x.id === id)).filter(Boolean).flatMap(itemTagsOf); }
   const wears = (state, who, tag) => wornTags(state, who).includes(tag);
   // 0.8.1: she dresses for the moment herself — work when you head out, something cosy to rest, something special for a date.
@@ -1510,7 +1574,7 @@
     const score = x => itemTagsOf(x).filter(t => want.includes(t)).length + (hitsLike(state, x) ? 1 : 0);
     const changed = [];
     for (const sl of OUTFIT.slots) {
-      const pool = items(state).filter(x => x.owner === 'her' && slotOf(x) === sl && (x.wear === 'worn' || x.wear === 'later') && !hitsLimit(state, x) && (adultOk || !itemTagsOf(x).includes('explicit')));
+      const pool = items(state).filter(x => x.owner === 'her' && slotOf(x) === sl && !(sl === 'ring' && W.ring2 === x.id) && (x.wear === 'worn' || x.wear === 'later') && !hitsLimit(state, x) && (adultOk || !itemTagsOf(x).includes('explicit')));
       const best = pool.filter(x => score(x) > 0).sort((a, b) => score(b) - score(a))[0];
       if (best && W[sl] !== best.id) { W[sl] = best.id; best.wear = 'worn'; changed.push(itemName(best)); }
     }
@@ -1528,9 +1592,11 @@
     const W = wardrobe(state), list = who => OUTFIT.slots.filter(sl => W[who][sl]).map(sl => { const it = items(state).find(x => x.id === W[who][sl]); return { slot: sl, id: it.id, name: itemName(it), looks: it.looks || null }; });
     const her = list('her'), danger = inDangerNow(state);
     const shown = danger ? her.filter(x => OUTFIT.functional.includes(x.slot)) : her.filter(x => !OUTFIT.functional.includes(x.slot) || !her.some(y => y.slot === 'top'));
-    const hers = items(state).filter(x => x.owner === 'her' && slotOf(x)).map(x => ({ id: x.id, name: itemName(x), slot: slotOf(x), wear: W.her[slotOf(x)] === x.id ? 'wearing' : x.wear || 'kept', intimate: itemTagsOf(x).some(t => t === 'explicit' || t === 'lingerie') }));
-    const mine = items(state).filter(x => x.owner === 'captain' && slotOf(x)).map(x => ({ id: x.id, name: itemName(x), slot: slotOf(x), wearing: W.captain[slotOf(x)] === x.id }));
-    return { captain: list('captain'), her, shown, danger, hers, mine };
+    const hers = items(state).filter(x => x.owner === 'her' && slotOf(x)).map(x => ({ id: x.id, name: itemName(x), slot: slotOf(x), wear: isWorn(state, 'her', x) ? 'wearing' : x.wear || 'kept', stats: statsText(itemStats(x)), intimate: itemTagsOf(x).some(t => t === 'explicit' || t === 'lingerie') }));
+    const mine = items(state).filter(x => x.owner === 'captain' && slotOf(x)).map(x => { const sl = Object.keys(W.captain).find(k => W.captain[k] === x.id);
+      return { id: x.id, name: itemName(x), slot: sl || slotOf(x), wearing: !!sl, stats: statsText(itemStats(x)) }; });
+    return { captain: list('captain'), her, shown, danger, hers, mine,
+      gear: { captain: statsText(gearStats(state, 'captain')), her: statsText(gearStats(state, 'her')) } };
   }
 
   // ---------- 0.9.0: the ship interior — rooms and time together ----------
@@ -3707,6 +3773,7 @@
       refusal: refusalView(state) ? refusalView(state).what : null,
       upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`),
       injured: injured(state), tended: injured(state) && !!state.companion.injury.tended,
+      gear: statsText(gearStats(state, 'captain')),   // 0.12.1
       skills: skillsView(state).map(k => `${k.name} ${k.lv}` + (k.perks.length ? ` (${k.perks.map(x => x.name).join(', ')})` : '')),   // 0.12.0: the captain's skills, 1-100
       help: crewEffects(state),
     };
@@ -4005,7 +4072,7 @@
   }
   // 0.12.0: Trade — from the start (5) up to +5% when you sell and −5% when you buy at 100, and its perks;
   // buying stays dearer than selling the same thing back, whatever the skill
-  const tradeK = state => 0.05 * (skillLv(state, 'trade') - SKILL.start) / (SKILL.max - SKILL.start);
+  const tradeK = state => 0.05 * (Math.min(SKILL.max, skillEff(state, 'trade')) - SKILL.start) / (SKILL.max - SKILL.start);
   function sellMul(state) { return (1 + tradeK(state)) * (hasPerk(state, 'trade', 'haggler') ? 1.05 : 1); }
   function buyMul(state) { return (1 - tradeK(state)) * (hasPerk(state, 'trade', 'bargain') ? 0.92 : 1); }
   // ---------- 0.6.1: the station market for any item ----------
@@ -4132,7 +4199,7 @@
     const p = targetPos(state, target);
     if (!p) return null;
     const e = up(state, 'engine');
-    const cost = path => { const dist = pathLen(path); return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * (1 - 0.1 * e) * (1 - 0.001 * skillLv(state, 'piloting')) * (hasPerk(state, 'piloting', 'thrifty') ? 0.9 : 1)), time: dist / (CFG.speed * (1 + 0.15 * e)) }; };
+    const cost = path => { const dist = pathLen(path); return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * (1 - 0.1 * e) * (1 - 0.001 * Math.min(SKILL.max, skillEff(state, 'piloting'))) * (hasPerk(state, 'piloting', 'thrifty') ? 0.9 : 1)), time: dist / (CFG.speed * (1 + 0.15 * e)) }; };
     const from = { x: state.pos.x, y: state.pos.y }, direct = [from, p];
     const debris = debrisOnPath(state, direct);   // 0.11.4: known debris fields on the straight line
     const risk = list => list.length ? 1 - list.reduce((q, d) => q * checkChance(state, 'piloting', dcFor(d.chance)).ok, 1) : 0;   // 0.12.0: a Piloting roll per field
@@ -4549,7 +4616,7 @@
     if (ck && passed(ck) && ck.total < dcFor(base) && ck.d20 < 20) events.push({ type: 'assistAvoid' });
     if (ck && !passed(ck)) {
       const part = ck.outcome === 'partial';
-      const dmg = Math.max(1, Math.round((DRILL.hitDmg[0] + Math.floor(roll(state) * DRILL.hitDmg[1]) + ((a.stability || 0) >= 3 ? DRILL.hitDmgVery : 0)) * (wears(state, 'captain', 'armour') ? GEAR.burst : 1) * gradeDmg(ck)));
+      const dmg = Math.max(1, Math.round((DRILL.hitDmg[0] + Math.floor(roll(state) * DRILL.hitDmg[1]) + ((a.stability || 0) >= 3 ? DRILL.hitDmgVery : 0)) * (wears(state, 'captain', 'armour') ? Math.min(GEAR.burst, armorMul(state, 'captain')) : armorMul(state, 'captain')) * gradeDmg(ck)));
       state.ship.hull = Math.max(0, state.ship.hull - dmg);
       if (refused && !part) events.push({ type: 'overruledHit', trust: lose(state, 'trust', REFUSAL.hitTrust) });
       const lostUnit = got > 0 && !part ? 1 : 0;   // a partial: a knock, the ore stays
@@ -4663,6 +4730,7 @@
 
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
+    STAT, TAG_STAT, itemStats, gearStats, statsText, skillEff, slotFor,
     SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
