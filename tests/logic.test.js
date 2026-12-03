@@ -2898,7 +2898,7 @@ test('0.11.4 places: wrecks and debris fields come from their own stream — roc
     const sec = SD.genSector(sd, d);
     for (const p of sec.pois) {
       assert.ok(Math.hypot(p.x - sec.station.x, p.y - sec.station.y) > 260, 'not on the station');
-      for (const f of sec.fields) assert.ok(Math.hypot(p.x - f.x, p.y - f.y) > f.rad + 70, 'not inside a rock field');
+      if (p.kind !== 'nebula') for (const f of sec.fields) assert.ok(Math.hypot(p.x - f.x, p.y - f.y) > f.rad + 70, 'not inside a rock field');   // 0.11.6: a nebula may hide rocks
     }
     assert.deepStrictEqual(SD.genSector(sd, d).pois, sec.pois, 'the same every time');
   }
@@ -3047,6 +3047,115 @@ test('0.11.5: her own idea needs no roll — an offer she made, or a wish it ans
   const v = benchAt(5); v.time = 5000; v.companion.wants.active = [];
   assert.strictEqual(SD.herIdea(v, 'coffee'), null);
   assert.ok(/^🎲 Request/.test(SD.startActivity(v, 'coffee').events[0].line));
+});
+
+const nebOf = s => SD.sectorOf(s).pois.find(p => p.kind === 'nebula');
+const outOf = s => SD.sectorOf(s).pois.find(p => p.kind === 'outpost');
+const know = (s, p) => { s.pois[s.sector + ':' + p.id] = { found: s.time }; };
+
+test('0.11.6 generation: a nebula and an outpost from their own stream; the 0.11.4 places stay; the outpost is far from the station', () => {
+  let nb = 0, op = 0;
+  for (let sd = 1; sd < 80; sd++) for (let d = 0; d < 3; d++) {
+    const sec = SD.genSector(sd, d);
+    assert.ok(sec.pois.filter(p => p.kind === 'nebula').length <= 1 && sec.pois.filter(p => p.kind === 'outpost').length <= 1);
+    for (const p of sec.pois) {
+      if (p.kind === 'nebula') { nb++; assert.ok(Math.hypot(p.x - sec.station.x, p.y - sec.station.y) > 260 + p.rad && p.name && p.id === 'n0'); }
+      if (p.kind === 'outpost') { op++; assert.ok(Math.hypot(p.x - sec.station.x, p.y - sec.station.y) >= 400 && p.keeper && p.trait && p.id === 'o0'); }
+    }
+    // wrecks and debris come first and are not moved by the new places
+    const old = sec.pois.filter(p => p.kind === 'wreck' || p.kind === 'debris');
+    assert.deepStrictEqual(sec.pois.slice(0, old.length), old);
+  }
+  assert.ok(nb > 80 && op > 60, `${nb} nebulas, ${op} outposts`);
+});
+
+test('0.11.6 the nebula: found from afar, blind inside, pirates lose you, she steers through by a roll fixed at departure, skimming finds luminite', () => {
+  const s = seedWith(sec => nebOf({ seed: 0 }) || true ? !!sec.pois.find(p => p.kind === 'nebula') : false);
+  const n = nebOf(s);
+  // seen at its edge: known (no "?" signature for a cloud)
+  assert.ok(!SD.poisView(s).some(p => p.kind === 'sig' && p.id === n.id));
+  SD.reveal(s, n.x + n.rad + 40, n.y, 60);
+  SD.spotPois(s);
+  assert.ok(SD.poiKnown(s, n) && SD.poisView(s).some(p => p.kind === 'nebula' && p.name === n.name));
+  // inside: the sensors shrink
+  const out = SD.senseRadius(s);
+  s.pos = { x: n.x, y: n.y }; s.loc = { kind: 'space' };
+  assert.ok(SD.inNebula(s) && Math.abs(SD.senseRadius(s) - out * SD.NEB.senseMul) < 1e-9);
+  assert.ok(/inside the nebula/.test(SD.getState(s).location) && SD.getState(s).places.some(x => /the nebula .*sensors nearly blind/.test(x)));
+  // pirates lose you in the haze
+  s.stats.trips = 99; s.lastEncounter = null;
+  let hid = null;
+  for (let i = 0; i < 400 && !hid; i++) { s.lastEncounter = null; s.encounter = null; const e = SD.maybeEncounter(s); if (e && e.type === 'nebulaHid') hid = e; }
+  if (SD.sectorOf(s).depth > 0 || SD.ENC.weights.pirates[0] > 0) assert.ok(hid && hid.name === n.name, 'pirates lost us');
+  s.encounter = null;
+  // a flight through it: her steering roll is fixed at departure
+  const a = { x: n.x - n.rad - 60, y: n.y }, b = { x: n.x + n.rad + 60, y: n.y };
+  if (a.x > 10 && b.x < SD.CFG.mapW - 10) {
+    s.pos = a; s.loc = { kind: 'space' }; s.ship.fuel = 100; s.ship.o2 = 100; s.lastEncounter = 1e9;
+    const c = SD.travelCost(s, { kind: 'point', x: b.x, y: b.y });
+    assert.ok(c.nebula && c.nebula.her && c.nebula.steer > 0 && c.nebula.steer < 1);
+    assert.ok(SD.startTravel(s, { kind: 'point', x: b.x, y: b.y }).ok);
+    const st = s.act.nebula[0], hull = s.ship.hull;
+    assert.ok(st && st.d20 >= 1 && st.d20 <= 20 && st.bonus != null);
+    const ev = run(s, 200);
+    const e = ev.find(e => e.type === 'nebulaSteer');
+    assert.ok(e && e.d20 === st.d20 && s.ship.hull === hull - st.dmg);
+    assert.strictEqual(!!st.dmg, !(st.d20 === 20 || (st.d20 !== 1 && st.d20 + st.bonus >= SD.NEB.dc)));
+  }
+  // skimming: twice a game day, luminite (or nothing), fuel spent
+  s.pos = { x: n.x, y: n.y }; s.loc = { kind: 'space' }; s.act = null; s.ship.fuel = 50;
+  let found = 0;
+  for (let i = 0; i < 2; i++) { assert.ok(SD.skimNebula(s).ok); const ev = run(s, 30); const e = ev.find(e => e.type === 'skimmed'); assert.ok(e); found += e.found.length; }
+  assert.ok(!SD.skimNebula(s).ok, 'thin for now');
+  assert.strictEqual(s.ship.fuel, 50 - 2 * SD.NEB.skim.fuel);
+  assert.strictEqual(SD.countItem(s, 'mat.luminite', 'captain') + SD.countItem(s, 'mat.fogpearl', 'captain'), found);
+  // watching it together: only inside or beside it, from friends
+  SD.setStartStage(s, 'friends');
+  assert.strictEqual(SD.activityCheck(s, 'nebula'), null);
+  s.pos = SD.stationPos(s); s.loc = { kind: 'station' };
+  assert.ok(/nebula/.test(SD.activityCheck(s, 'nebula')));
+});
+
+test('0.11.6 the outpost: fuel at triple price, air, charts once, a rumour of the next sector that is real, a small need that pays and earns a free rumour', () => {
+  const s = seedWith(sec => !!sec.pois.find(p => p.kind === 'outpost'));
+  const o = outOf(s);
+  assert.ok(!SD.outpostFuel(s).ok, 'not docked there');
+  know(s, o); s.ship.fuel = 100; s.ship.o2 = 100; s.lastEncounter = 1e9; s.credits = 1000;
+  assert.ok(SD.startTravel(s, { kind: 'poi', id: o.id }).ok);
+  const ev = run(s, 300);
+  assert.ok(ev.some(e => e.type === 'arrive' && e.kind === 'outpost' && e.keeper === o.keeper && e.first));
+  assert.ok(SD.atOutpost(s) && /docked at the outpost/.test(SD.getState(s).location));
+  const v = SD.outpostView(s);
+  assert.ok(v.keeper === o.keeper && v.fuel.price === SD.CFG.fuelPrice * SD.OUTPOST.fuelMul && v.need.n > 0);
+  // fuel and air
+  const fuel0 = s.ship.fuel, cr0 = s.credits;
+  const f = SD.outpostFuel(s);
+  assert.ok(f.ok && s.ship.fuel === 100 && s.credits === cr0 - f.events[0].units * 3 && f.events[0].units >= Math.ceil(100 - fuel0 - 1e-9), JSON.stringify([f, fuel0, cr0, s.credits, s.ship.fuel]));
+  s.ship.o2 = 40; assert.ok(SD.outpostAir(s).ok && s.ship.o2 === SD.CFG.o2Max);
+  // charts: once, the fields are seen
+  const c = SD.outpostCharts(s);
+  assert.ok(c.ok && !SD.outpostCharts(s).ok);
+  for (const fl of SD.sectorOf(s).fields) assert.ok(SD.seen(s, fl.x, fl.y));
+  // a rumour: a real place in the next sector goes onto the charts; once per period
+  const r = SD.outpostRumour(s);
+  if (r.ok) {
+    const e = r.events[0], next = SD.sectorOf({ seed: s.seed, sector: s.sector + 1 });
+    const q = next.pois.find(q => s.pois[(s.sector + 1) + ':' + q.id] && s.pois[(s.sector + 1) + ':' + q.id].rumour);
+    assert.ok(q && e.what.includes(q.name) && e.sector === next.name && e.fact);
+    assert.ok(!SD.outpostRumour(s).ok, 'nothing new until the next period');
+  }
+  // the need: not enough → no; enough → pay and a free rumour; done for the period
+  const nd = SD.outpostNeed(s, o);
+  assert.ok(!SD.outpostGive(s).ok);
+  const def = nd.key === 'ice' ? 'ore.ice' : nd.key === 'food' ? 'mat.spices' : 'mat.scrap';
+  SD.addItem(s, def, nd.n, { origin: 'found' });
+  const cr1 = s.credits, g = SD.outpostGive(s);
+  assert.ok(g.ok && s.credits === cr1 + nd.pay && g.events[0].type === 'outpostNeed');
+  assert.ok(SD.outpostNeed(s, o).done && !SD.outpostGive(s).ok);
+  assert.ok(SD.getState(s).places.some(x => /the outpost .*has what it needs/.test(x)));
+  // a new period: a new need
+  s.time += SD.OUTPOST.period * SD.REL.gameDay;
+  assert.ok(!SD.outpostNeed(s, o).done);
 });
 
 for (const [name, fn] of tests) {

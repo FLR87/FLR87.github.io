@@ -954,6 +954,21 @@ test('0.11.5: her invitation is marked in meta; "let\'s play" starts the real th
   assert.strictEqual(got, null);
 });
 
+test('0.11.6: she knows the nebula and the outpost the sensors found, with the keeper and the need', async () => {
+  let s = null;
+  for (let sd = 1; sd < 400 && !s; sd++) { const g = SD.newGame(sd), sec = SD.sectorOf(g); if (sec.pois.some(p => p.kind === 'nebula') && sec.pois.some(p => p.kind === 'outpost')) s = g; }
+  s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory();
+  const n = SD.sectorOf(s).pois.find(p => p.kind === 'nebula'), o = SD.sectorOf(s).pois.find(p => p.kind === 'outpost');
+  for (const p of [n, o]) s.pois[s.sector + ':' + p.id] = { found: 0 };
+  let seen = '';
+  const llm = { async complete(msgs) { seen = msgs.map(m => m.content).join('\n'); return { text: 'Noted.', cost: 0 }; } };
+  const comp = C.create({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, llm, now: () => s.time });
+  await comp.chat('What is out there?', SD.getState(s), [], SD.relView(s), {});
+  assert.ok(seen.includes(`the nebula ${n.name}`) && /sensors nearly blind inside/.test(seen));
+  assert.ok(seen.includes(`the outpost ${o.name}, kept by ${o.keeper}`) && /needs \d+ ×/.test(seen));
+  assert.ok(/Never invent other wrecks, stations or places/.test(seen));
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

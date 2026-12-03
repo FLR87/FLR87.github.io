@@ -201,9 +201,9 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.11.5.115"></script>
-<script src="logic.js?v=0.11.5.115"></script>
-<script src="companion.js?v=0.11.5.115"></script>
+<script src="i18n.js?v=0.11.6.118"></script>
+<script src="logic.js?v=0.11.6.118"></script>
+<script src="companion.js?v=0.11.6.118"></script>
 <script>
 (function () {
 'use strict';
@@ -291,13 +291,14 @@ function handle(events) {
       case 'arrive':
         if (e.target === 'station') { line(LINES.arrive_station); sys('Docked at station.'); }
         else if (e.target === 'point') sys('Stopped in open space.');
+        else if (e.target === 'poi' && e.kind === 'outpost') sys(`Docked at the outpost ${e.name}.`);
         else if (e.target === 'poi') sys(`Alongside the wreck ${e.name}.`);
         else { line(e.hazard ? LINES.arrive_hazard : e.ore === 'crystal' ? LINES.arrive_crystal : LINES.arrive_asteroid); sys('Arrived at ' + SD.ORES[e.ore].name + ' asteroid.'); }
         sel = null; break;
       case 'poiFound': {   // 0.11.4
-        const who = e.how === 'probe' ? `🎲 Her drone identified it (d20 ${e.d20} + ${e.bonus} vs ${e.dc})` : e.how === 'charts' ? 'From the dead ship\'s charts' : 'Sensors';
-        sys(e.kind === 'wreck' ? `${who}: a wreck, the ${e.name}.` : `${who}: a debris field.`);
-        if (sel && sel.kind === 'sig' && sel.id === e.id) sel = e.kind === 'wreck' ? { kind: 'poi', id: e.id } : null;
+        const who = e.how === 'probe' ? `🎲 Her drone identified it (d20 ${e.d20} + ${e.bonus} vs ${e.dc})` : e.how === 'charts' ? 'From the dead ship\'s charts' : e.how === 'bought' ? 'From the charts' : 'Sensors';
+        sys(e.kind === 'wreck' ? `${who}: a wreck, the ${e.name}.` : e.kind === 'nebula' ? `${who}: a nebula, ${e.name}.` : e.kind === 'outpost' ? `${who}: an outpost, ${e.name}.` : `${who}: a debris field.`);
+        if (sel && sel.kind === 'sig' && sel.id === e.id) sel = e.kind === 'wreck' || e.kind === 'outpost' ? { kind: 'poi', id: e.id } : null;
         mapKey = ''; panelKey = ''; break;
       }
       case 'probeFail': sys(`🎲 Her drone lost the signal: d20 ${e.d20} + ${e.bonus} vs ${e.dc}.`); break;
@@ -315,6 +316,17 @@ function handle(events) {
       case 'picked': sys(e.found.length ? `Picked through the debris: ${e.found.map(f => `${SD.ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ')}.` : 'Picked through the debris: nothing worth keeping.'); if (e.dmg) sys(`Hull −${e.dmg}.`); break;
       case 'debrisHit': line(LINES.hazard); sys(`Debris hit the hull: −${e.dmg}.`); break;
       case 'debrisClear': sys('Through the debris field without a scratch.'); break;
+      case 'nebulaSteer':   // 0.11.6
+        if (e.d20 == null) sys(e.dmg ? `A static discharge in the nebula: hull −${e.dmg}.` : 'Through the nebula: not a spark.');
+        else sys(`🎲 She steers through the nebula (d20 ${e.d20} + ${e.bonus} vs ${e.dc}): ` + (e.dmg ? `a discharge hits, hull −${e.dmg}.` : 'clean.'));
+        if (e.dmg) line(LINES.hazard); break;
+      case 'nebulaHid': sys('A pirate ship hunted for us and lost us in the nebula.'); break;
+      case 'skimmed': sys(e.found.length ? `Skimmed the nebula: ${e.found.map(f => SD.ITEM_DEFS[f.def].name).join(', ')}.` : 'Skimmed the nebula: nothing but haze.'); if (e.dmg) sys(`Hull −${e.dmg}.`); break;
+      case 'outpostFuel': sys(`Fuel +${e.units} (${e.cost} cr).`); break;
+      case 'outpostAir': sys(`Air tanks refilled (${e.cost} cr).`); break;
+      case 'outpostCharts': sys(`Charts bought. New rocks on the map: ${e.rocks}.`); mapKey = ''; break;
+      case 'rumour': sys(e.kind === 'wreck' ? `Rumour: a wreck, the ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : e.kind === 'nebula' ? `Rumour: a nebula, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : `Rumour: an outpost, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.`); break;
+      case 'outpostNeed': sys(`Brought ${e.what}: +${e.pay} cr.`); break;
       case 'courseSet': sys(`Autopilot: ${e.desc}` + (e.legs > 1 ? ` · ${e.legs} legs` : '')); sel = null; mapKey = ''; break;   // 0.11.3
       case 'courseNo': sys(`No course: ${e.reason}`); break;
       case 'courseDone': sys('Autopilot: we are there.'); break;
@@ -638,7 +650,7 @@ function renderMap() {
   if (key !== mapKey) {
     mapKey = key;
     const W = mv.w, H = mv.h, r = SD.mulberry32(SD.hash32(state.seed, 'stars', state.sector));
-    let h = `<defs><radialGradient id="fogc"><stop offset=".82" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>` +
+    let h = `<defs><radialGradient id="nebg"><stop offset="0" stop-color="#9b7ff0" stop-opacity=".42"/><stop offset=".6" stop-color="#7a5fd0" stop-opacity=".25"/><stop offset="1" stop-color="#5a3fb0" stop-opacity="0"/></radialGradient><radialGradient id="fogc"><stop offset=".82" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>` +
       `<pattern id="fogp" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="scale(${k.toFixed(3)}) rotate(35)"><rect width="14" height="14" fill="#151b2b"/><path d="M0 0H14" stroke="#1d2538" stroke-width="3"/></pattern><mask id="fogm"><rect x="-400" y="-400" width="${W + 800}" height="${H + 800}" fill="#fff"/>` +
       [[mv.station.x, mv.station.y, SD.CFG.homeSense]].concat(mv.fog).map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="url(#fogc)"/>`).join('') + `</mask></defs>`;
     for (let i = 0; i < 260; i++) h += `<circle cx="${(r() * W).toFixed(0)}" cy="${(r() * H).toFixed(0)}" r="${((r() * 1.1 + .3) * k).toFixed(2)}" fill="#fff" opacity="${(r() * .5 + .15).toFixed(2)}"/>`;
@@ -659,6 +671,11 @@ function renderMap() {
       if (rr / k >= 9) h += `<text x="${a.x}" y="${(a.y + 4 * k).toFixed(1)}" fill="#0b0e17" font-size="${(10 * k).toFixed(2)}" font-weight="700" text-anchor="middle">${known ? left : '?'}</text>`;
       h += `</g>`;
     }
+    h += `<rect x="-400" y="-400" width="${W + 800}" height="${H + 800}" fill="url(#fogp)" mask="url(#fogm)" pointer-events="none"/>`;
+    for (const p of pv) if (p.kind === 'nebula') {   // 0.11.6: known places show over the fog
+      h += `<g pointer-events="none"><circle cx="${p.x}" cy="${p.y}" r="${p.rad}" fill="url(#nebg)"/>` +
+        `<text x="${p.x}" y="${(p.y - p.rad - 6 * k).toFixed(1)}" fill="#b49cf0" font-size="${(10 * k).toFixed(2)}" text-anchor="middle"><tspan>nebula</tspan> · <tspan data-notr>${esc(p.name)}</tspan></text></g>`;
+    }
     for (const p of pv) {
       if (p.kind === 'debris') {
         h += `<g pointer-events="none"><circle cx="${p.x}" cy="${p.y}" r="${p.rad}" fill="#8a75601c" stroke="#8a7560" stroke-dasharray="3 6" opacity=".9" vector-effect="non-scaling-stroke"/>`;
@@ -671,9 +688,13 @@ function renderMap() {
         h += `<g data-kind="poi" data-id="${p.id}" style="cursor:pointer" transform="translate(${p.x},${p.y}) scale(${k.toFixed(3)})" opacity="${done ? .5 : 1}"><rect x="-18" y="-14" width="36" height="28" fill="transparent"/>` +
           `<polygon points="-12,-2 -3,-7 7,-6 13,-1 4,2 -2,6 -11,4" fill="#5d4f40" stroke="${isSel ? '#fff' : '#c9a36b'}" stroke-width="1.5"/><path d="M-1 -6 L2 -1 L-2 5" stroke="#c9a36b" stroke-width="1" fill="none"/>` +
           `<text y="20" fill="#c9a36b" font-size="10" text-anchor="middle" data-notr>${esc(p.name)}</text></g>`;
+      } else if (p.kind === 'outpost') {   // 0.11.6
+        const isSel = sel && sel.kind === 'poi' && sel.id === p.id;
+        h += `<g data-kind="poi" data-id="${p.id}" style="cursor:pointer" transform="translate(${p.x},${p.y}) scale(${k.toFixed(3)})"><rect x="-18" y="-14" width="36" height="28" fill="transparent"/>` +
+          `<polygon points="0,-10 9,-5 9,5 0,10 -9,5 -9,-5" fill="#2c4a3e" stroke="${isSel ? '#fff' : '#7fd1a8'}" stroke-width="1.5"/><circle r="2.5" fill="#f0d060"/>` +
+          `<text y="22" fill="#7fd1a8" font-size="10" text-anchor="middle"><tspan>outpost</tspan> · <tspan data-notr>${esc(p.name)}</tspan></text></g>`;
       }
     }
-    h += `<rect x="-400" y="-400" width="${W + 800}" height="${H + 800}" fill="url(#fogp)" mask="url(#fogm)" pointer-events="none"/>`;
     for (const p of pv) if (p.kind === 'sig') {   // a signature in the fog: something is there
       const isSel = sel && sel.kind === 'sig' && sel.id === p.id;
       h += `<g data-kind="sig" data-id="${p.id}" style="cursor:pointer" transform="translate(${p.x},${p.y}) scale(${k.toFixed(3)})"><circle r="16" fill="transparent"/>` +
@@ -807,8 +828,8 @@ function renderPanel() {
         `<div class="btns one" style="margin-top:8px">${button('Continue', () => act('closeEncounter'), null, { primary: true })}</div></div>`;
     }
   } else if (a) {
-    const label = a.type === 'probe' ? 'Her drone is probing the signature' : a.type === 'scout' ? 'Her drones are inside the wreck' : a.type === 'salvage' ? `Salvaging: ${SD.POI.sections[a.section].name}` : a.type === 'pick' ? 'Picking through the debris'
-      : a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : a.target.kind === 'point' ? 'Heading into open space' : a.target.kind === 'poi' ? 'En route to the wreck' : 'En route to asteroid')
+    const label = a.type === 'probe' ? 'Her drone is probing the signature' : a.type === 'scout' ? 'Her drones are inside the wreck' : a.type === 'salvage' ? `Salvaging: ${SD.POI.sections[a.section].name}` : a.type === 'pick' ? 'Picking through the debris' : a.type === 'skim' ? 'Skimming the nebula gas'
+      : a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : a.target.kind === 'point' ? 'Heading into open space' : a.target.kind === 'poi' ? ((sec.pois || []).find(x => x.id === a.target.id) || {}).kind === 'outpost' ? 'En route to the outpost' : 'En route to the wreck' : 'En route to asteroid')
       : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : a.type === 'craft' ? 'Working at the workbench' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
     const cv = SD.courseView(state);   // 0.11.3: the autopilot she flies on the captain's order
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
@@ -820,7 +841,9 @@ function renderPanel() {
     let title, info;
     if (sel.kind === 'station') { title = 'Station'; info = 'Trade, refuel, repair, jump.'; }
     else if (sel.kind === 'sig') { title = 'Unknown signature'; info = 'Something at the edge of sensor range. Her drone can try to identify it from here, or fly closer.'; }
+    else if (sel.kind === 'poi' && ((sec.pois || []).find(x => x.id === sel.id) || {}).kind === 'outpost') { const q = (sec.pois || []).find(x => x.id === sel.id); title = `<span>Outpost</span> · <span data-notr>${esc(q.name)}</span>`; info = `<span>kept by <span data-notr>${esc(q.keeper)}</span></span> · <span>fuel and air at a price, charts, rumours</span>`; }
     else if (sel.kind === 'poi') { const q = (sec.pois || []).find(x => x.id === sel.id), wv = SD.wreckView(state, q); title = `<span>Wreck</span> · <span data-notr>${esc(q.name)}</span>`; info = `<span>${esc(q.cls[0].toUpperCase() + q.cls.slice(1))}</span> · ` + (wv.sections.some(x => x.state === 'open') ? 'cargo hold, bridge, reactor: salvage them' : 'nothing left to salvage'); }
+    else if (sel.kind === 'point' && SD.inNebula(state, sel)) { title = `<span>Nebula</span> · <span data-notr>${esc(SD.inNebula(state, sel).name)}</span>`; info = 'Glowing gas. Inside, the sensors are nearly blind and pirates lose their prey; the gas holds luminite.'; }
     else if (sel.kind === 'point' && SD.inDebris(state, sel)) { title = 'Debris field'; info = 'Scrap and wreckage. Stop inside to pick through it; the hull may take a hit.'; }
     else if (sel.kind === 'point') { title = 'Open space'; info = SD.seen(state, sel.x, sel.y) ? 'Charted space, nothing marked here.' : 'Uncharted. Fly there and the sensors will chart what is around.'; }
     else {
@@ -876,7 +899,10 @@ function renderPanel() {
   } else if (state.loc.kind === 'space') {
     const back = SD.travelCost(state, { kind: 'station' });
     const dbr = SD.inDebris(state), P = SD.POI.debris.pick;
-    h += dbr ? `<div class="card"><h3>Inside a debris field</h3><p>Scrap and wreckage drift around the ship. Some of it is worth taking.</p><div class="btns">` +
+    const nb = SD.inNebula(state), K = SD.NEB.skim;
+    if (nb) h += `<div class="card"><h3><span>Inside the nebula</span> · <span data-notr>${esc(nb.name)}</span></h3><p>Violet haze all around. The sensors see almost nothing; pirates will not find you here either.</p><div class="btns">` +
+        button('Skim the gas', () => act('skimNebula'), why('skimNebula'), { primary: true, sub: `${K.fuel} fuel · ${K.time}s · luminite ${pctOf(K.find)} · spark ${pctOf(K.hit)}` }) + backButton(false) + `</div><div class="why"></div></div>`;
+    else h += dbr ? `<div class="card"><h3>Inside a debris field</h3><p>Scrap and wreckage drift around the ship. Some of it is worth taking.</p><div class="btns">` +
         button('Pick through the debris', () => act('pickDebris'), why('pickDebris'), { primary: true, sub: `${P.fuel} fuel · ${P.time}s · hull hit ${pctOf(P.hit)}` }) + backButton(false) + `</div><div class="why"></div></div>`
       : `<div class="card"><h3>Drifting in open space</h3><p>Engines idle. Tap any target on the map to set a new course.</p><div class="btns${SD.travelCost(state, { kind: 'station' }).around ? '' : ' one'}">` + backButton() + `</div><div class="why"></div></div>`;
   } else if (state.loc.kind === 'asteroid') {
@@ -895,6 +921,16 @@ function renderPanel() {
       button('Drill fast', () => act('startDrill', 'fast'), why('startDrill', 'fast'), { sub: mode('fast') }) +
       backButton(false) +
       `</div><div class="why"></div></div>`;
+  } else if (state.loc.kind === 'poi' && SD.atOutpost(state)) {   // 0.11.6: docked at an outpost
+    const o = SD.outpostView(state), nd = o.need;
+    h += `<div class="card"><h3><span>Outpost</span> · <span data-notr>${esc(o.name)}</span></h3><p><span data-notr>${esc(o.keeper)}</span>: «<span>${esc(o.say)}</span>»</p>` +
+      `<p class="t2">` + (nd.done ? 'They have what they need for now.' : `<span>They need ${nd.n} × ${esc(nd.name)}</span> · <span>you have ${nd.have}</span>`) + `</p><div class="btns">` +
+      (nd.done ? '' : button('Give what they need', () => act('outpostGive'), why('outpostGive'), { primary: nd.have >= nd.n, sub: `+${nd.pay} cr · a rumour as thanks` })) +
+      button('Buy fuel', () => act('outpostFuel'), why('outpostFuel'), { sub: o.fuel.need ? `${o.fuel.need * o.fuel.price} cr · triple price` : 'full' }) +
+      button('Refill air', () => act('outpostAir'), why('outpostAir'), { sub: o.air.need ? `${o.air.price} cr` : 'full' }) +
+      button('Buy their charts', () => act('outpostCharts'), why('outpostCharts'), { sub: o.charts.bought ? 'bought' : `${o.charts.price} cr · the whole sector` }) +
+      button('Ask for rumours', () => act('outpostRumour'), why('outpostRumour'), { sub: o.rumour.heard ? 'nothing new yet' : `${o.rumour.price} cr · a place in the next sector` }) +
+      backButton(false) + `</div><div class="why"></div></div>`;
   } else if (state.loc.kind === 'poi') {   // 0.11.4: alongside a wreck
     const w = SD.wreckView(state), her = (cs().character || {}).name || 'she';
     const refused = state.companion && SD.refusalView(state);
@@ -917,7 +953,8 @@ const pctOf = x => Math.round(x * 100) + '%';
 function flyButtons(t, label, primary) {
   const c = SD.travelCost(state, t);
   if (!c) return '';
-  if (!c.around) return button(label || 'Fly here', () => act('startTravel', t), why('startTravel', t), { primary: primary !== false, sub: `${c.fuel} fuel · ~${Math.ceil(c.time)}s` });
+  const neb = c.nebula ? (c.nebula.her ? ` · she steers through a nebula: ${pctOf(c.nebula.steer)} clean` : ` · through a nebula: ${pctOf(c.nebula.steer)} clean`) : '';   // 0.11.6
+  if (!c.around) return button(label || 'Fly here', () => act('startTravel', t), why('startTravel', t), { primary: primary !== false, sub: `${c.fuel} fuel · ~${Math.ceil(c.time)}s` + neb });
   return button('Fly through the debris', () => act('startTravel', t, false, false), why('startTravel', t, false, false), { sub: `${c.fuel} fuel · ~${Math.ceil(c.time)}s · hull hit ${pctOf(c.risk)}` }) +
     button(label ? label + ' (around)' : 'Fly around it', () => act('startTravel', t, false, true), why('startTravel', t, false, true), { primary: primary !== false, sub: `${c.around.fuel} fuel · ~${Math.ceil(c.around.time)}s · ` + (c.around.risk ? `hull hit ${pctOf(c.around.risk)}` : 'safe') });
 }

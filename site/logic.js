@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.11.5.115';      // game build, shown in-game and in the file name
+  const BUILD = '0.11.6.118';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -148,12 +148,29 @@
       out.push({ kind: 'debris', id: 'd' + i, x, y, rad });
       i++;
     }
+    // 0.11.6: a nebula and an outpost — their own stream, so the wrecks and fields above stay where they were
+    const r2 = mulberry32(hash32(seed, 'poi2', id)), pick2 = a => a[Math.floor(r2() * a.length)];
+    if (r2() < (depth === 0 ? 0.35 : 0.7)) for (g = 0; g < 400; g++) {
+      const rad = Math.round(130 + r2() * 60), x = Math.round(rad + 20 + r2() * (W - 2 * rad - 40)), y = Math.round(rad + 20 + r2() * (H - 2 * rad - 40));
+      if (Math.hypot(x - station.x, y - station.y) < 260 + rad || out.some(o => Math.hypot(o.x - x, o.y - y) < (o.rad || 0) + rad + 60)) continue;
+      out.push({ kind: 'nebula', id: 'n0', x, y, rad, name: pick2(NEB_NAMES) }); break;
+    }
+    if (r2() < (depth === 0 ? 0.3 : 0.6)) for (g = 0; g < 400; g++) {
+      const x = Math.round(80 + r2() * (W - 160)), y = Math.round(80 + r2() * (H - 160));
+      if (Math.hypot(x - station.x, y - station.y) < 400 || fields.some(f => Math.hypot(f.x - x, f.y - y) < f.rad + 80) || out.some(o => Math.hypot(o.x - x, o.y - y) < (o.rad || 0) + 150)) continue;
+      out.push({ kind: 'outpost', id: 'o0', x, y, name: pick2(OUTPOST_NAMES), keeper: pick2(NPC.first) + ' ' + pick2(NPC.last), trait: pick2(OUTPOST_TRAITS) }); break;
+    }
     return out;
   }
+  const NEB_NAMES = ['the Veil', 'Lantern Haze', 'the Drowned Light', 'Ashcloud', 'the Grey Garden', 'Mother of Fog', 'the Long Breath'];
+  const OUTPOST_NAMES = ['Tollgate', 'Last Lamp', 'Halfway', 'Cinder Rest', 'Gull Rock', 'Quiet Hook', 'Saltpan'];
+  const OUTPOST_TRAITS = ['gruff', 'cheerful', 'lonely', 'shrewd', 'quiet', 'talkative'];
+  const OUTPOST_SAY = { gruff: 'State your business, captain.', cheerful: 'Company! Come in, come in.', lonely: 'Nobody has docked here in weeks. Stay a while?',
+    shrewd: 'Everything out here has a price, captain. Fair ones, mostly.', quiet: 'A nod from the hatch, and the airlock opens.', talkative: 'A ship! Sit down, I will tell you everything I have heard.' };
   function stationPos(state) { const s = sectorOf(state).station; return { x: s.x, y: s.y }; }
 
   // ---------- 0.11.0: the fog — what you have seen of a sector stays seen (kept in the save) ----------
-  function senseRadius(state) { return CFG.sense + CFG.sensePerScanner * up(state, 'scanner'); }
+  function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * up(state, 'scanner')) * (state.pos && inNebula(state) ? NEB.senseMul : 1); }   // 0.11.6: nearly blind in a nebula
   function fogOf(state, sectorId) {
     if (!state.fog) state.fog = {};
     const k = sectorId == null ? state.sector : sectorId;
@@ -204,6 +221,17 @@
     debris: { hit: 0.4, perDepth: 0.05, perShield: 0.08, perEngine: 0.05, dmg: [5, 12], pass: 25, pick: { time: 10, fuel: 1, hit: 0.15, dmg: [3, 6], perDay: 3 } },
   };
   const SECTION_KEYS = Object.keys(POI.sections);
+  // 0.11.6: a nebula — sensors nearly blind inside, pirates lose you in it, she steers through it by a roll, its gas holds
+  // luminite (and deeper, fog pearls), and the view is worth watching together. An outpost — a keeper with a small need,
+  // fuel and air at a price, the sector's charts, rumours of the next sector.
+  const NEB = { senseMul: 0.35, dc: 11, dmg: [3, 8], noHelp: 0.35, near: 40,
+    skim: { time: 20, fuel: 2, perDay: 2, find: 0.6, hit: 0.15, dmg: [2, 5] } };
+  const OUTPOST = { fuelMul: 3, air: 15, airPerDepth: 5, charts: 60, rumour: 25, perDepth: 0.3, period: 2,
+    needs: [
+      { key: 'ice', name: 'ice for water', defs: ['ore.ice'], n: [3, 5], pay: 14 },
+      { key: 'food', name: 'something to eat', tag: 'food', n: [1, 2], pay: 45 },
+      { key: 'parts', name: 'spare parts', defs: ['mat.scrap', 'mat.servo', 'mat.electronics'], n: [2, 3], pay: 28 },
+    ] };
   function poisOf(state) { return sectorOf(state).pois || []; }
   function poiById(state, id) { return poisOf(state).find(p => p.id === id) || null; }
   function poiMem(state, p) {
@@ -213,18 +241,18 @@
     return state.pois[k];
   }
   function poiKnown(state, p) { return !!(state.pois && state.pois[state.sector + ':' + p.id] && state.pois[state.sector + ':' + p.id].found != null); }
-  function poiSignal(state, p) { return !poiKnown(state, p) && seen(state, p.x, p.y, POI.sigPad); }
+  function poiSignal(state, p) { return p.kind !== 'nebula' && !poiKnown(state, p) && seen(state, p.x, p.y, POI.sigPad); }
   // what the sensors (or the station's charts) now cover becomes known
   function spotPois(state, how) {
     const ev = [];
     for (const p of poisOf(state)) {
-      if (poiKnown(state, p) || !seen(state, p.x, p.y, p.kind === 'debris' ? -p.rad * 0.4 : 0)) continue;
+      if (poiKnown(state, p) || !seen(state, p.x, p.y, p.kind === 'debris' ? -p.rad * 0.4 : p.kind === 'nebula' ? p.rad : p.kind === 'outpost' ? 120 : 0)) continue;   // 0.11.6: a nebula glows, an outpost has a beacon
       poiMem(state, p).found = state.time;
       ev.push(poiFoundEvent(p, how || 'sensors'));
     }
     return ev;
   }
-  function poiFoundEvent(p, how) { return p.kind === 'wreck' ? { type: 'poiFound', kind: 'wreck', id: p.id, name: p.name, cls: p.cls, how } : { type: 'poiFound', kind: 'debris', id: p.id, how }; }
+  function poiFoundEvent(p, how) { return p.kind === 'wreck' ? { type: 'poiFound', kind: 'wreck', id: p.id, name: p.name, cls: p.cls, how } : p.kind === 'debris' ? { type: 'poiFound', kind: 'debris', id: p.id, how } : { type: 'poiFound', kind: p.kind, id: p.id, name: p.name, how }; }
   function inDebris(state, pos) { pos = pos || state.pos; return poisOf(state).find(p => p.kind === 'debris' && Math.hypot(p.x - pos.x, p.y - pos.y) <= p.rad) || null; }
   // a flight line through a debris field: the chance of a hit grows with the part of the field you cross
   function debrisHitChance(state, p, chord) {
@@ -406,6 +434,147 @@
     state.act = { type: 'pick', poiId: p.id, elapsed: 0, duration: POI.debris.pick.time, bad: roll(state) < POI.debris.pick.hit };
     return { ok: true, events: [] };
   }
+  // ---------- 0.11.6: the nebula ----------
+  function inNebula(state, pos, pad) { pos = pos || state.pos; return poisOf(state).find(p => p.kind === 'nebula' && Math.hypot(p.x - pos.x, p.y - pos.y) <= p.rad + (pad || 0)) || null; }
+  const nearNebula = state => !!inNebula(state, null, NEB.near) && state.loc.kind !== 'station';
+  // her hands on the helm in the haze: d20 + her help vs dc (no companion: a flat chance of a discharge)
+  function steerBonus(state) { return state.companion ? Math.round(crewHelp(state) * 6 + herDroneLevel(state)) : null; }
+  function steerChance(state) { const b = steerBonus(state); return b == null ? 1 - NEB.noHelp : Math.max(0.05, Math.min(0.95, (21 - (NEB.dc - b)) / 20)); }
+  function nebulaOnPath(state, path) {
+    const out = [];
+    let done = 0;
+    const lens = path.slice(1).map((q, i) => Math.hypot(q.x - path[i].x, q.y - path[i].y)), total = lens.reduce((a, b) => a + b, 0) || 1;
+    path.slice(1).forEach((q, i) => {
+      for (const p of poisOf(state)) {
+        if (p.kind !== 'nebula' || !poiKnown(state, p) || out.some(o => o.id === p.id)) continue;
+        const c = segCross(path[i], q, p);
+        if (c && c.chord > 20) out.push({ id: p.id, at: (done + c.t * lens[i]) / total });
+      }
+      done += lens[i];
+    });
+    return out;
+  }
+  function steerRoll(state) {
+    const b = steerBonus(state), d = NEB.dmg, dmg = () => d[0] + Math.floor(roll(state) * (d[1] - d[0] + 1));
+    if (b == null) { const bad = roll(state) < NEB.noHelp; return { d20: null, bonus: null, dmg: bad ? dmg() : 0 }; }
+    const d20 = 1 + Math.floor(roll(state) * 20), ok = d20 === 20 || (d20 !== 1 && d20 + b >= NEB.dc);
+    return { d20, bonus: b, dmg: ok ? 0 : dmg() };
+  }
+  function skimNebula(state) {
+    const p = inNebula(state);
+    if (state.act) return fail('Busy: finish the current operation first.');
+    if (!p || state.loc.kind !== 'space') return fail('Stop inside a nebula first.');
+    if (state.ship.fuel < NEB.skim.fuel) return fail(`Not enough fuel (${NEB.skim.fuel} needed).`);
+    if (lockerUsed(state) >= STORE.captainMax) return fail('Your locker is full.');
+    const m = poiMem(state, p), day = Math.floor(state.time / REL.gameDay);
+    if (m.skimDay !== day) { m.skimDay = day; m.skims = 0; }
+    if (m.skims >= NEB.skim.perDay) return fail('The gas here is thin for now: the nebula drifts back in a game day.');
+    state.ship.fuel -= NEB.skim.fuel;
+    m.skims++;
+    state.act = { type: 'skim', poiId: p.id, elapsed: 0, duration: NEB.skim.time, find: roll(state) < NEB.skim.find, bad: roll(state) < NEB.skim.hit };
+    return { ok: true, events: [] };
+  }
+  function finishSkim(state, act) {
+    const p = poiById(state, act.poiId), ev = { type: 'skimmed', name: p ? p.name : '', found: [] };
+    if (act.find) {
+      const deep = sectorOf(state).depth >= 2 && roll(state) < 0.15, def = deep ? 'mat.fogpearl' : 'mat.luminite';
+      if (lockerUsed(state) < STORE.captainMax) { addItem(state, def, 1, { origin: 'found', q: 2, cond: 100 }); ev.found.push({ def, qty: 1 }); }
+    }
+    if (act.bad) { const d = NEB.skim.dmg; ev.dmg = d[0] + Math.floor(roll(state) * (d[1] - d[0] + 1)); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); }
+    return [ev];
+  }
+
+  // ---------- 0.11.6: the outpost ----------
+  function atOutpost(state) { if (state.loc.kind !== 'poi' || state.act) return null; const p = poiById(state, state.loc.id); return p && p.kind === 'outpost' ? p : null; }
+  const outPeriod = state => Math.floor(state.time / (OUTPOST.period * REL.gameDay));
+  function needHave(state, N) {
+    const fits = x => x.owner !== 'her' && !x.placed && !x.worn && !x.contract && (N.defs ? N.defs.includes(x.def) : itemTagsOf(x).includes(N.tag) && !(ITEM_DEFS[x.def] || {}).ore);
+    return items(state).filter(fits);
+  }
+  function outpostNeed(state, p) {
+    const per = outPeriod(state), r = mulberry32(hash32(state.seed, 'need', state.sector, per));
+    const N = OUTPOST.needs[Math.floor(r() * OUTPOST.needs.length)], n = N.n[0] + Math.floor(r() * (N.n[1] - N.n[0] + 1));
+    const have = needHave(state, N).reduce((t, x) => t + x.qty, 0), m = poiMem(state, p);
+    return { key: N.key, name: N.name, n, pay: n * N.pay, have, done: m.needDone === per, period: per };
+  }
+  const airPrice = state => OUTPOST.air + OUTPOST.airPerDepth * sectorOf(state).depth;
+  const chartsPrice = state => Math.round(OUTPOST.charts * (1 + OUTPOST.perDepth * sectorOf(state).depth));
+  function outpostView(state, p) {
+    p = p || atOutpost(state);
+    if (!p) return null;
+    const m = poiMem(state, p), need = Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9);
+    return { id: p.id, name: p.name, keeper: p.keeper, trait: p.trait, say: OUTPOST_SAY[p.trait], need: outpostNeed(state, p),
+      fuel: { price: CFG.fuelPrice * OUTPOST.fuelMul, need: Math.max(0, need) }, air: { price: airPrice(state), need: state.ship.o2 < CFG.o2Max - 0.5 },
+      charts: { price: chartsPrice(state), bought: !!m.charts }, rumour: { price: OUTPOST.rumour, heard: m.rumourP === outPeriod(state) } };
+  }
+  function outpostFuel(state) {
+    if (!atOutpost(state)) return fail('Dock at an outpost first.');
+    const pr = CFG.fuelPrice * OUTPOST.fuelMul, need = Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9);
+    if (need <= 0) return fail('Tank is already full.');
+    const units = Math.min(need, Math.floor(state.credits / pr));
+    if (units <= 0) return fail('Not enough credits.');
+    state.ship.fuel = units === need ? CFG.fuelMax : Math.min(CFG.fuelMax, state.ship.fuel + units); state.credits -= units * pr;
+    return { ok: true, events: [{ type: 'outpostFuel', units, cost: units * pr }] };
+  }
+  function outpostAir(state) {
+    if (!atOutpost(state)) return fail('Dock at an outpost first.');
+    if (state.ship.o2 >= CFG.o2Max - 0.5) return fail('The air tanks are full.');
+    if (state.credits < airPrice(state)) return fail('Not enough credits.');
+    state.credits -= airPrice(state); state.ship.o2 = CFG.o2Max;
+    return { ok: true, events: [{ type: 'outpostAir', cost: airPrice(state) }] };
+  }
+  function outpostCharts(state) {
+    const p = atOutpost(state);
+    if (!p) return fail('Dock at an outpost first.');
+    const m = poiMem(state, p);
+    if (m.charts) return fail('You already have their charts.');
+    if (state.credits < chartsPrice(state)) return fail('Not enough credits.');
+    state.credits -= chartsPrice(state); m.charts = true;
+    const sec = sectorOf(state), before = sec.asteroids.filter(a => rockSeen(state, a)).length;
+    for (const f of sec.fields) reveal(state, f.x, f.y, f.rad + 50);
+    for (const q of poisOf(state)) reveal(state, q.x, q.y, (q.rad || 0) + 50);
+    const found = spotPois(state, 'bought');
+    return { ok: true, events: [{ type: 'outpostCharts', name: p.name, rocks: sec.asteroids.filter(a => rockSeen(state, a)).length - before, places: found.length }].concat(found) };
+  }
+  // a rumour: a true place in the next sector outward goes onto your charts (the game picks it; it is real)
+  function rumourOf(state) {
+    const next = { seed: state.seed, sector: state.sector + 1 }, sec = sectorOf(next);
+    const key = q => next.sector + ':' + q.id;
+    const q = (sec.pois || []).find(q => q.kind !== 'debris' && !(state.pois && state.pois[key(q)] && state.pois[key(q)].found != null));
+    if (!q) return null;
+    if (!state.pois) state.pois = {};
+    state.pois[key(q)] = Object.assign(state.pois[key(q)] || {}, { found: state.time, rumour: true });
+    const what = q.kind === 'wreck' ? `the wreck ${q.name}, a ${q.cls}` : q.kind === 'nebula' ? `a nebula called ${q.name}` : `the outpost ${q.name}`;
+    return { kind: q.kind, name: q.name, cls: q.cls, what, sector: sec.name, depth: sec.depth };
+  }
+  function outpostRumour(state, free) {
+    const p = atOutpost(state);
+    if (!p) return fail('Dock at an outpost first.');
+    const m = poiMem(state, p), per = outPeriod(state);
+    if (!free && m.rumourP === per) return fail('Nothing new to tell yet: come back in a couple of game days.');
+    if (!free && state.credits < OUTPOST.rumour) return fail('Not enough credits.');
+    const ru = rumourOf(state);
+    if (!ru) return fail('No new rumours: the next sector holds nothing they have not told you.');
+    if (!free) { state.credits -= OUTPOST.rumour; m.rumourP = per; }
+    return { ok: true, events: [{ type: 'rumour', keeper: p.keeper, kind: ru.kind, name: ru.name, what: ru.what, sector: ru.sector, depth: ru.depth, paid: free ? 0 : OUTPOST.rumour,
+      fact: `${p.keeper} at the outpost ${p.name} told us of ${ru.what} in sector ${ru.sector} (depth ${ru.depth}).` }] };
+  }
+  function outpostGive(state) {
+    const p = atOutpost(state);
+    if (!p) return fail('Dock at an outpost first.');
+    const nd = outpostNeed(state, p), N = OUTPOST.needs.find(x => x.key === nd.key), m = poiMem(state, p);
+    if (nd.done) return fail('They have what they need for now.');
+    if (nd.have < nd.n) return fail(`Not enough: ${nd.have} of ${nd.n}.`);
+    let left = nd.n;
+    for (const it of needHave(state, N)) { const k = Math.min(left, it.qty); it.qty -= k; left -= k; if (!left) break; }
+    state.items = items(state).filter(x => x.qty > 0);
+    state.credits += nd.pay; m.needDone = nd.period; m.helped = (m.helped || 0) + 1;
+    const ev = [{ type: 'outpostNeed', keeper: p.keeper, name: p.name, what: nd.name, n: nd.n, pay: nd.pay,
+      fact: m.helped === 1 ? `We brought ${nd.name} to ${p.keeper} at the lonely outpost ${p.name}.` : null }];
+    const ru = outpostRumour(state, true);   // a thank-you: a rumour for free
+    if (ru.ok) ev.push(...ru.events);
+    return { ok: true, events: ev };
+  }
   function finishPick(state, act) {
     const loot = rollLoot(state, 'debris', sectorOf(state).depth), ev = { type: 'picked', found: loot.found, left: loot.left };
     if (act.bad) { const d = POI.debris.pick.dmg; ev.dmg = d[0] + Math.floor(roll(state) * (d[1] - d[0] + 1)); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); }
@@ -415,7 +584,8 @@
     return poisOf(state).map(p => {
       const known = poiKnown(state, p), sig = !known && poiSignal(state, p);
       if (!known && !sig) return null;
-      return known ? Object.assign({ known: true }, p.kind === 'wreck' ? { kind: 'wreck', id: p.id, x: p.x, y: p.y, name: p.name, cls: p.cls } : { kind: 'debris', id: p.id, x: p.x, y: p.y, rad: p.rad })
+      return known ? Object.assign({ known: true }, p.kind === 'wreck' ? { kind: 'wreck', id: p.id, x: p.x, y: p.y, name: p.name, cls: p.cls } : p.kind === 'debris' ? { kind: 'debris', id: p.id, x: p.x, y: p.y, rad: p.rad }
+          : p.kind === 'nebula' ? { kind: 'nebula', id: p.id, x: p.x, y: p.y, rad: p.rad, name: p.name } : { kind: 'outpost', id: p.id, x: p.x, y: p.y, name: p.name, keeper: p.keeper })
         : { known: false, kind: 'sig', id: p.id, x: p.x, y: p.y };
     }).filter(Boolean);
   }
@@ -1232,6 +1402,7 @@
     cook:   { name: 'Cook together', room: 'galley', time: 60, ease: 2, tags: ['food'], uses: ['food'], fx: { energy: 10, stress: -4, affinity: 2 }, wants: ['attention', 'together', 'date'] },
     music:  { name: 'Listen to music', room: 'cabin', time: 45, ease: 1, tags: ['music'], needs: ['music'], fx: { stress: -10, affinity: 1, intimacyFrom: 'friends' }, wants: ['calm', 'together', 'date'] },
     drones: { name: 'Fix her drones together', room: 'workshop', time: 60, ease: 1, tags: ['tech'], uses: ['metal', 'tech'], fx: { trust: 2, stress: -2 }, wants: ['attention', 'together'] },
+    nebula: { name: 'Watch the nebula from the bridge', room: 'bridge', time: 45, tags: ['stars'], from: 'friends', nearNebula: true, fx: { stress: -8, affinity: 1, intimacy: 1 }, wants: ['calm', 'together', 'date'], best: ['evening', 'night'] },   // 0.11.6
     stars:  { name: 'Watch the stars from the bridge', room: 'bridge', time: 45, tags: ['stars'], from: 'friends', notDocked: true, fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['calm', 'together', 'date'] },
     // 0.9.1
     cards:  { name: 'Play Speed', room: 'galley', time: 0, ease: 3, tags: ['game', 'playful'], minigame: true, fx: { stress: -8, affinity: 1 }, wants: ['attention', 'together'] },
@@ -1286,6 +1457,7 @@
     if (A.needsRoom && !hasRoom(state, A.needsRoom)) return `Needs the ${ROOMS[A.needsRoom]} (a station upgrade).`;
     if (A.notDocked && state.loc.kind === 'station' && !hasRoom(state, 'dome')) return 'Docked: the station blocks the view. Out in space.';
     if (A.injured && !injured(state)) return 'She is not hurt.';
+    if (A.nearNebula && !nearNebula(state)) return 'Only inside or beside a nebula.';
     // 0.9.3: closeness — her space, the hour, her state, her limits (a limit is always a no, no roll)
     if (A.adult && !(state.companion.settings && state.companion.settings.adult)) return 'Only with 18+ on (Settings).';
     if (A.adultTag && herLimits(state).includes(A.adultTag)) return `Past her limits (${A.adultTag}): always a no.`;
@@ -1696,7 +1868,7 @@
       projectStep = { n: pr.n, of: P.sessions, done: pr.done, name: P.name, result: P.result };
     }
     // 0.9.2: a first time worth remembering
-    const firsts = { stars: 'the first time you watched the stars together', dance: 'your first dance together', drink: 'your first drink together', cards: 'your first game of Speed', garden: 'the first time you gardened together',
+    const firsts = { stars: 'the first time you watched the stars together', dance: 'your first dance together', drink: 'your first drink together', cards: 'your first game of Speed', nebula: 'the first time you watched a nebula together', garden: 'the first time you gardened together',
       night: 'your first night together', love: 'your first time together', shower: 'your first shower together', zerog: 'the first time in zero-g together' };
     if (act.key === 'night' && act.outcome !== 'refused') cabin(state).nights++;   // 0.9.3
     let mo = act.outcome !== 'refused' && firsts[act.key] ? moment(state, act.key, firsts[act.key]) : null;
@@ -2577,6 +2749,7 @@
     const total = types.reduce((t, k) => t + ENC.weights[k][di], 0);
     let x = roll(state) * total, type = types[0];
     for (const k of types) { x -= ENC.weights[k][di]; if (x < 0) { type = k; break; } }
+    if (type === 'pirates' && inNebula(state)) { const q = inNebula(state); state.lastEncounter = state.time; return { type: 'nebulaHid', name: q.name }; }   // 0.11.6
     state.lastEncounterSeq = (state.lastEncounterSeq || 0) + 1;
     const enc = { id: state.lastEncounterSeq, type, depth, stage: 'open' };
     if (type === 'pirates') enc.foe = pirate(depth, Object.keys(PIRATE_KINDS)[Math.floor(roll(state) * 3)]);
@@ -3324,7 +3497,8 @@
     if (a && a.type === 'jump') location = 'charging the FTL jump';
     if (a && a.type === 'travel' && a.target.kind === 'poi') target = 'heading to a wreck';
     if (a && a.type === 'travel' && a.target.kind === 'point') target = 'heading into open space';
-    if (state.loc.kind === 'poi') { const w = poiById(state, state.loc.id); location = w ? `alongside the wreck ${w.name}` : location; }
+    if (state.loc.kind === 'poi') { const w = poiById(state, state.loc.id); location = w ? (w.kind === 'outpost' ? `docked at the outpost ${w.name}` : `alongside the wreck ${w.name}`) : location; }
+    if (state.loc.kind === 'space' && inNebula(state)) location += ` (inside the nebula ${inNebula(state).name}: the sensors are nearly blind)`;
     if (a && a.type === 'salvage') location = `salvaging the ${POI.sections[a.section].name.toLowerCase()} of a wreck`;
     if (a && a.type === 'scout') location = 'alongside a wreck while your drones go through it';
     if (a && a.type === 'pick') location = 'picking through a debris field';
@@ -3358,7 +3532,10 @@
       contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
         route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
         ready: contractReady(state, a) }; }) : [],
-      places: poisView(state).filter(p => p.known).map(p => p.kind === 'wreck' ? `the wreck ${p.name} (a ${p.cls}${(() => { const w = wreckView(state, poiById(state, p.id)); const open = w.sections.filter(x => x.state === 'open').map(x => x.name.toLowerCase()); return open.length ? '; still to salvage: ' + open.join(', ') : '; nothing left to salvage'; })()})` : 'a debris field'),
+      places: poisView(state).filter(p => p.known).map(p => p.kind === 'wreck' ? `the wreck ${p.name} (a ${p.cls}${(() => { const w = wreckView(state, poiById(state, p.id)); const open = w.sections.filter(x => x.state === 'open').map(x => x.name.toLowerCase()); return open.length ? '; still to salvage: ' + open.join(', ') : '; nothing left to salvage'; })()})`
+          : p.kind === 'nebula' ? `the nebula ${p.name} (sensors nearly blind inside; pirates lose ships in it; its gas holds luminite)`
+          : p.kind === 'outpost' ? (() => { const q = poiById(state, p.id), nd = outpostNeed(state, q); return `the outpost ${p.name}, kept by ${q.keeper} (${q.trait}): fuel at triple price, air, charts and rumours of the next sector; ${nd.done ? 'has what it needs for now' : `needs ${nd.n} × ${nd.name}`}`; })()
+          : 'a debris field'),
       signatures: poisView(state).filter(p => !p.known).length,
       course: state.course ? { desc: state.course.desc, route: state.course.route, leg: state.course.i + 1, of: state.course.legs.length } : null,   // 0.11.3: the autopilot
       people: contactsView(state).slice(0, 6).map(p => ({ name: p.name, role: p.role, station: p.station, traits: p.traits, attitude: p.attName, facts: p.facts.slice(-2) })),
@@ -3378,8 +3555,10 @@
       case 'depart': return [1, e.target === 'station' ? 'We set course back to the station.' : e.target === 'point' ? 'We headed out into open space to look around.' : 'We left for an asteroid.'];
       case 'charted': return [0, `The sensors charted ${e.rocks} more rock${e.rocks === 1 ? '' : 's'} in this sector.`];
       case 'stopped': return [1, 'The captain cut the engines mid-flight; we are drifting.'];
-      case 'poiFound': return e.kind === 'wreck'
-        ? [2, (e.how === 'probe' ? 'Your drone identified the signature: ' : e.how === 'charts' ? 'The dead ship\'s charts showed another place: ' : 'The sensors picked up ') + `a wreck, the ${e.name}, a ${e.cls}, dead in space.`]
+      case 'poiFound': if (e.kind === 'nebula') return [2, (e.how === 'charts' || e.how === 'bought' ? 'The charts showed ' : 'The sensors picked up ') + `a nebula, ${e.name}: a glowing cloud where the sensors go nearly blind and pirates lose their prey.`];
+        if (e.kind === 'outpost') return [2, (e.how === 'probe' ? 'Your drone identified the signature: ' : e.how === 'charts' || e.how === 'bought' ? 'The charts showed ' : 'A beacon: ') + `the outpost ${e.name}, a lonely little station with someone living on it.`];
+        return e.kind === 'wreck'
+        ? [2, (e.how === 'probe' ? 'Your drone identified the signature: ' : e.how === 'charts' ? 'The dead ship\'s charts showed another place: ' : e.how === 'bought' ? 'The bought charts showed ' : 'The sensors picked up ') + `a wreck, the ${e.name}, a ${e.cls}, dead in space.`]
         : [1, (e.how === 'probe' ? 'Your drone identified the signature: ' : 'The sensors marked ') + 'a debris field. Flying through it risks the hull; going around costs more fuel.'];
       case 'probeStart': return [0, 'Your drone flew out to a signature at the edge of sensor range.'];
       case 'probeFail': return [1, 'Your drone lost the signal before it could tell what the signature was.'];
@@ -3394,12 +3573,22 @@
       case 'picked': return [1, `We picked through the debris.${e.found.length ? ' Found: ' + e.found.map(f => `${ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ') + '.' : ' Nothing worth keeping.'}${e.dmg ? ` A shard hit the hull (−${e.dmg}).` : ''}`];
       case 'debrisHit': return [2, `Debris hit the hull as we crossed the field (−${e.dmg} hull).`];
       case 'debrisClear': return [1, 'We threaded the debris field without a scratch.'];
+      case 'nebulaSteer': return e.d20 == null ? [e.dmg ? 2 : 1, e.dmg ? `A static discharge in the nebula ${e.name} hit the hull (−${e.dmg}).` : `We crossed the nebula ${e.name} blind, and nothing hit us.`]
+        : [e.dmg ? 2 : 1, `You steered the ship through the nebula ${e.name} by feel (the game rolled d20 ${e.d20} + ${e.bonus} vs ${e.dc}): ` + (e.dmg ? `a static discharge caught the hull anyway (−${e.dmg}).` : 'clean, not a spark touched us.')];
+      case 'nebulaHid': return [2, `A pirate ship came hunting, but lost us in the haze of the nebula ${e.name}.`];
+      case 'skimmed': return [1, `We skimmed the gas of the nebula ${e.name}.${e.found.length ? ' Found: ' + e.found.map(f => ITEM_DEFS[f.def].name).join(', ') + '.' : ' Nothing but haze this time.'}${e.dmg ? ` A spark hit the hull (−${e.dmg}).` : ''}`];
+      case 'outpostFuel': return [0, `Bought ${e.units} fuel at the outpost, at a steep price.`];
+      case 'outpostAir': return [0, 'Refilled the air at the outpost.'];
+      case 'outpostCharts': return [1, `The keeper of ${e.name} sold us the sector's charts.`];
+      case 'rumour': return [2, `${e.keeper} told us a rumour: ${e.what} in sector ${e.sector} (depth ${e.depth}). It is on our charts now.`];
+      case 'outpostNeed': return [2, `We brought ${e.what} to ${e.keeper} at the outpost ${e.name}; they paid ${e.pay} cr and were glad of it.`];
       case 'courseSet': return [2, `At the captain's word you set the autopilot ${e.desc} (${e.route}). The game flies it leg by leg and stops for trouble.`];
       case 'courseNo': return [2, `The captain asked you to fly ${COURSE_ASK[e.to] || (String(e.to).startsWith('ore:') ? 'to a ' + String(e.to).slice(4) + ' rock' : e.to)}, but the game cannot set that course: ${e.reason}`];
       case 'courseDone': return [1, `The autopilot got us there: ${e.desc}.`];
       case 'courseStopped': return [e.why === 'order' ? 1 : 2, `The autopilot is off (${COURSE_WHY[e.why] || e.why}${e.reason ? ': ' + e.reason : ''}); the captain has the helm.`];
       case 'arrive':
         if (e.target === 'station') return [1, 'We docked at the station.'];
+        if (e.target === 'poi' && e.kind === 'outpost') return [e.first ? 2 : 1, `We docked at the outpost ${e.name}.` + (e.first ? ` Its keeper, ${e.keeper}, lives out here alone.` : '')];
         if (e.target === 'poi') return [e.first ? 2 : 1, `We came alongside the wreck ${e.name}, a ${e.cls}.${e.first ? ' Nobody answers on any channel.' : ''}`];
         if (e.target === 'point') return [0, 'We stopped in open space.'];
         if (e.hazard) return [2, `We reached a cracked, hazardous ${ORES[e.ore].name} asteroid.`];
@@ -3756,7 +3945,7 @@
 
   function targetPos(state, target) {
     if (target.kind === 'station') return stationPos(state);
-    if (target.kind === 'poi') { const q = poiById(state, target.id); return q && q.kind === 'wreck' ? { x: q.x, y: q.y } : null; }   // 0.11.4
+    if (target.kind === 'poi') { const q = poiById(state, target.id); return q && (q.kind === 'wreck' || q.kind === 'outpost') ? { x: q.x, y: q.y } : null; }   // 0.11.4; 0.11.6 outposts
     if (target.kind === 'point') {   // 0.11.0: anywhere on the map — to look around
       if (!isFinite(target.x) || !isFinite(target.y)) return null;
       return { x: Math.round(Math.max(10, Math.min(CFG.mapW - 10, target.x))), y: Math.round(Math.max(10, Math.min(CFG.mapH - 10, target.y))) };
@@ -3772,6 +3961,7 @@
     const from = { x: state.pos.x, y: state.pos.y }, direct = [from, p];
     const debris = debrisOnPath(state, direct);   // 0.11.4: known debris fields on the straight line
     const c = Object.assign(cost(direct), { path: direct, debris, risk: debris.length ? 1 - debris.reduce((q, d) => q * (1 - d.chance), 1) : 0 });
+    if (nebulaOnPath(state, direct).length) c.nebula = { steer: steerChance(state), her: !!state.companion };   // 0.11.6
     if (debris.length) {
       const dp = detour(state, from, p), left = debrisOnPath(state, dp);
       c.around = Object.assign(cost(dp), { path: dp, debris: left, risk: left.length ? 1 - left.reduce((q, d) => q * (1 - d.chance), 1) : 0 });
@@ -3789,7 +3979,7 @@
     if (!auto) state.course = null;   // 0.11.3: the captain takes the helm
     if (target.kind === state.loc.kind && target.id === state.loc.id && target.kind !== 'point') return fail('Already here.');
     if (target.kind === 'asteroid') { const ra = sectorOf(state).asteroids[target.id]; if (ra && !rockSeen(state, ra)) return fail('Not charted yet: fly closer first.'); }
-    if (target.kind === 'poi') { const q = poiById(state, target.id); if (!q || q.kind !== 'wreck') return fail('Unknown target.'); if (!poiKnown(state, q)) return fail('Unknown signature: identify it first or fly closer.'); }
+    if (target.kind === 'poi') { const q = poiById(state, target.id); if (!q || (q.kind !== 'wreck' && q.kind !== 'outpost')) return fail('Unknown target.'); if (!poiKnown(state, q)) return fail('Unknown signature: identify it first or fly closer.'); }
     const c = travelCost(state, target, around);
     if (!c) return fail('Unknown target.');
     if (target.kind === 'point' && c.dist < 5) return fail('Already here.');
@@ -3799,6 +3989,7 @@
     state.act = { type: 'travel', from: { ...state.pos }, to: p, target: { kind: target.kind, id: target.id },
       elapsed: 0, duration: Math.max(1, c.time), fuelTotal: c.fuel, fuelSpent: 0 };
     if (c.path.length > 2) state.act.path = c.path.map(q => ({ x: Math.round(q.x), y: Math.round(q.y) }));   // 0.11.4: around a debris field
+    { const nb = nebulaOnPath(state, c.path); if (nb.length) state.act.nebula = nb.map(n => Object.assign({ id: n.id, at: n.at }, steerRoll(state))); }   // 0.11.6: her hands in the haze, fixed at departure
     if (c.debris.length) state.act.debris = c.debris.map(d => ({ id: d.id, at: d.at, dmg: roll(state) < d.chance ? POI.debris.dmg[0] + Math.floor(roll(state) * (POI.debris.dmg[1] - POI.debris.dmg[0] + 1)) : 0 }));   // fixed at departure
     state.loc = { kind: 'space' };
     const dressed = target.kind === 'asteroid' ? dressFor(state, 'work') : [];
@@ -3986,7 +4177,7 @@
     const act = state.act;
     if (act) {
       if (act.type === 'travel') energyAdd(state, -0.05 * dt);
-      if (act.type === 'drill' || act.type === 'scan' || act.type === 'scout' || act.type === 'probe' || act.type === 'salvage') energyAdd(state, -0.15 * dt);
+      if (act.type === 'drill' || act.type === 'scan' || act.type === 'scout' || act.type === 'probe' || act.type === 'salvage' || act.type === 'skim') energyAdd(state, -0.15 * dt);
       if (act.type === 'craft' && act.job.help) energyAdd(state, -0.05 * dt);
       if (state.companion) { const cz = cosiness(state); if (cz) stressAdd(state, -DECOR.perSec * cz * dt); }   // 0.7.1: a cosy ship
       if (state.companion) tipsyTick(state, dt);   // 0.9.2
@@ -4000,6 +4191,12 @@
         const charted = chartAround(state);   // 0.11.0: the fog lifts as you fly
         if (charted) events.push({ type: 'charted', rocks: charted });
         events.push(...spotPois(state));   // 0.11.4
+        for (const n of act.nebula || []) if (!n.done && t >= n.at) {   // 0.11.6: into the haze
+          n.done = true;
+          if (n.dmg) state.ship.hull = Math.max(0, state.ship.hull - n.dmg);
+          const q = poiById(state, n.id);
+          events.push({ type: 'nebulaSteer', name: q ? q.name : '', d20: n.d20, bonus: n.bonus, dc: NEB.dc, dmg: n.dmg });
+        }
         for (const d of act.debris || []) if (!d.done && t >= d.at) {   // 0.11.4: through a debris field
           d.done = true;
           if (d.dmg) { state.ship.hull = Math.max(0, state.ship.hull - d.dmg); events.push({ type: 'debrisHit', dmg: d.dmg }); }
@@ -4024,7 +4221,7 @@
           if (act.target.kind === 'station') dockRefill(state);
           state.stats.trips++;
           const ev = { type: 'arrive', target: act.target.kind };
-          if (act.target.kind === 'poi') { const q = poiById(state, act.target.id), m = poiMem(state, q); ev.name = q.name; ev.cls = q.cls; ev.first = !m.visited; m.visited = true; }
+          if (act.target.kind === 'poi') { const q = poiById(state, act.target.id), m = poiMem(state, q); ev.name = q.name; ev.cls = q.cls; ev.kind = q.kind; ev.keeper = q.keeper; ev.first = !m.visited; m.visited = true; }
           if (act.target.kind === 'asteroid') {
             const a = sectorOf(state).asteroids[act.target.id];
             ev.ore = a.ore; ev.hazard = a.hazard;
@@ -4045,6 +4242,8 @@
           events.push(...finishSalvage(state, act));
         } else if (act.type === 'pick') {
           events.push(...finishPick(state, act));
+        } else if (act.type === 'skim') {
+          events.push(...finishSkim(state, act));
         } else if (act.type === 'craft') {
           events.push(...finishCraft(state, act.job));
         } else if (act.type === 'together') {
@@ -4273,7 +4472,7 @@
 
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
-    hash32, mulberry32, sectorName, POI, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
+    hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
