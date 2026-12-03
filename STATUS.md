@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.11.6** · A nebula (blind sensors, pirates lose you, she steers through by a roll, luminite in the gas, a view to watch together) and an outpost (a keeper with a need, fuel and air at a price, charts, rumours of the next sector) · 2026-12-03
+Build: **0.11.7** · Time together: the scene plays as it begins, so you talk with her while the time runs; ⏩ skip to the end · 2026-12-03
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.11.6) at a glance
+## The game today (0.11.7) at a glance
 - **World (0.11.0, the open sector):** a big sector (1000×1200) with the station anywhere and rocks in 3-5 fields (common ore near the station, richer and riskier farther); fog: the station's charts cover its neighbourhood, the rest is what the ship has seen (kept in the save); a flight to any point to look around; the map is a camera (pinch, drag, double tap, wheel, buttons ＋ － ⤢ ◎) and fills the free screen height. Procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
@@ -27,7 +27,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. Map 2.0 step 2 (agreed 03.12, with gameplay depth): 0.11.4 ✓ signatures, wrecks, debris fields; (0.11.5 went to a fix: her own idea, see history); 0.11.6 ✓ a nebula and an outpost; next 0.11.7 — a pirate lair with a named leader who remembers you (avoid / pay tribute / tip off the station / raid when weak).
+1. Map 2.0 step 2 (agreed 03.12, with gameplay depth): 0.11.4 ✓ signatures, wrecks, debris fields; (0.11.5 went to a fix: her own idea, see history); 0.11.6 ✓ a nebula and an outpost; (0.11.7 went to the owner's note: scenes at the start); next 0.11.8 — a pirate lair with a named leader who remembers you (avoid / pay tribute / tip off the station / raid when weak).
 1b. Layer 0.11, the open sector (preview approved 03.12): next step 2 — points of interest (a wreck as a place, a nebula, a debris field, an outpost, a pirate lair); step 3 — station functions (market, refinery, shipyard, med bay, bar, black market) and 2-3 factions as a property of the stations, standing with a faction. One station per sector stays.
 1a. Then layer 0.10's dangerous contracts on those places: rescue a ship, hunt a named pirate who remembers you, escort; chains through people (a rescued captain offers work later), light factions and reputation. To agree with the owner which one first.
 2. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
@@ -78,6 +78,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.11.7 — time together without the wait (owner's note: "waiting 30 s like a fool for the scene")
+- The scene of an activity (coffee, music, stars, a night together…) now plays as it begins: `startActivity` gives `togetherStart` a `scene` (and `first`, `loves`, intimate rules), told to her with importance 3 ("play it as it begins, leave room for the captain, do not wrap it up"), so the captain reads and answers while the game time runs. At the end the event carries `played`: she only knows how it ended (no second call), unless something new happened then (a tipsy turn, a finished project) — then a line or two. The card game keeps its scene at the end (the result is the point). `TOGETHER_FIRSTS` moved to module level.
+- UI: "⏩ Skip to the end" on the activity card (interior and map): the same ticks run at once, so the same game time passes and nothing is skipped; the map card now names the activity (it said "FTL jump" before).
+- Tests: logic 179; `ui.interior` skips the coffee.
 
 ## 0.11.6 — a nebula and an outpost (map 2.0 step 2, part 2)
 - Logic: `genPois` adds a nebula (`n0`: radius 130–190, a name) and an outpost (`o0`: name, keeper, trait) from their own stream `'poi2'` after the 0.11.4 places (which stay put); `NEB` (sense ×0.35, steer dc 11, discharge 3–8, skim 20 s / 2 fuel / twice a day, 60% a find, 15% a spark), `inNebula` / `nearNebula`, `senseRadius` shrinks inside, `maybeEncounter` turns pirates into `nebulaHid` inside, `nebulaOnPath` + `steerRoll` (act `nebula`, fixed at departure) → event `nebulaSteer`, `travelCost(...).nebula` (her odds), `skimNebula` (act `skim`) → `skimmed`; activity `nebula` (`nearNebula`, moment). `OUTPOST` (fuel ×3, air 15 + 5/depth, charts 60 × (1 + 0.3 depth), rumour 25, needs every 2 game days), `atOutpost`, `outpostView` (keeper line `OUTPOST_SAY`), `outpostNeed` / `outpostGive` (pays, a free rumour), `outpostFuel`, `outpostAir`, `outpostCharts` (reveals the fields and places; finds as `bought`), `rumourOf` / `outpostRumour` (a real place of the next sector marked found, a `fact` for her memory); travel to an outpost as `{ kind: 'poi' }`; `getState` places and location.

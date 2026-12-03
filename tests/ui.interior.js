@@ -38,6 +38,10 @@ const C = require('../src/companion.js');
   const a0 = (await saved()).companion.rel.affinity;
   await page.locator('#screen-interior button', { hasText: /^Coffee and a talk/ }).click(); await page.waitForTimeout(200);
   if ((await saved()).act?.type !== 'together') errors.push('the activity did not start');
+  // 0.11.7: no need to watch it — skip to the end (the same game time passes at once)
+  const t0 = (await saved()).time;
+  await page.locator('#screen-interior button', { hasText: /Skip to the end/ }).click(); await page.waitForTimeout(200);
+  { const st = await saved(); if (st.act) errors.push('skip did not finish the activity'); else if (st.time - t0 < SD.ACTIVITIES.coffee.time - 1) errors.push('skip did not pass the game time'); }
   await page.waitForFunction(() => !JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).act, null, { timeout: 60000 }).catch(() => errors.push('the activity never finished'));
   await page.waitForTimeout(300);
   const end = await saved();

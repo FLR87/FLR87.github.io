@@ -349,7 +349,7 @@ function handle(events) {
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
       case 'craftStart': sys('Work started at the workbench.'); break;
       case 'askWear': sys(e.line); break;
-      case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '')); break;
+      case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '')); if (e.scene && !e.speed && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;   // 0.11.7: the scene plays as it begins
       case 'roomBuilt': sys(`Fitted: ${e.name}.`); break;
       case 'togetherNo': sys(e.line); break;
       case 'cabinAsk': sys(e.line); if (typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
@@ -474,6 +474,11 @@ function doActivity(key, scene) {
   if (r.events[0].type === 'togetherNo' && typeof maybeReact === 'function' && live()) maybeReact(true);
   render();
 }
+// 0.11.7: time together need not be watched: the same game time passes at once (the same ticks, so nothing is skipped)
+function skipTogether() {
+  for (let n = 0; n < 20000 && state.act && state.act.type === 'together'; n++) { const ev = SD.tick(state, 0.5); if (ev.length) onEvents(ev); }
+  save(); panelKey = ''; mapKey = ''; interiorKey = ''; render(); maybeReact();
+}
 // ---------- 0.9.1: the card game Speed on screen ----------
 let speedUI = null;
 const RANK = r => ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' })[r] || String(r);
@@ -546,7 +551,7 @@ function renderInterior() {
   interiorKey = key; handlers = {};
   const mode = cs().settings.sceneMode || 'ask';
   let h = `<div class="cbhead"><div><b>Aboard the ship</b><br><small>Time together: it costs game time; she can say no</small></div>${button('Back', closeInterior)}</div>`;
-  if (a && a.type === 'together') h += `<div class="card"><h3>${esc(SD.ACTIVITIES[a.key].name)}</h3><p>Together with <span data-notr>${esc(her)}</span> · ~${Math.ceil(a.duration - a.elapsed)}s</p><div class="progress"><div style="width:${(a.elapsed / a.duration * 100).toFixed(0)}%"></div></div></div>`;
+  if (a && a.type === 'together') h += `<div class="card"><h3>${esc(SD.ACTIVITIES[a.key].name)}</h3><p>Together with <span data-notr>${esc(her)}</span> · ~${Math.ceil(a.duration - a.elapsed)}s</p><div class="progress"><div style="width:${(a.elapsed / a.duration * 100).toFixed(0)}%"></div></div><div class="btns one" style="margin-top:8px">${button('⏩ Skip to the end', skipTogether, null, { sub: 'the game time passes at once' })}</div></div>`;
   else if (a) h += `<p class="t2">The ship is busy (${esc(a.type)}): activities wait until it is done.</p>`;
   const tip = { tipsy: 'a little tipsy', merry: 'merry', drunk: 'drunk', wasted: 'very drunk' };
   h += `<p class="t2">${WATCH_ICON[v.watch.watch]} <span>${cap1(v.watch.watch)} watch, day ${v.watch.day}</span>` + (v.tipsy.her !== 'sober' ? ` · <span data-notr>${esc(her)}</span>: <span>${tip[v.tipsy.her]}</span>` : '') +
@@ -836,12 +841,13 @@ function renderPanel() {
   } else if (a) {
     const label = a.type === 'probe' ? 'Her drone is probing the signature' : a.type === 'scout' ? 'Her drones are inside the wreck' : a.type === 'salvage' ? `Salvaging: ${SD.POI.sections[a.section].name}` : a.type === 'pick' ? 'Picking through the debris' : a.type === 'skim' ? 'Skimming the nebula gas'
       : a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : a.target.kind === 'point' ? 'Heading into open space' : a.target.kind === 'poi' ? ((sec.pois || []).find(x => x.id === a.target.id) || {}).kind === 'outpost' ? 'En route to the outpost' : 'En route to the wreck' : 'En route to asteroid')
-      : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : a.type === 'craft' ? 'Working at the workbench' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
+      : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : a.type === 'craft' ? 'Working at the workbench' : a.type === 'together' ? SD.ACTIVITIES[a.key].name : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
     const cv = SD.courseView(state);   // 0.11.3: the autopilot she flies on the captain's order
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
       (cv ? `<p class="t2">🧭 <span>Autopilot</span>: <span>${esc(cv.desc)}</span> · <span>leg ${cv.step} of ${cv.of}</span></p>` : '') +
       (a.type === 'travel' || cv ? `<div class="btns${a.type === 'travel' && cv ? '' : ' one'}">` + (a.type === 'travel' ? button('Stop engines', () => act('stopTravel'), null, { sub: 'halt here, keep unused fuel' }) : '') +
-        (cv ? button('Autopilot off', () => act('cancelCourse'), null, { sub: 'finish this leg, then wait' }) : '') + `</div>` : '') + `</div>`;
+        (cv ? button('Autopilot off', () => act('cancelCourse'), null, { sub: 'finish this leg, then wait' }) : '') + `</div>` : '') +
+      (a.type === 'together' ? `<div class="btns one">${button('⏩ Skip to the end', skipTogether, null, { sub: 'the game time passes at once' })}</div>` : '') + `</div>`;
   } else if (sel) {
     const c = SD.travelCost(state, sel);
     let title, info;

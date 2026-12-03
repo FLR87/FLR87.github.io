@@ -1678,6 +1678,12 @@ I18N.add('ru', {
   "Watch the nebula from the bridge": "Смотреть на туманность с мостика",
 });
 
+// 0.11.7: time together without the wait
+I18N.add('ru', {
+  "⏩ Skip to the end": "⏩ Перемотать до конца",
+  "the game time passes at once": "игровое время пройдёт сразу",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -2968,6 +2974,12 @@ I18N.add('uk', {
   "Watch the nebula from the bridge": "Дивитися на туманність із містка",
 });
 
+// 0.11.7: time together without the wait
+I18N.add('uk', {
+  "⏩ Skip to the end": "⏩ Перемотати до кінця",
+  "the game time passes at once": "ігровий час мине одразу",
+});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -2975,7 +2987,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.11.6.118';      // game build, shown in-game and in the file name
+  const BUILD = '0.11.7.119';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -4492,6 +4504,8 @@ I18N.add('uk', {
     return w ? 'wish' : null;
   }
   const offerKeys = state => state.act || state.encounter || !state.companion ? [] : Object.keys(ACTIVITIES).filter(k => lightAct(k) && !activityCheck(state, k));
+  const TOGETHER_FIRSTS = { stars: 'the first time you watched the stars together', dance: 'your first dance together', drink: 'your first drink together', cards: 'your first game of Speed', nebula: 'the first time you watched a nebula together', garden: 'the first time you gardened together',
+      night: 'your first night together', love: 'your first time together', shower: 'your first shower together', zerog: 'the first time in zero-g together' };
   function startActivity(state, key, scene) {
     const why = activityCheck(state, key);
     if (why) return fail(why);
@@ -4513,8 +4527,13 @@ I18N.add('uk', {
       together(state).speed = Object.assign(together(state).speed || { captain: 0, her: 0 }, { live: { seed, outcome: ck.outcome, line: ck.line, scene: scene !== false } });
       return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, idea, speed: { seed, her: speedPace(state) } }] };
     }
-    state.act = { type: 'together', key, elapsed: 0, duration: A.time, outcome: ck.outcome, line: ck.line, scene: scene !== false, used };
-    return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used, idea }] };
+    // 0.11.7: the scene plays as it begins, so the captain talks with her while the game time runs, not after it
+    const sceneStart = scene !== false && !!state.companion;
+    state.act = { type: 'together', key, elapsed: 0, duration: A.time, outcome: ck.outcome, line: ck.line, scene: scene !== false, sceneStart, used };
+    const T = together(state), c = state.companion;
+    return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used, idea, scene: sceneStart, time: A.time,
+      loves: lovesIt(state, key), first: !!TOGETHER_FIRSTS[key] && !(T.moments || []).some(m => m.key === key) ? TOGETHER_FIRSTS[key] : null,
+      intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null }] };
   }
   // ---------- 0.9.2: ship watches — the phase of the game day ----------
   const WATCHES = ['morning', 'day', 'evening', 'night'];
@@ -4840,8 +4859,7 @@ I18N.add('uk', {
       projectStep = { n: pr.n, of: P.sessions, done: pr.done, name: P.name, result: P.result };
     }
     // 0.9.2: a first time worth remembering
-    const firsts = { stars: 'the first time you watched the stars together', dance: 'your first dance together', drink: 'your first drink together', cards: 'your first game of Speed', nebula: 'the first time you watched a nebula together', garden: 'the first time you gardened together',
-      night: 'your first night together', love: 'your first time together', shower: 'your first shower together', zerog: 'the first time in zero-g together' };
+    const firsts = TOGETHER_FIRSTS;
     if (act.key === 'night' && act.outcome !== 'refused') cabin(state).nights++;   // 0.9.3
     let mo = act.outcome !== 'refused' && firsts[act.key] ? moment(state, act.key, firsts[act.key]) : null;
     if (projectStep && projectStep.done) mo = moment(state, 'project_' + A.project, PROJECTS[A.project].moment);
@@ -4849,7 +4867,7 @@ I18N.add('uk', {
     const te = act.key === 'drink' ? tipsyEvent(state) : null;
     if (ch.length) updateStage(state);
     if (A.harvest && projectDone(state, 'garden')) addItem(state, A.harvest, 1, { origin: 'crafted', owner: 'ship', q: 2 });   // a real garden: twice the harvest
-    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, healed: healed ? healed.energy : undefined, scene: act.scene || !!mo || !!te, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
+    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, healed: healed ? healed.energy : undefined, scene: act.sceneStart ? !!te || !!(projectStep && projectStep.done) : act.scene || !!mo || !!te, played: !!act.sceneStart, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
       watch: watchBoost ? watchOf(state) : null, toast: cel, tipsy: act.key === 'drink' ? tipsyStage(state, 'her') : null, tipsyEvent: te ? te.text : null, project: projectStep, moment: mo ? mo.text : null,
       fact: mo ? `A moment I keep: ${mo.text} with the captain.` : te && te.fact ? te.fact : null,
       intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null, shared: A.invite ? cabin(state).shared : null,
@@ -6602,14 +6620,18 @@ I18N.add('uk', {
         (e.project ? (e.project.done ? ` You finished it together: ${e.project.result}. A real thing you made together.` : ` Progress on the project: ${e.project.n}/${e.project.of}.`) : '') +
         (e.moment ? ` This is a moment you will keep: ${e.moment}. Play it out fully.` : '') +
         (e.intimate ? (e.offscreen ? ' Keep the intimate part off-screen (a fade to black, a warm mention afterwards); no description.' : ' Adult mode is on: you may describe it openly, within the safety rules, between adults, as yourself; only what the game decided happened.') + ' Afterwards: closeness and care.' : '') +
-        (e.outcome === 'partial' ? '. You went along, but your heart was not quite in it.' : e.loves ? '. You love this.' : '.') + (e.again ? ' (Again today: it is nice, but not new.)' : '') + (e.scene ? ' Play the moment out: a short scene, in character.' : '')];
+        (e.outcome === 'partial' ? '. You went along, but your heart was not quite in it.' : e.loves ? '. You love this.' : '.') + (e.again ? ' (Again today: it is nice, but not new.)' : '') + (e.played ? (e.scene ? ' You already played this scene as it began; now only a line or two about how it ended.' : ' (The scene was already played as it began: it is over now.)') : e.scene ? ' Play the moment out: a short scene, in character.' : '')];
       case 'togetherNo': return [2, `The captain suggested: ${e.name.toLowerCase()}. You said no for now (the game decided; play it in character, kindly or not).`];
       case 'cabinAsk': return [2, e.yes ? 'The captain asked to come into your cabin, and you said yes: it is open to them tonight.' : 'The captain asked to come into your cabin. Not tonight: you said no (the game decided; play it in character, kindly).'];
       case 'cabinShare': return [3, e.yes ? (e.hers ? 'You asked the captain to share your cabin, and they said yes. You live in one cabin now.' : 'The captain asked you to share a cabin, and you said yes. You live in one cabin now.') + ' A big step: play it out.'
         : e.declined ? 'You asked the captain to share a cabin; they said not yet. It stings a little, but you understand.' : 'The captain asked you to share a cabin. Not yet: you said no (the game decided; play it kindly, it is not a no to them).'];
       case 'cabinOffer': return [3, 'You feel ready to ask the captain to share your cabin, to live together aboard. Ask them, in your own words.'];
       case 'cabinLost': return [3, 'You have drifted apart, and you moved back into your own cabin. Say it, in your own way.'];
-      case 'togetherStart': return [e.idea || e.chat ? 1 : 0, `You and the captain began: ${e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes).' : e.idea === 'wish' ? ' (what you wanted).' : '.')];
+      case 'togetherStart': if (e.scene && !e.speed) return [3, `You and the captain are starting now: ${e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes)' : e.idea === 'wish' ? ' (what you wanted)' : '') + (e.used ? ` (using ${e.used})` : '') +
+          `. It takes a while of game time; the game counts it and will tell you how it ended. Play the scene as it begins and goes on, in character, and leave room for the captain to answer; do not wrap it up yet.` +
+          (e.first ? ` It is a first for you two: ${e.first}. Make it count.` : '') + (e.outcome === 'partial' ? ' You went along, but your heart is not quite in it.' : e.loves ? ' You love this.' : '') +
+          (e.intimate ? (e.offscreen ? ' Keep the intimate part off-screen (a fade to black, a warm mention afterwards); no description.' : ' Adult mode is on: you may describe it openly, within the safety rules, between adults, as yourself; only what the game decided happened.') : '')];
+        return [e.idea || e.chat ? 1 : 0, `You and the captain began: ${e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes).' : e.idea === 'wish' ? ' (what you wanted).' : '.')];
       case 'herDressed': return [1, `You changed into ${e.names.join(', ')} for the work ahead.`];
       case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'dressed': return [1, `The captain put on ${e.name}.`];
@@ -8688,7 +8710,7 @@ function handle(events) {
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
       case 'craftStart': sys('Work started at the workbench.'); break;
       case 'askWear': sys(e.line); break;
-      case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '')); break;
+      case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '')); if (e.scene && !e.speed && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;   // 0.11.7: the scene plays as it begins
       case 'roomBuilt': sys(`Fitted: ${e.name}.`); break;
       case 'togetherNo': sys(e.line); break;
       case 'cabinAsk': sys(e.line); if (typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
@@ -8813,6 +8835,11 @@ function doActivity(key, scene) {
   if (r.events[0].type === 'togetherNo' && typeof maybeReact === 'function' && live()) maybeReact(true);
   render();
 }
+// 0.11.7: time together need not be watched: the same game time passes at once (the same ticks, so nothing is skipped)
+function skipTogether() {
+  for (let n = 0; n < 20000 && state.act && state.act.type === 'together'; n++) { const ev = SD.tick(state, 0.5); if (ev.length) onEvents(ev); }
+  save(); panelKey = ''; mapKey = ''; interiorKey = ''; render(); maybeReact();
+}
 // ---------- 0.9.1: the card game Speed on screen ----------
 let speedUI = null;
 const RANK = r => ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' })[r] || String(r);
@@ -8885,7 +8912,7 @@ function renderInterior() {
   interiorKey = key; handlers = {};
   const mode = cs().settings.sceneMode || 'ask';
   let h = `<div class="cbhead"><div><b>Aboard the ship</b><br><small>Time together: it costs game time; she can say no</small></div>${button('Back', closeInterior)}</div>`;
-  if (a && a.type === 'together') h += `<div class="card"><h3>${esc(SD.ACTIVITIES[a.key].name)}</h3><p>Together with <span data-notr>${esc(her)}</span> · ~${Math.ceil(a.duration - a.elapsed)}s</p><div class="progress"><div style="width:${(a.elapsed / a.duration * 100).toFixed(0)}%"></div></div></div>`;
+  if (a && a.type === 'together') h += `<div class="card"><h3>${esc(SD.ACTIVITIES[a.key].name)}</h3><p>Together with <span data-notr>${esc(her)}</span> · ~${Math.ceil(a.duration - a.elapsed)}s</p><div class="progress"><div style="width:${(a.elapsed / a.duration * 100).toFixed(0)}%"></div></div><div class="btns one" style="margin-top:8px">${button('⏩ Skip to the end', skipTogether, null, { sub: 'the game time passes at once' })}</div></div>`;
   else if (a) h += `<p class="t2">The ship is busy (${esc(a.type)}): activities wait until it is done.</p>`;
   const tip = { tipsy: 'a little tipsy', merry: 'merry', drunk: 'drunk', wasted: 'very drunk' };
   h += `<p class="t2">${WATCH_ICON[v.watch.watch]} <span>${cap1(v.watch.watch)} watch, day ${v.watch.day}</span>` + (v.tipsy.her !== 'sober' ? ` · <span data-notr>${esc(her)}</span>: <span>${tip[v.tipsy.her]}</span>` : '') +
@@ -9175,12 +9202,13 @@ function renderPanel() {
   } else if (a) {
     const label = a.type === 'probe' ? 'Her drone is probing the signature' : a.type === 'scout' ? 'Her drones are inside the wreck' : a.type === 'salvage' ? `Salvaging: ${SD.POI.sections[a.section].name}` : a.type === 'pick' ? 'Picking through the debris' : a.type === 'skim' ? 'Skimming the nebula gas'
       : a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : a.target.kind === 'point' ? 'Heading into open space' : a.target.kind === 'poi' ? ((sec.pois || []).find(x => x.id === a.target.id) || {}).kind === 'outpost' ? 'En route to the outpost' : 'En route to the wreck' : 'En route to asteroid')
-      : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : a.type === 'craft' ? 'Working at the workbench' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
+      : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : a.type === 'craft' ? 'Working at the workbench' : a.type === 'together' ? SD.ACTIVITIES[a.key].name : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
     const cv = SD.courseView(state);   // 0.11.3: the autopilot she flies on the captain's order
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
       (cv ? `<p class="t2">🧭 <span>Autopilot</span>: <span>${esc(cv.desc)}</span> · <span>leg ${cv.step} of ${cv.of}</span></p>` : '') +
       (a.type === 'travel' || cv ? `<div class="btns${a.type === 'travel' && cv ? '' : ' one'}">` + (a.type === 'travel' ? button('Stop engines', () => act('stopTravel'), null, { sub: 'halt here, keep unused fuel' }) : '') +
-        (cv ? button('Autopilot off', () => act('cancelCourse'), null, { sub: 'finish this leg, then wait' }) : '') + `</div>` : '') + `</div>`;
+        (cv ? button('Autopilot off', () => act('cancelCourse'), null, { sub: 'finish this leg, then wait' }) : '') + `</div>` : '') +
+      (a.type === 'together' ? `<div class="btns one">${button('⏩ Skip to the end', skipTogether, null, { sub: 'the game time passes at once' })}</div>` : '') + `</div>`;
   } else if (sel) {
     const c = SD.travelCost(state, sel);
     let title, info;

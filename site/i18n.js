@@ -1474,6 +1474,12 @@ I18N.add('ru', {
   "Watch the nebula from the bridge": "Смотреть на туманность с мостика",
 });
 
+// 0.11.7: time together without the wait
+I18N.add('ru', {
+  "⏩ Skip to the end": "⏩ Перемотать до конца",
+  "the game time passes at once": "игровое время пройдёт сразу",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -2762,4 +2768,10 @@ I18N.add('uk', {
   "Not enough: {#a} of {#b}.": "Замало: {a} з {b}.",
   "Only inside or beside a nebula.": "Лише в туманності або поруч із нею.",
   "Watch the nebula from the bridge": "Дивитися на туманність із містка",
+});
+
+// 0.11.7: time together without the wait
+I18N.add('uk', {
+  "⏩ Skip to the end": "⏩ Перемотати до кінця",
+  "the game time passes at once": "ігровий час мине одразу",
 });

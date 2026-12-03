@@ -3158,6 +3158,28 @@ test('0.11.6 the outpost: fuel at triple price, air, charts once, a rumour of th
   assert.ok(!SD.outpostNeed(s, o).done);
 });
 
+test('0.11.7: a scene of time together plays as it begins (the captain talks while the time runs); the end only says how it went', () => {
+  let s = null, r = null;
+  for (let sd = 1; sd < 200 && !r; sd++) { s = benchAt(sd); s.time = 5000; s.companion.wants.active = []; const x = SD.startActivity(s, 'coffee', true); if (x.events[0].type === 'togetherStart') r = x; }
+  const e = r.events[0];
+  assert.ok(e.scene && s.act.sceneStart);
+  const [imp, text] = SD.eventInfo(e);
+  assert.ok(imp >= 2 && /starting now: coffee and a talk/.test(text) && /do not wrap it up yet/.test(text), text);
+  const end = run(s, 60).find(x => x.type === 'together');
+  assert.ok(end && end.played && !end.scene, JSON.stringify(end));
+  const [i2, t2] = SD.eventInfo(end);
+  assert.ok(i2 < 2 && /already played/.test(t2), 'no second scene at the end: ' + t2);
+  // a short note (no scene): nothing at the start, as before
+  let u = null, q = null;
+  for (let sd = 1; sd < 200 && !q; sd++) { u = benchAt(sd); u.time = 5000; u.companion.wants.active = []; const x = SD.startActivity(u, 'coffee', false); if (x.events[0].type === 'togetherStart') q = x; }
+  assert.ok(!q.events[0].scene && SD.eventInfo(q.events[0])[0] < 2);
+  // a first time is told at the start
+  const v = benchAt(7); v.time = 5000; v.companion.wants.active = []; SD.setStartStage(v, 'friends');
+  SD.applyCompanionMeta(v, { offer: 'stars' }); v.loc = { kind: 'space' };
+  const st = SD.startActivity(v, 'stars', true);
+  assert.ok(st.ok && st.events[0].first && /a first for you two/.test(SD.eventInfo(st.events[0])[1]));
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

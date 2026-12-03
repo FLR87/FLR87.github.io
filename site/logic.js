@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.11.6.118';      // game build, shown in-game and in the file name
+  const BUILD = '0.11.7.119';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1520,6 +1520,8 @@
     return w ? 'wish' : null;
   }
   const offerKeys = state => state.act || state.encounter || !state.companion ? [] : Object.keys(ACTIVITIES).filter(k => lightAct(k) && !activityCheck(state, k));
+  const TOGETHER_FIRSTS = { stars: 'the first time you watched the stars together', dance: 'your first dance together', drink: 'your first drink together', cards: 'your first game of Speed', nebula: 'the first time you watched a nebula together', garden: 'the first time you gardened together',
+      night: 'your first night together', love: 'your first time together', shower: 'your first shower together', zerog: 'the first time in zero-g together' };
   function startActivity(state, key, scene) {
     const why = activityCheck(state, key);
     if (why) return fail(why);
@@ -1541,8 +1543,13 @@
       together(state).speed = Object.assign(together(state).speed || { captain: 0, her: 0 }, { live: { seed, outcome: ck.outcome, line: ck.line, scene: scene !== false } });
       return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, idea, speed: { seed, her: speedPace(state) } }] };
     }
-    state.act = { type: 'together', key, elapsed: 0, duration: A.time, outcome: ck.outcome, line: ck.line, scene: scene !== false, used };
-    return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used, idea }] };
+    // 0.11.7: the scene plays as it begins, so the captain talks with her while the game time runs, not after it
+    const sceneStart = scene !== false && !!state.companion;
+    state.act = { type: 'together', key, elapsed: 0, duration: A.time, outcome: ck.outcome, line: ck.line, scene: scene !== false, sceneStart, used };
+    const T = together(state), c = state.companion;
+    return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used, idea, scene: sceneStart, time: A.time,
+      loves: lovesIt(state, key), first: !!TOGETHER_FIRSTS[key] && !(T.moments || []).some(m => m.key === key) ? TOGETHER_FIRSTS[key] : null,
+      intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null }] };
   }
   // ---------- 0.9.2: ship watches — the phase of the game day ----------
   const WATCHES = ['morning', 'day', 'evening', 'night'];
@@ -1868,8 +1875,7 @@
       projectStep = { n: pr.n, of: P.sessions, done: pr.done, name: P.name, result: P.result };
     }
     // 0.9.2: a first time worth remembering
-    const firsts = { stars: 'the first time you watched the stars together', dance: 'your first dance together', drink: 'your first drink together', cards: 'your first game of Speed', nebula: 'the first time you watched a nebula together', garden: 'the first time you gardened together',
-      night: 'your first night together', love: 'your first time together', shower: 'your first shower together', zerog: 'the first time in zero-g together' };
+    const firsts = TOGETHER_FIRSTS;
     if (act.key === 'night' && act.outcome !== 'refused') cabin(state).nights++;   // 0.9.3
     let mo = act.outcome !== 'refused' && firsts[act.key] ? moment(state, act.key, firsts[act.key]) : null;
     if (projectStep && projectStep.done) mo = moment(state, 'project_' + A.project, PROJECTS[A.project].moment);
@@ -1877,7 +1883,7 @@
     const te = act.key === 'drink' ? tipsyEvent(state) : null;
     if (ch.length) updateStage(state);
     if (A.harvest && projectDone(state, 'garden')) addItem(state, A.harvest, 1, { origin: 'crafted', owner: 'ship', q: 2 });   // a real garden: twice the harvest
-    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, healed: healed ? healed.energy : undefined, scene: act.scene || !!mo || !!te, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
+    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, healed: healed ? healed.energy : undefined, scene: act.sceneStart ? !!te || !!(projectStep && projectStep.done) : act.scene || !!mo || !!te, played: !!act.sceneStart, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
       watch: watchBoost ? watchOf(state) : null, toast: cel, tipsy: act.key === 'drink' ? tipsyStage(state, 'her') : null, tipsyEvent: te ? te.text : null, project: projectStep, moment: mo ? mo.text : null,
       fact: mo ? `A moment I keep: ${mo.text} with the captain.` : te && te.fact ? te.fact : null,
       intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null, shared: A.invite ? cabin(state).shared : null,
@@ -3630,14 +3636,18 @@
         (e.project ? (e.project.done ? ` You finished it together: ${e.project.result}. A real thing you made together.` : ` Progress on the project: ${e.project.n}/${e.project.of}.`) : '') +
         (e.moment ? ` This is a moment you will keep: ${e.moment}. Play it out fully.` : '') +
         (e.intimate ? (e.offscreen ? ' Keep the intimate part off-screen (a fade to black, a warm mention afterwards); no description.' : ' Adult mode is on: you may describe it openly, within the safety rules, between adults, as yourself; only what the game decided happened.') + ' Afterwards: closeness and care.' : '') +
-        (e.outcome === 'partial' ? '. You went along, but your heart was not quite in it.' : e.loves ? '. You love this.' : '.') + (e.again ? ' (Again today: it is nice, but not new.)' : '') + (e.scene ? ' Play the moment out: a short scene, in character.' : '')];
+        (e.outcome === 'partial' ? '. You went along, but your heart was not quite in it.' : e.loves ? '. You love this.' : '.') + (e.again ? ' (Again today: it is nice, but not new.)' : '') + (e.played ? (e.scene ? ' You already played this scene as it began; now only a line or two about how it ended.' : ' (The scene was already played as it began: it is over now.)') : e.scene ? ' Play the moment out: a short scene, in character.' : '')];
       case 'togetherNo': return [2, `The captain suggested: ${e.name.toLowerCase()}. You said no for now (the game decided; play it in character, kindly or not).`];
       case 'cabinAsk': return [2, e.yes ? 'The captain asked to come into your cabin, and you said yes: it is open to them tonight.' : 'The captain asked to come into your cabin. Not tonight: you said no (the game decided; play it in character, kindly).'];
       case 'cabinShare': return [3, e.yes ? (e.hers ? 'You asked the captain to share your cabin, and they said yes. You live in one cabin now.' : 'The captain asked you to share a cabin, and you said yes. You live in one cabin now.') + ' A big step: play it out.'
         : e.declined ? 'You asked the captain to share a cabin; they said not yet. It stings a little, but you understand.' : 'The captain asked you to share a cabin. Not yet: you said no (the game decided; play it kindly, it is not a no to them).'];
       case 'cabinOffer': return [3, 'You feel ready to ask the captain to share your cabin, to live together aboard. Ask them, in your own words.'];
       case 'cabinLost': return [3, 'You have drifted apart, and you moved back into your own cabin. Say it, in your own way.'];
-      case 'togetherStart': return [e.idea || e.chat ? 1 : 0, `You and the captain began: ${e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes).' : e.idea === 'wish' ? ' (what you wanted).' : '.')];
+      case 'togetherStart': if (e.scene && !e.speed) return [3, `You and the captain are starting now: ${e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes)' : e.idea === 'wish' ? ' (what you wanted)' : '') + (e.used ? ` (using ${e.used})` : '') +
+          `. It takes a while of game time; the game counts it and will tell you how it ended. Play the scene as it begins and goes on, in character, and leave room for the captain to answer; do not wrap it up yet.` +
+          (e.first ? ` It is a first for you two: ${e.first}. Make it count.` : '') + (e.outcome === 'partial' ? ' You went along, but your heart is not quite in it.' : e.loves ? ' You love this.' : '') +
+          (e.intimate ? (e.offscreen ? ' Keep the intimate part off-screen (a fade to black, a warm mention afterwards); no description.' : ' Adult mode is on: you may describe it openly, within the safety rules, between adults, as yourself; only what the game decided happened.') : '')];
+        return [e.idea || e.chat ? 1 : 0, `You and the captain began: ${e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes).' : e.idea === 'wish' ? ' (what you wanted).' : '.')];
       case 'herDressed': return [1, `You changed into ${e.names.join(', ')} for the work ahead.`];
       case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'dressed': return [1, `The captain put on ${e.name}.`];

@@ -1287,3 +1287,9 @@ I18N.add('uk', {
   "Only inside or beside a nebula.": "Лише в туманності або поруч із нею.",
   "Watch the nebula from the bridge": "Дивитися на туманність із містка",
 });
+
+// 0.11.7: time together without the wait
+I18N.add('uk', {
+  "⏩ Skip to the end": "⏩ Перемотати до кінця",
+  "the game time passes at once": "ігровий час мине одразу",
+});
