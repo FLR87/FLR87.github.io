@@ -1036,3 +1036,22 @@ I18N.add('ru', {
   "Told you it came out well.": "Говорила же, вышло хорошо.",
   "Our work. I am a little proud of it.": "Наша работа. Я немного ею горжусь.",
 });
+
+// ---- 0.11.0: the open sector ----
+I18N.add('ru', {
+  "Zoom in": "Приблизить",
+  "Zoom out": "Отдалить",
+  "Whole sector": "Весь сектор",
+  "To the ship": "К кораблю",
+  "whole sector": "весь сектор",
+  "uncharted": "не разведано",
+  "Open space": "Открытый космос",
+  "Charted space, nothing marked here.": "Разведанное пространство, здесь ничего не отмечено.",
+  "Uncharted. Fly there and the sensors will chart what is around.": "Не разведано. Долети туда — сенсоры нанесут на карту, что вокруг.",
+  "Heading into open space": "Курс в открытый космос",
+  "Stopped in open space.": "Остановились в открытом космосе.",
+  "Sensors charted {n} new rock.": "Сенсоры нанесли на карту {n} {n|новую скалу|новые скалы|новых скал}.",
+  "Sensors charted {n} new rocks.": "Сенсоры нанесли на карту {n} {n|новую скалу|новые скалы|новых скал}.",
+  "Not charted yet: fly closer first.": "Ещё не разведано: сначала подлети ближе.",
+  "The sectors were charted anew in this version: the rocks moved, so the ship waits at the station. Pinch or use the buttons to zoom the map; tap anywhere to fly there and look around.": "В этой версии секторы нанесены на карту заново: скалы сместились, поэтому корабль ждёт на станции. Карту можно приближать щипком или кнопками; тап в любое место — полёт туда на разведку.",
+});

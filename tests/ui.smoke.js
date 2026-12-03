@@ -11,13 +11,15 @@ const path = require('path');
   await page.goto('file://' + path.join(__dirname, (process.env.SD_PAGE || '../dist/spacedream.html')));
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'shots/1-station.png', fullPage: true });
+  // 0.11.0: a tap on the map is a pointerdown + pointerup in place (a drag pans, two fingers pinch)
+  const tap = async sel => { await page.dispatchEvent(sel, 'pointerdown', { pointerId: 1 }); await page.dispatchEvent(sel, 'pointerup', { pointerId: 1 }); await page.waitForTimeout(350); };
 
   // pick the nearest non-hazard asteroid
   const id = await page.evaluate(() => {
     const gs = [...document.querySelectorAll('g[data-kind="asteroid"]')];
     return gs[0].dataset.id;
   });
-  await page.dispatchEvent(`g[data-kind="asteroid"][data-id="${id}"]`, 'pointerdown');
+  await tap(`g[data-kind="asteroid"][data-id="${id}"]`);
   await page.waitForTimeout(200);
   await page.screenshot({ path: 'shots/2-selected.png', fullPage: true });
   await page.click('button:has-text("Fly here")');
@@ -26,7 +28,7 @@ const path = require('path');
   await page.click('button:has-text("Stop engines")');
   await page.waitForSelector('text=Drifting in open space');
   await page.screenshot({ path: 'shots/3b-drifting.png', fullPage: true });
-  await page.dispatchEvent(`g[data-kind="asteroid"][data-id="${id}"]`, 'pointerdown');
+  await tap(`g[data-kind="asteroid"][data-id="${id}"]`);
   await page.click('button:has-text("Fly here")');
   await page.waitForSelector('button:has-text("Drill")', { timeout: 40000 });
   for (let i = 0; i < 3; i++) {

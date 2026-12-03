@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.10.2.96';      // game build, shown in-game and in the file name
+  const BUILD = '0.11.0.100';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -15,11 +15,12 @@
   const ORE_KEYS = Object.keys(ORES);
 
   const CFG = {
-    mapW: 340, mapH: 220,
-    station: { x: 48, y: 182 },
+    mapW: 1000, mapH: 1200,  // 0.11.0: the open sector (was 340×220); the station is placed by the seed
+    station: { x: 200, y: 1000 },   // only a fallback; use stationPos(state)
+    sense: 300, sensePerScanner: 60, homeSense: 420,   // 0.11.0: how far the fog lifts around the ship / the station
     fuelMax: 100, o2Max: 100, hullMax: 100, cargoMax: 30,
-    speed: 14,               // map units per game second
-    fuelPerUnit: 0.06,       // fuel per map unit flown
+    speed: 24,               // map units per game second (0.11.0: was 14 on the small map)
+    fuelPerUnit: 0.028,      // fuel per map unit flown (0.11.0: was 0.06 on the small map)
     o2PerSec: 0.22,          // oxygen drain while undocked
     drillTime: 3,            // seconds per drill cycle
     drillFuel: 1,
@@ -74,32 +75,89 @@
     return PREFIX[Math.floor(r() * PREFIX.length)] + '-' + (100 + Math.floor(r() * 900));
   }
 
+  // 0.11.0: the open sector — the station somewhere (from the seed), rocks in 3-5 fields: one close to the station
+  // with common ore, the others farther, richer and riskier. Same seed, same sector.
   function genSector(seed, id) {
-    const r = mulberry32(hash32(seed, 'sector', id));
-    const depth = Math.max(0, id);
-    const n = 6 + Math.floor(r() * 4);
-    const asteroids = [];
-    const maxD = Math.hypot(CFG.mapW, CFG.mapH);
+    const r = mulberry32(hash32(seed, 'sector2', id));
+    const depth = Math.max(0, id), W = CFG.mapW, H = CFG.mapH;
+    const station = { x: Math.round(160 + r() * (W - 320)), y: Math.round(H * 0.45 + r() * (H * 0.45 - 120)) };
+    const maxD = Math.hypot(W, H);
+    const inside = (x, y, m) => x > m && x < W - m && y > m && y < H - m;
+    const fields = [];
+    const nf = 3 + Math.floor(r() * 2) + (depth >= 2 ? 1 : 0);
     let guard = 0;
-    while (asteroids.length < n && guard++ < 400) {
-      const x = 95 + r() * (CFG.mapW - 115);
-      const y = 18 + r() * (CFG.mapH - 36);
-      if (asteroids.some(a => Math.hypot(a.x - x, a.y - y) < 34)) continue;
-      const d = Math.hypot(x - CFG.station.x, y - CFG.station.y) / maxD;
-      const score = r() * 0.7 + d * 0.45 + depth * 0.07;
-      const ore = score < 0.42 ? 'ice' : score < 0.72 ? 'ferrite' : score < 0.95 ? 'cobalt' : 'crystal';
-      const amount = Math.round(6 + r() * 10 + depth * 2);
-      const hazard = d > 0.55 && r() < 0.3 + depth * 0.08;
-      asteroids.push({ id: asteroids.length, x: Math.round(x), y: Math.round(y), ore, amount, hazard,
-        r: Math.min(18, 8 + amount * 0.4) });
+    while (fields.length < nf && guard++ < 500) {
+      let x, y;
+      if (!fields.length) { const ang = r() * Math.PI * 2, d = 170 + r() * 110; x = station.x + Math.cos(ang) * d; y = station.y + Math.sin(ang) * d; }
+      else { x = 90 + r() * (W - 180); y = 90 + r() * (H - 180); }
+      if (!inside(x, y, 80)) continue;
+      if (fields.length && Math.hypot(x - station.x, y - station.y) < 300) continue;
+      if (fields.some(f => Math.hypot(f.x - x, f.y - y) < 300)) continue;
+      fields.push({ x: Math.round(x), y: Math.round(y), rad: 50 + r() * 70 });
     }
-    // 0.5.2: stability 0-3 and rich veins, from a separate stream so older saves keep the same rocks
+    const asteroids = [];
+    fields.forEach((f, fi) => {
+      const dc = Math.hypot(f.x - station.x, f.y - station.y) / maxD;
+      const k = 3 + Math.floor(r() * 3);
+      let g = 0, made = 0;
+      while (made < k && g++ < 200) {
+        const ang = r() * Math.PI * 2, d = Math.sqrt(r()) * f.rad;
+        const x = f.x + Math.cos(ang) * d, y = f.y + Math.sin(ang) * d;
+        if (!inside(x, y, 30) || asteroids.some(a => Math.hypot(a.x - x, a.y - y) < 48) || Math.hypot(x - station.x, y - station.y) < 90) continue;
+        const score = r() * 0.5 + dc * 0.9 + depth * 0.07;
+        const ore = score < 0.42 ? 'ice' : score < 0.72 ? 'ferrite' : score < 0.95 ? 'cobalt' : 'crystal';
+        const amount = Math.round(6 + r() * 10 + depth * 2);
+        const hazard = dc > 0.3 && r() < 0.3 + depth * 0.08;
+        asteroids.push({ id: asteroids.length, x: Math.round(x), y: Math.round(y), ore, amount, hazard, field: fi, r: Math.min(26, 12 + amount * 0.6) });
+        made++;
+      }
+    });
+    // stability 0-3 and rich veins, from a separate stream (0.5.2)
     for (const a of asteroids) {
       const q = mulberry32(hash32(seed, 'rock', id, a.id));
       a.stability = a.hazard ? (q() < 0.3 + depth * 0.1 ? 3 : 2) : (q() < 0.3 ? 1 : 0);
       a.rich = q() < DRILL.richChance + DRILL.richPerDepth * depth;
     }
-    return { id, name: sectorName(seed, id), depth, station: { x: CFG.station.x, y: CFG.station.y }, asteroids };
+    return { id, name: sectorName(seed, id), depth, station, asteroids, fields: fields.map(f => ({ x: f.x, y: f.y, rad: Math.round(f.rad) })), w: W, h: H };
+  }
+  function stationPos(state) { const s = sectorOf(state).station; return { x: s.x, y: s.y }; }
+
+  // ---------- 0.11.0: the fog — what you have seen of a sector stays seen (kept in the save) ----------
+  function senseRadius(state) { return CFG.sense + CFG.sensePerScanner * up(state, 'scanner'); }
+  function fogOf(state, sectorId) {
+    if (!state.fog) state.fog = {};
+    const k = sectorId == null ? state.sector : sectorId;
+    if (!state.fog[k]) state.fog[k] = [];
+    return state.fog[k];
+  }
+  function reveal(state, x, y, rad) {
+    const F = fogOf(state);
+    if (F.some(c => Math.hypot(c[0] - x, c[1] - y) + rad <= c[2] + 1)) return false;   // already inside a seen circle
+    if (F.some(c => c[2] >= rad && Math.hypot(c[0] - x, c[1] - y) < rad * 0.4)) return false;   // nearly the same place
+    F.push([Math.round(x), Math.round(y), Math.round(rad)]);
+    if (F.length > 160) F.splice(1, F.length - 160);
+    return true;
+  }
+  // the station's own charts always cover its neighbourhood; the rest is what the ship has seen
+  function seen(state, x, y, pad) {
+    const h = sectorOf(state).station;
+    return Math.hypot(h.x - x, h.y - y) <= CFG.homeSense + (pad || 0) || fogOf(state).some(c => Math.hypot(c[0] - x, c[1] - y) <= c[2] + (pad || 0));
+  }
+  function rockSeen(state, a) { return seen(state, a.x, a.y, a.r * 0.5); }
+  function revealHome(state) { const p = stationPos(state); reveal(state, p.x, p.y, CFG.homeSense); }
+  // lift the fog around the ship; returns how many rocks came into view
+  function chartAround(state, force) {
+    const sec = sectorOf(state), rad = senseRadius(state), p = state.pos;
+    const last = fogOf(state)[fogOf(state).length - 1];
+    if (!force && last && Math.hypot(last[0] - p.x, last[1] - p.y) < rad * 0.4) return 0;
+    const before = sec.asteroids.filter(a => rockSeen(state, a)).length;
+    if (!reveal(state, p.x, p.y, rad)) return 0;
+    return sec.asteroids.filter(a => rockSeen(state, a)).length - before;
+  }
+  function mapView(state) {
+    const sec = sectorOf(state);
+    return { w: CFG.mapW, h: CFG.mapH, fog: fogOf(state).slice(), station: sec.station, sense: senseRadius(state),
+      rocks: sec.asteroids.filter(a => rockSeen(state, a)).map(a => a.id), hidden: sec.asteroids.filter(a => !rockSeen(state, a)).length };
   }
 
   // ---------- state ----------
@@ -115,7 +173,7 @@
       together: { recent: [], n: 0 },       // 0.9.0: time together aboard   // 0.7.0: the captain's craft skill (more skills later)
       sector: 0,
       loc: { kind: 'station' },          // station | asteroid | space
-      pos: { x: CFG.station.x, y: CFG.station.y },
+      pos: null,                          // set below: the station of sector 0
       act: null,                          // travel | drill | jump
       mined: {},                          // "sector:astId" -> units taken
       markets: {},                        // sector -> { ore: saturation }
@@ -125,6 +183,9 @@
       companion: newCompanionState(),
     };
     state.companion.ledger = newLedger(state);   // real numbers for her reports
+    state.map = 2; state.fog = {};                 // 0.11.0: the open sector
+    state.pos = stationPos(state);
+    revealHome(state);
     return state;
   }
 
@@ -2881,10 +2942,12 @@
   // Contract: events with importance 0-3 and a plain-language line.
   function eventInfo(e) {
     switch (e.type) {
-      case 'depart': return [1, e.target === 'station' ? 'We set course back to the station.' : 'We left for an asteroid.'];
+      case 'depart': return [1, e.target === 'station' ? 'We set course back to the station.' : e.target === 'point' ? 'We headed out into open space to look around.' : 'We left for an asteroid.'];
+      case 'charted': return [0, `The sensors charted ${e.rocks} more rock${e.rocks === 1 ? '' : 's'} in this sector.`];
       case 'stopped': return [1, 'The captain cut the engines mid-flight; we are drifting.'];
       case 'arrive':
         if (e.target === 'station') return [1, 'We docked at the station.'];
+        if (e.target === 'point') return [0, 'We stopped in open space.'];
         if (e.hazard) return [2, `We reached a cracked, hazardous ${ORES[e.ore].name} asteroid.`];
         return [e.ore === 'crystal' ? 2 : 1, `We reached a ${ORES[e.ore].name} asteroid.`];
       case 'mined': return e.full ? [2, 'The cargo hold is full.'] : [0, `Drilled ${e.units} ${ORES[e.ore].name}.`];
@@ -3107,7 +3170,13 @@
     state.ship.o2 = CFG.o2Max;
     if (state.warn) state.warn.o2 = false;
   }
-  function sectorOf(state) { return genSector(state.seed, state.sector); }
+  const SECTOR_CACHE = new Map();   // 0.11.0: a sector is pure (seed, id) — build it once
+  function sectorOf(state) {
+    const k = state.seed + ':' + state.sector;
+    let sec = SECTOR_CACHE.get(k);
+    if (!sec) { sec = genSector(state.seed, state.sector); if (SECTOR_CACHE.size > 64) SECTOR_CACHE.clear(); SECTOR_CACHE.set(k, sec); }
+    return sec;
+  }
   function asteroidLeft(state, sec, a) { return Math.max(0, a.amount - (state.mined[sec.id + ':' + a.id] || 0)); }
   function cargoUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'ship' ? x.qty * ((ITEM_DEFS[x.def] || {}).mass || 0) : 0), 0); }
   function docked(state) { return state.loc.kind === 'station' && !state.act; }
@@ -3232,7 +3301,11 @@
   }
 
   function targetPos(state, target) {
-    if (target.kind === 'station') return { x: CFG.station.x, y: CFG.station.y };
+    if (target.kind === 'station') return stationPos(state);
+    if (target.kind === 'point') {   // 0.11.0: anywhere on the map — to look around
+      if (!isFinite(target.x) || !isFinite(target.y)) return null;
+      return { x: Math.round(Math.max(10, Math.min(CFG.mapW - 10, target.x))), y: Math.round(Math.max(10, Math.min(CFG.mapH - 10, target.y))) };
+    }
     const a = sectorOf(state).asteroids[target.id];
     return a ? { x: a.x, y: a.y } : null;
   }
@@ -3249,9 +3322,11 @@
 
   function startTravel(state, target) {
     if (state.act) return fail('Busy: finish the current operation first.');
-    if (target.kind === state.loc.kind && target.id === state.loc.id) return fail('Already here.');
+    if (target.kind === state.loc.kind && target.id === state.loc.id && target.kind !== 'point') return fail('Already here.');
+    if (target.kind === 'asteroid') { const ra = sectorOf(state).asteroids[target.id]; if (ra && !rockSeen(state, ra)) return fail('Not charted yet: fly closer first.'); }
     const c = travelCost(state, target);
     if (!c) return fail('Unknown target.');
+    if (target.kind === 'point' && c.dist < 5) return fail('Already here.');
     if (state.ship.fuel < c.fuel) return fail(`Not enough fuel (${c.fuel} needed).`);
     const p = targetPos(state, target);
     // Fuel burns gradually during the flight; the whole trip must still be covered before departure.
@@ -3383,7 +3458,7 @@
     state.credits -= fee;
     state.act = null;
     state.loc = { kind: 'station' };
-    state.pos = { x: CFG.station.x, y: CFG.station.y };
+    state.pos = stationPos(state);
     state.ship.o2 = CFG.o2Max;
     if (state.warn) state.warn.o2 = false;
     state.ship.fuel = Math.max(state.ship.fuel, 10);
@@ -3435,6 +3510,8 @@
       if (act.type === 'travel') {
         const t = act.elapsed / act.duration;
         state.pos = { x: act.from.x + (act.to.x - act.from.x) * t, y: act.from.y + (act.to.y - act.from.y) * t };
+        const charted = chartAround(state);   // 0.11.0: the fog lifts as you fly
+        if (charted) events.push({ type: 'charted', rocks: charted });
         const burn = act.fuelTotal * t - act.fuelSpent;
         act.fuelSpent += burn;
         state.ship.fuel = Math.max(0, state.ship.fuel - burn);
@@ -3448,7 +3525,8 @@
         state.act = null;
         if (act.type === 'travel') {
           state.pos = { ...act.to };
-          state.loc = { kind: act.target.kind, id: act.target.id };
+          state.loc = act.target.kind === 'point' ? { kind: 'space' } : { kind: act.target.kind, id: act.target.id };
+          { const charted = chartAround(state, true); if (charted) events.push({ type: 'charted', rocks: charted }); }
           if (act.target.kind === 'station') dockRefill(state);
           state.stats.trips++;
           const ev = { type: 'arrive', target: act.target.kind };
@@ -3474,7 +3552,8 @@
         } else if (act.type === 'jump') {
           state.sector = act.to;
           state.loc = { kind: 'station' };
-          state.pos = { x: CFG.station.x, y: CFG.station.y };
+          state.pos = stationPos(state);
+          revealHome(state);
           dockRefill(state);
           events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name });
         }
@@ -3652,6 +3731,14 @@
     }
     if (!state.scanned) state.scanned = {};
     if (!state.ship.up) state.ship.up = {};
+    if (state.map !== 2) {   // 0.11.0: the sectors were rebuilt — rocks moved, so what was mined and scanned starts afresh; the ship waits at the station
+      state.map = 2; state.mined = {}; state.scanned = {}; state.fog = {};
+      if (state.act && ['travel', 'drill', 'scan'].includes(state.act.type)) state.act = null;
+      state.loc = { kind: 'station' };
+      state.pos = stationPos(state);
+      state.mapMoved = true;
+    }
+    if (!fogOf(state).length) revealHome(state);
     if (state.loc && state.loc.kind === 'station' && !state.act) dockRefill(state);
     const c = state.companion;
     if (!c.cond) c.cond = { energy: 80, stress: 15 };
@@ -3677,7 +3764,7 @@
 
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
-    hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    hash32, mulberry32, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,

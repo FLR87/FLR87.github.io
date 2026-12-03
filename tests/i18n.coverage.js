@@ -233,6 +233,13 @@ for (let seed = 1; seed <= 30; seed++) {
   }
 }
 put('order', [...SD.NPC_SAY.praise, ...SD.HER_SAY.praise, ...SD.NPC_SAY.meet.buyer]);
+// 10. 0.11.0: the open sector — an uncharted rock, a flight into open space
+for (let seed = 1; seed <= 20; seed++) {
+  const s = SD.newGame(seed), far = SD.sectorOf(s).asteroids.find(a => !SD.rockSeen(s, a));
+  if (far) { const r = SD.startTravel(s, { kind: 'asteroid', id: far.id }); if (!r.ok) put('map', r.reason); }
+  for (const n of [1, 2, 5]) put('map', `Sensors charted ${n} new rock${n === 1 ? '' : 's'}.`);
+  put('map', ['whole sector', 'uncharted', 'Open space', 'Charted space, nothing marked here.', 'Uncharted. Fly there and the sensors will chart what is around.', 'Heading into open space', 'Stopped in open space.']);
+}
 const miss = [...seen].filter(([x]) => I.tr(x) === x);
 console.error('encounter kinds', kinds, 'lines', seen.size, 'untranslated', miss.length);
 const by = {}; for (const [x, w] of miss) (by[w.split(' ')[0]] = by[w.split(' ')[0]] || []).push(x);

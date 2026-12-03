@@ -10,7 +10,8 @@ const run = (s, secs) => { const ev = []; for (let i = 0; i < secs * 10; i++) ev
 const setHold = (s, m) => { s.items = (s.items || []).filter(x => x.owner !== 'ship'); for (const [k, n] of Object.entries(m)) SD.addItem(s, 'ore.' + k, n, { origin: 'mined', owner: 'ship' }); };
 const gift = (s, id, n) => SD.addItem(s, 'gift.' + id, n || 1, { origin: 'bought', owner: 'captain' });   // a gift in the locker, wherever it was bought
 const addOre = (s, k, n) => SD.addItem(s, 'ore.' + k, n, { origin: 'mined', owner: 'ship' });
-const flyTo = (s, target) => { const r = SD.startTravel(s, target); assert.ok(r.ok, r.reason); run(s, Math.ceil(s.act.duration) + 1); };
+const flyTo = (s, target) => { if (target.kind === 'asteroid') { const a = SD.sectorOf(s).asteroids[target.id]; SD.reveal(s, a.x, a.y, 100); }   // 0.11.0: these tests are not about the fog
+  const r = SD.startTravel(s, target); assert.ok(r.ok, r.reason); run(s, Math.ceil(s.act.duration) + 1); };
 
 test('sector generation is deterministic', () => {
   assert.deepStrictEqual(SD.genSector(42, 3), SD.genSector(42, 3));
@@ -21,7 +22,7 @@ test('balance over 1000 seeds: sane counts, deeper sectors are richer', () => {
   let shallow = 0, deep = 0, hazShallow = 0, hazDeep = 0;
   for (let seed = 1; seed <= 1000; seed++) {
     const a = SD.genSector(seed, 0), b = SD.genSector(seed, 5);
-    assert.ok(a.asteroids.length >= 6 && a.asteroids.length <= 9, 'asteroid count');
+    assert.ok(a.asteroids.length >= 9 && a.asteroids.length <= 22, 'asteroid count ' + a.asteroids.length);
     for (const x of a.asteroids) { assert.ok(x.x >= 0 && x.x <= SD.CFG.mapW && x.y >= 0 && x.y <= SD.CFG.mapH); }
     shallow += a.asteroids.reduce((s, x) => s + x.amount * SD.ORES[x.ore].base, 0);
     deep += b.asteroids.reduce((s, x) => s + x.amount * SD.ORES[x.ore].base, 0);
@@ -823,7 +824,7 @@ test('her will: a later yes lifts the refusal; it also fades with time; safe roc
 function inSector(seed, sector) { const s = SD.newGame(seed); s.sector = sector; s.stats.trips = 5; s.companion.character = { name: 'Mira', interests: [] }; return s; }
 function fly(s) {   // one flight to the first asteroid; returns the encounter event if one happened
   const a = SD.sectorOf(s).asteroids[0];
-  s.loc = { kind: 'station' }; s.pos = { x: SD.CFG.station.x, y: SD.CFG.station.y }; s.ship.fuel = 100; s.act = null;
+  s.loc = { kind: 'station' }; s.pos = SD.stationPos(s); s.ship.fuel = 100; s.act = null;
   assert.ok(SD.startTravel(s, { kind: 'asteroid', id: a.id }).ok);
   const ev = run(s, 400);
   return ev.find(e => e.type === 'encounter') || null;
@@ -1269,7 +1270,7 @@ test('upgrades change the real numbers: travel, hold, hull, drill, scanner, comb
   for (let i = 0; i < 3; i++) SD.buyUpgrade(s, 'scanner');
   for (let i = 0; i < 3; i++) assert.ok(SD.buyUpgrade(s, 'drill').ok, 'fitted at the station');
   assert.strictEqual(SD.scanFuel(s), 0);
-  s.loc = { kind: 'station' }; s.pos = { x: SD.CFG.station.x, y: SD.CFG.station.y }; s.ship.fuel = 100;
+  s.loc = { kind: 'station' }; s.pos = SD.stationPos(s); s.ship.fuel = 100;
   SD.startTravel(s, { kind: 'asteroid', id: a.id }); run(s, 200);
   assert.ok(SD.rockView(s, SD.sectorOf(s), a).scanned, 'level 3 scanner: scanned on arrival');
   s.loc = { kind: 'asteroid', id: a.id };
@@ -2645,6 +2646,67 @@ test('0.10.2 orders: an asked tag must be there; explicit things never go; a pro
   const out = SD.contractsTick(s);
   assert.strictEqual(out[0].type, 'contractFailed'); assert.strictEqual(out[0].why, 'late');
   assert.ok(s.items.some(x => x.id === it.id), 'a late order keeps the thing');
+});
+
+test('0.11.0 the open sector: the station anywhere, rocks in fields — one close with common ore, farther ones richer', () => {
+  let nearIce = 0, farCobalt = 0, nearN = 0, farN = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const sec = SD.genSector(seed, 1);
+    const W = SD.CFG.mapW, H = SD.CFG.mapH;
+    assert.ok(sec.station.x > 0 && sec.station.x < W && sec.station.y > 0 && sec.station.y < H);
+    assert.ok(sec.fields.length >= 3 && sec.fields.length <= 5);
+    const d0 = Math.hypot(sec.fields[0].x - sec.station.x, sec.fields[0].y - sec.station.y);
+    assert.ok(d0 >= 160 && d0 <= 290, 'the first field is close to the station: ' + d0);
+    for (const a of sec.asteroids) {
+      assert.ok(a.x > 0 && a.x < W && a.y > 0 && a.y < H);
+      if (a.field === 0) { nearN++; if (a.ore === 'ice' || a.ore === 'ferrite') nearIce++; } else { farN++; if (a.ore === 'cobalt' || a.ore === 'crystal') farCobalt++; }
+    }
+  }
+  assert.ok(nearIce / nearN > 0.8, 'common ore near home');
+  assert.ok(farCobalt / farN > 0.2 && farCobalt / farN > (nearN - nearIce) / nearN, 'richer ore farther out');
+});
+
+test('0.11.0 the fog: near the station is charted, far rocks are not until you fly closer; seen stays seen (in the save)', () => {
+  let s, far;
+  for (let seed = 1; seed < 200 && !far; seed++) { s = SD.newGame(seed); far = SD.sectorOf(s).asteroids.find(a => !SD.rockSeen(s, a)); }
+  assert.ok(far, 'a sector with an uncharted rock');
+  assert.ok(SD.sectorOf(s).asteroids.filter(a => a.field === 0).every(a => SD.rockSeen(s, a)), 'the field by the station is charted');
+  const r = SD.startTravel(s, { kind: 'asteroid', id: far.id });
+  assert.strictEqual(r.ok, false); assert.ok(/Not charted/.test(r.reason));
+  assert.ok(!SD.mapView(s).rocks.includes(far.id));
+  // fly towards it: open space, the fog lifts on the way
+  const ok = SD.startTravel(s, { kind: 'point', x: far.x + 20, y: far.y });
+  assert.ok(ok.ok, ok.reason);
+  const ev = run(s, 200);
+  assert.strictEqual(s.loc.kind, 'space', 'stopped in open space');
+  assert.ok(ev.some(e => e.type === 'charted' && e.rocks >= 1), 'charted on the way');
+  assert.ok(SD.rockSeen(s, far));
+  assert.ok(SD.startTravel(s, { kind: 'asteroid', id: far.id }).ok, 'now it can be reached');
+  const t = SD.deserialize(SD.serialize(s));
+  assert.ok(SD.rockSeen(t, far), 'kept through a reload');
+});
+
+test('0.11.0 an older save: rocks moved, so mined and scanned start afresh and the ship waits at the new station', () => {
+  const s = SD.newGame(12);
+  s.mined = { '0:3': 5 }; s.scanned = { '0:1': true }; s.loc = { kind: 'asteroid', id: 3 }; s.pos = { x: 300, y: 100 };
+  s.act = { type: 'drill', astId: 3, mode: 'careful', elapsed: 0, duration: 3 };
+  delete s.map; delete s.fog;
+  const t = SD.deserialize(SD.serialize(s));
+  assert.strictEqual(t.map, 2); assert.deepStrictEqual(t.mined, {}); assert.deepStrictEqual(t.scanned, {});
+  assert.strictEqual(t.act, null); assert.strictEqual(t.loc.kind, 'station');
+  assert.deepStrictEqual(t.pos, SD.stationPos(t)); assert.ok(t.mapMoved);
+  const u = SD.deserialize(SD.serialize(t));
+  assert.deepStrictEqual(u.pos, SD.stationPos(u), 'a new save is left as it is');
+});
+
+test('0.11.0 distances: a trip to the near field is cheap, crossing the sector costs a fair part of the tank', () => {
+  let near = 0, far = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const s = SD.newGame(seed), c = SD.sectorOf(s).asteroids.map(a => SD.travelCost(s, { kind: 'asteroid', id: a.id }).fuel);
+    near += Math.min(...c); far += Math.max(...c);
+  }
+  assert.ok(near / 200 <= 8, 'near ' + near / 200);
+  assert.ok(far / 200 >= 12 && far / 200 <= 30, 'far ' + far / 200);
 });
 
 for (const [name, fn] of tests) {

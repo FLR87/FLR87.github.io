@@ -16,7 +16,8 @@ header .sec{font-weight:600;letter-spacing:.3px}
 header .sec small{color:var(--dim);font-weight:400;margin-left:6px}
 header .cr{color:var(--warn);font-weight:600}
 main{flex:1}
-#map{width:100%;display:block;background:#070a12;border:1px solid var(--line);border-radius:12px;touch-action:manipulation;user-select:none}
+#map{width:100%;height:300px;display:block;background:#070a12;border:1px solid var(--line);border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none}
+.mapwrap{position:relative}.mapctl{position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:6px}.mapctl button{width:36px;height:36px;min-height:0;padding:0;border-radius:10px;background:#141a2acc;border:1px solid var(--line);color:var(--text);font-size:17px;line-height:1}.zoomlbl{position:absolute;left:8px;top:6px;font-size:11px;color:var(--dim);background:#141a2acc;border:1px solid var(--line);border-radius:8px;padding:2px 7px;pointer-events:none}
 .bars{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:10px 2px}
 .bar{font-size:12px;color:var(--dim)}
 .bar .row{display:flex;justify-content:space-between}
@@ -169,7 +170,9 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
   </header>
   <main>
     <section id="view-map">
-      <svg id="map" viewBox="0 0 340 220" aria-label="Sector map"></svg>
+      <div id="mapwrap" class="mapwrap"><svg id="map" aria-label="Sector map"></svg>
+        <div class="mapctl"><button data-z="in" aria-label="Zoom in">＋</button><button data-z="out" aria-label="Zoom out">－</button><button data-z="all" aria-label="Whole sector">⤢</button><button data-z="ship" aria-label="To the ship">◎</button></div>
+        <div class="zoomlbl" id="zoomlbl"></div></div>
       <div id="legend" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--dim);margin:6px 2px 0"></div>
       <div class="bars" id="bars"></div>
       <div id="panel"></div>
@@ -1420,6 +1423,25 @@ I18N.add('ru', {
   "Our work. I am a little proud of it.": "Наша работа. Я немного ею горжусь.",
 });
 
+// ---- 0.11.0: the open sector ----
+I18N.add('ru', {
+  "Zoom in": "Приблизить",
+  "Zoom out": "Отдалить",
+  "Whole sector": "Весь сектор",
+  "To the ship": "К кораблю",
+  "whole sector": "весь сектор",
+  "uncharted": "не разведано",
+  "Open space": "Открытый космос",
+  "Charted space, nothing marked here.": "Разведанное пространство, здесь ничего не отмечено.",
+  "Uncharted. Fly there and the sensors will chart what is around.": "Не разведано. Долети туда — сенсоры нанесут на карту, что вокруг.",
+  "Heading into open space": "Курс в открытый космос",
+  "Stopped in open space.": "Остановились в открытом космосе.",
+  "Sensors charted {n} new rock.": "Сенсоры нанесли на карту {n} {n|новую скалу|новые скалы|новых скал}.",
+  "Sensors charted {n} new rocks.": "Сенсоры нанесли на карту {n} {n|новую скалу|новые скалы|новых скал}.",
+  "Not charted yet: fly closer first.": "Ещё не разведано: сначала подлети ближе.",
+  "The sectors were charted anew in this version: the rocks moved, so the ship waits at the station. Pinch or use the buttons to zoom the map; tap anywhere to fly there and look around.": "В этой версии секторы нанесены на карту заново: скалы сместились, поэтому корабль ждёт на станции. Карту можно приближать щипком или кнопками; тап в любое место — полёт туда на разведку.",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -2458,6 +2480,25 @@ I18N.add('uk', {
   "Our work. I am a little proud of it.": "Наша робота. Я трохи нею пишаюся.",
 });
 
+// ---- 0.11.0: the open sector ----
+I18N.add('uk', {
+  "Zoom in": "Наблизити",
+  "Zoom out": "Віддалити",
+  "Whole sector": "Увесь сектор",
+  "To the ship": "До корабля",
+  "whole sector": "увесь сектор",
+  "uncharted": "не розвідано",
+  "Open space": "Відкритий космос",
+  "Charted space, nothing marked here.": "Розвіданий простір, тут нічого не позначено.",
+  "Uncharted. Fly there and the sensors will chart what is around.": "Не розвідано. Долети туди — сенсори нанесуть на мапу, що навколо.",
+  "Heading into open space": "Курс у відкритий космос",
+  "Stopped in open space.": "Зупинились у відкритому космосі.",
+  "Sensors charted {n} new rock.": "Сенсори нанесли на мапу {n} {n|нову скелю|нові скелі|нових скель}.",
+  "Sensors charted {n} new rocks.": "Сенсори нанесли на мапу {n} {n|нову скелю|нові скелі|нових скель}.",
+  "Not charted yet: fly closer first.": "Ще не розвідано: спершу підлети ближче.",
+  "The sectors were charted anew in this version: the rocks moved, so the ship waits at the station. Pinch or use the buttons to zoom the map; tap anywhere to fly there and look around.": "У цій версії сектори нанесено на мапу наново: скелі змістилися, тож корабель чекає на станції. Мапу можна наближати щипком або кнопками; тап у будь-яке місце — політ туди на розвідку.",
+});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -2465,7 +2506,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.10.2.96';      // game build, shown in-game and in the file name
+  const BUILD = '0.11.0.100';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2477,11 +2518,12 @@ I18N.add('uk', {
   const ORE_KEYS = Object.keys(ORES);
 
   const CFG = {
-    mapW: 340, mapH: 220,
-    station: { x: 48, y: 182 },
+    mapW: 1000, mapH: 1200,  // 0.11.0: the open sector (was 340×220); the station is placed by the seed
+    station: { x: 200, y: 1000 },   // only a fallback; use stationPos(state)
+    sense: 300, sensePerScanner: 60, homeSense: 420,   // 0.11.0: how far the fog lifts around the ship / the station
     fuelMax: 100, o2Max: 100, hullMax: 100, cargoMax: 30,
-    speed: 14,               // map units per game second
-    fuelPerUnit: 0.06,       // fuel per map unit flown
+    speed: 24,               // map units per game second (0.11.0: was 14 on the small map)
+    fuelPerUnit: 0.028,      // fuel per map unit flown (0.11.0: was 0.06 on the small map)
     o2PerSec: 0.22,          // oxygen drain while undocked
     drillTime: 3,            // seconds per drill cycle
     drillFuel: 1,
@@ -2536,32 +2578,89 @@ I18N.add('uk', {
     return PREFIX[Math.floor(r() * PREFIX.length)] + '-' + (100 + Math.floor(r() * 900));
   }
 
+  // 0.11.0: the open sector — the station somewhere (from the seed), rocks in 3-5 fields: one close to the station
+  // with common ore, the others farther, richer and riskier. Same seed, same sector.
   function genSector(seed, id) {
-    const r = mulberry32(hash32(seed, 'sector', id));
-    const depth = Math.max(0, id);
-    const n = 6 + Math.floor(r() * 4);
-    const asteroids = [];
-    const maxD = Math.hypot(CFG.mapW, CFG.mapH);
+    const r = mulberry32(hash32(seed, 'sector2', id));
+    const depth = Math.max(0, id), W = CFG.mapW, H = CFG.mapH;
+    const station = { x: Math.round(160 + r() * (W - 320)), y: Math.round(H * 0.45 + r() * (H * 0.45 - 120)) };
+    const maxD = Math.hypot(W, H);
+    const inside = (x, y, m) => x > m && x < W - m && y > m && y < H - m;
+    const fields = [];
+    const nf = 3 + Math.floor(r() * 2) + (depth >= 2 ? 1 : 0);
     let guard = 0;
-    while (asteroids.length < n && guard++ < 400) {
-      const x = 95 + r() * (CFG.mapW - 115);
-      const y = 18 + r() * (CFG.mapH - 36);
-      if (asteroids.some(a => Math.hypot(a.x - x, a.y - y) < 34)) continue;
-      const d = Math.hypot(x - CFG.station.x, y - CFG.station.y) / maxD;
-      const score = r() * 0.7 + d * 0.45 + depth * 0.07;
-      const ore = score < 0.42 ? 'ice' : score < 0.72 ? 'ferrite' : score < 0.95 ? 'cobalt' : 'crystal';
-      const amount = Math.round(6 + r() * 10 + depth * 2);
-      const hazard = d > 0.55 && r() < 0.3 + depth * 0.08;
-      asteroids.push({ id: asteroids.length, x: Math.round(x), y: Math.round(y), ore, amount, hazard,
-        r: Math.min(18, 8 + amount * 0.4) });
+    while (fields.length < nf && guard++ < 500) {
+      let x, y;
+      if (!fields.length) { const ang = r() * Math.PI * 2, d = 170 + r() * 110; x = station.x + Math.cos(ang) * d; y = station.y + Math.sin(ang) * d; }
+      else { x = 90 + r() * (W - 180); y = 90 + r() * (H - 180); }
+      if (!inside(x, y, 80)) continue;
+      if (fields.length && Math.hypot(x - station.x, y - station.y) < 300) continue;
+      if (fields.some(f => Math.hypot(f.x - x, f.y - y) < 300)) continue;
+      fields.push({ x: Math.round(x), y: Math.round(y), rad: 50 + r() * 70 });
     }
-    // 0.5.2: stability 0-3 and rich veins, from a separate stream so older saves keep the same rocks
+    const asteroids = [];
+    fields.forEach((f, fi) => {
+      const dc = Math.hypot(f.x - station.x, f.y - station.y) / maxD;
+      const k = 3 + Math.floor(r() * 3);
+      let g = 0, made = 0;
+      while (made < k && g++ < 200) {
+        const ang = r() * Math.PI * 2, d = Math.sqrt(r()) * f.rad;
+        const x = f.x + Math.cos(ang) * d, y = f.y + Math.sin(ang) * d;
+        if (!inside(x, y, 30) || asteroids.some(a => Math.hypot(a.x - x, a.y - y) < 48) || Math.hypot(x - station.x, y - station.y) < 90) continue;
+        const score = r() * 0.5 + dc * 0.9 + depth * 0.07;
+        const ore = score < 0.42 ? 'ice' : score < 0.72 ? 'ferrite' : score < 0.95 ? 'cobalt' : 'crystal';
+        const amount = Math.round(6 + r() * 10 + depth * 2);
+        const hazard = dc > 0.3 && r() < 0.3 + depth * 0.08;
+        asteroids.push({ id: asteroids.length, x: Math.round(x), y: Math.round(y), ore, amount, hazard, field: fi, r: Math.min(26, 12 + amount * 0.6) });
+        made++;
+      }
+    });
+    // stability 0-3 and rich veins, from a separate stream (0.5.2)
     for (const a of asteroids) {
       const q = mulberry32(hash32(seed, 'rock', id, a.id));
       a.stability = a.hazard ? (q() < 0.3 + depth * 0.1 ? 3 : 2) : (q() < 0.3 ? 1 : 0);
       a.rich = q() < DRILL.richChance + DRILL.richPerDepth * depth;
     }
-    return { id, name: sectorName(seed, id), depth, station: { x: CFG.station.x, y: CFG.station.y }, asteroids };
+    return { id, name: sectorName(seed, id), depth, station, asteroids, fields: fields.map(f => ({ x: f.x, y: f.y, rad: Math.round(f.rad) })), w: W, h: H };
+  }
+  function stationPos(state) { const s = sectorOf(state).station; return { x: s.x, y: s.y }; }
+
+  // ---------- 0.11.0: the fog — what you have seen of a sector stays seen (kept in the save) ----------
+  function senseRadius(state) { return CFG.sense + CFG.sensePerScanner * up(state, 'scanner'); }
+  function fogOf(state, sectorId) {
+    if (!state.fog) state.fog = {};
+    const k = sectorId == null ? state.sector : sectorId;
+    if (!state.fog[k]) state.fog[k] = [];
+    return state.fog[k];
+  }
+  function reveal(state, x, y, rad) {
+    const F = fogOf(state);
+    if (F.some(c => Math.hypot(c[0] - x, c[1] - y) + rad <= c[2] + 1)) return false;   // already inside a seen circle
+    if (F.some(c => c[2] >= rad && Math.hypot(c[0] - x, c[1] - y) < rad * 0.4)) return false;   // nearly the same place
+    F.push([Math.round(x), Math.round(y), Math.round(rad)]);
+    if (F.length > 160) F.splice(1, F.length - 160);
+    return true;
+  }
+  // the station's own charts always cover its neighbourhood; the rest is what the ship has seen
+  function seen(state, x, y, pad) {
+    const h = sectorOf(state).station;
+    return Math.hypot(h.x - x, h.y - y) <= CFG.homeSense + (pad || 0) || fogOf(state).some(c => Math.hypot(c[0] - x, c[1] - y) <= c[2] + (pad || 0));
+  }
+  function rockSeen(state, a) { return seen(state, a.x, a.y, a.r * 0.5); }
+  function revealHome(state) { const p = stationPos(state); reveal(state, p.x, p.y, CFG.homeSense); }
+  // lift the fog around the ship; returns how many rocks came into view
+  function chartAround(state, force) {
+    const sec = sectorOf(state), rad = senseRadius(state), p = state.pos;
+    const last = fogOf(state)[fogOf(state).length - 1];
+    if (!force && last && Math.hypot(last[0] - p.x, last[1] - p.y) < rad * 0.4) return 0;
+    const before = sec.asteroids.filter(a => rockSeen(state, a)).length;
+    if (!reveal(state, p.x, p.y, rad)) return 0;
+    return sec.asteroids.filter(a => rockSeen(state, a)).length - before;
+  }
+  function mapView(state) {
+    const sec = sectorOf(state);
+    return { w: CFG.mapW, h: CFG.mapH, fog: fogOf(state).slice(), station: sec.station, sense: senseRadius(state),
+      rocks: sec.asteroids.filter(a => rockSeen(state, a)).map(a => a.id), hidden: sec.asteroids.filter(a => !rockSeen(state, a)).length };
   }
 
   // ---------- state ----------
@@ -2577,7 +2676,7 @@ I18N.add('uk', {
       together: { recent: [], n: 0 },       // 0.9.0: time together aboard   // 0.7.0: the captain's craft skill (more skills later)
       sector: 0,
       loc: { kind: 'station' },          // station | asteroid | space
-      pos: { x: CFG.station.x, y: CFG.station.y },
+      pos: null,                          // set below: the station of sector 0
       act: null,                          // travel | drill | jump
       mined: {},                          // "sector:astId" -> units taken
       markets: {},                        // sector -> { ore: saturation }
@@ -2587,6 +2686,9 @@ I18N.add('uk', {
       companion: newCompanionState(),
     };
     state.companion.ledger = newLedger(state);   // real numbers for her reports
+    state.map = 2; state.fog = {};                 // 0.11.0: the open sector
+    state.pos = stationPos(state);
+    revealHome(state);
     return state;
   }
 
@@ -5343,10 +5445,12 @@ I18N.add('uk', {
   // Contract: events with importance 0-3 and a plain-language line.
   function eventInfo(e) {
     switch (e.type) {
-      case 'depart': return [1, e.target === 'station' ? 'We set course back to the station.' : 'We left for an asteroid.'];
+      case 'depart': return [1, e.target === 'station' ? 'We set course back to the station.' : e.target === 'point' ? 'We headed out into open space to look around.' : 'We left for an asteroid.'];
+      case 'charted': return [0, `The sensors charted ${e.rocks} more rock${e.rocks === 1 ? '' : 's'} in this sector.`];
       case 'stopped': return [1, 'The captain cut the engines mid-flight; we are drifting.'];
       case 'arrive':
         if (e.target === 'station') return [1, 'We docked at the station.'];
+        if (e.target === 'point') return [0, 'We stopped in open space.'];
         if (e.hazard) return [2, `We reached a cracked, hazardous ${ORES[e.ore].name} asteroid.`];
         return [e.ore === 'crystal' ? 2 : 1, `We reached a ${ORES[e.ore].name} asteroid.`];
       case 'mined': return e.full ? [2, 'The cargo hold is full.'] : [0, `Drilled ${e.units} ${ORES[e.ore].name}.`];
@@ -5569,7 +5673,13 @@ I18N.add('uk', {
     state.ship.o2 = CFG.o2Max;
     if (state.warn) state.warn.o2 = false;
   }
-  function sectorOf(state) { return genSector(state.seed, state.sector); }
+  const SECTOR_CACHE = new Map();   // 0.11.0: a sector is pure (seed, id) — build it once
+  function sectorOf(state) {
+    const k = state.seed + ':' + state.sector;
+    let sec = SECTOR_CACHE.get(k);
+    if (!sec) { sec = genSector(state.seed, state.sector); if (SECTOR_CACHE.size > 64) SECTOR_CACHE.clear(); SECTOR_CACHE.set(k, sec); }
+    return sec;
+  }
   function asteroidLeft(state, sec, a) { return Math.max(0, a.amount - (state.mined[sec.id + ':' + a.id] || 0)); }
   function cargoUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'ship' ? x.qty * ((ITEM_DEFS[x.def] || {}).mass || 0) : 0), 0); }
   function docked(state) { return state.loc.kind === 'station' && !state.act; }
@@ -5694,7 +5804,11 @@ I18N.add('uk', {
   }
 
   function targetPos(state, target) {
-    if (target.kind === 'station') return { x: CFG.station.x, y: CFG.station.y };
+    if (target.kind === 'station') return stationPos(state);
+    if (target.kind === 'point') {   // 0.11.0: anywhere on the map — to look around
+      if (!isFinite(target.x) || !isFinite(target.y)) return null;
+      return { x: Math.round(Math.max(10, Math.min(CFG.mapW - 10, target.x))), y: Math.round(Math.max(10, Math.min(CFG.mapH - 10, target.y))) };
+    }
     const a = sectorOf(state).asteroids[target.id];
     return a ? { x: a.x, y: a.y } : null;
   }
@@ -5711,9 +5825,11 @@ I18N.add('uk', {
 
   function startTravel(state, target) {
     if (state.act) return fail('Busy: finish the current operation first.');
-    if (target.kind === state.loc.kind && target.id === state.loc.id) return fail('Already here.');
+    if (target.kind === state.loc.kind && target.id === state.loc.id && target.kind !== 'point') return fail('Already here.');
+    if (target.kind === 'asteroid') { const ra = sectorOf(state).asteroids[target.id]; if (ra && !rockSeen(state, ra)) return fail('Not charted yet: fly closer first.'); }
     const c = travelCost(state, target);
     if (!c) return fail('Unknown target.');
+    if (target.kind === 'point' && c.dist < 5) return fail('Already here.');
     if (state.ship.fuel < c.fuel) return fail(`Not enough fuel (${c.fuel} needed).`);
     const p = targetPos(state, target);
     // Fuel burns gradually during the flight; the whole trip must still be covered before departure.
@@ -5845,7 +5961,7 @@ I18N.add('uk', {
     state.credits -= fee;
     state.act = null;
     state.loc = { kind: 'station' };
-    state.pos = { x: CFG.station.x, y: CFG.station.y };
+    state.pos = stationPos(state);
     state.ship.o2 = CFG.o2Max;
     if (state.warn) state.warn.o2 = false;
     state.ship.fuel = Math.max(state.ship.fuel, 10);
@@ -5897,6 +6013,8 @@ I18N.add('uk', {
       if (act.type === 'travel') {
         const t = act.elapsed / act.duration;
         state.pos = { x: act.from.x + (act.to.x - act.from.x) * t, y: act.from.y + (act.to.y - act.from.y) * t };
+        const charted = chartAround(state);   // 0.11.0: the fog lifts as you fly
+        if (charted) events.push({ type: 'charted', rocks: charted });
         const burn = act.fuelTotal * t - act.fuelSpent;
         act.fuelSpent += burn;
         state.ship.fuel = Math.max(0, state.ship.fuel - burn);
@@ -5910,7 +6028,8 @@ I18N.add('uk', {
         state.act = null;
         if (act.type === 'travel') {
           state.pos = { ...act.to };
-          state.loc = { kind: act.target.kind, id: act.target.id };
+          state.loc = act.target.kind === 'point' ? { kind: 'space' } : { kind: act.target.kind, id: act.target.id };
+          { const charted = chartAround(state, true); if (charted) events.push({ type: 'charted', rocks: charted }); }
           if (act.target.kind === 'station') dockRefill(state);
           state.stats.trips++;
           const ev = { type: 'arrive', target: act.target.kind };
@@ -5936,7 +6055,8 @@ I18N.add('uk', {
         } else if (act.type === 'jump') {
           state.sector = act.to;
           state.loc = { kind: 'station' };
-          state.pos = { x: CFG.station.x, y: CFG.station.y };
+          state.pos = stationPos(state);
+          revealHome(state);
           dockRefill(state);
           events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name });
         }
@@ -6114,6 +6234,14 @@ I18N.add('uk', {
     }
     if (!state.scanned) state.scanned = {};
     if (!state.ship.up) state.ship.up = {};
+    if (state.map !== 2) {   // 0.11.0: the sectors were rebuilt — rocks moved, so what was mined and scanned starts afresh; the ship waits at the station
+      state.map = 2; state.mined = {}; state.scanned = {}; state.fog = {};
+      if (state.act && ['travel', 'drill', 'scan'].includes(state.act.type)) state.act = null;
+      state.loc = { kind: 'station' };
+      state.pos = stationPos(state);
+      state.mapMoved = true;
+    }
+    if (!fogOf(state).length) revealHome(state);
     if (state.loc && state.loc.kind === 'station' && !state.act) dockRefill(state);
     const c = state.companion;
     if (!c.cond) c.cond = { energy: 80, stress: 15 };
@@ -6139,7 +6267,7 @@ I18N.add('uk', {
 
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
-    hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
+    hash32, mulberry32, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
@@ -7290,8 +7418,10 @@ function handle(events) {
       case 'stopped': line(LINES.stopped); sys(`Engines stopped. Saved ${e.fuelSaved} fuel.`); sel = null; break;
       case 'arrive':
         if (e.target === 'station') { line(LINES.arrive_station); sys('Docked at station.'); }
+        else if (e.target === 'point') sys('Stopped in open space.');
         else { line(e.hazard ? LINES.arrive_hazard : e.ore === 'crystal' ? LINES.arrive_crystal : LINES.arrive_asteroid); sys('Arrived at ' + SD.ORES[e.ore].name + ' asteroid.'); }
         sel = null; break;
+      case 'charted': sys(`Sensors charted ${e.rocks} new rock${e.rocks === 1 ? '' : 's'}.`); mapKey = ''; break;
       case 'scanned': sys(`Scan: ${e.left} units, ${SD.DRILL.names[e.stability]}${e.rich ? ', rich vein' : ''}.`); break;
       case 'upgrade': sys(`${e.name} upgraded to level ${e.level}.`); break;
       case 'charity': sys(`Broke and empty: the station tops you up with ${e.units} fuel on credit (once per game day).`); break;
@@ -7560,43 +7690,152 @@ function renderBars() {
     bar('Cargo', c, s.cargoMax, 'var(--accent)', c + '/' + s.cargoMax);
 }
 
+// ---------- 0.11.0: the open sector — a camera over the map: pinch, drag, double tap, wheel, buttons ----------
+let cam = null;
+const CAMKEY = 'spacedream.cam', Z_MAX = 1.6;
+function mapSize() { const r = $('map').getBoundingClientRect(); return { w: r.width || 340, h: r.height || 300, left: r.left, top: r.top }; }
+function zFit() { const { w, h } = mapSize(); return Math.min(w / SD.CFG.mapW, h / SD.CFG.mapH) * 0.98; }
+function camLoad() { try { const c = JSON.parse(localStorage.getItem(CAMKEY)); if (c && c.seed === state.seed && c.sector === state.sector && isFinite(c.x) && isFinite(c.z)) return c; } catch (e) {} return null; }
+function camSave() { try { localStorage.setItem(CAMKEY, JSON.stringify(cam)); } catch (e) {} }
+function camClamp() {
+  const { w, h } = mapSize(), W = SD.CFG.mapW, H = SD.CFG.mapH;
+  cam.z = Math.max(zFit(), Math.min(Z_MAX, cam.z));
+  const hw = w / 2 / cam.z, hh = h / 2 / cam.z;
+  cam.x = hw * 2 >= W ? W / 2 : Math.max(hw, Math.min(W - hw, cam.x));
+  cam.y = hh * 2 >= H ? H / 2 : Math.max(hh, Math.min(H - hh, cam.y));
+}
+function camReset(z) { const p = state.pos; cam = { seed: state.seed, sector: state.sector, x: p.x, y: p.y, z: z || Math.max(zFit(), Math.min(Z_MAX, mapSize().w / 900)) }; camClamp(); }
+function applyCam() {
+  if (!cam || cam.sector !== state.sector || cam.seed !== state.seed) { cam = camLoad(); if (!cam) camReset(); }
+  camClamp();
+  const { w, h } = mapSize();
+  $('map').setAttribute('viewBox', `${(cam.x - w / 2 / cam.z).toFixed(1)} ${(cam.y - h / 2 / cam.z).toFixed(1)} ${(w / cam.z).toFixed(1)} ${(h / cam.z).toFixed(1)}`);
+  $('zoomlbl').textContent = cam.z <= zFit() * 1.03 ? 'whole sector' : `×${(cam.z / zFit()).toFixed(1)}`;
+}
+function toWorld(cx, cy) { const m = mapSize(); return { x: cam.x + (cx - m.left - m.w / 2) / cam.z, y: cam.y + (cy - m.top - m.h / 2) / cam.z }; }
+function zoomAt(f, cx, cy) {   // keep the point under the fingers where it is
+  const m = mapSize(), wpt = toWorld(cx, cy);
+  cam.z = Math.max(zFit(), Math.min(Z_MAX, cam.z * f));
+  cam.x = wpt.x - (cx - m.left - m.w / 2) / cam.z; cam.y = wpt.y - (cy - m.top - m.h / 2) / cam.z;
+  applyCam();
+}
+// the map takes the free height between the header and the panel (a smaller strip while docked with the long station panel)
+function sizeMap() {
+  const svg = $('map'), ih = window.innerHeight, cur = svg.getBoundingClientRect().height;
+  const other = document.querySelector('header').offsetHeight + ($('view-map').scrollHeight - cur) + document.querySelector('nav').offsetHeight + 14;
+  const docked = state.loc.kind === 'station' && !state.act && !sel && !SD.encounterView(state);
+  const lo = ih * (docked ? 0.26 : 0.34), hi = ih * (docked ? 0.36 : 0.62);
+  const hgt = Math.round(Math.max(lo, Math.min(hi, ih - other)));
+  if (Math.abs(hgt - cur) > 2) { svg.style.height = hgt + 'px'; applyCam(); }
+}
 function renderMap() {
-  const sec = SD.sectorOf(state);
-  const key = JSON.stringify([state.sector, state.mined, sel, state.loc]);
-  const svg = $('map');
+  const sec = SD.sectorOf(state), mv = SD.mapView(state);
+  if (!cam || cam.sector !== state.sector || cam.seed !== state.seed) applyCam();
+  const zb = Math.round(Math.log2(cam.z) * 4);
+  const key = JSON.stringify([state.sector, state.mined, state.scanned, sel, state.loc, mv.fog.length, mv.rocks.length, zb]);
+  const svg = $('map'), k = 1 / cam.z;   // k: map units per screen pixel
   if (key !== mapKey) {
     mapKey = key;
-    const r = SD.mulberry32(SD.hash32(state.seed, 'stars', state.sector));
-    let h = '';
-    for (let i = 0; i < 40; i++) h += `<circle cx="${(r() * 340).toFixed(1)}" cy="${(r() * 220).toFixed(1)}" r="${(r() * 1.1 + .3).toFixed(2)}" fill="#fff" opacity="${(r() * .5 + .15).toFixed(2)}"/>`;
-    h += `<line id="route" stroke="#4fd1c5" stroke-dasharray="4 4" opacity=".6" x1="0" y1="0" x2="0" y2="0"/>`;
-    const st = sec.station;
-    const stSel = sel && sel.kind === 'station';
-    h += `<g data-kind="station" style="cursor:pointer"><rect x="${st.x - 22}" y="${st.y - 12}" width="44" height="24" rx="5" fill="#1d3557" stroke="${stSel ? '#4fd1c5' : '#3d5a80'}" stroke-width="${stSel ? 2 : 1}"/><text x="${st.x}" y="${st.y + 4}" fill="#cfe3ff" font-size="10" text-anchor="middle">STATION</text></g>`;
+    const W = mv.w, H = mv.h, r = SD.mulberry32(SD.hash32(state.seed, 'stars', state.sector));
+    let h = `<defs><radialGradient id="fogc"><stop offset=".82" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>` +
+      `<pattern id="fogp" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="scale(${k.toFixed(3)}) rotate(35)"><rect width="14" height="14" fill="#151b2b"/><path d="M0 0H14" stroke="#1d2538" stroke-width="3"/></pattern><mask id="fogm"><rect x="-400" y="-400" width="${W + 800}" height="${H + 800}" fill="#fff"/>` +
+      [[mv.station.x, mv.station.y, SD.CFG.homeSense]].concat(mv.fog).map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="url(#fogc)"/>`).join('') + `</mask></defs>`;
+    for (let i = 0; i < 260; i++) h += `<circle cx="${(r() * W).toFixed(0)}" cy="${(r() * H).toFixed(0)}" r="${((r() * 1.1 + .3) * k).toFixed(2)}" fill="#fff" opacity="${(r() * .5 + .15).toFixed(2)}"/>`;
+    h += `<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#2a3550" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    h += `<line id="route" stroke="#4fd1c5" stroke-dasharray="4 4" opacity=".6" vector-effect="non-scaling-stroke" x1="0" y1="0" x2="0" y2="0"/>`;
+    const st = sec.station, stSel = sel && sel.kind === 'station';
+    h += `<g data-kind="station" style="cursor:pointer" transform="translate(${st.x},${st.y}) scale(${k.toFixed(3)})"><rect x="-26" y="-16" width="52" height="32" fill="transparent"/><rect x="-22" y="-12" width="44" height="24" rx="5" fill="#1d3557" stroke="${stSel ? '#4fd1c5' : '#3d5a80'}" stroke-width="${stSel ? 2 : 1}"/><text x="0" y="4" fill="#cfe3ff" font-size="10" text-anchor="middle">STATION</text></g>`;
     for (const a of sec.asteroids) {
+      if (!mv.rocks.includes(a.id)) continue;
       const left = SD.asteroidLeft(state, sec, a);
       const isSel = sel && sel.kind === 'asteroid' && sel.id === a.id;
-      const col = left ? SD.ORES[a.ore].color : '#3a4053';
+      const col = left ? SD.ORES[a.ore].color : '#3a4053', rr = Math.max(a.r, 5 * k);
       h += `<g data-kind="asteroid" data-id="${a.id}" style="cursor:pointer">`;
-      h += `<circle cx="${a.x}" cy="${a.y}" r="${a.r + 10}" fill="transparent"/>`;
-      if (a.hazard && left) h += `<circle cx="${a.x}" cy="${a.y}" r="${a.r + 5}" fill="none" stroke="#ef6b6b" stroke-dasharray="2 3" opacity=".8"/>`;
-      h += `<circle cx="${a.x}" cy="${a.y}" r="${a.r}" fill="${col}" opacity="${left ? .85 : .5}" stroke="${isSel ? '#fff' : 'none'}" stroke-width="2"/>`;
+      h += `<circle cx="${a.x}" cy="${a.y}" r="${(rr + 12 * k).toFixed(1)}" fill="transparent"/>`;
+      if (a.hazard && left) h += `<circle cx="${a.x}" cy="${a.y}" r="${(rr + 5 * k).toFixed(1)}" fill="none" stroke="#ef6b6b" stroke-dasharray="2 3" opacity=".8" vector-effect="non-scaling-stroke"/>`;
+      h += `<circle cx="${a.x}" cy="${a.y}" r="${rr.toFixed(1)}" fill="${col}" opacity="${left ? .85 : .5}" stroke="${isSel ? '#fff' : 'none'}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
       const known = SD.rockView(state, sec, a).scanned || (state.mined[sec.id + ':' + a.id] || 0) > 0;
-      h += `<text x="${a.x}" y="${a.y + 4}" fill="#0b0e17" font-size="10" font-weight="700" text-anchor="middle">${known ? left : '?'}</text></g>`;
+      if (rr / k >= 9) h += `<text x="${a.x}" y="${(a.y + 4 * k).toFixed(1)}" fill="#0b0e17" font-size="${(10 * k).toFixed(2)}" font-weight="700" text-anchor="middle">${known ? left : '?'}</text>`;
+      h += `</g>`;
     }
+    h += `<rect x="-400" y="-400" width="${W + 800}" height="${H + 800}" fill="url(#fogp)" mask="url(#fogm)" pointer-events="none"/>`;
+    if (sel && sel.kind === 'point') h += `<g transform="translate(${sel.x},${sel.y}) scale(${k.toFixed(3)})" pointer-events="none"><circle r="9" fill="none" stroke="#4fd1c5" stroke-width="1.5"/><path d="M-14 0H-5M5 0H14M0 -14V-5M0 5V14" stroke="#4fd1c5" stroke-width="1.5"/></g>`;
     h += `<g id="ship"><polygon points="0,-8 6,6 0,3 -6,6" fill="#e6ebf5" stroke="#4fd1c5" stroke-width="1"/></g>`;
     svg.innerHTML = h;
   }
   const p = state.pos, a = state.act;
   let ang = 0;
   if (a && a.type === 'travel') ang = Math.atan2(a.to.y - a.from.y, a.to.x - a.from.x) * 180 / Math.PI + 90;
-  const dy = state.loc.kind === 'station' && !a ? -24 : 0;   // park above the station label
-  $('ship').setAttribute('transform', `translate(${p.x.toFixed(1)},${(p.y + dy).toFixed(1)}) rotate(${ang.toFixed(0)})`);
+  const dy = state.loc.kind === 'station' && !a ? -24 * k : 0;   // park above the station label
+  $('ship').setAttribute('transform', `translate(${p.x.toFixed(1)},${(p.y + dy).toFixed(1)}) scale(${k.toFixed(3)}) rotate(${ang.toFixed(0)})`);
   const route = $('route');
-  const tgt = a && a.type === 'travel' ? a.to : sel ? (sel.kind === 'station' ? sec.station : sec.asteroids[sel.id]) : null;
+  const tgt = a && a.type === 'travel' ? a.to : sel ? (sel.kind === 'station' ? sec.station : sel.kind === 'point' ? sel : sec.asteroids[sel.id]) : null;
   if (tgt) { route.setAttribute('x1', p.x); route.setAttribute('y1', p.y); route.setAttribute('x2', tgt.x); route.setAttribute('y2', tgt.y); route.style.display = ''; }
   else route.style.display = 'none';
+  // in flight the camera keeps the ship in view
+  if (a && a.type === 'travel' && !gest) {
+    const { w, h } = mapSize(), mx = w / 2 / cam.z * 0.8, my = h / 2 / cam.z * 0.8;
+    if (Math.abs(p.x - cam.x) > mx || Math.abs(p.y - cam.y) > my) { cam.x = p.x; cam.y = p.y; applyCam(); camSave(); }
+  }
 }
+// gestures: one finger drags, two pinch, a short tap picks, a quick second tap zooms in
+const ptrs = new Map();
+let gest = null, lastTap = 0, lastTapAt = null;
+function mapTap(target, cx, cy) {
+  const now = Date.now();
+  if (now - lastTap < 320 && lastTapAt && Math.hypot(cx - lastTapAt.x, cy - lastTapAt.y) < 30) { lastTap = 0; zoomAt(2, cx, cy); camSave(); mapKey = ''; renderMap(); return; }
+  lastTap = now; lastTapAt = { x: cx, y: cy };
+  const g = target && target.closest && target.closest('g[data-kind]');
+  let t;
+  if (g) t = g.dataset.kind === 'station' ? { kind: 'station' } : { kind: 'asteroid', id: +g.dataset.id };
+  else { const w = toWorld(cx, cy); t = { kind: 'point', x: Math.round(Math.max(10, Math.min(SD.CFG.mapW - 10, w.x))), y: Math.round(Math.max(10, Math.min(SD.CFG.mapH - 10, w.y))) }; }
+  const here = !state.act && t.kind !== 'point' && state.loc.kind === t.kind && state.loc.id === t.id;
+  const same = sel && sel.kind === t.kind && (t.kind === 'point' ? Math.hypot(sel.x - t.x, sel.y - t.y) < 20 / cam.z : sel.id === t.id);
+  sel = here || same ? null : t;
+  jumpMenu = false; mapKey = ''; panelKey = ''; render();
+}
+(() => {
+  const svg = $('map');
+  const mid = () => { const [a, b] = [...ptrs.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
+  svg.addEventListener('pointerdown', e => {
+    try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1) gest = { mode: 'tap', sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, target: e.target };
+    else if (ptrs.size === 2) { const m = mid(); gest = { mode: 'pinch', d0: m.d, z0: cam.z, w: toWorld(m.x, m.y) }; }
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId) || !gest) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gest.mode === 'tap' && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) > 8) gest.mode = 'pan';
+    if (gest.mode === 'pan' && ptrs.size === 1) { cam.x = gest.cx - (e.clientX - gest.sx) / cam.z; cam.y = gest.cy - (e.clientY - gest.sy) / cam.z; applyCam(); }
+    else if (gest.mode === 'pinch' && ptrs.size === 2) {
+      const m = mid(), sz = mapSize();
+      cam.z = Math.max(zFit(), Math.min(Z_MAX, gest.z0 * m.d / gest.d0));
+      cam.x = gest.w.x - (m.x - sz.left - sz.w / 2) / cam.z; cam.y = gest.w.y - (m.y - sz.top - sz.h / 2) / cam.z;
+      applyCam();
+    }
+  });
+  const end = e => {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.delete(e.pointerId);
+    if (!gest) return;
+    if (gest.mode === 'tap' && !ptrs.size && e.type === 'pointerup') { const t = gest.target; gest = null; mapTap(t, e.clientX, e.clientY); return; }
+    if (gest.mode === 'pinch' && ptrs.size === 1) { const [q] = [...ptrs.values()]; gest = { mode: 'pan', sx: q.x, sy: q.y, cx: cam.x, cy: cam.y }; return; }
+    if (!ptrs.size) { gest = null; camSave(); mapKey = ''; renderMap(); }
+  };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  svg.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.pow(1.15, -e.deltaY / 100), e.clientX, e.clientY); camSave(); mapKey = ''; renderMap(); }, { passive: false });
+  document.querySelector('.mapctl').addEventListener('click', e => {
+    const b = e.target.closest('button[data-z]'); if (!b) return;
+    const m = mapSize(), cx = m.left + m.w / 2, cy = m.top + m.h / 2;
+    if (b.dataset.z === 'in') zoomAt(1.6, cx, cy);
+    else if (b.dataset.z === 'out') zoomAt(1 / 1.6, cx, cy);
+    else if (b.dataset.z === 'all') { cam.z = zFit(); applyCam(); }
+    else { cam.x = state.pos.x; cam.y = state.pos.y; if (cam.z < zFit() * 1.5) cam.z = Math.min(Z_MAX, m.w / 900); applyCam(); }
+    camSave(); mapKey = ''; renderMap();
+  });
+  window.addEventListener('resize', () => { if (view === 'map') { sizeMap(); applyCam(); mapKey = ''; renderMap(); } });
+})();
 
 function button(label, onclick, reason, opts = {}) {
   const id = 'b' + Math.random().toString(36).slice(2, 8);
@@ -7628,7 +7867,7 @@ function renderPanel() {
         `<div class="btns one" style="margin-top:8px">${button('Continue', () => act('closeEncounter'), null, { primary: true })}</div></div>`;
     }
   } else if (a) {
-    const label = a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : 'En route to asteroid')
+    const label = a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : a.target.kind === 'point' ? 'Heading into open space' : 'En route to asteroid')
       : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : a.type === 'craft' ? 'Working at the workbench' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
       (a.type === 'travel' ? `<div class="btns one">${button('Stop engines', () => act('stopTravel'), null, { sub: 'halt here, keep unused fuel' })}</div>` : '') + `</div>`;
@@ -7636,6 +7875,7 @@ function renderPanel() {
     const c = SD.travelCost(state, sel);
     let title, info;
     if (sel.kind === 'station') { title = 'Station'; info = 'Trade, refuel, repair, jump.'; }
+    else if (sel.kind === 'point') { title = 'Open space'; info = SD.seen(state, sel.x, sel.y) ? 'Charted space, nothing marked here.' : 'Uncharted. Fly there and the sensors will chart what is around.'; }
     else {
       const t = sec.asteroids[sel.id], rv = SD.rockView(state, sec, t);
       title = `${SD.ORES[t.ore].name} asteroid`;
@@ -7958,12 +8198,12 @@ function render() {
   $('clock').textContent = (state.encounter ? '❚❚ decide · ' : state.act ? '▶ ' : '❚❚ time paused · ') + 'T+' + mm + ':' + ss;
   renderWatch();
   $('ava').textContent = (cs().character ? cs().character.name : 'K').slice(0, 1).toUpperCase();
-  if (view === 'map') { renderMap(); renderBars(); renderPanel(); }
+  if (view === 'map') { renderMap(); renderBars(); const pk = panelKey; renderPanel(); if (pk !== panelKey) sizeMap(); }
 }
 
 function renderLegend() {
   $('legend').innerHTML = SD.ORE_KEYS.map(k => `<span><span class="dot" style="background:${SD.ORES[k].color}"></span>${SD.ORES[k].name}</span>`).join('') +
-    '<span><span class="dot" style="border:1px dashed var(--bad)"></span>Hazard</span>';
+    '<span><span class="dot" style="border:1px dashed var(--bad)"></span>Hazard</span><span><span class="dot" style="background:#1d2538;border:1px solid #2a3550"></span>uncharted</span>';
 }
 function setView(v) {
   view = v;
@@ -8613,19 +8853,12 @@ document.addEventListener('click', e => {
   if (e.target.closest('#jbar')) openJournal();
   if (e.target.closest('#jclose')) closeJournal();
 });
-$('map').addEventListener('pointerdown', e => {
-  const g = e.target.closest('g[data-kind]');
-  if (!g) return;
-  const t = g.dataset.kind === 'station' ? { kind: 'station' } : { kind: 'asteroid', id: +g.dataset.id };
-  const here = !state.act && state.loc.kind === t.kind && state.loc.id === t.id;
-  sel = here || (sel && sel.kind === t.kind && sel.id === t.id) ? null : t;
-  jumpMenu = false; mapKey = ''; panelKey = ''; render();
-});
 
 // ---------- loop ----------
 state = load();
 ensureCompanion(); buildComp();
 journalLoad(); if (!journal.length) say('Systems online. Tap an asteroid on the map to plot a course.');
+if (state.mapMoved) { delete state.mapMoved; sys('The sectors were charted anew in this version: the rocks moved, so the ship waits at the station. Pinch or use the buttons to zoom the map; tap anywhere to fly there and look around.'); save(); }   // 0.11.0
 let last = performance.now(), sinceSave = 0;
 setInterval(() => {
   const now = performance.now();

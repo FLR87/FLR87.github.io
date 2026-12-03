@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.10.2** · Workbench orders: a person asks for a handmade thing (category, quality, sometimes a tag); the code checks it, better than asked pays a bonus · 2026-12-03
+Build: **0.11.0** · The open sector: a big sector with rock fields and fog, a camera (pinch, drag, double tap, buttons), flights to any point, the map fills the free screen · 2026-12-03
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,8 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.10.2) at a glance
-- **World:** procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
+## The game today (0.11.0) at a glance
+- **World (0.11.0, the open sector):** a big sector (1000×1200) with the station anywhere and rocks in 3-5 fields (common ore near the station, richer and riskier farther); fog: the station's charts cover its neighbourhood, the rest is what the ship has seen (kept in the save); a flight to any point to look around; the map is a camera (pinch, drag, double tap, wheel, buttons ＋ － ⤢ ◎) and fills the free screen height. Procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
 - **Craft (0.7.0):** a workbench in the Ship tab: 1-4 stacks + an idea in your words → the model only picks a category (13: jewellery, clothes, lingerie 18+, shoes, armour patch, decor, lamp, planter, music box, drone part, treat, sculpture) → the code checks materials by tags, rolls d20 + skill + her help (fixed in the save), spends game time → a unique handmade thing named by the model (safety-checked); craft skill. Anything (handmade, found, a material) can be a gift; decor on display makes the ship cosy; a drone part helps her drones.
@@ -27,7 +27,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. Next in layer 0.10: more contract kinds (rescue a ship, hunt a named pirate who remembers you, escort), chains through people (a rescued captain offers work later), light factions and reputation. To agree with the owner which one first.
+1. Layer 0.11, the open sector (preview approved 03.12): next step 2 — points of interest (a wreck as a place, a nebula, a debris field, an outpost, a pirate lair); step 3 — station functions (market, refinery, shipyard, med bay, bar, black market) and 2-3 factions as a property of the stations, standing with a faction. One station per sector stays.
+1a. Then layer 0.10's dangerous contracts on those places: rescue a ship, hunt a named pirate who remembers you, escort; chains through people (a rescued captain offers work later), light factions and reputation. To agree with the owner which one first.
 2. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
 3. Later (owner's request 03.12): the Ship tab is getting crowded — split it into sub-tabs (e.g. Hold & things / Ship / Workbench). **Show an interface preview to the owner first, build only after approval.**
 4. Later: skills for the captain and for her (TZ «Прогресія»), module variants, graphics.
@@ -35,6 +36,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
 
 ## Known issues / to watch
+- 0.11.0 moved every rock: an older save loses what was mined and scanned (the ship waits at the station, a journal notice says why). Balance of the bigger sector to watch in play: more rocks per sector (9-20, was 6-9), far fields cost up to ~30 fuel one way.
 - Browser test flake (test environment only): on file:// pages Chromium sometimes comes back from `page.reload()` with the localStorage of the first load. `SD_PAGE=../site/index.html node tests/ui.combat.js` fails about 1 in 4 runs because of it (it also did on 0.5.6); `ui.inventory` opens a fresh page instead. The one-file build and the real https site are not affected.
 - Rarity words in Ukrainian / Russian are feminine adjectives ("рідкісна", for «річ»); next to a masculine name ("Лід") they read a little stiff.
 - Balance to watch in play: trade margins (a small run ~+20%), loot value vs. mining, how often her music wish appears when no record shop is within two jumps.
@@ -44,7 +46,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (159)
+node tests/logic.test.js      # logic tests (163)
 node tests/companion.test.js  # companion + contract tests (70)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -57,6 +59,7 @@ node tests/ui.i18n.js         #   languages: switch, every tab, an encounter and
 node tests/ui.inventory.js    #   inventory, station shop, a 0.5-format save
 node tests/ui.craft.js        #   workbench: plan, craft, the result, display it, give it, Ukrainian
 node tests/ui.wardrobe.js     #   wardrobe: the captain dresses, a gift to wear, her decision, asking her, her likes / limits, Ukrainian
+node tests/ui.map.js          #   the open sector: pinch, drag, buttons, a flight to a point, the zoom kept, an older save, Ukrainian
 node tests/ui.interior.js     #   interior: rooms, where she is, an activity with game time, a game of Speed, the watch, a drink and a moment, asking to come into her cabin, leaving by a tab, Ukrainian
 ```
 Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/spacedream.html`, or `SD_PAGE=../site/index.html` for the split site.
@@ -73,6 +76,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.11.0 — the open sector (map 2.0, step 1)
+- `genSector` rewritten (stream `sector2`): `CFG.mapW/H` 1000×1200, the station from the seed, `fields` (3-5; the first 170-280 from the station), rocks keep id / ore / amount / hazard / stability / rich, plus `field`; `stationPos(state)` replaces `CFG.station`; `sectorOf` is cached. Speed 24, fuel 0.028 per unit.
+- The fog: `state.fog[sector]` = seen circles; `seen` / `rockSeen` (the station's 420 always counts), `reveal`, `chartAround` (each tick in flight, event `charted`), `senseRadius` (300 + 60 per scanner level), `mapView`. `startTravel` refuses an uncharted rock; a new target `{ kind: 'point', x, y }` ends in open space.
+- `migrate`: a save without `map: 2` clears `mined` / `scanned`, stops a flight / drill / scan, puts the ship at the new station and sets `mapMoved` (the page tells the player once).
+- UI: `#mapwrap` with the camera (`cam`, `applyCam`, `zoomAt`, `toWorld`; localStorage `spacedream.cam`), gestures on pointer events (tap / pan / pinch, double tap, wheel), the buttons, `sizeMap` (the free height), fog as a striped haze under a mask, labels and the ship scaled by 1/zoom, a crosshair on a chosen point, the camera follows the ship in flight.
+- Tests: logic 163 (sector fields, fog, the older save, distances), new `tests/ui.map.js` (pinch both ways, drag, buttons, a point, double tap, the zoom kept, an older save, Ukrainian); `ui.smoke` taps with pointerdown + pointerup; i18n coverage section 10, 0 untranslated (uk, ru).
 
 ## 0.10.2 — workbench orders
 - Contract type `order` in `genOffer` (about one offer in six): `cat` from `CONTRACT.order.cats` (weighted, never 18+), `minQ` 1-3, sometimes a `tag`; handed over where it was given; 3 game days. New person role `buyer` (`NPC.roles.order`) with its own lines.
