@@ -833,6 +833,17 @@ test('prompt: taken contracts reach her with the game\'s fixed terms', () => {
   assert.ok(p.messages[0].content.includes('Contracts you two have taken') && p.messages[0].content.includes(g.contracts[0].title));
 });
 
+test('0.11.2 the route: she gets the exact way to every contract and is told not to invent sectors, depths or dangers', () => {
+  const s = SD.newGame(5); s.items = [];
+  let k = null;
+  for (let e = 0; e < 80 && !k; e++) { s.time = e * SD.CONTRACT.refresh; k = SD.board(s).offers.find(o => o.dest === 1); }
+  SD.takeContract(s, k.id);
+  const g = SD.getState(s), sys = C.buildPrompt({ character: { name: 'Lyra', age: 28 }, memory: { messages: [], summaries: [], facts: [], journals: [] }, settings: {}, game: g, rel: SD.relView(s), events: [], userText: 'how do we get there?' }).messages[0].content;
+  assert.ok(sys.includes('where: ' + g.contracts[0].route), sys.slice(0, 300));
+  assert.ok(/1 FTL jump outward/.test(g.contracts[0].route) && g.contracts[0].route.includes('depth 1'), g.contracts[0].route);
+  assert.ok(/never invent other sectors, depths/.test(sys));
+});
+
 test('0.10.2 orders: the exchange after a handmade thing knows it was better than asked', () => {
   const m = C.npcPrompt({ name: 'Lyra', directive: 'kind' }, { name: 'Ines Vey', role: 'buyer', traits: ['proud', 'quiet'], attName: 'warm', facts: [] }, 'praise', 'Handmade lamp wanted; the captain handed over "Glow"', null, 'English');
   assert.ok(/better than they asked/.test(m[0].content) && /Glow/.test(m[0].content));

@@ -94,6 +94,54 @@ const C = require('../src/companion.js');
     if (st.loc.kind !== 'station' || st.map !== 2) errors.push('older save not moved to the station');
     await p3.close();
   }
+  // 0.11.2: the route of a contract — the gold marker, the arrow at the edge, the jump menu points the way, Track
+  {
+    const r = SD.newGame(41); r.companion.character = C.defaultCharacter(); r.companion.memory = C.newMemory(); r.items = [];
+    let k1 = null, k0 = null;
+    for (let e = 0; e < 80 && !(k1 && k0); e++) { r.time = e * SD.CONTRACT.refresh; for (const o of SD.board(r).offers) { if (!k1 && o.dest === 1 && o.type !== 'cargo') { SD.takeContract(r, o.id); k1 = o; } else if (!k0 && o.dest === 0 && o.type === 'delivery') { SD.takeContract(r, o.id); k0 = o; } } }
+    SD.setTrack(r, k1.id);
+    const st = SD.stationPos(r); r.loc = { kind: 'space' }; r.pos = { x: st.x + (st.x < 500 ? 260 : -260), y: st.y + (st.y < 600 ? 200 : -200) };
+    const rp = await open(SD.serialize(r));
+    if (!(await rp.$('#navline'))) errors.push('no route line to the tracked contract');
+    const lbl = await rp.evaluate(() => [...document.querySelectorAll('#map text')].map(t => t.textContent).join(' | '));
+    if (!/📍 FTL outward → /.test(lbl)) errors.push('no marker label: ' + lbl.slice(0, 200));
+    const strip = await rp.textContent('#panel');
+    if (!/depth 1/.test(strip) || !/1 jump outward/.test(strip)) errors.push('the strip does not say where: ' + strip.slice(0, 300));
+    await rp.screenshot({ path: 'shots/m4-route.png' });
+    // zoom in on the ship: the station is off screen, the arrow at the edge points to it
+    await rp.click('.mapctl button[data-z="ship"]'); for (let i = 0; i < 4; i++) await rp.click('.mapctl button[data-z="in"]');
+    await rp.waitForTimeout(150);
+    if (await rp.evaluate(() => document.getElementById('navarrow').hidden)) errors.push('no edge arrow when the target is off screen');
+    await rp.screenshot({ path: 'shots/m5-arrow.png' });
+    await rp.close();
+    // docked: the contracts list says where and lets you track; the jump menu marks the way
+    r.loc = { kind: 'station' }; r.pos = { x: st.x, y: st.y };
+    const dp = await open(SD.serialize(r));
+    await dp.click('#panel button:has-text("Contracts")'); await dp.waitForTimeout(150);
+    const cl = await dp.textContent('#panel');
+    if (!cl.includes('in this sector') || !cl.includes('depth 1')) errors.push('the contracts list lacks the route');
+    const tb = dp.locator('#panel button', { hasText: /^Track/ });
+    if ((await tb.count()) !== 1) errors.push('expected one Track button (for the untracked one): ' + await tb.count());
+    else { await tb.click(); await dp.waitForTimeout(200);
+      const tr = await dp.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).contracts.track);
+      if (tr !== k0.id) errors.push('Track did not switch: ' + tr); }
+    await dp.screenshot({ path: 'shots/m6-track.png', fullPage: true });
+    await dp.click('#panel button:has-text("Contracts")');
+    const jb = dp.locator('#panel button', { hasText: /^FTL jump|Jump/ }).first();
+    if (await jb.count()) { await jb.click(); await dp.waitForTimeout(150);
+      if (!/📋 1 contract that way/.test(await dp.textContent('#panel'))) errors.push('the jump menu does not mark the way'); }
+    else errors.push('no jump button');
+    await dp.screenshot({ path: 'shots/m7-jump.png', fullPage: true });
+    await dp.close();
+    // the same in Ukrainian
+    r.loc = { kind: 'space' }; r.pos = { x: st.x + (st.x < 500 ? 260 : -260), y: st.y + (st.y < 600 ? 200 : -200) }; SD.setTrack(r, k1.id);
+    const up = await open(SD.serialize(r), 'uk');
+    const ut = await up.textContent('#panel') + await up.evaluate(() => [...document.querySelectorAll('#map text')].map(t => t.textContent).join(' '));
+    if (!/глибина 1/.test(ut) || !/стрибок назовні/.test(ut) || !/FTL назовні/.test(ut)) errors.push('uk route lacks words: ' + ut.slice(0, 300));
+    if (/jump outward|depth 1|this station|Scan \d|rocks in sector/.test(ut)) errors.push('English left in the uk route: ' + ut.slice(0, 400));
+    await up.screenshot({ path: 'shots/m8-route-uk.png' });
+    await up.close();
+  }
   // Ukrainian
   {
     const u = await open(SD.serialize(s), 'uk');

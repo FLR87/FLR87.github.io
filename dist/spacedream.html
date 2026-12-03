@@ -17,7 +17,8 @@ header .sec small{color:var(--dim);font-weight:400;margin-left:6px}
 header .cr{color:var(--warn);font-weight:600}
 main{flex:1}
 #map{width:100%;height:300px;display:block;background:#070a12;border:1px solid var(--line);border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none}
-.mapwrap{position:relative}.mapctl{position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:6px}.mapctl button{width:36px;height:36px;min-height:0;padding:0;border-radius:10px;background:#141a2acc;border:1px solid var(--line);color:var(--text);font-size:17px;line-height:1}.zoomlbl{position:absolute;left:8px;top:6px;font-size:11px;color:var(--dim);background:#141a2acc;border:1px solid var(--line);border-radius:8px;padding:2px 7px;pointer-events:none}
+.mapwrap{position:relative}.mapctl{position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:6px}.mapctl button{width:36px;height:36px;min-height:0;padding:0;border-radius:10px;background:#141a2acc;border:1px solid var(--line);color:var(--text);font-size:17px;line-height:1}.navarrow{position:absolute;width:30px;height:30px;border-radius:50%;background:#2b230fcc;border:1px solid #f0b44c;color:#f0b44c;display:flex;align-items:center;justify-content:center;font-size:14px;pointer-events:none}.navarrow svg{display:block}
+.zoomlbl{position:absolute;left:8px;top:6px;font-size:11px;color:var(--dim);background:#141a2acc;border:1px solid var(--line);border-radius:8px;padding:2px 7px;pointer-events:none}
 .bars{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:10px 2px}
 .bar{font-size:12px;color:var(--dim)}
 .bar .row{display:flex;justify-content:space-between}
@@ -173,7 +174,7 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
     <section id="view-map">
       <div id="mapwrap" class="mapwrap"><svg id="map" aria-label="Sector map"></svg>
         <div class="mapctl"><button data-z="in" aria-label="Zoom in">＋</button><button data-z="out" aria-label="Zoom out">－</button><button data-z="all" aria-label="Whole sector">⤢</button><button data-z="ship" aria-label="To the ship">◎</button></div>
-        <div class="zoomlbl" id="zoomlbl"></div></div>
+        <div class="zoomlbl" id="zoomlbl"></div><div id="navarrow" class="navarrow" hidden><svg width="14" height="14" viewBox="-8 -8 16 16"><path d="M7 0L-5-6L-2 0L-5 6Z" fill="currentColor"/></svg></div></div>
       <div id="legend" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--dim);margin:6px 2px 0"></div>
       <div class="bars" id="bars"></div>
       <div id="panel"></div>
@@ -1455,6 +1456,33 @@ I18N.add('ru', {
   "Kept for the workbench: {x}": "Оставлено для верстака: {x}",
   "Nothing to sell: what is left is kept for the workbench.": "Нечего продавать: остальное оставлено для верстака.",
 });
+// 0.11.2: the route of a contract, the map marker
+I18N.add('ru', {
+  "in this sector": "в этом секторе",
+  "{#n} jump outward": "{n} прыжок наружу",
+  "{#n} jumps outward": "{n} {n|прыжок|прыжка|прыжков} наружу",
+  "{#n} jump inward": "{n} прыжок вглубь",
+  "{#n} jumps inward": "{n} {n|прыжок|прыжка|прыжков} вглубь",
+  "FTL outward → {x}": "FTL наружу → {x}",
+  "FTL inward → {x}": "FTL вглубь → {x}",
+  "FTL outward → {x} ({#n} jumps)": "FTL наружу → {x} ({n} {n|прыжок|прыжка|прыжков})",
+  "FTL inward → {x} ({#n} jumps)": "FTL вглубь → {x} ({n} {n|прыжок|прыжка|прыжков})",
+  "📍 FTL outward → {x}": "📍 FTL наружу → {x}",
+  "📍 FTL inward → {x}": "📍 FTL вглубь → {x}",
+  "📍 FTL outward → {x} ({#n} jumps)": "📍 FTL наружу → {x} ({n} {n|прыжок|прыжка|прыжков})",
+  "📍 FTL inward → {x} ({#n} jumps)": "📍 FTL вглубь → {x} ({n} {n|прыжок|прыжка|прыжков})",
+  "Scan rocks here ({#a}/{#b})": "Сканируй скалы здесь ({a}/{b})",
+  "📍 Scan rocks here ({#a}/{#b})": "📍 Сканируй скалы здесь ({a}/{b})",
+  "Scan rocks here ({#a}/{#b}): explore to find more": "Сканируй скалы здесь ({a}/{b}): разведай, чтобы найти ещё",
+  "Hand over the thing here": "Сдать вещь здесь",
+  "📍 Hand over the thing here": "📍 Сдать вещь здесь",
+  "Hand over here": "Сдать здесь",
+  "📍 Hand over here": "📍 Сдать здесь",
+  "Track": "Отслеживать",
+  "the map points the way": "карта покажет путь",
+  "📋 {#n} contract that way": "📋 {n} контракт в ту сторону",
+  "📋 {#n} contracts that way": "📋 {n} {n|контракт|контракта|контрактов} в ту сторону",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -2525,6 +2553,33 @@ I18N.add('uk', {
   "Kept for the workbench: {x}": "Залишено для верстата: {x}",
   "Nothing to sell: what is left is kept for the workbench.": "Нічого продавати: решта залишена для верстата.",
 });
+// 0.11.2: the route of a contract, the map marker
+I18N.add('uk', {
+  "in this sector": "у цьому секторі",
+  "{#n} jump outward": "{n} стрибок назовні",
+  "{#n} jumps outward": "{n} {n|стрибок|стрибки|стрибків} назовні",
+  "{#n} jump inward": "{n} стрибок углиб",
+  "{#n} jumps inward": "{n} {n|стрибок|стрибки|стрибків} углиб",
+  "FTL outward → {x}": "FTL назовні → {x}",
+  "FTL inward → {x}": "FTL углиб → {x}",
+  "FTL outward → {x} ({#n} jumps)": "FTL назовні → {x} ({n} {n|стрибок|стрибки|стрибків})",
+  "FTL inward → {x} ({#n} jumps)": "FTL углиб → {x} ({n} {n|стрибок|стрибки|стрибків})",
+  "📍 FTL outward → {x}": "📍 FTL назовні → {x}",
+  "📍 FTL inward → {x}": "📍 FTL углиб → {x}",
+  "📍 FTL outward → {x} ({#n} jumps)": "📍 FTL назовні → {x} ({n} {n|стрибок|стрибки|стрибків})",
+  "📍 FTL inward → {x} ({#n} jumps)": "📍 FTL углиб → {x} ({n} {n|стрибок|стрибки|стрибків})",
+  "Scan rocks here ({#a}/{#b})": "Скануй скелі тут ({a}/{b})",
+  "📍 Scan rocks here ({#a}/{#b})": "📍 Скануй скелі тут ({a}/{b})",
+  "Scan rocks here ({#a}/{#b}): explore to find more": "Скануй скелі тут ({a}/{b}): розвідай, щоб знайти ще",
+  "Hand over the thing here": "Здати річ тут",
+  "📍 Hand over the thing here": "📍 Здати річ тут",
+  "Hand over here": "Здати тут",
+  "📍 Hand over here": "📍 Здати тут",
+  "Track": "Відстежувати",
+  "the map points the way": "мапа покаже шлях",
+  "📋 {#n} contract that way": "📋 {n} контракт у той бік",
+  "📋 {#n} contracts that way": "📋 {n} {n|контракт|контракти|контрактів} у той бік",
+});
 
 </script>
 <script>
@@ -2533,7 +2588,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.11.1.102';      // game build, shown in-game and in the file name
+  const BUILD = '0.11.2.107';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -5409,17 +5464,51 @@ I18N.add('uk', {
     }
     return out;
   }
+  // ---------- 0.11.2: the route — where a contract leads, counted by the game (sectors lie in a line: depth 0, 1, 2…) ----------
+  function routeOf(state, a) {
+    const d = a.dest - state.sector, n = Math.abs(d), dir = Math.sign(d);
+    const goal = a.type === 'survey' ? 'scan' : 'station';
+    const where = !n ? 'in this sector' : `${sectorName(state.seed, a.dest)} · depth ${Math.max(0, a.dest)} · ${n} jump${n === 1 ? '' : 's'} ${dir > 0 ? 'outward' : 'inward'}`;
+    return { dest: a.dest, destName: sectorName(state.seed, a.dest), depth: Math.max(0, a.dest), jumps: n, dir, here: !n, goal, where };
+  }
+  // the contract the map points to: the one the captain picked, else the one with the least time left
+  function trackedContract(state) {
+    const C = contracts(state);
+    if (!C.active.length) return null;
+    return C.active.find(a => a.id === C.track) || C.active.slice().sort((x, y) => x.due - y.due)[0];
+  }
+  function setTrack(state, id) {
+    const C = contracts(state);
+    if (id != null && !C.active.some(a => a.id === id)) return fail('No such contract.');
+    C.track = id == null ? null : id;
+    return { ok: true, events: [] };
+  }
+  // the next step on the map, in this sector: the station (to jump, or to hand over) or a rock to scan
+  function navView(state) {
+    const a = trackedContract(state);
+    if (!a) return null;
+    const r = routeOf(state, a), sec = sectorOf(state), st = sec.station;
+    let target = { kind: 'station', x: st.x, y: st.y }, step;
+    if (!r.here) step = `FTL ${r.dir > 0 ? 'outward' : 'inward'} → ${r.destName}` + (r.jumps > 1 ? ` (${r.jumps} jumps)` : '');
+    else if (r.goal === 'scan') {
+      const p = state.pos, rocks = sec.asteroids.filter(x => rockSeen(state, x) && !scanned(state, sec, x)).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y));
+      if (rocks.length) { target = { kind: 'asteroid', id: rocks[0].id, x: rocks[0].x, y: rocks[0].y }; step = `Scan rocks here (${a.scans}/${a.qty})`; }
+      else { target = null; step = `Scan rocks here (${a.scans}/${a.qty}): explore to find more`; }
+    } else step = a.type === 'order' ? 'Hand over the thing here' : 'Hand over here';
+    const atTarget = target && target.kind === 'station' && docked(state);
+    return { id: a.id, title: contractTitle(state, a), route: r, step, target, atTarget, chosen: contracts(state).track === a.id };
+  }
   function contractsView(state) {
     const C = contracts(state), here = docked(state);
     const view = a => ({ id: a.id, type: a.type, title: contractTitle(state, a), pay: a.pay, why: CONTRACT_WHY[a.type][a.why || 0], npc: npcCard(state, npcOf(state, npcIdFor(a))),
-      dest: a.dest, destName: sectorName(state.seed, a.dest), destHere: a.dest === state.sector, depth: Math.max(0, a.dest), needs: a.type === 'order' ? orderNeeds(a) : null });
+      dest: a.dest, destName: sectorName(state.seed, a.dest), destHere: a.dest === state.sector, depth: Math.max(0, a.dest), needs: a.type === 'order' ? orderNeeds(a) : null, where: routeOf(state, a).where });
     return {
       here, standing: standing(state), standingName: standingName(standing(state)), max: CONTRACT.maxActive, done: C.done, failed: C.failed,
       nextBoard: Math.ceil(CONTRACT.refresh - state.time % CONTRACT.refresh),
       board: here ? board(state).offers.map(k => Object.assign(view(k), { pay: contractPay(state, k), time: k.time, reason: takeWhy(state, k) })) : [],
       active: C.active.map(a => Object.assign(view(a), { left: Math.max(0, Math.ceil(a.due - state.time)), ready: contractReady(state, a),
         progress: a.type === 'survey' ? `${a.scans}/${a.qty} scans` : a.type === 'order' ? (orderFits(state, a).length ? 'you have one that fits' : 'nothing that fits yet') : a.type === 'delivery' ? `${Math.min(a.qty, countItem(state, 'ore.' + a.ore, 'ship'))}/${a.qty} in the hold` : crateOf(state, a) ? 'crate aboard' : 'crate lost',
-        fine: Math.round(a.pay * CONTRACT.fine),
+        fine: Math.round(a.pay * CONTRACT.fine), tracked: (trackedContract(state) || {}).id === a.id,
         fits: a.type === 'order' ? orderFits(state, a).map(x => ({ id: x.id, name: itemName(x), q: x.q || 2, bonus: orderBonus(state, a, x).credits })) : null })),
     };
   }
@@ -5457,7 +5546,9 @@ I18N.add('uk', {
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
-      contracts: state.contracts ? state.contracts.active.map(a => ({ title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name })) : [],
+      contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
+        route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
+        ready: contractReady(state, a) }; }) : [],
       people: contactsView(state).slice(0, 6).map(p => ({ name: p.name, role: p.role, station: p.station, traits: p.traits, attitude: p.attName, facts: p.facts.slice(-2) })),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
@@ -6310,7 +6401,7 @@ I18N.add('uk', {
 
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
-    hash32, mulberry32, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
+    hash32, mulberry32, sectorName, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
@@ -6538,7 +6629,8 @@ I18N.add('uk', {
       g.tipsy && ['merry', 'drunk', 'wasted'].includes(g.tipsy.captain) ? `The captain has been drinking too (${g.tipsy.captain}).` : '',
       g.cabin && g.cabin.shared ? 'You and the captain share one cabin now (your own choice): you live together aboard.' : g.cabin && g.cabin.open ? 'Your cabin is open to the captain tonight: you let them in.' : '',
       Array.isArray(g.canDo) ? (g.canDo.length ? `Things you two can actually do aboard right now (the game's list): ${g.canDo.join('; ')}. Anything else is not available now.` : 'Right now there is nothing to do together aboard: the ship is busy (flying, drilling, a fight) or nothing is open.') : '',
-      g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''})`).join('; ')}.` : '',
+      g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''}${c.route ? '; where: ' + c.route : ''}${c.ready ? '; ready to hand over now' : ''})`).join('; ')}. ` +
+        'The routes are exactly as the game gives them (sectors lie in a line by depth: 0, 1, 2…; one FTL jump moves one step). If asked the way, say this route; never invent other sectors, depths, difficulty levels, patrols or dangers.' : '',
       g.people && g.people.length ? `People you two know at the stations (adults; only these exist): ${g.people.map(p => `${p.name}, ${p.role} at ${p.station} (${p.traits.join(', ')}; ${p.attitude} to you${p.facts.length ? '; ' + p.facts.join('; ') : ''})`).join(' | ')}.` : '',
       g.cabin && g.cabin.offer ? 'You have asked the captain to move into your cabin and wait for their answer.' : '',
       g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
@@ -7754,6 +7846,7 @@ function applyCam() {
   const { w, h } = mapSize();
   $('map').setAttribute('viewBox', `${(cam.x - w / 2 / cam.z).toFixed(1)} ${(cam.y - h / 2 / cam.z).toFixed(1)} ${(w / cam.z).toFixed(1)} ${(h / cam.z).toFixed(1)}`);
   $('zoomlbl').textContent = cam.z <= zFit() * 1.03 ? 'whole sector' : `×${(cam.z / zFit()).toFixed(1)}`;
+  if (state) navArrow(SD.navView(state));
 }
 function toWorld(cx, cy) { const m = mapSize(); return { x: cam.x + (cx - m.left - m.w / 2) / cam.z, y: cam.y + (cy - m.top - m.h / 2) / cam.z }; }
 function zoomAt(f, cx, cy) {   // keep the point under the fingers where it is
@@ -7775,7 +7868,8 @@ function renderMap() {
   const sec = SD.sectorOf(state), mv = SD.mapView(state);
   if (!cam || cam.sector !== state.sector || cam.seed !== state.seed) applyCam();
   const zb = Math.round(Math.log2(cam.z) * 4);
-  const key = JSON.stringify([state.sector, state.mined, state.scanned, sel, state.loc, mv.fog.length, mv.rocks.length, zb]);
+  const nav = SD.navView(state);
+  const key = JSON.stringify([state.sector, state.mined, state.scanned, sel, state.loc, mv.fog.length, mv.rocks.length, zb, nav && [nav.id, nav.step, nav.target]]);
   const svg = $('map'), k = 1 / cam.z;   // k: map units per screen pixel
   if (key !== mapKey) {
     mapKey = key;
@@ -7803,6 +7897,12 @@ function renderMap() {
     }
     h += `<rect x="-400" y="-400" width="${W + 800}" height="${H + 800}" fill="url(#fogp)" mask="url(#fogm)" pointer-events="none"/>`;
     if (sel && sel.kind === 'point') h += `<g transform="translate(${sel.x},${sel.y}) scale(${k.toFixed(3)})" pointer-events="none"><circle r="9" fill="none" stroke="#4fd1c5" stroke-width="1.5"/><path d="M-14 0H-5M5 0H14M0 -14V-5M0 5V14" stroke="#4fd1c5" stroke-width="1.5"/></g>`;
+    if (nav && nav.target && !nav.atTarget) {   // 0.11.2: where the tracked contract leads next
+      const t = nav.target;
+      h += `<line id="navline" stroke="#f0b44c" stroke-dasharray="2 5" opacity=".7" vector-effect="non-scaling-stroke" x1="0" y1="0" x2="${t.x}" y2="${t.y}"/>`;
+      h += `<g transform="translate(${t.x},${t.y}) scale(${k.toFixed(3)})" pointer-events="none"><circle r="${t.kind === 'station' ? 30 : 22}" fill="none" stroke="#f0b44c" stroke-width="2" stroke-dasharray="5 4"/>` +
+        `<text y="${t.kind === 'station' ? -36 : -28}" fill="#f0b44c" font-size="11" font-weight="600" text-anchor="middle" paint-order="stroke" stroke="#070a12" stroke-width="3">📍 ${esc(nav.step)}</text></g>`;
+    }
     h += `<g id="ship"><polygon points="0,-8 6,6 0,3 -6,6" fill="#e6ebf5" stroke="#4fd1c5" stroke-width="1"/></g>`;
     svg.innerHTML = h;
   }
@@ -7813,6 +7913,8 @@ function renderMap() {
   $('ship').setAttribute('transform', `translate(${p.x.toFixed(1)},${(p.y + dy).toFixed(1)}) scale(${k.toFixed(3)}) rotate(${ang.toFixed(0)})`);
   const route = $('route');
   const tgt = a && a.type === 'travel' ? a.to : sel ? (sel.kind === 'station' ? sec.station : sel.kind === 'point' ? sel : sec.asteroids[sel.id]) : null;
+  const nl = $('navline'); if (nl) { nl.setAttribute('x1', p.x); nl.setAttribute('y1', p.y); }
+  navArrow(nav);
   if (tgt) { route.setAttribute('x1', p.x); route.setAttribute('y1', p.y); route.setAttribute('x2', tgt.x); route.setAttribute('y2', tgt.y); route.style.display = ''; }
   else route.style.display = 'none';
   // in flight the camera keeps the ship in view
@@ -7820,6 +7922,16 @@ function renderMap() {
     const { w, h } = mapSize(), mx = w / 2 / cam.z * 0.8, my = h / 2 / cam.z * 0.8;
     if (Math.abs(p.x - cam.x) > mx || Math.abs(p.y - cam.y) > my) { cam.x = p.x; cam.y = p.y; applyCam(); camSave(); }
   }
+}
+// the tracked target off screen: a small arrow on the edge of the map pointing at it
+function navArrow(nav) {
+  const el = $('navarrow');
+  const t = nav && nav.target && !nav.atTarget ? nav.target : null;
+  if (!t || !cam) { el.hidden = true; return; }
+  const { w, h } = mapSize(), sx = (t.x - cam.x) * cam.z + w / 2, sy = (t.y - cam.y) * cam.z + h / 2, m = 22;
+  if (sx >= 0 && sx <= w && sy >= 0 && sy <= h) { el.hidden = true; return; }
+  const ang = Math.atan2(sy - h / 2, sx - w / 2), cx = Math.max(m, Math.min(w - m, sx)), cy = Math.max(m, Math.min(h - m, sy));
+  el.hidden = false; el.style.left = (cx - 15) + 'px'; el.style.top = (cy - 15) + 'px'; el.firstChild.style.transform = `rotate(${ang}rad)`;
 }
 // gestures: one finger drags, two pinch, a short tap picks, a quick second tap zooms in
 const ptrs = new Map();
@@ -7874,7 +7986,7 @@ function mapTap(target, cx, cy) {
     if (b.dataset.z === 'in') zoomAt(1.6, cx, cy);
     else if (b.dataset.z === 'out') zoomAt(1 / 1.6, cx, cy);
     else if (b.dataset.z === 'all') { cam.z = zFit(); applyCam(); }
-    else { cam.x = state.pos.x; cam.y = state.pos.y; if (cam.z < zFit() * 1.5) cam.z = Math.min(Z_MAX, m.w / 900); applyCam(); }
+    else { cam.x = state.pos.x; cam.y = state.pos.y; cam.z = Math.max(cam.z, Math.min(Z_MAX, zFit() * 2.5)); applyCam(); }
     camSave(); mapKey = ''; renderMap();
   });
   window.addEventListener('resize', () => { if (view === 'map') { sizeMap(); applyCam(); mapKey = ''; renderMap(); } });
@@ -7960,9 +8072,10 @@ function renderPanel() {
     if (jumpMenu) {
       const prev = state.sector > 0 ? SD.genSector(state.seed, state.sector - 1) : null;
       const next = SD.genSector(state.seed, state.sector + 1);
+      const lead = d => { const n = SD.contracts(state).active.filter(a => Math.sign(a.dest - state.sector) === d).length; return n ? ` · 📋 ${n} contract${n === 1 ? '' : 's'} that way` : ''; };
       h += `<p style="margin-top:10px">Deeper sectors: richer ore, more hazards.</p><div class="btns">` +
-        button('◀ Inward', () => { jumpMenu = false; act('startJump', -1); }, why('startJump', -1), { sub: prev ? prev.name + ` · depth ${prev.depth} · ${SD.STATIONS[SD.stationType(state, prev.id)].name}` : 'home sector' }) +
-        button('Outward ▶', () => { jumpMenu = false; act('startJump', 1); }, why('startJump', 1), { sub: next.name + ` · depth ${next.depth} · ${SD.STATIONS[SD.stationType(state, next.id)].name}` }) + `</div>`;
+        button('◀ Inward', () => { jumpMenu = false; act('startJump', -1); }, why('startJump', -1), { sub: (prev ? prev.name + ` · depth ${prev.depth} · ${SD.STATIONS[SD.stationType(state, prev.id)].name}` : 'home sector') + lead(-1), primary: !!lead(-1) }) +
+        button('Outward ▶', () => { jumpMenu = false; act('startJump', 1); }, why('startJump', 1), { sub: next.name + ` · depth ${next.depth} · ${SD.STATIONS[SD.stationType(state, next.id)].name}` + lead(1), primary: !!lead(1) }) + `</div>`;
     }
     h += `<div class="why"></div></div>`;
   } else if (state.loc.kind === 'space') {
@@ -8006,7 +8119,7 @@ function conSub() {
 function contractsStrip() {
   const v = SD.contractsView(state);
   if (!v.active.length) return '';
-  return `<div class="card constrip">` + v.active.map(c => `<div class="${c.ready ? 'ready' : c.left < 120 ? 'late' : ''}">📋 ${esc(c.title)} · ${esc(c.progress)} · ${mins(c.left)} min left</div>`).join('') + `</div>`;
+  return `<div class="card constrip">` + v.active.map(c => `<div class="${c.ready ? 'ready' : c.left < 120 ? 'late' : ''}">${c.tracked ? '📍' : '📋'} <span>${esc(c.title)}</span> · <span>${esc(c.progress)}</span> · <span>${mins(c.left)} min left</span> · <span>${esc(c.where)}</span></div>`).join('') + `</div>`;
 }
 // who gives the job (0.10.1): a stranger until you have met
 function personLine(p) {
@@ -8022,15 +8135,16 @@ function contractsMenu() {
     h += `<h3 style="margin-top:10px">Taken (${v.active.length}/${v.max})</h3>`;
     for (const c of v.active) {
       const where = c.destHere ? 'here' : `at ${c.destName}`;
-      h += `<div class="conitem${c.ready ? ' ready' : ''}"><b>${esc(c.title)}</b><small>${c.pay} cr · ${esc(c.progress)} · ${mins(c.left)} min left · ${c.type === 'survey' ? 'the data goes out by itself' : 'hand over ' + where}</small>` +
+      h += `<div class="conitem${c.ready ? ' ready' : ''}"><b>${esc(c.title)}</b><small>${c.pay} cr · ${esc(c.progress)} · ${mins(c.left)} min left · ${c.type === 'survey' ? 'the data goes out by itself' : 'hand over ' + where}</small><small>${c.tracked ? '📍 ' : ''}<span>${esc(c.where)}</span></small>` +
         (c.needs ? `<small>${c.needs.map(n => `<span>${esc(n)}</span>`).join(' · ')}</small>` : '') + `</div><div class="btns">` +
         (c.ready && c.fits ? c.fits.slice(0, 3).map(f => button('Hand over', () => act('handOver', c.id, f.id), null, { primary: true, sub: `<span data-notr>${esc(f.name)}</span> · +${c.pay + f.bonus} cr` })).join('')   // 0.10.2: which thing goes is the captain's choice
           : c.ready ? button('Hand over', () => act('handOver', c.id), null, { primary: true, sub: `+${c.pay} cr` }) : '') +
+        (c.tracked ? '' : button('Track', () => act('setTrack', c.id), null, { sub: 'the map points the way' })) +
         button(dropArm === c.id ? 'Tap again to drop it' : 'Drop it', () => { if (dropArm === c.id) { dropArm = null; act('dropContract', c.id); } else { dropArm = c.id; panelKey = ''; render(); } }, null, { sub: `fine ${c.fine} cr, standing down` }) + `</div>`;
     }
   }
   h += `<h3 style="margin-top:10px">The board</h3>` + (v.board.length ? `<div class="btns one">` + v.board.map(c => button(esc(c.title), () => act('takeContract', c.id), c.reason,
-    { sub: `${c.pay} cr · ${mins(c.time)} min · <span>${esc(c.why)}</span>` + (c.needs ? c.needs.map(n => ` · <span>${esc(n)}</span>`).join('') : ''), sub2: personLine(c.npc) })).join('') + `</div>` : `<p>Nothing on the board now.</p>`);
+    { sub: `${c.pay} cr · ${mins(c.time)} min · <span>${esc(c.why)}</span>` + (c.destHere ? '' : ` · <span>${esc(c.where)}</span>`) + (c.needs ? c.needs.map(n => ` · <span>${esc(n)}</span>`).join('') : ''), sub2: personLine(c.npc) })).join('') + `</div>` : `<p>Nothing on the board now.</p>`);
   return h;
 }
 function updateProgress() {

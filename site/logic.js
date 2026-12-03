@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.11.1.102';      // game build, shown in-game and in the file name
+  const BUILD = '0.11.2.107';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2879,17 +2879,51 @@
     }
     return out;
   }
+  // ---------- 0.11.2: the route — where a contract leads, counted by the game (sectors lie in a line: depth 0, 1, 2…) ----------
+  function routeOf(state, a) {
+    const d = a.dest - state.sector, n = Math.abs(d), dir = Math.sign(d);
+    const goal = a.type === 'survey' ? 'scan' : 'station';
+    const where = !n ? 'in this sector' : `${sectorName(state.seed, a.dest)} · depth ${Math.max(0, a.dest)} · ${n} jump${n === 1 ? '' : 's'} ${dir > 0 ? 'outward' : 'inward'}`;
+    return { dest: a.dest, destName: sectorName(state.seed, a.dest), depth: Math.max(0, a.dest), jumps: n, dir, here: !n, goal, where };
+  }
+  // the contract the map points to: the one the captain picked, else the one with the least time left
+  function trackedContract(state) {
+    const C = contracts(state);
+    if (!C.active.length) return null;
+    return C.active.find(a => a.id === C.track) || C.active.slice().sort((x, y) => x.due - y.due)[0];
+  }
+  function setTrack(state, id) {
+    const C = contracts(state);
+    if (id != null && !C.active.some(a => a.id === id)) return fail('No such contract.');
+    C.track = id == null ? null : id;
+    return { ok: true, events: [] };
+  }
+  // the next step on the map, in this sector: the station (to jump, or to hand over) or a rock to scan
+  function navView(state) {
+    const a = trackedContract(state);
+    if (!a) return null;
+    const r = routeOf(state, a), sec = sectorOf(state), st = sec.station;
+    let target = { kind: 'station', x: st.x, y: st.y }, step;
+    if (!r.here) step = `FTL ${r.dir > 0 ? 'outward' : 'inward'} → ${r.destName}` + (r.jumps > 1 ? ` (${r.jumps} jumps)` : '');
+    else if (r.goal === 'scan') {
+      const p = state.pos, rocks = sec.asteroids.filter(x => rockSeen(state, x) && !scanned(state, sec, x)).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y));
+      if (rocks.length) { target = { kind: 'asteroid', id: rocks[0].id, x: rocks[0].x, y: rocks[0].y }; step = `Scan rocks here (${a.scans}/${a.qty})`; }
+      else { target = null; step = `Scan rocks here (${a.scans}/${a.qty}): explore to find more`; }
+    } else step = a.type === 'order' ? 'Hand over the thing here' : 'Hand over here';
+    const atTarget = target && target.kind === 'station' && docked(state);
+    return { id: a.id, title: contractTitle(state, a), route: r, step, target, atTarget, chosen: contracts(state).track === a.id };
+  }
   function contractsView(state) {
     const C = contracts(state), here = docked(state);
     const view = a => ({ id: a.id, type: a.type, title: contractTitle(state, a), pay: a.pay, why: CONTRACT_WHY[a.type][a.why || 0], npc: npcCard(state, npcOf(state, npcIdFor(a))),
-      dest: a.dest, destName: sectorName(state.seed, a.dest), destHere: a.dest === state.sector, depth: Math.max(0, a.dest), needs: a.type === 'order' ? orderNeeds(a) : null });
+      dest: a.dest, destName: sectorName(state.seed, a.dest), destHere: a.dest === state.sector, depth: Math.max(0, a.dest), needs: a.type === 'order' ? orderNeeds(a) : null, where: routeOf(state, a).where });
     return {
       here, standing: standing(state), standingName: standingName(standing(state)), max: CONTRACT.maxActive, done: C.done, failed: C.failed,
       nextBoard: Math.ceil(CONTRACT.refresh - state.time % CONTRACT.refresh),
       board: here ? board(state).offers.map(k => Object.assign(view(k), { pay: contractPay(state, k), time: k.time, reason: takeWhy(state, k) })) : [],
       active: C.active.map(a => Object.assign(view(a), { left: Math.max(0, Math.ceil(a.due - state.time)), ready: contractReady(state, a),
         progress: a.type === 'survey' ? `${a.scans}/${a.qty} scans` : a.type === 'order' ? (orderFits(state, a).length ? 'you have one that fits' : 'nothing that fits yet') : a.type === 'delivery' ? `${Math.min(a.qty, countItem(state, 'ore.' + a.ore, 'ship'))}/${a.qty} in the hold` : crateOf(state, a) ? 'crate aboard' : 'crate lost',
-        fine: Math.round(a.pay * CONTRACT.fine),
+        fine: Math.round(a.pay * CONTRACT.fine), tracked: (trackedContract(state) || {}).id === a.id,
         fits: a.type === 'order' ? orderFits(state, a).map(x => ({ id: x.id, name: itemName(x), q: x.q || 2, bonus: orderBonus(state, a, x).credits })) : null })),
     };
   }
@@ -2927,7 +2961,9 @@
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
-      contracts: state.contracts ? state.contracts.active.map(a => ({ title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name })) : [],
+      contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
+        route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
+        ready: contractReady(state, a) }; }) : [],
       people: contactsView(state).slice(0, 6).map(p => ({ name: p.name, role: p.role, station: p.station, traits: p.traits, attitude: p.attName, facts: p.facts.slice(-2) })),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
@@ -3780,7 +3816,7 @@
 
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
-    hash32, mulberry32, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
+    hash32, mulberry32, sectorName, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,

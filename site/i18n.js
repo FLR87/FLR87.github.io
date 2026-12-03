@@ -1253,6 +1253,33 @@ I18N.add('ru', {
   "Kept for the workbench: {x}": "Оставлено для верстака: {x}",
   "Nothing to sell: what is left is kept for the workbench.": "Нечего продавать: остальное оставлено для верстака.",
 });
+// 0.11.2: the route of a contract, the map marker
+I18N.add('ru', {
+  "in this sector": "в этом секторе",
+  "{#n} jump outward": "{n} прыжок наружу",
+  "{#n} jumps outward": "{n} {n|прыжок|прыжка|прыжков} наружу",
+  "{#n} jump inward": "{n} прыжок вглубь",
+  "{#n} jumps inward": "{n} {n|прыжок|прыжка|прыжков} вглубь",
+  "FTL outward → {x}": "FTL наружу → {x}",
+  "FTL inward → {x}": "FTL вглубь → {x}",
+  "FTL outward → {x} ({#n} jumps)": "FTL наружу → {x} ({n} {n|прыжок|прыжка|прыжков})",
+  "FTL inward → {x} ({#n} jumps)": "FTL вглубь → {x} ({n} {n|прыжок|прыжка|прыжков})",
+  "📍 FTL outward → {x}": "📍 FTL наружу → {x}",
+  "📍 FTL inward → {x}": "📍 FTL вглубь → {x}",
+  "📍 FTL outward → {x} ({#n} jumps)": "📍 FTL наружу → {x} ({n} {n|прыжок|прыжка|прыжков})",
+  "📍 FTL inward → {x} ({#n} jumps)": "📍 FTL вглубь → {x} ({n} {n|прыжок|прыжка|прыжков})",
+  "Scan rocks here ({#a}/{#b})": "Сканируй скалы здесь ({a}/{b})",
+  "📍 Scan rocks here ({#a}/{#b})": "📍 Сканируй скалы здесь ({a}/{b})",
+  "Scan rocks here ({#a}/{#b}): explore to find more": "Сканируй скалы здесь ({a}/{b}): разведай, чтобы найти ещё",
+  "Hand over the thing here": "Сдать вещь здесь",
+  "📍 Hand over the thing here": "📍 Сдать вещь здесь",
+  "Hand over here": "Сдать здесь",
+  "📍 Hand over here": "📍 Сдать здесь",
+  "Track": "Отслеживать",
+  "the map points the way": "карта покажет путь",
+  "📋 {#n} contract that way": "📋 {n} контракт в ту сторону",
+  "📋 {#n} contracts that way": "📋 {n} {n|контракт|контракта|контрактов} в ту сторону",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -2322,4 +2349,31 @@ I18N.add('uk', {
   "all kept": "усе залишено",
   "Kept for the workbench: {x}": "Залишено для верстата: {x}",
   "Nothing to sell: what is left is kept for the workbench.": "Нічого продавати: решта залишена для верстата.",
+});
+// 0.11.2: the route of a contract, the map marker
+I18N.add('uk', {
+  "in this sector": "у цьому секторі",
+  "{#n} jump outward": "{n} стрибок назовні",
+  "{#n} jumps outward": "{n} {n|стрибок|стрибки|стрибків} назовні",
+  "{#n} jump inward": "{n} стрибок углиб",
+  "{#n} jumps inward": "{n} {n|стрибок|стрибки|стрибків} углиб",
+  "FTL outward → {x}": "FTL назовні → {x}",
+  "FTL inward → {x}": "FTL углиб → {x}",
+  "FTL outward → {x} ({#n} jumps)": "FTL назовні → {x} ({n} {n|стрибок|стрибки|стрибків})",
+  "FTL inward → {x} ({#n} jumps)": "FTL углиб → {x} ({n} {n|стрибок|стрибки|стрибків})",
+  "📍 FTL outward → {x}": "📍 FTL назовні → {x}",
+  "📍 FTL inward → {x}": "📍 FTL углиб → {x}",
+  "📍 FTL outward → {x} ({#n} jumps)": "📍 FTL назовні → {x} ({n} {n|стрибок|стрибки|стрибків})",
+  "📍 FTL inward → {x} ({#n} jumps)": "📍 FTL углиб → {x} ({n} {n|стрибок|стрибки|стрибків})",
+  "Scan rocks here ({#a}/{#b})": "Скануй скелі тут ({a}/{b})",
+  "📍 Scan rocks here ({#a}/{#b})": "📍 Скануй скелі тут ({a}/{b})",
+  "Scan rocks here ({#a}/{#b}): explore to find more": "Скануй скелі тут ({a}/{b}): розвідай, щоб знайти ще",
+  "Hand over the thing here": "Здати річ тут",
+  "📍 Hand over the thing here": "📍 Здати річ тут",
+  "Hand over here": "Здати тут",
+  "📍 Hand over here": "📍 Здати тут",
+  "Track": "Відстежувати",
+  "the map points the way": "мапа покаже шлях",
+  "📋 {#n} contract that way": "📋 {n} контракт у той бік",
+  "📋 {#n} contracts that way": "📋 {n} {n|контракт|контракти|контрактів} у той бік",
 });

@@ -2735,6 +2735,51 @@ test('0.11.1 keep for the workbench: "sell everything" leaves the reserve; part 
   SD.setKeep(t, 'ferrite', 0); assert.ok(!('ferrite' in t.keep));
 });
 
+test('0.11.2 the route: depth and jumps counted by the game; the map points to the station or a rock to scan; the captain picks what to track', () => {
+  const s = SD.newGame(5);
+  const far = findOffer(s, o => o.dest === 1 && o.type === 'delivery');
+  assert.ok(SD.takeContract(s, far.id).ok);
+  const a = s.contracts.active[0];
+  assert.ok(SD.routeOf(s, a).where.endsWith('depth 1 · 1 jump outward'), SD.routeOf(s, a).where);
+  assert.strictEqual(SD.navView(s).step, 'FTL outward → ' + SD.sectorName(s.seed, 1));
+  a.dest = 3;   // as if taken farther out
+  const r = SD.routeOf(s, a);
+  assert.strictEqual(r.jumps, a.dest); assert.strictEqual(r.dir, 1); assert.strictEqual(r.depth, a.dest);
+  assert.ok(r.where.includes('depth ' + a.dest) && r.where.includes(a.dest + ' jumps outward'), r.where);
+  let n = SD.navView(s);
+  assert.strictEqual(n.id, a.id); assert.ok(n.step.startsWith('FTL outward') && n.step.includes(`(${a.dest} jumps)`), n.step);
+  assert.strictEqual(n.target.kind, 'station'); assert.ok(n.atTarget, 'docked: already at the jump point');
+  s.loc = { kind: 'space' }; s.pos = { x: 10, y: 10 };
+  assert.ok(!SD.navView(s).atTarget, 'away from the station the marker shows it');
+  // from the far side the route points inward
+  s.sector = a.dest + 1; SD.revealHome && SD.revealHome(s);
+  assert.ok(SD.routeOf(s, a).where.endsWith('1 jump inward'), SD.routeOf(s, a).where);
+  s.sector = 0; s.loc = { kind: 'station' }; s.pos = SD.stationPos(s);
+  // a survey here: the nearest charted unscanned rock
+  const k = findOffer(s, o => o.type === 'survey' && o.dest === 0);
+  assert.ok(SD.takeContract(s, k.id).ok);
+  const sv = s.contracts.active.find(x => x.id === k.id);
+  assert.strictEqual(SD.routeOf(s, sv).where, 'in this sector');
+  // the one with the least time is tracked by default; the captain can pick another; it is saved
+  const least = s.contracts.active.slice().sort((x, y) => x.due - y.due)[0];
+  assert.strictEqual(SD.trackedContract(s).id, least.id);
+  const other = s.contracts.active.find(x => x.id !== least.id);
+  assert.ok(SD.setTrack(s, other.id).ok); assert.ok(!SD.setTrack(s, 'nope').ok);
+  assert.strictEqual(SD.deserialize(SD.serialize(s)) && SD.trackedContract(SD.deserialize(SD.serialize(s))).id, other.id);
+  assert.ok(SD.contractsView(s).active.find(x => x.id === other.id).tracked);
+  SD.setTrack(s, sv.id);
+  n = SD.navView(s);
+  assert.ok(n.step.startsWith('Scan rocks here'), n.step);
+  if (n.target) { assert.strictEqual(n.target.kind, 'asteroid'); assert.ok(SD.rockSeen(s, SD.sectorOf(s).asteroids[n.target.id])); }
+  // what the model gets: the route in words, for every contract
+  const g = SD.getState(s);
+  assert.ok(g.contracts.every(c => typeof c.route === 'string' && c.route.length > 5));
+  assert.ok(g.contracts.some(c => /FTL jump/.test(c.route) && /outward/.test(c.route)), JSON.stringify(g.contracts.map(c => c.route)));
+  // dropped: nothing to track
+  for (const c of s.contracts.active.slice()) SD.dropContract(s, c.id);
+  assert.strictEqual(SD.navView(s), null);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
