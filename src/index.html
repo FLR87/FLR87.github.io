@@ -38,8 +38,26 @@ button small{display:block;font-size:11px;color:var(--dim);margin-top:2px}
 .comms{display:flex;gap:10px;align-items:flex-start}
 .ava{width:38px;height:38px;flex:none;border-radius:50%;background:#2c2350;color:#c9b8ff;display:flex;align-items:center;justify-content:center;font-weight:600}
 .say{background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:14px;flex:1}
-.log{margin-top:8px;font-size:12px;color:var(--dim)}
-.log div{padding:1px 0}
+/* the journal (owner's request 03.12): one line above the tabs; tap opens everything up to the top */
+.jbar{grid-column:1/-1;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:13.5px;cursor:pointer;min-height:42px}
+.jbar .jlast{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.jbar .jlast.her{color:var(--text)}
+.jbadges{display:flex;gap:6px;white-space:nowrap;font-size:12.5px}
+.jbadges span{border-radius:9px;padding:1px 7px;background:var(--panel2)}
+.jbadges .bh{color:#d8c8ff}.jbadges .bo{color:#8fd3c7}
+.jbar.pulse{animation:jpulse 2.4s ease-in-out infinite}
+@keyframes jpulse{0%,100%{border-color:var(--line);box-shadow:none}50%{border-color:#7a6ac0;box-shadow:0 0 12px rgba(155,125,224,.35)}}
+.journal{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;z-index:60;background:var(--bg);display:flex;flex-direction:column;padding:0 10px}
+.jhead{display:flex;align-items:center;gap:10px;padding:12px 2px 8px;border-bottom:1px solid var(--line);touch-action:none}
+.jhead button{min-height:38px;padding:4px 14px;font-size:18px}
+.jstat{font-size:12px;color:var(--dim)}
+.journal .jfeed{flex:1;max-height:none;min-height:0;padding:6px 2px}
+.journal .chatin{padding:6px 0 4px}
+.journal textarea#chatin{min-height:44px;max-height:120px;font:14px system-ui;resize:none}
+.jstatus{font-size:11px;color:var(--dim);padding-bottom:4px}
+.note.sys{align-self:flex-start;text-align:left;color:var(--dim);font-size:12.5px}
+body.jopen{overflow:hidden}
+body.jopen .jbar{display:none}
 nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 0 10px;background:linear-gradient(transparent,var(--bg) 30%)}
 nav button{min-height:44px;padding:8px}
 nav button.on{border-color:var(--accent);color:var(--accent)}
@@ -149,15 +167,6 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
       <div id="legend" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--dim);margin:6px 2px 0"></div>
       <div class="bars" id="bars"></div>
       <div id="panel"></div>
-      <div class="card">
-        <div class="comms">
-          <div class="ava" id="ava" data-notr>K</div>
-          <div class="say" id="say">Systems online. Tap an asteroid on the map to plot a course.</div>
-        </div>
-        <div class="hint" id="hint"></div>
-        <div class="chatin"><input id="quickin" maxlength="2000" placeholder="Reply…" autocomplete="off"><button id="quicksend">Send</button></div>
-        <div class="log" id="log"></div>
-      </div>
     </section>
     <section id="view-comms" hidden></section>
     <section id="view-ship" hidden></section>
@@ -165,7 +174,15 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
   </main>
   <section id="screen-combat" class="screen" hidden></section>
   <section id="screen-interior" class="screen" hidden></section>
+  <section id="journal" class="journal" hidden>
+    <div class="jhead" id="jhead"><div class="ava" id="ava" data-notr>K</div><div style="flex:1;min-width:0"><b id="jname" data-notr></b><div id="jstat" class="jstat"></div></div><button id="jclose" aria-label="Close">▾</button></div>
+    <div id="chatlog" class="chatlog jfeed"></div>
+    <div class="hint" id="hint"></div>
+    <div class="chatin"><textarea id="chatin" rows="1" maxlength="2000" placeholder="Reply…"></textarea><button id="chatsend" class="primary">Send</button></div>
+    <div id="chatstatus" class="jstatus"></div>
+  </section>
   <nav>
+    <div id="jbar" class="jbar"><span id="jlast" class="jlast"></span><span id="jbadges" class="jbadges"></span></div>
     <button data-view="map" class="on">Map</button>
     <button data-view="comms">Comms</button>
     <button data-view="ship">Ship</button>
@@ -189,7 +206,7 @@ const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-let state, sel = null, view = 'map', mapKey = '', panelKey = '', logLines = [];
+let state, sel = null, view = 'map', mapKey = '', panelKey = '';
 
 // ---------- interface language: English is the base, a dictionary lays over it (src/i18n.js) ----------
 const UI_LANG_KEY = 'spacedream.uilang';
@@ -254,9 +271,9 @@ const LINES = {
   rested: ['Okay. Human again. Mostly.'],
   lowFuel: ['Fuel is low. Watch the distance to the station.'],
 };
-function say(text) { $('say').innerHTML = esc(text).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>').replace(/\*/g, ''); }
-function line(arr) { if (!live()) say(tr(pick(arr))); }
-function sys(text) { logLines.unshift(text); logLines = logLines.slice(0, 40); $('log').innerHTML = logLines.slice(0, 5).map(l => `<div>${esc(l)}</div>`).join(''); }   // five whole lines: none cut in half
+function say(text) { jpush('her', String(text), false, true); }   // her canned lines (no AI, English, translated on screen): into the journal
+function line(arr) { if (!live()) say(pick(arr)); }
+function sys(text) { jpush('sys', String(text)); }   // the game's own lines: into the journal
 
 function onEvents(events) { handle(events); SD.recordEvents(state, events); }
 function handle(events) {
@@ -849,7 +866,7 @@ function renderSettings() {
      <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD}${state.test ? ' · test save' : ''}</p>`;
 }
 function importText(text) {
-  try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; sys('Save imported.'); say(tr('Systems restored from backup. Welcome back.')); setView('map'); }
+  try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }
   catch (e) { whyEl().textContent = e.message === 'tampered' ? 'That save failed its integrity check.' : e.message === 'version' ? 'That save is from an incompatible version.' : 'That does not look like a SpaceDream save.'; }
 }
 function exportFile() {
@@ -877,11 +894,12 @@ function testMax() {
 }
 function newGame() {
   if (!confirmNew) { confirmNew = true; whyEl().textContent = 'Tap again to confirm. This cannot be undone.'; setTimeout(() => confirmNew = false, 4000); return; }
-  confirmNew = false; state = SD.newGame(); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; logLines = []; sys('New game started.'); say(tr('Fresh start. New ship smell. Where to first?')); setView('map');
+  confirmNew = false; state = SD.newGame(); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('New game started.'); say('Fresh start. New ship smell. Where to first?'); setView('map');
 }
 
 function render() {
   const md = applyMode();
+  if (state.companion) { journalSync(); if (!journalOpen) renderJBar(); }   // the journal follows everything, in every mode
   if (md === 'combat') { renderCombat(); return; }
   if (md === 'interior') { renderInterior(); return; }
   const sec = SD.sectorOf(state);
@@ -916,7 +934,9 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button[data-h]');
   if (b && handlers[b.dataset.h]) handlers[b.dataset.h]();
   const n = e.target.closest('nav button');
-  if (n) { if (mode() === 'combat') { sys('Finish the fight first.'); return; } if (interiorOpen) { interiorOpen = false; applyMode(); } setView(n.dataset.view); }
+  if (n) { closeJournal(); if (mode() === 'combat') { sys('Finish the fight first.'); return; } if (interiorOpen) { interiorOpen = false; applyMode(); } setView(n.dataset.view); }
+  if (e.target.closest('#jbar')) openJournal();
+  if (e.target.closest('#jclose')) closeJournal();
 });
 $('map').addEventListener('pointerdown', e => {
   const g = e.target.closest('g[data-kind]');
@@ -930,7 +950,7 @@ $('map').addEventListener('pointerdown', e => {
 // ---------- loop ----------
 state = load();
 ensureCompanion(); buildComp();
-{ const lastHer = state.companion.memory.messages.filter(m => m.role === 'assistant').pop(); say(lastHer ? lastHer.text : tr('Systems online. Tap an asteroid on the map to plot a course.')); }
+journalLoad(); if (!journal.length) say('Systems online. Tap an asteroid on the map to plot a course.');
 let last = performance.now(), sinceSave = 0;
 setInterval(() => {
   const now = performance.now();

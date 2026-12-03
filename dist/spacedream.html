@@ -38,8 +38,26 @@ button small{display:block;font-size:11px;color:var(--dim);margin-top:2px}
 .comms{display:flex;gap:10px;align-items:flex-start}
 .ava{width:38px;height:38px;flex:none;border-radius:50%;background:#2c2350;color:#c9b8ff;display:flex;align-items:center;justify-content:center;font-weight:600}
 .say{background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:14px;flex:1}
-.log{margin-top:8px;font-size:12px;color:var(--dim)}
-.log div{padding:1px 0}
+/* the journal (owner's request 03.12): one line above the tabs; tap opens everything up to the top */
+.jbar{grid-column:1/-1;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:13.5px;cursor:pointer;min-height:42px}
+.jbar .jlast{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.jbar .jlast.her{color:var(--text)}
+.jbadges{display:flex;gap:6px;white-space:nowrap;font-size:12.5px}
+.jbadges span{border-radius:9px;padding:1px 7px;background:var(--panel2)}
+.jbadges .bh{color:#d8c8ff}.jbadges .bo{color:#8fd3c7}
+.jbar.pulse{animation:jpulse 2.4s ease-in-out infinite}
+@keyframes jpulse{0%,100%{border-color:var(--line);box-shadow:none}50%{border-color:#7a6ac0;box-shadow:0 0 12px rgba(155,125,224,.35)}}
+.journal{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;z-index:60;background:var(--bg);display:flex;flex-direction:column;padding:0 10px}
+.jhead{display:flex;align-items:center;gap:10px;padding:12px 2px 8px;border-bottom:1px solid var(--line);touch-action:none}
+.jhead button{min-height:38px;padding:4px 14px;font-size:18px}
+.jstat{font-size:12px;color:var(--dim)}
+.journal .jfeed{flex:1;max-height:none;min-height:0;padding:6px 2px}
+.journal .chatin{padding:6px 0 4px}
+.journal textarea#chatin{min-height:44px;max-height:120px;font:14px system-ui;resize:none}
+.jstatus{font-size:11px;color:var(--dim);padding-bottom:4px}
+.note.sys{align-self:flex-start;text-align:left;color:var(--dim);font-size:12.5px}
+body.jopen{overflow:hidden}
+body.jopen .jbar{display:none}
 nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 0 10px;background:linear-gradient(transparent,var(--bg) 30%)}
 nav button{min-height:44px;padding:8px}
 nav button.on{border-color:var(--accent);color:var(--accent)}
@@ -149,15 +167,6 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
       <div id="legend" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--dim);margin:6px 2px 0"></div>
       <div class="bars" id="bars"></div>
       <div id="panel"></div>
-      <div class="card">
-        <div class="comms">
-          <div class="ava" id="ava" data-notr>K</div>
-          <div class="say" id="say">Systems online. Tap an asteroid on the map to plot a course.</div>
-        </div>
-        <div class="hint" id="hint"></div>
-        <div class="chatin"><input id="quickin" maxlength="2000" placeholder="Reply…" autocomplete="off"><button id="quicksend">Send</button></div>
-        <div class="log" id="log"></div>
-      </div>
     </section>
     <section id="view-comms" hidden></section>
     <section id="view-ship" hidden></section>
@@ -165,7 +174,15 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
   </main>
   <section id="screen-combat" class="screen" hidden></section>
   <section id="screen-interior" class="screen" hidden></section>
+  <section id="journal" class="journal" hidden>
+    <div class="jhead" id="jhead"><div class="ava" id="ava" data-notr>K</div><div style="flex:1;min-width:0"><b id="jname" data-notr></b><div id="jstat" class="jstat"></div></div><button id="jclose" aria-label="Close">▾</button></div>
+    <div id="chatlog" class="chatlog jfeed"></div>
+    <div class="hint" id="hint"></div>
+    <div class="chatin"><textarea id="chatin" rows="1" maxlength="2000" placeholder="Reply…"></textarea><button id="chatsend" class="primary">Send</button></div>
+    <div id="chatstatus" class="jstatus"></div>
+  </section>
   <nav>
+    <div id="jbar" class="jbar"><span id="jlast" class="jlast"></span><span id="jbadges" class="jbadges"></span></div>
     <button data-view="map" class="on">Map</button>
     <button data-view="comms">Comms</button>
     <button data-view="ship">Ship</button>
@@ -1230,6 +1247,16 @@ I18N.add('ru', {
   "test save": "тестовый сейв",
 });
 
+// ---- the journal ----
+I18N.add('ru', {
+  "energy {#n}": "энергия {n}",
+  "stress {#n}": "стресс {n}",
+  "Close": "Закрыть",
+  "Talk": "Поговорить",
+  "the journal: everything that happens, and your conversation": "журнал: всё, что происходит, и ваш разговор",
+  "Reply…": "Ответить…",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -2101,6 +2128,16 @@ I18N.add('uk', {
   "test save": "тестовий сейв",
 });
 
+// ---- the journal ----
+I18N.add('uk', {
+  "energy {#n}": "енергія {n}",
+  "stress {#n}": "стрес {n}",
+  "Close": "Закрити",
+  "Talk": "Поговорити",
+  "the journal: everything that happens, and your conversation": "журнал: усе, що відбувається, і ваша розмова",
+  "Reply…": "Відповісти…",
+});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -2108,7 +2145,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.9.3.77';      // game build, shown in-game and in the file name
+  const BUILD = '0.9.4.84';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -4657,6 +4694,7 @@ I18N.add('uk', {
       herThings: items(state).filter(x => x.owner === 'her').map(itemName),
       decor: decorItems(state).map(itemName), cosiness: cosiness(state),
       watch: watchView(state).watch, gameDay: watchView(state).day,
+      canDo: state.act || state.encounter ? [] : Object.keys(ACTIVITIES).filter(k => !activityCheck(state, k)).map(k => ACTIVITIES[k].name),   // what the two of them can really do aboard right now
       cabin: state.together && state.together.cabin ? { shared: state.together.cabin.shared, open: cabinOpen(state), offer: !!(state.together.cabin.offer && state.time < state.together.cabin.offer.until) } : null,
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
@@ -5681,6 +5719,7 @@ I18N.add('uk', {
       g.tipsy && g.tipsy.hangover ? 'You have a hangover this morning: a headache, quieter, thirsty, a little embarrassed about last night.' : '',
       g.tipsy && ['merry', 'drunk', 'wasted'].includes(g.tipsy.captain) ? `The captain has been drinking too (${g.tipsy.captain}).` : '',
       g.cabin && g.cabin.shared ? 'You and the captain share one cabin now (your own choice): you live together aboard.' : g.cabin && g.cabin.open ? 'Your cabin is open to the captain tonight: you let them in.' : '',
+      Array.isArray(g.canDo) ? (g.canDo.length ? `Things you two can actually do aboard right now (the game's list): ${g.canDo.join('; ')}. Anything else is not available now.` : 'Right now there is nothing to do together aboard: the ship is busy (flying, drilling, a fight) or nothing is open.') : '',
       g.cabin && g.cabin.offer ? 'You have asked the captain to move into your cabin and wait for their answer.' : '',
       g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
       g.refusal ? `You refused a risk (${g.refusal}). If the captain overrules you, your drones stay out of it and you will not pretend it is fine.` : '',
@@ -6008,6 +6047,7 @@ I18N.add('uk', {
       ? 'You take initiative regularly: suggest things, steer the conversation, and sometimes make the first move instead of only hinting. Do not leave every decision to the player.'
       : 'You mostly follow the player\'s lead, but still answer fully and share your own opinions.') +
       ' Initiative is about you as a person (your words, feelings, opinions, plans, suggestions and moves toward the player), never about creating events in the world.' +
+      ' When you suggest doing something together, pick only from "Things you two can actually do aboard right now", or simply say it is time to get back to work (flying, drilling, selling). Never build plans or schedules out of things merely mentioned earlier in the chat (a repair, a lecture, a game, a trip) unless they are in that list or in the events; after you refuse something, do not soften it with a made-up plan, just close the topic.' +
       ' The player can always say no; respect it.' +
       '\n## Your own will\nNever offer the player a menu of options ("we could do A or B, your choice", "or maybe this, or that"). You are a person, not a game menu: decide for yourself what you want and do it, based on your personality, mood and the moment. ' +
       'You can disagree, insist, change your mind or refuse. Your choices stick and carry consequences in later replies; you remember what you decided and act on it.';
@@ -6475,7 +6515,7 @@ const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-let state, sel = null, view = 'map', mapKey = '', panelKey = '', logLines = [];
+let state, sel = null, view = 'map', mapKey = '', panelKey = '';
 
 // ---------- interface language: English is the base, a dictionary lays over it (src/i18n.js) ----------
 const UI_LANG_KEY = 'spacedream.uilang';
@@ -6540,9 +6580,9 @@ const LINES = {
   rested: ['Okay. Human again. Mostly.'],
   lowFuel: ['Fuel is low. Watch the distance to the station.'],
 };
-function say(text) { $('say').innerHTML = esc(text).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>').replace(/\*/g, ''); }
-function line(arr) { if (!live()) say(tr(pick(arr))); }
-function sys(text) { logLines.unshift(text); logLines = logLines.slice(0, 40); $('log').innerHTML = logLines.slice(0, 5).map(l => `<div>${esc(l)}</div>`).join(''); }   // five whole lines: none cut in half
+function say(text) { jpush('her', String(text), false, true); }   // her canned lines (no AI, English, translated on screen): into the journal
+function line(arr) { if (!live()) say(pick(arr)); }
+function sys(text) { jpush('sys', String(text)); }   // the game's own lines: into the journal
 
 function onEvents(events) { handle(events); SD.recordEvents(state, events); }
 function handle(events) {
@@ -7135,7 +7175,7 @@ function renderSettings() {
      <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD}${state.test ? ' · test save' : ''}</p>`;
 }
 function importText(text) {
-  try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; sys('Save imported.'); say(tr('Systems restored from backup. Welcome back.')); setView('map'); }
+  try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }
   catch (e) { whyEl().textContent = e.message === 'tampered' ? 'That save failed its integrity check.' : e.message === 'version' ? 'That save is from an incompatible version.' : 'That does not look like a SpaceDream save.'; }
 }
 function exportFile() {
@@ -7163,11 +7203,12 @@ function testMax() {
 }
 function newGame() {
   if (!confirmNew) { confirmNew = true; whyEl().textContent = 'Tap again to confirm. This cannot be undone.'; setTimeout(() => confirmNew = false, 4000); return; }
-  confirmNew = false; state = SD.newGame(); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; logLines = []; sys('New game started.'); say(tr('Fresh start. New ship smell. Where to first?')); setView('map');
+  confirmNew = false; state = SD.newGame(); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('New game started.'); say('Fresh start. New ship smell. Where to first?'); setView('map');
 }
 
 function render() {
   const md = applyMode();
+  if (state.companion) { journalSync(); if (!journalOpen) renderJBar(); }   // the journal follows everything, in every mode
   if (md === 'combat') { renderCombat(); return; }
   if (md === 'interior') { renderInterior(); return; }
   const sec = SD.sectorOf(state);
@@ -7282,7 +7323,7 @@ async function sendChat(text, inputEl) {
     else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; }
     else {
       if (r.check) SD.commitAttempt(state);
-      const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint);
+      const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint);   // her words reach the journal from her memory
     }
     save();
     if (!r.blocked && !r.error) {
@@ -7312,7 +7353,7 @@ async function maybeReact(force) {
     const r = await comp.react(SD.getState(state), SD.drainEvents(state), SD.relView(state));
     addSpend(r.cost);
     trackUsage(r);
-    if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint); }
+    if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); }
     save();
   } catch (e) { note('Comms down: ' + e.message, 'bad'); }
   finally { pending = false; renderAllChat(); runQueuedReact(); }
@@ -7388,7 +7429,7 @@ async function askReport() {
     const r = await comp.report(text, SD.getState(state), SD.relView(state), SD.drainEvents(state));
     addSpend(r.cost); trackUsage(r);
     if (r.error) note('No report: ' + r.error, 'bad');
-    else { SD.resetLedger(state); SD.applyCompanionMeta(state, r.meta); say(r.text); }
+    else { SD.resetLedger(state); SD.applyCompanionMeta(state, r.meta); }
     save();
   } catch (e) { note('Comms down: ' + e.message, 'bad'); }
   finally { pending = false; renderAllChat(); }
@@ -7425,32 +7466,114 @@ function cleanOld(t) {
     .replace(/ Bring it up yourself now, in your own words.*$/s, '')
     .trim();
 }
+// ---------- the journal (owner's request 03.12): everything in one place, in the order it happened ----------
+// The game's lines, her words, your words, rolls, relationship changes and her wishes. One line above the tabs (with
+// unread counters: her messages and everything else); a tap opens it up to the top with the reply field.
+// Kept per device (localStorage), not in the save. Her words come from her memory as they arrive (by message id).
+const JOURNAL_KEY = 'spacedream.journal', JOURNAL_MAX = 200;
+let journal = [], jseen = 0, jfromEvents = [], journalOpen = false, unread = { her: 0, other: 0 };
+function journalSave() { try { localStorage.setItem(JOURNAL_KEY, JSON.stringify({ list: journal, seen: jseen, unread, ev: jfromEvents.slice(-20) })); } catch (e) {} }
+function journalLoad() {
+  try { const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null'); if (j && Array.isArray(j.list)) { journal = j.list; jseen = j.seen || 0; unread = j.unread || unread; jfromEvents = j.ev || []; } } catch (e) {}
+  const msgs = cs().memory.messages;
+  if (!journal.length && msgs.length) {   // first run with a journal: start from her memory
+    for (const m of msgs.slice(-40)) jpush(...jentry(m), true);
+  }
+  jseen = Math.max(jseen, msgs.reduce((t, m) => Math.max(t, m.id || 0), 0));
+  renderJBar();
+}
+function journalReset() { journal = []; jfromEvents = []; unread = { her: 0, other: 0 }; jseen = cs().memory.messages.reduce((t, m) => Math.max(t, m.id || 0), 0); journalSave(); }
+function jentry(m) {
+  if (m.role === 'user') return ['me', m.text];
+  if (m.role === 'assistant') return ['her', m.text];
+  if (m.role === 'event') return [m.note ? (m.noteKind || 'plain') : (/^Relationship:/.test(m.text) ? 'rel' : 'plain'), m.note || cleanOld(m.text)];
+  if (m.role === 'report') return ['report', m.text];
+  if (m.role === 'roll') return ['roll', m.text];
+  return ['plain', m.text];
+}
+function jpush(k, text, quiet, game) {
+  if (!text) return;
+  // the same thing told twice (a short game line, then its fuller note): keep the fuller one
+  if (k !== 'sys') for (let i = journal.length - 1; i >= Math.max(0, journal.length - 4); i--) {
+    const s = journal[i];
+    if (s.k === 'sys' && String(text).startsWith(s.text.replace(/\.$/, ''))) { journal.splice(i, 1); if (!journalOpen && unread.other) unread.other--; break; }
+  }
+  journal.push(game ? { k, text: String(text), g: 1 } : { k, text: String(text) });
+  if (journal.length > JOURNAL_MAX) journal.splice(0, journal.length - JOURNAL_MAX);
+  if (!quiet && !journalOpen && k !== 'me' && !(k === 'roll' && cs().settings.showRolls === false)) unread[k === 'her' ? 'her' : 'other']++;
+  journalSave();
+  if (journalOpen) renderChatLog();
+  renderJBar();
+}
+// new messages in her memory, and event notes that show at once (they reach her memory later: not twice)
+function journalSync() {
+  const c = cs();
+  for (const m of c.memory.messages) {
+    if (!(m.id > jseen)) continue;
+    jseen = m.id;
+    const [k, t] = jentry(m);
+    const i = m.role === 'event' && m.note ? jfromEvents.indexOf(m.note) : -1;
+    if (i >= 0) { jfromEvents.splice(i, 1); continue; }
+    if (m.role === 'event' && !m.note) continue;   // model-side text without a line for the player
+    jpush(k, t);
+  }
+  for (const e of c.events.filter(e => e.seq > c.seen && e.note && !e.jshown)) { e.jshown = true; jfromEvents.push(e.note); jpush(e.noteKind || 'plain', e.note); }
+}
+function openJournal() {
+  journalOpen = true; unread = { her: 0, other: 0 }; journalSave();
+  document.body.classList.add('jopen'); $('journal').hidden = false;
+  placeJournal(); renderAllChat();
+  const el = $('chatlog'); if (el) el.scrollTop = el.scrollHeight;
+}
+function closeJournal() { if (!journalOpen) return; journalOpen = false; document.body.classList.remove('jopen'); $('journal').hidden = true; renderJBar(); }
+function placeJournal() { const nav = document.querySelector('nav'); $('journal').style.bottom = (nav ? nav.offsetHeight : 0) + 'px'; }   // nav sits at the bottom of the screen; the journal ends right above it
+function renderJHead() {
+  const c = cs(), k = c.cond || { energy: 0, stress: 0 };
+  $('jname').textContent = c.character.name;
+  const ci = $('chatin'); if (ci) ci.placeholder = tr(`Say something to ${c.character.name}…`);
+  $('jstat').textContent = `${c.mood} · energy ${Math.round(k.energy)} · stress ${Math.round(k.stress)} · ${c.stage || ''}`;
+}
+let jbarKey = '';
+function renderJBar() {
+  const bar = $('jbar'); if (!bar) return;
+  const key = journal.length + '|' + (journal.length ? journal[journal.length - 1].text : '') + '|' + unread.her + '|' + unread.other + '|' + I18N.lang;
+  if (key === jbarKey) return;
+  jbarKey = key;
+  const lastE = [...journal].reverse().find(x => !(x.k === 'roll' && cs().settings.showRolls === false));
+  const el = $('jlast');
+  el.className = 'jlast' + (lastE && lastE.k === 'her' ? ' her' : '');
+  const own = !!lastE && (lastE.k === 'me' || (lastE.k === 'her' && !lastE.g));   // the model's or the player's words: never translated
+  el.innerHTML = !lastE ? '' : lastE.k === 'her' ? `<b data-notr>${esc(cs().character.name)}:</b> <span${own ? ' data-notr' : ''}>${esc(lastE.text.replace(/\*/g, ''))}</span>` : `<span${own ? ' data-notr' : ''}>${lastE.k === 'me' ? '› ' : ''}${esc(lastE.text.replace(/\*/g, ''))}</span>`;
+  $('jbadges').innerHTML = (unread.her ? `<span class="bh">💬 ${unread.her}</span>` : '') + (unread.other ? `<span class="bo">🔔 ${unread.other}</span>` : '') + `<span>▴</span>`;
+  bar.classList.toggle('pulse', unread.her + unread.other > 0);
+}
 function renderChatLog() {
   const el = $('chatlog'); if (!el) return;
   const c = cs().character, mem = cs().memory;
+  const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
   let h = '';
   if (mem.summaries.length) h += `<div class="note">Older conversations are kept in long-term memory (${mem.summaries.length} summaries, see Memory).</div>`;
   if (!mem.messages.length && !optimistic) h += `<div class="note">Say hi to ${esc(c.name)}. She sees the ship's state and remembers what you talk about.</div>`;
-  for (const m of mem.messages.slice(-80)) {
-    if (m.role === 'user') h += `<div class="msg me">${fmt(m.text)}</div>`;
-    else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b> ${fmt(m.text)}</div>`;
-    else if (m.role === 'event') h += eventLine(m.note || cleanOld(m.text), m.note ? m.noteKind : (/^Relationship:/.test(m.text) ? 'rel' : 'plain'));
-    else if (m.role === 'report') h += `<div class="report">${esc(m.text)}</div>`;
-    else if (m.role === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(m.text)}</div>`; }
-    else h += `<div class="note">${esc(m.text)}</div>`;
+  for (const x of journal) {
+    if (x.k === 'me') h += `<div class="msg me" data-notr>${fmt(x.text)}</div>`;
+    else if (x.k === 'her') h += `<div class="msg her"><b data-notr>${esc(c.name)}</b> <span${x.g ? '' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
+    else if (x.k === 'report') h += `<div class="report">${esc(x.text)}</div>`;
+    else if (x.k === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(x.text)}</div>`; }
+    else if (x.k === 'sys') h += `<div class="note sys">${esc(x.text)}</div>`;
+    else h += eventLine(x.text, x.k);
   }
-  // relationship changes and stage changes show at once; they move into her memory with the next message
-  for (const e of state.companion.events.filter(e => e.seq > state.companion.seen && e.note && e.noteKind && e.noteKind !== 'plain'))
-    h += eventLine(e.note, e.noteKind);
   if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
   for (const n of notes) h += `<div class="note ${n.cls || ''}">${esc(n.text)}</div>`;
   if (pending) h += `<div class="msg her typing"><b>${esc(c.name)}</b> is typing…</div>`;
   el.innerHTML = h;
-  el.scrollTop = el.scrollHeight;
+  if (atEnd || pending || optimistic) el.scrollTop = el.scrollHeight;
 }
 function renderAllChat() {
-  if (view === 'comms' && commsSub === 'chat') { renderChatLog(); renderRel(); renderChatStatus(); }
-  const qs = $('quicksend'); if (qs) qs.textContent = pending ? '…' : 'Send';
+  journalSync();
+  if (journalOpen) { renderChatLog(); renderChatStatus(); renderJHead(); }
+  if (view === 'comms' && commsSub === 'chat') renderRel();
+  renderJBar();
+  const qs = $('chatsend'); if (qs) qs.textContent = pending ? '…' : 'Send';
 }
 function renderChatStatus() {
   const el = $('chatstatus'); if (!el) return;
@@ -7470,9 +7593,7 @@ function renderComms() {
     `<div class="card"><div class="comms"><div class="ava" data-notr>${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b data-notr>${esc(c.name)}</b> <span data-notr style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
       <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div>
       <div class="btns" style="margin-top:8px">${button('Time together', openInterior, null, { sub: 'the ship interior' })}${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>
-     <div class="card"><div id="chatlog" class="chatlog"></div>
-      <div class="chatin"><textarea id="chatin" rows="2" maxlength="2000" placeholder="Say something to ${esc(c.name)}…"></textarea><button id="chatsend" class="primary">Send</button></div>
-      <div style="font-size:11px;color:var(--dim);margin-top:6px" id="chatstatus"></div></div>`;
+     <div class="card"><div class="btns one">${button('Talk', openJournal, null, { primary: true, sub: 'the journal: everything that happens, and your conversation' })}</div></div>`;
   renderAllChat();
 }
 
@@ -7675,7 +7796,6 @@ async function loadModels() {
 // ---------- companion input wiring ----------
 document.addEventListener('click', e => {
   if (e.target.id === 'chatsend') sendChat($('chatin').value, $('chatin'));
-  if (e.target.id === 'quicksend') sendChat($('quickin').value, $('quickin'));
   if (e.target.id === 'ai-keyshow') { const k = $('ai-key'); k.type = k.type === 'password' ? 'text' : 'password'; e.target.textContent = k.type === 'password' ? 'Show' : 'Hide'; }
   const gb = e.target.closest('[data-give]');
   if (gb) giveGift(gb.dataset.give);
@@ -7687,7 +7807,6 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey) return;
   if (e.target.id === 'chatin') { e.preventDefault(); sendChat(e.target.value, e.target); }
-  if (e.target.id === 'quickin') { e.preventDefault(); sendChat(e.target.value, e.target); }
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'ai-lang') $('ai-lang-other').hidden = e.target.value !== 'other';
@@ -7701,7 +7820,9 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button[data-h]');
   if (b && handlers[b.dataset.h]) handlers[b.dataset.h]();
   const n = e.target.closest('nav button');
-  if (n) { if (mode() === 'combat') { sys('Finish the fight first.'); return; } if (interiorOpen) { interiorOpen = false; applyMode(); } setView(n.dataset.view); }
+  if (n) { closeJournal(); if (mode() === 'combat') { sys('Finish the fight first.'); return; } if (interiorOpen) { interiorOpen = false; applyMode(); } setView(n.dataset.view); }
+  if (e.target.closest('#jbar')) openJournal();
+  if (e.target.closest('#jclose')) closeJournal();
 });
 $('map').addEventListener('pointerdown', e => {
   const g = e.target.closest('g[data-kind]');
@@ -7715,7 +7836,7 @@ $('map').addEventListener('pointerdown', e => {
 // ---------- loop ----------
 state = load();
 ensureCompanion(); buildComp();
-{ const lastHer = state.companion.memory.messages.filter(m => m.role === 'assistant').pop(); say(lastHer ? lastHer.text : tr('Systems online. Tap an asteroid on the map to plot a course.')); }
+journalLoad(); if (!journal.length) say('Systems online. Tap an asteroid on the map to plot a course.');
 let last = performance.now(), sinceSave = 0;
 setInterval(() => {
   const now = performance.now();

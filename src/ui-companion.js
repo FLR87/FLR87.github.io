@@ -85,7 +85,7 @@ async function sendChat(text, inputEl) {
     else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; }
     else {
       if (r.check) SD.commitAttempt(state);
-      const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint);
+      const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint);   // her words reach the journal from her memory
     }
     save();
     if (!r.blocked && !r.error) {
@@ -115,7 +115,7 @@ async function maybeReact(force) {
     const r = await comp.react(SD.getState(state), SD.drainEvents(state), SD.relView(state));
     addSpend(r.cost);
     trackUsage(r);
-    if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); say(r.text); showHint(res.hint); }
+    if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); }
     save();
   } catch (e) { note('Comms down: ' + e.message, 'bad'); }
   finally { pending = false; renderAllChat(); runQueuedReact(); }
@@ -191,7 +191,7 @@ async function askReport() {
     const r = await comp.report(text, SD.getState(state), SD.relView(state), SD.drainEvents(state));
     addSpend(r.cost); trackUsage(r);
     if (r.error) note('No report: ' + r.error, 'bad');
-    else { SD.resetLedger(state); SD.applyCompanionMeta(state, r.meta); say(r.text); }
+    else { SD.resetLedger(state); SD.applyCompanionMeta(state, r.meta); }
     save();
   } catch (e) { note('Comms down: ' + e.message, 'bad'); }
   finally { pending = false; renderAllChat(); }
@@ -228,32 +228,114 @@ function cleanOld(t) {
     .replace(/ Bring it up yourself now, in your own words.*$/s, '')
     .trim();
 }
+// ---------- the journal (owner's request 03.12): everything in one place, in the order it happened ----------
+// The game's lines, her words, your words, rolls, relationship changes and her wishes. One line above the tabs (with
+// unread counters: her messages and everything else); a tap opens it up to the top with the reply field.
+// Kept per device (localStorage), not in the save. Her words come from her memory as they arrive (by message id).
+const JOURNAL_KEY = 'spacedream.journal', JOURNAL_MAX = 200;
+let journal = [], jseen = 0, jfromEvents = [], journalOpen = false, unread = { her: 0, other: 0 };
+function journalSave() { try { localStorage.setItem(JOURNAL_KEY, JSON.stringify({ list: journal, seen: jseen, unread, ev: jfromEvents.slice(-20) })); } catch (e) {} }
+function journalLoad() {
+  try { const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null'); if (j && Array.isArray(j.list)) { journal = j.list; jseen = j.seen || 0; unread = j.unread || unread; jfromEvents = j.ev || []; } } catch (e) {}
+  const msgs = cs().memory.messages;
+  if (!journal.length && msgs.length) {   // first run with a journal: start from her memory
+    for (const m of msgs.slice(-40)) jpush(...jentry(m), true);
+  }
+  jseen = Math.max(jseen, msgs.reduce((t, m) => Math.max(t, m.id || 0), 0));
+  renderJBar();
+}
+function journalReset() { journal = []; jfromEvents = []; unread = { her: 0, other: 0 }; jseen = cs().memory.messages.reduce((t, m) => Math.max(t, m.id || 0), 0); journalSave(); }
+function jentry(m) {
+  if (m.role === 'user') return ['me', m.text];
+  if (m.role === 'assistant') return ['her', m.text];
+  if (m.role === 'event') return [m.note ? (m.noteKind || 'plain') : (/^Relationship:/.test(m.text) ? 'rel' : 'plain'), m.note || cleanOld(m.text)];
+  if (m.role === 'report') return ['report', m.text];
+  if (m.role === 'roll') return ['roll', m.text];
+  return ['plain', m.text];
+}
+function jpush(k, text, quiet, game) {
+  if (!text) return;
+  // the same thing told twice (a short game line, then its fuller note): keep the fuller one
+  if (k !== 'sys') for (let i = journal.length - 1; i >= Math.max(0, journal.length - 4); i--) {
+    const s = journal[i];
+    if (s.k === 'sys' && String(text).startsWith(s.text.replace(/\.$/, ''))) { journal.splice(i, 1); if (!journalOpen && unread.other) unread.other--; break; }
+  }
+  journal.push(game ? { k, text: String(text), g: 1 } : { k, text: String(text) });
+  if (journal.length > JOURNAL_MAX) journal.splice(0, journal.length - JOURNAL_MAX);
+  if (!quiet && !journalOpen && k !== 'me' && !(k === 'roll' && cs().settings.showRolls === false)) unread[k === 'her' ? 'her' : 'other']++;
+  journalSave();
+  if (journalOpen) renderChatLog();
+  renderJBar();
+}
+// new messages in her memory, and event notes that show at once (they reach her memory later: not twice)
+function journalSync() {
+  const c = cs();
+  for (const m of c.memory.messages) {
+    if (!(m.id > jseen)) continue;
+    jseen = m.id;
+    const [k, t] = jentry(m);
+    const i = m.role === 'event' && m.note ? jfromEvents.indexOf(m.note) : -1;
+    if (i >= 0) { jfromEvents.splice(i, 1); continue; }
+    if (m.role === 'event' && !m.note) continue;   // model-side text without a line for the player
+    jpush(k, t);
+  }
+  for (const e of c.events.filter(e => e.seq > c.seen && e.note && !e.jshown)) { e.jshown = true; jfromEvents.push(e.note); jpush(e.noteKind || 'plain', e.note); }
+}
+function openJournal() {
+  journalOpen = true; unread = { her: 0, other: 0 }; journalSave();
+  document.body.classList.add('jopen'); $('journal').hidden = false;
+  placeJournal(); renderAllChat();
+  const el = $('chatlog'); if (el) el.scrollTop = el.scrollHeight;
+}
+function closeJournal() { if (!journalOpen) return; journalOpen = false; document.body.classList.remove('jopen'); $('journal').hidden = true; renderJBar(); }
+function placeJournal() { const nav = document.querySelector('nav'); $('journal').style.bottom = (nav ? nav.offsetHeight : 0) + 'px'; }   // nav sits at the bottom of the screen; the journal ends right above it
+function renderJHead() {
+  const c = cs(), k = c.cond || { energy: 0, stress: 0 };
+  $('jname').textContent = c.character.name;
+  const ci = $('chatin'); if (ci) ci.placeholder = tr(`Say something to ${c.character.name}…`);
+  $('jstat').textContent = `${c.mood} · energy ${Math.round(k.energy)} · stress ${Math.round(k.stress)} · ${c.stage || ''}`;
+}
+let jbarKey = '';
+function renderJBar() {
+  const bar = $('jbar'); if (!bar) return;
+  const key = journal.length + '|' + (journal.length ? journal[journal.length - 1].text : '') + '|' + unread.her + '|' + unread.other + '|' + I18N.lang;
+  if (key === jbarKey) return;
+  jbarKey = key;
+  const lastE = [...journal].reverse().find(x => !(x.k === 'roll' && cs().settings.showRolls === false));
+  const el = $('jlast');
+  el.className = 'jlast' + (lastE && lastE.k === 'her' ? ' her' : '');
+  const own = !!lastE && (lastE.k === 'me' || (lastE.k === 'her' && !lastE.g));   // the model's or the player's words: never translated
+  el.innerHTML = !lastE ? '' : lastE.k === 'her' ? `<b data-notr>${esc(cs().character.name)}:</b> <span${own ? ' data-notr' : ''}>${esc(lastE.text.replace(/\*/g, ''))}</span>` : `<span${own ? ' data-notr' : ''}>${lastE.k === 'me' ? '› ' : ''}${esc(lastE.text.replace(/\*/g, ''))}</span>`;
+  $('jbadges').innerHTML = (unread.her ? `<span class="bh">💬 ${unread.her}</span>` : '') + (unread.other ? `<span class="bo">🔔 ${unread.other}</span>` : '') + `<span>▴</span>`;
+  bar.classList.toggle('pulse', unread.her + unread.other > 0);
+}
 function renderChatLog() {
   const el = $('chatlog'); if (!el) return;
   const c = cs().character, mem = cs().memory;
+  const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
   let h = '';
   if (mem.summaries.length) h += `<div class="note">Older conversations are kept in long-term memory (${mem.summaries.length} summaries, see Memory).</div>`;
   if (!mem.messages.length && !optimistic) h += `<div class="note">Say hi to ${esc(c.name)}. She sees the ship's state and remembers what you talk about.</div>`;
-  for (const m of mem.messages.slice(-80)) {
-    if (m.role === 'user') h += `<div class="msg me">${fmt(m.text)}</div>`;
-    else if (m.role === 'assistant') h += `<div class="msg her"><b>${esc(c.name)}</b> ${fmt(m.text)}</div>`;
-    else if (m.role === 'event') h += eventLine(m.note || cleanOld(m.text), m.note ? m.noteKind : (/^Relationship:/.test(m.text) ? 'rel' : 'plain'));
-    else if (m.role === 'report') h += `<div class="report">${esc(m.text)}</div>`;
-    else if (m.role === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(m.text)}</div>`; }
-    else h += `<div class="note">${esc(m.text)}</div>`;
+  for (const x of journal) {
+    if (x.k === 'me') h += `<div class="msg me" data-notr>${fmt(x.text)}</div>`;
+    else if (x.k === 'her') h += `<div class="msg her"><b data-notr>${esc(c.name)}</b> <span${x.g ? '' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
+    else if (x.k === 'report') h += `<div class="report">${esc(x.text)}</div>`;
+    else if (x.k === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(x.text)}</div>`; }
+    else if (x.k === 'sys') h += `<div class="note sys">${esc(x.text)}</div>`;
+    else h += eventLine(x.text, x.k);
   }
-  // relationship changes and stage changes show at once; they move into her memory with the next message
-  for (const e of state.companion.events.filter(e => e.seq > state.companion.seen && e.note && e.noteKind && e.noteKind !== 'plain'))
-    h += eventLine(e.note, e.noteKind);
   if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
   for (const n of notes) h += `<div class="note ${n.cls || ''}">${esc(n.text)}</div>`;
   if (pending) h += `<div class="msg her typing"><b>${esc(c.name)}</b> is typing…</div>`;
   el.innerHTML = h;
-  el.scrollTop = el.scrollHeight;
+  if (atEnd || pending || optimistic) el.scrollTop = el.scrollHeight;
 }
 function renderAllChat() {
-  if (view === 'comms' && commsSub === 'chat') { renderChatLog(); renderRel(); renderChatStatus(); }
-  const qs = $('quicksend'); if (qs) qs.textContent = pending ? '…' : 'Send';
+  journalSync();
+  if (journalOpen) { renderChatLog(); renderChatStatus(); renderJHead(); }
+  if (view === 'comms' && commsSub === 'chat') renderRel();
+  renderJBar();
+  const qs = $('chatsend'); if (qs) qs.textContent = pending ? '…' : 'Send';
 }
 function renderChatStatus() {
   const el = $('chatstatus'); if (!el) return;
@@ -273,9 +355,7 @@ function renderComms() {
     `<div class="card"><div class="comms"><div class="ava" data-notr>${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b data-notr>${esc(c.name)}</b> <span data-notr style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
       <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div>
       <div class="btns" style="margin-top:8px">${button('Time together', openInterior, null, { sub: 'the ship interior' })}${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>
-     <div class="card"><div id="chatlog" class="chatlog"></div>
-      <div class="chatin"><textarea id="chatin" rows="2" maxlength="2000" placeholder="Say something to ${esc(c.name)}…"></textarea><button id="chatsend" class="primary">Send</button></div>
-      <div style="font-size:11px;color:var(--dim);margin-top:6px" id="chatstatus"></div></div>`;
+     <div class="card"><div class="btns one">${button('Talk', openJournal, null, { primary: true, sub: 'the journal: everything that happens, and your conversation' })}</div></div>`;
   renderAllChat();
 }
 
@@ -478,7 +558,6 @@ async function loadModels() {
 // ---------- companion input wiring ----------
 document.addEventListener('click', e => {
   if (e.target.id === 'chatsend') sendChat($('chatin').value, $('chatin'));
-  if (e.target.id === 'quicksend') sendChat($('quickin').value, $('quickin'));
   if (e.target.id === 'ai-keyshow') { const k = $('ai-key'); k.type = k.type === 'password' ? 'text' : 'password'; e.target.textContent = k.type === 'password' ? 'Show' : 'Hide'; }
   const gb = e.target.closest('[data-give]');
   if (gb) giveGift(gb.dataset.give);
@@ -490,7 +569,6 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey) return;
   if (e.target.id === 'chatin') { e.preventDefault(); sendChat(e.target.value, e.target); }
-  if (e.target.id === 'quickin') { e.preventDefault(); sendChat(e.target.value, e.target); }
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'ai-lang') $('ai-lang-other').hidden = e.target.value !== 'other';

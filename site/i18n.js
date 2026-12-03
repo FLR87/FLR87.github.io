@@ -1055,6 +1055,16 @@ I18N.add('ru', {
   "test save": "тестовый сейв",
 });
 
+// ---- the journal ----
+I18N.add('ru', {
+  "energy {#n}": "энергия {n}",
+  "stress {#n}": "стресс {n}",
+  "Close": "Закрыть",
+  "Talk": "Поговорить",
+  "the journal: everything that happens, and your conversation": "журнал: всё, что происходит, и ваш разговор",
+  "Reply…": "Ответить…",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -1924,4 +1934,14 @@ I18N.add('uk', {
   "Tap again to confirm: this save becomes a test save.": "Натисни ще раз для підтвердження: сейв стане тестовим.",
   "Test: relationship set to the maximum.": "Тест: стосунки виставлено на максимум.",
   "test save": "тестовий сейв",
+});
+
+// ---- the journal ----
+I18N.add('uk', {
+  "energy {#n}": "енергія {n}",
+  "stress {#n}": "стрес {n}",
+  "Close": "Закрити",
+  "Talk": "Поговорити",
+  "the journal: everything that happens, and your conversation": "журнал: усе, що відбувається, і ваша розмова",
+  "Reply…": "Відповісти…",
 });

@@ -24,15 +24,20 @@ const path = require('path');
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: text } }], usage: { total_tokens: 900, cost: 0.0012 } }) });
   });
   const shot = n => page.screenshot({ path: `shots/c${n}.png`, fullPage: true });
+  // the conversation lives in the journal sheet: tap the log bar above the tabs to open it
+  const openJ = async () => { if (!(await page.isVisible('#journal'))) await page.click('#jbar'); await page.waitForSelector('#journal:not([hidden])'); };
   await page.goto('file://' + path.join(__dirname, (process.env.SD_PAGE || '../dist/spacedream.html')));
   await page.waitForTimeout(400);
 
-  // 1. stub chat from Comms
+  // 1. stub chat from the journal (opened from Comms' Talk button)
   await page.click('nav button:has-text("Comms")');
+  await page.click('#view-comms button:has-text("Talk")');
   await page.fill('#chatin', 'Hello there');
   await page.click('#chatsend');
   await page.waitForSelector('.msg.her');
   await shot(1);
+  await page.click('#jclose');
+  if (await page.isVisible('#journal')) errors.push('journal did not close');
 
   // 2. character editor: under-18 rejected, then valid save
   await page.click('button:has-text("Character")');
@@ -73,14 +78,19 @@ const path = require('path');
   // 5. chat from the map quick reply; model tries to give credits
   await page.click('nav button:has-text("Map")');
   const credits0 = await page.textContent('#credits');
-  await page.fill('#quickin', 'Tell me about Halb');
-  await page.click('#quicksend');
-  await page.waitForFunction(() => document.getElementById('say').textContent.includes('drill sounds healthy'));
+  const jb0 = await page.textContent('#jbar');
+  await openJ();
+  await page.fill('#chatin', 'Tell me about Halb');
+  await page.click('#chatsend');
+  await page.waitForFunction(() => document.getElementById('chatlog').textContent.includes('drill sounds healthy'));
   const credits1 = await page.textContent('#credits');
   if (credits0 !== credits1) errors.push(`credits changed ${credits0} -> ${credits1}`);
   const hint = await page.textContent('#hint');
   if (!/sell the cargo/.test(hint)) errors.push('hint missing: ' + hint);
   await shot(5);
+  await page.click('#jclose');
+  const jb1 = await page.textContent('#jbar');
+  if (jb1 === jb0 || !jb1.trim()) errors.push('log bar did not move to the latest entry: ' + jb1);
   const req = requests[requests.length - 1];
   const sys = req.body.messages[0].content;
   if (req.auth !== 'Bearer sk-or-test-123') errors.push('auth header wrong');
@@ -98,7 +108,7 @@ const path = require('path');
 
   // 7. error path: 401 shows a note and keeps the typed text
   mode = 'fail';
-  await page.click('nav button:has-text("Comms")');
+  await openJ();
   await page.fill('#chatin', 'are you there?');
   await page.click('#chatsend');
   await page.waitForSelector('.note.bad');
@@ -137,7 +147,7 @@ const path = require('path');
   await page.click('nav button:has-text("Settings")');
   await page.uncheck('#ai-rolls');
   await page.click('button:has-text("Save AI settings")');
-  await page.click('nav button:has-text("Comms")');
+  await openJ();
   if (await page.locator('#chatlog .note.roll').count()) errors.push('roll line still shown when hidden in Settings');
   await page.click('nav button:has-text("Settings")');
   await page.check('#ai-rolls');
@@ -156,7 +166,7 @@ const path = require('path');
 
   // 9. reload keeps everything
   await page.reload(); await page.waitForTimeout(400);
-  await page.click('nav button:has-text("Comms")');
+  await openJ();
   const n = await page.locator('.msg').count();
   const html = await page.innerHTML('#chatlog');
   if (n < 4) errors.push('chat lost after reload: ' + n);

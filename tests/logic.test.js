@@ -2409,6 +2409,16 @@ test('testing: "max relationship" makes her devoted, rested and her cabin open t
   assert.strictEqual(t.test, true, 'marked for good');
 });
 
+test('her ideas: the game lists what the two of them can really do aboard now; nothing while the ship is busy', () => {
+  const s = SD.newGame(41);
+  const g = SD.getState(s);
+  assert.ok(Array.isArray(g.canDo) && g.canDo.length > 0, 'something to do at the station');
+  for (const n of g.canDo) assert.ok(Object.values(SD.ACTIVITIES).some(A => A.name === n), 'only real activities: ' + n);
+  assert.ok(!g.canDo.includes(SD.ACTIVITIES.love.name), 'no gated activity at the start');
+  s.act = { type: 'travel', elapsed: 0, duration: 100, target: { kind: 'station' } };
+  assert.deepStrictEqual(SD.getState(s).canDo, [], 'busy: nothing');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

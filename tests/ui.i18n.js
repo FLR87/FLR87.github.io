@@ -28,7 +28,7 @@ const path = require('path');
   const panel = await page.textContent('#panel');
   for (const t of ['Продати вантаж', 'Заправитись', 'Покращення', 'Відпочити в каюті']) if (!panel.includes(t)) errors.push('station panel lacks: ' + t);
   if (!(await page.textContent('#bars')).includes('Паливо')) errors.push('bars not translated');
-  if (!(await page.textContent('#say')).includes('Системи в мережі')) errors.push('her first line not translated: ' + await page.textContent('#say'));
+  if (!(await page.textContent('#jbar')).includes('Системи в мережі')) errors.push('her first line not translated: ' + await page.textContent('#jbar'));
   await page.locator('#panel button', { hasText: 'Покращення' }).click();
   await page.waitForTimeout(150);
   if (!(await page.textContent('#panel')).includes('Броня корпусу')) errors.push('upgrade names not translated');
@@ -42,11 +42,14 @@ const path = require('path');
   await page.click('nav button[data-view="comms"]'); await page.waitForTimeout(150);
   const comms = await page.textContent('#view-comms');
   for (const t of ['Довіра', 'Симпатія', 'Близькість', 'Настрій:', 'Звіт']) if (!comms.includes(t)) errors.push('comms lacks: ' + t);
+  await page.click('#view-comms button:has-text("Поговорити")'); await page.waitForTimeout(150);
+  if (!(await page.textContent('#jstat')).includes('енергія')) errors.push('journal header not translated: ' + await page.textContent('#jstat'));
   if (!(await page.getAttribute('#chatin', 'placeholder')).startsWith('Скажи щось')) errors.push('chat placeholder not translated');
   await page.fill('#chatin', 'Report Map Send');
   await page.click('#chatsend'); await page.waitForTimeout(600);
   const mine = await page.locator('.msg.me').last().textContent();
   if (mine !== 'Report Map Send') errors.push('the player\'s message was translated: ' + mine);
+  await page.click('#jclose'); await page.waitForTimeout(100);
 
   // character editor and memory
   await page.locator('#view-comms button', { hasText: 'Персонаж' }).click(); await page.waitForTimeout(150);

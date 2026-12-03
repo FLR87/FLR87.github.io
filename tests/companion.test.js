@@ -813,6 +813,17 @@ test('0.9.2: the prompt knows the watch and how much she has had; drunk — the 
   assert.ok(/not like this, not tonight/.test(cp) && !/Outcome: NO/.test(cp));
 });
 
+test('prompt: her suggestions come from the game\'s list of things to do now, not from old chat', () => {
+  const s = SD.newGame(42); SD.ensureCompanion ? SD.ensureCompanion(s) : 0;
+  const g = SD.getState(s);
+  const p = C.buildPrompt({ character: C.DEFAULT_CHARACTER || { name: 'Lyra', age: 28 }, memory: C.newMemory ? C.newMemory() : { messages: [], summaries: [], facts: [], journals: [] }, settings: {}, game: g, rel: SD.relView(s), events: [], userText: 'hi' });
+  const sys = p.messages[0].content;
+  assert.ok(sys.includes('Things you two can actually do aboard right now') && sys.includes(g.canDo[0]));
+  assert.ok(/Never build plans or schedules out of things merely mentioned earlier/.test(sys));
+  const busy = C.buildPrompt({ character: C.DEFAULT_CHARACTER || { name: 'Lyra', age: 28 }, memory: C.newMemory ? C.newMemory() : { messages: [], summaries: [], facts: [], journals: [] }, settings: {}, game: Object.assign({}, g, { canDo: [] }), rel: SD.relView(s), events: [], userText: 'hi' });
+  assert.ok(busy.messages[0].content.includes('nothing to do together aboard'));
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

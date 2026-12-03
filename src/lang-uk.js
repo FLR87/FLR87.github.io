@@ -868,3 +868,13 @@ I18N.add('uk', {
   "Test: relationship set to the maximum.": "Тест: стосунки виставлено на максимум.",
   "test save": "тестовий сейв",
 });
+
+// ---- the journal ----
+I18N.add('uk', {
+  "energy {#n}": "енергія {n}",
+  "stress {#n}": "стрес {n}",
+  "Close": "Закрити",
+  "Talk": "Поговорити",
+  "the journal: everything that happens, and your conversation": "журнал: усе, що відбувається, і ваша розмова",
+  "Reply…": "Відповісти…",
+});

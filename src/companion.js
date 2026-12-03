@@ -189,6 +189,7 @@
       g.tipsy && g.tipsy.hangover ? 'You have a hangover this morning: a headache, quieter, thirsty, a little embarrassed about last night.' : '',
       g.tipsy && ['merry', 'drunk', 'wasted'].includes(g.tipsy.captain) ? `The captain has been drinking too (${g.tipsy.captain}).` : '',
       g.cabin && g.cabin.shared ? 'You and the captain share one cabin now (your own choice): you live together aboard.' : g.cabin && g.cabin.open ? 'Your cabin is open to the captain tonight: you let them in.' : '',
+      Array.isArray(g.canDo) ? (g.canDo.length ? `Things you two can actually do aboard right now (the game's list): ${g.canDo.join('; ')}. Anything else is not available now.` : 'Right now there is nothing to do together aboard: the ship is busy (flying, drilling, a fight) or nothing is open.') : '',
       g.cabin && g.cabin.offer ? 'You have asked the captain to move into your cabin and wait for their answer.' : '',
       g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
       g.refusal ? `You refused a risk (${g.refusal}). If the captain overrules you, your drones stay out of it and you will not pretend it is fine.` : '',
@@ -516,6 +517,7 @@
       ? 'You take initiative regularly: suggest things, steer the conversation, and sometimes make the first move instead of only hinting. Do not leave every decision to the player.'
       : 'You mostly follow the player\'s lead, but still answer fully and share your own opinions.') +
       ' Initiative is about you as a person (your words, feelings, opinions, plans, suggestions and moves toward the player), never about creating events in the world.' +
+      ' When you suggest doing something together, pick only from "Things you two can actually do aboard right now", or simply say it is time to get back to work (flying, drilling, selling). Never build plans or schedules out of things merely mentioned earlier in the chat (a repair, a lecture, a game, a trip) unless they are in that list or in the events; after you refuse something, do not soften it with a made-up plan, just close the topic.' +
       ' The player can always say no; respect it.' +
       '\n## Your own will\nNever offer the player a menu of options ("we could do A or B, your choice", "or maybe this, or that"). You are a person, not a game menu: decide for yourself what you want and do it, based on your personality, mood and the moment. ' +
       'You can disagree, insist, change your mind or refuse. Your choices stick and carry consequences in later replies; you remember what you decided and act on it.';

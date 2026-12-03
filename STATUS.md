@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.9.3** · Closeness: her cabin by invitation, intimate time, a shared cabin (layer 0.9 complete) · 2026-12-03
+Build: **0.9.4** · The journal: one log line above the tabs, a full-screen sheet with everything that happens and the conversation; her ideas only from what is really possible · 2026-12-03
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.9.3) at a glance
+## The game today (0.9.4) at a glance
 - **World:** procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
@@ -22,7 +22,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **Items and trade (0.6):** everything material is an item (template, quality, condition, origin, owner); 4 station types with their own stock, gift shop and attitude; saturation both ways, a spread on every purchase; loot from wrecks, pirates, rescues, meteor streams, deep rock; wear on crates.
 - **Threat (0.5):** encounters (pirates, distress, wrecks, meteors) with visible costs and chances; she prefers an option and may insist; a full-screen turn-based fight with power distribution, abilities and her actions; losing means being boarded and her injury.
 - **Her (0.2-0.5):** Kindroid-style character and memory; energy and stress from events; trust / affinity / intimacy with stages by meaning and a daily cap; dice for attempts with pressure; her wishes (universal and from her interests, by tags), promises, refusals of risk; appreciation; reports with exact numbers; reactions to events.
-- **Interface:** phone-first, offline as one HTML file; screen manager (map / full-screen combat); languages: English base + Ukrainian and Russian dictionaries; conversation language follows the interface.
+- **Interface:** phone-first, offline as one HTML file; screen manager (map / full-screen combat); the journal (0.9.4): one log line above the tabs with unread counters (💬 her / 🔔 the rest, a soft glow), tap → a full-screen sheet with everything that happens and the conversation; languages: English base + Ukrainian and Russian dictionaries; conversation language follows the interface.
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
@@ -42,8 +42,8 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (148)
-node tests/companion.test.js  # companion + contract tests (66)
+node tests/logic.test.js      # logic tests (149)
+node tests/companion.test.js  # companion + contract tests (67)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
 node build.js                 # -> dist/spacedream-v<BUILD>.html, dist/spacedream.html, site/
@@ -71,6 +71,14 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.9.4 — the journal (owner's request 03.12, inspired by the Fallout 2 message window)
+- The map card with her last line and the quick reply is gone. Above the tabs there is one log line: the latest entry (her words with her name, my words with ›, events, rolls). Counters split by kind: 💬 her messages, 🔔 everything else; while anything is unread the line glows softly.
+- Tap the line → a sheet over the whole screen down to the tabs: her header (mood · energy · stress · stage), the full colored feed (her, me, events, rolls, reports, the game's own lines), the hint, the reply box. ▾ or any tab closes it.
+- The journal (`spacedream.journal` in localStorage, last 200 entries) follows her memory by message id; event notes show at once and are not shown twice when they reach memory. Her canned lines are stored in English and translated on screen.
+- Comms keeps her card, gifts, report, character, memory; its chat card became a "Talk" button that opens the journal.
+- Her ideas: the game now tells the model what the two of them can really do aboard right now (`getState().canDo`: activities that pass `activityCheck`; empty while flying / drilling / fighting). The prompt: suggest only from that list or say it is time to work; never build plans from things merely mentioned in old chat (owner's report: after a refusal she "planned" a repair and a lecture that do not exist).
+- Tests: logic 149, companion 67; `ui.companion`, `ui.i18n`, `ui.meaning` drive the journal.
 
 ## 0.9.3 — closeness: her cabin, intimate time, a shared cabin (layer 0.9 complete)
 - Her cabin is her space (`cabin`, `cabinOpen`): open while her own "invite" wish waits (close, good mood, not hurt, not drunk), after a yes to "Ask to come in" (an intimacy roll, size 2; open until the end of the game day), or always in a shared cabin.
