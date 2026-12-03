@@ -3367,6 +3367,136 @@ test('0.12.1 the workbench: weapons and gear from materials by tags; the plan sh
   assert.ok(master && master.master, 'a masterpiece');
 });
 
+
+// ---------- 0.12.2: the body, the belt, the fight on foot ----------
+function wonPirates(from) {
+  for (let sd = from || 1; sd < 400; sd++) {
+    const { s } = forceEncounter(sd, 2, 'pirates');
+    s.ship.up = { weapon: 3, shields: 3, armor: 3, engine: 3 }; s.ship.hull = SD.hullMax(s);
+    SD.chooseEncounter(s, 'fight'); SD.combatAuto(s);
+    if (s.encounter.result.fight === 'won') return s;
+  }
+  throw new Error('no win');
+}
+test('0.12.2 body: the captain has health; it comes back while time moves (twice as fast with a med bay); a wound costs health and rolls until it heals', () => {
+  const s = SD.newGame(5);
+  assert.deepStrictEqual(SD.bodyView(s), { hp: 30, max: 30, wound: 0 });
+  s.body.hp = 10; s.body.wound = { until: s.time + 600 };
+  assert.strictEqual(SD.bodyView(s).max, 20, 'a wound: −10 health');
+  assert.ok(SD.wounded(s));
+  SD.startTravel(s, { kind: 'point', x: 400, y: 400 });
+  for (let i = 0; i < 40 && s.act; i++) SD.tick(s, 1);
+  assert.ok(s.body.hp > 10 && s.body.hp <= 20, 'heals, but not past the wound');
+  const m = SD.newGame(5); m.ship.rooms = { medbay: true }; m.body.hp = 10;
+  SD.startTravel(m, { kind: 'point', x: 400, y: 400 });
+  for (let i = 0; i < 40 && m.act; i++) SD.tick(m, 1);
+  assert.ok(m.body.hp - 10 > (s.body.hp - 10) * 1.5, 'the med bay heals faster');
+  const back = SD.deserialize(SD.serialize(s));
+  assert.strictEqual(Math.round(back.body.hp), Math.round(s.body.hp), 'the body is in the save');
+  assert.ok(SD.getState(s).health, 'the companion knows his health');
+});
+test('0.12.2 belt: medkits, grenades and stims are bought at any station into the locker; new skills Shooting and Melee start at 5', () => {
+  const s = SD.newGame(5); s.credits = 500;
+  assert.ok(SD.buyKit(s, 'medkit').ok && SD.buyKit(s, 'grenade').ok);
+  assert.strictEqual(SD.countItem(s, 'kit.medkit', 'captain'), 1);
+  assert.ok(!SD.buyKit(s, 'nuke').ok);
+  assert.strictEqual(SD.skillLv(s, 'shooting'), 5); assert.strictEqual(SD.skillLv(s, 'melee'), 5);
+  assert.ok(SD.PERK_POOL.shooting.includes('marksman') && SD.PERK_POOL.melee.includes('brawler'));
+});
+test('0.12.2 boarding: a won ship fight offers to board; the crew is in two rows with intents shown a turn ahead; no boarding after a loss', () => {
+  const s = wonPirates();
+  assert.ok(SD.encounterView(s).canBoard, 'a won fight can be boarded');
+  const r = SD.boardShip(s);
+  assert.ok(r.ok && r.events[0].type === 'boardStart');
+  const v = SD.footView(s);
+  assert.strictEqual(v.us[0].who, 'captain');
+  assert.ok(v.us.length === 2 && v.us[1].row === 1, 'she comes along, in the back row');
+  assert.ok(v.foes.length >= 2 && v.foes.length <= 4);
+  assert.ok(v.foes.every(f => f.intent && f.intent.text), 'every one of them shows what it is about to do');
+  assert.ok(v.room.length === 1 && v.hidden === 1, 'one thing in the room is seen, one is hidden until you read the room');
+  assert.ok(v.actions.find(a => a.id === 'strike') && v.actions.find(a => a.id === 'scan') && v.actions.find(a => a.id === 'retreat'));
+  assert.ok(!v.actions.find(a => a.id === 'shoot'), 'no gun, no shooting');
+  assert.ok(!SD.closeEncounter(s).ok, 'no closing mid-fight');
+  assert.ok(!SD.canBoard(s), 'not twice');
+});
+test('0.12.2 the fight: every attack is a check of Shooting or Melee; melee reaches only the front row; the turn plays out; it ends', () => {
+  const s = wonPirates(); s.credits = 1000;
+  const gun = gearItem(s, 'gun', ['metal', 'tech', 'conductive']); SD.wearItem(s, gun.id);
+  SD.addItem(s, 'kit.grenade', 2, { origin: 'bought', owner: 'captain' });
+  SD.boardShip(s);
+  let v = SD.footView(s);
+  const shoot = v.actions.find(a => a.id === 'shoot');
+  assert.ok(shoot && shoot.targets.length === v.foes.length, 'a gun reaches every row');
+  const strike = v.actions.find(a => a.id === 'strike');
+  assert.ok(strike.targets.every(t => v.foes.find(f => f.id === t.id).row === 0), 'melee only the front row');
+  const back = shoot.targets.find(t => v.foes.find(f => f.id === t.id).row === 1), front = shoot.targets.find(t => v.foes.find(f => f.id === t.id).row === 0);
+  if (back && front) assert.ok(back.dc > front.dc, 'the back row is harder to hit');
+  const xp0 = (SD.prog(s).sum || {}).shooting || 0;
+  const r = SD.footAct(s, 'shoot', shoot.targets[0].id);
+  assert.ok(r.ok && r.checks[0].startsWith('🎲 Shooting'), r.checks && r.checks[0]);
+  assert.ok(((SD.prog(s).sum || {}).shooting || 0) > xp0, 'shooting under fire teaches');
+  assert.ok(SD.footView(s).log.length > 2);
+  // the belt: a belt-less captain has one pocket
+  v = SD.footView(s);
+  if (v) {
+    assert.strictEqual(v.belt.pockets, 1);
+    assert.ok(SD.footAct(s, 'grenade', 'front').ok);
+    const v2 = SD.footView(s);
+    if (v2) assert.ok(v2.actions.find(a => a.id === 'grenade').reason, 'one pocket: one grenade per fight');
+  }
+  let guard = 0;
+  while (s.encounter.stage === 'board' && guard++ < 30) {
+    const a = SD.footView(s).actions.find(x => x.id === 'shoot' && !x.reason) || SD.footView(s).actions.find(x => x.id === 'aimed' && !x.reason);
+    SD.footAct(s, a ? a.id : 'cover', a ? a.targets[0].id : null);
+  }
+  assert.strictEqual(s.encounter.stage, 'done', 'the fight ends');
+  const b = s.encounter.result.boarded;
+  assert.ok(b && ['won', 'down', 'retreated'].includes(b.over));
+  assert.ok(s.body.hp >= 1 && s.body.hp <= 30, 'his health carries over');
+  assert.ok(SD.closeEncounter(s).ok);
+});
+test('0.12.2 the end of a boarding: a win pays from their stash and their hold; going down leaves a wound and takes nothing; retreating is always open', () => {
+  let won = 0, down = 0;
+  for (let k = 1; k < 25 && (!won || !down); k++) {
+    const s = wonPirates(k * 7);
+    const weak = k % 2 === 0;
+    if (!weak) { const gun = gearItem(s, 'gun', ['metal', 'tech', 'conductive'], 3); SD.wearItem(s, gun.id); SD.prog(s).lv.shooting = 60; }
+    else { s.body.hp = 6; s.companion.injury = { until: s.time + 9999 }; }
+    const cr = s.credits;
+    SD.boardShip(s);
+    if (weak) assert.strictEqual(SD.footView(s).us.length, 1, 'she does not come when she is hurt');
+    let guard = 0, last = null;
+    while (s.encounter.stage === 'board' && guard++ < 30) {
+      const v = SD.footView(s), a = v.actions.find(x => (x.id === 'shoot' || x.id === 'strike') && !x.reason) || v.actions.find(x => x.id === 'cover');
+      last = SD.footAct(s, a.id, a.targets ? a.targets[0].id : null);
+    }
+    const b = s.encounter.result.boarded;
+    if (b.over === 'won') { won++; assert.ok(s.credits > cr && b.lines[0].startsWith('You take their ship'), b.lines[0]); assert.strictEqual(last.events[0].type, 'boardEnd'); }
+    if (b.over === 'down') { down++; assert.strictEqual(s.credits, cr, 'nothing taken'); assert.ok(SD.wounded(s), 'a wound'); }
+  }
+  assert.ok(won && down, `won ${won}, down ${down}`);
+  const s = wonPirates(3); const cr = s.credits;
+  SD.boardShip(s);
+  const r = SD.footAct(s, 'retreat');
+  assert.ok(r.ok && s.encounter.result.boarded && ['retreated', 'down'].includes(s.encounter.result.boarded.over));
+  assert.ok(s.credits === cr, 'retreat: no stash');
+});
+test('0.12.2 morale: when their nerve breaks they say so a turn ahead, then give up or run; a giving-up counts toward a win', () => {
+  const s = wonPirates();
+  SD.boardShip(s);
+  const f = s.encounter.foot;
+  for (const e of f.foes) { e.morale = 0; }
+  f.foes.forEach(e => { e.intent = null; });
+  // the next intents are picked at the end of a turn
+  SD.footAct(s, 'cover');
+  const v = SD.footView(s);
+  if (v) {
+    assert.ok(v.foes.filter(x => x.state === 'up').every(x => ['surrender', 'flee'].includes(x.intent.kind)), JSON.stringify(v.foes.map(x => x.intent)));
+    SD.footAct(s, 'cover');
+  }
+  assert.strictEqual(s.encounter.stage, 'done');
+  assert.strictEqual(s.encounter.result.boarded.over, 'won', 'nobody left standing against you');
+});
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

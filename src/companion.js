@@ -196,6 +196,7 @@
       g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''}${c.route ? '; where: ' + c.route : ''}${c.ready ? '; ready to hand over now' : ''})`).join('; ')}. ` +
         'The routes are exactly as the game gives them (sectors lie in a line by depth: 0, 1, 2…; one FTL jump moves one step). If asked the way, say this route; never invent other sectors, depths, difficulty levels, patrols or dangers.' : '',
       g.gear && g.gear.length ? `What the captain's gear gives (the game computes it): ${g.gear.join(', ')}.` : '',
+      g.health ? `The captain's health: ${g.health}.` : '',
       g.skills ? `The captain's skills (1-100; 5 is a beginner, 25 capable, 50 skilled, 75 expert, 100 a master): ${g.skills.join(', ')}.` : '',
       g.places ? (g.places.length ? `Places the sensors know in this sector besides the station and the rocks: ${g.places.join('; ')}.` : 'The sensors know no wrecks or debris fields in this sector yet.') +
         (g.signatures ? ` ${g.signatures} unidentified signature${g.signatures === 1 ? '' : 's'} at the edge of sensor range (unknown until your drone probes it or the ship flies closer).` : '') + ' Never invent other wrecks, stations or places.' : '',
@@ -633,7 +634,7 @@
   // ---------- guard: the model must not invent world events ----------
   // Prompt rules alone did not stop it (alarms, scanner contacts, debris after a gift while docked), so the code checks too.
   const INVENTED = /(alarm|alert|sensor|scanner|radar|proximity|incoming|blip|distress|debris|тривог|сигнал|сканер|радар|датчик|індикатор|наближа|уламк|уламок|об['’ʼ]?єкт|аварійн|тревог|объект|обломк|приближа)/i;
-  const DANGER_EVENTS = ['hazard', 'towed', 'lowO2', 'lowFuel', 'assistAvoid', 'stopped', 'encounter', 'encounterScan', 'encounterEnd'];
+  const DANGER_EVENTS = ['hazard', 'towed', 'lowO2', 'lowFuel', 'assistAvoid', 'stopped', 'encounter', 'encounterScan', 'encounterEnd', 'boardStart', 'boardEnd'];
   // True when the reply mentions alarms / contacts while nothing dangerous is going on (docked, or a reaction to calm events).
   function inventsEvent(text, ctx) {
     const { game, events = [], mode } = ctx;
