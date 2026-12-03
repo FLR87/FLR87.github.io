@@ -25,6 +25,10 @@ main{flex:1}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
 .card h3{margin:0 0 4px;font-size:15px}
 .constrip{padding:8px 12px;font-size:12px;color:var(--dim)}.constrip div{padding:2px 0}.constrip .ready{color:var(--good)}.constrip .late{color:var(--warn)}
+.msg.npc{border-left:3px solid var(--warn)}.msg.npc b,.npcn{color:var(--warn)}
+button small.who{color:var(--dim);margin-top:4px}.herv{color:#c9a7ff;font-style:italic}.good{color:var(--good)}.bad{color:var(--bad)}
+.contact{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.contact:last-of-type{border:none}.contact .t2{font-size:12px;color:var(--dim)}
+.npcava{width:30px;height:30px;border-radius:50%;background:#3b2f14;color:var(--warn);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 .conitem{margin:8px 0 4px;font-size:13px}.conitem small{display:block;color:var(--dim);font-size:12px;margin-top:2px}.conitem.ready b{color:var(--good)}
 .card p{margin:0 0 8px;color:var(--dim);font-size:13px}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -311,6 +315,7 @@ function handle(events) {
       case 'undressed': sys(`You took off ${e.name}.`); break;
       case 'decor': sys(e.placed ? `On display: ${e.name}.` : `Taken down: ${e.name}.`); break;
       case 'crafted': sys(e.line); if (e.outcome !== 'fail') setTimeout(() => nameCraft(e.itemId), 0); break;
+      case 'contractTaken': case 'contractDone': case 'contractFailed': npcTalk(e); break;   // 0.10.1: a word from the person, and hers
       case 'sold': line(e.earned > 200 ? LINES.sold_big : LINES.sold); sys(`Sold ${e.units} units for ${e.earned} cr.`); break;
       case 'refuel': line(LINES.refuel); sys(`Refuelled +${e.units}.`); break;
       case 'repair': line(LINES.repair); sys(`Repaired +${e.pts} hull.`); break;
@@ -595,7 +600,7 @@ function renderMap() {
 function button(label, onclick, reason, opts = {}) {
   const id = 'b' + Math.random().toString(36).slice(2, 8);
   handlers[id] = reason ? () => { whyEl().textContent = reason; } : onclick;
-  return `<button data-h="${id}" class="${reason ? 'off' : ''} ${opts.primary && !reason ? 'primary' : ''}">${label}${opts.sub ? `<small>${opts.sub}</small>` : ''}</button>`;
+  return `<button data-h="${id}" class="${reason ? 'off' : ''} ${opts.primary && !reason ? 'primary' : ''}">${label}${opts.sub ? `<small>${opts.sub}</small>` : ''}${opts.sub2 ? `<small class="who">${opts.sub2}</small>` : ''}</button>`;
 }
 let handlers = {};
 
@@ -719,6 +724,13 @@ function contractsStrip() {
   if (!v.active.length) return '';
   return `<div class="card constrip">` + v.active.map(c => `<div class="${c.ready ? 'ready' : c.left < 120 ? 'late' : ''}">📋 ${esc(c.title)} · ${esc(c.progress)} · ${mins(c.left)} min left</div>`).join('') + `</div>`;
 }
+// who gives the job (0.10.1): a stranger until you have met
+function personLine(p) {
+  if (!p) return '';
+  const cls = p.att >= 15 ? 'good' : p.att <= -15 ? 'bad' : '';
+  return `<span data-notr>${esc(p.name)}</span> · <span>${esc(p.role)}</span> · ${p.traits.map(t => `<span>${esc(t)}</span>`).join(', ')}` + (p.met ? ` · <span class="${cls}">${esc(p.attName)}</span>` : ' · <span>new face</span>') +
+    (p.her ? `<br><span class="herv"><span data-notr>${esc(cs().character ? cs().character.name : '')}:</span> <span${p.her.g ? '' : ' data-notr'}>«${esc(p.her.text)}»</span></span>` : '');
+}
 function contractsMenu() {
   const v = SD.contractsView(state);
   let h = `<p style="margin-top:10px">Standing here: ${esc(v.standingName)} · done ${v.done} · failed ${v.failed}</p><p>New board in ~${mins(v.nextBoard)} min of play. Deadlines run in game time.</p>`;
@@ -732,7 +744,7 @@ function contractsMenu() {
     }
   }
   h += `<h3 style="margin-top:10px">The board</h3>` + (v.board.length ? `<div class="btns one">` + v.board.map(c => button(esc(c.title), () => act('takeContract', c.id), c.reason,
-    { sub: `${c.pay} cr · ${mins(c.time)} min · ${esc(c.why)}` })).join('') + `</div>` : `<p>Nothing on the board now.</p>`);
+    { sub: `${c.pay} cr · ${mins(c.time)} min · ${esc(c.why)}`, sub2: personLine(c.npc) })).join('') + `</div>` : `<p>Nothing on the board now.</p>`);
   return h;
 }
 function updateProgress() {

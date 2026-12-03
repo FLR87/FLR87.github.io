@@ -105,6 +105,7 @@ async function maybeReact(force) {
   const c = cs();
   if (!live() || (!c.settings.react && !force)) return;
   if (pending) { if (force) reactQueued = true; return; }
+  if (npcQueue.length) return npcExchangeNow();
   if (!SD.peekEvents(state, 2).length) return;
   if (!force && (state.time - c.lastReact < 45 || Date.now() - lastReactReal < 20000)) return;
   if (!canSpend()) return;
@@ -120,9 +121,54 @@ async function maybeReact(force) {
   } catch (e) { note('Comms down: ' + e.message, 'bad'); }
   finally { pending = false; renderAllChat(); runQueuedReact(); }
 }
+// ---------- 0.10.1: short exchanges with people at the stations ----------
+let npcQueue = [];
+function npcMode() { return cs().settings.npcLines || 'ai'; }
+// called for a contract event with a notable moment (a first meeting, a job done or failed)
+function npcTalk(e) {
+  const m = npcMode();
+  if (m === 'off' || !e.npc || !e.talk) return;
+  e.talked = true;   // this exchange answers the event: no separate reaction to it
+  if (m === 'ai' && live() && canSpend()) { npcQueue.push(e); setTimeout(() => maybeReact(true), 0); return; }
+  setTimeout(() => npcTemplateTalk(e), 0);   // after the event's own note reaches the journal
+}
+function npcTemplateTalk(e) {
+  const t = SD.npcTemplate(state, e);
+  jpush('npc', t.npc, false, true, e.npc.name);
+  say(t.her);
+  SD.npcTalkMemory(state, e, t.npc, t.her);
+  if (e.talk === 'meet') SD.npcHerView(state, e.npc.id, t.her, true);
+  save();
+}
+async function npcExchangeNow() {
+  const e = npcQueue.shift();
+  if (!comp) buildComp();
+  pending = true; renderAllChat();
+  try {
+    const r = await comp.npcExchange(SD.getState(state), SD.drainEvents(state), SD.relView(state), e);
+    addSpend(r.cost || 0);
+    if (r.npc) { journalSync(); jpush('npc', r.npc, false, false, e.npc.name); if (e.talk === 'meet') SD.npcHerView(state, e.npc.id, r.her, false); }
+    else npcTemplateTalk(e);
+    save();
+  } catch (err) { npcTemplateTalk(e); }
+  finally { pending = false; renderAllChat(); if (npcQueue.length) setTimeout(() => maybeReact(true), 0); else runQueuedReact(); }
+}
 function runQueuedReact() { if (reactQueued) { reactQueued = false; setTimeout(() => maybeReact(true), 50); } }
 
 // ---------- comms view ----------
+// 0.10.1: the people you have met at the stations
+function contactsSub() { const n = SD.contactsView(state).length; return n ? `${n} people` : 'nobody yet'; }
+function renderContacts(v) {
+  const list = SD.contactsView(state), her = esc(cs().character.name);
+  const cls = a => a >= 15 ? 'good' : a <= -15 ? 'bad' : '';
+  v.innerHTML = `<div class="card"><h3>Contacts</h3><p>People at the stations you have dealt with. Only deeds change what they think of you; those you share nothing with are forgotten in time.</p>` +
+    (list.length ? list.map(p => `<div class="contact"><div class="npcava" data-notr>${esc(p.name[0])}</div><div style="flex:1;min-width:0"><b data-notr>${esc(p.name)}</b> <span class="chip">${esc(p.role)}</span>` +
+      `<div class="t2"><span data-notr>${esc(p.station)}</span> · <span class="${cls(p.att)}">${esc(p.attName)}</span>${p.deals ? ` · <span>jobs done ${p.deals}</span>` : ''} · ${p.traits.map(t => `<span>${esc(t)}</span>`).join(', ')}</div>` +
+      (p.facts.length ? `<div class="t2">${esc(p.facts[p.facts.length - 1])}</div>` : '') +
+      (p.her ? `<div class="t2 herv"><span data-notr>${her}:</span> <span${p.her.g ? '' : ' data-notr'}>«${esc(p.her.text)}»</span></div>` : '') + `</div></div>`).join('')
+      : `<p>Nobody yet. Station → Contracts: every job comes from someone.</p>`) +
+    `<div class="btns one" style="margin-top:10px">${button('Back', () => { commsSub = 'chat'; renderComms(); })}</div></div>`;
+}
 function relBar(label, v) { return `<div class="bar"><div class="row"><span>${label}</span><span>${v}</span></div><div class="track"><div class="fill" style="width:${v}%;background:#9b7de0"></div></div></div>`; }
 function condBar(label, v, color) { return `<div class="bar"><div class="row"><span>${label}</span><span>${Math.round(v)}</span></div><div class="track"><div class="fill" style="width:${v}%;background:${color}"></div></div></div>`; }
 function renderRel() {
@@ -253,14 +299,14 @@ function jentry(m) {
   if (m.role === 'roll') return ['roll', m.text];
   return ['plain', m.text];
 }
-function jpush(k, text, quiet, game) {
+function jpush(k, text, quiet, game, who) {
   if (!text) return;
   // the same thing told twice (a short game line, then its fuller note): keep the fuller one
   if (k !== 'sys') for (let i = journal.length - 1; i >= Math.max(0, journal.length - 4); i--) {
     const s = journal[i];
     if (s.k === 'sys' && String(text).startsWith(s.text.replace(/\.$/, ''))) { journal.splice(i, 1); if (!journalOpen && unread.other) unread.other--; break; }
   }
-  journal.push(game ? { k, text: String(text), g: 1 } : { k, text: String(text) });
+  journal.push(Object.assign({ k, text: String(text) }, game ? { g: 1 } : {}, who ? { who: String(who) } : {}));
   if (journal.length > JOURNAL_MAX) journal.splice(0, journal.length - JOURNAL_MAX);
   if (!quiet && !journalOpen && k !== 'me' && !(k === 'roll' && cs().settings.showRolls === false)) unread[k === 'her' ? 'her' : 'other']++;
   journalSave();
@@ -304,8 +350,8 @@ function renderJBar() {
   const lastE = [...journal].reverse().find(x => !(x.k === 'roll' && cs().settings.showRolls === false));
   const el = $('jlast');
   el.className = 'jlast' + (lastE && lastE.k === 'her' ? ' her' : '');
-  const own = !!lastE && (lastE.k === 'me' || (lastE.k === 'her' && !lastE.g));   // the model's or the player's words: never translated
-  el.innerHTML = !lastE ? '' : lastE.k === 'her' ? `<b data-notr>${esc(cs().character.name)}:</b> <span${own ? ' data-notr' : ''}>${esc(lastE.text.replace(/\*/g, ''))}</span>` : `<span${own ? ' data-notr' : ''}>${lastE.k === 'me' ? '› ' : ''}${esc(lastE.text.replace(/\*/g, ''))}</span>`;
+  const own = !!lastE && (lastE.k === 'me' || ((lastE.k === 'her' || lastE.k === 'npc') && !lastE.g));   // the model's or the player's words: never translated
+  el.innerHTML = !lastE ? '' : lastE.k === 'npc' ? `<b data-notr class="npcn">${esc(lastE.who || '')}:</b> <span${own ? ' data-notr' : ''}>${esc(lastE.text)}</span>` : lastE.k === 'her' ? `<b data-notr>${esc(cs().character.name)}:</b> <span${own ? ' data-notr' : ''}>${esc(lastE.text.replace(/\*/g, ''))}</span>` : `<span${own ? ' data-notr' : ''}>${lastE.k === 'me' ? '› ' : ''}${esc(lastE.text.replace(/\*/g, ''))}</span>`;
   $('jbadges').innerHTML = (unread.her ? `<span class="bh">💬 ${unread.her}</span>` : '') + (unread.other ? `<span class="bo">🔔 ${unread.other}</span>` : '') + `<span>▴</span>`;
   bar.classList.toggle('pulse', unread.her + unread.other > 0);
 }
@@ -319,6 +365,7 @@ function renderChatLog() {
   for (const x of journal) {
     if (x.k === 'me') h += `<div class="msg me" data-notr>${fmt(x.text)}</div>`;
     else if (x.k === 'her') h += `<div class="msg her"><b data-notr>${esc(c.name)}</b> <span${x.g ? '' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
+    else if (x.k === 'npc') h += `<div class="msg npc"><b data-notr>${esc(x.who || '')}</b> <span${x.g ? '' : ' data-notr'}>${esc(x.text)}</span></div>`;
     else if (x.k === 'report') h += `<div class="report">${esc(x.text)}</div>`;
     else if (x.k === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(x.text)}</div>`; }
     else if (x.k === 'sys') h += `<div class="note sys">${esc(x.text)}</div>`;
@@ -350,10 +397,11 @@ function renderComms() {
   const v = $('view-comms');
   if (commsSub === 'character') return renderCharacter(v);
   if (commsSub === 'memory') return renderMemory(v);
+  if (commsSub === 'contacts') return renderContacts(v);
   const c = cs().character;
   v.innerHTML =
     `<div class="card"><div class="comms"><div class="ava" data-notr>${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b data-notr>${esc(c.name)}</b> <span data-notr style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
-      <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div>
+      <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}${button('Contacts', () => { commsSub = 'contacts'; renderComms(); }, null, { sub: contactsSub() })}</div>
       <div class="btns" style="margin-top:8px">${button('Time together', openInterior, null, { sub: 'the ship interior' })}${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>`;
   renderAllChat();
 }
@@ -386,7 +434,7 @@ function renderCharacter(v) {
      <label class="f" for="ce-stage">Relationship stage (saving a new stage sets trust, affinity and intimacy right away; clearing memory returns to it)</label>
      <select id="ce-stage" data-ctx="stage">${['acquaintances', 'friends', 'close', 'devoted'].map(x => `<option value="${x}" ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
      <div class="why"></div>
-     <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back to chat', () => { commsSub = 'chat'; renderComms(); })}</div>
+     <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back', () => { commsSub = 'chat'; renderComms(); })}</div>
      <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
 }
 function fillForm(o) {
@@ -442,7 +490,7 @@ function renderMemory(v) {
      <div class="a"><button data-mem="sdel" data-id="${s2.id}">Delete</button></div></div>`).join('') || '<p>None yet. Old messages are folded into summaries automatically.</p>';
   v.innerHTML =
     `<div class="card"><h3>Memory</h3><p>Everything here is part of your game save (${kb} KB). Older layers are smaller summaries of newer ones.</p>
-      <div class="btns one">${button('Back to chat', () => { commsSub = 'chat'; renderComms(); })}</div></div>
+      <div class="btns one">${button('Back', () => { commsSub = 'chat'; renderComms(); })}</div></div>
      <div class="card"><h3>Key memories</h3><p>Always included. Edit freely.</p><textarea id="mem-key" rows="4" maxlength="${L.keyMemories}">${esc(mem.keyMemories)}</textarea>
       <div class="btns one" style="margin-top:8px">${button('Save key memories', () => { const t = $('mem-key').value; if (!Companion.checkText(t).ok) { whyEl().textContent = 'Not allowed.'; return; } mem.keyMemories = t; save(); whyEl().textContent = 'Saved.'; })}</div><div class="why"></div></div>
      <div class="card"><h3>Journal</h3><p>Entries are recalled when one of their keywords comes up in the chat or in ship events.</p>${journals}
@@ -505,6 +553,8 @@ function aiSettingsHTML() {
     <label class="f"><input type="checkbox" id="ai-react" ${st.react ? 'checked' : ''}>Let her react to big events on her own (costs a little)</label>
     <label class="f" for="ai-scene">Time together aboard: how to show it</label>
     <select id="ai-scene">${[['ask', 'Ask each time'], ['model', 'Always a scene by the AI'], ['short', 'Always short, no AI call']].map(([v, l]) => `<option value="${v}" ${(st.sceneMode || 'ask') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label class="f" for="ai-npc">Lines of people at the stations (one each, only at notable moments)</label>
+    <select id="ai-npc">${[['ai', 'By the AI'], ['templates', 'Templates, no AI call'], ['off', 'Off']].map(([v, l]) => `<option value="${v}" ${(st.npcLines || 'ai') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="f"><input type="checkbox" id="ai-rolls" ${st.showRolls !== false ? 'checked' : ''}>Show dice rolls in chat (🎲 line when she decides on your attempt)</label>
     <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
     <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
@@ -514,7 +564,7 @@ function aiSettingsHTML() {
 function readAIForm() {
   return {
     provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
-    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value,
+    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
   };
 }

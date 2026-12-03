@@ -203,6 +203,17 @@ for (let seed = 1; seed <= 30; seed++) {
     }
   }
 }
+// 8. 0.10.1: people of the stations — cards, template lines, notes with names
+for (let seed = 1; seed <= 20; seed++) {
+  const s = SD.newGame(seed); s.companion.character = { name: 'Lyra' };
+  for (const ty of ['delivery', 'survey', 'cargo']) { const p = SD.npcOf(s, '0:' + ty); put('people', [p.role, ...p.traits]); }
+  for (const a of [-50, -20, 0, 20, 50]) put('people', SD.attName(a));
+  for (const m of ['done', 'late', 'lost', 'dropped']) put('people', [...SD.NPC_SAY[m], ...SD.HER_SAY[m]]);
+  for (const r of Object.keys(SD.NPC_SAY.meet)) put('people', SD.NPC_SAY.meet[r]);
+  put('people', Object.values(SD.HER_SAY.meet));
+  for (const p of SD.contactsView(s)) put('people', p.facts);
+}
+for (const f of ['the captain delivered on time', 'the captain was too late', 'the captain lost my crate', 'the captain walked away from my job']) put('people', f);
 const miss = [...seen].filter(([x]) => I.tr(x) === x);
 console.error('encounter kinds', kinds, 'lines', seen.size, 'untranslated', miss.length);
 const by = {}; for (const [x, w] of miss) (by[w.split(' ')[0]] = by[w.split(' ')[0]] || []).push(x);

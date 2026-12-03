@@ -190,7 +190,8 @@
       g.tipsy && ['merry', 'drunk', 'wasted'].includes(g.tipsy.captain) ? `The captain has been drinking too (${g.tipsy.captain}).` : '',
       g.cabin && g.cabin.shared ? 'You and the captain share one cabin now (your own choice): you live together aboard.' : g.cabin && g.cabin.open ? 'Your cabin is open to the captain tonight: you let them in.' : '',
       Array.isArray(g.canDo) ? (g.canDo.length ? `Things you two can actually do aboard right now (the game's list): ${g.canDo.join('; ')}. Anything else is not available now.` : 'Right now there is nothing to do together aboard: the ship is busy (flying, drilling, a fight) or nothing is open.') : '',
-      g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left)`).join('; ')}.` : '',
+      g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''})`).join('; ')}.` : '',
+      g.people && g.people.length ? `People you two know at the stations (adults; only these exist): ${g.people.map(p => `${p.name}, ${p.role} at ${p.station} (${p.traits.join(', ')}; ${p.attitude} to you${p.facts.length ? '; ' + p.facts.join('; ') : ''})`).join(' | ')}.` : '',
       g.cabin && g.cabin.offer ? 'You have asked the captain to move into your cabin and wait for their answer.' : '',
       g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
       g.refusal ? `You refused a risk (${g.refusal}). If the captain overrules you, your drones stay out of it and you will not pretend it is fine.` : '',
@@ -372,6 +373,38 @@
       if (['toy', 'nightwear', 'lingerie'].includes(cat)) return { impossible: true, why: 'that needs adult content (18+) switched on' };   // adult-only, and 18+ is off
     }
     return { cat: catKeys.includes('sculpture') ? 'sculpture' : catKeys[0], tags: [] };
+  }
+
+  // ---------- 0.10.1: a short exchange with a person at a station (one line each) ----------
+  const NPC_MOMENT = { meet: 'You two meet this person for the first time: they just gave you a job.', done: 'You just handed the job over: done, paid.',
+    late: 'The job failed: you were too late.', lost: 'The job failed: you lost their crate.', dropped: 'You just walked away from their job.' };
+  function npcPrompt(c, npc, moment, job, rel, lang) {
+    return [
+      { role: 'system', content: `[TASK:NPC] Write a very short exchange at a space station between ${npc.name} (${npc.role}; traits: ${npc.traits.join(', ')}; ${npc.attName} to the crew) and ${c.name || 'the companion'}, ` +
+        `a crew member on the captain's small mining ship. ${c.name}'s personality: ${String(c.directive || '').slice(0, 300)} Relationship with the captain: ${rel ? rel.stage : 'acquaintances'}, mood ${rel ? rel.mood : 'calm'}.\n` +
+        `Moment: ${NPC_MOMENT[moment] || NPC_MOMENT.meet} The job: ${job}.` + (npc.facts && npc.facts.length ? ` What ${npc.name} remembers: ${npc.facts.join('; ')}.` : '') + `\n` +
+        `"npc": ONE sentence ${npc.name} says to the captain, in character (at most 16 words). "her": ONE sentence ${c.name} says, to ${npc.name} or quietly to the captain, showing what she thinks of ${npc.name} (at most 16 words). ` +
+        `Only what the moment says happened; no new deals, items, numbers, places or events. Everyone is an adult. Write both in ${lang || 'English'}. No quotes, no emoji, no narration. Answer with JSON only: {"npc":"…","her":"…"}` },
+      { role: 'user', content: 'Write the exchange.' },
+    ];
+  }
+  // one sentence each, short, through the safety filter; anything else is dropped
+  function parseNpc(raw) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try {
+      const j = JSON.parse(m[0]);
+      const one = t => {
+        if (typeof t !== 'string') return '';
+        let x = t.replace(/\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').replace(/^["«„“]+|["»“”]+$/g, '').trim();
+        const s1 = x.match(/^.*?[.!?…](?=\s|$)/);
+        if (s1) x = s1[0];
+        if (x.length > 140) x = x.slice(0, 140).replace(/\s+\S*$/, '') + '…';
+        return x && checkText(x).ok ? x : '';
+      };
+      const r = { npc: one(j.npc), her: one(j.her) };
+      return r.npc && r.her ? r : null;
+    } catch (e) { return null; }
   }
 
   function barksPrompt(c, lang) {
@@ -688,6 +721,7 @@
           return { text: JSON.stringify(m ? [`The captain's name is ${m[1]}.`] : []), cost: 0, tokens: 0 };
         }
         if (sys.startsWith('[TASK:BARKS]')) return { text: JSON.stringify(DEFAULT_BARKS), cost: 0, tokens: 0 };
+        if (sys.startsWith('[TASK:NPC]')) return { text: JSON.stringify({ npc: 'Good. We have a deal.', her: 'Let us get to work, then.' }), cost: 0, tokens: 0 };
         if (sys.startsWith('[TASK:CRAFTMAP]')) {
           const keys = (sys.match(/list: (.*?)\. /) || [, ''])[1].split(', ').map(x => x.split(' ')[0]);
           return { text: JSON.stringify(stubCraftMap(last.split('\n')[0].replace(/^Idea: /, ''), keys)), cost: 0, tokens: 0 };
@@ -781,6 +815,21 @@
       remember('assistant', parsed.text, { report: true });
       const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
       return { text: parsed.text, meta, cost: res.cost, usage: usageOf(res), cut: cutInfo(res) };
+    }
+
+    // 0.10.1: a short exchange with a person at a station. The game's events go to her memory first, then what was said;
+    // this stands in for her usual reaction to those events. Returns null lines on any trouble (the UI uses templates).
+    async function npcExchange(game, events, rel, e) {
+      rememberEvents(events);
+      let r;
+      try { r = await llm.complete(npcPrompt(c, e.npc, e.talk, e.title, rel, settings.lang), { maxTokens: 220, temperature: 0.9 }); }
+      catch (err) { return { error: err.message, cost: 0 }; }
+      const x = parseNpc(r.text);
+      if (!x) return { error: 'no exchange', cost: r.cost || 0 };
+      remember('event', `${e.npc.name} (${e.npc.role}) said to the captain: "${x.npc}"`);
+      remember('assistant', x.her, { react: true, npc: e.npc.id });
+      if (e.talk === 'meet') addFact(mem, `My first impression of ${e.npc.name}, the ${e.npc.role} at ${e.npc.station}: ${x.her}`);
+      return { npc: x.npc, her: x.her, cost: r.cost || 0, usage: usageOf(r) };
     }
 
     // Her combat one-liners for this fight (one call); falls back to defaults on any trouble.
@@ -921,7 +970,7 @@
       return { cost };
     }
 
-    return { chat, react, report, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, react, report, npcExchange, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -971,7 +1020,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

@@ -25,6 +25,10 @@ main{flex:1}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
 .card h3{margin:0 0 4px;font-size:15px}
 .constrip{padding:8px 12px;font-size:12px;color:var(--dim)}.constrip div{padding:2px 0}.constrip .ready{color:var(--good)}.constrip .late{color:var(--warn)}
+.msg.npc{border-left:3px solid var(--warn)}.msg.npc b,.npcn{color:var(--warn)}
+button small.who{color:var(--dim);margin-top:4px}.herv{color:#c9a7ff;font-style:italic}.good{color:var(--good)}.bad{color:var(--bad)}
+.contact{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.contact:last-of-type{border:none}.contact .t2{font-size:12px;color:var(--dim)}
+.npcava{width:30px;height:30px;border-radius:50%;background:#3b2f14;color:var(--warn);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 .conitem{margin:8px 0 4px;font-size:13px}.conitem small{display:block;color:var(--dim);font-size:12px;margin-top:2px}.conitem.ready b{color:var(--good)}
 .card p{margin:0 0 8px;color:var(--dim);font-size:13px}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -1329,6 +1333,66 @@ I18N.add('ru', {
   "Contract cargo": "Груз по контракту",
 });
 
+// ---- 0.10.1: people of the stations ----
+I18N.add('ru', {
+  "quartermaster": "интендант", "surveyor": "разведчик", "cargo broker": "грузовой брокер",
+  "greedy": "жадность", "honest": "честность", "talkative": "болтливость", "nervous": "нервозность", "proud": "гордость", "quiet": "молчаливость", "cheerful": "жизнерадостность", "gruff": "грубоватость",
+  "friendly": "дружеское отношение", "warm": "тёплое отношение", "neutral": "нейтральное отношение", "cold": "холодное отношение", "hostile": "враждебное отношение",
+  "{x}: friendly": "{x}: дружеское отношение", "{x}: warm": "{x}: тёплое отношение", "{x}: neutral": "{x}: нейтральное отношение", "{x}: cold": "{x}: холодное отношение", "{x}: hostile": "{x}: враждебное отношение",
+  "from {x}": "от {x}",
+  "new face": "новое лицо",
+  "the captain delivered on time": "доставлено вовремя",
+  "the captain was too late": "опоздание с доставкой",
+  "the captain lost my crate": "мой ящик потерян",
+  "the captain walked away from my job": "отказ от моей работы",
+  "Contacts": "Контакты",
+  "{n} people": "людей: {n}",
+  "nobody yet": "пока никого",
+  "People at the stations you have dealt with. Only deeds change what they think of you; those you share nothing with are forgotten in time.": "Люди на станциях, с которыми у вас были дела. Их мнение о вас меняют только поступки; те, с кем вас ничего не связывает, со временем забываются.",
+  "Nobody yet. Station → Contracts: every job comes from someone.": "Пока никого. Станция → Контракты: каждая работа от кого-то.",
+  "jobs done {n}": "выполнено работ: {n}",
+  "Lines of people at the stations (one each, only at notable moments)": "Реплики людей на станциях (по одной, только в заметные моменты)",
+  "By the AI": "От ИИ", "Templates, no AI call": "Шаблоны, без запроса к ИИ", "Off": "Выключено",
+  "Bring it in on time and we will get along.": "Привезёте вовремя — и мы поладим.",
+  "The smelter does not wait. Neither do I.": "Плавильня не ждёт. И я тоже.",
+  "Good. I like captains who do not haggle.": "Хорошо. Люблю капитанов, которые не торгуются.",
+  "Clean scans, please. The last crew sent me noise.": "Чистые сканы, пожалуйста. Прошлый экипаж прислал мне шум.",
+  "Fresh data is worth more than ore to me.": "Свежие данные для меня ценнее руды.",
+  "Mind the cracked rocks out there.": "Осторожнее там с треснувшими скалами.",
+  "Do not open it. Do not ask. Just deliver.": "Не открывать. Не спрашивать. Просто доставить.",
+  "The seal stays intact, or the deal is off.": "Пломба цела — или сделки нет.",
+  "Paid in advance. Do not make me regret it.": "Оплачено вперёд. Не заставьте меня пожалеть.",
+  "On time. There may be more work.": "Вовремя. Может, ещё будет работа.",
+  "Good work, captain. I will remember it.": "Хорошая работа, капитан. Я запомню.",
+  "That is how it is done.": "Вот так это делается.",
+  "Late is the same as never, captain.": "Поздно — это то же, что никогда, капитан.",
+  "I had to find someone else. Do not expect favours.": "Пришлось искать кого-то другого. Поблажек не ждите.",
+  "Time was the whole job.": "Вся работа была во времени.",
+  "You lost my crate? Do you know what was in it?": "Мой ящик потерян? Вы хоть знаете, что в нём было?",
+  "Lost. Just like that. Unbelievable.": "Потерян. Вот так просто. Невероятно.",
+  "That crate was worth more than your ship.": "Тот ящик стоил больше вашего корабля.",
+  "Walking away? Fine. I will remember.": "Отказываетесь? Ладно. Я запомню.",
+  "So much for your word.": "Вот и всё ваше слово.",
+  "Next time, think before you take a job.": "В следующий раз думайте, прежде чем браться за работу.",
+  "Counting our hold already. Careful with this one.": "Уже считает наш трюм. С этим осторожнее.",
+  "Straight talk. I like that.": "Говорит прямо. Мне нравится.",
+  "Could have said it in half the words.": "Можно было сказать вдвое короче.",
+  "Jumpy. I wonder what is going on here.": "Нервничает. Интересно, что тут происходит.",
+  "Proud type. Let us just do the job well.": "Гордая натура. Просто сделаем работу хорошо.",
+  "Not much of a talker. Fine by me.": "Немногословно. Меня устраивает.",
+  "Nice to meet someone smiling out here.": "Приятно встретить здесь кого-то улыбчивого.",
+  "Charming. Let us get the job done and go.": "Очаровательно. Сделаем работу и полетим.",
+  "See? No trouble at all.": "Видишь? Никаких проблем.",
+  "Paid and done. I like days like this.": "Оплачено и сделано. Люблю такие дни.",
+  "One more happy client.": "Ещё один довольный клиент.",
+  "We should have watched the clock.": "Надо было следить за временем.",
+  "That one is on us. Let us not repeat it.": "Это наша вина. Не будем повторять.",
+  "We lost the crate. That stings.": "Мы потеряли ящик. Неприятно.",
+  "Next time we keep the hold out of trouble.": "В следующий раз бережём трюм от беды.",
+  "Maybe it was the right call. Maybe not.": "Может, это было правильное решение. А может, и нет.",
+  "Better to drop it than to fail it, I suppose.": "Лучше отказаться, чем провалить, наверное.",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -2280,6 +2344,66 @@ I18N.add('uk', {
   "Contract cargo": "Вантаж за контрактом",
 });
 
+// ---- 0.10.1: people of the stations ----
+I18N.add('uk', {
+  "quartermaster": "інтендант", "surveyor": "розвідник", "cargo broker": "вантажний брокер",
+  "greedy": "жадібність", "honest": "чесність", "talkative": "балакучість", "nervous": "нервовість", "proud": "гордість", "quiet": "мовчазність", "cheerful": "життєрадісність", "gruff": "грубуватість",
+  "friendly": "дружнє ставлення", "warm": "тепле ставлення", "neutral": "нейтральне ставлення", "cold": "холодне ставлення", "hostile": "вороже ставлення",
+  "{x}: friendly": "{x}: дружнє ставлення", "{x}: warm": "{x}: тепле ставлення", "{x}: neutral": "{x}: нейтральне ставлення", "{x}: cold": "{x}: холодне ставлення", "{x}: hostile": "{x}: вороже ставлення",
+  "from {x}": "від {x}",
+  "new face": "нове обличчя",
+  "the captain delivered on time": "доставлено вчасно",
+  "the captain was too late": "запізнення з доставкою",
+  "the captain lost my crate": "мій ящик втрачено",
+  "the captain walked away from my job": "відмова від моєї роботи",
+  "Contacts": "Контакти",
+  "{n} people": "людей: {n}",
+  "nobody yet": "поки нікого",
+  "People at the stations you have dealt with. Only deeds change what they think of you; those you share nothing with are forgotten in time.": "Люди на станціях, з якими у вас були справи. Їхню думку про вас змінюють лише вчинки; ті, з ким вас нічого не пов'язує, з часом забуваються.",
+  "Nobody yet. Station → Contracts: every job comes from someone.": "Поки нікого. Станція → Контракти: кожна робота від когось.",
+  "jobs done {n}": "виконано робіт: {n}",
+  "Lines of people at the stations (one each, only at notable moments)": "Репліки людей на станціях (по одній, лише в помітні моменти)",
+  "By the AI": "Від ШІ", "Templates, no AI call": "Шаблони, без запиту до ШІ", "Off": "Вимкнено",
+  "Bring it in on time and we will get along.": "Привезете вчасно — і ми порозуміємось.",
+  "The smelter does not wait. Neither do I.": "Плавильня не чекає. І я теж.",
+  "Good. I like captains who do not haggle.": "Добре. Люблю капітанів, які не торгуються.",
+  "Clean scans, please. The last crew sent me noise.": "Чисті скани, будь ласка. Попередній екіпаж надіслав мені шум.",
+  "Fresh data is worth more than ore to me.": "Свіжі дані для мене цінніші за руду.",
+  "Mind the cracked rocks out there.": "Обережно там із тріснутими скелями.",
+  "Do not open it. Do not ask. Just deliver.": "Не відкривати. Не питати. Просто доставити.",
+  "The seal stays intact, or the deal is off.": "Пломба ціла — або угоди немає.",
+  "Paid in advance. Do not make me regret it.": "Оплачено наперед. Не змусьте мене пошкодувати.",
+  "On time. There may be more work.": "Вчасно. Може, ще буде робота.",
+  "Good work, captain. I will remember it.": "Гарна робота, капітане. Я запам'ятаю.",
+  "That is how it is done.": "Ось так це робиться.",
+  "Late is the same as never, captain.": "Запізно — це те саме, що ніколи, капітане.",
+  "I had to find someone else. Do not expect favours.": "Довелося шукати когось іншого. Поблажок не чекайте.",
+  "Time was the whole job.": "Уся робота була в часі.",
+  "You lost my crate? Do you know what was in it?": "Мій ящик втрачено? Ви хоч знаєте, що в ньому було?",
+  "Lost. Just like that. Unbelievable.": "Втрачено. Отак просто. Неймовірно.",
+  "That crate was worth more than your ship.": "Той ящик коштував більше за ваш корабель.",
+  "Walking away? Fine. I will remember.": "Відмовляєтесь? Гаразд. Я запам'ятаю.",
+  "So much for your word.": "От і все ваше слово.",
+  "Next time, think before you take a job.": "Наступного разу думайте, перш ніж братися за роботу.",
+  "Counting our hold already. Careful with this one.": "Уже рахує наш трюм. З цим обережніше.",
+  "Straight talk. I like that.": "Говорить прямо. Мені подобається.",
+  "Could have said it in half the words.": "Можна було сказати вдвічі коротше.",
+  "Jumpy. I wonder what is going on here.": "Нервується. Цікаво, що тут відбувається.",
+  "Proud type. Let us just do the job well.": "Гордовита натура. Просто зробімо роботу добре.",
+  "Not much of a talker. Fine by me.": "Небагатослівно. Мене влаштовує.",
+  "Nice to meet someone smiling out here.": "Приємно зустріти тут когось усміхненого.",
+  "Charming. Let us get the job done and go.": "Чарівно. Зробімо роботу й полетімо.",
+  "See? No trouble at all.": "Бачиш? Жодних проблем.",
+  "Paid and done. I like days like this.": "Оплачено й зроблено. Люблю такі дні.",
+  "One more happy client.": "Ще один задоволений клієнт.",
+  "We should have watched the clock.": "Треба було стежити за часом.",
+  "That one is on us. Let us not repeat it.": "Це наша провина. Не повторюймо.",
+  "We lost the crate. That stings.": "Ми втратили ящик. Це неприємно.",
+  "Next time we keep the hold out of trouble.": "Наступного разу бережімо трюм від халепи.",
+  "Maybe it was the right call. Maybe not.": "Може, це було правильне рішення. А може, й ні.",
+  "Better to drop it than to fail it, I suppose.": "Краще відмовитись, ніж провалити, мабуть.",
+});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -2287,7 +2411,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.10.0.90';      // game build, shown in-game and in the file name
+  const BUILD = '0.10.1.94';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -4809,6 +4933,98 @@ I18N.add('uk', {
     return { changes: ch };
   }
 
+  // ---------- 0.10.1: people of the stations (procedural NPCs) ----------
+  // Every station has three people who give out its jobs; who they are comes from the seed. They are kept in the
+  // save only once you have met them: name, role, traits, their attitude to you (−100..100) and a few facts. Only
+  // the code changes attitude and facts (a job done, late, lost, dropped); words never do. All of them are adults.
+  const NPC = {
+    first: ['Vargo', 'Mira', 'Reyna', 'Tomas', 'Ilse', 'Dario', 'Kenji', 'Sabine', 'Oskar', 'Yara', 'Marek', 'Noor', 'Bastian', 'Talia', 'Pavel', 'Ines', 'Hugo', 'Zofia', 'Emre', 'Greta'],
+    last: ['Thane', 'Olen', 'Kos', 'Brandt', 'Ruiz', 'Halloran', 'Vey', 'Sato', 'Moreau', 'Ekdahl', 'Novak', 'Lind', 'Farrow', 'Quist', 'Dorne', 'Achebe'],
+    traits: ['greedy', 'honest', 'talkative', 'nervous', 'proud', 'quiet', 'cheerful', 'gruff'],
+    roles: { delivery: 'quartermaster', survey: 'surveyor', cargo: 'cargo broker' },
+    att: { done: 12, late: -15, lost: -20, dropped: -10 },
+    keep: 40, facts: 4,
+  };
+  const NPC_FACT = { done: 'the captain delivered on time', late: 'the captain was too late', lost: 'the captain lost my crate', dropped: 'the captain walked away from my job' };
+  // template lines (the "templates" setting, or when no AI is connected): short, no names or numbers inside
+  const NPC_SAY = {
+    meet: {
+      quartermaster: ['Bring it in on time and we will get along.', 'The smelter does not wait. Neither do I.', 'Good. I like captains who do not haggle.'],
+      surveyor: ['Clean scans, please. The last crew sent me noise.', 'Fresh data is worth more than ore to me.', 'Mind the cracked rocks out there.'],
+      'cargo broker': ['Do not open it. Do not ask. Just deliver.', 'The seal stays intact, or the deal is off.', 'Paid in advance. Do not make me regret it.'],
+    },
+    done: ['On time. There may be more work.', 'Good work, captain. I will remember it.', 'That is how it is done.'],
+    late: ['Late is the same as never, captain.', 'I had to find someone else. Do not expect favours.', 'Time was the whole job.'],
+    lost: ['You lost my crate? Do you know what was in it?', 'Lost. Just like that. Unbelievable.', 'That crate was worth more than your ship.'],
+    dropped: ['Walking away? Fine. I will remember.', 'So much for your word.', 'Next time, think before you take a job.'],
+  };
+  const HER_SAY = {
+    meet: { greedy: 'Counting our hold already. Careful with this one.', honest: 'Straight talk. I like that.', talkative: 'Could have said it in half the words.',
+      nervous: 'Jumpy. I wonder what is going on here.', proud: 'Proud type. Let us just do the job well.', quiet: 'Not much of a talker. Fine by me.',
+      cheerful: 'Nice to meet someone smiling out here.', gruff: 'Charming. Let us get the job done and go.' },
+    done: ['See? No trouble at all.', 'Paid and done. I like days like this.', 'One more happy client.'],
+    late: ['We should have watched the clock.', 'That one is on us. Let us not repeat it.'],
+    lost: ['We lost the crate. That stings.', 'Next time we keep the hold out of trouble.'],
+    dropped: ['Maybe it was the right call. Maybe not.', 'Better to drop it than to fail it, I suppose.'],
+  };
+  function npcs(state) { if (!state.npcs) state.npcs = {}; return state.npcs; }
+  function npcIdFor(k) { return `${k.from}:${k.type}`; }
+  // who this person is: from the seed, the station and the job they give out; the saved record if you have met
+  function npcOf(state, id) {
+    if (npcs(state)[id]) return npcs(state)[id];
+    const [sec, type] = id.split(':');
+    const r = mulberry32(hash32(state.seed, 'npc', sec, type));
+    const t1 = Math.floor(r() * NPC.traits.length);
+    let t2 = Math.floor(r() * (NPC.traits.length - 1)); if (t2 >= t1) t2++;
+    return { id, name: NPC.first[Math.floor(r() * NPC.first.length)] + ' ' + NPC.last[Math.floor(r() * NPC.last.length)], role: NPC.roles[type] || 'dispatcher',
+      sector: +sec, traits: [NPC.traits[t1], NPC.traits[t2]], att: 0, facts: [], deals: 0, met: null, last: null, her: null };
+  }
+  function attName(v) { return v >= 40 ? 'friendly' : v >= 15 ? 'warm' : v <= -40 ? 'hostile' : v <= -15 ? 'cold' : 'neutral'; }
+  function npcCard(state, p) { return { id: p.id, name: p.name, role: p.role, traits: p.traits.slice(), att: p.att, attName: attName(p.att), met: !!p.met, station: sectorName(state.seed, p.sector), facts: p.facts.slice(), her: p.her, deals: p.deals }; }
+  // meeting someone keeps them; the list forgets the ones you share least with when it grows too long
+  function meetNpc(state, id) {
+    const N = npcs(state);
+    if (!N[id]) { N[id] = npcOf(state, id); N[id].met = Math.floor(state.time); }
+    N[id].last = Math.floor(state.time);
+    const ids = Object.keys(N);
+    if (ids.length > NPC.keep) {
+      const weight = p => Math.abs(p.att) + 5 * p.facts.length + p.last / 1e6;
+      ids.filter(k => k !== id).sort((a, b) => weight(N[a]) - weight(N[b])).slice(0, ids.length - NPC.keep).forEach(k => delete N[k]);
+    }
+    return N[id];
+  }
+  function npcAfter(state, id, how) {
+    const p = meetNpc(state, id);
+    p.att = Math.max(-100, Math.min(100, p.att + NPC.att[how]));
+    if (how === 'done') p.deals++;
+    p.facts.push(NPC_FACT[how]);
+    if (p.facts.length > NPC.facts) p.facts.splice(0, p.facts.length - NPC.facts);
+    return p;
+  }
+  // her impression of a person, as she said it in the exchange (shown in Contacts; the game never acts on it)
+  function npcHerView(state, id, text, game) {
+    const p = npcs(state)[id];
+    if (!p || !text) return fail('No such person.');
+    p.her = { text: String(text).slice(0, 160), g: !!game };
+    return { ok: true, events: [] };
+  }
+  // the short exchange from the game's own lines: the same moment always gives the same lines
+  function npcTemplate(state, e) {
+    const p = npcOf(state, e.npc.id), r = mulberry32(hash32(state.seed, 'npcsay', e.npc.id, e.talk, e.cid || ''));
+    const pick = a => a[Math.floor(r() * a.length)];
+    const npc = e.talk === 'meet' ? pick(NPC_SAY.meet[p.role] || NPC_SAY.done) : pick(NPC_SAY[e.talk]);
+    const her = e.talk === 'meet' ? HER_SAY.meet[p.traits[0]] : pick(HER_SAY[e.talk]);
+    return { npc, her };
+  }
+  // what was said goes to her memory as a line about the moment (no journal note: the journal shows the lines)
+  function npcTalkMemory(state, e, npcLine, herLine) {
+    if (!state.companion) return;
+    pushCompanionEvent(state, 'npcTalk', 1, `At the station, ${e.npc.name} (${e.npc.role}) said to the captain: "${npcLine}" You said: "${herLine}"`);
+  }
+  function contactsView(state) {
+    return Object.values(npcs(state)).sort((a, b) => (b.last || 0) - (a.last || 0)).map(p => npcCard(state, p));
+  }
+
   // ---------- 0.10.0: contracts — a station's board of jobs (TZ «Процедурні квести й NPC») ----------
   // A contract is a game object: what, where, until when, the pay and the price of failing. The code makes it from
   // the seed, checks it and pays it; nobody can talk it into existence or out of its terms.
@@ -4878,7 +5094,7 @@ I18N.add('uk', {
     return b;
   }
   // The pay a station offers you: your standing with it moves it up to ±25%.
-  function contractPay(state, k) { return Math.round(k.pay * (1 + standing(state, k.from) / 400)); }
+  function contractPay(state, k) { return Math.round(k.pay * (1 + standing(state, k.from) / 400 + npcOf(state, npcIdFor(k)).att / 500)); }   // 0.10.1: and the person's attitude
   function crateOf(state, k) { return items(state).find(x => x.def === 'cargo.crate' && x.contract === k.id && x.owner === 'ship'); }
   function contractReady(state, k) {
     if (!docked(state) || state.sector !== k.dest) return false;
@@ -4904,7 +5120,8 @@ I18N.add('uk', {
     delete a.time;
     C.active.push(a);
     if (a.type === 'cargo') addItem(state, 'cargo.crate', 1, { unique: true, contract: a.id, origin: 'contract', name: `Sealed crate for ${sectorName(state.seed, a.dest)}` });
-    return { ok: true, events: [{ type: 'contractTaken', id: a.id, title: contractTitle(state, a), pay: a.pay, kind: a.type }] };
+    const first = !npcs(state)[npcIdFor(a)], p = meetNpc(state, npcIdFor(a));
+    return { ok: true, events: [{ type: 'contractTaken', id: a.id, title: contractTitle(state, a), pay: a.pay, kind: a.type, npc: npcCard(state, p), talk: first ? 'meet' : null, cid: a.id }] };
   }
   function closeContract(state, a, ok, why) {
     const C = contracts(state);
@@ -4913,13 +5130,14 @@ I18N.add('uk', {
     if (crate) state.items = items(state).filter(x => x !== crate);
     if (ok) {
       state.credits += a.pay; state.stats.earned += a.pay; C.done++;
-      const rep = standingAdd(state, a.from, CONTRACT.rep.done);
-      return { type: 'contractDone', id: a.id, title: contractTitle(state, a), pay: a.pay, standing: standingName(rep), kind: a.type };
+      const rep = standingAdd(state, a.from, CONTRACT.rep.done), p = npcAfter(state, npcIdFor(a), 'done');
+      return { type: 'contractDone', id: a.id, title: contractTitle(state, a), pay: a.pay, standing: standingName(rep), kind: a.type, npc: npcCard(state, p), talk: 'done', cid: a.id };
     }
     const fine = Math.min(Math.floor(state.credits), Math.round(a.pay * CONTRACT.fine));
     state.credits -= fine; C.failed++;
     standingAdd(state, a.from, CONTRACT.rep[why]);
-    return { type: 'contractFailed', id: a.id, title: contractTitle(state, a), fine, why, kind: a.type };
+    const p = npcAfter(state, npcIdFor(a), why);
+    return { type: 'contractFailed', id: a.id, title: contractTitle(state, a), fine, why, kind: a.type, npc: npcCard(state, p), talk: why, cid: a.id };
   }
   function handOver(state, id) {
     const a = contracts(state).active.find(x => x.id === id);
@@ -4957,7 +5175,7 @@ I18N.add('uk', {
   }
   function contractsView(state) {
     const C = contracts(state), here = docked(state);
-    const view = a => ({ id: a.id, type: a.type, title: contractTitle(state, a), pay: a.pay, why: CONTRACT_WHY[a.type][a.why || 0],
+    const view = a => ({ id: a.id, type: a.type, title: contractTitle(state, a), pay: a.pay, why: CONTRACT_WHY[a.type][a.why || 0], npc: npcCard(state, npcOf(state, npcIdFor(a))),
       dest: a.dest, destName: sectorName(state.seed, a.dest), destHere: a.dest === state.sector, depth: Math.max(0, a.dest) });
     return {
       here, standing: standing(state), standingName: standingName(standing(state)), max: CONTRACT.maxActive, done: C.done, failed: C.failed,
@@ -5002,7 +5220,8 @@ I18N.add('uk', {
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
-      contracts: state.contracts ? state.contracts.active.map(a => ({ title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60) })) : [],
+      contracts: state.contracts ? state.contracts.active.map(a => ({ title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name })) : [],
+      people: contactsView(state).slice(0, 6).map(p => ({ name: p.name, role: p.role, station: p.station, traits: p.traits, attitude: p.attName, facts: p.facts.slice(-2) })),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
@@ -5033,9 +5252,9 @@ I18N.add('uk', {
       case 'repair': return [1, 'Repaired the hull at the station.'];
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
       case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
-      case 'contractTaken': return [1, `We took a contract: ${e.title}, for ${e.pay} credits.`];
-      case 'contractDone': return [2, `Contract done: ${e.title}. Paid ${e.pay} credits.`];
-      case 'contractFailed': return [2, `Contract failed (${CONTRACT_FAIL[e.why]}): ${e.title}. Fine ${e.fine} credits.`];
+      case 'contractTaken': return [1, `We took a contract: ${e.title}, for ${e.pay} credits` + (e.npc ? `, from ${e.npc.name} (${e.npc.role}).` : '.')];
+      case 'contractDone': return [2, `Contract done: ${e.title}. Paid ${e.pay} credits` + (e.npc ? `; ${e.npc.name} is ${e.npc.attName} to us now.` : '.')];
+      case 'contractFailed': return [2, `Contract failed (${CONTRACT_FAIL[e.why]}): ${e.title}. Fine ${e.fine} credits` + (e.npc ? `; ${e.npc.name} is ${e.npc.attName} to us now.` : '.')];
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
       case 'gift': {
         if (!e.item) {   // 0.7.1: any thing — handmade, found, a material
@@ -5182,9 +5401,9 @@ I18N.add('uk', {
       case 'cabinOffer': return `${name} asks you to share her cabin`;
       case 'cabinLost': return `${name} moved back into her own cabin`;
       case 'roomBuilt': return null;
-      case 'contractTaken': return `Contract taken: ${e.title} · ${e.pay} cr`;
-      case 'contractDone': return `Contract done: ${e.title} · +${e.pay} cr · standing: ${e.standing}`;
-      case 'contractFailed': return `Contract failed: ${e.title} · ${CONTRACT_FAIL[e.why]}` + (e.fine ? ` · fine ${e.fine} cr` : '');
+      case 'contractTaken': return `Contract taken: ${e.title} · ${e.pay} cr` + (e.npc ? ` · from ${e.npc.name}` : '');
+      case 'contractDone': return `Contract done: ${e.title} · +${e.pay} cr · standing: ${e.standing}` + (e.npc ? ` · ${e.npc.name}: ${e.npc.attName}` : '');
+      case 'contractFailed': return `Contract failed: ${e.title} · ${CONTRACT_FAIL[e.why]}` + (e.fine ? ` · fine ${e.fine} cr` : '') + (e.npc ? ` · ${e.npc.name}: ${e.npc.attName}` : '');
       case 'together': return `Time together: ${e.name}` + (e.toast ? ` · a toast to ${e.toast}` : '') + (e.tipsy && e.tipsy !== 'sober' ? ` · ${name} is ${e.tipsy}` : '') + (e.project ? (e.project.done ? ` · finished: ${e.project.result}` : ` · ${e.project.n}/${e.project.of}`) : '') + (e.moment ? ` · a moment: ${e.moment}` : '') + (e.watch ? ` · the ${e.watch} watch suits it` : '') + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
       default: return null;
     }
@@ -5194,7 +5413,8 @@ I18N.add('uk', {
   function recordEvents(state, events) {
     const c = state.companion;
     for (const e of events) {
-      const [importance, text] = eventInfo(e);
+      const [imp0, text] = eventInfo(e);
+      const importance = e.talked ? Math.min(1, imp0) : imp0;   // 0.10.1: an exchange with a person already answered it: no second reaction
       if (importance > 0 && e.type !== 'want') c.deeds = (c.deeds || 0) + 1;   // something actually happened
       let extra;
       if (e.type === 'want') {
@@ -5816,6 +6036,7 @@ I18N.add('uk', {
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
+    NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together,
     ADULT_TAGS, herLikes, herLimits, GEAR, DRESS, dressFor, wears,
@@ -6038,7 +6259,8 @@ I18N.add('uk', {
       g.tipsy && ['merry', 'drunk', 'wasted'].includes(g.tipsy.captain) ? `The captain has been drinking too (${g.tipsy.captain}).` : '',
       g.cabin && g.cabin.shared ? 'You and the captain share one cabin now (your own choice): you live together aboard.' : g.cabin && g.cabin.open ? 'Your cabin is open to the captain tonight: you let them in.' : '',
       Array.isArray(g.canDo) ? (g.canDo.length ? `Things you two can actually do aboard right now (the game's list): ${g.canDo.join('; ')}. Anything else is not available now.` : 'Right now there is nothing to do together aboard: the ship is busy (flying, drilling, a fight) or nothing is open.') : '',
-      g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left)`).join('; ')}.` : '',
+      g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''})`).join('; ')}.` : '',
+      g.people && g.people.length ? `People you two know at the stations (adults; only these exist): ${g.people.map(p => `${p.name}, ${p.role} at ${p.station} (${p.traits.join(', ')}; ${p.attitude} to you${p.facts.length ? '; ' + p.facts.join('; ') : ''})`).join(' | ')}.` : '',
       g.cabin && g.cabin.offer ? 'You have asked the captain to move into your cabin and wait for their answer.' : '',
       g.injured ? 'You were hurt in a fight: you are in pain and tire fast until you heal (the game tracks it).' : '',
       g.refusal ? `You refused a risk (${g.refusal}). If the captain overrules you, your drones stay out of it and you will not pretend it is fine.` : '',
@@ -6220,6 +6442,38 @@ I18N.add('uk', {
       if (['toy', 'nightwear', 'lingerie'].includes(cat)) return { impossible: true, why: 'that needs adult content (18+) switched on' };   // adult-only, and 18+ is off
     }
     return { cat: catKeys.includes('sculpture') ? 'sculpture' : catKeys[0], tags: [] };
+  }
+
+  // ---------- 0.10.1: a short exchange with a person at a station (one line each) ----------
+  const NPC_MOMENT = { meet: 'You two meet this person for the first time: they just gave you a job.', done: 'You just handed the job over: done, paid.',
+    late: 'The job failed: you were too late.', lost: 'The job failed: you lost their crate.', dropped: 'You just walked away from their job.' };
+  function npcPrompt(c, npc, moment, job, rel, lang) {
+    return [
+      { role: 'system', content: `[TASK:NPC] Write a very short exchange at a space station between ${npc.name} (${npc.role}; traits: ${npc.traits.join(', ')}; ${npc.attName} to the crew) and ${c.name || 'the companion'}, ` +
+        `a crew member on the captain's small mining ship. ${c.name}'s personality: ${String(c.directive || '').slice(0, 300)} Relationship with the captain: ${rel ? rel.stage : 'acquaintances'}, mood ${rel ? rel.mood : 'calm'}.\n` +
+        `Moment: ${NPC_MOMENT[moment] || NPC_MOMENT.meet} The job: ${job}.` + (npc.facts && npc.facts.length ? ` What ${npc.name} remembers: ${npc.facts.join('; ')}.` : '') + `\n` +
+        `"npc": ONE sentence ${npc.name} says to the captain, in character (at most 16 words). "her": ONE sentence ${c.name} says, to ${npc.name} or quietly to the captain, showing what she thinks of ${npc.name} (at most 16 words). ` +
+        `Only what the moment says happened; no new deals, items, numbers, places or events. Everyone is an adult. Write both in ${lang || 'English'}. No quotes, no emoji, no narration. Answer with JSON only: {"npc":"…","her":"…"}` },
+      { role: 'user', content: 'Write the exchange.' },
+    ];
+  }
+  // one sentence each, short, through the safety filter; anything else is dropped
+  function parseNpc(raw) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try {
+      const j = JSON.parse(m[0]);
+      const one = t => {
+        if (typeof t !== 'string') return '';
+        let x = t.replace(/\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').replace(/^["«„“]+|["»“”]+$/g, '').trim();
+        const s1 = x.match(/^.*?[.!?…](?=\s|$)/);
+        if (s1) x = s1[0];
+        if (x.length > 140) x = x.slice(0, 140).replace(/\s+\S*$/, '') + '…';
+        return x && checkText(x).ok ? x : '';
+      };
+      const r = { npc: one(j.npc), her: one(j.her) };
+      return r.npc && r.her ? r : null;
+    } catch (e) { return null; }
   }
 
   function barksPrompt(c, lang) {
@@ -6536,6 +6790,7 @@ I18N.add('uk', {
           return { text: JSON.stringify(m ? [`The captain's name is ${m[1]}.`] : []), cost: 0, tokens: 0 };
         }
         if (sys.startsWith('[TASK:BARKS]')) return { text: JSON.stringify(DEFAULT_BARKS), cost: 0, tokens: 0 };
+        if (sys.startsWith('[TASK:NPC]')) return { text: JSON.stringify({ npc: 'Good. We have a deal.', her: 'Let us get to work, then.' }), cost: 0, tokens: 0 };
         if (sys.startsWith('[TASK:CRAFTMAP]')) {
           const keys = (sys.match(/list: (.*?)\. /) || [, ''])[1].split(', ').map(x => x.split(' ')[0]);
           return { text: JSON.stringify(stubCraftMap(last.split('\n')[0].replace(/^Idea: /, ''), keys)), cost: 0, tokens: 0 };
@@ -6629,6 +6884,21 @@ I18N.add('uk', {
       remember('assistant', parsed.text, { report: true });
       const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
       return { text: parsed.text, meta, cost: res.cost, usage: usageOf(res), cut: cutInfo(res) };
+    }
+
+    // 0.10.1: a short exchange with a person at a station. The game's events go to her memory first, then what was said;
+    // this stands in for her usual reaction to those events. Returns null lines on any trouble (the UI uses templates).
+    async function npcExchange(game, events, rel, e) {
+      rememberEvents(events);
+      let r;
+      try { r = await llm.complete(npcPrompt(c, e.npc, e.talk, e.title, rel, settings.lang), { maxTokens: 220, temperature: 0.9 }); }
+      catch (err) { return { error: err.message, cost: 0 }; }
+      const x = parseNpc(r.text);
+      if (!x) return { error: 'no exchange', cost: r.cost || 0 };
+      remember('event', `${e.npc.name} (${e.npc.role}) said to the captain: "${x.npc}"`);
+      remember('assistant', x.her, { react: true, npc: e.npc.id });
+      if (e.talk === 'meet') addFact(mem, `My first impression of ${e.npc.name}, the ${e.npc.role} at ${e.npc.station}: ${x.her}`);
+      return { npc: x.npc, her: x.her, cost: r.cost || 0, usage: usageOf(r) };
     }
 
     // Her combat one-liners for this fight (one call); falls back to defaults on any trouble.
@@ -6769,7 +7039,7 @@ I18N.add('uk', {
       return { cost };
     }
 
-    return { chat, react, report, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, react, report, npcExchange, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -6819,7 +7089,7 @@ I18N.add('uk', {
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
@@ -6937,6 +7207,7 @@ function handle(events) {
       case 'undressed': sys(`You took off ${e.name}.`); break;
       case 'decor': sys(e.placed ? `On display: ${e.name}.` : `Taken down: ${e.name}.`); break;
       case 'crafted': sys(e.line); if (e.outcome !== 'fail') setTimeout(() => nameCraft(e.itemId), 0); break;
+      case 'contractTaken': case 'contractDone': case 'contractFailed': npcTalk(e); break;   // 0.10.1: a word from the person, and hers
       case 'sold': line(e.earned > 200 ? LINES.sold_big : LINES.sold); sys(`Sold ${e.units} units for ${e.earned} cr.`); break;
       case 'refuel': line(LINES.refuel); sys(`Refuelled +${e.units}.`); break;
       case 'repair': line(LINES.repair); sys(`Repaired +${e.pts} hull.`); break;
@@ -7221,7 +7492,7 @@ function renderMap() {
 function button(label, onclick, reason, opts = {}) {
   const id = 'b' + Math.random().toString(36).slice(2, 8);
   handlers[id] = reason ? () => { whyEl().textContent = reason; } : onclick;
-  return `<button data-h="${id}" class="${reason ? 'off' : ''} ${opts.primary && !reason ? 'primary' : ''}">${label}${opts.sub ? `<small>${opts.sub}</small>` : ''}</button>`;
+  return `<button data-h="${id}" class="${reason ? 'off' : ''} ${opts.primary && !reason ? 'primary' : ''}">${label}${opts.sub ? `<small>${opts.sub}</small>` : ''}${opts.sub2 ? `<small class="who">${opts.sub2}</small>` : ''}</button>`;
 }
 let handlers = {};
 
@@ -7345,6 +7616,13 @@ function contractsStrip() {
   if (!v.active.length) return '';
   return `<div class="card constrip">` + v.active.map(c => `<div class="${c.ready ? 'ready' : c.left < 120 ? 'late' : ''}">📋 ${esc(c.title)} · ${esc(c.progress)} · ${mins(c.left)} min left</div>`).join('') + `</div>`;
 }
+// who gives the job (0.10.1): a stranger until you have met
+function personLine(p) {
+  if (!p) return '';
+  const cls = p.att >= 15 ? 'good' : p.att <= -15 ? 'bad' : '';
+  return `<span data-notr>${esc(p.name)}</span> · <span>${esc(p.role)}</span> · ${p.traits.map(t => `<span>${esc(t)}</span>`).join(', ')}` + (p.met ? ` · <span class="${cls}">${esc(p.attName)}</span>` : ' · <span>new face</span>') +
+    (p.her ? `<br><span class="herv"><span data-notr>${esc(cs().character ? cs().character.name : '')}:</span> <span${p.her.g ? '' : ' data-notr'}>«${esc(p.her.text)}»</span></span>` : '');
+}
 function contractsMenu() {
   const v = SD.contractsView(state);
   let h = `<p style="margin-top:10px">Standing here: ${esc(v.standingName)} · done ${v.done} · failed ${v.failed}</p><p>New board in ~${mins(v.nextBoard)} min of play. Deadlines run in game time.</p>`;
@@ -7358,7 +7636,7 @@ function contractsMenu() {
     }
   }
   h += `<h3 style="margin-top:10px">The board</h3>` + (v.board.length ? `<div class="btns one">` + v.board.map(c => button(esc(c.title), () => act('takeContract', c.id), c.reason,
-    { sub: `${c.pay} cr · ${mins(c.time)} min · ${esc(c.why)}` })).join('') + `</div>` : `<p>Nothing on the board now.</p>`);
+    { sub: `${c.pay} cr · ${mins(c.time)} min · ${esc(c.why)}`, sub2: personLine(c.npc) })).join('') + `</div>` : `<p>Nothing on the board now.</p>`);
   return h;
 }
 function updateProgress() {
@@ -7694,6 +7972,7 @@ async function maybeReact(force) {
   const c = cs();
   if (!live() || (!c.settings.react && !force)) return;
   if (pending) { if (force) reactQueued = true; return; }
+  if (npcQueue.length) return npcExchangeNow();
   if (!SD.peekEvents(state, 2).length) return;
   if (!force && (state.time - c.lastReact < 45 || Date.now() - lastReactReal < 20000)) return;
   if (!canSpend()) return;
@@ -7709,9 +7988,54 @@ async function maybeReact(force) {
   } catch (e) { note('Comms down: ' + e.message, 'bad'); }
   finally { pending = false; renderAllChat(); runQueuedReact(); }
 }
+// ---------- 0.10.1: short exchanges with people at the stations ----------
+let npcQueue = [];
+function npcMode() { return cs().settings.npcLines || 'ai'; }
+// called for a contract event with a notable moment (a first meeting, a job done or failed)
+function npcTalk(e) {
+  const m = npcMode();
+  if (m === 'off' || !e.npc || !e.talk) return;
+  e.talked = true;   // this exchange answers the event: no separate reaction to it
+  if (m === 'ai' && live() && canSpend()) { npcQueue.push(e); setTimeout(() => maybeReact(true), 0); return; }
+  setTimeout(() => npcTemplateTalk(e), 0);   // after the event's own note reaches the journal
+}
+function npcTemplateTalk(e) {
+  const t = SD.npcTemplate(state, e);
+  jpush('npc', t.npc, false, true, e.npc.name);
+  say(t.her);
+  SD.npcTalkMemory(state, e, t.npc, t.her);
+  if (e.talk === 'meet') SD.npcHerView(state, e.npc.id, t.her, true);
+  save();
+}
+async function npcExchangeNow() {
+  const e = npcQueue.shift();
+  if (!comp) buildComp();
+  pending = true; renderAllChat();
+  try {
+    const r = await comp.npcExchange(SD.getState(state), SD.drainEvents(state), SD.relView(state), e);
+    addSpend(r.cost || 0);
+    if (r.npc) { journalSync(); jpush('npc', r.npc, false, false, e.npc.name); if (e.talk === 'meet') SD.npcHerView(state, e.npc.id, r.her, false); }
+    else npcTemplateTalk(e);
+    save();
+  } catch (err) { npcTemplateTalk(e); }
+  finally { pending = false; renderAllChat(); if (npcQueue.length) setTimeout(() => maybeReact(true), 0); else runQueuedReact(); }
+}
 function runQueuedReact() { if (reactQueued) { reactQueued = false; setTimeout(() => maybeReact(true), 50); } }
 
 // ---------- comms view ----------
+// 0.10.1: the people you have met at the stations
+function contactsSub() { const n = SD.contactsView(state).length; return n ? `${n} people` : 'nobody yet'; }
+function renderContacts(v) {
+  const list = SD.contactsView(state), her = esc(cs().character.name);
+  const cls = a => a >= 15 ? 'good' : a <= -15 ? 'bad' : '';
+  v.innerHTML = `<div class="card"><h3>Contacts</h3><p>People at the stations you have dealt with. Only deeds change what they think of you; those you share nothing with are forgotten in time.</p>` +
+    (list.length ? list.map(p => `<div class="contact"><div class="npcava" data-notr>${esc(p.name[0])}</div><div style="flex:1;min-width:0"><b data-notr>${esc(p.name)}</b> <span class="chip">${esc(p.role)}</span>` +
+      `<div class="t2"><span data-notr>${esc(p.station)}</span> · <span class="${cls(p.att)}">${esc(p.attName)}</span>${p.deals ? ` · <span>jobs done ${p.deals}</span>` : ''} · ${p.traits.map(t => `<span>${esc(t)}</span>`).join(', ')}</div>` +
+      (p.facts.length ? `<div class="t2">${esc(p.facts[p.facts.length - 1])}</div>` : '') +
+      (p.her ? `<div class="t2 herv"><span data-notr>${her}:</span> <span${p.her.g ? '' : ' data-notr'}>«${esc(p.her.text)}»</span></div>` : '') + `</div></div>`).join('')
+      : `<p>Nobody yet. Station → Contracts: every job comes from someone.</p>`) +
+    `<div class="btns one" style="margin-top:10px">${button('Back', () => { commsSub = 'chat'; renderComms(); })}</div></div>`;
+}
 function relBar(label, v) { return `<div class="bar"><div class="row"><span>${label}</span><span>${v}</span></div><div class="track"><div class="fill" style="width:${v}%;background:#9b7de0"></div></div></div>`; }
 function condBar(label, v, color) { return `<div class="bar"><div class="row"><span>${label}</span><span>${Math.round(v)}</span></div><div class="track"><div class="fill" style="width:${v}%;background:${color}"></div></div></div>`; }
 function renderRel() {
@@ -7842,14 +8166,14 @@ function jentry(m) {
   if (m.role === 'roll') return ['roll', m.text];
   return ['plain', m.text];
 }
-function jpush(k, text, quiet, game) {
+function jpush(k, text, quiet, game, who) {
   if (!text) return;
   // the same thing told twice (a short game line, then its fuller note): keep the fuller one
   if (k !== 'sys') for (let i = journal.length - 1; i >= Math.max(0, journal.length - 4); i--) {
     const s = journal[i];
     if (s.k === 'sys' && String(text).startsWith(s.text.replace(/\.$/, ''))) { journal.splice(i, 1); if (!journalOpen && unread.other) unread.other--; break; }
   }
-  journal.push(game ? { k, text: String(text), g: 1 } : { k, text: String(text) });
+  journal.push(Object.assign({ k, text: String(text) }, game ? { g: 1 } : {}, who ? { who: String(who) } : {}));
   if (journal.length > JOURNAL_MAX) journal.splice(0, journal.length - JOURNAL_MAX);
   if (!quiet && !journalOpen && k !== 'me' && !(k === 'roll' && cs().settings.showRolls === false)) unread[k === 'her' ? 'her' : 'other']++;
   journalSave();
@@ -7893,8 +8217,8 @@ function renderJBar() {
   const lastE = [...journal].reverse().find(x => !(x.k === 'roll' && cs().settings.showRolls === false));
   const el = $('jlast');
   el.className = 'jlast' + (lastE && lastE.k === 'her' ? ' her' : '');
-  const own = !!lastE && (lastE.k === 'me' || (lastE.k === 'her' && !lastE.g));   // the model's or the player's words: never translated
-  el.innerHTML = !lastE ? '' : lastE.k === 'her' ? `<b data-notr>${esc(cs().character.name)}:</b> <span${own ? ' data-notr' : ''}>${esc(lastE.text.replace(/\*/g, ''))}</span>` : `<span${own ? ' data-notr' : ''}>${lastE.k === 'me' ? '› ' : ''}${esc(lastE.text.replace(/\*/g, ''))}</span>`;
+  const own = !!lastE && (lastE.k === 'me' || ((lastE.k === 'her' || lastE.k === 'npc') && !lastE.g));   // the model's or the player's words: never translated
+  el.innerHTML = !lastE ? '' : lastE.k === 'npc' ? `<b data-notr class="npcn">${esc(lastE.who || '')}:</b> <span${own ? ' data-notr' : ''}>${esc(lastE.text)}</span>` : lastE.k === 'her' ? `<b data-notr>${esc(cs().character.name)}:</b> <span${own ? ' data-notr' : ''}>${esc(lastE.text.replace(/\*/g, ''))}</span>` : `<span${own ? ' data-notr' : ''}>${lastE.k === 'me' ? '› ' : ''}${esc(lastE.text.replace(/\*/g, ''))}</span>`;
   $('jbadges').innerHTML = (unread.her ? `<span class="bh">💬 ${unread.her}</span>` : '') + (unread.other ? `<span class="bo">🔔 ${unread.other}</span>` : '') + `<span>▴</span>`;
   bar.classList.toggle('pulse', unread.her + unread.other > 0);
 }
@@ -7908,6 +8232,7 @@ function renderChatLog() {
   for (const x of journal) {
     if (x.k === 'me') h += `<div class="msg me" data-notr>${fmt(x.text)}</div>`;
     else if (x.k === 'her') h += `<div class="msg her"><b data-notr>${esc(c.name)}</b> <span${x.g ? '' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
+    else if (x.k === 'npc') h += `<div class="msg npc"><b data-notr>${esc(x.who || '')}</b> <span${x.g ? '' : ' data-notr'}>${esc(x.text)}</span></div>`;
     else if (x.k === 'report') h += `<div class="report">${esc(x.text)}</div>`;
     else if (x.k === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(x.text)}</div>`; }
     else if (x.k === 'sys') h += `<div class="note sys">${esc(x.text)}</div>`;
@@ -7939,10 +8264,11 @@ function renderComms() {
   const v = $('view-comms');
   if (commsSub === 'character') return renderCharacter(v);
   if (commsSub === 'memory') return renderMemory(v);
+  if (commsSub === 'contacts') return renderContacts(v);
   const c = cs().character;
   v.innerHTML =
     `<div class="card"><div class="comms"><div class="ava" data-notr>${esc(c.name.slice(0, 1).toUpperCase())}</div><div style="flex:1"><b data-notr>${esc(c.name)}</b> <span data-notr style="color:var(--dim);font-size:13px">${esc(c.role || '')}</span><div id="relbox"></div></div></div><div id="giftbox"></div>
-      <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}</div>
+      <div class="btns" style="margin-top:10px">${button('Character', () => { commsSub = 'character'; renderComms(); })}${button('Memory', () => { commsSub = 'memory'; renderComms(); })}${button('Contacts', () => { commsSub = 'contacts'; renderComms(); }, null, { sub: contactsSub() })}</div>
       <div class="btns" style="margin-top:8px">${button('Time together', openInterior, null, { sub: 'the ship interior' })}${button('Report', askReport, null, { sub: 'real numbers since the last report, and what she makes of them' })}</div></div>`;
   renderAllChat();
 }
@@ -7975,7 +8301,7 @@ function renderCharacter(v) {
      <label class="f" for="ce-stage">Relationship stage (saving a new stage sets trust, affinity and intimacy right away; clearing memory returns to it)</label>
      <select id="ce-stage" data-ctx="stage">${['acquaintances', 'friends', 'close', 'devoted'].map(x => `<option value="${x}" ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
      <div class="why"></div>
-     <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back to chat', () => { commsSub = 'chat'; renderComms(); })}</div>
+     <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back', () => { commsSub = 'chat'; renderComms(); })}</div>
      <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
 }
 function fillForm(o) {
@@ -8031,7 +8357,7 @@ function renderMemory(v) {
      <div class="a"><button data-mem="sdel" data-id="${s2.id}">Delete</button></div></div>`).join('') || '<p>None yet. Old messages are folded into summaries automatically.</p>';
   v.innerHTML =
     `<div class="card"><h3>Memory</h3><p>Everything here is part of your game save (${kb} KB). Older layers are smaller summaries of newer ones.</p>
-      <div class="btns one">${button('Back to chat', () => { commsSub = 'chat'; renderComms(); })}</div></div>
+      <div class="btns one">${button('Back', () => { commsSub = 'chat'; renderComms(); })}</div></div>
      <div class="card"><h3>Key memories</h3><p>Always included. Edit freely.</p><textarea id="mem-key" rows="4" maxlength="${L.keyMemories}">${esc(mem.keyMemories)}</textarea>
       <div class="btns one" style="margin-top:8px">${button('Save key memories', () => { const t = $('mem-key').value; if (!Companion.checkText(t).ok) { whyEl().textContent = 'Not allowed.'; return; } mem.keyMemories = t; save(); whyEl().textContent = 'Saved.'; })}</div><div class="why"></div></div>
      <div class="card"><h3>Journal</h3><p>Entries are recalled when one of their keywords comes up in the chat or in ship events.</p>${journals}
@@ -8094,6 +8420,8 @@ function aiSettingsHTML() {
     <label class="f"><input type="checkbox" id="ai-react" ${st.react ? 'checked' : ''}>Let her react to big events on her own (costs a little)</label>
     <label class="f" for="ai-scene">Time together aboard: how to show it</label>
     <select id="ai-scene">${[['ask', 'Ask each time'], ['model', 'Always a scene by the AI'], ['short', 'Always short, no AI call']].map(([v, l]) => `<option value="${v}" ${(st.sceneMode || 'ask') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label class="f" for="ai-npc">Lines of people at the stations (one each, only at notable moments)</label>
+    <select id="ai-npc">${[['ai', 'By the AI'], ['templates', 'Templates, no AI call'], ['off', 'Off']].map(([v, l]) => `<option value="${v}" ${(st.npcLines || 'ai') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="f"><input type="checkbox" id="ai-rolls" ${st.showRolls !== false ? 'checked' : ''}>Show dice rolls in chat (🎲 line when she decides on your attempt)</label>
     <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
     <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
@@ -8103,7 +8431,7 @@ function aiSettingsHTML() {
 function readAIForm() {
   return {
     provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
-    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value,
+    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
   };
 }

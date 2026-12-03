@@ -833,6 +833,27 @@ test('prompt: taken contracts reach her with the game\'s fixed terms', () => {
   assert.ok(p.messages[0].content.includes('Contracts you two have taken') && p.messages[0].content.includes(g.contracts[0].title));
 });
 
+test('0.10.1 people: the exchange is one short sentence each, filtered, and goes to her memory', async () => {
+  const x = C.parseNpc('{"npc":"*smirks* Bring it on time. And do not open it, ever, or else.","her":"Charming. Let us go."}');
+  assert.strictEqual(x.npc, 'Bring it on time.');
+  assert.strictEqual(x.her, 'Charming.');
+  assert.strictEqual(C.parseNpc('no json'), null);
+  assert.strictEqual(C.parseNpc('{"npc":"Hi.","her":""}'), null, 'both lines or nothing');
+  const s = SD.newGame(5); const k = SD.board(s).offers[0]; s.items = [];
+  const e = SD.takeContract(s, k.id).events[0];
+  const mem = C.newMemory();
+  const llm = fakeLLM('{"npc":"Clean work, captain.","her":"We will see."}');
+  const comp = C.create({ character: C.defaultCharacter(), memory: mem, settings: { lang: 'English' }, llm });
+  const r = await comp.npcExchange(SD.getState(s), [], SD.relView(s), e);
+  assert.ok(r.npc === 'Clean work, captain.' && r.her === 'We will see.');
+  assert.ok(llm.calls[0].messages[0].content.startsWith('[TASK:NPC]') && llm.calls[0].messages[0].content.includes(e.npc.name));
+  assert.ok(mem.messages.some(m => m.role === 'assistant' && m.text === 'We will see.'));
+  assert.ok(mem.messages.some(m => m.role === 'event' && m.text.includes('Clean work, captain.')));
+  if (e.talk === 'meet') assert.ok(mem.facts.some(f => f.text.includes(e.npc.name)), 'a first impression is a fact');
+  const g = SD.getState(s);
+  assert.ok(g.people.length === 1 && g.people[0].name === e.npc.name);
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

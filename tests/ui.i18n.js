@@ -57,7 +57,7 @@ const path = require('path');
   const stageOpt = await page.evaluate(() => [...document.querySelectorAll('#ce-stage option')].map(o => o.value + '=' + o.textContent).join(','));
   if (stageOpt !== 'acquaintances=знайомі,friends=друзі,close=близькі,devoted=віддані') errors.push('stage options: ' + stageOpt);
   if (await page.inputValue('#ce-name') !== 'Lyra') errors.push('a field value was translated');
-  await page.locator('#view-comms button', { hasText: 'Назад до чату' }).click(); await page.waitForTimeout(100);
+  await page.locator('#view-comms button', { hasText: /^Назад$/ }).click(); await page.waitForTimeout(100);
   await page.locator('#view-comms button', { hasText: 'Пам\'ять' }).click(); await page.waitForTimeout(150);
   if (!(await page.textContent('#view-comms')).includes('Ключові спогади')) errors.push('memory screen not translated');
 

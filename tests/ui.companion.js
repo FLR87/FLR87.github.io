@@ -56,7 +56,7 @@ const path = require('path');
   const relAfter = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).companion.rel);
   if (relAfter.trust !== 72) errors.push('stage close not applied even though chat has messages: ' + relAfter.trust);
   await shot(2);
-  await page.click('button:has-text("Back to chat")');
+  await page.click('#view-comms button:text-is("Back")');
 
   // 3. memory screen: add a journal entry and a pinned fact
   await page.click('button:has-text("Memory")');

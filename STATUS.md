@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.10.0** · Contracts: a board of jobs at every station (delivery, survey, sealed cargo), deadlines in game time, pay and fines, standing with a station · 2026-12-03
+Build: **0.10.1** · People of the stations: who gives each job, their attitude and memory of you, short exchanges with her (AI / templates / off), Comms → Contacts · 2026-12-03
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,14 +12,14 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.10.0) at a glance
+## The game today (0.10.1) at a glance
 - **World:** procedural sectors from a seed; depth makes ore richer and rock less stable; real flight time, fuel and oxygen; FTL jumps; game time moves only while the ship does something; tow instead of death.
 - **Mining:** scan, careful / fast drilling, stability 0-3, veins, rare finds deep (iridium, luminite), rocks regrow slowly.
 - **Ship:** 7 upgradable systems × 3 levels; the hold by mass, the captain's locker (20 things), her things.
 - **Craft (0.7.0):** a workbench in the Ship tab: 1-4 stacks + an idea in your words → the model only picks a category (13: jewellery, clothes, lingerie 18+, shoes, armour patch, decor, lamp, planter, music box, drone part, treat, sculpture) → the code checks materials by tags, rolls d20 + skill + her help (fixed in the save), spends game time → a unique handmade thing named by the model (safety-checked); craft skill. Anything (handmade, found, a material) can be a gift; decor on display makes the ship cosy; a drone part helps her drones.
 - **Equipment (0.8.0):** slots for both; the captain dresses himself; she decides about clothes she is given (taste, mood, stage, dice: wears / later / not her style), may change her mind after a rest, and can be asked (an attempt with dice); in danger her suit shows; the model knows what both wear; the captain's appearance field. 0.8.1: she dresses for the moment (work / rest / date), armour and work clothes help a little, an adult wardrobe (nightwear, revealing styles, an intimate toy) and her likes / limits in the character sheet (a limit is always a calm no).
 - **Interior (0.9.0):** a full-screen interior (bridge, galley, both cabins, workshop), where she is now, five activities with her will (a light request roll), game time, effects with the daily cap and less the same day; her wishes "together" / "attention" / "calm" / "date" fulfilled aboard; scenes by the AI or short — the player's choice. 0.9.1: rituals (three days of the same thing make it yours; she notices a missed one), variety, her drone skill, room upgrades (observation dome, greenhouse, music corner, med bay: stars from the dock, gardening with a harvest, dance, tending her wound), and the card game Speed played on screen against her. 0.9.2: ship watches by the clock (morning / day / evening / night, Day N), the drinks machine «Abyss Kiss» with tipsy stages for both (dice, her speech, events, the consent line in code, hangover), toasts for big events, joint projects (a drone, a record player, a garden) and moments kept in her memory. 0.9.3: closeness — her cabin only by invitation (her wish or a yes to your ask), cuddles, a massage, a night together, making love (dice, her limits, her state; off-screen without 18+), an 18+ shower room and zero-g bay, a shared cabin as a milestone (your ask or her offer; lost if you drift apart).
-- **Contracts (0.10.0):** a board at every station (2-4 offers from the seed, a new board every 2 game days): deliver ore here or to a neighbour sector, scan rocks in a sector, carry a sealed crate (takes hold space, cannot be sold or given, lost with a tow); at most 3 at once; deadlines run in game time; pay above the market, a fine of a quarter of the pay for a failed or dropped job; standing with each station (pay ±25%, one offer more or less). Taken contracts show as a line on the map panel; she knows them and reacts.
+- **Contracts (0.10.0):** a board at every station (2-4 offers from the seed, a new board every 2 game days): deliver ore here or to a neighbour sector, scan rocks in a sector, carry a sealed crate (takes hold space, cannot be sold or given, lost with a tow); at most 3 at once; deadlines run in game time; pay above the market, a fine of a quarter of the pay for a failed or dropped job; standing with each station (pay ±25%, one offer more or less). Taken contracts show as a line on the map panel; she knows them and reacts. 0.10.1: every job comes from a person (three per station from the seed: quartermaster, surveyor, cargo broker; name, two traits); met people are kept with their attitude (only deeds move it; it changes the pay a little) and a few facts, the least shared are forgotten past 40; at a first meeting and when a job ends, one line from the person and one from her (by the AI in one short call, or templates, or off — Settings); Comms → Contacts lists them with her impression.
 - **Items and trade (0.6):** everything material is an item (template, quality, condition, origin, owner); 4 station types with their own stock, gift shop and attitude; saturation both ways, a spread on every purchase; loot from wrecks, pirates, rescues, meteor streams, deep rock; wear on crates.
 - **Threat (0.5):** encounters (pirates, distress, wrecks, meteors) with visible costs and chances; she prefers an option and may insist; a full-screen turn-based fight with power distribution, abilities and her actions; losing means being boarded and her injury.
 - **Her (0.2-0.5):** Kindroid-style character and memory; energy and stress from events; trust / affinity / intimacy with stages by meaning and a daily cap; dice for attempts with pressure; her wishes (universal and from her interests, by tags), promises, refusals of risk; appreciation; reports with exact numbers; reactions to events.
@@ -27,9 +27,10 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. 0.10.1 — procedural NPCs (a card with name, role, traits, attitude, a few facts; kept in the save with forgetting) and the agreed short NPC ↔ her exchanges (one line each, only at notable moments; Settings switch AI / templates / off). Then: more contract kinds (rescue, hunt, escort, an order for the workbench), chains through NPC hooks, factions.
+1. Next in layer 0.10: more contract kinds (rescue a ship, hunt a named pirate who remembers you, escort, an order for the workbench), chains through people (a rescued captain offers work later), light factions and reputation. To agree with the owner which one first.
 2. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
-3. Later: skills for the captain and for her (TZ «Прогресія»), module variants, graphics.
+3. Later (owner's request 03.12): the Ship tab is getting crowded — split it into sub-tabs (e.g. Hold & things / Ship / Workbench). **Show an interface preview to the owner first, build only after approval.**
+4. Later: skills for the captain and for her (TZ «Прогресія»), module variants, graphics.
 
 Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
 
@@ -43,8 +44,8 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (154)
-node tests/companion.test.js  # companion + contract tests (68)
+node tests/logic.test.js      # logic tests (157)
+node tests/companion.test.js  # companion + contract tests (69)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
 node build.js                 # -> dist/spacedream-v<BUILD>.html, dist/spacedream.html, site/
@@ -72,6 +73,12 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.10.1 — people of the stations
+- `NPC`, `npcs(state)`, `npcOf(id)` (id `sector:jobType`, from the seed: name, role, two traits), `meetNpc` (kept once met; past 40 the least shared are forgotten), `npcAfter` (attitude ±, a fact: delivered on time / too late / lost my crate / walked away), `attName`, `contactsView`; the pay adds attitude/500.
+- Contract events carry `npc` and `talk` (meet / done / late / lost / dropped). The UI (`npcTalk`) shows one line from the person and one from her: by the AI (`comp.npcExchange`, `[TASK:NPC]`, one sentence each, safety-checked; a first impression becomes her fact), or templates (`NPC_SAY` / `HER_SAY`, translated), or nothing — Settings → "Lines of people at the stations". An answered event is recorded quietly (`talked`: importance 1), so she does not react to it twice.
+- Comms → Contacts (name, role, station, attitude, traits, last fact, her impression); the board shows who gives each job. Comms' "Back to chat" became "Back".
+- Tests: logic 157, companion 69; `ui.contracts` covers the template exchange, Contacts, the uk board and the AI exchange (mocked).
 
 ## 0.10.0 — contracts (layer 0.10 starts: procedural quests and NPCs)
 - `state.contracts`: boards per station (`board`, offers from `genOffer(seed, sector, board period, i)`, fixed in the save), `active`, `done` / `failed`, standing per station (`standing`, −100..100; names: unwelcome / doubted / new here / known / trusted).

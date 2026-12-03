@@ -2520,6 +2520,64 @@ test('0.10.0 contracts: a survey counts new scans in its sector and pays by itse
   assert.ok(SD.contractsView(t).board[0].pay > Math.round(base.pay), 'a trusted captain is paid more');
 });
 
+
+// ---------- 0.10.1: people of the stations ----------
+test('0.10.1 people: who gives a job comes from the seed; met people are kept, deeds (not words) move their attitude', () => {
+  const s = SD.newGame(5);
+  const k = findOffer(s, o => o.type === 'delivery' && o.dest === 0);
+  const id = SD.npcIdFor(k), p0 = SD.npcOf(s, id);
+  assert.deepStrictEqual(SD.npcOf(SD.newGame(5), id).name, p0.name, 'same seed, same person');
+  assert.ok(p0.name && p0.traits.length === 2 && p0.traits[0] !== p0.traits[1] && p0.role === 'quartermaster');
+  assert.ok(!s.npcs || !s.npcs[id], 'not kept before you meet');
+  const r = SD.takeContract(s, k.id);
+  const e = r.events[0];
+  assert.ok(e.npc && e.npc.name === p0.name && e.talk === 'meet', 'a first meeting is a moment');
+  const a = s.contracts.active[0];
+  setHold(s, { [a.ore]: a.qty });
+  const d = SD.handOver(s, a.id).events[0];
+  assert.strictEqual(d.talk, 'done');
+  const p = s.npcs[id];
+  assert.ok(p.att === SD.NPC.att.done && p.deals === 1 && p.facts.includes('the captain delivered on time'));
+  // a second job from the same person is no first meeting; a good attitude pays a little more
+  const k2 = findOffer(s, o => SD.npcIdFor(o) === id && o.id !== k.id);
+  const base = SD.contractsView(s).board.find(o => o.id === k2.id);
+  if (base) { s.npcs[id].att = 60; assert.ok(SD.contractsView(s).board.find(o => o.id === k2.id).pay > base.pay); s.npcs[id].att = p.att; }
+  const t = SD.takeContract(s, k2.id).events[0];
+  assert.strictEqual(t.talk, null);
+  // dropping it: attitude down, a fact
+  SD.dropContract(s, s.contracts.active[0].id);
+  assert.ok(s.npcs[id].att < p.att + 1 && s.npcs[id].facts.includes('the captain walked away from my job'));
+  // the save keeps them
+  assert.deepStrictEqual(SD.deserialize(SD.serialize(s)).npcs[id].name, p0.name);
+});
+
+test('0.10.1 people: template lines are fixed per moment; an exchange makes the event a quiet one (no second reaction)', () => {
+  const s = SD.newGame(5);
+  const k = findOffer(s, o => o.type === 'survey');
+  const e = SD.takeContract(s, k.id).events[0];
+  const a = SD.npcTemplate(s, e), b = SD.npcTemplate(s, e);
+  assert.deepStrictEqual(a, b);
+  assert.ok(a.npc && a.her && a.her === SD.HER_SAY.meet[e.npc.traits[0]]);
+  for (const m of ['done', 'late', 'lost', 'dropped']) assert.ok(SD.NPC_SAY[m].length && SD.HER_SAY[m].length);
+  const f = { type: 'contractFailed', id: 'x', title: 'T', fine: 5, why: 'late', kind: 'delivery', npc: e.npc, talk: 'late' };
+  const g = Object.assign({}, f, { talked: true });
+  const t1 = SD.newGame(1), t2 = SD.newGame(1);
+  SD.recordEvents(t1, [f]); SD.recordEvents(t2, [g]);
+  assert.strictEqual(SD.peekEvents(t1, 2).length, 1);
+  assert.strictEqual(SD.peekEvents(t2, 2).length, 0, 'answered by the exchange');
+  assert.strictEqual(SD.peekEvents(t2, 1).length, 1, 'but still in the log');
+});
+
+test('0.10.1 people: the list forgets the people you share least with when it grows too long', () => {
+  const s = SD.newGame(3);
+  for (let sec = 0; sec < 20; sec++) for (const ty of ['delivery', 'survey', 'cargo']) { s.time += 1; SD.npcs(s)[`${sec}:${ty}`] = Object.assign(SD.npcOf(s, `${sec}:${ty}`), { met: s.time, last: s.time }); }
+  s.npcs['0:delivery'].att = 50; s.npcs['0:delivery'].facts = ['the captain delivered on time'];
+  const k = findOffer(s, o => o.type === 'cargo'); s.items = [];
+  s.sector = 0; SD.takeContract(s, k.id);
+  assert.ok(Object.keys(s.npcs).length <= SD.NPC.keep);
+  assert.ok(s.npcs['0:delivery'], 'the one with a history stays');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
