@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.9.3.75';      // game build, shown in-game and in the file name
+  const BUILD = '0.9.3.77';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1171,6 +1171,21 @@
       events.push({ type: 'cabinOffer' });
     }
     return events;
+  }
+
+  // ---------- testing: the owner's button to try late-game closeness right away ----------
+  // Not a game mechanic: it marks the save as a test save for good (shown in Settings), so a played save is never mistaken for it.
+  function testMaxRelationship(state) {
+    const c = state.companion;
+    if (!c) return fail('Nobody aboard.');
+    c.rel.trust = c.rel.affinity = c.rel.intimacy = 100;
+    updateStage(state);
+    c.cond = Object.assign(cond(state), { energy: 100, stress: 0 });
+    c.mood = 'happy'; c.injury = null;
+    if (c.checks) c.checks.goals = {};
+    cabin(state).until = dayEnd(state);
+    state.test = true;
+    return { ok: true, events: [{ type: 'testMax' }] };
   }
 
   // ---------- 0.9.1: rituals — what you do regularly becomes yours ----------
@@ -3337,7 +3352,7 @@
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     hash32, mulberry32, genSector, newGame, sectorOf, asteroidLeft, cargoUsed, docked,
-    CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
+    testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,

@@ -857,3 +857,14 @@ I18N.add('uk', {
   "shower": "душ",
   "zerog": "невагомість",
 });
+
+// ---- testing button ----
+I18N.add('uk', {
+  "For testing": "Для тестів",
+  "Sets trust, affinity and intimacy to 100 (devoted), rests her and opens her cabin for today. The save is marked as a test save for good.": "Ставить довіру, симпатію й близькість на 100 («віддані»), дає їй відпочити й відкриває її каюту на сьогодні. Сейв назавжди позначається як тестовий.",
+  "Max relationship (test)": "Максимальні стосунки (тест)",
+  "tap twice": "натиснути двічі",
+  "Tap again to confirm: this save becomes a test save.": "Натисни ще раз для підтвердження: сейв стане тестовим.",
+  "Test: relationship set to the maximum.": "Тест: стосунки виставлено на максимум.",
+  "test save": "тестовий сейв",
+});

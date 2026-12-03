@@ -2400,6 +2400,15 @@ test('0.9.3: a shared cabin — after nights together, through dice or her own o
   assert.ok(a.ok && a.events[0].hers && SD.cabin(u).shared);
 });
 
+test('testing: "max relationship" makes her devoted, rested and her cabin open today; the save is marked as a test save and stays so', () => {
+  const s = closeGame(7, 'acquaintances'); s.companion.injury = { until: s.time + 900 };
+  assert.ok(SD.testMaxRelationship(s).ok);
+  assert.strictEqual(s.companion.stage, 'devoted');
+  assert.ok(SD.cabinOpen(s) && !s.companion.injury && s.companion.cond.stress === 0);
+  const t = SD.deserialize(SD.serialize(s));
+  assert.strictEqual(t.test, true, 'marked for good');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

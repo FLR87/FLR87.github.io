@@ -42,7 +42,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (147)
+node tests/logic.test.js      # logic tests (148)
 node tests/companion.test.js  # companion + contract tests (66)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -91,6 +91,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
   - It keeps her cabin open, makes things there easier (+2), and the model knows you live together. It ends if you drift below "close".
 - Moments: her first invitation, the first night, the first time, the first shower, zero-g, moving in.
 - Tests: logic 147 (+6); `ui.interior` covers asking to come in; coverage 0 untranslated (uk, ru).
+- Owner's requests (03.12): a "Max relationship (test)" button in Settings → For testing (`testMaxRelationship`: devoted, rested, her cabin open today; the save is marked `test` for good, shown in the Settings footer); the map log shows five whole lines (the sixth was cut in half). Logic tests 148.
 
 ## 0.9.2 — ship watches, the drinks machine, toasts, joint projects, moments
 - Balance (owner, 02.12): getting tipsy is a little slower — +16 a round instead of +22 (tipsy after 1, merry after 3, drunk after 4-5, very drunk after ~6).

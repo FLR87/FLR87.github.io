@@ -1044,6 +1044,17 @@ I18N.add('ru', {
   "zerog": "невесомость",
 });
 
+// ---- testing button ----
+I18N.add('ru', {
+  "For testing": "Для тестов",
+  "Sets trust, affinity and intimacy to 100 (devoted), rests her and opens her cabin for today. The save is marked as a test save for good.": "Ставит доверие, симпатию и близость на 100 («преданные»), даёт ей отдохнуть и открывает её каюту на сегодня. Сейв навсегда помечается как тестовый.",
+  "Max relationship (test)": "Максимальные отношения (тест)",
+  "tap twice": "нажать дважды",
+  "Tap again to confirm: this save becomes a test save.": "Нажми ещё раз для подтверждения: сейв станет тестовым.",
+  "Test: relationship set to the maximum.": "Тест: отношения выставлены на максимум.",
+  "test save": "тестовый сейв",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -1902,4 +1913,15 @@ I18N.add('uk', {
   "massage": "масаж",
   "shower": "душ",
   "zerog": "невагомість",
+});
+
+// ---- testing button ----
+I18N.add('uk', {
+  "For testing": "Для тестів",
+  "Sets trust, affinity and intimacy to 100 (devoted), rests her and opens her cabin for today. The save is marked as a test save for good.": "Ставить довіру, симпатію й близькість на 100 («віддані»), дає їй відпочити й відкриває її каюту на сьогодні. Сейв назавжди позначається як тестовий.",
+  "Max relationship (test)": "Максимальні стосунки (тест)",
+  "tap twice": "натиснути двічі",
+  "Tap again to confirm: this save becomes a test save.": "Натисни ще раз для підтвердження: сейв стане тестовим.",
+  "Test: relationship set to the maximum.": "Тест: стосунки виставлено на максимум.",
+  "test save": "тестовий сейв",
 });
