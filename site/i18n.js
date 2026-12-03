@@ -1407,6 +1407,14 @@ I18N.add('ru', {
   "data": "данные", "energy": "энергия",
 });
 
+// 0.11.5: her own idea — no roll
+I18N.add('ru', {
+  "🎲 {what}: her own idea — no roll": "🎲 {what}: её собственная идея — без броска",
+  "🎲 {what}: what she wanted — no roll": "🎲 {what}: то, чего она хотела — без броска",
+  "her idea: she joins": "её идея: она с радостью",
+  "what she wants: she joins": "она этого хочет: согласится",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -2628,4 +2636,12 @@ I18N.add('uk', {
   "Reactor power cell": "Силовий елемент реактора",
   "A sealed cell pulled from a dead reactor. Still warm.": "Запаяний елемент, витягнутий із мертвого реактора. Ще теплий.",
   "data": "дані", "energy": "енергія",
+});
+
+// 0.11.5: her own idea — no roll
+I18N.add('uk', {
+  "🎲 {what}: her own idea — no roll": "🎲 {what}: її власна ідея — без кидка",
+  "🎲 {what}: what she wanted — no roll": "🎲 {what}: те, чого вона хотіла — без кидка",
+  "her idea: she joins": "її ідея: вона з радістю",
+  "what she wants: she joins": "вона цього хоче: погодиться",
 });

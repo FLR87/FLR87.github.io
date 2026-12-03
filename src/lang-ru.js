@@ -1221,3 +1221,11 @@ I18N.add('ru', {
   "A sealed cell pulled from a dead reactor. Still warm.": "Запаянный элемент, вынутый из мёртвого реактора. Ещё тёплый.",
   "data": "данные", "energy": "энергия",
 });
+
+// 0.11.5: her own idea — no roll
+I18N.add('ru', {
+  "🎲 {what}: her own idea — no roll": "🎲 {what}: её собственная идея — без броска",
+  "🎲 {what}: what she wanted — no roll": "🎲 {what}: то, чего она хотела — без броска",
+  "her idea: she joins": "её идея: она с радостью",
+  "what she wants: she joins": "она этого хочет: согласится",
+});

@@ -3013,6 +3013,37 @@ test('0.11.4 debris fields: through it is a hull roll fixed at departure; around
   assert.ok(SD.countItem(p, 'mat.scrap', 'ship') + SD.countItem(p, 'mat.polymer', 'ship') + SD.countItem(p, 'mat.electronics', 'ship') + SD.countItem(p, 'mat.servo', 'ship') > 0);
 });
 
+test('0.11.5: her own idea needs no roll — an offer she made, or a wish it answers; closeness keeps its roll; the offer fades', () => {
+  const s = benchAt(3); s.time = 5000; s.companion.wants.active = [];
+  // the model marks the offer in meta; the game checks it: only light things that are open right now
+  assert.strictEqual(SD.applyCompanionMeta(s, { offer: 'cards' }).offer, 'cards');
+  assert.ok(SD.getState(s).herOffer === 'play speed' && SD.getState(s).offerKeys.some(x => x === 'cards = play speed'));
+  assert.strictEqual(SD.activitiesView(s).list.find(x => x.key === 'cards').chance, 1);
+  const rng = JSON.stringify(s.rng);
+  const r = SD.startActivity(s, 'cards');
+  assert.strictEqual(r.events[0].type, 'togetherStart');
+  assert.strictEqual(r.events[0].idea, 'offer');
+  assert.ok(/her own idea — no roll/.test(r.events[0].line));
+  assert.strictEqual(JSON.stringify(s.rng), rng, 'no dice used');
+  assert.ok(!SD.herOffer(s), 'used up');
+  assert.ok(/your own idea: the captain said yes/.test(SD.eventInfo(r.events[0])[1]));
+  // invalid offers are dropped: unknown, closeness (own roll), not open now
+  const t = benchAt(3); t.time = 5000; t.companion.wants.active = [];
+  for (const k of ['credits', 'cuddle', 'love', 'dance', 'tend']) assert.strictEqual(SD.applyCompanionMeta(t, { offer: k }).offer, null, k);
+  // it fades with game time
+  SD.applyCompanionMeta(t, { offer: 'coffee' }); t.time += SD.OFFER.lasts + 1;
+  assert.ok(SD.herOffer(t) === null && SD.herIdea(t, 'coffee') === null);
+  // a wish it answers: no roll either
+  const u = benchAt(4); u.time = 5000; u.companion.wants.active = [{ id: 'w1', kind: 'together', desc: 'time together', t: 4900, due: 6000 }];
+  assert.strictEqual(SD.herIdea(u, 'coffee'), 'wish');
+  const r2 = SD.startActivity(u, 'coffee');
+  assert.ok(r2.events[0].type === 'togetherStart' && r2.events[0].idea === 'wish' && /what she wanted — no roll/.test(r2.events[0].line));
+  // without an offer or a wish: the usual roll
+  const v = benchAt(5); v.time = 5000; v.companion.wants.active = [];
+  assert.strictEqual(SD.herIdea(v, 'coffee'), null);
+  assert.ok(/^🎲 Request/.test(SD.startActivity(v, 'coffee').events[0].line));
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

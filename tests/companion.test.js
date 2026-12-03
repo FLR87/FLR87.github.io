@@ -920,6 +920,40 @@ test('0.10.1 people: the exchange is one short sentence each, filtered, and goes
   assert.ok(g.people.length === 1 && g.people[0].name === e.npc.name);
 });
 
+test('0.11.5: her invitation is marked in meta; "let\'s play" starts the real thing with no roll when it was her idea', async () => {
+  // meta: offer passes the shape check only; the game decides the rest
+  let seen = '', cls = '';
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) { cls = msgs[0].content; return { text: '{"attempt":true,"type":"request","size":1,"goal":"play_cards","activity":"cards"}', cost: 0 }; }
+    seen = msgs.map(m => m.content).join('\n');
+    return { text: 'Deal them!\n<meta>{"mood":"playful","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null,"offer":"cards"}</meta>', cost: 0 };
+  } };
+  const { s, comp } = setup(llm); s.time = 5000; s.companion.wants.active = [];
+  // her reply invites to cards: the game keeps it as her offer
+  const first = await comp.chat('I am bored', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
+  assert.strictEqual(first.meta.offer, 'cards');
+  assert.ok(/Things you can offer \(key = what\): .*cards = play speed/.test(seen), 'she is given the keys');
+  assert.ok(/"offer":null/.test(seen));
+  assert.strictEqual(SD.applyCompanionMeta(s, first.meta).offer, 'cards');
+  // the captain says yes in chat: the game starts the activity, no chat roll, no game roll
+  let started = null;
+  const onActivity = key => { const r = SD.startActivity(s, key); r.events.forEach(e => { e.chat = true; }); started = r.events; SD.recordEvents(s, r.events); return SD.drainEvents(s); };
+  const acts = SD.offerKeys(s).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`);
+  const r = await comp.chat('Пішли грати', SD.getState(s), [], SD.relView(s), { decide: decideWith(s), onActivity, acts });
+  assert.ok(/cards = play speed/.test(cls) && /"activity":"<key>"/.test(cls));
+  assert.ok(started && started[0].type === 'togetherStart' && started[0].idea === 'offer' && started[0].speed, JSON.stringify(started));
+  assert.strictEqual(r.check, null, 'the game decided instead of a chat roll');
+  assert.ok(/began: play speed \(your own idea: the captain said yes\)/.test(seen), 'she hears it was her idea');
+  // the stub classifier hears "let's play" too, and a question is not a yes
+  const u = setup(); u.s.time = 5000; let got = null;
+  const uActs = SD.offerKeys(u.s).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`);
+  await u.comp.chat('Пішли грати в карти', SD.getState(u.s), [], SD.relView(u.s), { decide: decideWith(u.s), onActivity: k => { got = k; return []; }, acts: uActs });
+  assert.strictEqual(got, 'cards');
+  got = null;
+  await u.comp.chat('Може пограємо в карти?', SD.getState(u.s), [], SD.relView(u.s), { decide: decideWith(u.s), onActivity: k => { got = k; return []; }, acts: uActs });
+  assert.strictEqual(got, null);
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

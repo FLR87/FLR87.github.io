@@ -69,7 +69,7 @@ async function sendChat(text, inputEl) {
   if (!comp) buildComp();
   if (inputEl) inputEl.value = '';
   pending = true; notes = []; optimistic = text; renderAllChat();
-  let failed = false, courseEvents = null;   // 0.11.3: course lines go to the journal after the captain's words and her answer
+  let failed = false, courseEvents = null, actEvents = null;   // 0.11.3: course lines go to the journal after the captain's words and her answer
   try {
     // dice: the companion module asks whether this is an attempt; the game rolls and saves before she answers
     const decide = cls => { const check = SD.resolveAttempt(state, cls); save(); return { check, rel: SD.relView(state) }; };
@@ -77,10 +77,13 @@ async function sendChat(text, inputEl) {
     const onPromise = pr => { SD.makePromise(state, pr); save(); };
     // 0.11.3: a course order — the game checks and sets the autopilot; what happened goes to her before she answers
     const onCourse = to => { const r = SD.orderCourse(state, to); SD.recordEvents(state, r.events); courseEvents = r.events; save(); if (typeof render === 'function') { panelKey = ''; render(); } return SD.drainEvents(state); };
+    // 0.11.5: "let's play" — the game starts the real thing (its own roll, or none when it was her idea)
+    const onActivity = key => { if (!SD.offerKeys(state).includes(key)) return null; const r = SD.startActivity(state, key); if (!r.ok) return null; r.events.forEach(e => { e.chat = true; });
+      SD.recordEvents(state, r.events); actEvents = r.events; save(); return SD.drainEvents(state); };
     const onAppreciate = a => { const r = SD.appreciate(state, a.tookAdvice); save(); return r && r.changes.length ? r : null; };
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, onAppreciate, onCourse, openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })) });
+      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })) });
     addSpend(r.cost);
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
@@ -96,6 +99,11 @@ async function sendChat(text, inputEl) {
   } catch (e) { note('Comms down: ' + e.message, 'bad'); failed = true; }
   finally {
     if (courseEvents) { journalSync(); handle(courseEvents); courseEvents = null; }
+    if (actEvents) {   // the card game opens on the ship once she has answered
+      journalSync(); handle(actEvents); const sp = actEvents[0].speed; actEvents = null;
+      if (sp && typeof startSpeedUI === 'function') { if (typeof closeJournal === 'function') closeJournal(); interiorOpen = true; startSpeedUI(sp); }
+      else if (typeof render === 'function') render();
+    }
     pending = false; optimistic = null;
     if (failed && inputEl && !inputEl.value) inputEl.value = text;
     renderAllChat();

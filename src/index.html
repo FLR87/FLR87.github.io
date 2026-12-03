@@ -529,7 +529,7 @@ function cabinBlock(c) {
 function renderInterior() {
   if (speedUI) { renderSpeed(); return; }
   const v = SD.activitiesView(state), a = state.act, her = cs().character ? cs().character.name : 'Crew';
-  const key = JSON.stringify([v.her, v.list.map(x => [x.key, x.reason, x.today, x.chance && Math.round(x.chance * 20), x.best, x.project]), a && a.type, a && Math.ceil(a.duration - a.elapsed), pendingAct, v.watch.watch, v.tipsy, v.toast, v.moments.length, v.cabin, v.rooms.length]);
+  const key = JSON.stringify([v.her, v.list.map(x => [x.key, x.reason, x.today, x.chance && Math.round(x.chance * 20), x.idea, x.best, x.project]), a && a.type, a && Math.ceil(a.duration - a.elapsed), pendingAct, v.watch.watch, v.tipsy, v.toast, v.moments.length, v.cabin, v.rooms.length]);
   if (key === interiorKey) return;
   interiorKey = key; handlers = {};
   const mode = cs().settings.sceneMode || 'ask';
@@ -546,7 +546,7 @@ function renderInterior() {
     return `<div class="room${v.her === r.key ? ' here' : ''}"><h4>${esc(r.name[0].toUpperCase() + r.name.slice(1))}</h4>` + (v.her === r.key ? `<div class="who"><span data-notr>${esc(her)}</span> is here</div>` : '') +
       (acts.length ? `<div class="btns">` + acts.map(x => {
         if (pendingAct === x.key) return button('Play it as a scene', () => doActivity(x.key, true), null, { primary: true, sub: 'the AI plays the moment' }) + button('Just do it', () => doActivity(x.key, false), null, { sub: 'a short note, no AI call' });
-        const sub = [`~${x.time}s`, x.price ? `${x.price} cr` : '', x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.best ? 'a good time for it' : '',
+        const sub = [`~${x.time}s`, x.price ? `${x.price} cr` : '', x.idea === 'offer' ? 'her idea: she joins' : x.idea === 'wish' ? 'what she wants: she joins' : x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.best ? 'a good time for it' : '',
           x.project ? (x.project.done ? 'finished' : `project ${x.project.n}/${x.project.of} → ${x.project.result}`) : '', x.today ? `done today ×${x.today}` : ''].filter(Boolean).join(' · ');
         return button(esc(x.name), () => { if (mode === 'ask' && live()) { pendingAct = x.key; interiorKey = ''; render(); } else doActivity(x.key, mode !== 'short'); }, x.reason, { sub: esc(sub) });
       }).join('') + `</div>` : r.key === 'hers' ? `<p class="t2">Her space: only when she invites you.</p>` : '') + (r.key === 'hers' ? cabinBlock(v.cabin) : '') + `</div>`;

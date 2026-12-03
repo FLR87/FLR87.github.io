@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.11.4.113';      // game build, shown in-game and in the file name
+  const BUILD = '0.11.5.114';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -621,11 +621,12 @@
     if (meta && MOODS.includes(meta.mood)) c.mood = meta.mood;
     const HINTS = ['return_to_station', 'refuel', 'repair', 'sell_cargo', 'avoid_hazard', 'explore', 'rest'];
     const hint = meta && HINTS.includes(meta.hint) ? meta.hint : null;
+    const offer = meta && typeof meta.offer === 'string' ? setOffer(state, meta.offer) : null;   // 0.11.5: checked by the game
     if (Object.keys(applied).length) {
       pushCompanionEvent(state, 'rel', 1, 'Relationship: ' + Object.entries(applied).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ') + ' (how the talk went)');
       updateStage(state);
     }
-    return { applied, mood: c.mood, hint };
+    return { applied, mood: c.mood, hint, offer };
   }
 
   // ---------- meaning layer: things that exist, her condition, her real help ----------
@@ -1319,20 +1320,44 @@
       cabin: cabinView(state),
       list: Object.entries(ACTIVITIES).filter(([, A]) => !A.adult || adult).map(([key, A]) => {
         let chance = null;
-        if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
+        const idea = activityCheck(state, key) ? null : herIdea(state, key);
+        if (idea) chance = 1;
+        else if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
         const pr = A.project ? (projects(state)[A.project] || { n: 0, done: false }) : null;
-        return { key, name: A.name, room: A.room, time: A.time, reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance,
+        return { key, name: A.name, room: A.room, time: A.time, reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance, idea,
           price: A.price || 0, best: A.best ? A.best.includes(watchOf(state)) : false, project: pr ? { n: pr.n, of: PROJECTS[A.project].sessions, done: pr.done, result: PROJECTS[A.project].result } : null };
       }), watch: watchView(state), moments: (together(state).moments || []).slice(),
       tipsy: { her: tipsyStage(state, 'her'), captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') || hungover(state, 'captain') },
       toast: together(state).celebrate && state.time - together(state).celebrate.t < REL.gameDay ? together(state).celebrate.what : null };
   }
+  // 0.11.5: her own idea — no roll. She suggested it in her last words (the model marks it in meta, the game checks it),
+  // or it answers a wish she has right now. Only light things: closeness keeps its own roll.
+  const OFFER = { lasts: 150 };
+  const lightAct = key => { const A = ACTIVITIES[key]; return !!A && !A.check && !A.invite && !A.intimate && !A.adult; };
+  function herOffer(state) { const o = state.together && state.together.offer; return o && state.time < o.until && lightAct(o.key) ? o : null; }
+  function setOffer(state, key) {
+    if (!state.companion || !lightAct(key) || activityCheck(state, key)) return null;
+    together(state).offer = { key, until: Math.floor(state.time) + OFFER.lasts };
+    return key;
+  }
+  function herIdea(state, key) {
+    if (!lightAct(key) || !state.companion) return null;
+    const o = herOffer(state);
+    if (o && o.key === key) return 'offer';
+    const w = (state.companion.wants ? state.companion.wants.active : []).find(w => ACTIVITIES[key].wants.includes(w.kind) && w.kind !== 'date' && w.kind !== 'invite');
+    return w ? 'wish' : null;
+  }
+  const offerKeys = state => state.act || state.encounter || !state.companion ? [] : Object.keys(ACTIVITIES).filter(k => lightAct(k) && !activityCheck(state, k));
   function startActivity(state, key, scene) {
     const why = activityCheck(state, key);
     if (why) return fail(why);
     const A = ACTIVITIES[key];
-    const ck = resolveAttempt(state, askOf(state, key));
-    commitAttempt(state);
+    const idea = herIdea(state, key);
+    let ck;
+    if (idea) {
+      ck = { outcome: 'success', line: `🎲 ${A.name}: ${idea === 'offer' ? 'her own idea' : 'what she wanted'} — no roll` };
+      if (state.together) state.together.offer = null;
+    } else { ck = resolveAttempt(state, askOf(state, key)); commitAttempt(state); }
     if (ck.outcome === 'refused') return { ok: true, events: [{ type: 'togetherNo', key, name: A.name, line: ck.line }] };
     let used = null;
     if (A.uses) { const it = findFor(state, A.uses, true); used = itemName(it); it.qty -= 1; state.items = items(state).filter(x => x.qty > 0); }
@@ -1342,10 +1367,10 @@
     if (A.minigame) {   // the card game is played on screen; its result comes back through finishSpeed
       const seed = hash32(state.seed, 'speed', together(state).n, Math.floor(state.time));
       together(state).speed = Object.assign(together(state).speed || { captain: 0, her: 0 }, { live: { seed, outcome: ck.outcome, line: ck.line, scene: scene !== false } });
-      return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, speed: { seed, her: speedPace(state) } }] };
+      return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, idea, speed: { seed, her: speedPace(state) } }] };
     }
     state.act = { type: 'together', key, elapsed: 0, duration: A.time, outcome: ck.outcome, line: ck.line, scene: scene !== false, used };
-    return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used }] };
+    return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used, idea }] };
   }
   // ---------- 0.9.2: ship watches — the phase of the game day ----------
   const WATCHES = ['morning', 'day', 'evening', 'night'];
@@ -3321,6 +3346,8 @@
       decor: decorItems(state).map(itemName), cosiness: cosiness(state),
       watch: watchView(state).watch, gameDay: watchView(state).day,
       canDo: state.act || state.encounter ? [] : Object.keys(ACTIVITIES).filter(k => !activityCheck(state, k)).map(k => ACTIVITIES[k].name),   // what the two of them can really do aboard right now
+      offerKeys: offerKeys(state).map(k => `${k} = ${ACTIVITIES[k].name.toLowerCase()}`),   // 0.11.5: what she can mark as her own idea
+      herOffer: herOffer(state) && !activityCheck(state, herOffer(state).key) ? ACTIVITIES[herOffer(state).key].name.toLowerCase() : null,
       cabin: state.together && state.together.cabin ? { shared: state.together.cabin.shared, open: cabinOpen(state), offer: !!(state.together.cabin.offer && state.time < state.together.cabin.offer.until) } : null,
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
@@ -3418,7 +3445,7 @@
         : e.declined ? 'You asked the captain to share a cabin; they said not yet. It stings a little, but you understand.' : 'The captain asked you to share a cabin. Not yet: you said no (the game decided; play it kindly, it is not a no to them).'];
       case 'cabinOffer': return [3, 'You feel ready to ask the captain to share your cabin, to live together aboard. Ask them, in your own words.'];
       case 'cabinLost': return [3, 'You have drifted apart, and you moved back into your own cabin. Say it, in your own way.'];
-      case 'togetherStart': return [0, `You and the captain began: ${e.name.toLowerCase()}.`];
+      case 'togetherStart': return [e.idea || e.chat ? 1 : 0, `You and the captain began: ${e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes).' : e.idea === 'wish' ? ' (what you wanted).' : '.')];
       case 'herDressed': return [1, `You changed into ${e.names.join(', ')} for the work ahead.`];
       case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'dressed': return [1, `The captain put on ${e.name}.`];
@@ -4250,7 +4277,7 @@
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
-    ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together,
+    ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys,
     ADULT_TAGS, herLikes, herLimits, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
