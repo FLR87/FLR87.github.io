@@ -698,6 +698,17 @@ test('0.11.3 course orders: the classifier names a target from the list; the gam
   assert.strictEqual(got, 'station');
 });
 
+test('0.11.4 places: she knows the wrecks and debris fields the sensors know, how many signatures are unknown, and invents no others', () => {
+  let s = null;
+  for (let sd = 1; sd < 300 && !s; sd++) { const g = SD.newGame(sd); if (g.sectorOf || SD.sectorOf(g).pois.some(p => p.kind === 'wreck')) s = g; }
+  const w = SD.sectorOf(s).pois.find(p => p.kind === 'wreck');
+  s.pois[s.sector + ':' + w.id] = { found: 0 };
+  const g = SD.getState(s);
+  const sys = C.buildPrompt({ character: { name: 'Lyra', age: 28 }, memory: { messages: [], summaries: [], facts: [], journals: [] }, settings: {}, game: g, rel: SD.relView(s), events: [], userText: 'what is out there?' }).messages[0].content;
+  assert.ok(sys.includes(`the wreck ${w.name} (a ${w.cls}; still to salvage: cargo hold, bridge, reactor)`), sys.slice(0, 200));
+  assert.ok(/Never invent other wrecks, stations or places/.test(sys));
+});
+
 test('0.5.0: during an encounter she may talk about pirates and scanners (real danger), and knows what she would choose', () => {
   const ev = { type: 'encounter', importance: 3, text: SD.eventInfo({ type: 'encounter', desc: 'A Pirate cutter cuts across our course and demands cargo.', prefer: 'Pay them off', insist: true })[1] };
   assert.ok(/You think we should: Pay them off, and you feel strongly about it/.test(ev.text));

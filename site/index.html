@@ -17,7 +17,8 @@ header .sec small{color:var(--dim);font-weight:400;margin-left:6px}
 header .cr{color:var(--warn);font-weight:600}
 main{flex:1}
 #map{width:100%;height:300px;display:block;background:#070a12;border:1px solid var(--line);border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none}
-.mapwrap{position:relative}.mapctl{position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:6px}.mapctl button{width:36px;height:36px;min-height:0;padding:0;border-radius:10px;background:#141a2acc;border:1px solid var(--line);color:var(--text);font-size:17px;line-height:1}.navarrow{position:absolute;width:30px;height:30px;border-radius:50%;background:#2b230fcc;border:1px solid #f0b44c;color:#f0b44c;display:flex;align-items:center;justify-content:center;font-size:14px;pointer-events:none}.navarrow svg{display:block}
+.mapwrap{position:relative}.mapctl{position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:6px}.mapctl button{width:36px;height:36px;min-height:0;padding:0;border-radius:10px;background:#141a2acc;border:1px solid var(--line);color:var(--text);font-size:17px;line-height:1}.sigpulse{animation:sigp 1.8s ease-in-out infinite}@keyframes sigp{50%{opacity:.35}}
+.navarrow{position:absolute;width:30px;height:30px;border-radius:50%;background:#2b230fcc;border:1px solid #f0b44c;color:#f0b44c;display:flex;align-items:center;justify-content:center;font-size:14px;pointer-events:none}.navarrow svg{display:block}
 .zoomlbl{position:absolute;left:8px;top:6px;font-size:11px;color:var(--dim);background:#141a2acc;border:1px solid var(--line);border-radius:8px;padding:2px 7px;pointer-events:none}
 .bars{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:10px 2px}
 .bar{font-size:12px;color:var(--dim)}
@@ -200,9 +201,9 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.11.3.110"></script>
-<script src="logic.js?v=0.11.3.110"></script>
-<script src="companion.js?v=0.11.3.110"></script>
+<script src="i18n.js?v=0.11.4.113"></script>
+<script src="logic.js?v=0.11.4.113"></script>
+<script src="companion.js?v=0.11.4.113"></script>
 <script>
 (function () {
 'use strict';
@@ -290,8 +291,30 @@ function handle(events) {
       case 'arrive':
         if (e.target === 'station') { line(LINES.arrive_station); sys('Docked at station.'); }
         else if (e.target === 'point') sys('Stopped in open space.');
+        else if (e.target === 'poi') sys(`Alongside the wreck ${e.name}.`);
         else { line(e.hazard ? LINES.arrive_hazard : e.ore === 'crystal' ? LINES.arrive_crystal : LINES.arrive_asteroid); sys('Arrived at ' + SD.ORES[e.ore].name + ' asteroid.'); }
         sel = null; break;
+      case 'poiFound': {   // 0.11.4
+        const who = e.how === 'probe' ? `🎲 Her drone identified it (d20 ${e.d20} + ${e.bonus} vs ${e.dc})` : e.how === 'charts' ? 'From the dead ship\'s charts' : 'Sensors';
+        sys(e.kind === 'wreck' ? `${who}: a wreck, the ${e.name}.` : `${who}: a debris field.`);
+        if (sel && sel.kind === 'sig' && sel.id === e.id) sel = e.kind === 'wreck' ? { kind: 'poi', id: e.id } : null;
+        mapKey = ''; panelKey = ''; break;
+      }
+      case 'probeFail': sys(`🎲 Her drone lost the signal: d20 ${e.d20} + ${e.bonus} vs ${e.dc}.`); break;
+      case 'scouted': sys(`Her drones went through the wreck: ${e.reactor ? 'the reactor holds a power cell' : 'the reactor is a melted shell'}${e.chart ? '; the bridge has charts' : ''}.`); break;
+      case 'salvaged':
+        if (e.found.length) sys(`Salvaged: ${e.found.map(f => `${SD.ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ')}.`);
+        if (e.left.length) sys(`No room aboard: left behind ${e.left.map(f => `${SD.ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ')}.`);
+        if (e.log) sys(`Log: lost to ${e.log.cause}; captain ${e.log.crew}.`);
+        if (e.charted) { sys('The dead ship\'s charts showed a far part of the sector.'); mapKey = ''; }
+        if (e.o2) sys(`A hatch blew: −${e.o2} oxygen.`);
+        if (e.empty) sys('The reactor is a melted shell: nothing to take.');
+        if (e.lostCell) sys('The reactor flared: the power cell is lost.');
+        if (e.dmg) { line(LINES.hazard); sys(`Hull −${e.dmg}.`); }
+        mapKey = ''; break;
+      case 'picked': sys(e.found.length ? `Picked through the debris: ${e.found.map(f => `${SD.ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ')}.` : 'Picked through the debris: nothing worth keeping.'); if (e.dmg) sys(`Hull −${e.dmg}.`); break;
+      case 'debrisHit': line(LINES.hazard); sys(`Debris hit the hull: −${e.dmg}.`); break;
+      case 'debrisClear': sys('Through the debris field without a scratch.'); break;
       case 'courseSet': sys(`Autopilot: ${e.desc}` + (e.legs > 1 ? ` · ${e.legs} legs` : '')); sel = null; mapKey = ''; break;   // 0.11.3
       case 'courseNo': sys(`No course: ${e.reason}`); break;
       case 'courseDone': sys('Autopilot: we are there.'); break;
@@ -609,7 +632,8 @@ function renderMap() {
   if (!cam || cam.sector !== state.sector || cam.seed !== state.seed) applyCam();
   const zb = Math.round(Math.log2(cam.z) * 4);
   const nav = SD.navView(state);
-  const key = JSON.stringify([state.sector, state.mined, state.scanned, sel, state.loc, mv.fog.length, mv.rocks.length, zb, nav && [nav.id, nav.step, nav.target]]);
+  const pv = SD.poisView(state);   // 0.11.4: wrecks, debris fields, signatures
+  const key = JSON.stringify([state.sector, state.mined, state.scanned, sel, state.loc, mv.fog.length, mv.rocks.length, zb, nav && [nav.id, nav.step, nav.target], pv.map(p => p.id + p.kind), state.pois && Object.keys(state.pois).length]);
   const svg = $('map'), k = 1 / cam.z;   // k: map units per screen pixel
   if (key !== mapKey) {
     mapKey = key;
@@ -635,7 +659,26 @@ function renderMap() {
       if (rr / k >= 9) h += `<text x="${a.x}" y="${(a.y + 4 * k).toFixed(1)}" fill="#0b0e17" font-size="${(10 * k).toFixed(2)}" font-weight="700" text-anchor="middle">${known ? left : '?'}</text>`;
       h += `</g>`;
     }
+    for (const p of pv) {
+      if (p.kind === 'debris') {
+        h += `<g pointer-events="none"><circle cx="${p.x}" cy="${p.y}" r="${p.rad}" fill="#8a75601c" stroke="#8a7560" stroke-dasharray="3 6" opacity=".9" vector-effect="non-scaling-stroke"/>`;
+        const q = SD.mulberry32(SD.hash32(state.seed, 'debris-draw', state.sector, p.id));
+        for (let i = 0; i < 26; i++) { const an = q() * 6.283, d = Math.sqrt(q()) * p.rad * 0.95; h += `<rect x="${(p.x + Math.cos(an) * d).toFixed(0)}" y="${(p.y + Math.sin(an) * d).toFixed(0)}" width="${((2 + q() * 3) * k).toFixed(2)}" height="${((1.5 + q() * 2) * k).toFixed(2)}" fill="#a08a70" opacity="${(0.4 + q() * 0.4).toFixed(2)}" transform="rotate(${(q() * 90).toFixed(0)} ${(p.x + Math.cos(an) * d).toFixed(0)} ${(p.y + Math.sin(an) * d).toFixed(0)})"/>`; }
+        h += `<text x="${p.x}" y="${(p.y - p.rad - 6 * k).toFixed(1)}" fill="#a08a70" font-size="${(10 * k).toFixed(2)}" text-anchor="middle">debris field</text></g>`;
+      } else if (p.kind === 'wreck') {
+        const isSel = sel && sel.kind === 'poi' && sel.id === p.id, w = SD.wreckView(state, { id: p.id, kind: 'wreck', name: p.name, cls: p.cls }) || {};
+        const done = w.sections && w.sections.every(x => x.state !== 'open');
+        h += `<g data-kind="poi" data-id="${p.id}" style="cursor:pointer" transform="translate(${p.x},${p.y}) scale(${k.toFixed(3)})" opacity="${done ? .5 : 1}"><rect x="-18" y="-14" width="36" height="28" fill="transparent"/>` +
+          `<polygon points="-12,-2 -3,-7 7,-6 13,-1 4,2 -2,6 -11,4" fill="#5d4f40" stroke="${isSel ? '#fff' : '#c9a36b'}" stroke-width="1.5"/><path d="M-1 -6 L2 -1 L-2 5" stroke="#c9a36b" stroke-width="1" fill="none"/>` +
+          `<text y="20" fill="#c9a36b" font-size="10" text-anchor="middle" data-notr>${esc(p.name)}</text></g>`;
+      }
+    }
     h += `<rect x="-400" y="-400" width="${W + 800}" height="${H + 800}" fill="url(#fogp)" mask="url(#fogm)" pointer-events="none"/>`;
+    for (const p of pv) if (p.kind === 'sig') {   // a signature in the fog: something is there
+      const isSel = sel && sel.kind === 'sig' && sel.id === p.id;
+      h += `<g data-kind="sig" data-id="${p.id}" style="cursor:pointer" transform="translate(${p.x},${p.y}) scale(${k.toFixed(3)})"><circle r="16" fill="transparent"/>` +
+        `<circle class="sigpulse" r="11" fill="#c9a36b14" stroke="${isSel ? '#fff' : '#c9a36b'}" stroke-dasharray="3 3" stroke-width="1.5"/><text y="4.5" fill="#c9a36b" font-size="13" font-weight="700" text-anchor="middle" data-notr>?</text></g>`;
+    }
     if (sel && sel.kind === 'point') h += `<g transform="translate(${sel.x},${sel.y}) scale(${k.toFixed(3)})" pointer-events="none"><circle r="9" fill="none" stroke="#4fd1c5" stroke-width="1.5"/><path d="M-14 0H-5M5 0H14M0 -14V-5M0 5V14" stroke="#4fd1c5" stroke-width="1.5"/></g>`;
     if (nav && nav.target && !nav.atTarget) {   // 0.11.2: where the tracked contract leads next
       const t = nav.target;
@@ -648,11 +691,13 @@ function renderMap() {
   }
   const p = state.pos, a = state.act;
   let ang = 0;
-  if (a && a.type === 'travel') ang = Math.atan2(a.to.y - a.from.y, a.to.x - a.from.x) * 180 / Math.PI + 90;
+  const nxt = a && a.type === 'travel' ? (a.path ? a.path[SD.alongPath(a.path, a.elapsed / a.duration).seg] : a.to) : null;   // 0.11.4: around a debris field
+  if (a && a.type === 'travel') ang = Math.atan2(nxt.y - p.y, nxt.x - p.x) * 180 / Math.PI + 90;
   const dy = state.loc.kind === 'station' && !a ? -24 * k : 0;   // park above the station label
   $('ship').setAttribute('transform', `translate(${p.x.toFixed(1)},${(p.y + dy).toFixed(1)}) scale(${k.toFixed(3)}) rotate(${ang.toFixed(0)})`);
   const route = $('route');
-  const tgt = a && a.type === 'travel' ? a.to : sel ? (sel.kind === 'station' ? sec.station : sel.kind === 'point' ? sel : sec.asteroids[sel.id]) : null;
+  const poiAt = id => (sec.pois || []).find(q => q.id === id);
+  const tgt = a && a.type === 'travel' ? nxt : sel ? (sel.kind === 'station' ? sec.station : sel.kind === 'point' ? sel : sel.kind === 'poi' || sel.kind === 'sig' ? poiAt(sel.id) : sec.asteroids[sel.id]) : null;
   const nl = $('navline'); if (nl) { nl.setAttribute('x1', p.x); nl.setAttribute('y1', p.y); }
   navArrow(nav);
   if (tgt) { route.setAttribute('x1', p.x); route.setAttribute('y1', p.y); route.setAttribute('x2', tgt.x); route.setAttribute('y2', tgt.y); route.style.display = ''; }
@@ -682,7 +727,7 @@ function mapTap(target, cx, cy) {
   lastTap = now; lastTapAt = { x: cx, y: cy };
   const g = target && target.closest && target.closest('g[data-kind]');
   let t;
-  if (g) t = g.dataset.kind === 'station' ? { kind: 'station' } : { kind: 'asteroid', id: +g.dataset.id };
+  if (g) t = g.dataset.kind === 'station' ? { kind: 'station' } : g.dataset.kind === 'poi' ? { kind: 'poi', id: g.dataset.id } : g.dataset.kind === 'sig' ? { kind: 'sig', id: g.dataset.id } : { kind: 'asteroid', id: +g.dataset.id };
   else { const w = toWorld(cx, cy); t = { kind: 'point', x: Math.round(Math.max(10, Math.min(SD.CFG.mapW - 10, w.x))), y: Math.round(Math.max(10, Math.min(SD.CFG.mapH - 10, w.y))) }; }
   const here = !state.act && t.kind !== 'point' && state.loc.kind === t.kind && state.loc.id === t.id;
   const same = sel && sel.kind === t.kind && (t.kind === 'point' ? Math.hypot(sel.x - t.x, sel.y - t.y) < 20 / cam.z : sel.id === t.id);
@@ -762,7 +807,8 @@ function renderPanel() {
         `<div class="btns one" style="margin-top:8px">${button('Continue', () => act('closeEncounter'), null, { primary: true })}</div></div>`;
     }
   } else if (a) {
-    const label = a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : a.target.kind === 'point' ? 'Heading into open space' : 'En route to asteroid')
+    const label = a.type === 'probe' ? 'Her drone is probing the signature' : a.type === 'scout' ? 'Her drones are inside the wreck' : a.type === 'salvage' ? `Salvaging: ${SD.POI.sections[a.section].name}` : a.type === 'pick' ? 'Picking through the debris'
+      : a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : a.target.kind === 'point' ? 'Heading into open space' : a.target.kind === 'poi' ? 'En route to the wreck' : 'En route to asteroid')
       : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : a.type === 'craft' ? 'Working at the workbench' : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
     const cv = SD.courseView(state);   // 0.11.3: the autopilot she flies on the captain's order
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
@@ -773,6 +819,9 @@ function renderPanel() {
     const c = SD.travelCost(state, sel);
     let title, info;
     if (sel.kind === 'station') { title = 'Station'; info = 'Trade, refuel, repair, jump.'; }
+    else if (sel.kind === 'sig') { title = 'Unknown signature'; info = 'Something at the edge of sensor range. Her drone can try to identify it from here, or fly closer.'; }
+    else if (sel.kind === 'poi') { const q = (sec.pois || []).find(x => x.id === sel.id), wv = SD.wreckView(state, q); title = `<span>Wreck</span> · <span data-notr>${esc(q.name)}</span>`; info = `<span>${esc(q.cls[0].toUpperCase() + q.cls.slice(1))}</span> · ` + (wv.sections.some(x => x.state === 'open') ? 'cargo hold, bridge, reactor: salvage them' : 'nothing left to salvage'); }
+    else if (sel.kind === 'point' && SD.inDebris(state, sel)) { title = 'Debris field'; info = 'Scrap and wreckage. Stop inside to pick through it; the hull may take a hit.'; }
     else if (sel.kind === 'point') { title = 'Open space'; info = SD.seen(state, sel.x, sel.y) ? 'Charted space, nothing marked here.' : 'Uncharted. Fly there and the sensors will chart what is around.'; }
     else {
       const t = sec.asteroids[sel.id], rv = SD.rockView(state, sec, t);
@@ -780,8 +829,11 @@ function renderPanel() {
       info = (rv.scanned ? `${rv.left} units left · ${rv.stabilityName}${rv.rich ? ' · rich vein' : ''}` : 'not scanned') + ` · ${SD.price(state, t.ore)} cr/unit here` +
         (t.hazard ? ` · <span style="color:var(--bad)">${rv.scanned ? 'hazardous' : 'looks cracked'}</span>` : '');
     }
+    const sigP = sel.kind === 'sig' ? (sec.pois || []).find(x => x.id === sel.id) : null, pr = SD.POI.probe;
     h += `<div class="card"><h3>${title}</h3><p>${info}</p><div class="btns">` +
-      button('Fly here', () => { act('startTravel', sel); }, why('startTravel', sel), { primary: true, sub: `${c.fuel} fuel · ~${Math.ceil(c.time)}s` }) +
+      (sigP ? button('Ask her to probe it', () => act('probeSignature', sel.id), why('probeSignature', sel.id), { primary: true, sub: `drone · ${pr.fuel} fuel · ${pr.time}s · d20 + ${SD.probeBonus(state)} vs ${pr.dc}` }) +
+          flyButtons({ kind: 'point', x: sigP.x, y: sigP.y }, 'Fly closer', false)
+        : flyButtons(sel)) +
       button('Cancel', () => { sel = null; panelKey = ''; mapKey = ''; render(); }) +
       `</div><div class="why"></div></div>`;
   } else if (state.loc.kind === 'station') {
@@ -823,11 +875,10 @@ function renderPanel() {
     h += `<div class="why"></div></div>`;
   } else if (state.loc.kind === 'space') {
     const back = SD.travelCost(state, { kind: 'station' });
-    h += `<div class="card"><h3>Drifting in open space</h3><p>Engines idle. Tap any target on the map to set a new course.</p><div class="btns one">` +
-      (SD.stranded(state)
-        ? button('Request tow', () => act('requestTow'), null, { sub: `lose cargo · ${SD.CFG.towFee} cr` })
-        : button('Return to station', () => act('startTravel', { kind: 'station' }), why('startTravel', { kind: 'station' }), { primary: true, sub: `${back.fuel} fuel · ~${Math.ceil(back.time)}s` })) +
-      `</div><div class="why"></div></div>`;
+    const dbr = SD.inDebris(state), P = SD.POI.debris.pick;
+    h += dbr ? `<div class="card"><h3>Inside a debris field</h3><p>Scrap and wreckage drift around the ship. Some of it is worth taking.</p><div class="btns">` +
+        button('Pick through the debris', () => act('pickDebris'), why('pickDebris'), { primary: true, sub: `${P.fuel} fuel · ${P.time}s · hull hit ${pctOf(P.hit)}` }) + backButton(false) + `</div><div class="why"></div></div>`
+      : `<div class="card"><h3>Drifting in open space</h3><p>Engines idle. Tap any target on the map to set a new course.</p><div class="btns${SD.travelCost(state, { kind: 'station' }).around ? '' : ' one'}">` + backButton() + `</div><div class="why"></div></div>`;
   } else if (state.loc.kind === 'asteroid') {
     const t = sec.asteroids[state.loc.id], rv = SD.rockView(state, sec, t);
     const back = SD.travelCost(state, { kind: 'station' });
@@ -842,16 +893,37 @@ function renderPanel() {
       (rv.scanned ? '' : button('Scan', () => act('startScan'), why('startScan'), { sub: `${SD.DRILL.scanFuel} fuel · amount, stability, veins` })) +
       button('Drill carefully', () => act('startDrill', 'careful'), why('startDrill', 'careful'), { primary: true, sub: mode('careful') }) +
       button('Drill fast', () => act('startDrill', 'fast'), why('startDrill', 'fast'), { sub: mode('fast') }) +
-      (SD.stranded(state)
-        ? button('Request tow', () => act('requestTow'), null, { sub: `lose cargo · ${SD.CFG.towFee} cr` })
-        : button('Return to station', () => act('startTravel', { kind: 'station' }), why('startTravel', { kind: 'station' }), { sub: `${back.fuel} fuel · ~${Math.ceil(back.time)}s` })) +
+      backButton(false) +
       `</div><div class="why"></div></div>`;
+  } else if (state.loc.kind === 'poi') {   // 0.11.4: alongside a wreck
+    const w = SD.wreckView(state), her = (cs().character || {}).name || 'she';
+    const refused = state.companion && SD.refusalView(state);
+    h += `<div class="card"><h3><span>Wreck</span> · <span data-notr>${esc(w.name)}</span></h3><p><span>${esc(w.cls[0].toUpperCase() + w.cls.slice(1))}</span>` +
+      (w.log ? ` · <span>lost to ${esc(w.log.cause)}</span> · <span>captain <span data-notr>${esc(w.log.crew)}</span></span>` : ' · <span>dead in space</span>') + `</p>` +
+      (w.stripIn != null ? `<p class="t2">Scavengers will be here in ~${mins(w.stripIn)} min of play.</p>` : '') + `<div class="btns">` +
+      (w.scouted || !state.companion ? '' : button('Send her drones in first', () => act('scoutWreck'), why('scoutWreck'), { sub: `${SD.POI.scout.time}s · lower risk · shows what is inside` })) +
+      w.sections.map(x => button(x.name, () => act('salvage', x.key), why('salvage', x.key), { primary: x.key === 'hold' && x.state === 'open',
+        sub: x.state === 'taken' ? 'done' : x.state === 'gone' ? 'stripped by scavengers' : `${x.time}s · risk ${pctOf(x.risk)}` + (x.o2 ? ` · −${x.o2} oxygen if a hatch blows` : '') +
+          (x.what ? ` · <span>${esc(x.what)}</span>` : '') + (x.key === 'reactor' && refused ? ` · ${esc(her)} refused this risk: overrules her` : '') })).join('') +
+      backButton(false) + `</div><div class="why"></div></div>`;
   }
   if (!enc && !(state.loc.kind === 'station' && !a && !sel && conMenu)) h += contractsStrip();
   $('panel').innerHTML = h;
   updateProgress();
 }
 let jumpMenu = false, shopMenu = false, upMenu = false, conMenu = false, dropArm = null;
+// 0.11.4: a flight across a known debris field offers a choice: through it (a hull roll) or around it (more fuel)
+const pctOf = x => Math.round(x * 100) + '%';
+function flyButtons(t, label, primary) {
+  const c = SD.travelCost(state, t);
+  if (!c) return '';
+  if (!c.around) return button(label || 'Fly here', () => act('startTravel', t), why('startTravel', t), { primary: primary !== false, sub: `${c.fuel} fuel · ~${Math.ceil(c.time)}s` });
+  return button('Fly through the debris', () => act('startTravel', t, false, false), why('startTravel', t, false, false), { sub: `${c.fuel} fuel · ~${Math.ceil(c.time)}s · hull hit ${pctOf(c.risk)}` }) +
+    button(label ? label + ' (around)' : 'Fly around it', () => act('startTravel', t, false, true), why('startTravel', t, false, true), { primary: primary !== false, sub: `${c.around.fuel} fuel · ~${Math.ceil(c.around.time)}s · ` + (c.around.risk ? `hull hit ${pctOf(c.around.risk)}` : 'safe') });
+}
+function backButton(primary) {
+  return SD.stranded(state) ? button('Request tow', () => act('requestTow'), null, { sub: `lose cargo · ${SD.CFG.towFee} cr` }) : flyButtons({ kind: 'station' }, 'Return to station', primary);
+}
 // ---------- 0.10.0: contracts ----------
 const mins = s => Math.max(1, Math.ceil(s / 60));
 function conSub() {

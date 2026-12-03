@@ -1582,7 +1582,8 @@ test('0.6.2: every material has at least two sources (stations and loot), and ra
   const add = (def, src) => { (sources[def] = sources[def] || new Set()).add(src); };
   for (const [t, st] of Object.entries(SD.STATIONS)) for (const k of st.makes) add('mat.' + k, 'station:' + t);
   for (const L of SD.LOOT.drill) add(L.def, 'drill');
-  for (const src of ['wreck', 'pirates', 'distress']) for (const x of SD.LOOT[src].items) add(x.def, src);
+  for (const src of ['wreck', 'pirates', 'distress', 'debris']) for (const x of SD.LOOT[src].items) add(x.def, src);
+  add('mat.datalog', 'salvage'); add('mat.powercell', 'salvage');   // 0.11.4: a wreck's bridge and reactor
   for (const def of Object.keys(SD.ITEM_DEFS).filter(d => d.startsWith('mat.'))) {
     assert.ok(sources[def] && sources[def].size >= 2, `${def}: ${[...(sources[def] || [])]}`);
   }
@@ -2879,6 +2880,137 @@ test('0.11.3 course orders: an encounter on the way turns the autopilot off', ()
     if (ev.some(e => e.type === 'encounter')) stopped = ev.find(e => e.type === 'courseStopped');
   }
   assert.ok(stopped && stopped.why === 'encounter', JSON.stringify(stopped));
+});
+
+// ---------- 0.11.4: points of interest ----------
+const seedWith = pred => { for (let sd = 1; sd < 400; sd++) { const s = SD.newGame(sd); if (pred(SD.sectorOf(s), s)) return s; } throw new Error('no such seed'); };
+const wreckOf = s => SD.sectorOf(s).pois.find(p => p.kind === 'wreck');
+const debrisOf = s => SD.sectorOf(s).pois.find(p => p.kind === 'debris');
+const atWreck = (s, w) => { s.pois[s.sector + ':' + w.id] = { found: s.time }; s.loc = { kind: 'poi', id: w.id }; s.pos = { x: w.x, y: w.y }; };
+
+test('0.11.4 places: wrecks and debris fields come from their own stream — rocks and stations stay where they were; nothing on the station', () => {
+  for (let sd = 1; sd < 60; sd++) for (let d = 0; d < 3; d++) {
+    const sec = SD.genSector(sd, d);
+    for (const p of sec.pois) {
+      assert.ok(Math.hypot(p.x - sec.station.x, p.y - sec.station.y) > 260, 'not on the station');
+      for (const f of sec.fields) assert.ok(Math.hypot(p.x - f.x, p.y - f.y) > f.rad + 70, 'not inside a rock field');
+    }
+    assert.deepStrictEqual(SD.genSector(sd, d).pois, sec.pois, 'the same every time');
+  }
+  // deeper sectors always have a wreck and a debris field
+  for (let sd = 1; sd < 30; sd++) { const p = SD.genSector(sd, 2).pois; assert.ok(p.some(x => x.kind === 'wreck') && p.some(x => x.kind === 'debris')); }
+});
+
+test('0.11.4 signatures: a place near the charted edge shows as "?"; her drone can identify it (a roll fixed at the start) or the ship flies closer', () => {
+  const s = seedWith((sec, g) => { const w = sec.pois.find(p => p.kind === 'wreck'); return w && !SD.poiKnown(g, w) && Math.hypot(w.x - sec.station.x, w.y - sec.station.y) > SD.CFG.homeSense + 120; });
+  const w = wreckOf(s), st = SD.stationPos(s);
+  assert.ok(!SD.poisView(s).some(p => p.id === w.id), 'too far: nothing on the map yet');
+  assert.ok(!SD.startTravel(s, { kind: 'poi', id: w.id }).ok, 'cannot fly to what is not known');
+  // chart a circle just short of it: a signature
+  const dx = w.x - st.x, dy = w.y - st.y, L = Math.hypot(dx, dy);
+  SD.reveal(s, w.x - dx / L * 200, w.y - dy / L * 200, 120);
+  const sig = SD.poisView(s).find(p => p.id === w.id);
+  assert.ok(sig && sig.kind === 'sig' && !sig.known, 'a signature');
+  let found = null;
+  for (let i = 0; i < 12 && !found; i++) {
+    const r = SD.probeSignature(s, w.id);
+    assert.ok(r.ok, r.reason);
+    assert.ok(s.act.type === 'probe' && typeof s.act.ok === 'boolean');
+    const fixed = s.act.ok, t = SD.deserialize(SD.serialize(s));
+    assert.strictEqual(t.act.ok, fixed, 'a reload does not re-roll');
+    const ev = run(s, 8);
+    found = ev.find(e => e.type === 'poiFound');
+    if (!found) assert.ok(ev.some(e => e.type === 'probeFail'));
+  }
+  assert.ok(found && found.how === 'probe' && found.name === w.name);
+  assert.ok(SD.poiKnown(s, w));
+  assert.ok(SD.startTravel(s, { kind: 'poi', id: w.id }).ok, 'now the ship can fly there');
+});
+
+test('0.11.4 a wreck: three sections, each once; her drones scout first (less risk, the contents show); the bridge log goes to her memory', () => {
+  const s = seedWith(sec => sec.pois.some(p => p.kind === 'wreck' && p.reactor));
+  const w = SD.sectorOf(s).pois.find(p => p.kind === 'wreck' && p.reactor);
+  atWreck(s, w);
+  let v = SD.wreckView(s);
+  assert.deepStrictEqual(v.sections.map(x => x.key), ['hold', 'bridge', 'reactor']);
+  assert.ok(v.sections.every(x => x.what === null), 'unknown before the drones go in');
+  const r0 = v.sections.find(x => x.key === 'reactor').risk;
+  assert.ok(SD.scoutWreck(s).ok); run(s, 9);
+  v = SD.wreckView(s);
+  assert.ok(v.scouted && v.sections.find(x => x.key === 'reactor').what === 'an intact power cell');
+  assert.ok(v.sections.find(x => x.key === 'reactor').risk < r0, 'scouted: less risk');
+  assert.ok(!SD.scoutWreck(s).ok, 'once');
+  // the hold
+  assert.ok(SD.salvage(s, 'hold').ok);
+  let ev = run(s, 13);
+  const hold = ev.find(e => e.type === 'salvaged');
+  assert.ok(hold && hold.section === 'hold' && hold.found.length > 0);
+  assert.ok(!SD.salvage(s, 'hold').ok, 'taken');
+  // the bridge: a log chip and the story
+  assert.ok(SD.salvage(s, 'bridge').ok);
+  ev = run(s, 11);
+  const br = ev.find(e => e.type === 'salvaged');
+  assert.ok(br.log && br.log.crew === w.crew && SD.countItem(s, 'mat.datalog', 'ship') === 1);
+  const info = SD.eventInfo(br);
+  assert.ok(info[0] === 2 && info[1].includes(w.crew) && info[1].includes(w.cause));
+  assert.ok(SD.getState(s).places.some(x => x.includes(w.name)), 'she knows the wreck');
+  assert.ok(SD.getState(s).location.includes(w.name));
+});
+
+test('0.11.4 the reactor: a big prize with a big risk; overruling her refusal costs trust; scavengers strip the hold, then the bridge', () => {
+  const s = seedWith(sec => sec.pois.some(p => p.kind === 'wreck' && p.reactor));
+  const w = SD.sectorOf(s).pois.find(p => p.kind === 'wreck' && p.reactor);
+  atWreck(s, w);
+  s.companion.refusal = { goal: 'risk:drill', t: 0, until: s.time + 600, overruled: 0 };
+  const tr = s.companion.rel.trust;
+  const r = SD.salvage(s, 'reactor');
+  assert.ok(r.ok && r.events.some(e => e.type === 'overruled'));
+  assert.ok(s.companion.rel.trust < tr, 'overruling her costs trust');
+  const ev = run(s, 17).find(e => e.type === 'salvaged');
+  assert.ok(ev.lostCell ? ev.dmg > 0 : SD.countItem(s, 'mat.powercell', 'ship') === 1);
+  // scavengers
+  const t = SD.newGame(s.seed), w2 = wreckOf(t);
+  atWreck(t, w2);
+  t.time += SD.POI.strip[0] * SD.REL.gameDay + 1;
+  let v = SD.wreckView(t);
+  assert.strictEqual(v.sections.find(x => x.key === 'hold').state, 'gone');
+  assert.strictEqual(v.sections.find(x => x.key === 'bridge').state, 'open');
+  assert.ok(/Scavengers/.test(SD.salvage(t, 'hold').reason));
+  t.time += SD.REL.gameDay;
+  assert.strictEqual(SD.wreckView(t).sections.find(x => x.key === 'bridge').state, 'gone');
+  assert.strictEqual(SD.wreckView(t).sections.find(x => x.key === 'reactor').state, 'open', 'nobody touches a live reactor');
+});
+
+test('0.11.4 debris fields: through it is a hull roll fixed at departure; around costs more fuel and is safe; inside you can pick through it a few times a day', () => {
+  const s = seedWith((sec, g) => { const d = sec.pois.find(p => p.kind === 'debris'); return d && d.x - d.rad - 60 > 20 && d.x + d.rad + 60 < SD.CFG.mapW - 20; });
+  const d = debrisOf(s);
+  s.pois[s.sector + ':' + d.id] = { found: 0 };
+  s.loc = { kind: 'space' }; s.pos = { x: d.x - d.rad - 50, y: d.y };
+  const tgt = { kind: 'point', x: d.x + d.rad + 50, y: d.y };
+  const c = SD.travelCost(s, tgt);
+  assert.ok(c.debris.length === 1 && c.risk > 0 && c.around, 'a crossing and a way around');
+  assert.ok(c.around.fuel >= c.fuel && c.around.time > c.time && c.around.risk === 0);
+  // through: the hit is decided at departure
+  const a = SD.deserialize(SD.serialize(s));
+  assert.ok(SD.startTravel(a, tgt, false, false).ok);
+  const dmg = a.act.debris[0].dmg, hull = a.ship.hull;
+  const ev = run(a, 60);
+  assert.ok(ev.some(e => e.type === (dmg ? 'debrisHit' : 'debrisClear')));
+  assert.strictEqual(a.ship.hull, hull - dmg);
+  // around: a waypoint, the field is never entered
+  const b = SD.deserialize(SD.serialize(s));
+  assert.ok(SD.startTravel(b, tgt, false, true).ok);
+  assert.ok(b.act.path && b.act.path.length >= 3 && !b.act.debris);
+  for (let i = 0; i < 400 && b.act; i++) { SD.tick(b, 0.25); assert.ok(Math.hypot(b.pos.x - d.x, b.pos.y - d.y) >= d.rad - 1, 'never inside'); }
+  // the autopilot goes around by itself
+  const cdir = SD.deserialize(SD.serialize(s));
+  assert.ok(SD.startTravel(cdir, tgt, true).ok && cdir.act.path);
+  // picking through it
+  const p = SD.deserialize(SD.serialize(s)); p.pos = { x: d.x, y: d.y };
+  assert.ok(SD.inDebris(p));
+  for (let i = 0; i < SD.POI.debris.pick.perDay; i++) { assert.ok(SD.pickDebris(p).ok); run(p, 11); }
+  assert.ok(/Picked clean/.test(SD.pickDebris(p).reason));
+  assert.ok(SD.countItem(p, 'mat.scrap', 'ship') + SD.countItem(p, 'mat.polymer', 'ship') + SD.countItem(p, 'mat.electronics', 'ship') + SD.countItem(p, 'mat.servo', 'ship') > 0);
 });
 
 for (const [name, fn] of tests) {
