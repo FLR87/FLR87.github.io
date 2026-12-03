@@ -182,6 +182,26 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
 .item .a{display:flex;gap:6px;margin-top:6px}
 .item .a button{min-height:34px;padding:4px 10px;font-size:12px}
 .mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+/* 0.12.2 density pass (owner 03.12, approved before/after): same places, less air; buttons not below 40px, text not below 13px */
+html,body{font-size:14px;line-height:1.38}
+header{padding:8px 2px 4px}
+.card{padding:9px 10px;margin:6px 0;border-radius:10px}
+.card h3{font-size:14.5px;margin:0 0 3px}
+.card p{font-size:13px;margin:0 0 6px}
+.btns{gap:5px}
+button{padding:7px 8px;min-height:40px;border-radius:9px;line-height:1.25}
+button small{margin-top:1px}
+.bars{gap:5px 12px;margin:6px 2px}
+.bar .track{height:5px;margin-top:2px}
+nav{gap:5px;padding:6px 0 8px}
+nav button{min-height:40px;padding:6px}
+.jbar{padding:7px 10px;min-height:36px}
+.rooms{gap:6px}.room{padding:8px;border-radius:10px}.room h4{margin:0 0 4px}.room button{min-height:38px}
+.msg{padding:6px 9px;font-size:13.5px}
+.chatlog{gap:4px}
+td,th{padding:4px 3px}
+.screen{padding-top:4px}
+.cbhead{padding:2px 2px 6px}
 </style>
 </head>
 <body>
@@ -220,9 +240,9 @@ button.chip.on{border-color:var(--accent);color:var(--accent)}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.12.2.133"></script>
-<script src="logic.js?v=0.12.2.133"></script>
-<script src="companion.js?v=0.12.2.133"></script>
+<script src="i18n.js?v=0.12.2.134"></script>
+<script src="logic.js?v=0.12.2.134"></script>
+<script src="companion.js?v=0.12.2.134"></script>
 <script>
 (function () {
 'use strict';

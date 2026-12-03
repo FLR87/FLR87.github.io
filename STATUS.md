@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.12.2.133** · Boarding: the captain's body, belt kits, a turn-based fight on foot after a won pirate fight · 2026-12-03
+Build: **0.12.2.134** · Boarding: the captain's body, belt kits, a turn-based fight on foot after a won pirate fight · 2026-12-03
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -34,7 +34,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 2. Layer 0.13 (later): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
 3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
 4. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
-5. Owner's request 03.12: make the whole interface denser like the boarding screen (smaller paddings, button height ~40px, text not below 13px), keeping where things are. **Show before/after screenshots first, publish only after approval.**
+5. ✓ Density pass (owner approved the before/after 03.12): one CSS block at the end of the page style — buttons 40px, smaller paddings and gaps, base text 14px; the places of things unchanged. On a phone the whole station panel, the whole hold and her cabin's actions now fit on one screen.
 6. Owner's notes 03.12 (in memory too): (a) when she invites the captain somewhere in chat (her cabin), the game should follow — an invite in meta, checked by code, "Go / Stay", the current room in the prompt; (b) a farce in intimacy (wrong act named, a success played as a refusal): prompt and classifier fixed in 0.12.2; a refusal now holds for one watch of game time.
 7. Later (owner's request 03.12): the Ship tab is getting crowded — split it into sub-tabs. **Show an interface preview to the owner first, build only after approval.**
 
