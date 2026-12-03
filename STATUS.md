@@ -26,7 +26,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. Layer 0.10 — procedural contracts and NPCs (proposal, TZ section «Процедурні квести й NPC»; to agree with the owner first).
+1. Layer 0.10 — procedural contracts and NPCs (proposal, TZ section «Процедурні квести й NPC»; to agree with the owner first). Agreed 03.12: short NPC ↔ her exchanges (one line each, only at notable moments), with a Settings switch AI / templates / off.
 2. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
 3. Later: skills for the captain and for her (TZ «Прогресія»), module variants, graphics.
 
