@@ -1026,7 +1026,40 @@ test('0.12.4: a short everyday line gets a short answer; a long one, an attempt 
 
 (async () => {
   let passed = 0;
-  for (const [name, fn] of tests) {
+  test('0.12.6: she can suggest where to fly — "go" in meta; the captain\'s "yes" in chat sets the course she named', async () => {
+  let seen = '', cls = '';
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) { cls = msgs[0].content; return { text: '{"attempt":false,"course":"her"}', cost: 0 }; }
+    seen = msgs.map(m => m.content).join('\n');
+    return { text: 'Let us check the outer rocks.\n<meta>{"mood":"excited","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null,"offer":null,"go":"ore:ice"}</meta>', cost: 0 };
+  } };
+  const { s, comp } = setup(llm); s.time = 5000; s.companion.wants.active = [];
+  const first = await comp.chat('What now?', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
+  assert.strictEqual(first.meta.go, 'ore:ice');
+  assert.ok(/Where you can suggest taking the ship \(key = where; .*\): .*ore:ice = fly to the nearest Ice rock/.test(seen), 'she is given the keys');
+  assert.ok(/"go":null/.test(seen));
+  assert.strictEqual(SD.applyCompanionMeta(s, first.meta).go, 'ore:ice');
+  assert.strictEqual(SD.getState(s).herGo, 'to the nearest Ice rock');
+  // the captain says yes: the classifier marks "her", the game sets the course
+  let set = null;
+  const onCourse = to => { const r = to === 'her' ? SD.followGo(s) : SD.orderCourse(s, to); set = r.events; SD.recordEvents(s, r.events); return SD.drainEvents(s); };
+  await comp.chat('Давай', SD.getState(s), [], SD.relView(s), { decide: decideWith(s), onCourse, herGo: SD.herGo(s).desc });
+  assert.ok(/has just suggested flying to the nearest Ice rock/.test(cls) && /"course":"her"/.test(cls));
+  assert.ok(set && set[0].type === 'courseSet' && set[0].her && s.course, JSON.stringify(set));
+  assert.ok(/It was your idea and the captain said yes/.test(seen));
+  // a bad key from the model is only a shape: junk is dropped before the game sees it
+  assert.strictEqual(C.parseReply('Hi\n<meta>{"mood":"calm","go":"DROP TABLE"}</meta>').meta.go, undefined);
+  // the stub hears "так" as yes only when she has just suggested a flight
+  const u = setup(); u.s.time = 5000; let got = null;
+  SD.setGo(u.s, 'ore:ice');
+  await u.comp.chat('Так', SD.getState(u.s), [], SD.relView(u.s), { decide: decideWith(u.s), onCourse: t => { got = t; return []; }, herGo: SD.herGo(u.s) ? SD.herGo(u.s).desc : 'x' });
+  assert.strictEqual(got, 'her');
+  got = null;
+  await u.comp.chat('Так', SD.getState(u.s), [], SD.relView(u.s), { decide: decideWith(u.s), onCourse: t => { got = t; return []; } });
+  assert.strictEqual(got, null);
+});
+
+for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
   }

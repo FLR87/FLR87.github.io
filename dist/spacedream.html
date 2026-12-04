@@ -91,6 +91,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .note.want{color:#ffd27a}
 .note.cap{color:var(--dim);font-style:italic}
 .card.enc{border-color:var(--warn)}
+.card.idea{border-color:var(--accent)}
 .report{align-self:stretch;white-space:pre-wrap;font-size:12px;line-height:1.5;color:var(--text);background:var(--panel2);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;font-variant-numeric:tabular-nums}
 .flog{font-size:12px;color:var(--dim);margin-top:6px;display:grid;gap:2px}
 .range{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0 2px}
@@ -2310,6 +2311,17 @@ I18N.add('ru', {
   "alarm: quiet": "тревога: тихо", "alarm: uneasy": "тревога: неспокойно", "alarm: close": "тревога: близко", "alarm: raised": "тревога: поднята",
   "Scavengers": "Мусорщики",
 });
+// 0.12.6: her idea of where to fly (a button on the panel)
+I18N.add('ru', {
+  "her idea": "её идея", "Fly {x}": "Лететь {x}", "Let's fly": "Летим", "Let's do it": "Давай", "Not now": "Не сейчас",
+  "autopilot · ~{#n} fuel": "автопилот · ~{n} топлива", "her idea: no roll": "её идея: без броска", "Not now: {x}": "Не сейчас: {x}",
+  "Autopilot (her idea): {x}": "Автопилот (её идея): {x}",
+  "to the wreck {x}": "к обломку {x}", "to the outpost {x}": "к аванпосту {x}", "to the pirate lair {x}": "к пиратскому логову {x}",
+  "En route to the pirate lair": "Летим к пиратскому логову",
+  "No such place is charted in this sector.": "В этом секторе нет такого разведанного места.",
+  "Her idea is no longer on the table.": "Её идея уже неактуальна.",
+  "Nothing to turn down.": "Не от чего отказываться.",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4170,6 +4182,17 @@ I18N.add('uk', {
   "alarm: quiet": "тривога: тихо", "alarm: uneasy": "тривога: неспокійно", "alarm: close": "тривога: близько", "alarm: raised": "тривога: здійнята",
   "Scavengers": "Сміттярі",
 });
+// 0.12.6: her idea of where to fly (a button on the panel)
+I18N.add('uk', {
+  "her idea": "її ідея", "Fly {x}": "Летіти {x}", "Let's fly": "Летимо", "Let's do it": "Давай", "Not now": "Не зараз",
+  "autopilot · ~{#n} fuel": "автопілот · ~{n} палива", "her idea: no roll": "її ідея: без кидка", "Not now: {x}": "Не зараз: {x}",
+  "Autopilot (her idea): {x}": "Автопілот (її ідея): {x}",
+  "to the wreck {x}": "до уламка {x}", "to the outpost {x}": "до аванпоста {x}", "to the pirate lair {x}": "до піратського лігва {x}",
+  "En route to the pirate lair": "Летимо до піратського лігва",
+  "No such place is charted in this sector.": "У цьому секторі немає такого розвіданого місця.",
+  "Her idea is no longer on the table.": "Її ідея вже неактуальна.",
+  "Nothing to turn down.": "Немає від чого відмовлятися.",
+});
 
 </script>
 <script>
@@ -4178,7 +4201,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.5.152';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.6.153';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -4993,11 +5016,12 @@ I18N.add('uk', {
     const HINTS = ['return_to_station', 'refuel', 'repair', 'sell_cargo', 'avoid_hazard', 'explore', 'rest'];
     const hint = meta && HINTS.includes(meta.hint) ? meta.hint : null;
     const offer = meta && typeof meta.offer === 'string' ? setOffer(state, meta.offer) : null;   // 0.11.5: checked by the game
+    const go = meta && typeof meta.go === 'string' ? setGo(state, meta.go) : null;   // 0.12.6: the same for a flight
     if (Object.keys(applied).length) {
       pushCompanionEvent(state, 'rel', 1, 'Relationship: ' + Object.entries(applied).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ') + ' (how the talk went)');
       updateStage(state);
     }
-    return { applied, mood: c.mood, hint, offer };
+    return { applied, mood: c.mood, hint, offer, go };
   }
 
   // ---------- meaning layer: things that exist, her condition, her real help ----------
@@ -8508,9 +8532,9 @@ I18N.add('uk', {
     f.flee = 0;
     return f;
   }
-  function sneakMods(state) {
+  function sneakMods(state, p) {
     const H = state.companion && !injured(state) ? herCrew(state) : null;
-    return [{ v: H ? Math.floor(H.lv.drones / 20) : 0, label: 'her drones' }, { v: -bossOf(state, atLair(state)).grudge, label: 'they watch for you' }];
+    return [{ v: H ? Math.floor(H.lv.drones / 20) : 0, label: 'her drones' }, { v: -bossOf(state, p || atLair(state)).grudge, label: 'they watch for you' }];
   }
   const sneakDc = state => LAIR.sneak.dc + Math.floor(sectorOf(state).depth / 2);
   function lairSay(state, p) {
@@ -8528,7 +8552,7 @@ I18N.add('uk', {
     const odds = up ? fightOdds(state, lairGuard(state), 1, 'lair' + b.garrison) : null;
     return { name: p.name, boss: { name: bossName(state, p), trait: id.trait, met: b.met, paid: b.paid, fled: b.fled, beaten: b.beaten, grudge: b.grudge, gone: !!b.gone, newIn: b.gone ? Math.max(0, b.gone + LAIR.newBoss * REL.gameDay - state.time) : 0 },
       say: lairSay(state, p), guard: up, guardIn: up ? 0 : Math.max(0, b.guardDown - state.time), toll: { price: tollPrice(state, p), active: tollActive(state, p), left: Math.max(0, b.toll - state.time) },
-      sneak: up ? { chance: checkChance(state, 'piloting', sneakDc(state), sneakMods(state)).ok } : null, fight: odds ? { win: odds.win, lose: odds.lose } : null,
+      sneak: up ? { chance: checkChance(state, 'piloting', sneakDc(state), sneakMods(state, p)).ok } : null, fight: odds ? { win: odds.win, lose: odds.lose } : null,
       deck: { n: P.n, visits: D.visits, seen: Object.values(D.rooms).filter(r => r.seen).length, o2: SORTIE.o2, air: suitAir(state) } };
   }
   function lairLine(state, p) {
@@ -9079,19 +9103,20 @@ I18N.add('uk', {
   const COURSE = { reserve: 5, minO2: 25, targets: ['contract', 'station', 'inward', 'outward', 'stop'] };
   const COURSE_ASK = { contract: 'to the tracked contract', station: 'to the station', inward: 'one sector inward', outward: 'one sector outward', stop: 'to stop' };
   const COURSE_WHY = { order: 'the captain stopped it', encounter: 'something in our path', fuel: 'fuel is too low for the rest of the way', oxygen: 'oxygen is low', towed: 'we were towed', nothing: 'no charted rock left to scan here', failed: 'the next leg could not start' };
-  function courseTargetOk(to) { return typeof to === 'string' && (COURSE.targets.includes(to) || (/^ore:[a-z]+$/.test(to) && !!ORES[to.slice(4)])); }
+  function courseTargetOk(to) { return typeof to === 'string' && (COURSE.targets.includes(to) || (/^ore:[a-z]+$/.test(to) && !!ORES[to.slice(4)]) || /^place:[a-z0-9]{1,8}$/.test(to)); }   // 0.12.6: place:<id> = a known wreck, outpost or lair here
   function rockToScan(state) {
     const sec = sectorOf(state), p = state.pos;
     return sec.asteroids.filter(x => rockSeen(state, x) && !scanned(state, sec, x))
       .sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0] || null;
   }
   function legWords(l) {
-    return l.k === 'jump' ? `FTL ${l.dir > 0 ? 'outward' : 'inward'}` : l.k === 'scanRock' ? 'a rock to scan' : l.target.kind === 'station' ? 'the station' : `${ORES[l.ore].name} rock`;
+    return l.k === 'jump' ? `FTL ${l.dir > 0 ? 'outward' : 'inward'}` : l.k === 'scanRock' ? 'a rock to scan' : l.target.kind === 'station' ? 'the station' : l.target.kind === 'poi' ? l.name : `${ORES[l.ore].name} rock`;
   }
   function planCourse(state, to) {
     if (!courseTargetOk(to) || to === 'stop') return fail('Unknown course.');
     if (state.encounter) return fail('Not now: deal with what is in front of the ship first.');
     if (state.act && state.act.type !== 'travel') return fail('Busy: finish the current operation first.');
+    if (state.sortie) return fail('You are inside a wreck: get back to the ship first.');
     const atStation = docked(state) && !state.act;
     const toStation = atStation ? [] : [{ k: 'fly', target: { kind: 'station' } }];
     let legs, desc;
@@ -9111,6 +9136,11 @@ I18N.add('uk', {
       else if (r.here) { if (atStation) return fail('We are already here: hand it over at the station.'); legs = toStation; }
       if (r.goal === 'scan' && r.here && !rockToScan(state)) return fail('No charted rock left to scan here: explore the sector first.');
       desc = `to the contract: ${contractTitle(state, a)}`;
+    } else if (to.startsWith('place:')) {   // 0.12.6: a place she suggested (or the captain named) in this sector
+      const q = poiById(state, to.slice(6));
+      if (!q || !PLACE_WORD[q.kind] || !poiKnown(state, q)) return fail('No such place is charted in this sector.');
+      if (state.loc.kind === 'poi' && state.loc.id === q.id && !state.act) return fail('We are already here.');
+      legs = [{ k: 'fly', target: { kind: 'poi', id: q.id }, name: q.name }]; desc = `to ${PLACE_WORD[q.kind]} ${q.name}`;
     } else {
       const ore = to.slice(4), sec = sectorOf(state), p = state.pos;
       const rocks = sec.asteroids.filter(x => x.ore === ore && rockSeen(state, x) && asteroidLeft(state, sec, x) > 0 && !(state.loc.kind === 'asteroid' && state.loc.id === x.id))
@@ -9157,6 +9187,54 @@ I18N.add('uk', {
     const evs = [{ type: 'courseSet', to, desc: plan.desc, route: plan.route, legs: plan.legs.length }];
     return { ok: true, events: evs.concat(courseLeg(state)) };
   }
+  // ---------- 0.12.6: her idea of where to go — the model names a key from the game's list, the code checks it ----------
+  // She says "let's fly to the wreck" in her own words; the game shows the captain one button for it (and one for "not now").
+  // Nothing moves until the captain says yes: then it is the same autopilot course as an order (planCourse / orderCourse).
+  const GO = { lasts: 150 };
+  const PLACE_WORD = { wreck: 'the wreck', outpost: 'the outpost', lair: 'the pirate lair' };
+  function goTargets(state) {
+    if (!state.companion || state.encounter || state.sortie || (state.act && state.act.type !== 'travel')) return [];
+    const keys = ['station', 'contract', 'inward', 'outward'].concat(ORE_KEYS.map(o => 'ore:' + o),
+      poisOf(state).filter(q => PLACE_WORD[q.kind] && poiKnown(state, q)).map(q => 'place:' + q.id));
+    const out = [];
+    for (const key of keys) { const p = planCourse(state, key); if (p.ok) out.push({ key, desc: p.desc }); }
+    return out;
+  }
+  function setGo(state, key) {
+    if (!state.companion || !courseTargetOk(key) || key === 'stop') return null;
+    const p = planCourse(state, key);
+    if (!p.ok) return null;
+    together(state).go = { key, desc: p.desc, until: Math.floor(state.time) + GO.lasts };
+    return key;
+  }
+  function herGo(state) {
+    const g = state.together && state.together.go;
+    if (!g || state.time >= g.until) return null;
+    const p = planCourse(state, g.key);
+    return p.ok ? { key: g.key, desc: p.desc, route: p.route, fuel: p.fuel } : null;
+  }
+  function followGo(state) {
+    const g = herGo(state);
+    if (!g) return fail('Her idea is no longer on the table.');
+    state.together.go = null;
+    const r = orderCourse(state, g.key);
+    for (const e of r.events) if (e.type === 'courseSet') e.her = true;
+    return r;
+  }
+  // the captain's "not now" to her idea (a flight or a light activity): no roll, a small note for her memory
+  function dropIdea(state, what) {
+    const t = state.together;
+    if (what === 'go' && t && t.go) { const desc = t.go.desc; t.go = null; return { ok: true, events: [{ type: 'ideaNo', what, desc }] }; }
+    if (what === 'offer' && t && t.offer) { const name = ACTIVITIES[t.offer.key].name; t.offer = null; return { ok: true, events: [{ type: 'ideaNo', what, desc: name.toLowerCase() }] }; }
+    return fail('Nothing to turn down.');
+  }
+  // what the panel shows: her open ideas the captain can say yes to right now
+  function ideasView(state) {
+    const out = [], g = herGo(state), o = herOffer(state);
+    if (g) out.push({ what: 'go', key: g.key, desc: g.desc, route: g.route, fuel: g.fuel });
+    if (o && offerKeys(state).includes(o.key)) out.push({ what: 'offer', key: o.key, desc: ACTIVITIES[o.key].name });
+    return out;
+  }
   function cancelCourse(state) {
     if (!state.course) return fail('No autopilot course.');
     const desc = state.course.desc; state.course = null;
@@ -9189,7 +9267,7 @@ I18N.add('uk', {
     if (a && a.type === 'travel') { location = 'in flight'; target = a.target.kind === 'station' ? 'heading to the station' : 'heading to an asteroid'; }
     if (a && a.type === 'drill') location = 'drilling an asteroid';
     if (a && a.type === 'jump') location = 'charging the FTL jump';
-    if (a && a.type === 'travel' && a.target.kind === 'poi') target = 'heading to a wreck';
+    if (a && a.type === 'travel' && a.target.kind === 'poi') target = 'heading to ' + (PLACE_WORD[(poiById(state, a.target.id) || {}).kind] || 'a wreck');
     if (a && a.type === 'travel' && a.target.kind === 'point') target = 'heading into open space';
     if (state.loc.kind === 'poi') { const w = poiById(state, state.loc.id); location = w ? (w.kind === 'outpost' ? `docked at the outpost ${w.name}` : w.kind === 'lair' ? `holding off the pirate lair ${w.name}` + (bossOf(state, w).gone ? ' (its leader is beaten; the place is quiet)' : guardUp(state, w) ? ` (its guard ship watches the dock${tollActive(state, w) ? '; your toll is paid' : ''})` : ' (its guard ship is out of the fight: the dock is open)') : `alongside the wreck ${w.name}`) : location; }
     if (state.loc.kind === 'space' && inNebula(state)) location += ` (inside the nebula ${inNebula(state).name}: the sensors are nearly blind)`;
@@ -9225,6 +9303,8 @@ I18N.add('uk', {
       canDo: state.act || state.encounter || state.sortie ? [] : Object.keys(ACTIVITIES).filter(k => !activityCheck(state, k)).map(k => ACTIVITIES[k].name),   // what the two of them can really do aboard right now
       offerKeys: offerKeys(state).map(k => `${k} = ${ACTIVITIES[k].name.toLowerCase()}`),   // 0.11.5: what she can mark as her own idea
       herOffer: herOffer(state) && !activityCheck(state, herOffer(state).key) ? ACTIVITIES[herOffer(state).key].name.toLowerCase() : null,
+      goKeys: goTargets(state).map(g => `${g.key} = fly ${g.desc}`),   // 0.12.6: where she can suggest flying (checked by the game)
+      herGo: herGo(state) ? herGo(state).desc : null,
       cabin: state.together && state.together.cabin ? { shared: state.together.cabin.shared, open: cabinOpen(state), offer: !!(state.together.cabin.offer && state.time < state.together.cabin.offer.until) } : null,
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
@@ -9296,7 +9376,8 @@ I18N.add('uk', {
       case 'outpostCharts': return [1, `The keeper of ${e.name} sold us the sector's charts.`];
       case 'rumour': return [2, `${e.keeper} told us a rumour: ${e.what} in sector ${e.sector} (depth ${e.depth}). It is on our charts now.`];
       case 'outpostNeed': return [2, `We brought ${e.what} to ${e.keeper} at the outpost ${e.name}; they paid ${e.pay} cr and were glad of it.`];
-      case 'courseSet': return [2, `At the captain's word you set the autopilot ${e.desc} (${e.route}). The game flies it leg by leg and stops for trouble.`];
+      case 'courseSet': return [2, (e.her ? `It was your idea and the captain said yes: you set the autopilot ${e.desc}` : `At the captain's word you set the autopilot ${e.desc}`) + ` (${e.route}). The game flies it leg by leg and stops for trouble.`];
+      case 'ideaNo': return [1, `You suggested ${e.what === 'go' ? 'flying ' + e.desc : e.desc}; the captain said "not now". No hard feelings: it was only an idea.`];
       case 'courseNo': return [2, `The captain asked you to fly ${COURSE_ASK[e.to] || (String(e.to).startsWith('ore:') ? 'to a ' + String(e.to).slice(4) + ' rock' : e.to)}, but the game cannot set that course: ${e.reason}`];
       case 'courseDone': return [1, `The autopilot got us there: ${e.desc}.`];
       case 'courseStopped': return [e.why === 'order' ? 1 : 2, `The autopilot is off (${COURSE_WHY[e.why] || e.why}${e.reason ? ': ' + e.reason : ''}); the captain has the helm.`];
@@ -9714,7 +9795,7 @@ I18N.add('uk', {
     if (!auto) state.course = null;   // 0.11.3: the captain takes the helm
     if (target.kind === state.loc.kind && target.id === state.loc.id && target.kind !== 'point') return fail('Already here.');
     if (target.kind === 'asteroid') { const ra = sectorOf(state).asteroids[target.id]; if (ra && !rockSeen(state, ra)) return fail('Not charted yet: fly closer first.'); }
-    if (target.kind === 'poi') { const q = poiById(state, target.id); if (!q || (q.kind !== 'wreck' && q.kind !== 'outpost')) return fail('Unknown target.'); if (!poiKnown(state, q)) return fail('Unknown signature: identify it first or fly closer.'); }
+    if (target.kind === 'poi') { const q = poiById(state, target.id); if (!q || (q.kind !== 'wreck' && q.kind !== 'outpost' && q.kind !== 'lair')) return fail('Unknown target.'); if (!poiKnown(state, q)) return fail('Unknown signature: identify it first or fly closer.'); }
     const c = travelCost(state, target, around);
     if (!c) return fail('Unknown target.');
     if (target.kind === 'point' && c.dist < 5) return fail('Already here.');
@@ -10235,7 +10316,7 @@ I18N.add('uk', {
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
-    ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys,
+    ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView,
     ADULT_TAGS, herLikes, herLimits, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
@@ -10377,6 +10458,7 @@ I18N.add('uk', {
     if (MOODS.includes(meta.mood)) out.mood = meta.mood;
     if (HINTS.includes(meta.hint)) out.hint = meta.hint;
     if (typeof meta.offer === 'string' && /^[a-z_]{2,24}$/.test(meta.offer)) out.offer = meta.offer;   // 0.11.5: the game checks it
+    if (typeof meta.go === 'string' && /^[a-z]{2,10}(:[a-z0-9]{1,8})?$/.test(meta.go)) out.go = meta.go;   // 0.12.6: the game checks it
     const rel = meta.rel && typeof meta.rel === 'object' ? meta.rel : {};
     for (const k of REL_KEYS) {
       const v = Math.round(Number(rel[k]) || 0);
@@ -10464,6 +10546,8 @@ I18N.add('uk', {
       Array.isArray(g.canDo) ? (g.canDo.length ? `Things you two can actually do aboard right now (the game's list): ${g.canDo.join('; ')}. Anything else is not available now.` : 'Right now there is nothing to do together aboard: the ship is busy (flying, drilling, a fight) or nothing is open.') : '',
       Array.isArray(g.offerKeys) && g.offerKeys.length ? `Things you can offer (key = what): ${g.offerKeys.join('; ')}. If you invite the captain to one of them, mark its key as "offer" in meta; when the captain says yes, the game starts it with no roll, because it was your idea.` : '',
       g.herOffer ? `You just suggested: ${g.herOffer}. It was your idea: if the captain agrees, you are glad and it happens; never turn down your own invitation.` : '',
+      Array.isArray(g.goKeys) && g.goKeys.length ? `Where you can suggest taking the ship (key = where; the game checked fuel and the way): ${g.goKeys.join('; ')}. If you yourself suggest flying to one of them, mark its key as "go" in meta; the captain then gets a button to set the autopilot. Do not suggest flying anywhere else as if the ship could go there now.` : '',
+      g.herGo ? `You suggested flying ${g.herGo}; the captain has not answered yet.` : '',
       g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''}${c.route ? '; where: ' + c.route : ''}${c.ready ? '; ready to hand over now' : ''})`).join('; ')}. ` +
         'The routes are exactly as the game gives them (sectors lie in a line by depth: 0, 1, 2…; one FTL jump moves one step). If asked the way, say this route; never invent other sectors, depths, difficulty levels, patrols or dangers.' : '',
       g.gear && g.gear.length ? `What the captain's gear gives (the game computes it): ${g.gear.join(', ')}.` : '',
@@ -10543,7 +10627,7 @@ I18N.add('uk', {
     if (/(station|home|dock|станці|додому|станци|домой)/.test(t)) return 'station';
     return null;
   }
-  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts) {
+  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
       `- persuade: convince her, change her mind, opinion or decision\n- request: ask her to do something, a favour, her time\n` +
@@ -10566,6 +10650,7 @@ I18N.add('uk', {
       `(rest = downtime together; gift = any gift; tag:x = a gift of that kind (anything with that tag); ore:x = bring that ore; act:drill = a mining run). Vague words ("someday", "maybe", "we will see") and things not in that list are not promises. ` +
       `If the captain orders ${name} to fly or take the ship somewhere (an order, not a question about the way), add "course":"<one of: ${COURSE_TO.join(', ')}>" ` +
       `(contract = the contract the map tracks, "to the quest / the job"; station = this sector's station, "home", "dock"; inward = one sector toward depth 0; outward = one sector deeper; ore:x = the nearest charted rock with that ore; stop = stop the engines or the autopilot). ` +
+      (herGo ? `${name} has just suggested flying ${herGo}. If the captain says yes to that ("yes, let's go", "давай, летимо", "веди"), add "course":"her". ` : '') +
       `A course order alone is not an attempt.\n` +
       (acts && acts.length ? `Things the two of them can do aboard right now (key = what): ${acts.join('; ')}. If the captain proposes doing one of these together right now, or says yes to ${name}'s invitation to one of them ("let's play", "пішли грати", "давай кави"), add "activity":"<key>"; the game then decides, so do not also mark it as an attempt. Talking about it, a question or "later" is not an activity.\n` : '') +
       `Answer with JSON only, no other text: {"attempt":false} or {"attempt":true,"type":"<type>","size":1,"goal":"<key>"}`;
@@ -10580,7 +10665,7 @@ I18N.add('uk', {
       const extra = {};   // side findings: a declined wish, a promise
       if (j && typeof j.declines === 'string' && /^w\d+$/.test(j.declines)) extra.declines = j.declines;
       if (j && j.appreciation === true) { extra.appreciation = true; if (j.tookAdvice === true) extra.tookAdvice = true; }
-      if (j && typeof j.course === 'string' && COURSE_TO.includes(j.course)) extra.course = j.course;
+      if (j && typeof j.course === 'string' && (COURSE_TO.includes(j.course) || j.course === 'her')) extra.course = j.course;   // 0.12.6: her = the flight she suggested
       if (j && typeof j.activity === 'string' && /^[a-z_]{2,24}$/.test(j.activity)) extra.activity = j.activity;   // 0.11.5: the game checks it
       if (j && j.promise && PROMISE_TARGETS.includes(j.promise.what)) extra.promise = { what: j.promise.what, want: /^w\d+$/.test(j.promise.want || '') ? j.promise.want : null };
       if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return Object.assign({ attempt: false }, extra);
@@ -10810,9 +10895,10 @@ I18N.add('uk', {
       settings.adult
         ? 'Adult mode is ON: romance and explicit content between consenting adults are allowed when the relationship and the moment fit. Do not rush it.'
         : 'Adult mode is OFF: romance is allowed, but keep it non-explicit; fade to black before anything sexual.',
-      'After your reply, on a new line, output exactly one tag: <meta>{"mood":"<one of ' + MOODS.join('|') + '>","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null,"offer":null}</meta>. ' +
+      'After your reply, on a new line, output exactly one tag: <meta>{"mood":"<one of ' + MOODS.join('|') + '>","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null,"offer":null,"go":null}</meta>. ' +
         'rel values are integers from -2 to 2 and should be 0 unless this moment truly changes how you feel. hint is null or one of ' + HINTS.join('|') + '. ' +
-        'offer is null, or, only when in this reply you yourself invite the captain to do one of "Things you can offer" right now, its key.',
+        'offer is null, or, only when in this reply you yourself invite the captain to do one of "Things you can offer" right now, its key. ' +
+        'go is null, or, only when in this reply you yourself suggest taking the ship to one of "Where you can suggest taking the ship", its key.',
     ].join('\n');
 
     const sl = c.sliders || {};
@@ -11078,7 +11164,7 @@ I18N.add('uk', {
         if (sys.startsWith('[TASK:CLASSIFY]')) {
           const msg = last.split("The captain's new message:\n").pop();
           let j = { attempt: false };
-          const course = courseKeywords(msg);
+          const course = /has just suggested flying/.test(sys) && /^\s*(yes|yeah|ok|okay|let's go|так|давай|ага|гаразд|летимо|полетіли|веди|да|летим|полетели)(?![a-zа-яіїєґё])/i.test(msg) ? 'her' : courseKeywords(msg);
           const acts = (sys.match(/can do aboard right now \(key = what\): ([^\n]*)/) || [])[1] || '';
           const actKw = [['cards', 'play|грат|карт|сыгра|карты'], ['coffee', 'coffee|кав|кофе'], ['music', 'music|музик|музык']].find(([k, re]) => acts.includes(k + ' =') && new RegExp(re).test(msg.toLowerCase()));
           if (course) j = { attempt: false, course };
@@ -11207,11 +11293,11 @@ I18N.add('uk', {
     }
 
     // Is this message an attempt (persuade / request / intimacy / risk / comfort)? A short, cheap call.
-    async function classify(text, openGoals, wishes, acts) {
+    async function classify(text, openGoals, wishes, acts, herGo) {
       // six recent lines, each cut to 300 chars: enough to know what words refer to, at about the same token cost
       const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-6)
         .map(m => Object.assign({}, m, { text: m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text })));
-      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts), { maxTokens: 120, temperature: 0 });
+      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo), { maxTokens: 120, temperature: 0 });
       return Object.assign(parseClassify(r.text), { cost: r.cost || 0, tokens: r.tokens || 0 });
     }
 
@@ -11223,7 +11309,7 @@ I18N.add('uk', {
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
       let check = null, cls = null, extraCost = 0, appreciated = null;
       if (opt.decide) {
-        cls = await classify(text, opt.openGoals || [], opt.wishes || [], opt.acts || []);
+        cls = await classify(text, opt.openGoals || [], opt.wishes || [], opt.acts || [], opt.herGo || null);
         extraCost = cls.cost;
         if (cls.declines && opt.onDecline) opt.onDecline(cls.declines);
         if (cls.promise && opt.onPromise) opt.onPromise(cls.promise);
@@ -11512,7 +11598,8 @@ function handle(events) {
       case 'outpostCharts': sys(`Charts bought. New rocks on the map: ${e.rocks}.`); mapKey = ''; break;
       case 'rumour': sys(e.kind === 'lair' ? `Rumour: a pirate lair, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : e.kind === 'wreck' ? `Rumour: a wreck, the ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : e.kind === 'nebula' ? `Rumour: a nebula, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : `Rumour: an outpost, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.`); break;
       case 'outpostNeed': sys(`Brought ${e.what}: +${e.pay} cr.`); break;
-      case 'courseSet': sys(`Autopilot: ${e.desc}` + (e.legs > 1 ? ` · ${e.legs} legs` : '')); sel = null; mapKey = ''; break;   // 0.11.3
+      case 'courseSet': sys((e.her ? `Autopilot (her idea): ${e.desc}` : `Autopilot: ${e.desc}`) + (e.legs > 1 ? ` · ${e.legs} legs` : '')); sel = null; mapKey = ''; break;   // 0.11.3
+      case 'ideaNo': sys(`Not now: ${e.desc}`); break;   // 0.12.6
       case 'courseNo': sys(`No course: ${e.reason}`); break;
       case 'courseDone': sys('Autopilot: we are there.'); break;
       case 'courseStopped': sys(`Autopilot off: ${COURSE_WHY[e.why] || e.why}` + (e.reason ? ` (${e.reason})` : '') + '.'); break;
@@ -12168,10 +12255,20 @@ let handlers = {};
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([state.course && [state.course.desc, state.course.i], enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu, conMenu, dropArm, state.contracts && state.contracts.active.map(c => c.id + ':' + c.scans), state.contracts && Math.floor(state.time / 30)]);
+  const key = JSON.stringify([state.course && [state.course.desc, state.course.i], enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu, conMenu, dropArm, state.contracts && state.contracts.active.map(c => c.id + ':' + c.scans), state.contracts && Math.floor(state.time / 30), SD.ideasView(state).map(i => i.what + i.key)]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
+  // 0.12.6: her own idea (a flight she suggested, a light activity): one tap says yes, the game checked it already
+  const ideas = enc || state.sortie ? [] : SD.ideasView(state);
+  if (ideas.length) {
+    const who = esc((state.companion.character || {}).name || 'She');
+    h += `<div class="card idea"><h3>💡 <span data-notr>${who}</span>: <span>her idea</span></h3>` + ideas.map((i, n) =>
+      `<p${n ? ' style="margin-top:10px"' : ''}>${i.what === 'go' ? `<span>Fly ${esc(i.desc)}</span>` + (i.route.includes('→') ? ` · <span>${esc(i.route)}</span>` : '') : `<span>${esc(i.desc)}</span>`}</p><div class="btns">` +
+      (i.what === 'go' ? button("Let's fly", () => act('followGo'), null, { primary: true, sub: `autopilot · ~${i.fuel} fuel` })
+        : button("Let's do it", () => act('startActivity', i.key), null, { primary: true, sub: 'her idea: no roll' })) +
+      button('Not now', () => act('dropIdea', i.what)) + `</div>`).join('') + `</div>`;
+  }
 
   if (enc) {
     // an encounter: time stands still until you decide; every option shows its cost and chance
@@ -12189,7 +12286,7 @@ function renderPanel() {
     }
   } else if (a) {
     const label = a.type === 'probe' ? 'Her drone is probing the signature' : a.type === 'scout' ? 'Her drones are inside the wreck' : a.type === 'salvage' ? `Salvaging: ${SD.POI.sections[a.section].name}` : a.type === 'pick' ? 'Picking through the debris' : a.type === 'skim' ? 'Skimming the nebula gas'
-      : a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : a.target.kind === 'point' ? 'Heading into open space' : a.target.kind === 'poi' ? ((sec.pois || []).find(x => x.id === a.target.id) || {}).kind === 'outpost' ? 'En route to the outpost' : 'En route to the wreck' : 'En route to asteroid')
+      : a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : a.target.kind === 'point' ? 'Heading into open space' : a.target.kind === 'poi' ? ({ outpost: 'En route to the outpost', lair: 'En route to the pirate lair' })[((sec.pois || []).find(x => x.id === a.target.id) || {}).kind] || 'En route to the wreck' : 'En route to asteroid')
       : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : a.type === 'craft' ? 'Working at the workbench' : a.type === 'together' ? SD.ACTIVITIES[a.key].name : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
     const cv = SD.courseView(state);   // 0.11.3: the autopilot she flies on the captain's order
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
@@ -12656,6 +12753,8 @@ function ensureCompanion() {
 function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
 function setKey(k) { try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) {} }
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+// 0.12.6: her idea (a flight or a light activity) became a button on the panel: redraw it
+function ideaShown(res) { if (res && (res.go || res.offer) && typeof render === 'function') { panelKey = ''; render(); } }
 function spendDay() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? j : { date: today(), usd: 0 }; } catch (e) { return { date: today(), usd: 0 }; } }
 function spent() { return Number(spendDay().usd) || 0; }
 // 0.12.4: today's spend by kind: chat (the captain's messages, reports), react (automatic reactions), scene (time together), memory (upkeep), other
@@ -12718,7 +12817,8 @@ async function sendChat(text, inputEl) {
     const onDecline = id => { SD.declineWant(state, id); save(); };
     const onPromise = pr => { SD.makePromise(state, pr); save(); };
     // 0.11.3: a course order — the game checks and sets the autopilot; what happened goes to her before she answers
-    const onCourse = to => { const r = SD.orderCourse(state, to); SD.recordEvents(state, r.events); courseEvents = r.events; save(); if (typeof render === 'function') { panelKey = ''; render(); } return SD.drainEvents(state); };
+    const onCourse = to => { const r = to === 'her' ? SD.followGo(state) : SD.orderCourse(state, to);   // 0.12.6: "yes" to her idea of a flight
+    SD.recordEvents(state, r.events); courseEvents = r.events; save(); if (typeof render === 'function') { panelKey = ''; render(); } return SD.drainEvents(state); };
     // 0.11.5: "let's play" — the game starts the real thing (its own roll, or none when it was her idea)
     const onActivity = key => { if (!SD.offerKeys(state).includes(key)) return null; const r = SD.startActivity(state, key); if (!r.ok) return null; r.events.forEach(e => { e.chat = true; });
       SD.recordEvents(state, r.events); actEvents = r.events; save(); return SD.drainEvents(state); };
@@ -12726,14 +12826,14 @@ async function sendChat(text, inputEl) {
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state) });
+      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: SD.herGo(state) ? SD.herGo(state).desc : null });
     addSpend(r.cost, 'chat');
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
     else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; if (seen0 != null) state.companion.seen = seen0; }
     else {
       if (r.check) SD.commitAttempt(state);
-      const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint);   // her words reach the journal from her memory
+      const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); ideaShown(res);   // her words reach the journal from her memory
     }
     save();
     if (!r.blocked && !r.error) {
@@ -12771,7 +12871,7 @@ async function maybeReact(force) {
     const r = await comp.react(SD.getState(state), SD.drainEvents(state), SD.relView(state));
     addSpend(r.cost, r.kind || 'react');
     trackUsage(r);
-    if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); }
+    if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); ideaShown(res); }
     save();
   } catch (e) { note('Comms down: ' + e.message, 'bad'); c.seen = seen0; c.lastReact = 0; save(); }
   finally { pending = false; renderAllChat(); runQueuedReact(); }

@@ -2043,6 +2043,17 @@ I18N.add('ru', {
   "alarm: quiet": "тревога: тихо", "alarm: uneasy": "тревога: неспокойно", "alarm: close": "тревога: близко", "alarm: raised": "тревога: поднята",
   "Scavengers": "Мусорщики",
 });
+// 0.12.6: her idea of where to fly (a button on the panel)
+I18N.add('ru', {
+  "her idea": "её идея", "Fly {x}": "Лететь {x}", "Let's fly": "Летим", "Let's do it": "Давай", "Not now": "Не сейчас",
+  "autopilot · ~{#n} fuel": "автопилот · ~{n} топлива", "her idea: no roll": "её идея: без броска", "Not now: {x}": "Не сейчас: {x}",
+  "Autopilot (her idea): {x}": "Автопилот (её идея): {x}",
+  "to the wreck {x}": "к обломку {x}", "to the outpost {x}": "к аванпосту {x}", "to the pirate lair {x}": "к пиратскому логову {x}",
+  "En route to the pirate lair": "Летим к пиратскому логову",
+  "No such place is charted in this sector.": "В этом секторе нет такого разведанного места.",
+  "Her idea is no longer on the table.": "Её идея уже неактуальна.",
+  "Nothing to turn down.": "Не от чего отказываться.",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -3902,4 +3913,15 @@ I18N.add('uk', {
   "Their takings: +{#n} credits.": "Їхня здобич: +{n} {n|кредит|кредити|кредитів}.", "The strongbox: +{#n} credits.": "Сейф: +{n} {n|кредит|кредити|кредитів}.",
   "alarm: quiet": "тривога: тихо", "alarm: uneasy": "тривога: неспокійно", "alarm: close": "тривога: близько", "alarm: raised": "тривога: здійнята",
   "Scavengers": "Сміттярі",
+});
+// 0.12.6: her idea of where to fly (a button on the panel)
+I18N.add('uk', {
+  "her idea": "її ідея", "Fly {x}": "Летіти {x}", "Let's fly": "Летимо", "Let's do it": "Давай", "Not now": "Не зараз",
+  "autopilot · ~{#n} fuel": "автопілот · ~{n} палива", "her idea: no roll": "її ідея: без кидка", "Not now: {x}": "Не зараз: {x}",
+  "Autopilot (her idea): {x}": "Автопілот (її ідея): {x}",
+  "to the wreck {x}": "до уламка {x}", "to the outpost {x}": "до аванпоста {x}", "to the pirate lair {x}": "до піратського лігва {x}",
+  "En route to the pirate lair": "Летимо до піратського лігва",
+  "No such place is charted in this sector.": "У цьому секторі немає такого розвіданого місця.",
+  "Her idea is no longer on the table.": "Її ідея вже неактуальна.",
+  "Nothing to turn down.": "Немає від чого відмовлятися.",
 });

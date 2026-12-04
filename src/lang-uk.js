@@ -1857,3 +1857,14 @@ I18N.add('uk', {
   "alarm: quiet": "тривога: тихо", "alarm: uneasy": "тривога: неспокійно", "alarm: close": "тривога: близько", "alarm: raised": "тривога: здійнята",
   "Scavengers": "Сміттярі",
 });
+// 0.12.6: her idea of where to fly (a button on the panel)
+I18N.add('uk', {
+  "her idea": "її ідея", "Fly {x}": "Летіти {x}", "Let's fly": "Летимо", "Let's do it": "Давай", "Not now": "Не зараз",
+  "autopilot · ~{#n} fuel": "автопілот · ~{n} палива", "her idea: no roll": "її ідея: без кидка", "Not now: {x}": "Не зараз: {x}",
+  "Autopilot (her idea): {x}": "Автопілот (її ідея): {x}",
+  "to the wreck {x}": "до уламка {x}", "to the outpost {x}": "до аванпоста {x}", "to the pirate lair {x}": "до піратського лігва {x}",
+  "En route to the pirate lair": "Летимо до піратського лігва",
+  "No such place is charted in this sector.": "У цьому секторі немає такого розвіданого місця.",
+  "Her idea is no longer on the table.": "Її ідея вже неактуальна.",
+  "Nothing to turn down.": "Немає від чого відмовлятися.",
+});

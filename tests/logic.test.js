@@ -4061,6 +4061,52 @@ test('0.12.5 the model knows the lair: where, who holds it, the toll, the histor
   assert.ok(SD.serialize && SD.deserialize(SD.serialize(s)).pois);
   const t = SD.deserialize(SD.serialize(s)); assert.ok(SD.tollActive(t, p));
 });
+test('0.12.6: her idea of where to fly — the game checks the key, shows it, and one yes sets the autopilot; "not now" drops it', () => {
+  let s = null, w = null;
+  for (let sd = 1; sd < 400 && !s; sd++) { const g = SD.newGame(sd); w = (SD.sectorOf(g).pois || []).find(p => p.kind === 'wreck'); if (w) s = g; }
+  s.companion.wants.active = [];
+  // not charted yet: she cannot point at it
+  s.pois = s.pois || {}; delete s.pois[s.sector + ':' + w.id];
+  assert.strictEqual(SD.applyCompanionMeta(s, { go: 'place:' + w.id }).go, null);
+  s.pois[s.sector + ':' + w.id] = { found: 0 };
+  const g = SD.getState(s);
+  assert.ok(g.goKeys.some(x => x.startsWith('place:' + w.id + ' = fly to the wreck ' + w.name)), JSON.stringify(g.goKeys));
+  assert.ok(!g.goKeys.some(x => x.startsWith('station')), 'docked: not the station');
+  // invalid keys are dropped: unknown, stop, the station while docked, no fuel
+  for (const k of ['place:zz9', 'stop', 'station', 'credits', 'ore:gold']) assert.strictEqual(SD.applyCompanionMeta(s, { go: k }).go, null, k);
+  const poor = SD.deserialize(SD.serialize(s)); poor.ship.fuel = 0; assert.strictEqual(SD.setGo(poor, 'place:' + w.id), null, 'no fuel');
+  // a good one: kept, shown, told to her
+  assert.strictEqual(SD.applyCompanionMeta(s, { go: 'place:' + w.id }).go, 'place:' + w.id);
+  assert.ok(/to the wreck/.test(SD.getState(s).herGo));
+  const iv = SD.ideasView(s);
+  assert.ok(iv.length === 1 && iv[0].what === 'go' && iv[0].fuel > 0 && /station → /.test(iv[0].route) === false);
+  // the captain says yes: the same autopilot course as an order, marked as her idea
+  const r = SD.followGo(s);
+  assert.ok(r.ok && r.events[0].type === 'courseSet' && r.events[0].her, JSON.stringify(r.events));
+  assert.ok(s.course && s.act && s.act.type === 'travel' && s.act.target.kind === 'poi' && s.act.target.id === w.id);
+  assert.ok(/It was your idea and the captain said yes/.test(SD.eventInfo(r.events[0])[1]));
+  assert.ok(!SD.herGo(s) && !SD.followGo(s).ok, 'used up');
+  // "not now": no roll, a small note, the idea is gone
+  const t = SD.newGame(3); t.companion.wants.active = []; t.loc = { kind: 'space' }; t.pos = { x: t.pos.x + 300, y: t.pos.y };
+  assert.strictEqual(SD.setGo(t, 'station'), 'station');
+  const rng = JSON.stringify(t.rng), no = SD.dropIdea(t, 'go');
+  assert.ok(no.ok && no.events[0].type === 'ideaNo' && SD.eventInfo(no.events[0])[0] === 1 && JSON.stringify(t.rng) === rng);
+  assert.ok(!SD.herGo(t) && !SD.dropIdea(t, 'go').ok);
+  // it fades with game time, and nothing is offered while busy or in a fight
+  SD.setGo(t, 'station'); t.time += SD.GO.lasts + 1; assert.strictEqual(SD.herGo(t), null);
+  t.encounter = { type: 'pirates', stage: 'open' }; assert.deepStrictEqual(SD.goTargets(t), []);
+});
+
+test('0.12.6: the ship can fly to a pirate lair it knows', () => {
+  const { s, p } = atLairGame(); s.loc = { kind: 'space' }; s.pos = { x: p.x + 200, y: p.y }; s.ship.fuel = 100;
+  const r = SD.startTravel(s, { kind: 'poi', id: p.id });
+  assert.ok(r.ok, r.reason);
+  assert.ok(/heading to the pirate lair/.test(SD.getState(s).target));
+  s.act = null; assert.ok(SD.goTargets(s).some(x => x.key === 'place:' + p.id && /the pirate lair/.test(x.desc)));
+  // seen from afar: the panel and her view of the places work away from the lair too (0.12.5 read the lair at the ship)
+  assert.ok(SD.lairView(s, p).sneak && SD.getState(s).places.some(x => /pirate lair/.test(x)));
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

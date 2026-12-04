@@ -18,6 +18,8 @@ function ensureCompanion() {
 function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
 function setKey(k) { try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) {} }
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+// 0.12.6: her idea (a flight or a light activity) became a button on the panel: redraw it
+function ideaShown(res) { if (res && (res.go || res.offer) && typeof render === 'function') { panelKey = ''; render(); } }
 function spendDay() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? j : { date: today(), usd: 0 }; } catch (e) { return { date: today(), usd: 0 }; } }
 function spent() { return Number(spendDay().usd) || 0; }
 // 0.12.4: today's spend by kind: chat (the captain's messages, reports), react (automatic reactions), scene (time together), memory (upkeep), other
@@ -80,7 +82,8 @@ async function sendChat(text, inputEl) {
     const onDecline = id => { SD.declineWant(state, id); save(); };
     const onPromise = pr => { SD.makePromise(state, pr); save(); };
     // 0.11.3: a course order — the game checks and sets the autopilot; what happened goes to her before she answers
-    const onCourse = to => { const r = SD.orderCourse(state, to); SD.recordEvents(state, r.events); courseEvents = r.events; save(); if (typeof render === 'function') { panelKey = ''; render(); } return SD.drainEvents(state); };
+    const onCourse = to => { const r = to === 'her' ? SD.followGo(state) : SD.orderCourse(state, to);   // 0.12.6: "yes" to her idea of a flight
+    SD.recordEvents(state, r.events); courseEvents = r.events; save(); if (typeof render === 'function') { panelKey = ''; render(); } return SD.drainEvents(state); };
     // 0.11.5: "let's play" — the game starts the real thing (its own roll, or none when it was her idea)
     const onActivity = key => { if (!SD.offerKeys(state).includes(key)) return null; const r = SD.startActivity(state, key); if (!r.ok) return null; r.events.forEach(e => { e.chat = true; });
       SD.recordEvents(state, r.events); actEvents = r.events; save(); return SD.drainEvents(state); };
@@ -88,14 +91,14 @@ async function sendChat(text, inputEl) {
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state) });
+      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: SD.herGo(state) ? SD.herGo(state).desc : null });
     addSpend(r.cost, 'chat');
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
     else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; if (seen0 != null) state.companion.seen = seen0; }
     else {
       if (r.check) SD.commitAttempt(state);
-      const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint);   // her words reach the journal from her memory
+      const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); ideaShown(res);   // her words reach the journal from her memory
     }
     save();
     if (!r.blocked && !r.error) {
@@ -133,7 +136,7 @@ async function maybeReact(force) {
     const r = await comp.react(SD.getState(state), SD.drainEvents(state), SD.relView(state));
     addSpend(r.cost, r.kind || 'react');
     trackUsage(r);
-    if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); }
+    if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); ideaShown(res); }
     save();
   } catch (e) { note('Comms down: ' + e.message, 'bad'); c.seen = seen0; c.lastReact = 0; save(); }
   finally { pending = false; renderAllChat(); runQueuedReact(); }

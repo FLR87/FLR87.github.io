@@ -91,6 +91,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .note.want{color:#ffd27a}
 .note.cap{color:var(--dim);font-style:italic}
 .card.enc{border-color:var(--warn)}
+.card.idea{border-color:var(--accent)}
 .report{align-self:stretch;white-space:pre-wrap;font-size:12px;line-height:1.5;color:var(--text);background:var(--panel2);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;font-variant-numeric:tabular-nums}
 .flog{font-size:12px;color:var(--dim);margin-top:6px;display:grid;gap:2px}
 .range{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0 2px}
@@ -264,9 +265,9 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.12.5.152"></script>
-<script src="logic.js?v=0.12.5.152"></script>
-<script src="companion.js?v=0.12.5.152"></script>
+<script src="i18n.js?v=0.12.6.153"></script>
+<script src="logic.js?v=0.12.6.153"></script>
+<script src="companion.js?v=0.12.6.153"></script>
 <script>
 (function () {
 'use strict';
@@ -402,7 +403,8 @@ function handle(events) {
       case 'outpostCharts': sys(`Charts bought. New rocks on the map: ${e.rocks}.`); mapKey = ''; break;
       case 'rumour': sys(e.kind === 'lair' ? `Rumour: a pirate lair, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : e.kind === 'wreck' ? `Rumour: a wreck, the ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : e.kind === 'nebula' ? `Rumour: a nebula, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : `Rumour: an outpost, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.`); break;
       case 'outpostNeed': sys(`Brought ${e.what}: +${e.pay} cr.`); break;
-      case 'courseSet': sys(`Autopilot: ${e.desc}` + (e.legs > 1 ? ` · ${e.legs} legs` : '')); sel = null; mapKey = ''; break;   // 0.11.3
+      case 'courseSet': sys((e.her ? `Autopilot (her idea): ${e.desc}` : `Autopilot: ${e.desc}`) + (e.legs > 1 ? ` · ${e.legs} legs` : '')); sel = null; mapKey = ''; break;   // 0.11.3
+      case 'ideaNo': sys(`Not now: ${e.desc}`); break;   // 0.12.6
       case 'courseNo': sys(`No course: ${e.reason}`); break;
       case 'courseDone': sys('Autopilot: we are there.'); break;
       case 'courseStopped': sys(`Autopilot off: ${COURSE_WHY[e.why] || e.why}` + (e.reason ? ` (${e.reason})` : '') + '.'); break;
@@ -1058,10 +1060,20 @@ let handlers = {};
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([state.course && [state.course.desc, state.course.i], enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu, conMenu, dropArm, state.contracts && state.contracts.active.map(c => c.id + ':' + c.scans), state.contracts && Math.floor(state.time / 30)]);
+  const key = JSON.stringify([state.course && [state.course.desc, state.course.i], enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu, conMenu, dropArm, state.contracts && state.contracts.active.map(c => c.id + ':' + c.scans), state.contracts && Math.floor(state.time / 30), SD.ideasView(state).map(i => i.what + i.key)]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
+  // 0.12.6: her own idea (a flight she suggested, a light activity): one tap says yes, the game checked it already
+  const ideas = enc || state.sortie ? [] : SD.ideasView(state);
+  if (ideas.length) {
+    const who = esc((state.companion.character || {}).name || 'She');
+    h += `<div class="card idea"><h3>💡 <span data-notr>${who}</span>: <span>her idea</span></h3>` + ideas.map((i, n) =>
+      `<p${n ? ' style="margin-top:10px"' : ''}>${i.what === 'go' ? `<span>Fly ${esc(i.desc)}</span>` + (i.route.includes('→') ? ` · <span>${esc(i.route)}</span>` : '') : `<span>${esc(i.desc)}</span>`}</p><div class="btns">` +
+      (i.what === 'go' ? button("Let's fly", () => act('followGo'), null, { primary: true, sub: `autopilot · ~${i.fuel} fuel` })
+        : button("Let's do it", () => act('startActivity', i.key), null, { primary: true, sub: 'her idea: no roll' })) +
+      button('Not now', () => act('dropIdea', i.what)) + `</div>`).join('') + `</div>`;
+  }
 
   if (enc) {
     // an encounter: time stands still until you decide; every option shows its cost and chance
@@ -1079,7 +1091,7 @@ function renderPanel() {
     }
   } else if (a) {
     const label = a.type === 'probe' ? 'Her drone is probing the signature' : a.type === 'scout' ? 'Her drones are inside the wreck' : a.type === 'salvage' ? `Salvaging: ${SD.POI.sections[a.section].name}` : a.type === 'pick' ? 'Picking through the debris' : a.type === 'skim' ? 'Skimming the nebula gas'
-      : a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : a.target.kind === 'point' ? 'Heading into open space' : a.target.kind === 'poi' ? ((sec.pois || []).find(x => x.id === a.target.id) || {}).kind === 'outpost' ? 'En route to the outpost' : 'En route to the wreck' : 'En route to asteroid')
+      : a.type === 'travel' ? (a.target.kind === 'station' ? 'En route to station' : a.target.kind === 'point' ? 'Heading into open space' : a.target.kind === 'poi' ? ({ outpost: 'En route to the outpost', lair: 'En route to the pirate lair' })[((sec.pois || []).find(x => x.id === a.target.id) || {}).kind] || 'En route to the wreck' : 'En route to asteroid')
       : a.type === 'drill' ? (a.mode === 'fast' ? 'Drilling fast' : 'Drilling carefully') : a.type === 'scan' ? 'Scanning the rock' : a.type === 'rest' ? 'Resting in the station quarters' : a.type === 'craft' ? 'Working at the workbench' : a.type === 'together' ? SD.ACTIVITIES[a.key].name : 'FTL jump to sector ' + SD.genSector(state.seed, a.to).name;
     const cv = SD.courseView(state);   // 0.11.3: the autopilot she flies on the captain's order
     h += `<div class="card"><h3>${label}</h3><div class="progress"><div id="prog"></div></div><p id="eta"></p>` +
@@ -1546,6 +1558,8 @@ function ensureCompanion() {
 function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
 function setKey(k) { try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) {} }
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+// 0.12.6: her idea (a flight or a light activity) became a button on the panel: redraw it
+function ideaShown(res) { if (res && (res.go || res.offer) && typeof render === 'function') { panelKey = ''; render(); } }
 function spendDay() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? j : { date: today(), usd: 0 }; } catch (e) { return { date: today(), usd: 0 }; } }
 function spent() { return Number(spendDay().usd) || 0; }
 // 0.12.4: today's spend by kind: chat (the captain's messages, reports), react (automatic reactions), scene (time together), memory (upkeep), other
@@ -1608,7 +1622,8 @@ async function sendChat(text, inputEl) {
     const onDecline = id => { SD.declineWant(state, id); save(); };
     const onPromise = pr => { SD.makePromise(state, pr); save(); };
     // 0.11.3: a course order — the game checks and sets the autopilot; what happened goes to her before she answers
-    const onCourse = to => { const r = SD.orderCourse(state, to); SD.recordEvents(state, r.events); courseEvents = r.events; save(); if (typeof render === 'function') { panelKey = ''; render(); } return SD.drainEvents(state); };
+    const onCourse = to => { const r = to === 'her' ? SD.followGo(state) : SD.orderCourse(state, to);   // 0.12.6: "yes" to her idea of a flight
+    SD.recordEvents(state, r.events); courseEvents = r.events; save(); if (typeof render === 'function') { panelKey = ''; render(); } return SD.drainEvents(state); };
     // 0.11.5: "let's play" — the game starts the real thing (its own roll, or none when it was her idea)
     const onActivity = key => { if (!SD.offerKeys(state).includes(key)) return null; const r = SD.startActivity(state, key); if (!r.ok) return null; r.events.forEach(e => { e.chat = true; });
       SD.recordEvents(state, r.events); actEvents = r.events; save(); return SD.drainEvents(state); };
@@ -1616,14 +1631,14 @@ async function sendChat(text, inputEl) {
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state) });
+      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: SD.herGo(state) ? SD.herGo(state).desc : null });
     addSpend(r.cost, 'chat');
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
     else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; if (seen0 != null) state.companion.seen = seen0; }
     else {
       if (r.check) SD.commitAttempt(state);
-      const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint);   // her words reach the journal from her memory
+      const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); ideaShown(res);   // her words reach the journal from her memory
     }
     save();
     if (!r.blocked && !r.error) {
@@ -1661,7 +1676,7 @@ async function maybeReact(force) {
     const r = await comp.react(SD.getState(state), SD.drainEvents(state), SD.relView(state));
     addSpend(r.cost, r.kind || 'react');
     trackUsage(r);
-    if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); }
+    if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); ideaShown(res); }
     save();
   } catch (e) { note('Comms down: ' + e.message, 'bad'); c.seen = seen0; c.lastReact = 0; save(); }
   finally { pending = false; renderAllChat(); runQueuedReact(); }

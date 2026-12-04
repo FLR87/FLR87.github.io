@@ -109,6 +109,7 @@
     if (MOODS.includes(meta.mood)) out.mood = meta.mood;
     if (HINTS.includes(meta.hint)) out.hint = meta.hint;
     if (typeof meta.offer === 'string' && /^[a-z_]{2,24}$/.test(meta.offer)) out.offer = meta.offer;   // 0.11.5: the game checks it
+    if (typeof meta.go === 'string' && /^[a-z]{2,10}(:[a-z0-9]{1,8})?$/.test(meta.go)) out.go = meta.go;   // 0.12.6: the game checks it
     const rel = meta.rel && typeof meta.rel === 'object' ? meta.rel : {};
     for (const k of REL_KEYS) {
       const v = Math.round(Number(rel[k]) || 0);
@@ -196,6 +197,8 @@
       Array.isArray(g.canDo) ? (g.canDo.length ? `Things you two can actually do aboard right now (the game's list): ${g.canDo.join('; ')}. Anything else is not available now.` : 'Right now there is nothing to do together aboard: the ship is busy (flying, drilling, a fight) or nothing is open.') : '',
       Array.isArray(g.offerKeys) && g.offerKeys.length ? `Things you can offer (key = what): ${g.offerKeys.join('; ')}. If you invite the captain to one of them, mark its key as "offer" in meta; when the captain says yes, the game starts it with no roll, because it was your idea.` : '',
       g.herOffer ? `You just suggested: ${g.herOffer}. It was your idea: if the captain agrees, you are glad and it happens; never turn down your own invitation.` : '',
+      Array.isArray(g.goKeys) && g.goKeys.length ? `Where you can suggest taking the ship (key = where; the game checked fuel and the way): ${g.goKeys.join('; ')}. If you yourself suggest flying to one of them, mark its key as "go" in meta; the captain then gets a button to set the autopilot. Do not suggest flying anywhere else as if the ship could go there now.` : '',
+      g.herGo ? `You suggested flying ${g.herGo}; the captain has not answered yet.` : '',
       g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''}${c.route ? '; where: ' + c.route : ''}${c.ready ? '; ready to hand over now' : ''})`).join('; ')}. ` +
         'The routes are exactly as the game gives them (sectors lie in a line by depth: 0, 1, 2…; one FTL jump moves one step). If asked the way, say this route; never invent other sectors, depths, difficulty levels, patrols or dangers.' : '',
       g.gear && g.gear.length ? `What the captain's gear gives (the game computes it): ${g.gear.join(', ')}.` : '',
@@ -275,7 +278,7 @@
     if (/(station|home|dock|станці|додому|станци|домой)/.test(t)) return 'station';
     return null;
   }
-  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts) {
+  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
       `- persuade: convince her, change her mind, opinion or decision\n- request: ask her to do something, a favour, her time\n` +
@@ -298,6 +301,7 @@
       `(rest = downtime together; gift = any gift; tag:x = a gift of that kind (anything with that tag); ore:x = bring that ore; act:drill = a mining run). Vague words ("someday", "maybe", "we will see") and things not in that list are not promises. ` +
       `If the captain orders ${name} to fly or take the ship somewhere (an order, not a question about the way), add "course":"<one of: ${COURSE_TO.join(', ')}>" ` +
       `(contract = the contract the map tracks, "to the quest / the job"; station = this sector's station, "home", "dock"; inward = one sector toward depth 0; outward = one sector deeper; ore:x = the nearest charted rock with that ore; stop = stop the engines or the autopilot). ` +
+      (herGo ? `${name} has just suggested flying ${herGo}. If the captain says yes to that ("yes, let's go", "давай, летимо", "веди"), add "course":"her". ` : '') +
       `A course order alone is not an attempt.\n` +
       (acts && acts.length ? `Things the two of them can do aboard right now (key = what): ${acts.join('; ')}. If the captain proposes doing one of these together right now, or says yes to ${name}'s invitation to one of them ("let's play", "пішли грати", "давай кави"), add "activity":"<key>"; the game then decides, so do not also mark it as an attempt. Talking about it, a question or "later" is not an activity.\n` : '') +
       `Answer with JSON only, no other text: {"attempt":false} or {"attempt":true,"type":"<type>","size":1,"goal":"<key>"}`;
@@ -312,7 +316,7 @@
       const extra = {};   // side findings: a declined wish, a promise
       if (j && typeof j.declines === 'string' && /^w\d+$/.test(j.declines)) extra.declines = j.declines;
       if (j && j.appreciation === true) { extra.appreciation = true; if (j.tookAdvice === true) extra.tookAdvice = true; }
-      if (j && typeof j.course === 'string' && COURSE_TO.includes(j.course)) extra.course = j.course;
+      if (j && typeof j.course === 'string' && (COURSE_TO.includes(j.course) || j.course === 'her')) extra.course = j.course;   // 0.12.6: her = the flight she suggested
       if (j && typeof j.activity === 'string' && /^[a-z_]{2,24}$/.test(j.activity)) extra.activity = j.activity;   // 0.11.5: the game checks it
       if (j && j.promise && PROMISE_TARGETS.includes(j.promise.what)) extra.promise = { what: j.promise.what, want: /^w\d+$/.test(j.promise.want || '') ? j.promise.want : null };
       if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return Object.assign({ attempt: false }, extra);
@@ -542,9 +546,10 @@
       settings.adult
         ? 'Adult mode is ON: romance and explicit content between consenting adults are allowed when the relationship and the moment fit. Do not rush it.'
         : 'Adult mode is OFF: romance is allowed, but keep it non-explicit; fade to black before anything sexual.',
-      'After your reply, on a new line, output exactly one tag: <meta>{"mood":"<one of ' + MOODS.join('|') + '>","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null,"offer":null}</meta>. ' +
+      'After your reply, on a new line, output exactly one tag: <meta>{"mood":"<one of ' + MOODS.join('|') + '>","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null,"offer":null,"go":null}</meta>. ' +
         'rel values are integers from -2 to 2 and should be 0 unless this moment truly changes how you feel. hint is null or one of ' + HINTS.join('|') + '. ' +
-        'offer is null, or, only when in this reply you yourself invite the captain to do one of "Things you can offer" right now, its key.',
+        'offer is null, or, only when in this reply you yourself invite the captain to do one of "Things you can offer" right now, its key. ' +
+        'go is null, or, only when in this reply you yourself suggest taking the ship to one of "Where you can suggest taking the ship", its key.',
     ].join('\n');
 
     const sl = c.sliders || {};
@@ -810,7 +815,7 @@
         if (sys.startsWith('[TASK:CLASSIFY]')) {
           const msg = last.split("The captain's new message:\n").pop();
           let j = { attempt: false };
-          const course = courseKeywords(msg);
+          const course = /has just suggested flying/.test(sys) && /^\s*(yes|yeah|ok|okay|let's go|так|давай|ага|гаразд|летимо|полетіли|веди|да|летим|полетели)(?![a-zа-яіїєґё])/i.test(msg) ? 'her' : courseKeywords(msg);
           const acts = (sys.match(/can do aboard right now \(key = what\): ([^\n]*)/) || [])[1] || '';
           const actKw = [['cards', 'play|грат|карт|сыгра|карты'], ['coffee', 'coffee|кав|кофе'], ['music', 'music|музик|музык']].find(([k, re]) => acts.includes(k + ' =') && new RegExp(re).test(msg.toLowerCase()));
           if (course) j = { attempt: false, course };
@@ -939,11 +944,11 @@
     }
 
     // Is this message an attempt (persuade / request / intimacy / risk / comfort)? A short, cheap call.
-    async function classify(text, openGoals, wishes, acts) {
+    async function classify(text, openGoals, wishes, acts, herGo) {
       // six recent lines, each cut to 300 chars: enough to know what words refer to, at about the same token cost
       const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-6)
         .map(m => Object.assign({}, m, { text: m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text })));
-      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts), { maxTokens: 120, temperature: 0 });
+      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo), { maxTokens: 120, temperature: 0 });
       return Object.assign(parseClassify(r.text), { cost: r.cost || 0, tokens: r.tokens || 0 });
     }
 
@@ -955,7 +960,7 @@
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
       let check = null, cls = null, extraCost = 0, appreciated = null;
       if (opt.decide) {
-        cls = await classify(text, opt.openGoals || [], opt.wishes || [], opt.acts || []);
+        cls = await classify(text, opt.openGoals || [], opt.wishes || [], opt.acts || [], opt.herGo || null);
         extraCost = cls.cost;
         if (cls.declines && opt.onDecline) opt.onDecline(cls.declines);
         if (cls.promise && opt.onPromise) opt.onPromise(cls.promise);

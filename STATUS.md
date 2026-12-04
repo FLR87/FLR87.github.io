@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.12.5.152** · A pirate lair with a leader who remembers: the toll, slipping in, the guard ship, guards inside, the den; the AI spends less on routine · 2026-12-04
+Build: **0.12.6.153** · Her idea becomes a button: when Lyra suggests flying somewhere (or a light activity), the panel offers "Let's fly" / "Not now"; fixes for the 0.12.5 lair · 2026-12-04
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.12.5) at a glance
+## The game today (0.12.6) at a glance
+- **Her idea, a real move (0.12.6):** when Lyra suggests taking the ship somewhere (the station, the contract, a sector inward / outward, the nearest rock of an ore, a known wreck, outpost or pirate lair in this sector), the model marks it in meta with a key from the game's list, the code checks it (fuel for the whole way, oxygen, busy, charted), and the map panel shows a card "💡 Lyra: her idea" with "Let's fly" (the same autopilot as a course order) and "Not now" (no roll, a small note for her). Her invitation to a light activity shows on the same card ("Let's do it", no roll). In chat a plain "yes" / "давай" right after her suggestion sets the course too. The idea fades after ~150 s of game time.
 - **Pirate lair (0.12.5):** in about half the sectors from depth 2, a lair held by a named leader with a nature (cruel / vain / cunning / greedy / proud) and a memory of you. In sight of it: pay the toll (their crews let you pass for 3 game days), slip in to the dock (🎲 Piloting with her drones; fail: the guard ship fights), or break the guard ship (the ship fight; the dock stays open about a game day). Inside it is a sortie: guards hold rooms (storm them: the fight on foot), the barracks, the stash, and the leader's den with the strongbox. A beaten leader brings the station's bounty and a quiet sector until a new one takes over (5 game days); one who runs comes back, holds a grudge (a higher toll, their crews ask more and listen less) and their men are back in the rooms a game day later. Near a lair its crews hunt more often.
 - **Sortie into a wreck (0.12.4):** alongside a wreck, "⛑ Go inside" (8% of the ship's oxygen fills the suits): a full-screen plan of the wreck, 8-16 rooms by class (courier / skiff 8-10, cutter 10-12, yacht 10-13, ore hauler 13-16) from the seed, the airlock first, the deeper the richer and the riskier (reactor deepest, captain's cabin with a safe, armory, med bay). Suit air 60 (+ gear): a step costs 2, a search 4; the way back is always shown on the bar. Hazards at the doors (live panel, buckled deck, hull breach, fire, jammed door) are rolls of your skills (Tech, Perception, Piloting, Melee); searching is a Perception roll (Tech for the reactor's cell). The cargo hold, the bridge and the reactor are the same sections the ship can cut from outside: taken once. Lyra beside you: her idea (drone ahead / clear a hazard / search here) needs no asking, anything else is an order (a request roll); she can hold the airlock (scavengers half as likely). The longer you stay, the likelier scavengers come aboard: the fight on foot, then the sortie goes on (or ends if you run). One who goes down is carried out by the other (trust, a memory). The wreck remembers what you saw; scavengers strip the near rooms after 2 game days, the middle after 3, the far after 5. In the fight on foot Lyra now takes orders too: attack, cover you (+defence), patch you up, mark a target.
 - **Ship fight (0.12.3):** the same rule as everything else — your shots roll Shooting, your maneuvers and escapes roll Piloting (the old chance is now the difficulty: a new captain fights as before, ~81 / 58 / 37 / 17% at depth 1-4; skill 50 ~97 / 88 / 71 / 50%); a partial is a graze or a sloppy move (they get a clean line), a natural 1 jams the gun or leaves you wide open. Lyra has skills of her own, Drones and Tech 1-100 (from 10, plus her old drone practice), that grow in fights (2 levels a skill a game day); each turn she has an idea and does it without asking; anything else is an order — a request roll on trust and stress, and a no means she does her own idea (the screen shows the obey chance). Joint move: the Pincer (trust 50+, once a fight: your shot and her drones on one spot). One compact screen like boarding (approved preview): their ship with the intent, the range strip, your ship with a one-line power row (adjust opens the controls), the last turn with the dice, your move in three columns, her purple panel. **Fix:** since 0.6.2 every won ship fight with nothing worn in the hold was also counted as a boarding (half the ore, a quarter of the credits, her injury); now only a lost fight is.
@@ -33,7 +34,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); 0.12.3 ✓ ship combat on the same rule, Lyra as a crewmate (skills, orders, the pincer); 0.12.4 ✓ sorties into wrecks (8-16 rooms, suit air, hazards, scavengers, carrying the wounded), her orders on foot; 0.12.5 ✓ the pirate lair and its leader who remembers. **Layer 0.12 is done.** Next (owner 04.12): her suggestions in chat become real moves — when she proposes going somewhere (her cabin, a room, a place on the map) or doing something next, the game offers it as a button, checked by code.
+1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); 0.12.3 ✓ ship combat on the same rule, Lyra as a crewmate (skills, orders, the pincer); 0.12.4 ✓ sorties into wrecks (8-16 rooms, suit air, hazards, scavengers, carrying the wounded), her orders on foot; 0.12.5 ✓ the pirate lair and its leader who remembers. **Layer 0.12 is done.** 0.12.6 ✓ (owner 04.12): her suggestions become real moves — a flight or a light activity she proposes is a button, checked by code. Still open from that note: her cabin / a room as a suggestion (the invite with stage and cabin rules), see item 6.
 2. Layer 0.13 (later): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
 3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
 4. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
@@ -54,8 +55,8 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (220)
-node tests/companion.test.js  # companion + contract tests (79)
+node tests/logic.test.js      # logic tests (222)
+node tests/companion.test.js  # companion + contract tests (80)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
 node build.js                 # -> dist/spacedream-v<BUILD>.html, dist/spacedream.html, site/
@@ -88,6 +89,14 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.12.6 — her idea becomes a button (owner 04.12)
+- `GO`, `goTargets` (the keys she may suggest now: `station` / `contract` / `inward` / `outward` / `ore:x` / `place:<poi id>`, each through `planCourse`), `setGo` (meta `go`, kept in `together.go` for `GO.lasts` game seconds), `herGo`, `followGo` (= `orderCourse`, the `courseSet` event carries `her`), `dropIdea(state, 'go' | 'offer')` (event `ideaNo`, importance 1), `ideasView` (her flight + her activity offer for the panel).
+- `planCourse` takes `place:<id>` (a known wreck, outpost or lair in this sector; `PLACE_WORD`) and refuses inside a sortie; `courseTargetOk` accepts the shape.
+- Companion: `sanitizeMeta` keeps `go` by shape; the prompt lists "Where you can suggest taking the ship" (`getState.goKeys`) and her open suggestion (`herGo`); the meta template has `"go":null`. The classifier hears a yes to her flight as `course: "her"` (`opt.herGo`; the stub knows "так" / "давай" / "yes"); `onCourse('her')` → `followGo`.
+- UI: the card `.card.idea` at the top of the map panel (approved panel pattern, like the cabin's yes / not yet); the sys line "Autopilot (her idea): …", "Not now: …".
+- Fixes for 0.12.5: the ship could not fly to a lair (`startTravel` let only wrecks and outposts through); `lairView` of a lair the ship was not at crashed (`sneakMods` read the lair at the ship), which broke her state and the panel once a lair was known from afar; the travel label and her `target` name an outpost / a lair.
+- Tests: logic 222 (+2), companion 80 (+1), browser `ui.go`.
 
 ## 0.12.5 — a pirate lair and its leader, who remembers (layer 0.12, step 6: the layer is done)
 - `LAIR`, `genPois` stream `'poi3'` (nothing earlier moves): a lair in ~45% of depth-2 sectors and ~60% deeper, at least 520 from the station; `p.boss` / `epithet` / `trait` for the first leader (`bossGen`), later leaders from `hash32(seed, 'boss', sector:id, gen)`.
