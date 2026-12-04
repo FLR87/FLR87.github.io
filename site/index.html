@@ -264,9 +264,9 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.12.4.144"></script>
-<script src="logic.js?v=0.12.4.144"></script>
-<script src="companion.js?v=0.12.4.144"></script>
+<script src="i18n.js?v=0.12.4.146"></script>
+<script src="logic.js?v=0.12.4.146"></script>
+<script src="companion.js?v=0.12.4.146"></script>
 <script>
 (function () {
 'use strict';
@@ -1469,13 +1469,13 @@ function newGame() {
 
 function render() {
   const md = applyMode();
+  $('credits').textContent = Math.floor(state.credits) + ' cr';   // the header shows in the interior too: keep it current in every mode
   if (state.companion) { journalSync(); if (!journalOpen) renderJBar(); }   // the journal follows everything, in every mode
   if (md === 'combat') { renderCombat(); return; }
   if (md === 'interior') { renderInterior(); return; }
   if (md === 'sortie') { renderSortie(); return; }
   const sec = SD.sectorOf(state);
   $('secName').innerHTML = `<span data-notr>${esc(sec.name)}</span><small>depth ${sec.depth}</small>`;
-  $('credits').textContent = Math.floor(state.credits) + ' cr';
   const t = Math.floor(state.time), mm = String(Math.floor(t / 60)).padStart(2, '0'), ss = String(t % 60).padStart(2, '0');
   $('clock').textContent = (state.encounter ? '❚❚ decide · ' : state.act ? '▶ ' : '❚❚ time paused · ') + 'T+' + mm + ':' + ss;
   renderWatch();

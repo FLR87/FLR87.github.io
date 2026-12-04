@@ -137,6 +137,25 @@ const C = require('../src/companion.js');
   if (misses.length) errors.push('still English: ' + misses.join(' | '));
   await pageUk.screenshot({ path: 'shots/interior-uk.png', fullPage: true });
 
+  // buying a room from the interior: the credits in the header change at once (owner's bug 04.12)
+  {
+    const g = SD.newGame(71); g.credits = 2000; g.companion.character = C.defaultCharacter(); g.companion.memory = C.newMemory();
+    const pg = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    pg.on('pageerror', e => errors.push('pageerror: ' + e.message));
+    await pg.addInitScript(v => { localStorage.setItem('spacedream.uilang', 'en'); localStorage.setItem('spacedream.save', v); }, SD.serialize(g));
+    await pg.goto(url); await pg.waitForTimeout(300);
+    await pg.click('nav button[data-view="ship"]'); await pg.waitForTimeout(150);
+    await pg.locator('#view-ship button', { hasText: /^Ship interior/ }).click(); await pg.waitForTimeout(200);
+    const before = await pg.textContent('#credits');
+    const room = pg.locator('#screen-interior .btns button:not(.off)').filter({ hasText: / cr · / }).first();
+    if (!(await room.count())) errors.push('no room to buy in the interior');
+    else {
+      await room.click(); await pg.waitForTimeout(150);
+      const after = await pg.textContent('#credits');
+      if (after === before) errors.push(`credits in the header did not change after buying a room (${before})`);
+    }
+    await pg.close();
+  }
   console.log({ errors });
   await browser.close();
   if (errors.length) process.exit(1);
