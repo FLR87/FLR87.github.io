@@ -1760,6 +1760,34 @@ I18N.add('ru', { "{#n} hidden": "{n} скрыто" });
 I18N.add('ru', { "Make love here": "Заняться любовью здесь", "Not yet: when you are devoted, or share a cabin.": "Ещё нет: когда вы преданы друг другу или делите каюту." });
 I18N.add('ru', { "🎲 {what}: she said no a moment ago — no roll": "🎲 {what}: она только что сказала «нет» — без броска" });
 
+// ---- 0.12.3: the ship fight on the d20 rule, her skills and orders ----
+I18N.add('ru', {
+  "Fire": "Огонь", "their hits ×0.5": "их попадания ×0.5", "order": "приказ", "🎲 Piloting {#n}%": "🎲 Пилотирование {n}%",
+  "Next: {x}": "Дальше: {x}", "adjust": "настроить", "done": "готово", "The fight begins": "Бой начинается", "Your move": "Твой ход", "this turn": "в этот ход",
+  "Drones {#n}": "Дроны {n}", "Tech {#n}": "Техника {n}", "trust {#n}": "доверие {n}", "trust {#n}+": "доверие {n}+",
+  "✦ Together: Pincer": "✦ Вместе: Клещи", "your shot and her drones on one spot": "твой выстрел и её дроны в одну точку", "once a fight": "раз за бой",
+  "Needs trust {#n}.": "Нужно доверие {n}.", "Nobody aboard.": "На борту никого.", "your next shot +2, ×{x}": "твой следующий выстрел +2, ×{x}",
+  "Order to {name}": "Приказ для {name}", "Drones {#n} ({name})": "Дроны {n} ({name})", "Tech {#n} ({name})": "Техника {n} ({name})",
+  "@@(her scan)": "(её скан)", "@@(trust and energy)": "(доверие и энергия)", "@@(grudging)": "(неохотно)", "@@(trust)": "(доверие)", "@@(together)": "(вместе)", "@@(her drones)": "(её дроны)",
+  "{name} does her own thing: a scan.": "{name} делает по-своему: сканирует.", "{name} does her own thing: jamming.": "{name} делает по-своему: глушит.",
+  "{name} does her own thing: repairs.": "{name} делает по-своему: чинит.", "{name} does her own thing: the drones.": "{name} делает по-своему: запускает дронов.",
+  "{name} does it, but grudgingly.": "{name} выполняет, но неохотно.",
+  "{name} got better in this fight: Drones {#n}.": "{name} стала ловчее в этом бою: Дроны {n}.", "{name} got better in this fight: Tech {#n}.": "{name} стала ловчее в этом бою: Техника {n}.",
+  "{name} jams their targeting (their hit ×{x}).": "{name} глушит их наведение (их попадания ×{x}).",
+  "{name} lines her drones up on your target.": "{name} наводит дронов на твою цель.", "{name} scans them and marks a rough weak spot.": "{name} сканирует их и примерно отмечает уязвимое место.",
+  "Pincer: {s}.": "Клещи: {s}.", "The gun jams: it cools next turn.": "Орудие заклинило: следующий ход оно остывает.",
+  "You break away, but they get a parting shot.": "Оторваться удаётся, но они успевают выстрелить вдогонку.", "You get away.": "Удалось уйти.",
+  "You get to far range, but sloppily: they have a clean line on you.": "Корабль выходит на дальнюю дистанцию, но неуклюже: он у них на прицеле.",
+  "You get to mid range, but sloppily: they have a clean line on you.": "Корабль выходит на среднюю дистанцию, но неуклюже: он у них на прицеле.",
+  "You get to close range, but sloppily: they have a clean line on you.": "Корабль выходит на ближнюю дистанцию, но неуклюже: он у них на прицеле.",
+  "You slide to far range and jink out of their line.": "Корабль плавно уходит на дальнюю дистанцию и выходит из-под их прицела.",
+  "You slide to mid range and jink out of their line.": "Корабль плавно переходит на среднюю дистанцию и выходит из-под их прицела.",
+  "You slide to close range and jink out of their line.": "Корабль плавно подходит на ближнюю дистанцию и выходит из-под их прицела.",
+  "Your maneuver fails and leaves you wide open.": "Манёвр не удался, и корабль полностью открыт.",
+  "guns on foot and the ship's guns": "оружие в бою на ногах и орудия корабля",
+  "flying through a nebula or debris, fuel, maneuvers and escapes in a ship fight": "полёт сквозь туманность или обломки, топливо, манёвры и бегство в бою кораблей",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -3335,3 +3363,31 @@ I18N.add('uk', {
 I18N.add('uk', { "{#n} hidden": "{n} приховано" });
 I18N.add('uk', { "Make love here": "Займатися коханням тут", "Not yet: when you are devoted, or share a cabin.": "Ще ні: коли ви віддані одне одному або маєте спільну каюту." });
 I18N.add('uk', { "🎲 {what}: she said no a moment ago — no roll": "🎲 {what}: вона щойно сказала «ні» — без кидка" });
+
+// ---- 0.12.3: the ship fight on the d20 rule, her skills and orders ----
+I18N.add('uk', {
+  "Fire": "Вогонь", "their hits ×0.5": "їхні влучання ×0.5", "order": "наказ", "🎲 Piloting {#n}%": "🎲 Пілотування {n}%",
+  "Next: {x}": "Далі: {x}", "adjust": "налаштувати", "done": "готово", "The fight begins": "Бій починається", "Your move": "Твій хід", "this turn": "цього ходу",
+  "Drones {#n}": "Дрони {n}", "Tech {#n}": "Техніка {n}", "trust {#n}": "довіра {n}", "trust {#n}+": "довіра {n}+",
+  "✦ Together: Pincer": "✦ Разом: Лещата", "your shot and her drones on one spot": "твій постріл і її дрони в одну точку", "once a fight": "раз за бій",
+  "Needs trust {#n}.": "Потрібна довіра {n}.", "Nobody aboard.": "На борту нікого.", "your next shot +2, ×{x}": "твій наступний постріл +2, ×{x}",
+  "Order to {name}": "Наказ для {name}", "Drones {#n} ({name})": "Дрони {n} ({name})", "Tech {#n} ({name})": "Техніка {n} ({name})",
+  "@@(her scan)": "(її скан)", "@@(trust and energy)": "(довіра й енергія)", "@@(grudging)": "(неохоче)", "@@(trust)": "(довіра)", "@@(together)": "(разом)", "@@(her drones)": "(її дрони)",
+  "{name} does her own thing: a scan.": "{name} робить по-своєму: сканує.", "{name} does her own thing: jamming.": "{name} робить по-своєму: глушить.",
+  "{name} does her own thing: repairs.": "{name} робить по-своєму: ремонтує.", "{name} does her own thing: the drones.": "{name} робить по-своєму: запускає дрони.",
+  "{name} does it, but grudgingly.": "{name} виконує, але неохоче.",
+  "{name} got better in this fight: Drones {#n}.": "{name} стала вправнішою в цьому бою: Дрони {n}.", "{name} got better in this fight: Tech {#n}.": "{name} стала вправнішою в цьому бою: Техніка {n}.",
+  "{name} jams their targeting (their hit ×{x}).": "{name} глушить їхнє наведення (їхні влучання ×{x}).",
+  "{name} lines her drones up on your target.": "{name} наводить дрони на твою ціль.", "{name} scans them and marks a rough weak spot.": "{name} сканує їх і приблизно позначає вразливе місце.",
+  "Pincer: {s}.": "Лещата: {s}.", "The gun jams: it cools next turn.": "Гармату заклинило: наступний хід вона охолоджується.",
+  "You break away, but they get a parting shot.": "Відрив вдається, але вони встигають вистрілити навздогін.", "You get away.": "Вдалося піти.",
+  "You get to far range, but sloppily: they have a clean line on you.": "Корабель виходить на далеку дистанцію, але незграбно: він у них на прицілі.",
+  "You get to mid range, but sloppily: they have a clean line on you.": "Корабель виходить на середню дистанцію, але незграбно: він у них на прицілі.",
+  "You get to close range, but sloppily: they have a clean line on you.": "Корабель виходить на близьку дистанцію, але незграбно: він у них на прицілі.",
+  "You slide to far range and jink out of their line.": "Корабель плавно йде на далеку дистанцію і виходить з-під їхнього прицілу.",
+  "You slide to mid range and jink out of their line.": "Корабель плавно переходить на середню дистанцію і виходить з-під їхнього прицілу.",
+  "You slide to close range and jink out of their line.": "Корабель плавно підходить на близьку дистанцію і виходить з-під їхнього прицілу.",
+  "Your maneuver fails and leaves you wide open.": "Маневр не вдався, і корабель повністю відкритий.",
+  "guns on foot and the ship's guns": "зброя в бою на ногах і гармати корабля",
+  "flying through a nebula or debris, fuel, maneuvers and escapes in a ship fight": "політ крізь туманність чи уламки, пальне, маневри й втеча в бою кораблів",
+});

@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.2.134';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.3.139';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -990,9 +990,9 @@
   const SKILL = {
     list: ['mining', 'piloting', 'trade', 'craft', 'tech', 'perception', 'shooting', 'melee'],
     names: { mining: 'Mining', piloting: 'Piloting', trade: 'Trade', craft: 'Craftsmanship', tech: 'Tech', perception: 'Perception', shooting: 'Shooting', melee: 'Melee' },
-    what: { mining: 'drilling, bursts of unstable rock', piloting: 'flying through a nebula or debris, fuel', trade: 'prices, contracts',
+    what: { mining: 'drilling, bursts of unstable rock', piloting: 'flying through a nebula or debris, fuel, maneuvers and escapes in a ship fight', trade: 'prices, contracts',
       craft: 'the workbench', tech: 'wrecks, picking through debris, medkits and grenades', perception: 'sensor range, reading a signature, reading a room in a fight',
-      shooting: 'guns in a fight on foot', melee: 'blades, clubs and fists in a fight on foot' },
+      shooting: "guns on foot and the ship's guns", melee: 'blades, clubs and fists in a fight on foot' },
     start: 5, max: 100, per: 10, fromPast: 40,   // a new captain starts at 5; an older save starts from its history, at most 40
     partial: 3, dayCap: 3,                       // levels per skill per game day
     need: v => 10 + v,                           // practice points for the next level
@@ -1092,13 +1092,22 @@
     }
     if (outcome === 'fumble' && hasPerk(state, k, 'steady')) outcome = 'fail';
     const lv = P.lv[k];
-    if (!o.noXp && chance < SKILL.sure) {
-      const base = 3 + Math.round(9 * (1 - chance)), got = outcome === 'crit' || outcome === 'success' ? 1 : outcome === 'partial' ? 0.75 : 0.5;
-      practice(state, k, base * got * (o.xpMul == null ? 1 : o.xpMul));
-    }
+    if (!o.noXp) learnFrom(state, k, chance, outcome, o.xpMul);
     const total = d20 + mod, sign = v => (v < 0 ? ' − ' : ' + ') + Math.abs(v);
     const line = `🎲 ${SKILL.names[k]} ${lv}: ${first != null ? `${first} → ` : ''}${d20}${all.filter(m => m.v).map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${OUTCOME_WORD[outcome]}`;
     return { skill: k, lv, d20, first, mods: all, mod, total, dc, outcome, chance, line, what: o.what || null };
+  }
+  // what a roll teaches: a sure thing nothing, a hard one more; a failure still teaches half
+  function learnFrom(state, k, chance, outcome, xpMul) {
+    if (chance >= SKILL.sure) return 0;
+    const base = 3 + Math.round(9 * (1 - chance)), got = outcome === 'crit' || outcome === 'success' ? 1 : outcome === 'partial' ? 0.75 : 0.5;
+    return practice(state, k, base * got * (xpMul == null ? 1 : xpMul));
+  }
+  // the odds of a bare d20 roll (no state): success or better, and a partial
+  function d20Odds(mod, dc, critAt) {
+    let ok = 0, part = 0;
+    for (let d = 1; d <= 20; d++) { const g = grade(d, d + mod, dc, critAt || 20); if (g === 'crit' || g === 'success') ok++; else if (g === 'partial') part++; }
+    return { ok: ok / 20, partial: part / 20 };
   }
   const passed = c => c.outcome === 'crit' || c.outcome === 'success';
   // a chance of a bad thing, said as a difficulty: at +0 the odds of a miss stay what they were
@@ -2835,11 +2844,84 @@
       flee: 'They are trying to break off and run — hit them now or they get away.',
     }[it.kind];
   }
+  // ---------- 0.12.3: the ship fight on the one d20 rule; she is a crewmate with skills of her own and takes orders ----------
+  // Your shots roll Shooting, your maneuvers Piloting (the old chance becomes the difficulty, so a new captain fights as before
+  // and a trained one better). She has two skills 1-100: Drones (drones, jamming) and Tech (scans, repairs). Each turn she has
+  // an idea of her own: she does it without asking. Anything else is an order: a request roll on trust and stress first;
+  // if it fails she does her own idea. A joint move (the pincer) opens with trust, once a fight.
+  const SHIPCHK = { shotDc: 3, moveDc: 2, req: 8, herDc: 13, helpMod: 4, grumble: 2, start: 10, fromDrone: 4, dayCap: 2,
+    pincer: { trust: 50, mul: 1.6, mod: 2, drones: 4 }, exposed: 1.2, scanMul: [1, 1.25, 1.5, 2], scanMod: [0, 1, 2, 3] };
+  const HER_SKILL_NAMES = { drones: 'Drones', tech: 'Tech' };
+  const HER_ACT_SKILL = { scan: 'tech', repair: 'tech', jam: 'drones', drones: 'drones' };
+  function herProg(state) {
+    const c = state.companion;
+    if (!c) return null;
+    if (!c.prog) c.prog = { lv: { drones: SHIPCHK.start + herDroneLevel(state) * SHIPCHK.fromDrone, tech: SHIPCHK.start }, xp: { drones: 0, tech: 0 }, day: -1, today: {} };
+    return c.prog;
+  }
+  // her skills grow the same way as the captain's (fewer levels a day); returns a line for a new level
+  function herPractice(state, k, chance, outcome) {
+    const P = herProg(state);
+    if (!P || chance >= SKILL.sure || P.lv[k] >= SKILL.max) return null;
+    const day = Math.floor(state.time / REL.gameDay);
+    if (P.day !== day) { P.day = day; P.today = {}; }
+    if ((P.today[k] || 0) >= SHIPCHK.dayCap) return null;
+    P.xp[k] = (P.xp[k] || 0) + (3 + Math.round(9 * (1 - chance))) * (outcome === 'crit' || outcome === 'success' ? 1 : outcome === 'partial' ? 0.75 : 0.5);
+    if (P.xp[k] < SKILL.need(P.lv[k])) return null;
+    P.xp[k] -= SKILL.need(P.lv[k]); P.lv[k]++; P.today[k] = (P.today[k] || 0) + 1;
+    return `${HER_SKILL_NAMES[k]} ${P.lv[k]}`;
+  }
+  // what she brings into a fight, fixed at its start
+  function herCrew(state) {
+    if (!state.companion) return null;
+    const P = herProg(state), r = state.companion.rel, k = cond(state);
+    const req = [{ v: Math.round((r.trust - 50) / 10), label: 'trust' }, { v: -Math.floor(Math.max(0, k.stress - 40) / 20), label: 'stress' }];
+    return { name: companionName(state), lv: Object.assign({}, P.lv), trust: r.trust, req, help: crewHelp(state) };
+  }
+  function capSkill(state, k) {
+    return { who: 'cap', k, name: SKILL.names[k], lv: skillLv(state, k), mod: skillMods(state, k), critAt: hasPerk(state, k, 'keen') ? 19 : 20,
+      steady: hasPerk(state, k, 'steady'), extra: k === 'shooting' && hasPerk(state, k, 'marksman') ? 2 : 0 };
+  }
+  const sumMods = m => m.reduce((t, x) => t + x.v, 0);
+  // the d20 for a fighting ship (its dice are the fight's rnd, so the odds can be played out without the save)
+  function shipRoll(cb, rnd, who, sk, dc, mods, critAt, steady) {
+    const all = mods.filter(m => m && m.v), mod = sumMods(all), d20 = 1 + Math.floor(rnd() * 20);
+    let outcome = grade(d20, d20 + mod, dc, critAt || 20);
+    if (outcome === 'fumble' && steady) outcome = 'fail';
+    const chance = d20Odds(mod, dc, critAt).ok, sign = v => (v < 0 ? ' − ' : ' + ') + Math.abs(v), total = d20 + mod;
+    const line = `🎲 ${who}: ${d20}${all.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${OUTCOME_WORD[outcome]}`;
+    (cb.pend || (cb.pend = [])).push({ who: sk.who, k: sk.k, chance, outcome });
+    return { outcome, line, chance };
+  }
+  const okGrade = o => o === 'crit' || o === 'success';
+  function capRollOdds(cb, k, dc, extra) {
+    const sk = cb.sk && cb.sk[k];
+    return sk ? d20Odds(sumMods(sk.mod.concat(extra || [])), dc, sk.critAt) : { ok: 1 - dc / 20, partial: 0 };
+  }
+  const obeyOdds = cb => cb.her ? d20Odds(sumMods(cb.her.req), SHIPCHK.req) : { ok: 1, partial: 0 };
+  function herMods(cb, act, grumble) {
+    const H = cb.her, k = HER_ACT_SKILL[act];
+    return [{ v: Math.floor(H.lv[k] / SKILL.per), label: 'skill' }, { v: Math.round(H.help * SHIPCHK.helpMod), label: 'trust and energy' }].concat(grumble ? [{ v: -SHIPCHK.grumble, label: 'grudging' }] : []);
+  }
+  function pincerState(cb) {
+    if (!cb.her) return { ok: false, reason: 'Nobody aboard.' };
+    if (cb.her.trust < SHIPCHK.pincer.trust) return { ok: false, reason: `Needs trust ${SHIPCHK.pincer.trust}.` };
+    if (cb.used.pincer) return { ok: false, reason: 'Used up for this fight.' };
+    if (cb.heat) return { ok: false, reason: 'The gun is cooling.' };
+    if (!pw(cb).weapons) return { ok: false, reason: 'No power to weapons.' };
+    return { ok: true };
+  }
+  // the difficulty of a shot: the old hit chance said as a roll
+  const shotDc = (cb, acc) => Math.min(20, dcFor(1 - hitChance(cb, acc)) + SHIPCHK.shotDc);   // a partial (a graze) makes up for it
+  const moveDc = p => Math.min(20, dcFor(1 - p) + SHIPCHK.moveDc);
   function newCombat(state, foe, band) {
     const cb = { band: band == null ? 1 : band, you: shipCombat(state), foe: Object.assign({}, foe, { weapon: Object.assign({}, foe.weapon) }),
       turn: 0, log: [], over: null, scanNext: false, deepScan: false, analyze: false, cd: {}, used: {}, heat: 0, heatNext: false, intent: null,
       trust: state.companion ? state.companion.rel.trust : null, auto: false, power: Object.assign({}, POWER.std) };
     cb.intent = nextIntent(cb);
+    cb.sk = { shooting: capSkill(state, 'shooting'), piloting: capSkill(state, 'piloting') };
+    cb.her = herCrew(state);
+    cb.pend = [];
     return cb;
   }
   const YOU_ACTIONS = ['attack', 'closer', 'farther', 'evade', 'shields', 'flee'];
@@ -2855,31 +2937,59 @@
     const you = cb.you, foe = cb.foe, L = [], w = you.weapon;
     cb.turn++;
     const hull0 = you.hull;
-    cb.last = { comp: compAct || null, compOk: null, refused: false, clutch: false };   // what just happened (for her one-liners)
-    let evade = false, jam = false, brace = false, dealt = 0;
-    const weak = cb.scanNext ? (cb.deepScan ? 2 : 1.5) : 1, critBonus = cb.scanNext ? 0.1 : 0;
-    cb.scanNext = false; cb.deepScan = false;
+    const idea = autoChoice(cb)[1];   // her own idea this turn (what the screen showed)
+    if (action === 'pincer') compAct = null;
+    cb.last = { comp: compAct || null, compOk: null, refused: false, clutch: false, obeyed: null };   // what just happened (for her one-liners)
+    let evade = false, jam = 1, brace = false, dealt = 0, exposed = false, parting = false;
+    const sq = cb.scanNext ? (cb.deepScan ? 3 : cb.scanQ || 2) : 0, weak = SHIPCHK.scanMul[sq], scanMod = SHIPCHK.scanMod[sq];
+    cb.scanNext = false; cb.deepScan = false; cb.scanQ = 0;
+    const H = cb.her;
     if (compAct && name) {
+      let grumble = false;
+      // an order (anything but her own idea) is a request first
+      if (H && compAct !== idea) {
+        const r = shipRoll(cb, rnd, `Order to ${name}`, { who: 'none' }, SHIPCHK.req, H.req, 20);
+        L.push(r.line);
+        if (okGrade(r.outcome)) cb.last.obeyed = true;
+        else if (r.outcome === 'partial') { grumble = true; cb.last.obeyed = true; L.push(`${name} does it, but grudgingly.`); }
+        else { cb.last.obeyed = false; L.push(`${name} does her own thing: ${idea === 'scan' ? 'a scan' : idea === 'repair' ? 'repairs' : idea === 'jam' ? 'jamming' : 'the drones'}.`); compAct = idea; cb.last.comp = idea; }
+      }
       if (compAct === 'repair' && cb.band === 2 && cb.trust != null && cb.trust < 30) { L.push(`${name} refuses to go out on the hull at close range.`); compAct = null; cb.last.refused = true; }
       if (compAct) {
-        cb.last.compOk = false;
-        if (rnd() < 0.4 + 0.5 * help) {
-          cb.last.compOk = true;
-          if (compAct === 'scan') { cb.scanNext = true; cb.deepScan = cb.analyze; L.push(`${name} scans them and marks ${cb.analyze ? 'a deep' : 'a'} weak spot.`); }
-          if (compAct === 'repair') { you.hull = Math.min(you.hullMax, you.hull + 6); L.push(`${name} patches the hull (+6).`); }
-          if (compAct === 'jam') { jam = true; L.push(`${name} jams their targeting.`); }
-          if (compAct === 'drones') { hit(foe, 4); dealt += 4; L.push(`${name}'s drones hit them (4).`); }
+        let o;
+        if (H) {
+          const k = HER_ACT_SKILL[compAct], r = shipRoll(cb, rnd, `${HER_SKILL_NAMES[k]} ${H.lv[k]} (${name})`, { who: 'her', k }, SHIPCHK.herDc, herMods(cb, compAct, grumble), 20);
+          L.push(r.line); o = r.outcome;
+        } else o = rnd() < 0.4 + 0.5 * help ? 'success' : 'fail';
+        const good = okGrade(o), half = o === 'partial';
+        cb.last.compOk = good || half;
+        if (good || half) {
+          if (compAct === 'scan') { cb.scanNext = true; cb.deepScan = cb.analyze && good; cb.scanQ = o === 'crit' ? 3 : good ? 2 : 1; L.push(`${name} scans them and marks ${cb.deepScan || o === 'crit' ? 'a deep' : half ? 'a rough' : 'a'} weak spot.`); }
+          if (compAct === 'repair') { const v = o === 'crit' ? 9 : good ? 6 : 3; you.hull = Math.min(you.hullMax, you.hull + v); L.push(`${name} patches the hull (+${v}).`); }
+          if (compAct === 'jam') { jam = o === 'crit' ? 0.45 : good ? 0.6 : 0.8; L.push(`${name} jams their targeting (their hit ×${jam}).`); }
+          if (compAct === 'drones') { const v = o === 'crit' ? 7 : good ? 4 : 2; hit(foe, v); dealt += v; L.push(`${name}'s drones hit them (${v}).`); }
         } else L.push(`${name} tries to ${compAct === 'scan' ? 'scan them' : compAct === 'repair' ? 'patch the hull' : compAct === 'jam' ? 'jam them' : 'send the drones'}, but it does not work.`);
         if (compAct === 'scan') cb.analyze = false;
       }
       // a confident crewmate sometimes finds a second move
       if (help >= 0.75 && rnd() < 0.1) { hit(foe, 6); dealt += 6; cb.last.clutch = true; L.push(`${name} sees an opening: the drones strike again (6).`); }
     }
-    const fire = (mul, acc, label) => {
+    // the captain's roll: Shooting for the guns, Piloting for the maneuvers (no skills: the old chance)
+    const capRoll = (k, dc, extra) => {
+      const sk = cb.sk && cb.sk[k];
+      if (!sk) { const p = 1 - (dc - 1) / 20; return rnd() < p ? 'success' : 'fail'; }
+      const r = shipRoll(cb, rnd, `${sk.name} ${sk.lv}`, sk, dc, sk.mod.concat(extra || []), sk.critAt, sk.steady);
+      L.push(r.line);
+      return r.outcome;
+    };
+    const fire = (mul, acc, label, extra, plus) => {
       if (!pw(cb).weapons) { L.push('No power to weapons: the gun stays silent.'); return; }
-      const s = strike(rnd, w.dmg * mul * weak * POWER.weapons[pw(cb).weapons], hitChance(cb, acc), critBonus);
-      if (s.dmg) { hit(foe, s.dmg); dealt += s.dmg; }
-      L.push(`${label}: ${shotText(s)}.`);
+      const o = capRoll('shooting', shotDc(cb, acc), (scanMod ? [{ v: scanMod, label: 'her scan' }] : []).concat(extra || []));
+      const g = GRADE_MUL[o], marks = cb.sk && cb.sk.shooting.extra || 0;
+      const dmg = g ? Math.max(1, Math.round(w.dmg * mul * weak * POWER.weapons[pw(cb).weapons] * g + marks + (plus || 0))) : 0;
+      if (dmg) { hit(foe, dmg); dealt += dmg; }
+      L.push(`${label}: ${o === 'crit' ? `critical hit (${dmg})` : o === 'partial' ? `graze (${dmg})` : dmg ? `hit (${dmg})` : 'miss'}.`);
+      if (o === 'fumble') { cb.heatNext = true; L.push('The gun jams: it cools next turn.'); }
     };
     const use = k => { if (ABILITIES[k].cd) cb.cd[k] = ABILITIES[k].cd + 1; if (ABILITIES[k].uses) cb.used[k] = (cb.used[k] || 0) + 1; };
     const step = to => { if (to >= 0 && to <= 2) cb.band = to; };
@@ -2887,9 +2997,20 @@
       case 'attack': if (cb.heat) L.push('Your gun is still cooling.'); else fire(1, 1, `You fire the ${w.name}`); break;
       case 'aimed': use('aimed'); fire(1.5, 0.75, 'Aimed shot'); break;
       case 'overload': use('overload'); fire(2, 1, 'Overloaded shot'); cb.heatNext = true; break;
+      case 'pincer': {
+        cb.used.pincer = 1;
+        L.push(`${name} lines her drones up on your target.`);
+        fire(SHIPCHK.pincer.mul, 1, 'Pincer', [{ v: SHIPCHK.pincer.mod, label: 'together' }, { v: Math.floor(H.lv.drones / 20), label: 'her drones' }], SHIPCHK.pincer.drones);
+        break;
+      }
       case 'closer': case 'farther': {
         const to = cb.band + (action === 'closer' ? 1 : -1);
-        if (to >= 0 && to <= 2 && rnd() < moveChance(cb)) { cb.band = to; L.push(`You move to ${BANDS[to]} range.`); } else L.push('Your maneuver fails.');
+        if (to < 0 || to > 2) { L.push('Your maneuver fails.'); break; }
+        const o = capRoll('piloting', moveDc(moveChance(cb)));
+        if (o === 'crit') { cb.band = to; evade = true; L.push(`You slide to ${BANDS[to]} range and jink out of their line.`); }
+        else if (o === 'success') { cb.band = to; L.push(`You move to ${BANDS[to]} range.`); }
+        else if (o === 'partial') { cb.band = to; exposed = true; L.push(`You get to ${BANDS[to]} range, but sloppily: they have a clean line on you.`); }
+        else { if (o === 'fumble') exposed = true; L.push(o === 'fumble' ? 'Your maneuver fails and leaves you wide open.' : 'Your maneuver fails.'); }
         break;
       }
       case 'afterburner': {
@@ -2905,12 +3026,18 @@
       case 'patch': use('patch'); you.hull = Math.min(you.hullMax, you.hull + 15); L.push('Emergency patch (+15 hull).'); break;
       case 'ram': use('ram'); hit(foe, 20); dealt += 20; you.hull = Math.max(0, you.hull - 5); L.push('You ram them with the drill (20); it shakes you too (5).'); break;
       case 'analyze': use('analyze'); cb.analyze = true; L.push('You run a deep analysis of their hull.'); break;
-      case 'flee': if (rnd() < fleeChance(cb, help)) { cb.over = 'fled'; L.push('You break away and escape.'); } else L.push('You try to break away, but they stay on you.'); break;
+      case 'flee': {
+        const o = capRoll('piloting', moveDc(fleeChance(cb, help)));
+        if (okGrade(o)) { cb.over = 'fled'; L.push('You break away and escape.'); }
+        else if (o === 'partial') { parting = true; L.push('You break away, but they get a parting shot.'); }
+        else { if (o === 'fumble') exposed = true; L.push('You try to break away, but they stay on you.'); }
+        break;
+      }
     }
     if (!cb.over) {
       if (foe.hull <= 0) { cb.over = 'won'; L.push(`The ${foe.name} breaks apart.`); }
       else {
-        const it = cb.intent || { kind: 'fire' };
+        const it = parting ? { kind: 'fire' } : cb.intent || { kind: 'fire' };
         if (it.kind === 'flee') {
           if (rnd() < (dealt > 0 ? 0.35 : 0.7)) { cb.over = 'foeFled'; L.push(`The ${foe.name} breaks off and runs.`); }
           else L.push('They fail to break away.');
@@ -2920,7 +3047,7 @@
         } else if (it.kind === 'charge') L.push(`They charge their ${foe.weapon.name}.`);
         else {
           const mult = it.kind === 'heavy' ? ENC.heavy : it.kind === 'ram' ? 1.5 : 1;
-          const p = 0.75 * (it.kind === 'ram' ? 1 : bandMul(foe.weapon.band, cb.band)) * (evade ? 0.5 : 1) * (jam ? 0.6 : 1) * POWER.foeHit[pw(cb).engines];
+          const p = 0.75 * (it.kind === 'ram' ? 1 : bandMul(foe.weapon.band, cb.band)) * (evade ? 0.5 : 1) * jam * (exposed ? SHIPCHK.exposed : 1) * POWER.foeHit[pw(cb).engines];
           const s = strike(rnd, foe.weapon.dmg * mult * (brace ? 0.6 : 1), Math.min(0.95, p), 0);
           if (s.dmg) hit(you, s.dmg);
           if (it.kind === 'ram') { hit(foe, 4); L.push(`They ram you: ${shotText(s)}; it costs them too (4).`); }
@@ -2928,6 +3055,7 @@
         }
         if (!cb.over && foe.hull <= 0) { cb.over = 'won'; L.push(`The ${foe.name} breaks apart.`); }
         if (!cb.over && you.hull <= you.hullMax * ENC.boardAt) { cb.over = 'lost'; L.push('Your ship is crippled. They board you.'); }
+        if (!cb.over && parting) { cb.over = 'fled'; L.push('You get away.'); }
       }
     }
     for (const k in cb.cd) cb.cd[k] = Math.max(0, cb.cd[k] - 1);
@@ -2937,6 +3065,7 @@
     if (!cb.over && cb.turn >= ENC.maxTurns) { cb.over = 'disengaged'; L.push('Both ships pull apart; nobody wins.'); }
     if (!cb.over) cb.intent = nextIntent(cb, rnd);
     cb.last.took = Math.max(0, Math.round(hull0 - you.hull)); cb.last.dealt = Math.round(dealt);
+    cb.lastLines = L.slice();
     cb.log.push(...L);
     return cb;
   }
@@ -2966,6 +3095,7 @@
     else if (bandMul(you.weapon.band, cb.band) < 0.6) a = can('afterburner') ? 'afterburner' : (cb.band > you.weapon.band ? 'farther' : 'closer');
     else if (cb.band === 2 && can('ram')) a = 'ram';
     else if (cb.heat) a = 'shields';
+    else if (pincerState(cb).ok && foe.hull > foe.hullMax * 0.3) a = 'pincer';
     else if (can('overload')) a = 'overload';
     else if (can('aimed')) a = 'aimed';
     let c = 'drones';
@@ -3089,6 +3219,17 @@
     enc.pre = { lines: res.lines.slice(), fact: res.fact || null, id };
     return { ok: true, events: [] };
   }
+  // 0.12.3: what the rolls of a fight taught (the engine only notes them; the save's skills change here)
+  function drainPractice(state, cb) {
+    const out = [];
+    for (const p of cb.pend || []) {
+      if (p.who === 'cap') learnFrom(state, p.k, p.chance, p.outcome, cb.auto ? 0.5 : 1);
+      else if (p.who === 'her') { const l = herPractice(state, p.k, p.chance, p.outcome); if (l) out.push(l); }
+    }
+    cb.pend = [];
+    if (out.length) cb.herUps = (cb.herUps || []).concat(out);
+    return out;
+  }
   // Write the fight's outcome into the game.
   function fightResult(state, enc, cb) {
     const hullLost = Math.max(0, state.ship.hull - cb.you.hull);
@@ -3107,7 +3248,7 @@
     // a hard fight knocks the crates in the hold about: one stack per WEAR.fight.per hull lost
     const worn = wearHold(state, Math.floor(hullLost / WEAR.fight.per), WEAR.fight.dmg);
     if (worn.length) res.lines.push(`Damaged in the fight: ${worn.map(w => ITEM_DEFS[w.def].name).join(', ')}.`);
-    else {
+    if (cb.over === 'lost') {   // 0.12.3: only a lost fight is a boarding (since 0.6.2 a win with nothing worn was taken for one)
       let lostUnits = 0;
       for (const k of ORE_KEYS) lostUnits += takeItem(state, 'ore.' + k, Math.floor(countItem(state, 'ore.' + k, 'ship') / 2), 'ship');
       const lostCr = Math.floor(state.credits * 0.25);
@@ -3121,6 +3262,11 @@
         res.lines.push(`${companionName(state)} is hurt: her energy stays low for a while.`);
       }
     }
+    if (cb.herUps && cb.herUps.length) {   // the highest level per skill
+      const top = {};
+      for (const l of cb.herUps) { const [k, v] = [l.replace(/ \d+$/, ''), +l.match(/\d+$/)[0]]; top[k] = Math.max(top[k] || 0, v); }
+      for (const [k, v] of Object.entries(top)) res.lines.push(`${companionName(state)} got better in this fight: ${k} ${v}.`);
+    }
     return res;
   }
   function endFight(state) {
@@ -3133,10 +3279,13 @@
     const enc = state.encounter;
     if (!enc || enc.stage !== 'fight') return fail('No fight.');
     const cb = enc.combat;
+    if (!cb.sk) { cb.sk = { shooting: capSkill(state, 'shooting'), piloting: capSkill(state, 'piloting') }; cb.her = herCrew(state); }   // a fight saved before 0.12.3
     if (ABILITIES[action]) { const st = abilityState(cb, action); if (!st.ok) return fail(st.reason); }
+    else if (action === 'pincer') { const st = pincerState(cb); if (!st.ok) return fail(st.reason); }
     else if (!YOU_ACTIONS.includes(action)) return fail('Unknown action.');
     if (compAct && !COMP_ACTIONS.includes(compAct)) compAct = null;
     combatStep(cb, action, state.companion ? (compAct || autoChoice(cb)[1]) : null, () => roll(state), state.companion ? crewHelp(state) : 0, state.companion ? companionName(state) : null);
+    drainPractice(state, cb);
     if (!cb.over) return { ok: true, events: [] };
     return endFight(state);
   }
@@ -3146,43 +3295,54 @@
     if (!enc || enc.stage !== 'fight') return fail('No fight.');
     const cb = enc.combat;
     cb.auto = true;
+    if (!cb.sk) { cb.sk = { shooting: capSkill(state, 'shooting'), piloting: capSkill(state, 'piloting') }; cb.her = herCrew(state); }
     autoFight(cb, () => roll(state), state.companion ? crewHelp(state) : 0, state.companion ? companionName(state) : null);
+    drainPractice(state, cb);
     return endFight(state);
   }
   function combatView(state) {
     const enc = state.encounter;
     if (!enc || enc.stage !== 'fight') return null;
     const cb = enc.combat, help = state.companion ? crewHelp(state) : 0, w = cb.you.weapon, pct = x => Math.round(x * 100) + '%';
+    if (!cb.sk) { cb.sk = { shooting: capSkill(state, 'shooting'), piloting: capSkill(state, 'piloting') }; cb.her = herCrew(state); }
+    const sq = cb.scanNext ? (cb.deepScan ? 3 : cb.scanQ || 2) : 0, scanX = sq ? [{ v: SHIPCHK.scanMod[sq], label: 'her scan' }] : [];
+    const shot = acc => pct(capRollOdds(cb, 'shooting', shotDc(cb, acc), scanX).ok), dmgOf = mul => Math.round(w.dmg * mul * SHIPCHK.scanMul[sq] * POWER.weapons[pw(cb).weapons] + (cb.sk.shooting.extra || 0));
+    const pil = p => '🎲 Piloting ' + pct(capRollOdds(cb, 'piloting', moveDc(p)).ok);
     const base = [
-      { id: 'attack', label: 'Attack', sub: cb.heat ? 'gun cooling' : !pw(cb).weapons ? 'no power' : `${pct(hitChance(cb, 1))} · ${Math.round(w.dmg * POWER.weapons[pw(cb).weapons])} dmg`, reason: cb.heat ? 'The gun is cooling.' : !pw(cb).weapons ? 'No power to weapons.' : null },
-      { id: 'closer', label: 'Close in', sub: pct(moveChance(cb)), reason: cb.band >= 2 ? 'Already at close range.' : null },
-      { id: 'farther', label: 'Back off', sub: pct(moveChance(cb)), reason: cb.band <= 0 ? 'Already at far range.' : null },
-      { id: 'evade', label: 'Evade', sub: 'their hit chance ×0.5' },
+      { id: 'attack', label: 'Fire', sub: cb.heat ? 'gun cooling' : !pw(cb).weapons ? 'no power' : `🎲 ${shot(1)} · ${dmgOf(1)} dmg`, reason: cb.heat ? 'The gun is cooling.' : !pw(cb).weapons ? 'No power to weapons.' : null },
+      { id: 'closer', label: 'Close in', sub: pil(moveChance(cb)), reason: cb.band >= 2 ? 'Already at close range.' : null },
+      { id: 'farther', label: 'Back off', sub: pil(moveChance(cb)), reason: cb.band <= 0 ? 'Already at far range.' : null },
+      { id: 'evade', label: 'Evade', sub: 'their hits ×0.5' },
       { id: 'shields', label: 'Shields', sub: '+6 shield' },
-      { id: 'flee', label: 'Run', sub: pct(fleeChance(cb, help)) },
+      { id: 'flee', label: 'Run', sub: pil(fleeChance(cb, help)) },
     ];
     const abil = abilitiesOf(cb.you).map(k => {
       const A = ABILITIES[k], st = abilityState(cb, k);
       let sub = A.desc;
-      if (k === 'aimed') sub = `${pct(hitChance(cb, 0.75))} · ${Math.round(w.dmg * 1.5)} dmg`;
-      if (k === 'overload') sub = `${pct(hitChance(cb, 1))} · ${w.dmg * 2} dmg · gun cools`;
+      if (k === 'aimed') sub = `🎲 ${shot(0.75)} · ${dmgOf(1.5)} dmg`;
+      if (k === 'overload') sub = `🎲 ${shot(1)} · ${dmgOf(2)} dmg · gun cools`;
       if (A.uses) sub += ` · ${Math.max(0, A.uses(cb.you.gear) - (cb.used[k] || 0))} left`;
       return { id: k, label: A.name, sub, reason: st.ok ? null : st.reason, ability: true };
     });
-    const sugg = autoChoice(cb)[1];
+    const sugg = autoChoice(cb)[1], H = cb.her, obey = pct(obeyOdds(cb).ok);
+    const herOdds = id => H ? pct(d20Odds(sumMods(herMods(cb, id)), SHIPCHK.herDc).ok) : '';
     const compOpts = state.companion ? [
-      { id: 'scan', label: 'Scan', sub: `next hit ×${cb.analyze ? 2 : 1.5}, crit +10%` },
-      { id: 'repair', label: 'Repair', sub: cb.band === 2 && cb.trust != null && cb.trust < 30 ? 'she may refuse at close range' : '+6 hull' },
-      { id: 'jam', label: 'Jam', sub: 'their hit ×0.6' },
-      { id: 'drones', label: 'Drones', sub: '4 dmg' },
-    ].map(o => Object.assign(o, { suggested: o.id === sugg })) : [];
+      { id: 'scan', label: 'Scan', fx: `your next shot +2, ×${cb.analyze ? 2 : 1.5}` },
+      { id: 'repair', label: 'Repair', fx: cb.band === 2 && cb.trust != null && cb.trust < 30 ? 'she may refuse at close range' : '+6 hull' },
+      { id: 'jam', label: 'Jam', fx: 'their hit ×0.6' },
+      { id: 'drones', label: 'Drones', fx: '4 dmg' },
+    ].map(o => Object.assign(o, { suggested: o.id === sugg, sub: o.id === sugg ? `her idea · ${herOdds(o.id)}` : `order · 🎲 ${obey}`, works: herOdds(o.id) })) : [];
+    const ps = pincerState(cb);
+    const pincer = H ? { id: 'pincer', label: '✦ Together: Pincer', reason: ps.ok ? null : ps.reason,
+      sub: ps.ok ? `🎲 ${pct(capRollOdds(cb, 'shooting', shotDc(cb, 1), scanX.concat([{ v: SHIPCHK.pincer.mod, label: 'together' }, { v: Math.floor(H.lv.drones / 20), label: 'her drones' }])).ok)} · ${dmgOf(SHIPCHK.pincer.mul) + SHIPCHK.pincer.drones} dmg · your shot and her drones on one spot · once a fight` : H.trust < SHIPCHK.pincer.trust ? `trust ${SHIPCHK.pincer.trust}+ · your shot and her drones on one spot · once a fight` : `${ps.reason} · your shot and her drones on one spot` } : null;
     return {
       band: cb.band, bandName: BANDS[cb.band], turn: cb.turn, maxTurns: ENC.maxTurns,
       you: { hull: Math.round(cb.you.hull), hullMax: cb.you.hullMax, shields: Math.round(cb.you.shields), shieldMax: cb.you.shieldMax, weapon: w.name, best: BANDS[w.band] },
       foe: { name: cb.foe.name, desc: cb.foe.desc, hull: Math.round(cb.foe.hull), hullMax: cb.foe.hullMax, shields: Math.round(cb.foe.shields), shieldMax: cb.foe.shieldMax, weapon: cb.foe.weapon.name, best: BANDS[cb.foe.weapon.band] },
       intent: intentView(cb), intentKind: (cb.intent || {}).kind, power: Object.assign({}, pw(cb)), powerMax: POWER.max, powerCap: POWER.cap,
       powerFx: { weapons: `damage ×${POWER.weapons[pw(cb).weapons]}`, shields: `+${POWER.regen[pw(cb).shields]} shield a turn`, engines: `move/run ${POWER.move[pw(cb).engines] >= 0 ? '+' : ''}${Math.round(POWER.move[pw(cb).engines] * 100)}%` }, actions: base, abilities: abil, comp: compOpts, compChance: pct(0.4 + 0.5 * help), suggested: sugg,
-      companion: state.companion ? companionName(state) : null, log: cb.log.slice(-8), bark: barkKey(cb), barks: cb.barks || null,
+      companion: state.companion ? companionName(state) : null, log: cb.log.slice(), last: (cb.lastLines || []).slice(), bark: barkKey(cb), barks: cb.barks || null,
+      her: H ? { name: H.name, drones: H.lv.drones, tech: H.lv.tech, trust: Math.round(H.trust) } : null, pincer,
     };
   }
 
@@ -4171,6 +4331,7 @@
       upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`),
       injured: injured(state), tended: injured(state) && !!state.companion.injury.tended,
       gear: statsText(gearStats(state, 'captain')),   // 0.12.1
+      herFight: state.companion ? (P => `Drones ${P.lv.drones}, Tech ${P.lv.tech}`)(herProg(state)) : null,   // 0.12.3
       health: (b => `${b.hp}/${b.max}` + (b.wound ? `, wounded (${b.wound} min left)` : ''))(bodyView(state)),   // 0.12.2: the captain's body
       skills: skillsView(state).map(k => `${k.name} ${k.lv}` + (k.perks.length ? ` (${k.perks.map(x => x.name).join(', ')})` : '')),   // 0.12.0: the captain's skills, 1-100
       help: crewEffects(state),
@@ -5160,6 +5321,7 @@
     REFUSAL, refusalActive, refusalView,
     UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
+    SHIPCHK, HER_SKILL_NAMES, herProg, herPractice, herCrew, d20Odds, learnFrom, pincerState, drainPractice,
     ENC, PIRATE, PIRATE_KINDS, ABILITIES, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
     abilitiesOf, abilityState, nextIntent, intentView, combatAct, combatAuto, combatView, POWER, setPower, autoPower, BARK_KEYS, barkKey,
     reportData, reportText, resetLedger, ledger, appreciate, APPRECIATE,

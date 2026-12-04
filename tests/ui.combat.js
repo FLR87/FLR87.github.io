@@ -43,11 +43,13 @@ const run = (s, secs) => { const ev = []; for (let i = 0; i < secs * 10; i++) ev
   await page.click('nav button:has-text("Comms")');
   await page.waitForTimeout(150);
   if (!(await inCombat()) || await page.isVisible('#view-comms')) errors.push('a locked tab opened during the fight');
-  for (const t of ['Your ship', 'Next:', 'Power 4/4']) if (!(await page.textContent('#screen-combat')).includes(t)) errors.push('combat screen lacks: ' + t);
+  for (const t of ['Your ship', 'Next:', '⚡ 4/4']) if (!(await page.textContent('#screen-combat')).includes(t)) errors.push('combat screen lacks: ' + t);
   await shot(1);
 
   // 2. move power: shields down, weapons up
   const pips = () => page.evaluate(() => [...document.querySelectorAll('#screen-combat .prow .pips')].map(p => (p.textContent.match(/●/g) || []).length).join(','));
+  await page.locator('#screen-combat .pw button', { hasText: 'adjust' }).click();   // 0.12.3: the power controls fold under the ship card
+  await page.waitForTimeout(100);
   if (await pips() !== '2,1,1') errors.push('standard power is not 2/1/1: ' + await pips());
   await page.locator('#screen-combat .prow').nth(1).locator('button', { hasText: '−' }).click();
   await page.locator('#screen-combat .prow').nth(0).locator('button', { hasText: '+' }).click();
@@ -55,7 +57,7 @@ const run = (s, secs) => { const ev = []; for (let i = 0; i < secs * 10; i++) ev
   if (await pips() !== '3,0,1') errors.push('power did not move: ' + await pips());
 
   // 3. one turn
-  await page.locator('#screen-combat button', { hasText: /^Attack/ }).click();
+  await page.locator('#screen-combat button', { hasText: /^Fire/ }).click();
   await page.waitForTimeout(200);
   const turnText = async () => (await page.textContent('.cbhead .turn')).trim();
   if (await turnText() !== 'Turn 2/10') errors.push('turn did not advance: ' + await turnText());
@@ -65,6 +67,7 @@ const run = (s, secs) => { const ev = []; for (let i = 0; i < secs * 10; i++) ev
   await page.reload(); await page.waitForTimeout(400);
   if (!(await inCombat())) errors.push('after reload the fight screen is gone');
   if (await turnText() !== 'Turn 2/10') errors.push('after reload turn is ' + await turnText());
+  await page.locator('#screen-combat .pw button', { hasText: 'adjust' }).click(); await page.waitForTimeout(100);
   if (await pips() !== '3,0,1') errors.push('after reload power is ' + await pips());
   const after = await page.evaluate(() => { const c = JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).encounter.combat; return JSON.stringify([c.turn, c.you.hull, c.foe.hull, c.power, c.log.length]); });
   if (before !== after) errors.push(`state changed on reload: ${before} -> ${after}`);

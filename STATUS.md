@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.12.2.134** · Boarding: the captain's body, belt kits, a turn-based fight on foot after a won pirate fight · 2026-12-03
+Build: **0.12.3.139** · The ship fight on the d20 rule; Lyra as a crewmate with skills and orders; a win is no longer taken for a boarding · 2026-12-04
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.12.2) at a glance
+## The game today (0.12.3) at a glance
+- **Ship fight (0.12.3):** the same rule as everything else — your shots roll Shooting, your maneuvers and escapes roll Piloting (the old chance is now the difficulty: a new captain fights as before, ~81 / 58 / 37 / 17% at depth 1-4; skill 50 ~97 / 88 / 71 / 50%); a partial is a graze or a sloppy move (they get a clean line), a natural 1 jams the gun or leaves you wide open. Lyra has skills of her own, Drones and Tech 1-100 (from 10, plus her old drone practice), that grow in fights (2 levels a skill a game day); each turn she has an idea and does it without asking; anything else is an order — a request roll on trust and stress, and a no means she does her own idea (the screen shows the obey chance). Joint move: the Pincer (trust 50+, once a fight: your shot and her drones on one spot). One compact screen like boarding (approved preview): their ship with the intent, the range strip, your ship with a one-line power row (adjust opens the controls), the last turn with the dice, your move in three columns, her purple panel. **Fix:** since 0.6.2 every won ship fight with nothing worn in the hold was also counted as a boarding (half the ore, a quarter of the credits, her injury); now only a lost fight is.
 - **Fight on foot (0.12.2):** a won pirate fight offers "Board them" (or leave them adrift); one compact full-screen fight: you and Lyra vs 1-3 of their crew in two rows each, intents a turn ahead (hit chance and damage; a brute telegraphs a ×1.8 blow), every attack a d20 check of the new skills Shooting / Melee (melee reaches only the front row, the back row is harder to shoot), cover, stepping between rows, Read the room (Perception: hidden things, weak spots), belt kits (medkit, frag grenade, combat stim; as many per fight as the belt has pockets), room features (steam pipe, door console, light panel, crates), retreat to the ship; nerve: they give up or run; win: their stash, a doubled loot roll, maybe a kit. The captain has health (30, heals while time moves, twice as fast with a med bay); ending low leaves a wound (−10 health, −2 to fighting rolls). Kits sold at every station. Lyra fights on her own for now (orders in 0.12.3).
 - **Gear (0.12.1):** slots for both beside the clothes — helmet, hands, neck, two rings, back, belt (3 pockets), weapon, off hand, tool; stats computed by the code from the kind, the material tags and the quality (armour, aim, power with a damage type, crit, dodge, air, skill points); ten new workbench kinds (melee weapon, gun, shield, helmet, gloves, pack, ring / implant, amulet, tool, belt), the plan shows what it will give, a natural 20 makes a masterpiece; the name is built from your own words with a hint of quality and material. Works now: skill points from gear count in every roll, armour softens a burst, a helmet / pack keeps air; combat stats wait for 0.12.2.
 - **Skills (0.12.0):** one rule for everything risky — d20 + skill/10 + circumstances vs a difficulty, five grades (critical / success / partial at a price / failure / critical failure), a 🎲 line in the journal; the captain's six skills 1-100 (Mining, Piloting, Trade, Craftsmanship, Tech, Perception) grow by use under risk (a sure thing teaches nothing, 3 levels a skill a game day), an older save starts from its history (at most 40); a knack (perk) at 25 / 50 / 75 / 100, a choice of two; Ship tab → Skills.
@@ -30,7 +31,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); next 0.12.3 — ship combat on the same rule, Lyra as a squadmate (orders by a request roll, joint moves, her skills 1-100); 0.12.4 — sorties into wrecks (4-8 rooms, suit air, retreat with what you found); 0.12.5 — the pirate lair and its leader (replaces 0.11.8).
+1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); 0.12.3 ✓ ship combat on the same rule, Lyra as a crewmate (skills, orders, the pincer); left from it: orders to her in the fight on foot, carrying the wounded out (with the sorties); next 0.12.4 — sorties into wrecks (4-8 rooms, suit air, retreat with what you found); 0.12.5 — the pirate lair and its leader (replaces 0.11.8).
 2. Layer 0.13 (later): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
 3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
 4. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
@@ -51,7 +52,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (188)
+node tests/logic.test.js      # logic tests (203)
 node tests/companion.test.js  # companion + contract tests (75)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -84,6 +85,15 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.12.3 — the ship fight on the d20 rule, Lyra as a crewmate (layer 0.12, step 4)
+- `SHIPCHK` (shot / move difficulty offsets, request DC 8, her DC 13, pincer, partial effects); `newCombat` fixes `cb.sk` (the captain's Shooting / Piloting: level, mods, keen, steady, marksman) and `cb.her` (`herCrew`: her levels, trust, the request mods trust / stress, help); `shipRoll` is the d20 for a fighting ship (its dice are the fight's rnd, so `fightOdds` still plays it out without the save) and notes practice in `cb.pend`; `drainPractice` turns it into the captain's skills (`learnFrom`, split out of `check`; auto-play teaches half) and hers (`herPractice`).
+- `combatStep`: her own idea (`autoChoice`) needs no asking; another action is an order: a request roll (`Order to Lyra`), partial = grudging (−2), a fail = she does her idea; her action is her roll (Drones for drones / jam, Tech for scan / repair) with five grades; your shot is a Shooting roll vs the old hit chance as a difficulty +3 (a partial is a graze ×0.5, a natural 1 jams the gun), a move / escape a Piloting roll (+2; partial = there, but exposed ×1.2 / away after a parting shot); the pincer (`pincerState`) once a fight at trust 50+.
+- Balance (600 sim fights per cell): a new captain at trust 30 ~81 / 58 / 37 / 17% at depth 1-4 (old engine 82 / 59 / 37 / 17); trust 70 ~92 / 78 / 60 / 38; skill 50 ~97 / 88 / 71 / 50.
+- Her skills `companion.prog` (`herProg`: from 10, Drones + 4 per old drone level), 2 levels a skill a game day; the model is told them (`getState.herFight`); the result names her new levels.
+- Fix (old since 0.6.2): `fightResult` treated every win with nothing worn as a boarding; now only `lost` is.
+- UI: the ship fight is one compact screen like boarding (owner approved the preview 04.12); `powerOpen` folds the power controls; button `cls`. A fight saved before 0.12.3 goes on (skills are added on the first action). Translations uk / ru.
+- Tests: logic 203 (+7), browser `ui.ship` (en + uk), `ui.combat` updated (Fire, adjust).
 
 ## 0.12.2 — the captain's body, the belt, the fight on foot, boarding (layer 0.12, step 3)
 - `BODY`, `body` / `bodyView` / `wounded` / `bodyMax` / `bodyTick` (in `tick`; med bay ×2 regen, halves a wound); `getState.health`.

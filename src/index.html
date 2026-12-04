@@ -136,6 +136,20 @@ nav button.locked{opacity:.35}
 .ft .roomc{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 6px;font-size:11.5px}.ft .roomc i{font-style:normal}.ft .roomc span{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:2px 7px;color:var(--dim)}.ft .roomc .used{text-decoration:line-through;opacity:.6}
 .ft .btns.g{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.ft .btns.g button{padding:6px 3px;min-height:44px;font-size:13px;line-height:1.2}.ft .btns.g small{display:block;font-size:10.5px;color:var(--dim);margin-top:1px}
 .ft .hint{font-size:11.5px;color:var(--accent);margin:2px 2px 5px}
+.sf .shipc{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:12.5px}
+.sf .shipc.foe{border-color:var(--bad)}
+.sf .l1 .r{margin-left:auto;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sf .l2 .k{width:44px}
+.sf .rng{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0}.sf .rng span{text-align:center;font-size:11px;padding:3px 0;border:1px solid var(--line);border-radius:6px;color:var(--dim)}
+.sf .rng span.on{border-color:var(--warn);color:var(--warn);font-weight:600}.sf .rng span.best{border-style:dashed}
+.sf .pw{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:var(--dim);margin-top:5px;align-items:center}.sf .pw b{color:var(--accent);font-weight:500;letter-spacing:1px}
+.sf .pw button{min-height:0;padding:2px 9px;font-size:12px;border-radius:6px;width:auto;margin-left:auto}
+.sf .power{margin-top:6px}
+.sf .lyr{background:#1d1830;border:1px solid #3b2f63;border-radius:10px;padding:6px 8px;margin:6px 0}
+.sf .lyr .t{display:flex;align-items:center;gap:6px;font-size:12px;color:#c9a7ff;margin-bottom:4px}.sf .lyr .t .r{margin-left:auto;color:var(--dim);font-size:11px}
+.sf .btns.g4{grid-template-columns:repeat(4,1fr)}
+.sf .lyr button.pick{border-color:#9b7de0;background:#2a2148}
+.sf .joint{margin-top:5px}.sf .joint button{width:100%;min-height:38px;border-color:#9b7de0;background:#241c3d}.sf .joint button.off{border-color:var(--line);background:var(--panel2)}
 .cbhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 2px 8px}
 .cbhead b{font-size:17px}
 .cbhead small{color:var(--dim)}
@@ -461,7 +475,7 @@ function renderCombat() {
   const enc = SD.encounterView(state);
   const el = $('screen-combat');
   if (enc.stage === 'board') return renderFoot(enc, el);
-  const key = JSON.stringify([enc.stage, enc.combat && [enc.combat.turn, enc.combat.band, enc.combat.you, enc.combat.foe.hull, enc.combat.power, enc.combat.barks && 1, enc.combat.intent], compSel]);
+  const key = JSON.stringify([enc.stage, enc.combat && [enc.combat.turn, enc.combat.band, enc.combat.you, enc.combat.foe.hull, enc.combat.power, enc.combat.barks && 1, enc.combat.intent], compSel, powerOpen]);
   if (key === combatKey) return;
   combatKey = key; handlers = {};
   // her lines come from the model in her language; the offline defaults are English, so they get the dictionary
@@ -471,30 +485,42 @@ function renderCombat() {
   let h = '';
   if (enc.stage === 'fight') {
     ensureBarks();
+    // 0.12.3: one compact screen like boarding: their ship and intent, the range, your ship and power, the last turn, your move, her turn
     const cv = enc.combat, pick = compSel || cv.suggested, P = cv.power, used = P.weapons + P.shields + P.engines;
-    h += `<div class="cbhead"><div><b>⚔ ${esc(cv.foe.name)}</b><br><small>${esc(cv.foe.desc)}</small></div><small class="turn">Turn ${cv.turn + 1}/${cv.maxTurns}</small></div>` +
-      `<div class="cbtop"><div class="ship"><h4>Your ship</h4>` +
-        bar('Hull', cv.you.hull, cv.you.hullMax, lvlColor(cv.you.hull / cv.you.hullMax * 100), hp(cv.you.hull, cv.you.hullMax)) +
-        bar('Shield', cv.you.shields, Math.max(cv.you.shieldMax, cv.you.shields), 'var(--accent)', String(cv.you.shields)) +
-        `<small>${esc(cv.you.weapon)} · best at ${cv.you.best}</small></div>` +
-      `<div class="ship foe"><h4>${esc(cv.foe.name)}</h4>` +
-        bar('Hull', cv.foe.hull, cv.foe.hullMax, 'var(--bad)', hp(cv.foe.hull, cv.foe.hullMax)) +
-        bar('Shield', cv.foe.shields, Math.max(1, cv.foe.shieldMax), 'var(--accent)', String(cv.foe.shields)) +
-        `<small>${esc(cv.foe.weapon)} · best at ${cv.foe.best}</small></div></div>` +
-      `<div class="range">${['far', 'mid', 'close'].map(b => `<span class="${b === cv.bandName ? 'on' : ''}">${b}</span>`).join('')}</div>` +
-      `<p class="intent">⚠ Next: ${esc(cv.intent)}</p>` +
-      strip(line(cv.barks, cv.bark)) +
-      `<div class="power"><div style="font-size:12px;color:var(--dim)">Power ${used}/${cv.powerMax} · free to move, works from your next action</div>` +
-      ['weapons', 'shields', 'engines'].map(k => `<div class="prow"><span>${k[0].toUpperCase() + k.slice(1)}</span><span class="pips">${'●'.repeat(P[k])}${'○'.repeat(cv.powerCap - P[k])}</span>` +
-        button('−', () => act('setPower', k, -1), P[k] ? null : 'Already off.') + button('+', () => act('setPower', k, 1), P[k] >= cv.powerCap ? 'That system is at full power.' : used >= cv.powerMax ? 'No free power: take some from another system first.' : null) +
-        `<span class="fx">${esc(cv.powerFx[k])}</span></div>`).join('') + `</div>` +
-      `<div class="btns">` + cv.actions.map(o => button(esc(o.label), () => combatTurn(o.id), o.reason, { primary: o.id === 'attack', sub: esc(o.sub) })).join('') + `</div>` +
-      (cv.abilities.length ? `<div class="btns">` + cv.abilities.map(o => button('◆ ' + esc(o.label), () => combatTurn(o.id), o.reason, { sub: esc(o.sub) })).join('') + `</div>` : '') +
-      (cv.comp.length ? `<p style="font-size:12px;margin:8px 0 4px">${esc(who)} this turn (${cv.compChance} to work):</p><div class="btns four">` +
-        cv.comp.map(o => button((o.id === pick ? '✓ ' : '') + esc(o.label), () => { compSel = o.id; render(); }, null, { sub: esc(o.sub) + (o.suggested ? ' · her idea' : '') })).join('') + `</div>` : '') +
-      `<div class="btns one" style="margin-top:8px">${button('Auto', () => { compSel = null; act('combatAuto'); if (typeof maybeReact === 'function') maybeReact(true); }, null, { sub: 'let the ship fight the rest' })}</div>` +
-      (cv.log.length ? `<details style="margin-top:8px"><summary>Log</summary><div class="flog">${cv.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details>` : '') +
-      `<div class="why"></div>`;
+    const mini = (x, m, col) => `<div class="mb"><div style="width:${Math.round(Math.max(0, Math.min(1, x / Math.max(1, m))) * 100)}%;background:${col}"></div></div>`;
+    const l2 = (k, x, m, col, txt) => `<div class="l2"><span class="k">${k}</span>${mini(x, m, col)}<span>${txt}</span></div>`;
+    const hot = cv.intentKind === 'heavy' || cv.intentKind === 'charge' || cv.intentKind === 'ram';
+    const pips = k => '●'.repeat(P[k]) + '○'.repeat(cv.powerCap - P[k]);
+    const sysName = { weapons: 'Weapons', shields: 'Shields', engines: 'Engines' };
+    const last = (cv.last.length ? cv.last : []).map(l => {
+      const c = /^🎲/.test(l) ? 'dice' : /^(Their |Heavy shot|They ram you)/.test(l) && !/: miss\.$/.test(l) ? 'bad' : /(: (hit|critical hit|graze) \(|drones hit them|patches the hull|jams their|scans them|strike again|breaks apart|break away and escape)/.test(l) ? 'good' : '';
+      return `<div class="${c}">${esc(l)}</div>`;
+    }).join('');
+    const bark = line(cv.barks, cv.bark);
+    h += `<div class="ft sf"><div class="cbhead" style="padding-bottom:6px"><div><b>⚔ ${esc(cv.foe.name)}</b> <small>${esc(cv.foe.desc)}</small></div><small class="turn">Turn ${cv.turn + 1}/${cv.maxTurns}</small></div>` +
+      `<div class="shipc foe"><div class="l1"><b>${esc(cv.foe.name)}</b><span class="r">${esc(cv.foe.weapon)} · best at ${cv.foe.best}</span></div>` +
+        l2('Hull', cv.foe.hull, cv.foe.hullMax, 'var(--bad)', hp(cv.foe.hull, cv.foe.hullMax)) +
+        l2('Shield', cv.foe.shields, Math.max(1, cv.foe.shieldMax), 'var(--accent)', hp(cv.foe.shields, cv.foe.shieldMax)) +
+        `<div class="it ${hot ? 'hot' : ''}">${hot ? '‼' : '⚠'} <span>Next: ${esc(cv.intent)}</span></div></div>` +
+      `<div class="rng">${['far', 'mid', 'close'].map(b => `<span class="${b === cv.bandName ? 'on' : ''} ${b === cv.foe.best ? 'best' : ''}">${b}</span>`).join('')}</div>` +
+      `<div class="shipc"><div class="l1"><b>Your ship</b><span class="r">${esc(cv.you.weapon)} · best at ${cv.you.best}</span></div>` +
+        l2('Hull', cv.you.hull, cv.you.hullMax, lvlColor(cv.you.hull / cv.you.hullMax * 100), hp(cv.you.hull, cv.you.hullMax)) +
+        l2('Shield', cv.you.shields, Math.max(cv.you.shieldMax, cv.you.shields), 'var(--accent)', hp(cv.you.shields, cv.you.shieldMax)) +
+        `<div class="pw"><span>⚡ ${used}/${cv.powerMax}</span>${['weapons', 'shields', 'engines'].map(k => `<span>${sysName[k]} <b>${pips(k)}</b></span>`).join('')}` +
+        button(powerOpen ? 'done' : 'adjust', () => { powerOpen = !powerOpen; combatKey = ''; render(); }) + `</div>` +
+        (powerOpen ? `<div class="power">` + ['weapons', 'shields', 'engines'].map(k => `<div class="prow"><span>${sysName[k]}</span><span class="pips">${pips(k)}</span>` +
+          button('−', () => act('setPower', k, -1), P[k] ? null : 'Already off.') + button('+', () => act('setPower', k, 1), P[k] >= cv.powerCap ? 'That system is at full power.' : used >= cv.powerMax ? 'No free power: take some from another system first.' : null) +
+          `<span class="fx">${esc(cv.powerFx[k])}</span></div>`).join('') + `<div style="font-size:11px;color:var(--dim)">free to move, works from your next action</div></div>` : '') + `</div>` +
+      (last || bark ? `<div class="turnbox"><div class="h">${cv.turn ? 'Last turn' : 'The fight begins'}</div>${last}${bark && who ? `<div class="her"><span data-notr>${esc(who)}:</span> <span data-notr>${esc(bark)}</span></div>` : ''}</div>` : '') +
+      `<div class="hint">Your move</div><div class="btns g">` +
+        cv.actions.map(o => button(esc(o.label), () => combatTurn(o.id), o.reason, { primary: o.id === 'attack', sub: esc(o.sub) })).join('') +
+        cv.abilities.map(o => button('◆ ' + esc(o.label), () => combatTurn(o.id), o.reason, { sub: esc(o.sub) })).join('') + `</div>` +
+      (cv.comp.length && cv.her ? `<div class="lyr"><div class="t"><span><span data-notr>${esc(who)}</span> this turn</span><span class="r">Drones ${cv.her.drones} · Tech ${cv.her.tech} · trust ${cv.her.trust}</span></div>` +
+        `<div class="btns g g4">` + cv.comp.map(o => button(esc(o.label), () => { compSel = o.id; combatKey = ''; render(); }, null, { sub: esc(o.sub), cls: o.id === pick ? 'pick' : '' })).join('') + `</div>` +
+        (cv.pincer ? `<div class="joint">${button(esc(cv.pincer.label), () => combatTurn('pincer'), cv.pincer.reason, { sub: esc(cv.pincer.sub) })}</div>` : '') + `</div>` : '') +
+      `<div class="btns one" style="margin-top:6px">${button('Auto', () => { compSel = null; act('combatAuto'); if (typeof maybeReact === 'function') maybeReact(true); }, null, { sub: 'let the ship fight the rest' })}</div>` +
+      `<div class="why"></div>` +
+      (cv.log.length ? `<details style="margin-top:8px"><summary style="font-size:12px;color:var(--dim)">Whole fight log (${cv.log.length})</summary><div class="flog">${cv.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details>` : '') + `</div>`;
   } else {
     const r = enc.result, title = r.boarded ? ({ won: 'Their ship is yours', down: 'You went down', retreated: 'You fell back' }[r.boarded.over]) : { won: 'Victory', foeFled: 'They ran', fled: 'Escaped', lost: 'Boarded', disengaged: 'Ships pulled apart' }[r.fight] || 'Fight over';
     h += `<div class="card cbresult"><h2>${title}</h2>${strip(line(r.barks, r.bark))}${r.lines.map(l => `<p style="margin:4px 0">${esc(l)}</p>`).join('')}` +
@@ -682,6 +708,7 @@ function renderInterior() {
 
 // ---------- actions ----------
 function chooseEnc(id) { act('chooseEncounter', id); if (typeof maybeReact === 'function' && state.encounter && state.encounter.stage === 'done') maybeReact(true); }
+let powerOpen = false;   // 0.12.3: the power controls fold under the ship card
 let compSel = null;   // her action picked on the combat screen (null = her own suggestion)
 function combatTurn(id) {
   const pick = compSel || (state.encounter && state.encounter.combat ? SD.combatView(state).suggested : null);
@@ -916,7 +943,7 @@ function mapTap(target, cx, cy) {
 function button(label, onclick, reason, opts = {}) {
   const id = 'b' + Math.random().toString(36).slice(2, 8);
   handlers[id] = reason ? () => { whyEl().textContent = reason; } : onclick;
-  return `<button data-h="${id}" class="${reason ? 'off' : ''} ${opts.primary && !reason ? 'primary' : ''}">${label}${opts.sub ? `<small>${opts.sub}</small>` : ''}${opts.sub2 ? `<small class="who">${opts.sub2}</small>` : ''}</button>`;
+  return `<button data-h="${id}" class="${reason ? 'off' : ''} ${opts.primary && !reason ? 'primary' : ''} ${opts.cls || ''}">${label}${opts.sub ? `<small>${opts.sub}</small>` : ''}${opts.sub2 ? `<small class="who">${opts.sub2}</small>` : ''}</button>`;
 }
 let handlers = {};
 

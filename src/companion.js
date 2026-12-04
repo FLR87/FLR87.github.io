@@ -197,6 +197,7 @@
         'The routes are exactly as the game gives them (sectors lie in a line by depth: 0, 1, 2…; one FTL jump moves one step). If asked the way, say this route; never invent other sectors, depths, difficulty levels, patrols or dangers.' : '',
       g.gear && g.gear.length ? `What the captain's gear gives (the game computes it): ${g.gear.join(', ')}.` : '',
       g.health ? `The captain's health: ${g.health}.` : '',
+      g.herFight ? `Your own skills in a ship fight (1-100, the game rolls them; they grow in fights): ${g.herFight}.` : '',
       g.skills ? `The captain's skills (1-100; 5 is a beginner, 25 capable, 50 skilled, 75 expert, 100 a master): ${g.skills.join(', ')}.` : '',
       g.places ? (g.places.length ? `Places the sensors know in this sector besides the station and the rocks: ${g.places.join('; ')}.` : 'The sensors know no wrecks or debris fields in this sector yet.') +
         (g.signatures ? ` ${g.signatures} unidentified signature${g.signatures === 1 ? '' : 's'} at the edge of sensor range (unknown until your drone probes it or the ship flies closer).` : '') + ' Never invent other wrecks, stations or places.' : '',

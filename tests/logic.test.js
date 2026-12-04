@@ -3535,6 +3535,110 @@ test('0.12.2 her no holds for the moment (owner 03.12): after a refused touch, t
   const later = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 2, goal: 'touch_through_clothes' }); SD.commitAttempt(s);
   assert.ok(!later.held && later.d20 != null, 'a new moment: a roll again');
 });
+// ---------- 0.12.3: the ship fight on the d20 rule; she is a crewmate with skills and orders ----------
+function fightGame(seed, trust) {
+  const s = SD.newGame(seed); s.stats.trips = 5;
+  if (trust != null) s.companion.rel.trust = trust;
+  s.encounter = { id: 7, type: 'pirates', depth: 2, stage: 'open', foe: SD.pirate(2, 'brute') };
+  SD.chooseEncounter(s, 'fight');
+  return s;
+}
+test('0.12.3 ship fight: your shots roll Shooting and your maneuvers Piloting; the roll is in the log and teaches the skill', () => {
+  const s = fightGame(5);
+  assert.strictEqual(s.encounter.stage, 'fight');
+  const xp0 = SD.prog(s).xp.shooting, sum0 = (SD.prog(s).sum || {}).shooting || 0;
+  SD.combatAct(s, 'attack', null);
+  const cb = s.encounter.combat || null, log = (cb ? cb.log : s.encounter.result.log).join('\n');
+  assert.ok(/🎲 Shooting \d+: \d+/.test(log), 'a Shooting roll: ' + log);
+  assert.ok(((SD.prog(s).sum || {}).shooting || 0) > sum0 || SD.prog(s).xp.shooting !== xp0, 'practice counted');
+  if (s.encounter.stage === 'fight') {
+    const v = SD.combatView(s);
+    assert.ok(/^🎲 Piloting \d+%$/.test(v.actions.find(a => a.id === 'closer').sub), v.actions.find(a => a.id === 'closer').sub);
+    assert.strictEqual(v.actions.find(a => a.id === 'attack').label, 'Fire');
+  }
+});
+test('0.12.3 ship fight: a new captain fights as before; skill and her trust make it easier', () => {
+  const odds = st => [2, 3].map(d => SD.fightOdds(st, SD.pirate(d), 1, 'b' + d).win);
+  const a = SD.newGame(3), sk = SD.newGame(3), tr = SD.newGame(3);
+  SD.prog(sk).lv.shooting = 60; SD.prog(sk).lv.piloting = 60; tr.companion.rel.trust = 80;
+  const o = odds(a), k = odds(sk), t = odds(tr);
+  assert.ok(o[0] > 0.35 && o[0] < 0.8, 'depth 2 stays a real fight: ' + o);
+  assert.ok(k[1] > o[1] + 0.1, 'skill helps: ' + o + ' / ' + k);
+  assert.ok(t[1] > o[1], 'trust helps: ' + o + ' / ' + t);
+});
+test('0.12.3 her skills: Drones and Tech 1-100, from her old drone practice; they grow in fights, a few levels a day', () => {
+  const s = SD.newGame(4);
+  SD.herSkills(s).drones = 9;   // 3 levels of the old drone practice
+  const P = SD.herProg(s);
+  assert.deepStrictEqual(P.lv, { drones: 10 + 3 * SD.SHIPCHK.fromDrone, tech: 10 });
+  let ups = 0;
+  for (let i = 0; i < 40; i++) if (SD.herPractice(s, 'tech', 0.3, 'success')) ups++;
+  assert.strictEqual(ups, SD.SHIPCHK.dayCap, 'capped per game day');
+  s.time += 600;
+  assert.ok(SD.herPractice(s, 'tech', 0.3, 'success') || SD.herPractice(s, 'tech', 0.3, 'success'), 'a new day: she learns again');
+  assert.strictEqual(SD.herPractice(s, 'tech', 0.99, 'success'), null, 'a sure thing teaches nothing');
+});
+test('0.12.3 orders: her own idea needs no asking; anything else is a request roll on trust and stress; a no means she does her own idea', () => {
+  const s = fightGame(8, 60);
+  const idea = SD.combatView(s).suggested;
+  SD.combatAct(s, 'evade', idea);
+  let L = s.encounter.combat.lastLines.join('\n');
+  assert.ok(!/Order to/.test(L), 'her own idea: no request roll');
+  assert.ok(/🎲 (Drones|Tech) \d+ \(Lyra|🎲 (Drones|Tech) \d+ \(/.test(L), 'her skill roll: ' + L);
+  const other = ['scan', 'repair', 'jam', 'drones'].find(x => x !== SD.combatView(s).suggested);
+  SD.combatAct(s, 'evade', other);
+  L = s.encounter.combat.lastLines.join('\n');
+  assert.ok(/🎲 Order to /.test(L), 'an order is a request: ' + L);
+  // at zero trust and high stress she mostly does her own thing
+  let own = 0, n = 0;
+  for (let sd = 1; sd < 40; sd++) {
+    const t = fightGame(sd, 0); t.companion.cond = Object.assign(t.companion.cond || {}, {});
+    if (t.encounter.stage !== 'fight') continue;
+    const sug = SD.combatView(t).suggested, o = ['scan', 'repair', 'jam', 'drones'].find(x => x !== sug);
+    SD.combatAct(t, 'evade', o); n++;
+    if (t.encounter.combat && /does her own thing/.test(t.encounter.combat.lastLines.join(' '))) own++;
+  }
+  assert.ok(own > n / 3, `at trust 0 she often does her own thing (${own}/${n})`);
+  assert.ok(/order · 🎲 \d+%/.test(SD.combatView(s).comp.find(c => !c.suggested).sub));
+});
+test('0.12.3 the pincer: a joint move with trust 50+, once a fight; below that it says what it needs', () => {
+  const lo = fightGame(9, 30);
+  const p = SD.combatView(lo).pincer;
+  assert.ok(p && /Needs trust 50/.test(p.reason) && /trust 50\+/.test(p.sub));
+  assert.ok(!SD.combatAct(lo, 'pincer').ok, 'refused below trust 50');
+  const s = fightGame(9, 70);
+  assert.ok(!SD.combatView(s).pincer.reason, 'open at trust 70');
+  const r = SD.combatAct(s, 'pincer');
+  assert.ok(r.ok);
+  const L = (s.encounter.combat ? s.encounter.combat.lastLines : s.encounter.result.log).join('\n');
+  assert.ok(/lines her drones up/.test(L) && /\(together\)/.test(L) && /Pincer: /.test(L), L);
+  if (s.encounter.stage === 'fight') { assert.ok(/Used up/.test(SD.combatView(s).pincer.reason)); assert.ok(!SD.combatAct(s, 'pincer').ok); }
+});
+test('0.12.3 fix: a won ship fight is not a boarding (since 0.6.2 a win with nothing worn took cargo and credits and hurt her)', () => {
+  let n = 0;
+  for (let sd = 1; sd < 30; sd++) {
+    const s = fightGame(sd);
+    if (s.encounter.stage !== 'fight') continue;
+    SD.addItem(s, 'ore.ferrite', 6, { origin: 'mined', owner: 'ship' });
+    const cr = s.credits;
+    s.encounter.combat.foe.hull = 1; s.encounter.combat.foe.shields = 0;
+    for (let i = 0; i < 12 && s.encounter.stage === 'fight'; i++) SD.combatAct(s, 'attack', null);
+    const res = s.encounter.result;
+    if (res.fight !== 'won') continue;
+    n++;
+    assert.ok(!res.lines.some(l => /Boarded/.test(l)), res.lines.join(' | '));
+    assert.ok(s.credits > cr, 'salvage, nothing taken');
+    assert.ok(!SD.injured(s), 'she is not hurt by a win');
+  }
+  assert.ok(n > 5, 'wins played: ' + n);
+});
+test('0.12.3 a fight saved before 0.12.3 (no skills on it) goes on', () => {
+  const s = fightGame(11);
+  delete s.encounter.combat.sk; delete s.encounter.combat.her; delete s.encounter.combat.pend;
+  const t = SD.deserialize(SD.serialize(s));
+  assert.ok(SD.combatView(t).actions.length);
+  assert.ok(SD.combatAct(t, 'attack', null).ok);
+});
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
