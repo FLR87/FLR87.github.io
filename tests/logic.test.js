@@ -3639,8 +3639,287 @@ test('0.12.3 a fight saved before 0.12.3 (no skills on it) goes on', () => {
   assert.ok(SD.combatView(t).actions.length);
   assert.ok(SD.combatAct(t, 'attack', null).ok);
 });
+// ---------- 0.12.4: a sortie into a wreck ----------
+function atWreckGame(seed0, cls) {
+  for (let seed = seed0 || 1; seed < 900; seed++) {
+    const s = SD.newGame(seed);
+    const w = (SD.sectorOf(s).pois || []).find(p => p.kind === 'wreck' && (!cls || p.cls === cls)); if (!w) continue;
+    s.loc = { kind: 'poi', id: w.id }; s.companion.rel.trust = 60;
+    return { s, w };
+  }
+}
+const goAct = s => SD.sortieActions(s).find(a => a.id.startsWith('go:') && !a.reason && a.label !== 'Go: Airlock' && !a.hazard);
+test('0.12.4 the plan: 8-16 rooms by class, the same every time, the airlock first, every room reachable, the reactor deepest', () => {
+  const seen = {};
+  for (let seed = 1; seed < 300; seed++) {
+    const s = SD.newGame(seed);
+    for (const w of (SD.sectorOf(s).pois || []).filter(p => p.kind === 'wreck')) {
+      const P = SD.wreckPlan(s, w), [lo, hi] = SD.SORTIE.size[w.cls];
+      assert.ok(P.n >= lo && P.n <= hi, w.cls + ' ' + P.n);
+      seen[w.cls] = true;
+      assert.strictEqual(P.rooms[0].kind, 'airlock');
+      assert.ok(P.rooms.every(x => x.dist < 99), 'every room reachable');
+      const re = P.rooms.find(x => x.kind === 'reactor');
+      assert.ok(re && P.rooms.every(x => x.dist <= re.dist), 'the reactor sits deepest');
+      assert.ok(['hold', 'bridge'].every(k => P.rooms.some(x => x.kind === k)), 'the hold and the bridge are inside');
+      assert.deepStrictEqual(SD.wreckPlan(SD.deserialize(SD.serialize(s)), w), P, 'the same plan after a reload');
+      assert.ok(P.rooms.every(x => x.c >= 0 && x.c < SD.SORTIE.cols && x.r >= 0 && x.r < SD.SORTIE.rows));
+    }
+  }
+  assert.ok(Object.keys(seen).length >= 4, 'several classes: ' + Object.keys(seen));
+});
+test('0.12.4 going in: oxygen for the suits, the suit air shown with the way back, no flying away, time moves only with what you do', () => {
+  const { s } = atWreckGame(1);
+  const o2 = s.ship.o2, t0 = s.time;
+  assert.ok(!SD.sortieAct(s, 'back').ok, 'not inside yet');
+  const r = SD.startSortie(s);
+  assert.ok(r.ok && r.events[0].type === 'sortieStart');
+  assert.strictEqual(s.ship.o2, o2 - SD.SORTIE.o2);
+  let v = SD.sortieView(s);
+  assert.strictEqual(v.air, SD.suitAir(s)); assert.strictEqual(v.back, 0); assert.strictEqual(v.here.i, 0);
+  assert.ok(!SD.startTravel(s, { kind: 'station' }).ok, 'the ship waits while you are inside');
+  assert.ok(!SD.startSortie(s).ok, 'not twice');
+  for (let i = 0; i < 50; i++) SD.tick(s, 1);
+  assert.strictEqual(s.time, t0, 'no time passes while you think');
+  // walk in until the way back costs something
+  for (let i = 0; i < 6 && s.sortie && SD.sortieView(s).back === 0; i++) { const g = goAct(s) || SD.sortieActions(s).find(a => a.id.startsWith('go:') && !a.reason); SD.sortieAct(s, g.id, 'drone'); }
+  v = SD.sortieView(s);
+  assert.ok(v.air < v.airMax, 'air spent'); assert.ok(s.time > t0, 'time moved with the steps');
+  assert.ok(v.back > 0 && v.back % SD.SORTIE.move === 0, 'the way back is the walk home: ' + v.back);
+  const air = v.air, back = v.back, e = SD.sortieAct(s, 'back');
+  assert.ok(e.ok && e.end && !s.sortie, 'back aboard');
+  assert.ok(e.events.find(x => x.type === 'sortieEnd' && x.how === 'back'));
+  assert.strictEqual(s.ship.o2, o2 - SD.SORTIE.o2, 'the ship pays only for filling the suits');
+});
+test('0.12.4 hazards: an unknown room shows its hazard (half the air), then crossing is a roll of a skill; a fail costs health or air', () => {
+  let done = 0;
+  for (let seed = 1; seed < 300 && done < 6; seed++) {
+    const g = atWreckGame(seed); if (!g) continue; const { s, w } = g;
+    if (!SD.startSortie(s).ok) continue;
+    const P = SD.wreckPlan(s, w), hz = P.rooms[0].links.find(j => P.rooms[j].hazard);
+    if (hz == null) continue;
+    const a0 = s.sortie.air, r = SD.sortieAct(s, 'go:' + hz, 'carry');   // 'carry' skips her turn here
+    assert.ok(r.ok);
+    assert.strictEqual(s.sortie.here, 0, 'you stop at the door');
+    assert.strictEqual(a0 - s.sortie.air, Math.ceil(SD.SORTIE.move / 2));
+    const act = SD.sortieActions(s).find(a => a.id === 'go:' + hz);
+    assert.strictEqual(act.label, SD.HAZARD[P.rooms[hz].hazard.k].verb);
+    assert.ok(act.chance > 0 && act.chance < 1);
+    const hp = SD.body(s).hp, a1 = s.sortie.air, r2 = SD.sortieAct(s, 'go:' + hz, 'carry');
+    assert.ok(r2.lines.some(l => /^🎲 /.test(l)), 'the roll is shown');
+    if (s.sortie.here === hz) assert.ok(SD.sortieView(s).rooms[hz].state === 'here');
+    else assert.ok(SD.body(s).hp < hp || a1 - s.sortie.air > SD.SORTIE.move + SD.SORTIE.hazard - 1, 'a fail costs something');
+    done++;
+  }
+  assert.ok(done >= 3, 'hazards at the door: ' + done);
+});
+test('0.12.4 her: her idea needs no asking; an order is a request roll first; she can hold the airlock (scavengers less likely)', () => {
+  let ordered = 0, idea = 0;
+  for (let seed = 1; seed < 200 && (ordered < 3 || idea < 3); seed++) {
+    const g = atWreckGame(seed); if (!g) continue; const { s } = g;
+    if (!SD.startSortie(s).ok) continue;
+    assert.ok(SD.sortieView(s).idea, 'she has an idea at the airlock');
+    const step = goAct(s); if (!step) continue;
+    SD.sortieAct(s, step.id, 'carry');
+    if (!s.sortie || s.encounter) continue;
+    const v = SD.sortieView(s);
+    if (!v.idea) continue;
+    const opt = v.herOpts.find(o => o.id === v.idea);
+    assert.strictEqual(opt.sub, 'her idea');
+    const t = SD.deserialize(SD.serialize(s));
+    const r = SD.sortieAct(s, SD.sortieActions(s).find(a => a.id.startsWith('go:') && !a.reason).id, v.idea);
+    assert.ok(!r.lines.some(l => /Order to/.test(l)), 'no request roll for her own idea'); idea++;
+    const other = SD.sortieView(t).herOpts.find(o => !o.reason && o.id !== v.idea && o.id !== 'lock');
+    if (other) {
+      assert.ok(/^order · 🎲 \d+%$/.test(other.sub));
+      const r2 = SD.sortieAct(t, SD.sortieActions(t).find(a => a.id.startsWith('go:') && !a.reason).id, other.id);
+      assert.ok(r2.lines.some(l => /^🎲 Order to /.test(l)), 'an order is a request roll'); ordered++;
+    }
+  }
+  assert.ok(ordered >= 3 && idea >= 3);
+  // the airlock: she stays behind, the scavengers' chance halves
+  const { s } = atWreckGame(3); SD.startSortie(s);
+  const g = goAct(s) || SD.sortieActions(s).find(a => a.id.startsWith('go:') && !a.reason);
+  SD.sortieAct(s, g.id, 'drone');
+  if (s.sortie && s.sortie.here !== 0) {
+    s.sortie.her.at = 'with';
+    const base = (() => { const m = SD.deckMem(s, (SD.sectorOf(s).pois || []).find(p => p.id === s.sortie.poi)); m.spent = 40; return SD.scavChance(s); })();
+    s.sortie.her.at = 'lock';
+    assert.ok(SD.scavChance(s) < base && base > 0, 'holding the airlock keeps them off');
+  }
+});
+test('0.12.4 searching: rooms are searched once; the hold, the bridge and the reactor are the same sections the ship cuts from outside', () => {
+  let shared = 0, searched = 0;
+  for (let seed = 1; seed < 300 && (shared < 2 || searched < 4); seed++) {
+    const g = atWreckGame(seed); if (!g) continue; const { s, w } = g;
+    s.ship.cargoMax = 200;
+    if (!SD.startSortie(s).ok) continue;
+    const P = SD.wreckPlan(s, w);
+    // walk with her drone ahead and search where you can, skipping hazards
+    for (let i = 0; i < 25 && s.sortie && !s.encounter; i++) {
+      const acts = SD.sortieActions(s), srch = acts.find(a => a.id === 'search' && !a.reason);
+      if (srch) {
+        const here = P.rooms[s.sortie.here], r = SD.sortieAct(s, 'search', 'drone'); searched++;
+        assert.ok(r.ok);
+        if (!s.sortie) break;
+        assert.ok(SD.sortieActions(s).find(a => a.id === 'search').reason, 'searched once');
+        if (here.kind === 'hold' && !s.encounter) {
+          SD.sortieAct(s, 'back');
+          const sec = SD.wreckView(s).sections.find(x => x.key === 'hold');
+          assert.strictEqual(sec.state, 'taken', 'the hold taken from inside is taken for the ship too'); shared++;
+          break;
+        }
+        continue;
+      }
+      const go = acts.filter(a => a.id.startsWith('go:') && !a.reason && !a.hazard);
+      if (!go.length) break;
+      SD.sortieAct(s, go[i % go.length].id, 'drone');
+    }
+  }
+  assert.ok(searched >= 4, 'searched: ' + searched);
+  assert.ok(shared >= 1, 'the hold was shared: ' + shared);
+  // the other way: a hold cut from outside shows as taken inside
+  const { s, w } = atWreckGame(5); s.ship.cargoMax = 200;
+  const r = SD.salvage(s, 'hold'); assert.ok(r.ok);
+  for (let i = 0; i < 4000 && s.act; i++) SD.tick(s, 1);
+  if (s.encounter) s.encounter = null;
+  assert.ok(SD.startSortie(s).ok);
+  const P = SD.wreckPlan(s, w), hold = P.rooms.find(x => x.kind === 'hold');
+  const D = SD.deckMem(s, w); D.rooms[hold.i] = { seen: true, clear: true };
+  assert.strictEqual(SD.sortieView(s).rooms[hold.i].state, 'taken');
+});
+test('0.12.4 the wreck remembers: rooms seen stay seen; a second sortie starts where you know the way; scavengers strip the near rooms first', () => {
+  const { s, w } = atWreckGame(2);
+  SD.startSortie(s);
+  SD.sortieAct(s, SD.sortieActions(s).find(a => a.id.startsWith('go:')).id, 'drone');
+  const seen1 = SD.sortieView(s).visited;
+  if (s.sortie) SD.sortieAct(s, 'back');
+  s.encounter = null;
+  const wv = SD.wreckView(s);
+  assert.strictEqual(wv.deck.visits, 1); assert.strictEqual(wv.deck.seen, seen1);
+  s.ship.o2 = 100;
+  assert.ok(SD.startSortie(s).ok);
+  assert.strictEqual(SD.sortieView(s).visited, seen1, 'what was seen is still known');
+  SD.sortieAct(s, 'back'); s.encounter = null;
+  // days later: a near loot room is stripped before a far one
+  const P = SD.wreckPlan(s, w);
+  const near = P.rooms.find(x => x.dist <= 2 && SD.DECK[x.kind].loot), far = P.rooms.find(x => x.dist >= 5 && SD.DECK[x.kind].loot);
+  const D = SD.deckMem(s, w); for (const x of P.rooms) D.rooms[x.i] = Object.assign(D.rooms[x.i] || {}, { seen: true, clear: true });
+  s.ship.o2 = 100;
+  const t0 = s.time;
+  s.pois[s.sector + ':' + w.id].found = t0;   // the sensors found it now
+  SD.startSortie(s);
+  // jump the clock (the wreck was found at t0 or earlier)
+  s.time = t0 + 2.5 * 600;
+  const v = SD.sortieView(s);
+  if (near) assert.strictEqual(v.rooms[near.i].state, near.i === s.sortie.here ? 'here' : 'gone', 'the near room is stripped after two days');
+  if (far) assert.notStrictEqual(v.rooms[far.i].state, 'gone', 'the far one is not yet');
+});
+test('0.12.4 the end: out of air hurts; going down, she carries you out (trust, a memory); her down, you carry her (moves cost double)', () => {
+  // out of air
+  let { s } = atWreckGame(4); SD.startSortie(s);
+  s.sortie.air = 1; const hp = SD.body(s).hp;
+  const r = SD.sortieAct(s, SD.sortieActions(s).find(a => a.id.startsWith('go:')).id, 'drone');
+  assert.ok(r.end && r.events.find(e => e.type === 'sortieEnd' && e.how === 'air'));
+  assert.ok(SD.body(s).hp < hp && !s.sortie);
+  // going down: she carries you
+  ({ s } = atWreckGame(4)); SD.startSortie(s);
+  const tr = s.companion.rel.trust;
+  SD.body(s).hp = 1;
+  let end = null;
+  for (let i = 0; i < 40 && s.sortie && !end; i++) {
+    if (s.encounter) { s.encounter = null; continue; }
+    const hz = SD.sortieActions(s).find(a => a.hazard && !a.reason) || SD.sortieActions(s).find(a => a.id.startsWith('go:') && !a.reason);
+    const x = SD.sortieAct(s, hz.id, 'search'); if (x.end) end = x;
+  }
+  if (end && end.events.find(e => e.type === 'sortieEnd').how === 'down') {
+    const e = end.events.find(e => e.type === 'sortieEnd');
+    assert.ok(e.lines.some(l => /carries you back/.test(l)));
+    assert.ok(s.companion.rel.trust > tr, 'trust for carrying you'); assert.ok(e.fact && /carried the captain/.test(e.fact));
+    assert.ok(SD.wounded(s), 'a wound');
+  }
+  // her down: you carry her, every step costs double
+  ({ s } = atWreckGame(4)); SD.startSortie(s);
+  s.sortie.her.up = false; s.sortie.her.hp = 0; s.sortie.carry = 'her';
+  const v = SD.sortieView(s);
+  assert.ok(v.herOpts.length === 1 && v.herOpts[0].id === 'carry');
+  const go = SD.sortieActions(s).find(a => a.id.startsWith('go:') && !a.hazard);
+  assert.ok(new RegExp('^' + 2 * SD.SORTIE.move + ' air').test(go.sub), go.sub);
+  const e2 = SD.sortieAct(s, 'back').events.find(e => e.type === 'sortieEnd');
+  assert.ok(SD.injured(s), 'she is hurt'); assert.ok(e2.lines.some(l => /is hurt/.test(l)));
+});
+test('0.12.4 scavengers: the longer inside, the likelier; the fight on foot with her orders; running for the airlock ends the sortie, a win goes on', () => {
+  let met = 0, fled = 0, won = 0;
+  for (let seed = 1; seed < 400 && (fled < 2 || won < 1); seed++) {
+    const g = atWreckGame(seed); if (!g) continue; const { s } = g;
+    s.ship.cargoMax = 200;
+    if (!SD.startSortie(s).ok) continue;
+    assert.strictEqual(SD.scavChance(s), 0, 'quiet at first');
+    for (let i = 0; i < 40 && s.sortie && !s.encounter; i++) {
+      const acts = SD.sortieActions(s).filter(a => !a.reason && a.id !== 'back' && a.id !== 'medkit');
+      const pick = acts.find(a => a.id === 'search') || acts.filter(a => a.id.startsWith('go:'))[i % 3] || acts[0];
+      if (!pick) break; SD.sortieAct(s, pick.id);
+    }
+    if (!s.encounter) continue;
+    met++;
+    assert.strictEqual(s.encounter.type, 'scavengers'); assert.strictEqual(s.encounter.foot.where, 'sortie');
+    const fv = SD.footView(s);
+    assert.ok(fv.actions.find(a => a.id === 'retreat' && a.label === 'Run for the airlock'));
+    if (fv.us[1]) assert.strictEqual(fv.herOpts.length, 4);
+    if (met % 2) {
+      const r = SD.footAct(s, 'retreat');
+      assert.ok(r.ok && !s.encounter && !s.sortie, 'ran: the sortie is over');
+      assert.ok(r.events.find(e => e.type === 'sortieEnd' && e.how === 'fled'));
+      fled++;
+    } else {
+      // make them weak and win
+      for (const f of s.encounter.foot.foes) { f.hp = 1; f.def = -10; }
+      for (let i = 0; i < 12 && s.encounter; i++) { const a = SD.footView(s).actions.find(x => x.targets && x.targets.length && !x.reason); SD.footAct(s, a.id, a.targets[0].id); }
+      if (!s.encounter && s.sortie) { won++; assert.ok(s.sortie.last.some(l => /scavengers are beaten/.test(l))); assert.ok(SD.sortieActions(s).length); }
+    }
+  }
+  assert.ok(met >= 3 && fled >= 1 && won >= 1, `met ${met}, fled ${fled}, won ${won}`);
+});
+test('0.12.4 on foot: her orders — attack (her usual idea), cover you, patch you up, mark a target; an order is a request roll first', () => {
+  const s = wonPirates(); SD.boardShip(s);
+  let v = SD.footView(s);
+  assert.deepStrictEqual(v.herOpts.map(o => o.id), ['fire', 'shield', 'patch', 'mark']);
+  assert.ok(['fire', 'shield'].includes(v.herIdea), 'fire, or cover you when a heavy blow is coming: ' + v.herIdea);
+  assert.ok(v.herOpts.find(o => o.id === 'patch').reason, 'nothing to patch at full health');
+  const order = v.herIdea === 'fire' ? 'shield' : 'fire';
+  assert.ok(/^order · 🎲 \d+%$/.test(v.herOpts.find(o => o.id === order).sub));
+  const r = SD.footAct(s, 'cover', null, order);
+  assert.ok(r.checks.some(l => /^🎲 Order to /.test(l)), 'an order rolls');
+  // her own idea: no request roll
+  if (s.encounter && s.encounter.foot) {
+    const me = s.encounter.foot.us[0]; me.hp = Math.round(me.max * 0.3);
+    v = SD.footView(s);
+    assert.strictEqual(v.herIdea, 'patch', 'when you are hurt, her idea is to patch you up');
+    const was = me.hp, r2 = SD.footAct(s, 'cover', null, 'patch');
+    assert.ok(!r2.checks.some(l => /Order to/.test(l)));
+    assert.ok(r2.checks.some(l => /Tech/.test(l)), 'patching is her Tech roll');
+  }
+  // the shield adds to your defence for their turn
+  const t = wonPirates(); SD.boardShip(t);
+  const f = t.encounter.foot;
+  f.us[0].shield = 3;
+  const chance = f.foes.map(e => SD.footView(t).foes.find(x => x.id === e.id).intent).filter(i => i && i.chance != null && i.target === 'cap');
+  f.us[0].shield = 0;
+  const chance0 = SD.footView(t).foes.map(x => x.intent).filter(i => i && i.chance != null && i.target === 'cap');
+  if (chance.length && chance0.length) assert.ok(chance[0].chance < chance0[0].chance, 'cover lowers their chance');
+});
+test('0.12.4 the model knows: inside a wreck, where, the air and the way back; nothing to do aboard meanwhile', () => {
+  const { s } = atWreckGame(1);
+  SD.startSortie(s);
+  const g = SD.getState(s);
+  assert.ok(/inside the wreck/.test(g.location) && /side by side/.test(g.location));
+  assert.ok(/suit air \d+ of \d+, the way back costs \d+/.test(g.target));
+  assert.deepStrictEqual(g.canDo, []);
+  const t = SD.deserialize(SD.serialize(s));
+  assert.ok(t.sortie && SD.sortieView(t).air === SD.sortieView(s).air, 'a sortie is saved');
+});
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
-  catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
+  catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }
 }
 console.log(`\n${passed}/${tests.length} passed`);

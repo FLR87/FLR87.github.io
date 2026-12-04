@@ -640,7 +640,7 @@
   // ---------- guard: the model must not invent world events ----------
   // Prompt rules alone did not stop it (alarms, scanner contacts, debris after a gift while docked), so the code checks too.
   const INVENTED = /(alarm|alert|sensor|scanner|radar|proximity|incoming|blip|distress|debris|тривог|сигнал|сканер|радар|датчик|індикатор|наближа|уламк|уламок|об['’ʼ]?єкт|аварійн|тревог|объект|обломк|приближа)/i;
-  const DANGER_EVENTS = ['hazard', 'towed', 'lowO2', 'lowFuel', 'assistAvoid', 'stopped', 'encounter', 'encounterScan', 'encounterEnd', 'boardStart', 'boardEnd'];
+  const DANGER_EVENTS = ['hazard', 'towed', 'lowO2', 'lowFuel', 'assistAvoid', 'stopped', 'encounter', 'encounterScan', 'encounterEnd', 'boardStart', 'boardEnd', 'sortieStart', 'sortieEnd'];
   // True when the reply mentions alarms / contacts while nothing dangerous is going on (docked, or a reaction to calm events).
   function inventsEvent(text, ctx) {
     const { game, events = [], mode } = ctx;

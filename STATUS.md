@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.12.3.139** · The ship fight on the d20 rule; Lyra as a crewmate with skills and orders; a win is no longer taken for a boarding · 2026-12-04
+Build: **0.12.4.144** · Sorties into wrecks: 8-16 rooms on foot, suit air, hazards on skill rolls, scavengers, Lyra beside you with orders (also in the fight on foot) · 2026-12-04
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.12.3) at a glance
+## The game today (0.12.4) at a glance
+- **Sortie into a wreck (0.12.4):** alongside a wreck, "⛑ Go inside" (8% of the ship's oxygen fills the suits): a full-screen plan of the wreck, 8-16 rooms by class (courier / skiff 8-10, cutter 10-12, yacht 10-13, ore hauler 13-16) from the seed, the airlock first, the deeper the richer and the riskier (reactor deepest, captain's cabin with a safe, armory, med bay). Suit air 60 (+ gear): a step costs 2, a search 4; the way back is always shown on the bar. Hazards at the doors (live panel, buckled deck, hull breach, fire, jammed door) are rolls of your skills (Tech, Perception, Piloting, Melee); searching is a Perception roll (Tech for the reactor's cell). The cargo hold, the bridge and the reactor are the same sections the ship can cut from outside: taken once. Lyra beside you: her idea (drone ahead / clear a hazard / search here) needs no asking, anything else is an order (a request roll); she can hold the airlock (scavengers half as likely). The longer you stay, the likelier scavengers come aboard: the fight on foot, then the sortie goes on (or ends if you run). One who goes down is carried out by the other (trust, a memory). The wreck remembers what you saw; scavengers strip the near rooms after 2 game days, the middle after 3, the far after 5. In the fight on foot Lyra now takes orders too: attack, cover you (+defence), patch you up, mark a target.
 - **Ship fight (0.12.3):** the same rule as everything else — your shots roll Shooting, your maneuvers and escapes roll Piloting (the old chance is now the difficulty: a new captain fights as before, ~81 / 58 / 37 / 17% at depth 1-4; skill 50 ~97 / 88 / 71 / 50%); a partial is a graze or a sloppy move (they get a clean line), a natural 1 jams the gun or leaves you wide open. Lyra has skills of her own, Drones and Tech 1-100 (from 10, plus her old drone practice), that grow in fights (2 levels a skill a game day); each turn she has an idea and does it without asking; anything else is an order — a request roll on trust and stress, and a no means she does her own idea (the screen shows the obey chance). Joint move: the Pincer (trust 50+, once a fight: your shot and her drones on one spot). One compact screen like boarding (approved preview): their ship with the intent, the range strip, your ship with a one-line power row (adjust opens the controls), the last turn with the dice, your move in three columns, her purple panel. **Fix:** since 0.6.2 every won ship fight with nothing worn in the hold was also counted as a boarding (half the ore, a quarter of the credits, her injury); now only a lost fight is.
 - **Fight on foot (0.12.2):** a won pirate fight offers "Board them" (or leave them adrift); one compact full-screen fight: you and Lyra vs 1-3 of their crew in two rows each, intents a turn ahead (hit chance and damage; a brute telegraphs a ×1.8 blow), every attack a d20 check of the new skills Shooting / Melee (melee reaches only the front row, the back row is harder to shoot), cover, stepping between rows, Read the room (Perception: hidden things, weak spots), belt kits (medkit, frag grenade, combat stim; as many per fight as the belt has pockets), room features (steam pipe, door console, light panel, crates), retreat to the ship; nerve: they give up or run; win: their stash, a doubled loot roll, maybe a kit. The captain has health (30, heals while time moves, twice as fast with a med bay); ending low leaves a wound (−10 health, −2 to fighting rolls). Kits sold at every station. Lyra fights on her own for now (orders in 0.12.3).
 - **Gear (0.12.1):** slots for both beside the clothes — helmet, hands, neck, two rings, back, belt (3 pockets), weapon, off hand, tool; stats computed by the code from the kind, the material tags and the quality (armour, aim, power with a damage type, crit, dodge, air, skill points); ten new workbench kinds (melee weapon, gun, shield, helmet, gloves, pack, ring / implant, amulet, tool, belt), the plan shows what it will give, a natural 20 makes a masterpiece; the name is built from your own words with a hint of quality and material. Works now: skill points from gear count in every roll, armour softens a burst, a helmet / pack keeps air; combat stats wait for 0.12.2.
@@ -31,7 +32,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); 0.12.3 ✓ ship combat on the same rule, Lyra as a crewmate (skills, orders, the pincer); left from it: orders to her in the fight on foot, carrying the wounded out (with the sorties); next 0.12.4 — sorties into wrecks (4-8 rooms, suit air, retreat with what you found); 0.12.5 — the pirate lair and its leader (replaces 0.11.8).
+1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); 0.12.3 ✓ ship combat on the same rule, Lyra as a crewmate (skills, orders, the pincer); 0.12.4 ✓ sorties into wrecks (8-16 rooms, suit air, hazards, scavengers, carrying the wounded), her orders on foot; next 0.12.5 — the pirate lair and its leader (replaces 0.11.8).
 2. Layer 0.13 (later): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
 3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
 4. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
@@ -52,7 +53,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (203)
+node tests/logic.test.js      # logic tests (213)
 node tests/companion.test.js  # companion + contract tests (75)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -70,6 +71,7 @@ node tests/ui.poi.js          #   points of interest: a signature probed, a wrec
 node tests/ui.gear.js         #   gear: a gun planned with its stats, wearing a gun, a tool and two rings, the gear bonus on the skills card, Ukrainian
 node tests/ui.skills.js       #   skills: the card, taking a knack, a level and a roll in the journal, Ukrainian
 node tests/ui.interior.js     #   interior: rooms, where she is, an activity with game time, a game of Speed, the watch, a drink and a moment, asking to come into her cabin, leaving by a tab, Ukrainian
+node tests/ui.sortie.js       #   a sortie into a wreck: the plan, an order to her, scavengers on foot with her orders, the result, Ukrainian
 ```
 Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/spacedream.html`, or `SD_PAGE=../site/index.html` for the split site.
 
@@ -85,6 +87,18 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.12.4 — sorties into wrecks, her orders on foot (layer 0.12, step 5; owner approved the preview, then asked for twice the rooms: 8-16)
+- `SORTIE`, `DECK` (13 room kinds), `HAZARD` (5); `wreckPlan` grows 8-16 rooms on a 5×4 grid from its own seed stream (`'deck'`), a few loops, the real walking distance; the reactor deepest, the cabin / bridge / armory by depth, the hold near; hazards likelier deeper (DC + distance/3 + sector depth/2).
+- `state.sortie` (the room, suit air, her hp and place, carry, what was found); `sortieCan` / `startSortie` (−8% ship oxygen; the ship's air does not run while you are in suits), `sortieActions` (go / hazard verb with the chance / search / medkit / back with its air), `sortieHerOpts` + `sortieIdea` (drone / fix / search / hold the airlock; rejoin; carry), `sortieAct` (her turn first, then yours, then air; game time moves 4 s per unit of air as an operation `act.type = 'sortie'`), `sortieEnd` (back / air / down / fled: health, a wound, her injury, trust +3 and a memory for carrying), `sortieView`; `wreckView.deck` for the wreck panel.
+- The wreck remembers (`poiMem.deck`: seen, cleared, searched, visits, air spent); `roomGone`: scavengers strip near loot rooms after 2 game days, middle 3, far 5 (the hold and the bridge as before); the sections are shared with the ship's salvage (`finishSalvage`).
+- Scavengers: `scavChance` grows with the air spent inside (free 14, then +0.12% a unit, at most 6% a turn, half with her at the airlock), once a sortie: a fight on foot (`where: 'sortie'`, a crew one depth lighter, the brute instead of a captain) — a win pays from their pockets and the sortie goes on (`sortieAfterFight`), running ends it.
+- Her orders on foot (`FOOT_HER`, `footHerOpts`, `footHerIdea`, `footAct(..., herAct)`): attack (her usual), cover you (+1/+3 defence this turn), patch you up (+6), mark a target (+2); her idea is free, anything else a request roll, as in the ship fight.
+- Loot ~1.5× the old salvage per wreck (sim: ~6.5 finds a sortie, ~7 rooms seen, ~1 in 4 meets scavengers, ~1 in 30 goes down).
+- The model is told (`getState`: inside the wreck, the room, the air and the way back; `sortieStart` / `sortieEnd` are danger events).
+- Fix: game time now moves during a sortie (a plain `tick` without an operation does nothing).
+- UI: `#screen-sortie` (mode `sortie`, tabs locked): the plan (SVG), the air bar with the way-back marker, the room card with hazards, the last turn with the dice, your move, her panel, the bag; a result screen; "⛑ Go inside" in the wreck panel; "⚔ Scavengers" and her panel in the fight on foot. Translations uk / ru (182 lines).
+- Tests: logic 213 (+10), browser `ui.sortie` (inside, an order, scavengers, the end, Ukrainian); `i18n.coverage` plays sorties.
 
 ## 0.12.3 — the ship fight on the d20 rule, Lyra as a crewmate (layer 0.12, step 4)
 - `SHIPCHK` (shot / move difficulty offsets, request DC 8, her DC 13, pincer, partial effects); `newCombat` fixes `cb.sk` (the captain's Shooting / Piloting: level, mods, keen, steady, marksman) and `cb.her` (`herCrew`: her levels, trust, the request mods trust / stress, help); `shipRoll` is the d20 for a fighting ship (its dice are the fight's rnd, so `fightOdds` still plays it out without the save) and notes practice in `cb.pend`; `drainPractice` turns it into the captain's skills (`learnFrom`, split out of `check`; auto-play teaches half) and hers (`herPractice`).

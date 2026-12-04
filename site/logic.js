@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.3.139';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.4.144';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -365,7 +365,9 @@
       return { key: k, name: S.name, time: S.time, risk: sectionRisk(state, p, k, m.scouted), state: taken ? 'taken' : gone ? 'gone' : 'open', what, o2: S.o2 || 0 };
     });
     const next = POI.strip.map((d, i) => m.found == null ? null : Math.max(0, m.found + d * REL.gameDay - state.time)).find((t, i) => t > 0 && !(m.taken && m.taken[['hold', 'bridge'][i]]));
-    return { id: p.id, name: p.name, cls: p.cls, scouted: !!m.scouted, sections, stripIn: next == null ? null : next, log: m.taken && m.taken.bridge ? { cause: p.cause, crew: p.crew } : null };
+    return { id: p.id, name: p.name, cls: p.cls, scouted: !!m.scouted, sections, stripIn: next == null ? null : next, log: m.taken && m.taken.bridge ? { cause: p.cause, crew: p.crew } : null,
+      deck: (() => { const P = wreckPlan(state, p), D = m.deck || { rooms: {}, visits: 0 }; return { n: P.n, visits: D.visits, seen: Object.values(D.rooms).filter(r => r.seen).length,
+        left: P.rooms.filter(x => canSearch(state, p, x)).length, air: suitAir(state), o2: SORTIE.o2 }; })() };
   }
   function scoutWreck(state) {
     const p = atWreck(state);
@@ -3359,6 +3361,7 @@
   function bodyTick(state, dt) {
     const b = body(state);
     if (b.wound && state.time >= b.wound.until) b.wound = null;
+    if (state.sortie) return;   // 0.12.4: no rest inside a wreck
     b.hp = Math.min(bodyMax(state), b.hp + dt / BODY.regen * (hasRoom(state, 'medbay') ? 2 : 1));
   }
   function bodyView(state) {
@@ -3431,9 +3434,9 @@
     const b = body(state), arms = captainArms(state), us = [{ id: 'cap', side: 'us', who: 'captain', name: 'You', row: 0, hp: Math.max(1, Math.round(b.hp)), max: bodyMax(state),
       armor: arms.armor, dodge: arms.dodge, state: 'up', cd: {}, cover: 0 }];
     const c = state.companion;
-    if (c && !injured(state)) {
+    if (c && !injured(state) && o.her !== 0) {
       const hs = gearStats(state, 'her');
-      us.push({ id: 'her', side: 'us', who: 'her', name: companionName(state), row: 1, hp: FOOT.her.hp, max: FOOT.her.hp, armor: hs.armor || 0, dodge: hs.dodge || 0,
+      us.push({ id: 'her', side: 'us', who: 'her', name: companionName(state), row: 1, hp: o.her || FOOT.her.hp, max: FOOT.her.hp, armor: hs.armor || 0, dodge: hs.dodge || 0,
         power: hs.power || 0, aim: hs.aim || 0, state: 'up', cd: {}, cover: 0 });
     }
     const f = { where: o.where, depth: o.depth, turn: 1, us, foes: crew, room, pockets: pocketsOf(state), used: 0, stim: 0, dark: 0, weak: {}, log: [], over: null, start: Math.round(b.hp) };
@@ -3446,7 +3449,7 @@
   function frontOf(list) { const up = list.filter(alive); const fr = up.filter(u => u.row === 0); return fr.length ? fr : up; }
   const reachable = (list, melee) => melee ? frontOf(list) : list.filter(alive);
   function defenceOf(f, u) {
-    let d = FOOT.dc + (u.dodge || 0) + (u.def || 0);
+    let d = FOOT.dc + (u.dodge || 0) + (u.def || 0) + (u.shield || 0);
     if (u.cover) d += FOOT.cover + (f.room.some(x => x.k === 'crates' && !x.hidden) && u.side === 'us' ? FOOT.crates : 0);
     return d;
   }
@@ -3540,10 +3543,11 @@
       add('room:' + x.k, R.name, `${R.fx} · ${pct(checkChance(state, R.skill, R.dc, footMods(state, f, null)).ok)}`, null, { room: true });
     }
     if (f.where === 'board') add('retreat', 'Back to the ship', 'they get one last attack');
+    if (f.where === 'sortie') add('retreat', 'Run for the airlock', 'they get one last attack; the sortie ends');
     return out;
   }
   // One turn: your action, her action, theirs; then new intents.
-  function footAct(state, action, targetId) {
+  function footAct(state, action, targetId, herAct) {
     const enc = state.encounter, f = enc && enc.foot;
     if (!f || f.over) return fail('No fight.');
     const act = footActions(state).find(a => a.id === action);
@@ -3609,7 +3613,7 @@
     }
     if (!alive(me)) f.over = 'down';
     if (!f.over && !foesLeft(f)) f.over = 'won';
-    if (!f.over) herTurn(state, f, L);
+    if (!f.over) herTurn(state, f, L, herAct, checks);
     if (!f.over && !foesLeft(f)) f.over = 'won';
     if (!f.over) theirTurn(state, f, L);
     if (!f.over && !foesLeft(f)) f.over = 'won';
@@ -3617,6 +3621,7 @@
     if (f.over) return footEnd(state, L, checks);
     for (const u of f.us) for (const k in u.cd) if (u.cd[k] > 0) u.cd[k]--;
     if (me.exposed) { me.dodge += 2; me.exposed = false; }
+    me.shield = 0;
     if (f.stim) f.stim--;
     if (f.dark) f.dark--;
     for (const e of f.foes) { for (const k in e.cd) if (e.cd[k] > 0) e.cd[k]--; pickIntent(state, f, e); }
@@ -3624,15 +3629,71 @@
     return { ok: true, events: [], lines: L, checks };
   }
   const foesLeft = f => f.foes.some(alive);
-  // She fights on her own for now (her orders come in 0.12.3): she shoots whoever threatens the captain most.
-  function herTurn(state, f, L) {
+  // 0.12.4: her orders on foot. Her own idea needs no asking; anything else is an order — a request roll first
+  // (trust and stress), as in the ship fight. A grudging yes is −2 to her roll; a no means she does her own idea.
+  const FOOT_HER = { shieldDc: 10, shield: [1, 3], patchDc: 10, patch: 6, markDc: 11, mark: 2 };
+  function herTarget(f) {
+    const all = f.foes.filter(alive);
+    return all.find(e => e.intent && e.intent.target === 'cap' && e.intent.kind === 'smash') || all.find(e => e.intent && e.intent.target === 'cap') || all.slice().sort((a, b) => a.hp - b.hp)[0];
+  }
+  function footHerIdea(state, f) {
+    const h = f.us[1], me = f.us[0]; if (!h || !alive(h) || !state.companion) return null;
+    if (me.hp < me.max * 0.4 && alive(me)) return 'patch';
+    if (f.foes.some(e => alive(e) && e.intent && e.intent.target === 'cap' && (e.intent.kind === 'charge' || e.intent.kind === 'smash')) && !me.shield) return 'shield';
+    return 'fire';
+  }
+  function footHerOpts(state) {
+    const f = state.encounter && state.encounter.foot; if (!f || f.over) return [];
+    const h = f.us[1], me = f.us[0]; if (!h || !alive(h) || !state.companion) return [];
+    const idea = footHerIdea(state, f), obey = d20Odds(sumMods(herCrew(state).req), SHIPCHK.req).ok, pct = x => Math.round(x * 100) + '%';
+    const t = herTarget(f), dmg = FOOT.her.dmg + (h.power || 0);
+    const opt = (id, label, fx, reason) => ({ id, label, fx, reason: reason || null, idea: id === idea, sub: id === idea ? 'her idea' : `order · 🎲 ${pct(obey)}` });
+    return [
+      opt('fire', 'Drones: attack', t ? `${dmg} dmg → ${t.name}` : '', t ? null : 'Nobody to hit.'),
+      opt('shield', 'Cover you', `your defence +${FOOT_HER.shield[1]} · ${pct(herOdds(state, 'drones', FOOT_HER.shieldDc))}`, me.shield ? 'Already covering you.' : null),
+      opt('patch', 'Patch you up', `+${FOOT_HER.patch} health · ${pct(herOdds(state, 'tech', FOOT_HER.patchDc))}`, me.hp >= me.max ? 'You are not hurt.' : null),
+      opt('mark', 'Mark a target', `+${FOOT_HER.mark} for you · ${pct(herOdds(state, 'drones', FOOT_HER.markDc))}`, t && !(f.weak[t.id] >= FOOT_HER.mark) ? null : 'Nothing to mark.'),
+    ];
+  }
+  function herTurn(state, f, L, herAct, checks) {
     const h = f.us[1]; if (!h || !alive(h)) return;
-    const all = f.foes.filter(alive); if (!all.length) return;
-    const t = all.find(e => e.intent && e.intent.target === 'cap' && e.intent.kind === 'smash') || all.find(e => e.intent && e.intent.target === 'cap') || all.slice().sort((a, b) => a.hp - b.hp)[0];
+    if (!f.foes.some(alive)) return;
+    checks = checks || [];
+    const idea = footHerIdea(state, f), opts = footHerOpts(state), name = h.name;
+    let pick = opts.find(o => o.id === herAct && !o.reason) ? herAct : idea, grumble = false;
+    if (state.companion && pick !== idea) {
+      const r = shipRoll({}, () => roll(state), `Order to ${name}`, { who: 'none' }, SHIPCHK.req, herCrew(state).req, 20);
+      checks.push(r.line);
+      if (r.outcome === 'partial') { grumble = true; L.push(`${name} does it, but grudgingly.`); }
+      else if (!okGrade(r.outcome)) { L.push(`${name} does her own thing.`); pick = idea; }
+    }
+    const g = grumble ? [{ v: -SHIPCHK.grumble, label: 'grudging' }] : [], me = f.us[0], t = herTarget(f);
+    if (pick === 'shield') {
+      const ck = herCheck(state, 'drones', FOOT_HER.shieldDc, g); checks.push(ck.line);
+      const v = okGrade(ck.outcome) ? FOOT_HER.shield[1] : ck.outcome === 'partial' ? FOOT_HER.shield[0] : 0;
+      if (v) { me.shield = v; L.push(`${name}'s drones hang in front of you: your defence +${v} this turn.`); }
+      else L.push(`${name}'s drones cannot hold the line in front of you.`);
+      return;
+    }
+    if (pick === 'patch') {
+      const ck = herCheck(state, 'tech', FOOT_HER.patchDc, g); checks.push(ck.line);
+      const was = me.hp; me.hp = Math.min(me.max, me.hp + Math.round(FOOT_HER.patch * (GRADE_MUL[ck.outcome] || 0)));
+      L.push(me.hp > was ? `${name} patches you up: +${me.hp - was} health.` : `${name} fumbles with the dressing under fire.`);
+      return;
+    }
+    if (!t) return;
+    if (pick === 'mark') {
+      const ck = herCheck(state, 'drones', FOOT_HER.markDc, g); checks.push(ck.line);
+      const v = ck.outcome === 'crit' ? FOOT_HER.mark + 1 : GRADE_MUL[ck.outcome] ? FOOT_HER.mark : 0;
+      if (v) { f.weak[t.id] = Math.max(f.weak[t.id] || 0, v); L.push(`${name}'s drone paints ${t.name}: +${v} against them.`); }
+      else L.push(`${name}'s drone loses ${t.name} in the smoke.`);
+      return;
+    }
+    // fire: she shoots whoever threatens the captain most (the old rule, unchanged)
     const dc = defenceOf(f, t) + (t.row === 1 && frontOf(f.foes).length && !frontOf(f.foes).includes(t) ? FOOT.back : 0);
-    const d20 = 1 + Math.floor(roll(state) * 20), out = grade(d20, d20 + FOOT.her.mod + (h.aim || 0) + (f.weak[t.id] || 0), dc, 20), mul = GRADE_MUL[out];
-    if (mul) { const got = hurt(f, t, (FOOT.her.dmg + (h.power || 0)) * mul, L); L.push(`${h.name}'s drones hit ${t.name}: −${got}.`); }
-    else L.push(`${h.name}'s drones miss ${t.name}.`);
+    const d20 = 1 + Math.floor(roll(state) * 20), out = grade(d20, d20 + FOOT.her.mod + (h.aim || 0) + (f.weak[t.id] || 0) - (grumble ? SHIPCHK.grumble : 0), dc, 20), mul = GRADE_MUL[out];
+    if (mul) { const got = hurt(f, t, (FOOT.her.dmg + (h.power || 0)) * mul, L); L.push(`${name}'s drones hit ${t.name}: −${got}.`); }
+    else L.push(`${name}'s drones miss ${t.name}.`);
   }
   function foeAttack(state, f, e, L) {
     const t = unit(f, e.intent.target);
@@ -3661,6 +3722,18 @@
   // The end: the captain's health carries over; a fight that ends low leaves a wound; her hurt is an injury.
   function footEnd(state, L, checks) {
     const enc = state.encounter, f = enc.foot, me = f.us[0], b = body(state), c = state.companion;
+    if (f.where === 'sortie' && state.sortie) {   // 0.12.4: scavengers in a wreck — the sortie goes on after the fight
+      f.log.push(...(checks || []), ...L);
+      b.hp = Math.max(0, me.hp);
+      const lines = [], d = Math.max(0, f.depth);
+      if (f.over === 'won') {
+        const cr = 15 + 15 * d; state.credits += cr; state.sortie.credits += cr;
+        lines.push(`The scavengers are beaten: +${cr} credits from their pockets.`);
+        takeFinds(state, state.sortie, rollLoot(state, 'pirates', d, 0.7), lines);
+        if (c && f.us[1]) { const g = gainCapped(state, 'trust', 1); if (g) lines.push(`trust +${g} (we fought them off together)`); }
+      }
+      return Object.assign(sortieAfterFight(state, f, lines), { checks, fightLines: L });
+    }
     f.log.push(...(checks || []), ...L);
     b.hp = Math.max(1, me.hp);
     const lines = [];
@@ -3710,7 +3783,414 @@
       morale: u.side === 'foe' ? Math.max(0, u.morale) : null, intent: u.side === 'foe' && alive(u) ? intentText(f, u) : null });
     return { turn: f.turn, maxTurns: FOOT.maxTurns, us: f.us.map(side), foes: f.foes.map(side), actions: footActions(state),
       room: f.room.filter(x => !x.hidden).map(x => ({ k: x.k, name: ROOM_FX[x.k].name, desc: ROOM_FX[x.k].desc, used: x.used })), hidden: f.room.filter(x => x.hidden).length,
-      belt: { pockets: f.pockets, used: f.used }, stim: f.stim, dark: f.dark, wound: wounded(state), log: f.log.slice(-10) };
+      belt: { pockets: f.pockets, used: f.used }, stim: f.stim, dark: f.dark, wound: wounded(state), log: f.log.slice(-10),
+      herOpts: footHerOpts(state), herIdea: footHerIdea(state, f), shield: f.us[0].shield || 0 };
+  }
+
+  // ---------- 0.12.4: a sortie into a wreck — rooms from the seed, suit air, hazards, her orders, scavengers ----------
+  // The wreck is a plan of 8-16 rooms on a 5×4 grid (the airlock first; the deeper, the richer and the riskier). Every
+  // step and search costs suit air; the way back is always shown. A hazard at a room's door is a roll of one of your
+  // skills; your partner works beside you (her own idea needs no asking, anything else is an order). The longer you
+  // stay, the likelier scavengers come aboard (the fight on foot). One who goes down is carried out by the other.
+  // The cargo hold, the bridge and the reactor are the same sections the ship can cut from outside: taken once.
+  const SORTIE = { o2: 8, air: 60, move: 2, search: 4, hazard: 3, sec: 4, carry: 2, cols: 5, rows: 4,
+    size: { 'ore hauler': [13, 16], 'mining cutter': [10, 12], courier: [8, 10], 'private yacht': [10, 13], 'survey skiff': [8, 10] },
+    scav: { free: 14, per: 0.0012, max: 0.06, lock: 0.5 }, strip: [2, 3, 5], out: 8,
+    droneDc: 10, fixDc: 1, searchDc: 11, herSearchDc: 11, medDc: 8, carryTrust: 3 };
+  const DECK = {
+    airlock:     { name: 'Airlock', icon: '⇆', desc: 'Your ship is docked on the other side.' },
+    corridor:    { name: 'Corridor', icon: '·', desc: 'A dark passage, cables hanging from the ceiling.' },
+    quarters:    { name: 'Crew quarters', icon: '🛏', loot: 0.8, desc: 'Bunks torn from the wall, a row of lockers.' },
+    galley:      { name: 'Galley', icon: '🍽', loot: 0.5, desc: 'Plates frozen to the table, cupboards half open.' },
+    storage:     { name: 'Storage', icon: '🗄', loot: 1, desc: 'Shelves and netting; some crates still strapped down.' },
+    medbay:      { name: 'Med bay', icon: '✚', loot: 0.4, kit: 'medkit', desc: 'A cracked med pod, a cabinet with a red cross.' },
+    engineering: { name: 'Engineering', icon: '⚙', loot: 0.9, desc: 'Tool racks, spare parts, a dead control board.' },
+    lab:         { name: 'Lab', icon: '⚗', loot: 0.9, desc: 'Sample cases and instruments under a layer of frost.' },
+    armory:      { name: 'Armory', icon: '⚔', loot: 0.5, kit: 'grenade', far: 3, desc: 'A locked weapons rack.' },
+    cabin:       { name: "Captain's cabin", icon: '★', loot: 1, credits: true, far: 3, desc: 'A private cabin: a desk, a safe, things someone cared about.' },
+    hold:        { name: 'Cargo hold', icon: '📦', section: 'hold', desc: 'The main hold, crates in the dark.' },
+    bridge:      { name: 'Bridge', icon: '🖥', section: 'bridge', far: 2, desc: 'Dead consoles; the log may still hold.' },
+    reactor:     { name: 'Reactor', icon: '☢', section: 'reactor', far: 3, desc: 'The reactor room, warm even now.' },
+  };
+  const DECK_FILL = ['quarters', 'galley', 'storage', 'medbay', 'engineering', 'lab', 'quarters', 'storage'];
+  const HAZARD = {
+    panel:  { name: 'Live panel', skill: 'tech', her: 'tech', dc: 11, verb: 'Cut the panel', hurt: 6, air: 0, desc: 'a panel by the door spits sparks' },
+    deck:   { name: 'Buckled deck', skill: 'perception', her: 'drones', dc: 10, verb: 'Find a safe way', hurt: 5, air: 2, desc: 'the deck plates sag over a drop' },
+    breach: { name: 'Hull breach', skill: 'piloting', her: 'drones', dc: 12, verb: 'Cross the breach', hurt: 0, air: 8, desc: 'a breach sucks at everything loose' },
+    fire:   { name: 'Smouldering fire', skill: 'tech', her: 'tech', dc: 12, verb: 'Smother the fire', hurt: 4, air: 4, desc: 'something burns behind the hatch' },
+    door:   { name: 'Jammed door', skill: 'melee', her: 'tech', dc: 11, verb: 'Force the door', hurt: 3, air: 2, desc: 'the hatch is jammed half open' },
+  };
+  // The plan: the same for a wreck every time (its own seed stream).
+  function wreckPlan(state, p) {
+    const r = mulberry32(hash32(state.seed, 'deck', state.sector, p.id)), depth = sectorOf(state).depth;
+    const sz = SORTIE.size[p.cls] || [9, 12], n = sz[0] + Math.floor(r() * (sz[1] - sz[0] + 1));
+    const rooms = [{ i: 0, c: 0, r: 1, dist: 0, links: [] }], at = {}, key = (c, rr) => c + ',' + rr;
+    at[key(0, 1)] = rooms[0];
+    let guard = 0;
+    while (rooms.length < n && guard++ < 2000) {
+      const from = rooms[Math.floor(Math.pow(r(), 0.7) * rooms.length)];
+      const d = [[1, 0], [0, 1], [0, -1], [-1, 0]][Math.floor(r() * 4)], c = from.c + d[0], rr = from.r + d[1];
+      if (c < 0 || rr < 0 || c >= SORTIE.cols || rr >= SORTIE.rows || at[key(c, rr)]) continue;
+      const room = { i: rooms.length, c, r: rr, dist: from.dist + 1, links: [from.i] };
+      from.links.push(room.i); rooms.push(room); at[key(c, rr)] = room;
+    }
+    for (const a of rooms) for (const [dc, dr] of [[1, 0], [0, 1]]) {   // a few loops, so there is more than one way
+      const b = at[key(a.c + dc, a.r + dr)];
+      if (b && !a.links.includes(b.i) && r() < 0.25) { a.links.push(b.i); b.links.push(a.i); }
+    }
+    // the real walking distance from the airlock (loops can shorten it)
+    const q = [0]; for (const x of rooms) x.dist = x.i ? 99 : 0;
+    while (q.length) { const a = rooms[q.shift()]; for (const j of a.links) if (rooms[j].dist > a.dist + 1) { rooms[j].dist = a.dist + 1; q.push(j); } }
+    // kinds: the airlock; the special rooms by how deep they sit; corridors where paths branch; the rest from the fill list
+    rooms[0].kind = 'airlock';
+    const byDepth = rooms.slice(1).sort((a, b) => b.dist - a.dist || a.i - b.i), free = byDepth.slice();
+    const place = (k, test) => { const x = free.find(test); if (x) { x.kind = k; free.splice(free.indexOf(x), 1); } };
+    place('reactor', () => true);
+    if (n >= 11) place('cabin', x => x.dist >= 3);
+    place('bridge', x => x.dist >= 2);
+    if (n >= 12) place('armory', x => x.dist >= 2);
+    place('hold', x => x.dist <= 2);
+    for (const x of free) x.kind = x.links.length >= 3 && r() < 0.6 ? 'corridor' : DECK_FILL[Math.floor(r() * DECK_FILL.length)];
+    const hz = Object.keys(HAZARD);
+    for (const x of rooms) {
+      x.name = DECK[x.kind].name;
+      if (!x.i) continue;
+      if (r() < Math.min(0.65, 0.22 + 0.07 * x.dist)) {
+        const k = hz[Math.floor(r() * hz.length)];
+        x.hazard = { k, dc: HAZARD[k].dc + Math.floor(x.dist / 3) + Math.floor(depth / 2) };
+      }
+    }
+    return { n: rooms.length, rooms, depth };
+  }
+  function deckMem(state, p) { const m = poiMem(state, p); if (!m.deck) m.deck = { rooms: {}, spent: 0, visits: 0 }; return m.deck; }
+  const roomMem = (D, i) => D.rooms[i] || (D.rooms[i] = {});
+  // a room stripped by scavengers (the hold and the bridge as before; the rest: nearer first)
+  function roomGone(state, p, x) {
+    const m = poiMem(state, p), D = deckMem(state, p), R = roomMem(D, x.i), K = DECK[x.kind];
+    if (R.searched || (K.section && m.taken && m.taken[K.section])) return false;
+    if (K.section === 'hold' || K.section === 'bridge') return sectionGone(state, p, K.section);
+    if (K.section || !K.loot) return false;
+    const days = x.dist <= 2 ? SORTIE.strip[0] : x.dist <= 4 ? SORTIE.strip[1] : SORTIE.strip[2];
+    return m.found != null && state.time >= m.found + days * REL.gameDay;
+  }
+  function roomDone(state, p, x) {
+    const m = poiMem(state, p), R = roomMem(deckMem(state, p), x.i), K = DECK[x.kind];
+    return !!(R.searched || (K.section && m.taken && m.taken[K.section]));
+  }
+  const canSearch = (state, p, x) => !!(DECK[x.kind].loot || DECK[x.kind].section) && !roomDone(state, p, x) && !roomGone(state, p, x);
+  // the walk between two rooms (rooms you cannot pass yet do not count)
+  function deckPath(state, P, from, to) {
+    const D = deckMem(state, poiById(state, state.sortie.poi)), dist = { [from]: 0 }, q = [from];
+    while (q.length) {
+      const a = q.shift();
+      if (a === to) return dist[a];
+      for (const j of P.rooms[a].links) {
+        const x = P.rooms[j], R = roomMem(D, j);
+        if (dist[j] != null || !R.seen || (x.hazard && !R.clear)) continue;
+        dist[j] = dist[a] + 1; q.push(j);
+      }
+    }
+    return P.rooms[from].dist;
+  }
+  function sortieCan(state) {
+    const p = atWreck(state);
+    if (!p) return { reason: 'Fly to a wreck first.' };
+    if (state.sortie) return { reason: 'Already inside.' };
+    if (state.act) return { reason: 'Busy: finish the current operation first.' };
+    if (state.encounter) return { reason: 'Deal with the encounter first.' };
+    if (state.ship.o2 < SORTIE.o2 + 10) return { reason: `Not enough oxygen to fill the suits (needs ${SORTIE.o2 + 10}%).` };
+    const P = wreckPlan(state, p);
+    if (P.rooms.every(x => !canSearch(state, p, x))) return { reason: 'Nothing left to take inside.' };
+    return { p, P };
+  }
+  function suitAir(state) { return SORTIE.air + (gearStats(state, 'captain').air || 0); }
+  function startSortie(state) {
+    const c = sortieCan(state);
+    if (c.reason) return fail(c.reason);
+    const { p, P } = c, D = deckMem(state, p);
+    state.ship.o2 -= SORTIE.o2;
+    D.visits++;
+    roomMem(D, 0).seen = true; roomMem(D, 0).clear = true;
+    for (const j of P.rooms[0].links) roomMem(D, j).seen = roomMem(D, j).seen || false;
+    const her = state.companion && !injured(state) ? { hp: FOOT.her.hp, max: FOOT.her.hp, up: true, at: 'with' } : null;
+    const air = suitAir(state);
+    state.sortie = { poi: p.id, sector: state.sector, here: 0, air, airMax: air, her, carry: null, found: [], credits: 0, last: [`You seal the suits and step through the airlock of the ${p.name}.`], log: [], turn: 0, scav: false, spent0: D.spent };
+    return { ok: true, events: [{ type: 'sortieStart', name: p.name, cls: p.cls, rooms: P.n, her: !!her }] };
+  }
+  // her roll in a sortie (the save's dice, so it is fixed like any other)
+  function herCheck(state, k, dc, extra) {
+    const H = herCrew(state), mods = [{ v: Math.floor(H.lv[k] / SKILL.per), label: 'skill' }, { v: Math.round(H.help * SHIPCHK.helpMod), label: 'trust and energy' }].concat(extra || []).filter(m => m.v);
+    const mod = sumMods(mods), d20 = 1 + Math.floor(roll(state) * 20), outcome = grade(d20, d20 + mod, dc, 20), chance = d20Odds(mod, dc).ok;
+    const sign = v => (v < 0 ? ' − ' : ' + ') + Math.abs(v);
+    const line = `🎲 ${HER_SKILL_NAMES[k]} ${H.lv[k]} (${H.name}): ${d20}${mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(d20 + mod).replace('-', '−')} vs ${dc} — ${OUTCOME_WORD[outcome]}`;
+    const up = herPractice(state, k, chance, outcome);
+    return { outcome, line, chance, up };
+  }
+  const herOdds = (state, k, dc) => { const H = herCrew(state); return d20Odds(Math.floor(H.lv[k] / SKILL.per) + Math.round(H.help * SHIPCHK.helpMod), dc).ok; };
+  function sortieCtx(state) {
+    const s = state.sortie, p = poiById(state, s.poi), P = wreckPlan(state, p), D = deckMem(state, p);
+    return { s, p, P, D, here: P.rooms[s.here], depth: P.depth };
+  }
+  const airOf = (s, n) => n * (s.carry ? SORTIE.carry : 1);
+  function backCost(state) { const { s, P } = sortieCtx(state); return airOf(s, deckPath(state, P, s.here, 0) * SORTIE.move); }
+  // her idea this turn: a hazard next door she can handle, an unknown room to look into, a room to search
+  function sortieIdea(state) {
+    const { s, p, P, D, here } = sortieCtx(state);
+    if (!s.her || !s.her.up || s.her.at !== 'with') return null;
+    const near = here.links.map(j => P.rooms[j]);
+    const hz = near.find(x => roomMem(D, x.i).seen && x.hazard && !roomMem(D, x.i).clear);
+    if (hz && herOdds(state, HAZARD[hz.hazard.k].her, hz.hazard.dc + SORTIE.fixDc) >= 0.55) return 'fix';
+    if (near.some(x => !roomMem(D, x.i).seen)) return 'drone';
+    if (canSearch(state, p, here) && here.i) return 'search';
+    return null;
+  }
+  function sortieActions(state) {
+    const { s, p, P, D, here } = sortieCtx(state), out = [], pct = x => Math.round(x * 100) + '%', b = body(state);
+    const add = (id, label, sub, reason, extra) => out.push(Object.assign({ id, label, sub, reason: reason || null }, extra || {}));
+    const down = b.hp <= 0;
+    for (const j of here.links) {
+      const x = P.rooms[j], R = roomMem(D, j), cost = airOf(s, SORTIE.move);
+      if (!R.seen) add('go:' + j, 'Go: ?', `${cost} air · unknown`, down ? 'You cannot walk.' : null, { room: j });
+      else if (x.hazard && !R.clear) {
+        const H = HAZARD[x.hazard.k], ch = checkChance(state, H.skill, x.hazard.dc, []).ok;
+        add('go:' + j, `${H.verb}`, `→ ${x.name} · 🎲 ${SKILL.names[H.skill]} ${pct(ch)} · ${cost + SORTIE.hazard} air`, down || s.carry ? (down ? 'You cannot walk.' : 'Not while carrying someone.') : null, { room: j, hazard: x.hazard.k, chance: ch });
+      } else add('go:' + j, `Go: ${x.name}`, `${cost} air` + (j === 0 ? ' · the airlock' : roomDone(state, p, x) ? ' · searched' : ''), down ? 'You cannot walk.' : null, { room: j });
+    }
+    if (here.i && (DECK[here.kind].loot || DECK[here.kind].section)) {
+      const gone = roomGone(state, p, here), done = roomDone(state, p, here);
+      add('search', here.kind === 'reactor' ? 'Pull the power cell' : 'Search the room', done ? 'already searched' : gone ? 'stripped by scavengers' :
+        `🎲 ${here.kind === 'reactor' ? 'Tech' : 'Perception'} ${pct(checkChance(state, here.kind === 'reactor' ? 'tech' : 'perception', searchDc(state, here), []).ok)} · ${airOf(s, SORTIE.search)} air`,
+        done ? 'Already searched.' : gone ? 'Scavengers stripped it already.' : s.carry ? 'Not while carrying someone.' : down ? 'You cannot.' : null);
+    }
+    const kits = countItem(state, 'kit.medkit', 'captain');
+    if (kits) add('medkit', 'Medkit', `+${KIT.medkit.heal} health · ${pct(checkChance(state, 'tech', SORTIE.medDc, []).ok)} · ×${kits}`, null);
+    add('back', 'Back to the ship', `${backCost(state)} air · keep what you took`, null);
+    return out;
+  }
+  function searchDc(state, x) { return (x.kind === 'reactor' ? 13 : SORTIE.searchDc) + Math.floor(x.dist / 4) + Math.floor(sectorOf(state).depth / 2); }
+  function sortieHerOpts(state) {
+    const { s, p, P, D, here } = sortieCtx(state);
+    if (!s.her) return [];
+    const idea = sortieIdea(state), obey = d20Odds(sumMods(herCrew(state).req), SHIPCHK.req).ok, pct = x => Math.round(x * 100) + '%';
+    const near = here.links.map(j => P.rooms[j]), hz = near.find(x => roomMem(D, x.i).seen && x.hazard && !roomMem(D, x.i).clear);
+    const opt = (id, label, fx, reason) => ({ id, label, fx, reason: reason || null, idea: id === idea, sub: reason ? '' : id === idea ? 'her idea' : `order · 🎲 ${pct(obey)}` });
+    if (!s.her.up) return [opt('carry', 'Carry her', 'moves cost double', null)].map(o => Object.assign(o, { sub: s.carry ? 'you carry her' : 'she is down' }));
+    if (s.her.at === 'lock') return [opt('rejoin', 'Call her back', 'she comes to you')];
+    return [
+      opt('drone', 'Drone ahead', 'shows the rooms next door', near.some(x => !roomMem(D, x.i).seen) ? null : 'Nothing unknown next door.'),
+      opt('fix', hz ? `Her: ${HAZARD[hz.hazard.k].verb.toLowerCase()}` : 'Clear a hazard', hz ? `she takes the risk · ${pct(herOdds(state, HAZARD[hz.hazard.k].her, hz.hazard.dc + SORTIE.fixDc))}` : '', hz ? null : 'No hazard next door.'),
+      opt('search', 'Search here', 'while you do something else', here.i && canSearch(state, p, here) ? null : 'Nothing to search here.'),
+      opt('lock', 'Hold the airlock', 'scavengers less likely; you go on alone', s.here === 0 ? 'You are at the airlock.' : null),
+    ];
+  }
+  function scavChance(state) {
+    const { s, D } = sortieCtx(state);
+    return Math.min(SORTIE.scav.max, Math.max(0, (D.spent - SORTIE.scav.free) * SORTIE.scav.per)) * (s.her && s.her.at === 'lock' ? SORTIE.scav.lock : 1);
+  }
+  function hurtCap(state, n) { const b = body(state), got = Math.max(1, Math.round(n * armorMul(state, 'captain'))); b.hp = Math.max(0, b.hp - got); return got; }
+  function takeFinds(state, s, loot, L) {
+    if (loot.found.length) { L.push(`Found: ${findsText(loot.found)}.`); s.found = mergeFinds(s.found.concat(loot.found)); }
+    if (loot.left.length) L.push(`No room aboard: left behind ${findsText(loot.left)}.`);
+  }
+  // searching a room (by you or by her): what it holds, scaled by the roll
+  function searchRoom(state, ctx, x, outcome, L, who) {
+    const { s, p, D, depth } = ctx, K = DECK[x.kind], mul = GRADE_MUL[outcome], m = poiMem(state, p);
+    if (K.section) {
+      if (!m.taken) m.taken = {};
+      if (x.kind === 'reactor' && (outcome === 'fail' || outcome === 'fumble')) { const got = hurtCap(state, 8 + depth * 2); L.push(`The reactor flares: −${got} health.`); if (outcome === 'fumble') { m.taken.reactor = true; L.push('The cell cracks: nothing left to take.'); } return; }
+      m.taken[K.section] = true;
+      const fake = { poiId: p.id, section: K.section, bad: false, grade: outcome, mul: 1 };
+      const evs = finishSalvage(state, fake), ev = evs[0];
+      (s.evq || (s.evq = [])).push(...evs.slice(1));
+      if (ev.found && ev.found.length) takeFinds(state, s, { found: ev.found, left: [] }, L);
+      if (ev.left && ev.left.length) L.push(`No room aboard: left behind ${findsText(ev.left)}.`);
+      if (ev.log) L.push(`The log: the ${p.name} was lost to ${p.cause}; her captain was ${p.crew}.`);
+      if (ev.charted) L.push('Its charts show a far part of this sector.');
+      if (ev.empty) L.push('A melted shell: nothing to take.');
+      if (ev.fact) s.fact = ev.fact;
+      return;
+    }
+    roomMem(D, x.i).searched = true;
+    if (!mul) { L.push(outcome === 'fumble' ? (who === 'You' ? 'You knock something loose with a bang: nothing found, and the noise carries.' : `${who} knocks something loose with a bang: nothing found, and the noise carries.`) : 'Nothing worth taking.'); if (outcome === 'fumble') D.spent += 6; return; }
+    if (roll(state) < K.loot * Math.min(1, mul)) takeFinds(state, s, rollLoot(state, 'wreck', depth, 0.6 * Math.max(1, mul)), L);   // the loot value is the chance there is anything left
+    else L.push('Picked over long ago: nothing worth taking.');
+    if (K.kit && roll(state) < 0.6 * mul && lockerUsed(state) < STORE.captainMax) { addItem(state, 'kit.' + K.kit, 1, { origin: 'found', owner: 'captain' }); s.found = mergeFinds(s.found.concat([{ def: 'kit.' + K.kit, qty: 1 }])); L.push(`Found: ${KIT[K.kit].name}.`); }
+    if (K.credits) { const cr = Math.round((30 + 25 * depth) * mul); state.credits += cr; s.credits += cr; L.push(`The safe: +${cr} credits.`); }
+  }
+  function sortieSpend(state, n, events) {
+    const { s, D } = sortieCtx(state);
+    s.air = Math.max(0, s.air - n); D.spent += n;
+    // game time moves with what you do (a sortie is an operation, like a flight: the clock and the ship's air run)
+    const secs = n * SORTIE.sec, was = state.act;
+    state.act = { type: 'sortie', elapsed: 0, duration: secs + 1 };
+    for (let t = 0; t < secs; t += CFG.maxTickDt) { const ev = tick(state, Math.min(CFG.maxTickDt, secs - t)); if (ev && ev.length) events.push(...ev); }
+    state.act = was;
+  }
+  // One turn: her action (first: a drone shows the way before you take it), then yours, then the air and the dark.
+  function sortieAct(state, action, herAct) {
+    const s = state.sortie;
+    if (!s) return fail('Not inside a wreck.');
+    if (state.encounter) return fail('Deal with the fight first.');
+    const ctx = sortieCtx(state), { p, P, D } = ctx, here = ctx.here;
+    const act = sortieActions(state).find(a => a.id === action);
+    if (!act) return fail('Not possible now.');
+    if (act.reason) return fail(act.reason);
+    const L = [], events = [], checks = [];
+    s.turn++;
+    if (action === 'back') return sortieEnd(state, 'back', L, events);
+    // her turn
+    const H = s.her;
+    if (H && H.up && H.at === 'with' && herAct !== 'carry') {
+      const idea = sortieIdea(state), opts = sortieHerOpts(state);
+      let pick = opts.find(o => o.id === herAct && !o.reason) ? herAct : idea, grumble = false;
+      if (pick && pick !== idea) {
+        const r = shipRoll({}, () => roll(state), `Order to ${companionName(state)}`, { who: 'none' }, SHIPCHK.req, herCrew(state).req, 20);
+        checks.push(r.line);
+        if (r.outcome === 'partial') { grumble = true; L.push(`${companionName(state)} does it, but grudgingly.`); }
+        else if (!okGrade(r.outcome)) { L.push(`${companionName(state)} does her own thing.`); pick = idea; }
+      }
+      const g = grumble ? [{ v: -SHIPCHK.grumble, label: 'grudging' }] : [], name = companionName(state);
+      if (pick === 'drone') {
+        const unk = here.links.filter(j => !roomMem(D, j).seen);
+        if (unk.length) {
+          const ck = herCheck(state, 'drones', SORTIE.droneDc, g); checks.push(ck.line);
+          if (GRADE_MUL[ck.outcome]) { for (const j of unk) roomMem(D, j).seen = true; L.push(`Her drone maps the rooms next door: ${unk.map(j => P.rooms[j].name + (P.rooms[j].hazard ? ` (${HAZARD[P.rooms[j].hazard.k].name.toLowerCase()})` : '')).join(', ')}.`); }
+          else L.push('Her drone loses its way in the dark.');
+        }
+      } else if (pick === 'fix') {
+        const x = here.links.map(j => P.rooms[j]).find(y => roomMem(D, y.i).seen && y.hazard && !roomMem(D, y.i).clear);
+        if (x) {
+          const Hz = HAZARD[x.hazard.k], ck = herCheck(state, Hz.her, x.hazard.dc + SORTIE.fixDc, g); checks.push(ck.line);
+          if (GRADE_MUL[ck.outcome]) { roomMem(D, x.i).clear = true; L.push(`${name} deals with it: the way to the ${x.name} is clear.`); }
+          else { const dmg = Math.max(1, Math.round(Hz.hurt * (ck.outcome === 'fumble' ? 1.5 : 1))); if (Hz.hurt) { H.hp = Math.max(0, H.hp - dmg); L.push(`${Hz.name}: it catches ${name}, −${dmg}.`); } else L.push(`${name} cannot get it under control.`); }
+        }
+      } else if (pick === 'search' && here.i && canSearch(state, p, here)) {
+        const ck = herCheck(state, 'tech', SORTIE.herSearchDc + Math.floor(here.dist / 4), g); checks.push(ck.line);
+        L.push(`${name} searches the ${here.name}.`);
+        searchRoom(state, ctx, here, ck.outcome, L, name);
+      } else if (pick === 'lock') { H.at = 'lock'; L.push(`${name} goes back to hold the airlock.`); }
+      if (H.hp <= 0) { H.up = false; L.push(`${name} goes down.`); s.carry = 'her'; }
+    } else if (H && H.at === 'lock' && herAct === 'rejoin') { H.at = 'with'; L.push(`${companionName(state)} comes back to you.`); }
+    // your turn
+    let air = 0;
+    if (action.startsWith('go:')) {
+      const j = +action.slice(3), x = P.rooms[j], R = roomMem(D, j);
+      air = airOf(s, SORTIE.move);
+      if (!R.seen) {
+        R.seen = true;
+        if (x.hazard) { L.push(`You find the way to the ${x.name}: ${HAZARD[x.hazard.k].desc}.`); air = Math.ceil(air / 2); }
+        else { s.here = j; L.push(`You move into the ${x.name}.`); }
+      } else if (x.hazard && !R.clear) {
+        const Hz = HAZARD[x.hazard.k], ck = check(state, Hz.skill, x.hazard.dc, [], { what: x.hazard.k }); checks.push(ck.line);
+        air += SORTIE.hazard;
+        if (ck.outcome === 'crit' || ck.outcome === 'success') { R.clear = true; s.here = j; L.push(`${Hz.name}: you get through. You are in the ${x.name}.`); }
+        else if (ck.outcome === 'partial') { R.clear = true; s.here = j; const got = Hz.hurt ? hurtCap(state, Hz.hurt / 2) : 0; air += Math.ceil(Hz.air / 2); L.push(`${Hz.name}: you get through, barely${got ? `, −${got} health` : ''}. You are in the ${x.name}.`); }
+        else { const k = ck.outcome === 'fumble' ? 1.5 : 1, got = Hz.hurt ? hurtCap(state, Hz.hurt * k) : 0; air += Math.round(Hz.air * k); L.push(`${Hz.name}: no good${got ? `, −${got} health` : ''}${Hz.air ? `, −${Math.round(Hz.air * k)} air` : ''}.`); }
+      } else { s.here = j; L.push(`You move into the ${x.name}.`); }
+      if (H && H.at === 'with' && !H.up && s.carry) L.push(`You carry ${companionName(state)}.`);
+    } else if (action === 'search') {
+      const sk = here.kind === 'reactor' ? 'tech' : 'perception', ck = check(state, sk, searchDc(state, here), [], { what: 'search' }); checks.push(ck.line);
+      air = airOf(s, SORTIE.search);
+      searchRoom(state, ctx, here, ck.outcome, L, 'You');
+    } else if (action === 'medkit') {
+      takeItem(state, 'kit.medkit', 1, 'captain');
+      const ck = check(state, 'tech', SORTIE.medDc, [], { what: 'medkit' }); checks.push(ck.line);
+      const b = body(state), heal = Math.round(KIT.medkit.heal * (GRADE_MUL[ck.outcome] || 0.25));
+      const her = H && (!H.up || (H.hp / H.max < b.hp / bodyMax(state) && b.hp > bodyMax(state) / 2)) ? H : null;
+      if (her) { const was = her.hp; her.hp = Math.min(her.max, her.hp + heal); if (her.hp > 0 && !her.up) { her.up = true; s.carry = null; L.push(`${companionName(state)} is back on her feet.`); } L.push(`Medkit on ${companionName(state)}: +${her.hp - was} health.`); }
+      else { const was = b.hp; b.hp = Math.min(bodyMax(state), b.hp + heal); L.push(`Medkit on yourself: +${Math.round(b.hp - was)} health.`); }
+      air = 1;
+    }
+    sortieSpend(state, air, events);
+    if (s.evq && s.evq.length) { events.push(...s.evq); s.evq = []; }
+    s.last = checks.concat(L); s.log.push(...s.last);
+    if (s.here === 0 && H && H.at === 'lock') { H.at = 'with'; }
+    // you are down: she carries you out, or you crawl
+    if (body(state).hp <= 0) return sortieEnd(state, 'down', [], events);
+    if (s.air <= 0) return sortieEnd(state, 'air', [], events);
+    // scavengers: once a sortie at most, likelier the longer you have been inside
+    if (!s.scav && s.here !== 0 && roll(state) < scavChance(state)) {
+      s.scav = true;
+      const depth = ctx.depth, crew = CREWS[Math.max(0, Math.min(CREWS.length - 1, depth - 1))];
+      state.lastEncounterSeq = (state.lastEncounterSeq || 0) + 1;
+      state.encounter = { id: state.lastEncounterSeq, type: 'scavengers', depth, stage: 'board', result: { lines: [], log: [] } };
+      state.encounter.foot = newFoot(state, { where: 'sortie', depth: Math.max(0, depth - 1), key: 's' + state.encounter.id, crew: crew.map(k => k === 'boss' ? 'brute' : k),
+        intro: `Scavengers come aboard the ${p.name} and run into you in the ${here.name}.`, her: H && H.up && H.at === 'with' ? H.hp : 0 });
+      s.last.push(`Footsteps in the dark: scavengers.`);
+      events.push({ type: 'boardStart', foes: state.encounter.foot.foes.length, scavengers: true });
+    }
+    return { ok: true, events, lines: s.last };
+  }
+  // The end of a sortie: back aboard with what you took (or carried, or crawling).
+  function sortieEnd(state, how, L, events) {
+    const ctx = sortieCtx(state), { s, p, P } = ctx, b = body(state), c = state.companion, name = companionName(state), H = s.her;
+    L = L || []; events = events || [];
+    let path = deckPath(state, P, s.here, 0) * SORTIE.move;
+    if (how === 'back') {
+      const need = airOf(s, path);
+      sortieSpend(state, Math.min(need, s.air), events);
+      if (need > s.air + 0) { const got = hurtCap(state, SORTIE.out); L.push(`The air runs out on the way back: −${got} health.`); }
+      L.unshift(s.carry ? `You carry ${name} back to the ship.` : 'You make your way back to the ship.');
+    } else if (how === 'air') {
+      const got = hurtCap(state, SORTIE.out); L.push(`Your suit air runs out. You stagger back to the ship gasping: −${got} health.`);
+    } else if (how === 'down') {
+      if (H && H.up) {
+        const need = path * SORTIE.carry; sortieSpend(state, Math.min(need, s.air), events);
+        L.push(`You go down. ${name} carries you back to the ship.`);
+        if (need > s.air) { H.hp = Math.max(1, H.hp - 5); L.push('Her air runs short on the way.'); }
+        if (c) { const t = gainCapped(state, 'trust', SORTIE.carryTrust); if (t) L.push(`trust +${t} (she carried you out)`); s.fact = `I carried the captain out of the wreck ${p.name} when they went down.`; }
+      } else L.push('You go down, and come to alone. You crawl back to the ship.');
+      b.hp = Math.max(1, b.hp);
+    } else if (how === 'fled') L.push('You run for the airlock and seal it behind you.');
+    b.hp = Math.max(1, b.hp);
+    if (b.hp < bodyMax(state) * BODY.woundAt || how === 'down') {
+      b.wound = { until: state.time + BODY.wound * (hasRoom(state, 'medbay') ? 0.5 : 1) };
+      b.hp = Math.min(b.hp, bodyMax(state));
+      L.push('You are wounded: less health and −2 to fighting rolls until it heals' + (hasRoom(state, 'medbay') ? ' (the med bay halves it).' : '.'));
+    }
+    if (c && H) {
+      if (!H.up || H.hp <= 0) {
+        c.injury = { until: state.time + ENC.injury * (wears(state, 'her', 'armour') ? GEAR.injury : 1) * (hasRoom(state, 'medbay') ? 0.5 : 1) };
+        energyAdd(state, -25); stressAdd(state, 12); L.push(`${name} is hurt.`);
+        if (s.carry === 'her' && how !== 'down') { const t = gainCapped(state, 'trust', SORTIE.carryTrust); if (t) L.push(`trust +${t} (you carried her out)`); s.fact = `The captain carried me out of the wreck ${p.name} when I went down.`; }
+      } else { stressAdd(state, 4); energyAdd(state, -8); }
+    }
+    const lines = L.concat(s.found.length ? [`Brought back: ${findsText(s.found)}${s.credits ? `, ${s.credits} credits` : ''}.`] : s.credits ? [`Brought back: ${s.credits} credits.`] : ['Brought back nothing.']);
+    events.push({ type: 'sortieEnd', how, name: p.name, lines, summary: lines.filter(l => !STAT_CHANGE.test(l)).join(' '), found: s.found.slice(), fact: s.fact || null, log: s.log.concat(L).slice(-60) });
+    s.log.push(...L);
+    state.sortie = null;
+    return { ok: true, events, lines, end: true };
+  }
+  function sortieView(state) {
+    const s = state.sortie;
+    if (!s) return null;
+    const { p, P, D, here } = sortieCtx(state), b = body(state);
+    const rooms = P.rooms.map(x => {
+      const R = roomMem(D, x.i), seen = !!R.seen;
+      const st = x.i === s.here ? 'here' : !seen ? 'unknown' : x.hazard && !R.clear ? 'hazard' : roomDone(state, p, x) ? 'taken' : roomGone(state, p, x) ? 'gone' : R.searched || x.i === 0 || !(DECK[x.kind].loot || DECK[x.kind].section) ? 'seen' : 'known';
+      return { i: x.i, c: x.c, r: x.r, links: x.links.slice(), kind: seen ? x.kind : null, name: seen ? x.name : null, icon: seen ? DECK[x.kind].icon : '', state: st,
+        hazard: seen && x.hazard && !R.clear ? HAZARD[x.hazard.k].name : null };
+    });
+    const hz = here.links.map(j => P.rooms[j]).filter(x => roomMem(D, x.i).seen && x.hazard && !roomMem(D, x.i).clear).map(x => ({ room: x.name, name: HAZARD[x.hazard.k].name, desc: HAZARD[x.hazard.k].desc }));
+    const scav = scavChance(state);
+    return { name: p.name, cls: p.cls, here: { i: here.i, name: here.name, icon: DECK[here.kind].icon, desc: DECK[here.kind].desc }, hazards: hz, rooms, n: P.n,
+      visited: Object.values(D.rooms).filter(r => r.seen).length, cols: SORTIE.cols, rowsN: SORTIE.rows,
+      air: s.air, airMax: s.airMax, back: backCost(state), you: { hp: Math.round(b.hp), max: bodyMax(state) },
+      her: s.her ? { name: companionName(state), hp: Math.round(s.her.hp), max: s.her.max, up: s.her.up, at: s.her.at, drones: herCrew(state).lv.drones, tech: herCrew(state).lv.tech, trust: Math.round(state.companion.rel.trust) } : null,
+      carry: s.carry, actions: sortieActions(state), herOpts: sortieHerOpts(state), idea: sortieIdea(state), found: s.found.slice(), credits: s.credits,
+      scav: s.scav ? 'met' : scav <= 0 ? 'quiet' : scav < 0.12 ? 'distant sounds' : 'close', last: s.last.slice(), log: s.log.slice(), hold: { used: cargoUsed(state), max: state.ship.cargoMax } };
+  }
+  // after a fight in the wreck: the sortie goes on (or ends, if you ran or went down)
+  function sortieAfterFight(state, f, lines) {
+    const s = state.sortie, enc = state.encounter;
+    const h = f.us[1];
+    if (s.her && h) { s.her.hp = Math.max(0, h.hp); if (h.hp <= 0) { s.her.up = false; s.carry = 'her'; } }
+    state.encounter = null;
+    s.last = f.log.slice(-6).concat(lines); s.log.push(...lines);
+    const events = [{ type: 'boardEnd', over: f.over, lines, summary: lines.filter(l => !STAT_CHANGE.test(l)).join(' '), relLines: lines.filter(l => STAT_CHANGE.test(l)), scavengers: true }];
+    if (f.over === 'down') { body(state).hp = 0; return sortieEnd(state, 'down', [], events); }
+    if (f.over === 'retreated') return sortieEnd(state, 'fled', [], events);
+    return { ok: true, events, lines };
   }
 
   function chooseEncounter(state, id) {
@@ -4287,6 +4767,12 @@
     if (a && a.type === 'salvage') location = `salvaging the ${POI.sections[a.section].name.toLowerCase()} of a wreck`;
     if (a && a.type === 'scout') location = 'alongside a wreck while your drones go through it';
     if (a && a.type === 'pick') location = 'picking through a debris field';
+    if (state.sortie) {   // 0.12.4: inside a wreck in suits
+      const v = sortieView(state);
+      location = `inside the wreck ${v.name} in suits, ${v.her ? (v.her.at === 'lock' ? 'you hold the airlock while the captain goes on' : v.her.up ? 'side by side with the captain' : 'you are down and the captain carries you') : 'the captain alone'}, in the ${v.here.name.toLowerCase()} (${v.visited} of ${v.n} rooms seen${v.found.length ? ', found so far: ' + findsText(v.found) : ''})`;
+      target = `suit air ${v.air} of ${v.airMax}, the way back costs ${v.back}`;
+      danger = v.air <= v.back + 6 ? 'suit air is nearly at the cost of the way back' : v.hazards.length ? `a hazard next door: ${v.hazards.map(h => h.name.toLowerCase() + ' before the ' + h.room.toLowerCase()).join(', ')}` : '';
+    }
     if (state.loc.kind === 'asteroid') {
       const ast = sec.asteroids[state.loc.id], rv = rockView(state, sec, ast);
       target = rv.scanned
@@ -4307,7 +4793,7 @@
       herThings: items(state).filter(x => x.owner === 'her').map(itemName),
       decor: decorItems(state).map(itemName), cosiness: cosiness(state),
       watch: watchView(state).watch, gameDay: watchView(state).day,
-      canDo: state.act || state.encounter ? [] : Object.keys(ACTIVITIES).filter(k => !activityCheck(state, k)).map(k => ACTIVITIES[k].name),   // what the two of them can really do aboard right now
+      canDo: state.act || state.encounter || state.sortie ? [] : Object.keys(ACTIVITIES).filter(k => !activityCheck(state, k)).map(k => ACTIVITIES[k].name),   // what the two of them can really do aboard right now
       offerKeys: offerKeys(state).map(k => `${k} = ${ACTIVITIES[k].name.toLowerCase()}`),   // 0.11.5: what she can mark as her own idea
       herOffer: herOffer(state) && !activityCheck(state, herOffer(state).key) ? ACTIVITIES[herOffer(state).key].name.toLowerCase() : null,
       cabin: state.together && state.together.cabin ? { shared: state.together.cabin.shared, open: cabinOpen(state), offer: !!(state.together.cabin.offer && state.time < state.together.cabin.offer.until) } : null,
@@ -4465,7 +4951,9 @@
         return [3, `The encounter is over. The captain chose: ${e.choice}. What happened: ${e.summary}${her} Be honest about what you advised: never claim you warned against something you did not warn against.`];
       }
       case 'boardStart': return [2, `The captain is boarding the crippled pirate ship: ${e.foes === 1 ? 'one of them is' : e.foes + ' of them are'} still inside.`];
-      case 'boardEnd': return [3, `The boarding is over. What happened: ${e.summary}`];
+      case 'boardEnd': return [3, e.scavengers ? `The fight with the scavengers in the wreck is over. What happened: ${e.summary}` : `The boarding is over. What happened: ${e.summary}`];
+      case 'sortieStart': return [2, `The captain and ${e.her ? 'you' : 'nobody else'} go inside the wreck ${e.name} (a ${e.cls}, ${e.rooms} rooms) in suits.`];
+      case 'sortieEnd': return [3, `The sortie into the wreck ${e.name} is over. What happened: ${e.summary}`];
       case 'upgrade': return [2, `The captain had the ship upgraded: ${e.name} level ${e.level}.`];
       case 'charity': return [1, 'We were broke with an empty tank; the station gave us a little fuel on credit.'];
       case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
@@ -4780,6 +5268,7 @@
   function startTravel(state, target, auto, around) {
     if (around == null) around = !!auto;   // 0.11.4: the autopilot goes around debris; the captain chooses
     if (state.act) return fail('Busy: finish the current operation first.');
+    if (state.sortie) return fail('You are inside a wreck: get back to the ship first.');
     if (!auto) state.course = null;   // 0.11.3: the captain takes the helm
     if (target.kind === state.loc.kind && target.id === state.loc.id && target.kind !== 'point') return fail('Already here.');
     if (target.kind === 'asteroid') { const ra = sectorOf(state).asteroids[target.id]; if (ra && !rockSeen(state, ra)) return fail('Not charted yet: fly closer first.'); }
@@ -4982,7 +5471,8 @@
     }
 
     const away = state.loc.kind !== 'station' || (state.act && state.act.type === 'travel');
-    if (away) state.ship.o2 = Math.max(0, state.ship.o2 - CFG.o2PerSec * dt);
+    if (state.act && state.act.type === 'sortie') { /* 0.12.4: in a sortie you breathe the suits' air (paid up front) */ }
+    else if (away) state.ship.o2 = Math.max(0, state.ship.o2 - CFG.o2PerSec * dt);
     else state.ship.o2 = CFG.o2Max;
 
     const act = state.act;
@@ -5321,6 +5811,7 @@
     REFUSAL, refusalActive, refusalView,
     UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
+    FOOT_HER, footHerOpts, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir,
     SHIPCHK, HER_SKILL_NAMES, herProg, herPractice, herCrew, d20Odds, learnFrom, pincerState, drainPractice,
     ENC, PIRATE, PIRATE_KINDS, ABILITIES, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
     abilitiesOf, abilityState, nextIntent, intentView, combatAct, combatAuto, combatView, POWER, setPower, autoPower, BARK_KEYS, barkKey,

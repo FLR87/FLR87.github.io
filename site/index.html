@@ -101,6 +101,15 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 /* screen manager: one active mode; special modes are full-screen and lock the tabs */
 body.mode-combat header, body.mode-combat main{display:none}
 body.mode-interior main{display:none}
+body.mode-sortie header, body.mode-sortie main{display:none}
+.sx .air{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);margin:2px 2px 6px}.sx .air .mb{flex:1;height:7px;background:#0b0e17;border-radius:4px;overflow:hidden;position:relative}
+.sx .air .mb div{height:100%}.sx .air .mb i{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--warn)}.sx .air b{color:var(--text)}
+.sx .plan{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px}.sx .plan svg{display:block}
+.sx .room{background:var(--panel2);border:1px solid var(--accent);border-radius:10px;padding:7px 9px;margin:6px 0;font-size:12.5px}
+.sx .room h4{margin:0 0 2px;font-size:13.5px}.sx .room p{margin:0;color:var(--dim)}.sx .hz{color:var(--warn);font-weight:600;margin-top:4px;font-size:12px}
+.sx .us{display:flex;gap:6px;margin-top:5px}.sx .us>div{flex:1;font-size:11px;color:var(--dim)}.sx .us .mb{height:5px;background:#0b0e17;border-radius:3px;overflow:hidden;margin-top:2px}.sx .us .mb div{height:100%}
+.sx .bag{font-size:12px;color:var(--dim);margin:6px 2px}.sx .bag b{color:var(--text);font-weight:500}
+.sx .lyr button.info{opacity:.75}
 .rooms{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .room{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
 .room.here{border-color:var(--accent)}
@@ -145,10 +154,10 @@ nav button.locked{opacity:.35}
 .sf .pw{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:var(--dim);margin-top:5px;align-items:center}.sf .pw b{color:var(--accent);font-weight:500;letter-spacing:1px}
 .sf .pw button{min-height:0;padding:2px 9px;font-size:12px;border-radius:6px;width:auto;margin-left:auto}
 .sf .power{margin-top:6px}
-.sf .lyr{background:#1d1830;border:1px solid #3b2f63;border-radius:10px;padding:6px 8px;margin:6px 0}
-.sf .lyr .t{display:flex;align-items:center;gap:6px;font-size:12px;color:#c9a7ff;margin-bottom:4px}.sf .lyr .t .r{margin-left:auto;color:var(--dim);font-size:11px}
-.sf .btns.g4{grid-template-columns:repeat(4,1fr)}
-.sf .lyr button.pick{border-color:#9b7de0;background:#2a2148}
+.ft .lyr{background:#1d1830;border:1px solid #3b2f63;border-radius:10px;padding:6px 8px;margin:6px 0}
+.ft .lyr .t{display:flex;align-items:center;gap:6px;font-size:12px;color:#c9a7ff;margin-bottom:4px}.ft .lyr .t .r{margin-left:auto;color:var(--dim);font-size:11px}
+.ft .btns.g4{grid-template-columns:repeat(4,1fr)}
+.ft .lyr button.pick{border-color:#9b7de0;background:#2a2148}
 .sf .joint{margin-top:5px}.sf .joint button{width:100%;min-height:38px;border-color:#9b7de0;background:#241c3d}.sf .joint button.off{border-color:var(--line);background:var(--panel2)}
 .cbhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 2px 8px}
 .cbhead b{font-size:17px}
@@ -239,6 +248,7 @@ td,th{padding:4px 3px}
   </main>
   <section id="screen-combat" class="screen" hidden></section>
   <section id="screen-interior" class="screen" hidden></section>
+  <section id="screen-sortie" class="screen" hidden></section>
   <section id="journal" class="journal" hidden>
     <div class="jhead" id="jhead"><div class="ava" id="ava" data-notr>K</div><div style="flex:1;min-width:0"><b id="jname" data-notr></b><div id="jstat" class="jstat"></div></div><button id="jclose" aria-label="Close">▾</button></div>
     <div id="chatlog" class="chatlog jfeed"></div>
@@ -254,9 +264,9 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.12.3.139"></script>
-<script src="logic.js?v=0.12.3.139"></script>
-<script src="companion.js?v=0.12.3.139"></script>
+<script src="i18n.js?v=0.12.4.144"></script>
+<script src="logic.js?v=0.12.4.144"></script>
+<script src="companion.js?v=0.12.4.144"></script>
 <script>
 (function () {
 'use strict';
@@ -343,6 +353,8 @@ function handle(events) {
       case 'skillUp': sys(e.tier ? (e.perk ? `Skill up: ${e.name} ${e.lv}: a new knack to choose (Ship → Skills).` : `Skill up: ${e.name} ${e.lv}: a new tier.`) : `Skill up: ${e.name} ${e.lv}.`); if (view === 'ship') renderShip(); break;
       case 'perkTaken': sys(`New knack: ${e.name} (${e.skillName}): ${e.desc}.`); if (view === 'ship') setTimeout(renderShip); break;
       case 'cleanCut': sys('A clean cut: one unit more.'); break;
+      case 'sortieStart': sys(`Into the wreck ${e.name}: ${e.rooms} rooms.`); sortieDone = null; break;   // 0.12.4
+      case 'sortieEnd': sortieDone = { how: e.how, name: e.name, lines: e.lines, log: e.log || [] }; sortieKey = ''; for (const l of e.lines) sys(l); break;
       case 'depart': line(LINES.depart); break;
       case 'stopped': line(LINES.stopped); sys(`Engines stopped. Saved ${e.fuelSaved} fuel.`); sel = null; break;
       case 'arrive':
@@ -436,6 +448,7 @@ function handle(events) {
 function mode() {
   const e = state && state.encounter;
   if (e && (e.stage === 'fight' || e.stage === 'board' || (e.stage === 'done' && e.result && e.result.fight))) return 'combat';
+  if (state && (state.sortie || sortieDone)) return 'sortie';   // 0.12.4: inside a wreck (and its result)
   return interiorOpen ? 'interior' : 'main';
 }
 let interiorOpen = false, interiorKey = '', pendingAct = null;   // 0.9.0: the ship interior (opened by the player, left any time)
@@ -444,11 +457,13 @@ function applyMode() {
   const m = mode();
   document.body.classList.toggle('mode-combat', m === 'combat');
   document.body.classList.toggle('mode-interior', m === 'interior');
+  document.body.classList.toggle('mode-sortie', m === 'sortie');
   $('screen-combat').hidden = m !== 'combat';
   $('screen-interior').hidden = m !== 'interior';
-  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('locked', m === 'combat');
+  $('screen-sortie').hidden = m !== 'sortie';
+  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('locked', m === 'combat' || m === 'sortie');
   if (m !== lastMode) {
-    lastMode = m; combatKey = ''; interiorKey = ''; panelKey = ''; mapKey = '';
+    lastMode = m; combatKey = ''; interiorKey = ''; panelKey = ''; mapKey = ''; sortieKey = '';
     if (m === 'main') { setView('map'); window.scrollTo(0, 0); }
     else window.scrollTo(0, 0);
   }
@@ -526,14 +541,14 @@ function renderCombat() {
 }
 
 // ---------- 0.12.2: the fight on foot (boarding) — one compact screen: the field, the last turn, the actions ----------
-let footSel = null, footLast = [];
+let footSel = null, footLast = [], footHerSel = null;
 function footTurn(id, target) {
-  const r = SD.footAct(state, id, target);
+  const r = SD.footAct(state, id, target, footHerSel);
   if (!r.ok) { const w = document.querySelector('#screen-combat .why'); if (w) w.textContent = r.reason; return; }
   footLast = (r.checks || []).concat(r.lines || []);
-  footSel = null; combatKey = '';
+  footSel = null; footHerSel = null; combatKey = ''; sortieKey = '';
   onEvents(r.events); save(); panelKey = ''; render();
-  if (typeof maybeReact === 'function' && state.encounter && state.encounter.stage === 'done') maybeReact(true);
+  if (typeof maybeReact === 'function' && (!state.encounter || state.encounter.stage === 'done')) maybeReact(true);
 }
 // her short calls in the fight come from the code (no model call a turn)
 function footHer(v) {
@@ -550,7 +565,8 @@ function renderFoot(enc, el) {
   const acts = v.actions, pickable = acts.filter(a => (a.targets || a.id === 'grenade') && !a.reason);
   if (footSel && !pickable.find(a => a.id === footSel)) footSel = null;
   const sel = acts.find(a => a.id === footSel) || pickable.find(a => a.id === 'shoot') || pickable.find(a => a.id === 'strike') || null;
-  const key = JSON.stringify([v.turn, v.log.length, sel && sel.id, v.foes.map(f => f.hp + f.state)]);
+  const herPick = footHerSel || v.herIdea;
+  const key = JSON.stringify([v.turn, v.log.length, sel && sel.id, v.foes.map(f => f.hp + f.state), herPick]);
   if (key === combatKey) return;
   combatKey = key; handlers = {};
   const mini = (x, m, col) => `<div class="mb"><div style="width:${Math.round(Math.max(0, x) / m * 100)}%;background:${col}"></div></div>`;
@@ -574,15 +590,99 @@ function renderFoot(enc, el) {
   }).join('');
   const herLine = footHer(v), her = v.us[1];
   const hint = sel ? (sel.id === 'grenade' ? `${sel.label} → tap someone in the row to hit` : `${sel.label} → tap a target (🎯 your chance)`) : 'Pick an action';
-  let h = `<div class="ft"><div class="cbhead" style="padding-bottom:6px"><div><b>⚔ Boarding</b></div><small>Turn ${v.turn}/${v.maxTurns} · belt ${v.belt.pockets - v.belt.used}/${v.belt.pockets}${v.stim ? ' · stim' : ''}${v.dark ? ' · lights out' : ''}${v.wound ? ' · wounded' : ''}</small></div>` +
+  let h = `<div class="ft"><div class="cbhead" style="padding-bottom:6px"><div><b>${enc.type === 'scavengers' ? '⚔ Scavengers' : '⚔ Boarding'}</b></div><small>Turn ${v.turn}/${v.maxTurns} · belt ${v.belt.pockets - v.belt.used}/${v.belt.pockets}${v.stim ? ' · stim' : ''}${v.dark ? ' · lights out' : ''}${v.wound ? ' · wounded' : ''}</small></div>` +
     `<div class="field"><div class="rl">Their back row</div>${frow(1)}<div class="rl">Their front row</div>${frow(0)}<div class="gap">corridor</div><div class="frow">${v.us.map(usCard).join('')}</div></div>` +
     `<div class="turnbox"><div class="h">Last turn</div>${last}${herLine && her ? `<div class="her"><span data-notr>${esc(her.name)}:</span> <span>${esc(herLine)}</span></div>` : ''}</div>` +
     (v.room.length || v.hidden ? `<div class="roomc">${v.room.map(x => `<span class="${x.used ? 'used' : ''}">${{ crates: '📦', console: '🖥', pipe: '♨', lights: '💡' }[x.k]} <i>${esc(x.name)}</i></span>`).join('')}${v.hidden ? `<span>❔ <i>${v.hidden} hidden</i></span>` : ''}</div>` : '') +
     `<div class="hint">${esc(hint)}</div><div class="btns g">` +
     acts.map(a => button(esc(a.label), a.targets || a.id === 'grenade' ? () => { footSel = a.id; combatKey = ''; render(); } : () => footTurn(a.id), a.reason, { primary: sel && sel.id === a.id, sub: esc(a.sub) })).join('') +
-    `</div><div class="why"></div>` +
+    `</div>` +
+    (v.herOpts && v.herOpts.length ? `<div class="lyr"><div class="t"><span><span data-notr>${esc(her.name)}</span> this turn</span>${v.shield ? `<span class="r">covering you +${v.shield}</span>` : ''}</div><div class="btns g g4">` +
+      v.herOpts.map(o => button(esc(o.label), () => { footHerSel = o.id === v.herIdea ? null : o.id; combatKey = ''; render(); }, o.reason, { sub: esc(o.sub), cls: o.id === herPick && !o.reason ? 'pick' : '' })).join('') + `</div></div>` : '') +
+    `<div class="why"></div>` +
     `<details style="margin-top:8px"><summary style="font-size:12px;color:var(--dim)">Whole fight log (${v.log.length})</summary><div class="flog">${v.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details></div>`;
   el.innerHTML = h;
+}
+
+// ---------- 0.12.4: a sortie into a wreck — the plan, the air, the room, your move, her turn ----------
+let sortieKey = '', sortieHerSel = null, sortieDone = null;
+function sortieTurn(id) {
+  const r = SD.sortieAct(state, id, sortieHerSel);
+  if (!r.ok) { const w = document.querySelector('#screen-sortie .why'); if (w) w.textContent = r.reason; return; }
+  sortieHerSel = null; sortieKey = ''; combatKey = ''; footSel = null; footHerSel = null; footLast = [];
+  onEvents(r.events); save(); panelKey = ''; render();
+  if (typeof maybeReact === 'function' && (r.end || state.encounter)) maybeReact(true);
+}
+function closeSortie() { sortieDone = null; sortieKey = ''; render(); }
+function sortiePlan(v) {
+  const W = 62, H = 44, GX = 70, GY = 54, X0 = 4, Y0 = 4, pos = x => [X0 + x.c * GX, Y0 + x.r * GY], by = {};
+  for (const x of v.rooms) by[x.i] = x;
+  let svg = `<svg data-notr viewBox="0 0 ${X0 * 2 + (v.cols - 1) * GX + W} ${Y0 * 2 + (v.rowsN - 1) * GY + H}" width="100%">`;
+  const done = {};
+  for (const x of v.rooms) for (const j of x.links) {
+    const k = Math.min(x.i, j) + ':' + Math.max(x.i, j); if (done[k]) continue; done[k] = 1;
+    const y = by[j]; if (x.state === 'unknown' && y.state === 'unknown') continue;
+    const unk = x.state === 'unknown' || y.state === 'unknown', [x1, y1] = pos(x), [x2, y2] = pos(y);
+    svg += `<line x1="${x1 + W / 2}" y1="${y1 + H / 2}" x2="${x2 + W / 2}" y2="${y2 + H / 2}" stroke="${unk ? '#2c3550' : '#4a5677'}" stroke-width="3" ${unk ? 'stroke-dasharray="4 4"' : ''}/>`;
+  }
+  const near = new Set((by[v.here.i] || { links: [] }).links);
+  for (const x of v.rooms) {
+    if (x.state === 'unknown' && !near.has(x.i) && !x.links.some(j => by[j].state !== 'unknown')) continue;   // deep in the dark: not on the plan yet
+    const [px, py] = pos(x), st = x.state;
+    const fill = st === 'here' ? '#16413f' : st === 'unknown' ? '#121626' : '#1b2133';
+    const stroke = st === 'here' ? '#4fd1c5' : st === 'hazard' ? '#e0a83a' : st === 'unknown' ? '#2c3550' : st === 'known' ? '#5b6b95' : '#3a4560';
+    svg += `<rect x="${px}" y="${py}" width="${W}" height="${H}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${st === 'here' ? 2 : 1.2}" ${st === 'unknown' ? 'stroke-dasharray="4 3"' : ''}/>`;
+    const name = x.name ? tr(x.name) : '?', short = name.length > 11 ? name.slice(0, 10) + '…' : name;
+    const ic = st === 'hazard' ? '⚠' : x.icon || '';
+    svg += `<text x="${px + W / 2}" y="${py + 18}" text-anchor="middle" font-size="14" fill="#cfd6ea">${esc(ic)}</text>` +
+      `<text x="${px + W / 2}" y="${py + 35}" text-anchor="middle" font-size="9.5" fill="${st === 'taken' || st === 'gone' ? '#6b7591' : '#aab3cc'}" ${st === 'taken' || st === 'gone' ? 'text-decoration="line-through"' : ''}>${esc(short)}</text>`;
+    if (st === 'here') svg += `<circle cx="${px + 8}" cy="${py + 8}" r="3.5" fill="#4fd1c5"/>` + (v.her && v.her.at === 'with' ? `<circle cx="${px + 17}" cy="${py + 8}" r="3.5" fill="${v.her.up ? '#c9a7ff' : '#6b5a8f'}"/>` : '');
+    if (x.i === 0 && v.her && v.her.at === 'lock' && st !== 'here') svg += `<circle cx="${px + 8}" cy="${py + 8}" r="3.5" fill="#c9a7ff"/>`;
+  }
+  return svg + '</svg>';
+}
+function renderSortie() {
+  const el = $('screen-sortie');
+  if (sortieDone && !state.sortie) {
+    const key = 'done' + sortieDone.lines.length;
+    if (key === sortieKey) return;
+    sortieKey = key; handlers = {};
+    const title = { back: 'Back aboard', air: 'Out of air', down: 'You went down', fled: 'You ran for it' }[sortieDone.how] || 'Back aboard';
+    el.innerHTML = `<div class="card cbresult"><h2>${title}</h2><p class="t2"><span>Wreck</span> · <span data-notr>${esc(sortieDone.name)}</span></p>${sortieDone.lines.map(l => `<p style="margin:4px 0">${esc(l)}</p>`).join('')}` +
+      (sortieDone.log.length ? `<details><summary>Sortie log (${sortieDone.log.length})</summary><div class="flog">${sortieDone.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details>` : '') +
+      `<div class="btns one" style="margin-top:10px">${button('Return to map', closeSortie, null, { primary: true })}</div></div>`;
+    return;
+  }
+  const v = SD.sortieView(state); if (!v) return;
+  const herPick = sortieHerSel || v.idea;
+  const key = JSON.stringify([v.here.i, v.air, v.you.hp, v.her && [v.her.hp, v.her.at, v.her.up], v.last, herPick, v.rooms.map(x => x.state).join('')]);
+  if (key === sortieKey) return;
+  sortieKey = key; handlers = {};
+  const mini = (x, m, col) => `<div class="mb"><div style="width:${Math.round(Math.max(0, Math.min(1, x / Math.max(1, m))) * 100)}%;background:${col}"></div></div>`;
+  const airCol = v.air <= v.back ? 'var(--bad)' : v.air <= v.back + 8 ? 'var(--warn)' : 'var(--accent)';
+  const last = v.last.map(l => {
+    const c = /^🎲/.test(l) ? 'dice' : /(: no good|catches|−\d+ health|runs out|loses its way|goes down|cannot get it|Footsteps|nothing worth)/.test(l) ? 'bad' : /^(Found|Her drone maps|.* deals with it|.*you get through)/.test(l) ? 'good' : '';
+    return `<div class="${c}">${esc(l)}</div>`;
+  }).join('');
+  const hz = v.hazards.map(x => `<div class="hz">⚠ <span>${esc(x.name)}</span> → <span>${esc(x.room)}</span>: <span>${esc(x.desc)}</span></div>`).join('');
+  const her = v.her;
+  const herPanel = her ? `<div class="lyr"><div class="t"><span><span data-notr>${esc(her.name)}</span> · <span>${her.at === 'lock' ? 'at the airlock' : her.up ? 'with you' : 'she is down'}</span></span><span class="r">Drones ${her.drones} · Tech ${her.tech} · trust ${her.trust}</span></div>` +
+    `<div class="btns g g4">` + v.herOpts.map(o => o.id === 'carry' ? button(esc(o.label), () => {}, null, { sub: esc(o.sub), cls: 'info' }) :
+      button(esc(o.label), () => { sortieHerSel = o.id === v.idea ? null : o.id; sortieKey = ''; render(); }, o.reason, { sub: esc(o.sub), cls: o.id === herPick && !o.reason ? 'pick' : '' })).join('') + `</div></div>` : '';
+  const found = v.found.length ? v.found.map(f => `${SD.ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ') : '';
+  el.innerHTML = `<div class="ft sx"><div class="cbhead" style="padding-bottom:4px"><div><b>⛑ <span data-notr>${esc(v.name)}</span></b> <small>${esc(v.cls[0].toUpperCase() + v.cls.slice(1))} · inside</small></div><small>Rooms seen ${v.visited}/${v.n}</small></div>` +
+    `<div class="air">Suit air <b>${v.air}</b><div class="mb"><div style="width:${Math.round(v.air / v.airMax * 100)}%;background:${airCol}"></div><i style="left:${Math.min(100, Math.round(v.back / v.airMax * 100))}%"></i></div><span>back: <b>${v.back}</b></span></div>` +
+    `<div class="plan">${sortiePlan(v)}</div>` +
+    `<div class="room"><h4>${esc(v.here.icon)} <span>${esc(v.here.name)}</span></h4><p>${esc(v.here.desc)}</p>${hz}` +
+      `<div class="us"><div><span>You</span> ${v.you.hp}/${v.you.max}${mini(v.you.hp, v.you.max, v.you.hp / v.you.max > 0.5 ? 'var(--good)' : 'var(--warn)')}</div>` +
+      (her ? `<div><span data-notr>${esc(her.name)}</span> ${her.hp}/${her.max}${mini(her.hp, her.max, her.hp / her.max > 0.5 ? 'var(--good)' : 'var(--warn)')}</div>` : '') + `</div></div>` +
+    (last ? `<div class="turnbox"><div class="h">Last</div>${last}</div>` : '') +
+    `<div class="hint">Your move</div><div class="btns g">` +
+      v.actions.map(a => button(esc(a.label), () => sortieTurn(a.id), a.reason, { primary: a.id === 'back' ? v.air <= v.back + 6 : !!a.hazard && false, sub: esc(a.sub) })).join('') + `</div>` +
+    herPanel +
+    `<div class="bag">${found ? `<span>Taken:</span> <b>${esc(found)}</b>` : '<span>Taken: nothing yet</span>'}${v.credits ? ` · <span>${v.credits} cr</span>` : ''} · <span>hold ${v.hold.used}/${v.hold.max}</span> · <span>${esc('scavengers: ' + v.scav)}</span></div>` +
+    `<div class="why"></div>` +
+    (v.log.length ? `<details style="margin-top:8px"><summary style="font-size:12px;color:var(--dim)">Sortie log (${v.log.length})</summary><div class="flog">${v.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details>` : '') + `</div>`;
 }
 
 // ---------- 0.9.0: the ship interior — rooms, where she is, time together ----------
@@ -717,7 +817,7 @@ function act(fn, ...args) {
   else sys(r.reason);
   panelKey = ''; render();
 }
-function whyEl() { return (mode() === 'combat' ? document.querySelector('#screen-combat .why') : document.querySelector('#view-' + view + ' .why')) || { set textContent(v) { sys(v); } }; }
+function whyEl() { return (mode() === 'combat' ? document.querySelector('#screen-combat .why') : mode() === 'sortie' ? document.querySelector('#screen-sortie .why') : document.querySelector('#view-' + view + ' .why')) || { set textContent(v) { sys(v); } }; }
 function why(fn, ...args) { const r = SD[fn](clone(state), ...args); return r.ok ? null : r.reason; }
 
 // ---------- rendering ----------
@@ -1077,6 +1177,8 @@ function renderPanel() {
     h += `<div class="card"><h3><span>Wreck</span> · <span data-notr>${esc(w.name)}</span></h3><p><span>${esc(w.cls[0].toUpperCase() + w.cls.slice(1))}</span>` +
       (w.log ? ` · <span>lost to ${esc(w.log.cause)}</span> · <span>captain <span data-notr>${esc(w.log.crew)}</span></span>` : ' · <span>dead in space</span>') + `</p>` +
       (w.stripIn != null ? `<p class="t2">Scavengers will be here in ~${mins(w.stripIn)} min of play.</p>` : '') + `<div class="btns">` +
+      button('⛑ Go inside', () => { sortieHerSel = null; sortieKey = ''; act('startSortie'); }, why('startSortie'), { primary: w.deck.left > 0 && !w.sections.some(x => x.key === 'hold' && x.state === 'open'),
+        sub: `−${w.deck.o2}% oxygen · ${w.deck.n} rooms` + (w.deck.visits ? ` · seen ${w.deck.seen}` : '') + ` · suit air ${w.deck.air}` }) +
       (w.scouted || !state.companion ? '' : button('Send her drones in first', () => act('scoutWreck'), why('scoutWreck'), { sub: `${SD.POI.scout.time}s · lower risk · shows what is inside` })) +
       w.sections.map(x => button(x.name, () => act('salvage', x.key), why('salvage', x.key), { primary: x.key === 'hold' && x.state === 'open',
         sub: x.state === 'taken' ? 'done' : x.state === 'gone' ? 'stripped by scavengers' : `${x.time}s · risk ${pctOf(x.risk)}` + (x.o2 ? ` · −${x.o2} oxygen if a hatch blows` : '') +
@@ -1370,6 +1472,7 @@ function render() {
   if (state.companion) { journalSync(); if (!journalOpen) renderJBar(); }   // the journal follows everything, in every mode
   if (md === 'combat') { renderCombat(); return; }
   if (md === 'interior') { renderInterior(); return; }
+  if (md === 'sortie') { renderSortie(); return; }
   const sec = SD.sectorOf(state);
   $('secName').innerHTML = `<span data-notr>${esc(sec.name)}</span><small>depth ${sec.depth}</small>`;
   $('credits').textContent = Math.floor(state.credits) + ' cr';
@@ -2039,7 +2142,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button[data-h]');
   if (b && handlers[b.dataset.h]) handlers[b.dataset.h]();
   const n = e.target.closest('nav button');
-  if (n) { closeJournal(); if (mode() === 'combat') { sys('Finish the fight first.'); return; } if (interiorOpen) { interiorOpen = false; applyMode(); } setView(n.dataset.view); }
+  if (n) { closeJournal(); if (mode() === 'combat') { sys('Finish the fight first.'); return; } if (mode() === 'sortie') { sys('Get back to the ship first.'); return; } if (interiorOpen) { interiorOpen = false; applyMode(); } setView(n.dataset.view); }
   if (e.target.closest('#jbar')) openJournal();
   if (e.target.closest('#jclose')) closeJournal();
 });

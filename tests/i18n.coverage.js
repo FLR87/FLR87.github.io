@@ -240,6 +240,36 @@ for (let seed = 1; seed <= 20; seed++) {
   for (const n of [1, 2, 5]) put('map', `Sensors charted ${n} new rock${n === 1 ? '' : 's'}.`);
   put('map', ['whole sector', 'uncharted', 'Open space', 'Charted space, nothing marked here.', 'Uncharted. Fly there and the sensors will chart what is around.', 'Heading into open space', 'Stopped in open space.']);
 }
+// 11. 0.12.4: sorties into wrecks — the plan, every action, her orders, scavengers on foot with her orders, the end
+for (let seed = 1; seed <= 60; seed++) {
+  const s = game(seed); s.companion.rel.trust = 55;
+  const w = (SD.sectorOf(s).pois || []).find(p => p.kind === 'wreck'); if (!w) continue;
+  s.loc = { kind: 'poi', id: w.id };
+  if (seed % 3 === 0) { SD.addItem(s, 'kit.medkit', 2, { origin: 'bought', owner: 'captain' }); }
+  const st = SD.startSortie(s); if (!st.ok) { put('sortie', st.reason); continue; }
+  SD.recordEvents(s, st.events);
+  for (let i = 0; i < 60 && s.sortie; i++) {
+    if (s.encounter && s.encounter.foot) {
+      const fv = SD.footView(s); put('sortie foot', [fv.log]); for (const a of fv.actions) put('sortie foot', [a.label, a.sub, a.reason]); for (const o of fv.herOpts) put('sortie foot', [o.label, o.fx, o.sub, o.reason]);
+      for (const e of fv.foes) if (e.intent) put('sortie foot', e.intent.text);
+      const ops = ['fire', 'shield', 'patch', 'mark'], a = fv.actions.find(x => x.id === (i % 4 === 3 ? 'retreat' : 'shoot')) || fv.actions.find(x => x.id === 'strike') || fv.actions[0];
+      const r = SD.footAct(s, a.id, null, ops[i % 4]); if (r.ok) { put('sortie foot', [r.lines, r.checks]); SD.recordEvents(s, r.events); for (const e of r.events) put('sortie', [e.lines]); }
+      continue;
+    }
+    const v = SD.sortieView(s);
+    put('sortie', [v.here.name, v.here.desc, v.cls[0].toUpperCase() + v.cls.slice(1), 'scavengers: ' + v.scav, v.last]); for (const h of v.hazards) put('sortie', [h.name, h.room, h.desc]);
+    for (const x of v.rooms) put('sortie', x.name);
+    for (const a of v.actions) put('sortie act', [a.label, a.sub, a.reason]); for (const o of v.herOpts) put('sortie her', [o.label, o.fx, o.sub, o.reason]);
+    const ok = v.actions.filter(a => !a.reason && a.id !== 'back'), pick = i > 30 ? v.actions.find(a => a.id === 'back') : ok[(seed + i) % Math.max(1, ok.length)] || v.actions.find(a => a.id === 'back');
+    const her = v.herOpts.filter(o => !o.reason)[(i + seed) % 3];
+    const r = SD.sortieAct(s, pick.id, her && her.id);
+    if (!r.ok) { put('sortie', r.reason); break; }
+    SD.recordEvents(s, r.events); put('sortie', r.lines); for (const e of r.events) put('sortie', [e.lines, e.check]);
+  }
+  notes(s);
+}
+for (const k of Object.keys(SD.DECK)) put('sortie', [SD.DECK[k].name, SD.DECK[k].desc]);
+for (const k of Object.keys(SD.HAZARD)) put('sortie', [SD.HAZARD[k].name, SD.HAZARD[k].desc, SD.HAZARD[k].verb]);
 const miss = [...seen].filter(([x]) => I.tr(x) === x);
 console.error('encounter kinds', kinds, 'lines', seen.size, 'untranslated', miss.length);
 const by = {}; for (const [x, w] of miss) (by[w.split(' ')[0]] = by[w.split(' ')[0]] || []).push(x);
