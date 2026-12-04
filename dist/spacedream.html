@@ -4036,7 +4036,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.4.147';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.4.148';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -12252,7 +12252,7 @@ async function sendChat(text, inputEl) {
   if (!comp) buildComp();
   if (inputEl) inputEl.value = '';
   pending = true; notes = []; optimistic = text; renderAllChat();
-  let failed = false, courseEvents = null, actEvents = null;   // 0.11.3: course lines go to the journal after the captain's words and her answer
+  let failed = false, courseEvents = null, actEvents = null, seen0 = null;   // 0.11.3: course lines go to the journal after the captain's words and her answer
   try {
     // dice: the companion module asks whether this is an attempt; the game rolls and saves before she answers
     const decide = cls => { const check = SD.resolveAttempt(state, cls); save(); return { check, rel: SD.relView(state) }; };
@@ -12265,12 +12265,13 @@ async function sendChat(text, inputEl) {
       SD.recordEvents(state, r.events); actEvents = r.events; save(); return SD.drainEvents(state); };
     const onAppreciate = a => { const r = SD.appreciate(state, a.tookAdvice); save(); return r && r.changes.length ? r : null; };
     SD.noteTalk(state);   // talking to her is the "attention" she may want
+    seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
       { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })) });
     addSpend(r.cost);
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
-    else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; }
+    else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; if (seen0 != null) state.companion.seen = seen0; }
     else {
       if (r.check) SD.commitAttempt(state);
       const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint);   // her words reach the journal from her memory
@@ -12279,7 +12280,7 @@ async function sendChat(text, inputEl) {
     if (!r.blocked && !r.error) {
       comp.maintain().then(m => { addSpend(m.cost); save(); renderAllChat(); }).catch(e => note('Memory upkeep failed: ' + e.message, 'bad'));
     }
-  } catch (e) { note('Comms down: ' + e.message, 'bad'); failed = true; }
+  } catch (e) { note('Comms down: ' + e.message, 'bad'); failed = true; if (seen0 != null) state.companion.seen = seen0; save(); }
   finally {
     if (courseEvents) { journalSync(); handle(courseEvents); courseEvents = null; }
     if (actEvents) {   // the card game opens on the ship once she has answered
@@ -12306,13 +12307,14 @@ async function maybeReact(force) {
   if (!comp) buildComp();
   c.lastReact = state.time; lastReactReal = Date.now();
   pending = true; renderAllChat();
+  const seen0 = c.seen;   // a failed call keeps the events for the next one
   try {
     const r = await comp.react(SD.getState(state), SD.drainEvents(state), SD.relView(state));
     addSpend(r.cost);
     trackUsage(r);
     if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); }
     save();
-  } catch (e) { note('Comms down: ' + e.message, 'bad'); }
+  } catch (e) { note('Comms down: ' + e.message, 'bad'); c.seen = seen0; c.lastReact = 0; save(); }
   finally { pending = false; renderAllChat(); runQueuedReact(); }
 }
 // ---------- 0.10.1: short exchanges with people at the stations ----------
