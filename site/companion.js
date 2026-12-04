@@ -700,7 +700,7 @@
     const what = look.kind === 'usual' ? String((c && c.appearance) || '').trim() || 'a plain work jumpsuit' : look.words.join(', ');
     if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
     return { ok: true, prompt: 'The same adult woman as in the reference image: keep exactly her face, hair, skin, body and proportions. ' +
-      (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : `Now she wears: ${what.slice(0, 600)}. Anything not listed is simple everyday clothing. `) +
+      (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : `Now she wears: ${what.slice(0, 600)}. ` + (look.explicit ? 'She wears only what is listed, nothing else. ' : 'Anything not listed is simple everyday clothing. ')) +
       (look.kind === 'worn' && look.parts.some(p => p.slot === 'feet') ? '' : 'Shoes that suit the clothes. ') +
       'Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, realistic photo, soft even light, plain dark navy background.' };
   }
@@ -728,7 +728,7 @@
   // A preset fits the image model loaded in KoboldCpp; only models that take a reference (ref) keep her face in new clothes.
   const KPIC = {
     w: 512, h: 768,
-    negative: 'nudity, nsfw, naked, topless, nipples, child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
+    negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark', dressed: 'nudity, nsfw, naked, topless, nipples',
     presets: {
       kontext: { name: 'Flux Kontext', steps: 20, cfg: 1, guidance: 2.5, ref: true },
       qwen: { name: 'Qwen Image Edit', steps: 20, cfg: 2.5, ref: true },
@@ -737,9 +737,10 @@
     },
   };
   function kbase(url) { return String(url || 'http://localhost:5001').trim().replace(/\/+$/, '').replace(/\/(v1|api|sdapi)(\/.*)?$/, ''); }
-  async function koboldImageGen({ url, preset, prompt, refs, seed }) {
+  // nude: 18+ is on (the game decides; the hard bans are checked before any prompt is made)
+  async function koboldImageGen({ url, preset, prompt, refs, seed, nude }) {
     const P = KPIC.presets[preset] || KPIC.presets.kontext;
-    const body = { prompt, negative_prompt: KPIC.negative, width: KPIC.w, height: KPIC.h, steps: P.steps, cfg_scale: P.cfg, seed: seed != null ? seed : -1, sampler_name: 'default' };
+    const body = { prompt, negative_prompt: KPIC.negative + (nude ? '' : ', ' + KPIC.dressed), width: KPIC.w, height: KPIC.h, steps: P.steps, cfg_scale: P.cfg, seed: seed != null ? seed : -1, sampler_name: 'default' };
     if (P.guidance != null) body.distilled_guidance = P.guidance;
     if (P.ref && refs && refs.length) body.extra_images = refs.slice(0, 4);
     let r;
@@ -757,6 +758,135 @@
     if (!r.ok) throw await readError(r, 'KoboldCpp');
     const j = await r.json();
     return Array.isArray(j) && j[0] ? String(j[0].model_name || j[0].title || '') : '';
+  }
+
+  // 0.13.4: pictures through ComfyUI on the player's PC (the game's own ComfyUI from the SpaceDream installer, or any
+  // ComfyUI started with --enable-cors-header). The game finds the models in it (/object_info) and builds the workflow
+  // itself: Qwen Image Edit (GGUF, optional Lightning LoRA) or Flux Kontext (GGUF). Free; the game's checks stay the same.
+  const COMFY = {
+    w: 640, h: 960, poll: 1500, timeout: 15 * 60 * 1000,
+    negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
+    dressed: 'nudity, nsfw, naked, topless, nipples',
+    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat',
+  };
+  function cbase(url) { return String(url || 'http://127.0.0.1:8188').trim().replace(/\/+$/, ''); }
+  async function cget(url, path) {
+    let r;
+    try { r = await fetch(cbase(url) + path); } catch (e) { throw new Error('ComfyUI is not reachable at ' + cbase(url) + '. Is it running (with --enable-cors-header)?'); }
+    if (!r.ok) throw await readError(r, 'ComfyUI');
+    return r.json();
+  }
+  // the list of choices of one input of a node ([] when the node is not installed)
+  async function cchoices(url, node, input) {
+    const j = await cget(url, '/object_info/' + node), d = j && j[node];
+    const spec = d && ((d.input.required || {})[input] || (d.input.optional || {})[input]);
+    if (!spec) return null;
+    return Array.isArray(spec[0]) ? spec[0] : spec[1] && Array.isArray(spec[1].options) ? spec[1].options : [];
+  }
+  const pick = (list, re) => (list || []).find(x => re.test(x)) || '';
+  const comfyFound = {};
+  // which pack ComfyUI holds: { kind: 'qwen' | 'kontext', unet, clip / clip1 + clip2, vae, lora, cfgnorm }
+  async function comfyDetect(url, fresh) {
+    const k = cbase(url);
+    if (comfyFound[k] && !fresh) return comfyFound[k];
+    const unets = await cchoices(url, 'UnetLoaderGGUF', 'unet_name');
+    if (unets === null) throw new Error('ComfyUI has no GGUF loader (ComfyUI-GGUF). Use the SpaceDream installer or add that custom node.');
+    const vaes = await cchoices(url, 'VAELoader', 'vae_name') || [];
+    let d = null;
+    const qwen = pick(unets, /qwen.*image.*edit/i), kontext = pick(unets, /kontext/i);
+    if (qwen) {
+      if ((await cchoices(url, 'TextEncodeQwenImageEditPlus', 'prompt')) === null) throw new Error('This ComfyUI is too old for Qwen Image Edit (no TextEncodeQwenImageEditPlus): update it.');
+      const clip = pick(await cchoices(url, 'CLIPLoader', 'clip_name'), /qwen.?2\.5.?vl/i), vae = pick(vaes, /qwen.*vae/i);
+      const lora = pick(await cchoices(url, 'LoraLoaderModelOnly', 'lora_name'), /edit.*lightning|lightning.*edit/i);
+      const cfgnorm = (await cchoices(url, 'CFGNorm', 'strength')) !== null;
+      if (!clip || !vae) throw new Error('Qwen Image Edit is there, but its text encoder (qwen_2.5_vl) or VAE (qwen_image_vae) is missing.');
+      d = { kind: 'qwen', unet: qwen, clip, vae, lora, cfgnorm };
+    } else if (kontext) {
+      const clips = await cchoices(url, 'DualCLIPLoader', 'clip_name1') || [];
+      const clip1 = pick(clips, /clip_l/i), clip2 = pick(clips, /t5xxl/i), vae = pick(vaes, /^ae\.|flux.*vae|(^|[\\/])ae\.safetensors/i);
+      if (!clip1 || !clip2 || !vae) throw new Error('Flux Kontext is there, but clip_l, t5xxl or the Flux VAE (ae.safetensors) is missing.');
+      d = { kind: 'kontext', unet: kontext, clip1, clip2, vae };
+    } else throw new Error('ComfyUI has no Qwen Image Edit or Flux Kontext model (GGUF) in models/unet.');
+    comfyFound[k] = d;
+    return d;
+  }
+  function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.lora ? ' + Lightning' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
+  // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
+  function comfyWorkflow(d, { prompt, seed, image, nude }) {
+    const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = COMFY.w, H = COMFY.h, sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
+    const g = {}, out = { save: { class_type: 'SaveImage', inputs: { images: ['dec', 0], filename_prefix: 'spacedream' } } };
+    g.unet = { class_type: 'UnetLoaderGGUF', inputs: { unet_name: d.unet } };
+    g.vae = { class_type: 'VAELoader', inputs: { vae_name: d.vae } };
+    g.lat = { class_type: 'EmptySD3LatentImage', inputs: { width: W, height: H, batch_size: 1 } };
+    if (image) g.img = { class_type: 'LoadImage', inputs: { image } };
+    let model = ['unet', 0], pos, negc, steps, cfg;
+    if (d.kind === 'qwen') {
+      g.clip = { class_type: 'CLIPLoader', inputs: { clip_name: d.clip, type: 'qwen_image', device: 'default' } };
+      if (d.lora) { g.lora = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: d.lora, strength_model: 1 } }; model = ['lora', 0]; }
+      g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: 3 } }; model = ['shift', 0];
+      if (d.cfgnorm) { g.norm = { class_type: 'CFGNorm', inputs: { model, strength: 1 } }; model = ['norm', 0]; }
+      const enc = text => Object.assign({ clip: ['clip', 0], prompt: text, vae: ['vae', 0] }, image ? { image1: ['img', 0] } : {});
+      g.pos = { class_type: 'TextEncodeQwenImageEditPlus', inputs: enc(prompt) };
+      g.neg = { class_type: 'TextEncodeQwenImageEditPlus', inputs: enc(neg) };
+      pos = ['pos', 0]; negc = ['neg', 0];
+      steps = d.lora ? 8 : 20; cfg = d.lora ? 1 : 2.5;
+    } else {
+      g.clip = { class_type: 'DualCLIPLoader', inputs: { clip_name1: d.clip1, clip_name2: d.clip2, type: 'flux', device: 'default' } };
+      g.txt = { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: prompt } };
+      let c = ['txt', 0];
+      if (image) {
+        g.scale = { class_type: 'FluxKontextImageScale', inputs: { image: ['img', 0] } };
+        g.enc = { class_type: 'VAEEncode', inputs: { pixels: ['scale', 0], vae: ['vae', 0] } };
+        g.ref = { class_type: 'ReferenceLatent', inputs: { conditioning: c, latent: ['enc', 0] } }; c = ['ref', 0];
+      }
+      g.guid = { class_type: 'FluxGuidance', inputs: { conditioning: c, guidance: 2.5 } };
+      g.zero = { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['txt', 0] } };
+      pos = ['guid', 0]; negc = ['zero', 0]; steps = 20; cfg = 1;
+    }
+    g.ks = { class_type: 'KSampler', inputs: { model, positive: pos, negative: negc, latent_image: ['lat', 0], seed: sd, steps, cfg, sampler_name: 'euler', scheduler: 'simple', denoise: 1 } };
+    g.dec = { class_type: 'VAEDecode', inputs: { samples: ['ks', 0], vae: ['vae', 0] } };
+    return Object.assign(g, out);
+  }
+  function dataBlob(src) {
+    const m = /^data:([^;]+);base64,(.*)$/.exec(src || ''); if (!m) return null;
+    const bin = atob(m[2]), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return new Blob([a], { type: m[1] });
+  }
+  function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
+  async function comfyImageGen({ url, prompt, refs, seed, nude }) {
+    const d = await comfyDetect(url), base = cbase(url);
+    let image = '';
+    if (refs && refs[0]) {
+      const fd = new FormData(), b = dataBlob(refs[0]);
+      if (!b) throw new Error('Her reference picture could not be read.');
+      fd.append('image', b, 'spacedream-ref-' + (b.size % 100000) + '-' + b.size + '.' + (b.type === 'image/png' ? 'png' : 'jpg')); fd.append('overwrite', 'true');
+      const r = await fetch(base + '/upload/image', { method: 'POST', body: fd });
+      if (!r.ok) throw await readError(r, 'ComfyUI upload');
+      const j = await r.json(); image = (j.subfolder ? j.subfolder + '/' : '') + j.name;
+    }
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: comfyWorkflow(d, { prompt, seed, image, nude }), client_id: 'spacedream' }) });
+    if (!r.ok) {
+      let msg = 'ComfyUI error ' + r.status;
+      try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
+      throw new Error(msg);
+    }
+    const id = (await r.json()).prompt_id, t0 = Date.now();
+    for (;;) {
+      await new Promise(ok => setTimeout(ok, COMFY.poll));
+      const h = (await cget(url, '/history/' + id))[id];
+      if (h) {
+        const st = h.status || {};
+        if (st.status_str === 'error') { const m = (st.messages || []).find(x => x[0] === 'execution_error'); throw new Error('ComfyUI failed' + (m ? ': ' + (m[1].exception_message || '').trim().slice(0, 200) : '.')); }
+        const im = h.outputs && h.outputs.save && h.outputs.save.images && h.outputs.save.images[0];
+        if (im) {
+          const v = await fetch(base + '/view?' + new URLSearchParams({ filename: im.filename, subfolder: im.subfolder || '', type: im.type || 'output' }));
+          if (!v.ok) throw await readError(v, 'ComfyUI');
+          return { src: await blobData(await v.blob()), cost: 0, seed };
+        }
+        if (st.completed) throw new Error('ComfyUI finished without a picture.');
+      }
+      if (Date.now() - t0 > COMFY.timeout) throw new Error('ComfyUI took too long (over 15 minutes).');
+    }
   }
 
   // ---------- LLM providers ----------
@@ -1198,7 +1328,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyImageGen, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

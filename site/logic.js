@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.3.169';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.5.172';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1633,17 +1633,18 @@
   // Nothing worn at all: her usual clothes from the character card. `key` names the look for the picture cache.
   const LOOK_SLOT = { head: 'on her head', top: 'top', bottom: 'bottom', underwear: 'underwear', feet: 'on her feet', accessory: 'accessory', suit: 'suit',
     helmet: 'helmet', hands: 'on her hands', neck: 'around her neck', ring: 'ring', ring2: 'ring', back: 'on her back', belt: 'belt', weapon: 'weapon', offhand: 'in her other hand', tool: 'tool' };
-  function outfitLook(state) {
-    const o = outfitView(state), parts = [];
+  // 0.13.5: opt.explicit (18+ on and her pictures drawn on the player's own PC) lets explicit things into the picture too.
+  function outfitLook(state, opt) {
+    const o = outfitView(state), parts = [], allow = !!(opt && opt.explicit);
     let hidden = 0;
     for (const x of o.shown) {
-      const it = items(state).find(i => i.id === x.id);
-      if (!it || itemTagsOf(it).includes('explicit')) { hidden++; continue; }
-      parts.push({ slot: x.slot, desc: String(x.looks || x.name).replace(/\s+/g, ' ').trim().slice(0, 120) });
+      const it = items(state).find(i => i.id === x.id), ex = !!it && itemTagsOf(it).includes('explicit');
+      if (!it || (ex && !allow)) { hidden++; continue; }
+      parts.push({ slot: x.slot, desc: String(x.looks || x.name).replace(/\s+/g, ' ').trim().slice(0, 120), explicit: ex });
     }
     const kind = parts.length ? 'worn' : hidden ? 'base' : 'usual';
     const key = kind === 'worn' ? parts.map(p => p.slot + ':' + p.desc.toLowerCase()).sort().join('|') : '@' + kind;
-    return { kind, parts, words: parts.map(p => `${p.desc} (${LOOK_SLOT[p.slot] || p.slot})`), hidden, key, danger: o.danger };
+    return { kind, parts, words: parts.map(p => `${p.desc} (${LOOK_SLOT[p.slot] || p.slot})`), hidden, key, danger: o.danger, explicit: parts.some(p => p.explicit) };
   }
 
   // ---------- 0.9.0: the ship interior — rooms and time together ----------

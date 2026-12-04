@@ -1960,3 +1960,23 @@ I18N.add('ru', {
   "KoboldCpp is not reachable at {x}.": "KoboldCpp недоступен по адресу {x}.",
   "KoboldCpp drew nothing: is an image model loaded?": "KoboldCpp ничего не нарисовал: загружена ли модель картинок?",
 });
+// 0.13.4: her pictures through ComfyUI
+I18N.add('ru', {
+  "ComfyUI on your PC (free)": "ComfyUI на твоём ПК (бесплатно)",
+  "ComfyUI address": "Адрес ComfyUI",
+  "Free, drawn by your PC's video card. The SpaceDream installer (Windows) sets up its own ComfyUI with a model chosen for your video card and makes start shortcuts; a ComfyUI of your own works too if it has the ComfyUI-GGUF node, Qwen Image Edit or Flux Kontext, and starts with --enable-cors-header. From the website on a phone use the address of «Start with phone access».": "Бесплатно, рисует видеокарта твоего ПК. Установщик SpaceDream (Windows) ставит отдельный ComfyUI с моделью под твою видеокарту и делает ярлыки запуска; подойдёт и свой ComfyUI, если в нём есть узел ComfyUI-GGUF, Qwen Image Edit или Flux Kontext и он запускается с --enable-cors-header. С сайта на телефоне укажи адрес из «Start with phone access».",
+  "Get the installer": "Скачать установщик",
+  "Check ComfyUI": "Проверить ComfyUI",
+  "Asking ComfyUI…": "Спрашиваю ComfyUI…",
+  "ComfyUI is ready: {x}": "ComfyUI готов: {x}",
+  "Pictures need OpenRouter, ComfyUI or KoboldCpp (Settings → Companion AI → Her pictures).": "Для картинок нужен OpenRouter, ComfyUI или KoboldCpp (Настройки → ИИ компаньона → Её картинки).",
+  "ComfyUI is not reachable at {x}. Is it running (with --enable-cors-header)?": "ComfyUI недоступен по адресу {x}. Он запущен (с --enable-cors-header)?",
+  "ComfyUI has no GGUF loader (ComfyUI-GGUF). Use the SpaceDream installer or add that custom node.": "В ComfyUI нет загрузчика GGUF (ComfyUI-GGUF). Воспользуйся установщиком SpaceDream или добавь этот узел.",
+  "This ComfyUI is too old for Qwen Image Edit (no TextEncodeQwenImageEditPlus): update it.": "Этот ComfyUI слишком старый для Qwen Image Edit (нет TextEncodeQwenImageEditPlus): обнови его.",
+  "Qwen Image Edit is there, but its text encoder (qwen_2.5_vl) or VAE (qwen_image_vae) is missing.": "Qwen Image Edit есть, но не хватает его текстового кодировщика (qwen_2.5_vl) или VAE (qwen_image_vae).",
+  "Flux Kontext is there, but clip_l, t5xxl or the Flux VAE (ae.safetensors) is missing.": "Flux Kontext есть, но не хватает clip_l, t5xxl или VAE для Flux (ae.safetensors).",
+  "ComfyUI has no Qwen Image Edit or Flux Kontext model (GGUF) in models/unet.": "В ComfyUI нет модели Qwen Image Edit или Flux Kontext (GGUF) в models/unet.",
+  "ComfyUI took too long (over 15 minutes).": "ComfyUI рисовал слишком долго (больше 15 минут).",
+  "ComfyUI finished without a picture.": "ComfyUI закончил без картинки.",
+  "Her reference picture could not be read.": "Не удалось прочитать её эталонную картинку.",
+});

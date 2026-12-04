@@ -45,4 +45,5 @@ fs.writeFileSync(path.join(site, 'logic.js'), logicStamped);
 fs.writeFileSync(path.join(site, 'companion.js'), companion);
 fs.writeFileSync(path.join(site, 'i18n.js'), i18n);
 fs.writeFileSync(path.join(site, 'avatar.js'), avatar);
+fs.copyFileSync(path.join(__dirname, 'tools/SpaceDream-ComfyUI-Setup.bat'), path.join(site, 'SpaceDream-ComfyUI-Setup.bat'));   // 0.13.4: the one-click ComfyUI installer
 console.log('site/ written');

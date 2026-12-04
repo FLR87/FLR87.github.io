@@ -4302,6 +4302,16 @@ test('0.13.2: outfitLook — her visible things in words for her picture; explic
   assert.ok(l.kind === 'base' && l.key === '@base', 'only explicit things on: her reference picture stands in');
 });
 
+test('0.13.5: outfitLook({ explicit }) lets explicit things into her picture (18+ on, drawn on the player\'s PC)', () => {
+  const s = SD.newGame(5);
+  const lace = SD.addItem(s, 'craft.lingerie', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 40, name: 'Silk Whisper', looks: 'black silk lingerie', tags: SD.CRAFT.cats.lingerie.tags.concat(['handmade']), named: true });
+  SD.wardrobe(s).her.underwear = lace.id;
+  assert.strictEqual(SD.outfitLook(s).kind, 'base', 'by default an explicit thing is never drawn');
+  const l = SD.outfitLook(s, { explicit: true });
+  assert.ok(l.kind === 'worn' && l.explicit && l.words[0] === 'black silk lingerie (underwear)' && l.hidden === 0);
+  assert.notStrictEqual(l.key, SD.outfitLook(s).key);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

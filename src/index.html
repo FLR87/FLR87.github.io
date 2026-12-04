@@ -1609,7 +1609,7 @@ function avStatus(hl) {
   if (lookBusy === hl.key) return '<div class="w avst">Drawing her outfit…</div>';
   if (lookFail[hl.key]) return `<div class="w avst">${esc(lookFail[hl.key])}</div>`;
   if (hl.missing) return `<div class="w avst">${lookCan() ? 'Her outfit is drawn when it changes.' : (picProv() === 'kobold' ? 'Her outfit is not drawn: the image model in KoboldCpp does not take a reference.' : 'Her outfit is not drawn: see Settings → Companion AI → Her pictures.')}</div>`;
-  if (SD.outfitLook(state).kind === 'base') return '<div class="w avst">Shown in her reference picture.</div>';
+  if (herOutfitLook().kind === 'base') return '<div class="w avst">Shown in her reference picture.</div>';
   return '';
 }
 function avWear() {
@@ -1645,7 +1645,7 @@ function renderAvatar() {
   x.style.top = Math.round(Math.max(52, Math.min(innerHeight - h - 70, top + S + 6))) + 'px';
   x.innerHTML = `<div class="avpic">${avPic(true) || avFigure(ini, true) + '<span class="avtag">preview</span>'}</div>` +
     `<div class="avinfo"><b data-notr>${esc(name)}</b><div class="w">${esc(wear)}</div>${avStatus(hl)}</div>` +
-    `<div class="avbtn"><button data-av="fold" aria-label="Fold">▾</button><button data-av="side" aria-label="Other side">⇄</button>${hl && !hl.missing && lookCan() && SD.outfitLook(state).kind !== 'base' ? '<button data-av="redraw" aria-label="Redraw">↻</button>' : ''}</div>`;
+    `<div class="avbtn"><button data-av="fold" aria-label="Fold">▾</button><button data-av="side" aria-label="Other side">⇄</button>${hl && !hl.missing && lookCan() && herOutfitLook().kind !== 'base' ? '<button data-av="redraw" aria-label="Redraw">↻</button>' : ''}</div>`;
 }
 (function avInput() {
   const b = $('avatar');

@@ -1129,6 +1129,78 @@ test('0.13.3: koboldImageGen — the A1111-style request on the player\'s PC; a 
   } finally { global.fetch = old; }
 });
 
+// a ComfyUI stand-in for Node: /object_info/<node> answers from `nodes` ({ node: { input: [choices] } })
+function fakeComfy(nodes) {
+  return async url => {
+    const m = /\/object_info\/(\w+)$/.exec(url), n = m && nodes[m[1]];
+    const body = !m ? {} : !n ? {} : { [m[1]]: { input: { required: Object.fromEntries(Object.entries(n).map(([k, v]) => [k, [v]])) } } };
+    return { ok: true, json: async () => body };
+  };
+}
+test('0.13.4: comfyDetect finds the pack in ComfyUI; comfyWorkflow builds Qwen Image Edit / Flux Kontext graphs', async () => {
+  const old = global.fetch;
+  try {
+    global.fetch = fakeComfy({
+      UnetLoaderGGUF: { unet_name: ['other.gguf', 'Qwen-Image-Edit-2509-Q4_K_M.gguf'] }, VAELoader: { vae_name: ['qwen_image_vae.safetensors'] },
+      CLIPLoader: { clip_name: ['qwen_2.5_vl_7b_fp8_scaled.safetensors'] }, TextEncodeQwenImageEditPlus: { prompt: 'STRING' },
+      LoraLoaderModelOnly: { lora_name: ['Qwen-Image-Edit-2509-Lightning-8steps-V1.0-bf16.safetensors'] }, CFGNorm: { strength: 'FLOAT' },
+    });
+    const d = await C.comfyDetect('http://pc:8188/', true);
+    assert.ok(d.kind === 'qwen' && d.unet === 'Qwen-Image-Edit-2509-Q4_K_M.gguf' && /Lightning/.test(d.lora) && d.cfgnorm);
+    assert.ok(/Qwen Image Edit \+ Lightning/.test(C.comfyName(d)));
+    let g = C.comfyWorkflow(d, { prompt: 'P', seed: 5, image: 'ref.jpg' });
+    assert.strictEqual(g.ks.inputs.steps, 8); assert.strictEqual(g.ks.inputs.cfg, 1); assert.strictEqual(g.ks.inputs.seed, 5);
+    assert.deepStrictEqual(g.pos.inputs.image1, ['img', 0]); assert.strictEqual(g.img.inputs.image, 'ref.jpg');
+    assert.deepStrictEqual(g.ks.inputs.model, ['norm', 0]);
+    assert.ok(/nudity/.test(g.neg.inputs.prompt) && /child/.test(g.neg.inputs.prompt), 'dressed and adult by default');
+    for (const [id, n] of Object.entries(g)) for (const v of Object.values(n.inputs)) if (Array.isArray(v)) assert.ok(g[v[0]], `${id} links to a missing node ${v[0]}`);
+    g = C.comfyWorkflow(Object.assign({}, d, { lora: '', cfgnorm: false }), { prompt: 'P' });
+    assert.ok(g.ks.inputs.steps === 20 && g.ks.inputs.cfg === 2.5 && !g.img && !g.pos.inputs.image1 && !g.lora && !g.norm);
+    // Flux Kontext
+    global.fetch = fakeComfy({
+      UnetLoaderGGUF: { unet_name: ['flux1-kontext-dev-Q4_K_S.gguf'] }, VAELoader: { vae_name: ['ae.safetensors'] },
+      DualCLIPLoader: { clip_name1: ['clip_l.safetensors', 't5xxl_fp8_e4m3fn_scaled.safetensors'] },
+    });
+    const k = await C.comfyDetect('http://pc:8188', true);
+    assert.ok(k.kind === 'kontext' && k.clip1 === 'clip_l.safetensors' && /t5xxl/.test(k.clip2) && k.vae === 'ae.safetensors');
+    g = C.comfyWorkflow(k, { prompt: 'P', image: 'ref.jpg' });
+    assert.deepStrictEqual(g.guid.inputs.conditioning, ['ref', 0]); assert.strictEqual(g.ks.inputs.cfg, 1);
+    for (const [id, n] of Object.entries(g)) for (const v of Object.values(n.inputs)) if (Array.isArray(v)) assert.ok(g[v[0]], `${id} links to a missing node ${v[0]}`);
+    // what is missing is said plainly
+    global.fetch = fakeComfy({ VAELoader: { vae_name: [] } });
+    await assert.rejects(C.comfyDetect('http://pc:8188', true), /ComfyUI-GGUF/);
+    global.fetch = fakeComfy({ UnetLoaderGGUF: { unet_name: ['Qwen-Image-Edit-2509-Q4_K_M.gguf'] }, TextEncodeQwenImageEditPlus: { prompt: 'STRING' }, CLIPLoader: { clip_name: [] }, VAELoader: { vae_name: [] } });
+    await assert.rejects(C.comfyDetect('http://pc:8188', true), /text encoder/);
+    global.fetch = async () => { throw new TypeError('Failed to fetch'); };
+    await assert.rejects(C.comfyDetect('http://pc:8188', true), /not reachable.*enable-cors-header/);
+  } finally { global.fetch = old; }
+});
+test('0.13.4: the ComfyUI installer is one ASCII .bat with CRLF lines and one PowerShell part', () => {
+  const fs = require('fs'), t = fs.readFileSync(require('path').join(__dirname, '../tools/SpaceDream-ComfyUI-Setup.bat'), 'latin1');
+  assert.ok(/^[\x00-\x7f]*$/.test(t), 'ASCII only');
+  assert.ok(!/[^\r]\n/.test(t), 'CRLF only');
+  assert.strictEqual(t.split('#PSSTART').length, 2, 'one marker');
+  assert.ok(/--enable-cors-header "\*"/.test(t) && /ComfyUI-GGUF/.test(t) && /nvidia-smi/.test(t));
+  // the braces and brackets of the PowerShell part are balanced (a cheap syntax check)
+  const ps = t.slice(t.indexOf('#PSSTART')).replace(/'[^'\r\n]*'/g, "''").replace(/#[^\r\n]*/g, '');
+  for (const [o, c] of [['{', '}'], ['(', ')'], ['[', ']']]) assert.strictEqual(ps.split(o).length, ps.split(c).length, `balanced ${o}${c}`);
+});
+
+test('0.13.5: an explicit look is drawn as listed; nude lifts only the dressed part of the negative prompt', async () => {
+  const c = C.defaultCharacter();
+  const w = C.lookPrompt(c, { kind: 'worn', explicit: true, parts: [{ slot: 'underwear' }], words: ['black silk lingerie (underwear)'] });
+  assert.ok(w.ok && /She wears only what is listed/.test(w.prompt) && !/everyday clothing/.test(w.prompt));
+  assert.strictEqual(C.lookPrompt(c, { kind: 'worn', explicit: true, parts: [{ slot: 'underwear' }], words: ['lingerie for a schoolgirl (underwear)'] }).ok, false, 'the hard bans stay');
+  const g = C.comfyWorkflow({ kind: 'qwen', unet: 'u', clip: 'c', vae: 'v' }, { prompt: 'P', nude: true });
+  assert.ok(!/nudity/.test(g.neg.inputs.prompt) && /child/.test(g.neg.inputs.prompt));
+  const sent = [], old = global.fetch;
+  global.fetch = async (u, o) => { sent.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ images: ['AA'] }) }; };
+  try {
+    await C.koboldImageGen({ url: 'http://pc:5001', prompt: 'p', nude: true });
+    assert.ok(!/nudity/.test(sent[0].negative_prompt) && /minor/.test(sent[0].negative_prompt));
+  } finally { global.fetch = old; }
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
