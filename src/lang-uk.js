@@ -1881,3 +1881,15 @@ I18N.add('uk', {
   "she tries on: {x}": "вона приміряє: {x}", "she keeps on: {x}": "лишається в: {x}",
   "the first time she tried things on for you": "перший раз, коли вона приміряла для тебе",
 });
+// 0.12.9: strip Speed
+I18N.add('uk', {
+  "Strip Speed": "«Спід» на роздягання", "strip": "роздягання", "Enough": "Досить", "you both dress again": "ви обоє вдягаєтесь назад",
+  "ends the game": "завершує гру", "Another hand": "Ще партія", "a new deal": "нова роздача", "The game is over.": "Гру закінчено.",
+  "{#n} left on": "ще вдягнено: {n}", "You: {#n} left on": "Ти: ще вдягнено: {n}", "off: {x}": "знято: {x}",
+  "{name} stops the game here": "{name} зупиняє гру тут", "{name} forgives your debt: you keep {x}": "{name} прощає борг: {x} лишається на тобі", "{name} forgives your debt": "{name} прощає борг",
+  "Strip Speed, hand {#n}: {x}": "«Спід» на роздягання, партія {n}: {x}",
+  "boots": "черевики", "top": "верх", "trousers": "штани",
+  "her boots": "її черевики", "her top": "її верх", "her trousers": "її штани", "her underwear": "її білизна",
+  "your boots": "твої черевики", "your top": "твій верх", "your trousers": "твої штани", "your underwear": "твоя білизна",
+});
+I18N.add('uk', { "together strip": "«Спід» на роздягання", "together tryon": "примірка", "strip last": "остання річ" });

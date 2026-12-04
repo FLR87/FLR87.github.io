@@ -4184,6 +4184,52 @@ test('0.12.8: she tries things on for the captain — 18+, her cabin, only what 
   assert.ok(SD.isClose('tryon'));
 });
 
+test('0.12.9: strip Speed — 18+, from close, her roll to play; each lost hand takes one piece off the loser; her last piece is her call; both dress again', () => {
+  const prep = sd => {
+    const s = benchAt(sd); s.time = 5000; s.companion.settings.adult = true; SD.setStartStage(s, 'close'); s.companion.wants.active = [];
+    s.companion.cond = { energy: 90, stress: 5 }; SD.setInvite(s, 'hers'); SD.followInvite(s);
+    return s;
+  };
+  const s0 = prep(1);
+  assert.strictEqual(SD.activityCheck(s0, 'strip'), null);
+  const off = SD.deserialize(SD.serialize(s0)); off.companion.settings.adult = false;
+  assert.ok(/18\+/.test(SD.activityCheck(off, 'strip')));
+  const lim = SD.deserialize(SD.serialize(s0)); lim.companion.character.limits = ['strip'];
+  assert.ok(/limits/.test(SD.activityCheck(lim, 'strip')), 'her limit: always a no');
+  const early = prep(1); SD.setStartStage(early, 'friends'); assert.ok(/closer|close/.test(SD.activityCheck(early, 'strip') || ''));
+  // the pieces: the everyday basics, plus what is really worn (outermost first)
+  assert.deepStrictEqual(SD.stripPieces(s0, 'her').map(p => p.slot), ['feet', 'top', 'bottom', 'underwear']);
+  const ring = craftThing(s0, 'ring'); ring.owner = 'her'; SD.wardrobe(s0).her.ring = ring.id;
+  assert.strictEqual(SD.stripPieces(s0, 'her')[0].name, ring.name, 'a real thing she wears comes off first');
+  // play a series until it ends; the captain always wins
+  let s = null, start = null;
+  for (let sd = 1; sd < 200 && !s; sd++) { const t = prep(sd); const r = SD.startActivity(t, 'strip', false); if (r.events[0].type === 'togetherStart') { s = t; start = r.events[0]; } }
+  assert.ok(start.speed && start.strip && start.strip.her.on.length === 4);
+  const rng0 = JSON.stringify(s.rng), wd0 = JSON.stringify(SD.wardrobe(s));
+  let r = SD.finishSpeed(s, { won: true });
+  assert.ok(r.events[0].type === 'stripHand' && r.events[0].off === 'her boots' && r.events[0].loser === 'her');
+  assert.ok(/You take off your boots/.test(SD.eventInfo(r.events[0])[1]));
+  assert.strictEqual(JSON.stringify(s.rng), rng0, 'a hand takes no dice');
+  assert.ok(SD.stripView(s).her.off[0] === 'her boots' && SD.stripNext(s).ok, 'the next hand: no new roll');
+  r = SD.finishSpeed(s, { won: false });   // she wins: the captain's boots
+  assert.strictEqual(r.events[0].off, 'your boots');
+  for (let i = 0; i < 2; i++) { assert.ok(SD.stripNext(s).ok); r = SD.finishSpeed(s, { won: true }); }
+  assert.deepStrictEqual(SD.stripView(s).her.on, ['her underwear']);
+  // her last piece: her roll (size 3); either she goes on (the game ends: nothing left) or stops it
+  assert.ok(SD.stripNext(s).ok); r = SD.finishSpeed(s, { won: true });
+  const last = r.events[0];
+  assert.ok(last.check && (last.stop || last.bare === 'her'), JSON.stringify(last));
+  assert.ok(!SD.stripNext(s).ok, 'over: no more hands');
+  const end = SD.stopStrip(s);
+  assert.ok(end.ok && end.events[0].type === 'together' && end.events[0].strip && !s.together.strip);
+  assert.ok(/Now you both dress again/.test(SD.eventInfo(end.events[0])[1]));
+  assert.strictEqual(JSON.stringify(SD.wardrobe(s)), wd0, 'the wardrobe itself never changed');
+  // walking away mid-hand ends the series
+  let st = null; for (let sd = 3; sd < 200 && !st; sd++) { const t = prep(sd); if (SD.startActivity(t, 'strip', false).events[0].type === 'togetherStart') st = t; }
+  const ab = SD.finishSpeed(st, { won: false, abandoned: true });
+  assert.ok(ab.events.some(e => e.type === 'together' && e.strip.why === 'left') && !st.together.strip);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

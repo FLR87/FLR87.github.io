@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.8.155';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.9.156';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1460,7 +1460,7 @@
   // Two lists of tags the player sets in the editor. A like makes a thing / an ask more welcome; a limit is always "no",
   // whatever the stage, the dice or her mood — no roll, no pressure, nothing lost. The hard bans of the safety filter are
   // not settable at all.
-  const ADULT_TAGS = ['lingerie', 'revealing', 'nightwear', 'toy', 'silk', 'lace', 'leather', 'massage', 'shower', 'zerog'];   // 0.9.3: also activities
+  const ADULT_TAGS = ['lingerie', 'revealing', 'nightwear', 'toy', 'silk', 'lace', 'leather', 'massage', 'shower', 'zerog', 'strip'];   // 0.9.3: also activities; 0.12.9 strip Speed
   function herTagList(state, key) { const ch = state.companion && state.companion.character; return ((ch && ch[key]) || []).filter(t => ADULT_TAGS.includes(t)); }
   function herLikes(state) { return state.companion && state.companion.settings && state.companion.settings.adult ? herTagList(state, 'likes') : []; }
   function herLimits(state) { return herTagList(state, 'limits'); }   // limits hold even with 18+ off
@@ -1670,6 +1670,9 @@
   // 0.12.8: she tries on for the captain what she has (lingerie, nightwear, revealing things: gifts or his handmade); 18+, her cabin
   ACTIVITIES.tryon = { name: 'She tries things on for you', room: 'hers', time: 30, ease: 1, tags: ['romantic', 'playful'], invite: true, from: 'friends', adult: true, tryon: true,
     check: { type: 'intimacy', size: 2 }, fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['date', 'invite'], best: ['evening', 'night'] };
+  // 0.12.9: strip Speed — the card game where each lost hand takes one thing off the loser (18+, from "close", her cabin)
+  ACTIVITIES.strip = { name: 'Strip Speed', room: 'hers', time: 0, ease: 0, tags: ['game', 'playful', 'romantic'], invite: true, from: 'close', adult: true, adultTag: 'strip', minigame: true, strip: true,
+    check: { type: 'intimacy', size: 2 }, fx: { stress: -8, affinity: 1, intimacy: 1 }, wants: ['date', 'invite'], best: ['evening', 'night'] };
   // 0.12.2 (owner 03.12): far along — devoted, or a shared cabin — making love is not tied to her cabin: any room aboard.
   // Still her roll, her state and her limits; still 18+ rules. These show only once it is open.
   const ANYWHERE = { from: 'devoted' };
@@ -1813,8 +1816,9 @@
     if (A.project) for (const tags of PROJECTS[A.project].uses) { const it = findFor(state, tags, true); used = (used ? used + ', ' : '') + itemName(it); it.qty -= 1; state.items = items(state).filter(x => x.qty > 0); }
     if (A.minigame) {   // the card game is played on screen; its result comes back through finishSpeed
       const seed = hash32(state.seed, 'speed', together(state).n, Math.floor(state.time));
-      together(state).speed = Object.assign(together(state).speed || { captain: 0, her: 0 }, { live: { seed, outcome: ck.outcome, line: ck.line, scene: scene !== false } });
-      return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, idea, speed: { seed, her: speedPace(state) } }] };
+      together(state).speed = Object.assign(together(state).speed || { captain: 0, her: 0 }, { live: { seed, outcome: ck.outcome, line: ck.line, scene: scene !== false, key } });
+      if (A.strip) together(state).strip = { hand: 0, off: { you: [], her: [] }, seed, scene: scene !== false };   // 0.12.9: a new series
+      return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, idea, speed: { seed, her: speedPace(state) }, strip: A.strip ? stripView(state) : null }] };
     }
     // 0.11.7: the scene plays as it begins, so the captain talks with her while the game time runs, not after it
     const sceneStart = scene !== false && !!state.companion;
@@ -2098,11 +2102,69 @@
     if (!live) return fail('No game.');
     const won = !!(res && res.won), close = res && Math.abs((res.youLeft || 0) - (res.herLeft || 0)) <= 2;
     T.speed.live = null;
+    if (live.key === 'strip') return stripHand(state, won, !!(res && res.abandoned));
     T.speed[won ? 'captain' : 'her']++;
     herSkills(state).speed = Math.min(10, herSkills(state).speed + 0.5);
     const ev = finishActivity(state, { key: 'cards', outcome: live.outcome, scene: live.scene, speed: { won, close, abandoned: !!(res && res.abandoned), score: [T.speed.captain, T.speed.her] } });
     return { ok: true, events: ev };
   }
+  // ---------- 0.12.9: strip Speed ----------
+  // What is on: real worn things in the clothing slots, outermost first; an empty basic slot is the everyday piece (boots,
+  // top, trousers, underwear), so the game is never empty. Nothing leaves the wardrobe: things come off for the game only,
+  // and both dress again when it ends. The loser of a hand takes off the next piece. Her last piece is her own call
+  // (an intimacy roll, size 3: a no ends the game with a laugh); his last piece she may forgive (from the seed, fixed).
+  const STRIP_WHY = { enough: 'the captain called it a night', left: 'the captain walked away from the table', stop: 'you stopped it', bare: 'someone had nothing left on' };
+  const STRIP = { order: ['accessory', 'neck', 'ring', 'ring2', 'head', 'feet', 'top', 'bottom', 'underwear'], basic: { feet: 'boots', top: 'top', bottom: 'trousers', underwear: 'underwear' }, forgive: 0.5, likeEase: 2 };
+  function stripPieces(state, who) {
+    const W = wardrobe(state)[who === 'you' ? 'captain' : 'her'];
+    return STRIP.order.map(sl => { const it = W[sl] && items(state).find(x => x.id === W[sl]);
+      return it ? { slot: sl, name: itemName(it) } : STRIP.basic[sl] ? { slot: sl, name: (who === 'you' ? 'your ' : 'her ') + STRIP.basic[sl] } : null; }).filter(Boolean);
+  }
+  function stripLeft(state, who) { const S = state.together && state.together.strip; return stripPieces(state, who).filter(p => !S || !S.off[who].includes(p.slot)); }
+  function stripView(state) {
+    const S = state.together && state.together.strip;
+    if (!S) return null;
+    const off = who => stripPieces(state, who).filter(p => S.off[who].includes(p.slot)).map(p => p.name);
+    return { hand: S.hand, you: { on: stripLeft(state, 'you').map(p => p.name), off: off('you') }, her: { on: stripLeft(state, 'her').map(p => p.name), off: off('her') }, over: !!S.over };
+  }
+  function stripHand(state, won, abandoned) {
+    const T = together(state), S = T.strip;
+    if (!S) return fail('No game.');
+    S.hand++;
+    T.speed[won ? 'captain' : 'her']++;
+    herSkills(state).speed = Math.min(10, herSkills(state).speed + 0.5);
+    const loser = won ? 'her' : 'you', left = stripLeft(state, loser);
+    const ev = { type: 'stripHand', hand: S.hand, won, loser, score: [T.speed.captain, T.speed.her], offscreen: !(state.companion.settings && state.companion.settings.adult) };
+    if (abandoned) { ev.abandoned = true; return { ok: true, events: [ev].concat(stripEnd(state, 'left')) }; }
+    const last = left.length <= 1;
+    if (last && loser === 'her') {
+      const ck = resolveAttempt(state, { attempt: true, type: 'intimacy', size: 3, goal: 'strip_last', ease: herLikes(state).includes('strip') ? STRIP.likeEase : 0 }); commitAttempt(state);
+      ev.check = ck.line;
+      if (ck.outcome !== 'success') { ev.stop = true; S.over = true; S.why = 'stop'; return { ok: true, events: [ev], over: true }; }
+    }
+    if (last && loser === 'you' && hash32(state.seed, 'strip', S.seed, S.hand) / 4294967296 < STRIP.forgive) ev.forgave = left[0].name;
+    else if (left.length) { S.off[loser].push(left[0].slot); ev.off = left[0].name; }
+    if (stripLeft(state, loser).length === 0) { ev.bare = loser; S.over = true; S.why = 'bare'; }
+    ev.view = stripView(state);
+    return { ok: true, events: [ev], over: !!S.over };
+  }
+  // another hand: no new roll (she agreed to the game), a new deal from the seed
+  function stripNext(state) {
+    const T = together(state), S = T.strip;
+    if (!S || S.over) return fail('The game is over.');
+    if (T.speed && T.speed.live) return fail('A hand is still on the table.');
+    const seed = hash32(state.seed, 'strip', S.seed, S.hand + 1);
+    T.speed.live = { seed, outcome: 'success', line: '', scene: S.scene, key: 'strip' };
+    return { ok: true, events: [{ type: 'stripDeal', hand: S.hand + 1, speed: { seed, her: speedPace(state) }, strip: stripView(state) }] };
+  }
+  // the game ends (the captain's "enough", her stop, a bare loser, or a hand walked away from): both dress again
+  function stripEnd(state, why) {
+    const T = together(state), S = T.strip;
+    if (!S) return fail('No game.');
+    const v = stripView(state); T.strip = null; if (T.speed) T.speed.live = null;
+    return finishActivity(state, { key: 'strip', outcome: 'success', scene: S.scene, strip: { hands: S.hand, why: why || 'enough', you: v.you.off, her: v.her.off }, speed: { won: T.speed.captain >= T.speed.her, score: [T.speed.captain, T.speed.her] } });
+  }
+  function stopStrip(state) { const S = together(state).strip; return S ? { ok: true, events: stripEnd(state, S.why || 'enough') } : fail('No game.'); }
   function finishActivity(state, act) {
     const A = ACTIVITIES[act.key], c = state.companion, T = together(state);
     const day = Math.floor(state.time / REL.gameDay);
@@ -2159,7 +2221,7 @@
     const te = act.key === 'drink' ? tipsyEvent(state) : null;
     if (ch.length) updateStage(state);
     if (A.harvest && projectDone(state, 'garden')) addItem(state, A.harvest, 1, { origin: 'crafted', owner: 'ship', q: 2 });   // a real garden: twice the harvest
-    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, healed: healed ? healed.energy : undefined, scene: act.sceneStart ? !!te || !!(projectStep && projectStep.done) : act.scene || !!mo || !!te, played: !!act.sceneStart, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
+    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, healed: healed ? healed.energy : undefined, scene: act.sceneStart ? !!te || !!(projectStep && projectStep.done) : act.scene || !!mo || !!te, played: !!act.sceneStart, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, strip: act.strip || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
       watch: watchBoost ? watchOf(state) : null, toast: cel, tipsy: act.key === 'drink' ? tipsyStage(state, 'her') : null, tipsyEvent: te ? te.text : null, project: projectStep, moment: mo ? mo.text : null,
       fact: mo ? `A moment I keep: ${mo.text} with the captain.` : te && te.fact ? te.fact : null,
       intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null, shared: A.invite ? cabin(state).shared : null,
@@ -5285,13 +5347,24 @@
       }
       case 'roomBuilt': return [2, `The captain fitted a new room aboard: ${e.name}.`];
       case 'together': return [e.scene ? 3 : 1, `You and the captain spent time together: ${e.name.toLowerCase()}` + (e.used ? ` (using ${e.used})` : '') +
-        (e.speed ? (e.speed.abandoned ? ' The captain walked away from the game in the middle: it counts as your win.' : e.speed.won ? ` The captain won${e.speed.close ? ', barely' : ''}: you want a rematch.` : ` You won${e.speed.close ? ', barely' : ''}: tease the captain a little.`) + ` The score between you is ${e.speed.score[0]}:${e.speed.score[1]} (captain : you).` : '') +
+        (e.strip ? ` After ${e.strip.hands} hand${e.strip.hands === 1 ? '' : 's'} the game is over (${STRIP_WHY[e.strip.why] || e.strip.why}). Off the captain by the end: ${e.strip.you.join(', ') || 'nothing'}; off you: ${e.strip.her.join(', ').replace(/\bher /g, 'your ') || 'nothing'}. Now you both dress again. The score between you is ${e.speed.score[0]}:${e.speed.score[1]} (captain : you).` :
+        e.speed ? (e.speed.abandoned ? ' The captain walked away from the game in the middle: it counts as your win.' : e.speed.won ? ` The captain won${e.speed.close ? ', barely' : ''}: you want a rematch.` : ` You won${e.speed.close ? ', barely' : ''}: tease the captain a little.`) + ` The score between you is ${e.speed.score[0]}:${e.speed.score[1]} (captain : you).` : '') +
         (e.nowRitual ? ' This is becoming your thing, a ritual of yours.' : e.ritual ? ' It is your ritual: it feels like home.' : '') + (e.harvest ? ` The greenhouse gave a little harvest: ${e.harvest}.` : '') +
         (e.toast ? ` It is a toast: to ${e.toast}.` : '') + (e.tipsyEvent ? ' ' + e.tipsyEvent : '') +
         (e.project ? (e.project.done ? ` You finished it together: ${e.project.result}. A real thing you made together.` : ` Progress on the project: ${e.project.n}/${e.project.of}.`) : '') +
         (e.moment ? ` This is a moment you will keep: ${e.moment}. Play it out fully.` : '') +
         (e.intimate ? (e.offscreen ? ' Keep the intimate part off-screen (a fade to black, a warm mention afterwards); no description.' : ' Adult mode is on: you may describe it openly, within the safety rules, between adults, as yourself; only what the game decided happened.') + ' Afterwards: closeness and care.' : '') +
         (e.outcome === 'partial' ? '. You went along, but your heart was not quite in it.' : e.loves ? '. You love this.' : '.') + (e.again ? ' (Again today: it is nice, but not new.)' : '') + (e.played ? (e.scene ? ' You already played this scene as it began; now only a line or two about how it ended.' : ' (The scene was already played as it began: it is over now.)') : e.scene ? ' Play the moment out: a short scene, in character.' : '')];
+      case 'stripHand': {   // 0.12.9
+        const what = e.abandoned ? 'the captain walked away from the table.' : (e.won ? 'The captain won. ' : 'You won. ') +
+          (e.stop ? `It was your turn to take off your last piece, and you said no (${e.check || 'your call'}): you laugh and end the game here, kindly.` :
+            e.forgave ? `The captain lost with only ${e.forgave.replace(/^your /, 'their ')} left: you let them keep it, the debt forgiven.` :
+            e.off ? (e.loser === 'her' ? `You take off ${e.off.replace(/^her /, 'your ')}.` : `The captain takes off ${e.off.replace(/^your /, 'their ')}.`) : '') +
+          (e.bare ? (e.bare === 'her' ? ' You have nothing left on: the game is over.' : ' The captain has nothing left on: the game is over.') : '');
+        return [2, `Strip Speed, hand ${e.hand}: ${what} Score ${e.score[0]}:${e.score[1]} (captain : you). One or two lines, playful, in character` +
+          (e.offscreen ? '; keep it light, no description of bodies.' : '; adult mode is on: openly flirtatious, between adults, only what the game decided.')];
+      }
+      case 'stripDeal': return [0, ''];
       case 'togetherNo': return [2, `The captain suggested: ${e.name.toLowerCase()}. You said no for now (the game decided; play it in character, kindly or not).`];
       case 'cabinAsk': return [2, e.yes ? 'The captain asked to come into your cabin, and you said yes: it is open to them tonight.' : 'The captain asked to come into your cabin. Not tonight: you said no (the game decided; play it in character, kindly).'];
       case 'cabinShare': return [3, e.yes ? (e.hers ? 'You asked the captain to share your cabin, and they said yes. You live in one cabin now.' : 'The captain asked you to share a cabin, and you said yes. You live in one cabin now.') + ' A big step: play it out.'
@@ -5424,6 +5497,7 @@
       case 'cabinAsk': return `${e.line} · ` + (e.yes ? `${name} lets you in` : `${name}: not tonight`) + (e.moment ? ` · a moment: ${e.moment}` : '');
       case 'cabinShare': return e.declined ? `You said not yet to sharing a cabin` + (e.line ? ` · ${e.line}` : '') : (e.line ? `${e.line} · ` : '') + (e.yes ? `You share a cabin now` : `${name}: not yet`) + (e.moment ? ` · a moment: ${e.moment}` : '');
       case 'cabinOffer': return `${name} asks you to share her cabin`;
+      case 'stripHand': return e.abandoned ? null : `Strip Speed, hand ${e.hand}: ` + (e.won ? 'you won' : `${name} won`) + (e.stop ? ` · ${name} stops the game here` : e.forgave ? ` · ${name} forgives your debt` : e.off ? ` · off: ${e.off}` : '') + ` · score ${e.score[0]}:${e.score[1]}`;
       case 'inviteGo': return `You go with ${name}: ${e.desc}` + (e.moment ? ` · a moment: ${e.moment}` : '');
       case 'cabinLost': return `${name} moved back into her own cabin`;
       case 'roomBuilt': return null;
@@ -5463,7 +5537,7 @@
         if (e.type === 'togetherNo' || e.type === 'cabinAsk' || (e.type === 'cabinShare' && e.line)) extra.noteKind = 'roll';
         if (e.type === 'cabinOffer' || e.type === 'cabinShare' && e.yes) extra.noteKind = 'want';
         // 0.12.4: closeness keeps the full prompt and a full reply (an intimate or romantic time together, the cabin, a new stage)
-        if ((e.type === 'together' || e.type === 'togetherStart') && (isClose(e.key) || e.where) || ['cabinOffer', 'cabinShare', 'cabinAsk', 'stage'].includes(e.type) || (e.type === 'inviteGo' && e.room === 'hers')) extra.close = true;
+        if ((e.type === 'together' || e.type === 'togetherStart') && (isClose(e.key) || e.where) || ['cabinOffer', 'cabinShare', 'cabinAsk', 'stage', 'stripHand'].includes(e.type) || (e.type === 'inviteGo' && e.room === 'hers')) extra.close = true;
         pushCompanionEvent(state, e.type, importance, text, extra);
       }
       // relationship changes from an encounter or a gift: their own coloured lines, after the event
@@ -6186,7 +6260,7 @@
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
-    ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, GEAR, DRESS, dressFor, wears,
+    ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
