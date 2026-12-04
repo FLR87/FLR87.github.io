@@ -78,7 +78,8 @@ test('the game\'s own messages: encounters and fights from the real logic come o
   const SD = require('../src/logic.js');
   I18N.setLang('uk');
   const left = new Set();
-  const check = x => { if (x == null) return; const t = I18N.tr(String(x)); if (/[A-Za-z]{3,}/.test(t.replace(/Lyra|FTL/g, ''))) left.add(t); };
+  const names = new RegExp(SD.BOSS_EPITHET.concat(SD.BOSS_FIRST).join('|'), 'g');   // 0.12.5: pirate leaders' names are names
+  const check = x => { if (x == null) return; const t = I18N.tr(String(x)); if (/[A-Za-z]{3,}/.test(t.replace(names, '').replace(/Lyra|FTL/g, ''))) left.add(t); };
   for (let seed = 1; seed < 60; seed++) {
     const s = SD.newGame(seed); s.sector = 1 + seed % 4; s.stats.trips = 5;
     s.companion.character = { name: 'Lyra' };

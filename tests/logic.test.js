@@ -3918,6 +3918,149 @@ test('0.12.4 the model knows: inside a wreck, where, the air and the way back; n
   const t = SD.deserialize(SD.serialize(s));
   assert.ok(t.sortie && SD.sortieView(t).air === SD.sortieView(s).air, 'a sortie is saved');
 });
+
+// ---------- 0.12.5: a pirate lair and its leader ----------
+function atLairGame(seed0) {
+  for (let seed = seed0 || 1; seed < 900; seed++) {
+    const s = SD.newGame(seed); s.sector = 2;
+    const p = (SD.sectorOf(s).pois || []).find(q => q.kind === 'lair'); if (!p) continue;
+    s.pos = { x: p.x, y: p.y }; s.loc = { kind: 'poi', id: p.id }; s.companion.rel.trust = 60; s.credits = 2000;
+    SD.bossOf(s, p); s.pois[s.sector + ':' + p.id].found = 0;
+    return { s, p };
+  }
+}
+// play a fight on foot to its end with a captain who cannot lose (the rules of the fight itself are tested elsewhere)
+function winFoot(s, prep) {
+  const f = s.encounter.foot; f.us[0].hp = f.us[0].max = 999;
+  if (prep) prep(f);
+  for (let i = 0; i < 60 && s.encounter && s.encounter.foot && !s.encounter.foot.over; i++) {
+    const a = SD.footActions(s).find(x => (x.id === 'shoot' || x.id === 'strike') && !x.reason) || SD.footActions(s).find(x => x.id === 'cover');
+    const r = SD.footAct(s, a.id, a.targets ? a.targets[0].id : null);
+    if (r.end || (r.events || []).some(e => e.type === 'boardEnd')) return r;
+    f.us[0].hp = 999;
+  }
+}
+test('0.12.5 lairs: only from depth 2, about half the deep sectors, fixed by the seed, far from the station, with a named leader', () => {
+  let deep = 0, has = 0;
+  for (let seed = 1; seed < 120; seed++) for (let sec = 0; sec < 5; sec++) {
+    const s = SD.newGame(seed); s.sector = sec;
+    const L = (SD.sectorOf(s).pois || []).filter(q => q.kind === 'lair');
+    if (sec < 2) { assert.strictEqual(L.length, 0, 'no lair near home'); continue; }
+    deep++; if (L.length) has++;
+    assert.ok(L.length <= 1);
+    for (const p of L) {
+      const st = SD.sectorOf(s).station; assert.ok(Math.hypot(p.x - st.x, p.y - st.y) >= SD.LAIR.fromStation);
+      assert.ok(p.boss && p.epithet && p.trait && p.name);
+      assert.ok(/ /.test(SD.bossName(s, p)));
+      const P = SD.wreckPlan(s, p); assert.ok(P.n >= 10 && P.n <= 14 && P.rooms[0].kind === 'dock' && P.rooms.some(x => x.kind === 'den' && x.guard.includes('boss')));
+    }
+  }
+  assert.ok(has / deep > 0.35 && has / deep < 0.7, `${has}/${deep}`);
+});
+test('0.12.5 the guard ship keeps the dock: no way in until you pay nothing, slip in, or beat it', () => {
+  const { s, p } = atLairGame();
+  assert.ok(SD.guardUp(s, p));
+  assert.ok(!SD.startSortie(s).ok, 'the dock is watched');
+  const v = SD.lairView(s);
+  assert.ok(v.sneak.chance > 0 && v.sneak.chance < 1 && v.fight.win > 0 && v.toll.price > 0 && v.say);
+  // break the guard ship: the ship fight on the combat screen
+  const r = SD.attackLair(s); assert.ok(r.ok && s.encounter && s.encounter.stage === 'fight' && s.encounter.lair === p.id);
+  s.encounter.combat.you.hull = 9999; s.encounter.combat.foe.hull = 1; s.encounter.combat.foe.shields = 0;
+  let end; for (let i = 0; i < 20 && s.encounter.stage === 'fight'; i++) end = SD.combatAct(s, 'attack');
+  assert.strictEqual(s.encounter.result.fight, 'won');
+  assert.ok(!SD.canBoard(s), 'a lair guard ship is not boarded');
+  assert.ok(s.encounter.result.lines.some(l => /dock of .* is open/.test(l)));
+  SD.closeEncounter(s);
+  assert.ok(!SD.guardUp(s, p));
+  assert.ok(SD.startSortie(s).ok, 'in through the open dock');
+  assert.ok(SD.sortieView(s).lair && SD.sortieView(s).alarm === 'quiet');
+});
+test('0.12.5 the toll: their crews let you pass while it lasts; the price is the same rule for everyone', () => {
+  const { s, p } = atLairGame();
+  const c0 = s.credits, price = SD.lairView(s).toll.price;
+  const r = SD.payToll(s); assert.ok(r.ok && s.credits === c0 - price && SD.tollActive(s, p));
+  assert.ok(!SD.payToll(s).ok, 'once is enough while it lasts');
+  s.stats.trips = 10; s.loc = { kind: 'space' };
+  let pass = 0, pir = 0;
+  for (let i = 0; i < 300; i++) { s.lastEncounter = -1e9; s.encounter = null; const e = SD.maybeEncounter(s); if (!e) continue; if (e.type === 'tollPass') pass++; if (s.encounter && s.encounter.type === 'pirates') pir++; }
+  assert.ok(pass > 20 && pir === 0, `${pass} passed, ${pir} pirates`);
+  s.time = SD.bossOf(s, p).toll + 1;
+  for (let i = 0; i < 300; i++) { s.lastEncounter = -1e9; s.encounter = null; SD.maybeEncounter(s); if (s.encounter && s.encounter.type === 'pirates') { pir++; assert.ok(/'s crew/.test(SD.encounterView(s).desc)); } }
+  assert.ok(pir > 20, 'after the toll, their crews hunt here (near the lair more often)');
+});
+test('0.12.5 slipping in: a Piloting roll; in quietly, or the guard ship spots you and it is a fight', () => {
+  let inside = 0, fights = 0;
+  for (let seed = 1; seed < 400 && (inside < 3 || fights < 3); seed++) {
+    const g = atLairGame(seed); if (!g) break; const { s } = g;
+    const r = SD.sneakLair(s); assert.ok(r.ok);
+    const ev = r.events.find(e => e.type === 'lairSneak'); assert.ok(ev && /🎲 Piloting/.test(ev.check));
+    if (ev.inside) { inside++; assert.ok(s.sortie && s.sortie.lair); }
+    else { fights++; assert.ok(s.encounter && s.encounter.stage === 'fight' && s.encounter.lair); }
+    seed = g.s.seed;
+  }
+  assert.ok(inside && fights);
+});
+test('0.12.5 inside: guards hold rooms (storm them: the fight on foot), the leader waits in the den; beaten, the bounty and a new leader in time', () => {
+  const { s, p } = atLairGame();
+  SD.bossOf(s, p).guardDown = s.time + 1e6;
+  assert.ok(SD.startSortie(s).ok);
+  const P = SD.wreckPlan(s, p), D = SD.deckMem(s, p), den = P.rooms.find(x => x.kind === 'den');
+  // walk to the den's door: every room seen and every guard but the den's beaten (the walk itself is tested in 0.12.4)
+  for (const x of P.rooms) { const R = D.rooms[x.i] || (D.rooms[x.i] = {}); R.seen = true; if (x.hazard || (x.guard && x !== den)) { R.clear = true; R.gar = SD.bossOf(s, p).garrison; } }
+  s.sortie.here = den.links[0];
+  const storm = SD.sortieActions(s).find(a => a.id === 'go:' + den.i);
+  assert.ok(storm && storm.guard && storm.label.includes(SD.bossName(s, p)));
+  assert.ok(SD.sortieView(s).hazards.some(h => h.guard));
+  const c0 = s.credits;
+  const r = SD.sortieAct(s, 'go:' + den.i);
+  assert.ok(r.ok && s.encounter && s.encounter.type === 'lair');
+  const lead = s.encounter.foot.foes.find(e => e.leader); assert.strictEqual(lead.name, SD.bossName(s, p));
+  const end = winFoot(s, f => { for (const e of f.foes) e.hp = 1; });
+  assert.ok(end && end.events.some(e => e.type === 'leaderBeaten' && e.bounty > 0 && e.fact));
+  assert.ok(s.credits > c0 && SD.bossOf(s, p).gone && s.sortie && s.sortie.here === den.i);
+  assert.ok(SD.sortieActions(s).some(a => a.id === 'search' && !a.reason), 'the strongbox is there to take');
+  const name0 = SD.bossName(s, p);
+  assert.ok(/its leader is beaten/.test(SD.getState(s).places.join(' ')));
+  SD.sortieAct(s, 'back');
+  assert.ok(!SD.lairHere(s), 'a beaten lair sends no crews');
+  s.time += SD.LAIR.newBoss * 600 + 1;
+  assert.ok(!SD.bossOf(s, p).gone && SD.lairHere(s), 'a new leader takes the place');
+  assert.ok(SD.bossOf(s, p).gen === 1 && SD.bossOf(s, p).paid === 0);
+  assert.ok(SD.lairView(s, p).say, 'the new leader speaks');
+  assert.ok(typeof SD.bossName(s, p) === 'string' && SD.bossName(s, p).length > 3 && name0);
+});
+test('0.12.5 a leader who runs remembers: a grudge raises the toll, their crews ask more and listen less; they come back to the den', () => {
+  const { s, p } = atLairGame();
+  SD.bossOf(s, p).guardDown = s.time + 1e6;
+  SD.startSortie(s);
+  const P = SD.wreckPlan(s, p), D = SD.deckMem(s, p), den = P.rooms.find(x => x.kind === 'den');
+  for (const x of P.rooms) { const R = D.rooms[x.i] || (D.rooms[x.i] = {}); R.seen = true; if (x.hazard || (x.guard && x !== den)) { R.clear = true; R.gar = SD.bossOf(s, p).garrison; } }
+  s.sortie.here = den.links[0];
+  const toll0 = SD.lairView(s, p).toll.price;
+  SD.sortieAct(s, 'go:' + den.i);
+  const end = winFoot(s, f => { for (const e of f.foes) { if (e.leader) { e.morale = 0; e.hp = e.max; e.def = 30; } else e.hp = 1; } });
+  assert.ok(end.events.some(e => e.type === 'leaderFled' && e.fact), 'the leader ran');
+  const b = SD.bossOf(s, p);
+  assert.ok(b.fled === 1 && b.grudge === 1 && !b.gone);
+  assert.ok(SD.lairView(s, p).toll.price > toll0, 'the toll costs more now');
+  SD.sortieAct(s, 'back');
+  s.time += 601;   // a game day later they are back in the rooms
+  const R = D.rooms[den.i]; assert.ok(R.gar !== SD.bossOf(s, p).garrison, 'the den is held again');
+  s.loc = { kind: 'space' }; s.stats.trips = 10;
+  let enc = null;
+  for (let i = 0; i < 400 && !enc; i++) { s.lastEncounter = -1e9; s.encounter = null; SD.maybeEncounter(s); if (s.encounter && s.encounter.type === 'pirates') enc = s.encounter; }
+  assert.ok(enc && enc.grudge === 1 && /has not forgotten you/.test(SD.encounterView(s).desc));
+  assert.ok(SD.lairView(s, p).say && /remember/.test(SD.lairView(s, p).say));
+  assert.ok(/ran from the captain once and holds a grudge/.test(SD.getState(s).places.join(' ')));
+});
+test('0.12.5 the model knows the lair: where, who holds it, the toll, the history; the game saves it', () => {
+  const { s, p } = atLairGame();
+  SD.payToll(s);
+  const g = SD.getState(s);
+  assert.ok(/holding off the pirate lair/.test(g.location) && /toll is paid/.test(g.location));
+  assert.ok(SD.serialize && SD.deserialize(SD.serialize(s)).pois);
+  const t = SD.deserialize(SD.serialize(s)); assert.ok(SD.tollActive(t, p));
+});
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

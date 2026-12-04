@@ -359,21 +359,28 @@ function handle(events) {
       case 'skillUp': sys(e.tier ? (e.perk ? `Skill up: ${e.name} ${e.lv}: a new knack to choose (Ship → Skills).` : `Skill up: ${e.name} ${e.lv}: a new tier.`) : `Skill up: ${e.name} ${e.lv}.`); if (view === 'ship') renderShip(); break;
       case 'perkTaken': sys(`New knack: ${e.name} (${e.skillName}): ${e.desc}.`); if (view === 'ship') setTimeout(renderShip); break;
       case 'cleanCut': sys('A clean cut: one unit more.'); break;
-      case 'sortieStart': sys(`Into the wreck ${e.name}: ${e.rooms} rooms.`); sortieDone = null; break;   // 0.12.4
-      case 'sortieEnd': sortieDone = { how: e.how, name: e.name, lines: e.lines, log: e.log || [] }; sortieKey = ''; for (const l of e.lines) sys(l); break;
+      case 'sortieStart': sys(e.lair ? `Into the pirate lair ${e.name}: ${e.rooms} rooms.` : `Into the wreck ${e.name}: ${e.rooms} rooms.`); sortieDone = null; break;   // 0.12.4
+      case 'sortieEnd': sortieDone = { how: e.how, name: e.name, lair: !!e.lair, lines: e.lines, log: e.log || [] }; sortieKey = ''; for (const l of e.lines) sys(l); break;
+      case 'lairToll': sys(`Toll paid to ${e.boss}: −${e.price} cr. Their crews let you pass for ${e.days} game days.`); break;   // 0.12.5
+      case 'lairAssault': sys(e.broke ? 'You break the deal and open fire on the guard ship.' : 'You open fire on the guard ship.'); break;
+      case 'lairSneak': sys(e.inside ? 'You slip in to the dock unseen.' : 'The guard ship spots you: a fight.'); break;
+      case 'leaderBeaten': sys(`${e.boss} is beaten: +${e.bounty} cr bounty.`); mapKey = ''; break;
+      case 'leaderFled': sys(`${e.boss} got away. They will remember this.`); break;
+      case 'tollPass': sys(`A ship of ${e.boss}'s crew saw your toll and let you pass.`); break;
       case 'depart': line(LINES.depart); break;
       case 'stopped': line(LINES.stopped); sys(`Engines stopped. Saved ${e.fuelSaved} fuel.`); sel = null; break;
       case 'arrive':
         if (e.target === 'station') { line(LINES.arrive_station); sys('Docked at station.'); }
         else if (e.target === 'point') sys('Stopped in open space.');
         else if (e.target === 'poi' && e.kind === 'outpost') sys(`Docked at the outpost ${e.name}.`);
+        else if (e.target === 'poi' && e.kind === 'lair') sys(`In sight of the pirate lair ${e.name}.`);
         else if (e.target === 'poi') sys(`Alongside the wreck ${e.name}.`);
         else { line(e.hazard ? LINES.arrive_hazard : e.ore === 'crystal' ? LINES.arrive_crystal : LINES.arrive_asteroid); sys('Arrived at ' + SD.ORES[e.ore].name + ' asteroid.'); }
         sel = null; break;
       case 'poiFound': {   // 0.11.4
         const who = e.how === 'probe' ? 'Her drone identified it' : e.how === 'charts' ? 'From the dead ship\'s charts' : e.how === 'bought' ? 'From the charts' : 'Sensors';
-        sys(e.kind === 'wreck' ? `${who}: a wreck, the ${e.name}.` : e.kind === 'nebula' ? `${who}: a nebula, ${e.name}.` : e.kind === 'outpost' ? `${who}: an outpost, ${e.name}.` : `${who}: a debris field.`);
-        if (sel && sel.kind === 'sig' && sel.id === e.id) sel = e.kind === 'wreck' || e.kind === 'outpost' ? { kind: 'poi', id: e.id } : null;
+        sys(e.kind === 'wreck' ? `${who}: a wreck, the ${e.name}.` : e.kind === 'nebula' ? `${who}: a nebula, ${e.name}.` : e.kind === 'outpost' ? `${who}: an outpost, ${e.name}.` : e.kind === 'lair' ? `${who}: a pirate lair, ${e.name}.` : `${who}: a debris field.`);
+        if (sel && sel.kind === 'sig' && sel.id === e.id) sel = e.kind === 'wreck' || e.kind === 'outpost' || e.kind === 'lair' ? { kind: 'poi', id: e.id } : null;
         mapKey = ''; panelKey = ''; break;
       }
       case 'probeFail': sys('Her drone lost the signal.'); break;
@@ -399,7 +406,7 @@ function handle(events) {
       case 'outpostFuel': sys(`Fuel +${e.units} (${e.cost} cr).`); break;
       case 'outpostAir': sys(`Air tanks refilled (${e.cost} cr).`); break;
       case 'outpostCharts': sys(`Charts bought. New rocks on the map: ${e.rocks}.`); mapKey = ''; break;
-      case 'rumour': sys(e.kind === 'wreck' ? `Rumour: a wreck, the ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : e.kind === 'nebula' ? `Rumour: a nebula, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : `Rumour: an outpost, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.`); break;
+      case 'rumour': sys(e.kind === 'lair' ? `Rumour: a pirate lair, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : e.kind === 'wreck' ? `Rumour: a wreck, the ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : e.kind === 'nebula' ? `Rumour: a nebula, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.` : `Rumour: an outpost, ${e.name}, in sector ${e.sector} (depth ${e.depth}). On the charts now.`); break;
       case 'outpostNeed': sys(`Brought ${e.what}: +${e.pay} cr.`); break;
       case 'courseSet': sys(`Autopilot: ${e.desc}` + (e.legs > 1 ? ` · ${e.legs} legs` : '')); sel = null; mapKey = ''; break;   // 0.11.3
       case 'courseNo': sys(`No course: ${e.reason}`); break;
@@ -596,7 +603,7 @@ function renderFoot(enc, el) {
   }).join('');
   const herLine = footHer(v), her = v.us[1];
   const hint = sel ? (sel.id === 'grenade' ? `${sel.label} → tap someone in the row to hit` : `${sel.label} → tap a target (🎯 your chance)`) : 'Pick an action';
-  let h = `<div class="ft"><div class="cbhead" style="padding-bottom:6px"><div><b>${enc.type === 'scavengers' ? '⚔ Scavengers' : '⚔ Boarding'}</b></div><small>Turn ${v.turn}/${v.maxTurns} · belt ${v.belt.pockets - v.belt.used}/${v.belt.pockets}${v.stim ? ' · stim' : ''}${v.dark ? ' · lights out' : ''}${v.wound ? ' · wounded' : ''}</small></div>` +
+  let h = `<div class="ft"><div class="cbhead" style="padding-bottom:6px"><div><b>${enc.type === 'scavengers' ? '⚔ Scavengers' : enc.type === 'lair' ? (enc.boss ? `☠ <span data-notr>${esc(enc.boss)}</span>` : '⚔ Pirate lair') : '⚔ Boarding'}</b></div><small>Turn ${v.turn}/${v.maxTurns} · belt ${v.belt.pockets - v.belt.used}/${v.belt.pockets}${v.stim ? ' · stim' : ''}${v.dark ? ' · lights out' : ''}${v.wound ? ' · wounded' : ''}</small></div>` +
     `<div class="field"><div class="rl">Their back row</div>${frow(1)}<div class="rl">Their front row</div>${frow(0)}<div class="gap">corridor</div><div class="frow">${v.us.map(usCard).join('')}</div></div>` +
     `<div class="turnbox"><div class="h">Last turn</div>${last}${herLine && her ? `<div class="her"><span data-notr>${esc(her.name)}:</span> <span>${esc(herLine)}</span></div>` : ''}</div>` +
     (v.room.length || v.hidden ? `<div class="roomc">${v.room.map(x => `<span class="${x.used ? 'used' : ''}">${{ crates: '📦', console: '🖥', pipe: '♨', lights: '💡' }[x.k]} <i>${esc(x.name)}</i></span>`).join('')}${v.hidden ? `<span>❔ <i>${v.hidden} hidden</i></span>` : ''}</div>` : '') +
@@ -636,10 +643,10 @@ function sortiePlan(v) {
     if (x.state === 'unknown' && !near.has(x.i) && !x.links.some(j => by[j].state !== 'unknown')) continue;   // deep in the dark: not on the plan yet
     const [px, py] = pos(x), st = x.state;
     const fill = st === 'here' ? '#16413f' : st === 'unknown' ? '#121626' : '#1b2133';
-    const stroke = st === 'here' ? '#4fd1c5' : st === 'hazard' ? '#e0a83a' : st === 'unknown' ? '#2c3550' : st === 'known' ? '#5b6b95' : '#3a4560';
+    const stroke = st === 'here' ? '#4fd1c5' : st === 'guard' ? '#e05a5a' : st === 'hazard' ? '#e0a83a' : st === 'unknown' ? '#2c3550' : st === 'known' ? '#5b6b95' : '#3a4560';
     svg += `<rect x="${px}" y="${py}" width="${W}" height="${H}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${st === 'here' ? 2 : 1.2}" ${st === 'unknown' ? 'stroke-dasharray="4 3"' : ''}/>`;
     const name = x.name ? tr(x.name) : '?', short = name.length > 11 ? name.slice(0, 10) + '…' : name;
-    const ic = st === 'hazard' ? '⚠' : x.icon || '';
+    const ic = st === 'guard' ? (x.kind === 'den' ? '☠' : '⚔') : st === 'hazard' ? '⚠' : x.icon || '';
     svg += `<text x="${px + W / 2}" y="${py + 18}" text-anchor="middle" font-size="14" fill="#cfd6ea">${esc(ic)}</text>` +
       `<text x="${px + W / 2}" y="${py + 35}" text-anchor="middle" font-size="9.5" fill="${st === 'taken' || st === 'gone' ? '#6b7591' : '#aab3cc'}" ${st === 'taken' || st === 'gone' ? 'text-decoration="line-through"' : ''}>${esc(short)}</text>`;
     if (st === 'here') svg += `<circle cx="${px + 8}" cy="${py + 8}" r="3.5" fill="#4fd1c5"/>` + (v.her && v.her.at === 'with' ? `<circle cx="${px + 17}" cy="${py + 8}" r="3.5" fill="${v.her.up ? '#c9a7ff' : '#6b5a8f'}"/>` : '');
@@ -654,7 +661,7 @@ function renderSortie() {
     if (key === sortieKey) return;
     sortieKey = key; handlers = {};
     const title = { back: 'Back aboard', air: 'Out of air', down: 'You went down', fled: 'You ran for it' }[sortieDone.how] || 'Back aboard';
-    el.innerHTML = `<div class="card cbresult"><h2>${title}</h2><p class="t2"><span>Wreck</span> · <span data-notr>${esc(sortieDone.name)}</span></p>${sortieDone.lines.map(l => `<p style="margin:4px 0">${esc(l)}</p>`).join('')}` +
+    el.innerHTML = `<div class="card cbresult"><h2>${title}</h2><p class="t2"><span>${sortieDone.lair ? 'Pirate lair' : 'Wreck'}</span> · <span data-notr>${esc(sortieDone.name)}</span></p>${sortieDone.lines.map(l => `<p style="margin:4px 0">${esc(l)}</p>`).join('')}` +
       (sortieDone.log.length ? `<details><summary>Sortie log (${sortieDone.log.length})</summary><div class="flog">${sortieDone.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details>` : '') +
       `<div class="btns one" style="margin-top:10px">${button('Return to map', closeSortie, null, { primary: true })}</div></div>`;
     return;
@@ -670,7 +677,7 @@ function renderSortie() {
     const c = /^🎲/.test(l) ? 'dice' : /(: no good|catches|−\d+ health|runs out|loses its way|goes down|cannot get it|Footsteps|nothing worth)/.test(l) ? 'bad' : /^(Found|Her drone maps|.* deals with it|.*you get through)/.test(l) ? 'good' : '';
     return `<div class="${c}">${esc(l)}</div>`;
   }).join('');
-  const hz = v.hazards.map(x => `<div class="hz">⚠ <span>${esc(x.name)}</span> → <span>${esc(x.room)}</span>: <span>${esc(x.desc)}</span></div>`).join('');
+  const hz = v.hazards.map(x => `<div class="hz">${x.guard ? '⚔' : '⚠'} <span>${esc(x.name)}</span> → <span>${esc(x.room)}</span>: <span>${esc(x.desc)}</span></div>`).join('');
   const her = v.her;
   const herPanel = her ? `<div class="lyr"><div class="t"><span><span data-notr>${esc(her.name)}</span> · <span>${her.at === 'lock' ? 'at the airlock' : her.up ? 'with you' : 'she is down'}</span></span><span class="r">Drones ${her.drones} · Tech ${her.tech} · trust ${her.trust}</span></div>` +
     `<div class="btns g g4">` + v.herOpts.map(o => o.id === 'carry' ? button(esc(o.label), () => {}, null, { sub: esc(o.sub), cls: 'info' }) :
@@ -686,7 +693,7 @@ function renderSortie() {
     `<div class="hint">Your move</div><div class="btns g">` +
       v.actions.map(a => button(esc(a.label), () => sortieTurn(a.id), a.reason, { primary: a.id === 'back' ? v.air <= v.back + 6 : !!a.hazard && false, sub: esc(a.sub) })).join('') + `</div>` +
     herPanel +
-    `<div class="bag">${found ? `<span>Taken:</span> <b>${esc(found)}</b>` : '<span>Taken: nothing yet</span>'}${v.credits ? ` · <span>${v.credits} cr</span>` : ''} · <span>hold ${v.hold.used}/${v.hold.max}</span> · <span>${esc('scavengers: ' + v.scav)}</span></div>` +
+    `<div class="bag">${found ? `<span>Taken:</span> <b>${esc(found)}</b>` : '<span>Taken: nothing yet</span>'}${v.credits ? ` · <span>${v.credits} cr</span>` : ''} · <span>hold ${v.hold.used}/${v.hold.max}</span> · <span>${esc(v.lair ? 'alarm: ' + v.alarm : 'scavengers: ' + v.scav)}</span></div>` +
     `<div class="why"></div>` +
     (v.log.length ? `<details style="margin-top:8px"><summary style="font-size:12px;color:var(--dim)">Sortie log (${v.log.length})</summary><div class="flog">${v.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></details>` : '') + `</div>`;
 }
@@ -932,6 +939,11 @@ function renderMap() {
         h += `<g data-kind="poi" data-id="${p.id}" style="cursor:pointer" transform="translate(${p.x},${p.y}) scale(${k.toFixed(3)})" opacity="${done ? .5 : 1}"><rect x="-18" y="-14" width="36" height="28" fill="transparent"/>` +
           `<polygon points="-12,-2 -3,-7 7,-6 13,-1 4,2 -2,6 -11,4" fill="#5d4f40" stroke="${isSel ? '#fff' : '#c9a36b'}" stroke-width="1.5"/><path d="M-1 -6 L2 -1 L-2 5" stroke="#c9a36b" stroke-width="1" fill="none"/>` +
           `<text y="20" fill="#c9a36b" font-size="10" text-anchor="middle" data-notr>${esc(p.name)}</text></g>`;
+      } else if (p.kind === 'lair') {   // 0.12.5
+        const isSel = sel && sel.kind === 'poi' && sel.id === p.id;
+        h += `<g data-kind="poi" data-id="${p.id}" style="cursor:pointer" transform="translate(${p.x},${p.y}) scale(${k.toFixed(3)})" opacity="${p.gone ? .5 : 1}"><rect x="-18" y="-14" width="36" height="28" fill="transparent"/>` +
+          `<polygon points="-11,6 -7,-6 -2,0 0,-10 2,0 7,-6 11,6" fill="#4a2323" stroke="${isSel ? '#fff' : '#e05a5a'}" stroke-width="1.5"/><circle r="2" cy="2" fill="#e05a5a"/>` +
+          `<text y="22" fill="#e05a5a" font-size="10" text-anchor="middle"><tspan>pirate lair</tspan> · <tspan data-notr>${esc(p.name)}</tspan></text></g>`;
       } else if (p.kind === 'outpost') {   // 0.11.6
         const isSel = sel && sel.kind === 'poi' && sel.id === p.id;
         h += `<g data-kind="poi" data-id="${p.id}" style="cursor:pointer" transform="translate(${p.x},${p.y}) scale(${k.toFixed(3)})"><rect x="-18" y="-14" width="36" height="28" fill="transparent"/>` +
@@ -1087,6 +1099,7 @@ function renderPanel() {
     if (sel.kind === 'station') { title = 'Station'; info = 'Trade, refuel, repair, jump.'; }
     else if (sel.kind === 'sig') { title = 'Unknown signature'; info = 'Something at the edge of sensor range. Her drone can try to identify it from here, or fly closer.'; }
     else if (sel.kind === 'poi' && ((sec.pois || []).find(x => x.id === sel.id) || {}).kind === 'outpost') { const q = (sec.pois || []).find(x => x.id === sel.id); title = `<span>Outpost</span> · <span data-notr>${esc(q.name)}</span>`; info = `<span>kept by <span data-notr>${esc(q.keeper)}</span></span> · <span>fuel and air at a price, charts, rumours</span>`; }
+    else if (sel.kind === 'poi' && ((sec.pois || []).find(x => x.id === sel.id) || {}).kind === 'lair') { const q = (sec.pois || []).find(x => x.id === sel.id), lv = SD.lairView(state, q); title = `<span>Pirate lair</span> · <span data-notr>${esc(q.name)}</span>`; info = lv.boss.gone ? 'Its leader is beaten; the place is quiet for now.' : `<span>held by <span data-notr>${esc(lv.boss.name)}</span></span> · <span>${lv.toll.active ? 'your toll is paid' : lv.guard ? 'a guard ship watches the dock' : 'the guard ship is out of the fight'}</span>`; }
     else if (sel.kind === 'poi') { const q = (sec.pois || []).find(x => x.id === sel.id), wv = SD.wreckView(state, q); title = `<span>Wreck</span> · <span data-notr>${esc(q.name)}</span>`; info = `<span>${esc(q.cls[0].toUpperCase() + q.cls.slice(1))}</span> · ` + (wv.sections.some(x => x.state === 'open') ? 'cargo hold, bridge, reactor: salvage them' : 'nothing left to salvage'); }
     else if (sel.kind === 'point' && SD.inNebula(state, sel)) { title = `<span>Nebula</span> · <span data-notr>${esc(SD.inNebula(state, sel).name)}</span>`; info = 'Glowing gas. Inside, the sensors are nearly blind and pirates lose their prey; the gas holds luminite.'; }
     else if (sel.kind === 'point' && SD.inDebris(state, sel)) { title = 'Debris field'; info = 'Scrap and wreckage. Stop inside to pick through it; the hull may take a hit.'; }
@@ -1178,6 +1191,19 @@ function renderPanel() {
       button('Refill air', () => act('outpostAir'), why('outpostAir'), { sub: o.air.need ? `${o.air.price} cr` : 'full' }) +
       button('Buy their charts', () => act('outpostCharts'), why('outpostCharts'), { sub: o.charts.bought ? 'bought' : `${o.charts.price} cr · the whole sector` }) +
       button('Ask for rumours', () => act('outpostRumour'), why('outpostRumour'), { sub: o.rumour.heard ? 'nothing new yet' : `${o.rumour.price} cr · a place in the next sector` }) +
+      backButton(false) + `</div><div class="why"></div></div>`;
+  } else if (state.loc.kind === 'poi' && SD.atLair(state)) {   // 0.12.5: in sight of a pirate lair
+    const v = SD.lairView(state), b = v.boss;
+    const hist = [b.paid ? `paid ${b.paid}×` : '', b.fled ? `ran from you ${b.fled}× · holds a grudge` : ''].filter(Boolean).map(x => `<span>${x}</span>`).join(' · ');
+    h += `<div class="card"><h3><span>Pirate lair</span> · <span data-notr>${esc(v.name)}</span></h3>` +
+      (b.gone ? `<p>Its leader is beaten. The rock is quiet; a new leader will take it in ~${mins(b.newIn)} min of play.</p>`
+        : `<p><span data-notr>${esc(b.name)}</span>: «<span>${esc(v.say)}</span>»</p>`) +
+      `<p class="t2">` + [b.gone ? '' : v.guard ? '<span>a guard ship watches the dock</span>' : `<span>the guard ship is out of the fight: the dock is open ~${mins(v.guardIn)} min</span>`,
+        v.toll.active ? `<span>your toll is paid: ~${mins(v.toll.left)} min</span>` : '', hist].filter(Boolean).join(' · ') + `</p><div class="btns">` +
+      (!b.gone && v.guard ? button('Pay the toll', () => act('payToll'), why('payToll'), { sub: v.toll.active ? 'paid' : `${v.toll.price} cr · their crews let you pass for ${SD.LAIR.toll.days} game days` }) +
+        button('Slip in to the dock', () => { sortieHerSel = null; sortieKey = ''; act('sneakLair'); }, why('sneakLair'), { sub: `🎲 Piloting ${pctOf(v.sneak.chance)} · her drones mask you · fail: a fight` }) +
+        button('Attack the guard ship', () => act('attackLair'), why('attackLair'), { sub: `win ~${pctOf(v.fight.win)} · lose ~${pctOf(v.fight.lose)}: boarded` + (v.toll.active ? ' · breaks the deal' : '') }) : '') +
+      (b.gone || !v.guard ? button('⛑ Go inside', () => { sortieHerSel = null; sortieKey = ''; act('startSortie'); }, why('startSortie'), { primary: true, sub: `−${v.deck.o2}% oxygen · ${v.deck.n} rooms` + (v.deck.visits ? ` · seen ${v.deck.seen}` : '') + ` · suit air ${v.deck.air}` }) : '') +
       backButton(false) + `</div><div class="why"></div></div>`;
   } else if (state.loc.kind === 'poi') {   // 0.11.4: alongside a wreck
     const w = SD.wreckView(state), her = (cs().character || {}).name || 'she';

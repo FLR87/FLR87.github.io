@@ -268,6 +268,50 @@ for (let seed = 1; seed <= 60; seed++) {
   }
   notes(s);
 }
+// 12. 0.12.5: a pirate lair — the panel, the toll, slipping in, the guard ship, guards inside, the leader, crews that remember
+for (let seed = 1; seed <= 80; seed++) {
+  const s = game(seed); s.sector = 2 + (seed % 2); s.companion.rel.trust = 55; s.credits = 3000;
+  const p = (SD.sectorOf(s).pois || []).find(q => q.kind === 'lair'); if (!p) continue;
+  s.pos = { x: p.x, y: p.y }; s.loc = { kind: 'poi', id: p.id }; SD.bossOf(s, p); s.pois[s.sector + ':' + p.id].found = 0;
+  const lv = SD.lairView(s);
+  put('lair', [lv.say, 'Pirate lair', `held by ${lv.boss.name}`, 'a guard ship watches the dock', 'the guard ship is out of the fight', 'your toll is paid', 'Its leader is beaten; the place is quiet for now.',
+    `Its leader is beaten. The rock is quiet; a new leader will take it in ~${seed} min of play.`, `the guard ship is out of the fight: the dock is open ~${seed} min`, `your toll is paid: ~${seed} min`, `paid ${seed % 3 + 1}×`, `ran from you ${seed % 3 + 1}×`, 'holds a grudge',
+    'Pay the toll', 'paid', `${lv.toll.price} cr · their crews let you pass for ${SD.LAIR.toll.days} game days`, 'Slip in to the dock', `🎲 Piloting ${Math.round(lv.sneak.chance * 100)}% · her drones mask you · fail: a fight`,
+    'Attack the guard ship', `win ~${Math.round(lv.fight.win * 100)}% · lose ~${Math.round(lv.fight.lose * 100)}%: boarded · breaks the deal`, 'pirate lair', `In sight of the pirate lair ${p.name}.`, `Sensors: a pirate lair, ${p.name}.`, `Her drone identified it: a pirate lair, ${p.name}.`,
+    `Rumour: a pirate lair, ${p.name}, in sector ${SD.sectorOf(s).name} (depth 3). On the charts now.`, `Toll paid to ${lv.boss.name}: −${lv.toll.price} cr. Their crews let you pass for 3 game days.`, 'You break the deal and open fire on the guard ship.', 'You open fire on the guard ship.',
+    'You slip in to the dock unseen.', 'The guard ship spots you: a fight.', `${lv.boss.name} is beaten: +${200 + seed} cr bounty.`, `${lv.boss.name} got away. They will remember this.`, `A ship of ${lv.boss.name}'s crew saw your toll and let you pass.`,
+    `Into the pirate lair ${p.name}: 12 rooms.`, 'alarm: quiet', 'alarm: uneasy', 'alarm: close', 'alarm: raised', '⚔ Pirate lair', 'Lair guard ship']);
+  put('lair', [...Object.values(SD.BOSS_SAY.first), SD.BOSS_SAY.paid, SD.BOSS_SAY.grudge, SD.BOSS_SAY.beaten]);
+  put('lair', [SD.startSortie(s).reason, SD.payToll(game(1)).reason]);
+  if (seed % 3 === 0) { const r = SD.payToll(s); put('lair', r.reason); put('lair', SD.payToll(s).reason); }
+  if (seed % 3 === 1) { const r = SD.attackLair(s); if (r.ok) { put('lair', [SD.encounterView(s).title, SD.encounterView(s).desc, s.encounter.combat.foe.name, s.encounter.combat.foe.desc]); s.encounter.combat.you.hull = 999; s.encounter.combat.foe.hull = 1;
+    for (let i = 0; i < 20 && s.encounter.stage === 'fight'; i++) { const e = SD.combatAct(s, 'attack'); if (e.events) for (const x of e.events) put('lair', [x.lines]); } put('lair', SD.encounterView(s).result.lines); SD.closeEncounter(s); put('lair', [SD.attackLair(s).reason, SD.sneakLair(s).reason]); } }
+  if (seed % 3 === 2) { const r = SD.sneakLair(s); put('lair', [r.reason]); if (r.ok && s.encounter) { put('lair', [SD.encounterView(s).desc]); s.encounter = null; SD.bossOf(s, p).guardDown = s.time + 1e6; } }
+  if (!s.sortie) { SD.bossOf(s, p).guardDown = s.time + 1e6; const st = SD.startSortie(s); if (!st.ok) { put('lair', st.reason); continue; } SD.recordEvents(s, st.events); }
+  if (seed % 2) { const P = SD.wreckPlan(s, p), D = SD.deckMem(s, p), den = P.rooms.find(x => x.kind === 'den'); for (const x of P.rooms) { (D.rooms[x.i] = D.rooms[x.i] || {}).seen = true; } s.sortie.here = den.links[0]; }
+  for (let i = 0; i < 60 && s.sortie; i++) {
+    if (s.encounter && s.encounter.foot) {
+      const fv = SD.footView(s); put('lair foot', [fv.log]); for (const a of fv.actions) put('lair foot', [a.label, a.sub, a.reason]); for (const e of fv.foes) { put('lair foot', e.name); if (e.intent) put('lair foot', e.intent.text); }
+      if (i % 5 === 0) { const lead = s.encounter.foot.foes.find(e => e.leader); if (lead && seed % 4 === 1) lead.morale = 0; s.encounter.foot.us[0].hp = 99; for (const e of s.encounter.foot.foes) if (!e.leader) e.hp = 1; }
+      const a = fv.actions.find(x => x.id === 'shoot' && !x.reason) || fv.actions.find(x => x.id === 'strike' && !x.reason) || fv.actions[0];
+      const r = SD.footAct(s, a.id, null, 'fire'); if (r.ok) { put('lair foot', [r.lines, r.checks]); SD.recordEvents(s, r.events); for (const e of r.events) put('lair', [e.lines]); }
+      continue;
+    }
+    const v = SD.sortieView(s);
+    put('lair', [v.here.name, v.here.desc, v.cls[0].toUpperCase() + v.cls.slice(1), 'alarm: ' + v.alarm, v.last]); for (const h of v.hazards) put('lair', [h.name, h.room, h.desc]);
+    for (const x of v.rooms) put('lair', x.name);
+    for (const a of v.actions) put('lair act', [a.label, a.sub, a.reason]);
+    const storm = v.actions.find(a => a.guard && !a.reason), ok = v.actions.filter(a => !a.reason && a.id !== 'back');
+    const pick = i > 40 ? v.actions.find(a => a.id === 'back') : storm || ok[(seed + i) % Math.max(1, ok.length)] || v.actions.find(a => a.id === 'back');
+    const r = SD.sortieAct(s, pick.id, 'drone');
+    if (!r.ok) { put('lair', r.reason); break; }
+    SD.recordEvents(s, r.events); put('lair', r.lines); for (const e of r.events) put('lair', [e.lines, e.check]);
+  }
+  notes(s);
+  // their crews out hunting
+  s.sortie = null; s.encounter = null; s.loc = { kind: 'space' }; s.stats.trips = 10;
+  for (let i = 0; i < 80; i++) { s.lastEncounter = -1e9; s.encounter = null; const e = SD.maybeEncounter(s); if (s.encounter) { put('lair enc', SD.encounterView(s).desc); for (const o of SD.encounterView(s).options) put('lair enc', [o.label, o.cost, o.reason]); } }
+}
 for (const k of Object.keys(SD.DECK)) put('sortie', [SD.DECK[k].name, SD.DECK[k].desc]);
 for (const k of Object.keys(SD.HAZARD)) put('sortie', [SD.HAZARD[k].name, SD.HAZARD[k].desc, SD.HAZARD[k].verb]);
 const miss = [...seen].filter(([x]) => I.tr(x) === x);
