@@ -701,7 +701,7 @@
     if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
     return { ok: true, prompt: 'The same adult woman as in the reference image: keep exactly her face, hair, skin, body and proportions. ' +
       (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : `Now she wears: ${what.slice(0, 600)}. ` + (look.explicit ? 'She wears only what is listed, nothing else. ' : 'Anything not listed is simple everyday clothing. ')) +
-      (look.kind === 'worn' && look.parts.some(p => p.slot === 'feet') ? '' : 'Shoes that suit the clothes. ') +
+      (look.kind === 'usual' ? 'Shoes that suit the clothes. ' : look.parts.some(p => p.slot === 'feet') ? '' : 'Barefoot. ') +   // 0.13.6: nothing on her feet = barefoot
       'Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, realistic photo, soft even light, plain dark navy background.' };
   }
   // A request to the image endpoint; refs are data URLs. Returns { src: data URL, cost, seed }.

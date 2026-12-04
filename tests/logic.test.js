@@ -4296,20 +4296,32 @@ test('0.13.2: outfitLook — her visible things in words for her picture; explic
   const lace = SD.addItem(s, 'craft.lingerie', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 40, name: 'Silk Whisper', tags: SD.CRAFT.cats.lingerie.tags.concat(['handmade']), named: true });
   SD.wardrobe(s).her.underwear = lace.id;
   l = SD.outfitLook(s);
-  assert.ok(l.key === k1 && l.hidden === 1 && !l.words.some(w => /Silk/.test(w)), 'an explicit thing is left out of the picture');
+  assert.ok(l.key !== k1 && l.hidden === 1 && !l.words.some(w => /Silk/.test(w)) && l.words.includes('a simple bikini (underwear)'), 'an explicit thing shows as its modest stand-in (0.13.6)');
   SD.wardrobe(s).her.top = null; SD.wardrobe(s).her.feet = null;
   l = SD.outfitLook(s);
-  assert.ok(l.kind === 'base' && l.key === '@base', 'only explicit things on: her reference picture stands in');
+  assert.ok(l.kind === 'worn' && l.parts[0].modest && !l.explicit, 'only explicit things on: drawn in their modest stand-ins');
 });
 
 test('0.13.5: outfitLook({ explicit }) lets explicit things into her picture (18+ on, drawn on the player\'s PC)', () => {
   const s = SD.newGame(5);
   const lace = SD.addItem(s, 'craft.lingerie', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 40, name: 'Silk Whisper', looks: 'black silk lingerie', tags: SD.CRAFT.cats.lingerie.tags.concat(['handmade']), named: true });
   SD.wardrobe(s).her.underwear = lace.id;
-  assert.strictEqual(SD.outfitLook(s).kind, 'base', 'by default an explicit thing is never drawn');
+  assert.ok(!SD.outfitLook(s).explicit && SD.outfitLook(s).words[0] === 'a simple bikini (underwear)', 'by default an explicit thing is drawn only as its modest stand-in');
   const l = SD.outfitLook(s, { explicit: true });
   assert.ok(l.kind === 'worn' && l.explicit && l.words[0] === 'black silk lingerie (underwear)' && l.hidden === 0);
   assert.notStrictEqual(l.key, SD.outfitLook(s).key);
+});
+
+test('0.13.6: modestOf — the nearest modest thing of the same kind, in English and Ukrainian names', () => {
+  const m = (d, sl, t) => SD.modestOf(d, sl, t);
+  assert.strictEqual(m('Мереживні шкіряні шорти', 'bottom'), 'шкіряні шорти');
+  assert.strictEqual(m('Люксовий шовковий інкрустований бюстгальтер', 'underwear'), 'Люксовий шовковий інкрустований bikini top');
+  assert.strictEqual(m('black lace bra and panties', 'underwear'), 'black bikini top and bikini bottoms');
+  assert.strictEqual(m('sheer red negligee', 'top'), 'red knee-length satin slip dress');
+  assert.strictEqual(m('Midnight Veil', 'top', ['nightwear']), 'a knee-length satin slip dress');
+  assert.strictEqual(m('Silk Whisper', 'underwear'), 'a simple bikini');
+  assert.strictEqual(m('lace', 'bottom'), 'simple short shorts');
+  assert.strictEqual(m('lace', 'neck'), null, 'nothing modest left: not drawn');
 });
 
 for (const [name, fn] of tests) {

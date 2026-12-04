@@ -76,12 +76,14 @@ function game(wear) {
     const m = await imgLen(q);
     if (!(m > 0 && m < 20000)) errors.push('the kept picture is not shown on a new page: ' + m);
   });
-  // 3. only an explicit thing on: her reference, no request
+  // 3. only an explicit thing on (0.13.6): drawn as its modest stand-in, never as it is
   const before = bodies.length;
   await run('lace', async open => {
-    const p = await open(); await p.waitForTimeout(500);
-    if (bodies.length !== before) errors.push('an explicit thing was drawn');
-    if (!/Shown in her reference picture/.test(await p.locator('#avatarx').innerText())) errors.push('no "reference" line for an explicit thing');
+    const p = await open(); await p.waitForTimeout(2600);
+    const b = bodies[before] || {};
+    if (bodies.length !== before + 1) errors.push('the stand-in was not drawn: ' + (bodies.length - before));
+    if (!/Now she wears: a simple bikini \(underwear\)/.test(b.prompt || '') || /Silk/.test(b.prompt || '')) errors.push('stand-in prompt: ' + (b.prompt || '').slice(0, 200));
+    if (!/Barefoot/.test(b.prompt || '')) errors.push('nothing on her feet is not barefoot');
   });
   console.log({ errors, requests: bodies.length });
   await browser.close();

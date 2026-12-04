@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.5.172';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.6.173';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1633,14 +1633,42 @@
   // Nothing worn at all: her usual clothes from the character card. `key` names the look for the picture cache.
   const LOOK_SLOT = { head: 'on her head', top: 'top', bottom: 'bottom', underwear: 'underwear', feet: 'on her feet', accessory: 'accessory', suit: 'suit',
     helmet: 'helmet', hands: 'on her hands', neck: 'around her neck', ring: 'ring', ring2: 'ring', back: 'on her back', belt: 'belt', weapon: 'weapon', offhand: 'in her other hand', tool: 'tool' };
+  // 0.13.6: an explicit thing that is not drawn as it is shows as the nearest modest thing of the same kind in the same
+  // place (a bra -> a bikini top, lace leather shorts -> leather shorts, plain lingerie -> a simple bikini).
+  const MODEST_SWAP = [
+    [/\b(bras?|bralettes?)\b|бюстгальтер\S*|ліфчик\S*|лифчик\S*/gi, 'bikini top'],
+    [/\b(panties|thongs?|knickers|briefs|g-strings?)\b|трусик\S*|стрінг\S*|стринг\S*|труси(?=$|[\s,.;])|трусы(?=$|[\s,.;])/gi, 'bikini bottoms'],
+    [/\b(corsets?|bustiers?)\b|корсет\S*/gi, 'fitted bodice top'],
+    [/\b(negligees?|nighties?|babydolls?|chemises?)\b|пеньюар\S*|нічн\S* сорочк\S*|ночн\S* рубашк\S*/gi, 'knee-length satin slip dress'],
+    [/\b(teddy|teddies|bodysuits?)\b|боді(?=$|[\s,.;])|боди(?=$|[\s,.;])/gi, 'one-piece swimsuit'],
+    [/\b(stockings?|garters?|suspenders?)\b|панчох\S*|чулк\S*|підв.язк\S*|подвязк\S*/gi, ''],
+  ];
+  const MODEST_DROP = /\b(lace|lacy|sheer|see-through|transparent|mesh|fishnet|crotchless|open-cup|cupless|revealing|sexy|erotic|intimate|lingerie|naughty)\b|мереж\S*|кружев\S*|прозор\S*|відверт\S*|откровен\S*|сексуальн\S*|сексі\S*|секси\S*|еротичн\S*|эротичн\S*|інтимн\S*|интимн\S*|сітчаст\S*|сетчат\S*|білизн\S*|бель[её]\S*/gi;
+  const MODEST_SLOT = { underwear: 'a simple bikini', top: 'a simple fitted tank top', bottom: 'simple short shorts' };
+  function modestOf(desc, slot, tags) {
+    let d = String(desc || ''), swapped = false;
+    for (const [re, to] of MODEST_SWAP) d = d.replace(re, () => { swapped = true; return to; });
+    d = d.replace(MODEST_DROP, '').replace(/\s*,\s*(,\s*)+/g, ', ').replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
+    if (swapped && d) return d;
+    if (slot === 'top' && (tags || []).includes('nightwear')) return 'a knee-length satin slip dress';
+    if (MODEST_SLOT[slot] && (slot === 'underwear' || !d)) return MODEST_SLOT[slot];
+    return d || null;
+  }
   // 0.13.5: opt.explicit (18+ on and her pictures drawn on the player's own PC) lets explicit things into the picture too.
   function outfitLook(state, opt) {
     const o = outfitView(state), parts = [], allow = !!(opt && opt.explicit);
     let hidden = 0;
     for (const x of o.shown) {
       const it = items(state).find(i => i.id === x.id), ex = !!it && itemTagsOf(it).includes('explicit');
-      if (!it || (ex && !allow)) { hidden++; continue; }
-      parts.push({ slot: x.slot, desc: String(x.looks || x.name).replace(/\s+/g, ' ').trim().slice(0, 120), explicit: ex });
+      if (!it) { hidden++; continue; }
+      const desc = String(x.looks || x.name).replace(/\s+/g, ' ').trim().slice(0, 120);
+      if (ex && !allow) {   // drawn as its modest stand-in, or not at all
+        hidden++;
+        const m = modestOf(desc, x.slot, itemTagsOf(it));
+        if (m) parts.push({ slot: x.slot, desc: m.slice(0, 120), modest: true });
+        continue;
+      }
+      parts.push({ slot: x.slot, desc, explicit: ex });
     }
     const kind = parts.length ? 'worn' : hidden ? 'base' : 'usual';
     const key = kind === 'worn' ? parts.map(p => p.slot + ':' + p.desc.toLowerCase()).sort().join('|') : '@' + kind;
@@ -6306,7 +6334,7 @@
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, inDangerNow,
+    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, modestOf, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,

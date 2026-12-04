@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.13.5.172** (on the work branch, not published yet: the installer's model files and ComfyUI node names wait for a check) · Her pictures through ComfyUI with a one-click installer; with 18+ and a local model her explicit things are drawn too · 2026-12-04
+Build: **0.13.6.173** · Her explicit things show in her picture as the nearest modest thing of the same kind; nothing on her feet = barefoot. Also published: ComfyUI with a one-click installer and 18+ pictures on the player's PC (the installer's model files and ComfyUI node names still wait for a check — don't run it yet) · 2026-12-04
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.13.5) at a glance
+## The game today (0.13.6) at a glance
+- **Modest stand-ins (0.13.6):** an explicit thing that is not drawn as it is (OpenRouter, or 18+ off) shows as the nearest modest thing of the same kind in the same place: a bra → a bikini top, lace leather shorts → leather shorts, lingerie with no garment word → a simple bikini, a negligee / nightwear → a knee-length satin slip dress (`modestOf`, English and Ukrainian / Russian names). In a worn look nothing on her feet means barefoot; her usual clothes keep «shoes that suit». Owner's report 04.12: lace leather shorts + a bra + a pendant came out as a T-shirt, jeans and heels, because the hidden things became «everyday clothing».
 - **Her pictures through ComfyUI (0.13.4):** «Her pictures» → ComfyUI on your PC (free): an address (default http://127.0.0.1:8188), «Get the installer», «Check ComfyUI» (names the model it found). The game finds the models in ComfyUI itself (/object_info) and builds the workflow: Qwen Image Edit GGUF (+ the Edit Lightning LoRA: 8 steps, cfg 1; without: 20 / 2.5) or Flux Kontext GGUF; her reference is uploaded, the prompt queued, the picture read back. The installer `SpaceDream-ComfyUI-Setup.bat` (on the site): finds the video card (nvidia-smi), video memory, RAM and free disk, offers packs (Qwen Image Edit 2509 Q8_0 / Q6_K / Q4_K_M / Q3_K_M + Lightning, or Flux Kontext Q4_K_S) with the recommended one marked, finds the files on HuggingFace by name pattern, sets up a portable ComfyUI with ComfyUI-GGUF, downloads with resume, makes «Start SpaceDream ComfyUI» (with --enable-cors-header) and optionally «Start with phone access» (a Cloudflare quick tunnel) on the desktop.
 - **18+ pictures (0.13.5):** with 18+ on and pictures drawn on your PC (ComfyUI or KoboldCpp), her explicit things are drawn too (`outfitLook(state, { explicit })`), the prompt says she wears only what is listed, and «nudity» leaves the negative prompt. OpenRouter never draws them. The hard bans stay in every mode.
 - **Her pictures on your PC (0.13.3):** Settings → Companion AI → «Her pictures»: OpenRouter (paid, in the daily limit), KoboldCpp on your PC (free) or off — separate from the text provider. For KoboldCpp: its address and the image model loaded there (Flux Kontext / Qwen Image Edit / Qwen Image Edit + Lightning LoRA / a plain model), «Check the image model». The four variants are drawn one by one with a progress line; outfits are drawn only by a model that takes her reference (a plain one draws variants only, and the window says why). A negative prompt keeps her dressed; the game's own checks are the same. From the website on a phone KoboldCpp must be reached through its https tunnel.
@@ -46,7 +47,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 
 ## Next
 1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); 0.12.3 ✓ ship combat on the same rule, Lyra as a crewmate (skills, orders, the pincer); 0.12.4 ✓ sorties into wrecks (8-16 rooms, suit air, hazards, scavengers, carrying the wounded), her orders on foot; 0.12.5 ✓ the pirate lair and its leader who remembers. **Layer 0.12 is done.** 0.12.6 ✓ (owner 04.12): her suggestions become real moves — a flight or a light activity she proposes is a button, checked by code. 0.12.7 ✓: her invitation to a room or her cabin moves the scene (item 6a done).
-2. Layer 0.13 — her picture (owner 04.12, decisions in TZ «Аватар»): 0.13.0 ✓ the window (preview approved: square bubble, square portrait in the journal); 0.13.1 ✓ the looks field, four variants in a bikini of a chosen colour, picked any time, the archive, the built-in Lyra (an upload of one's own picture is left for later); 0.13.4-0.13.5 (branch, awaiting a check) ComfyUI with a one-click installer, 18+ pictures on the player's PC; 0.13.3 ✓ pictures through KoboldCpp on the player's PC; 0.13.2 ✓ every outfit as «the same woman, in X» from her reference, a cache by reference + the look of worn things (IndexedDB, not the save), Redraw, within the spend limit. Next in the layer: maybe an upload of one's own reference, a face crop that follows the drawn picture. Provider: OpenRouter, the model a settings field (Seedream 5.5 by default, FLUX 3.1 for quality); openrouter.ai is closed from the cloud session, so live tests need the owner.
+2. Layer 0.13 — her picture (owner 04.12, decisions in TZ «Аватар»): 0.13.0 ✓ the window (preview approved: square bubble, square portrait in the journal); 0.13.1 ✓ the looks field, four variants in a bikini of a chosen colour, picked any time, the archive, the built-in Lyra (an upload of one's own picture is left for later); 0.13.6 ✓ modest stand-ins, barefoot; 0.13.4-0.13.5 ✓ published, the installer still to be checked: ComfyUI with a one-click installer, 18+ pictures on the player's PC; 0.13.3 ✓ pictures through KoboldCpp on the player's PC; 0.13.2 ✓ every outfit as «the same woman, in X» from her reference, a cache by reference + the look of worn things (IndexedDB, not the save), Redraw, within the spend limit. Next in the layer: maybe an upload of one's own reference, a face crop that follows the drawn picture. Provider: OpenRouter, the model a settings field (Seedream 5.5 by default, FLUX 3.1 for quality); openrouter.ai is closed from the cloud session, so live tests need the owner.
 2b. Later layer (was 0.13): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
 3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
 4. Layer 0.9 leftovers (owner 04.12, in this order): 0.12.8 ✓ trying things on for him; 0.12.9 ✓ strip Speed; 0.12.10 ✓ reading / films together; 0.12.11 ✓ a gym. **Done.**
@@ -67,8 +68,8 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (229)
-node tests/companion.test.js  # companion + contract tests (87)
+node tests/logic.test.js      # logic tests (230)
+node tests/companion.test.js  # companion + contract tests (88)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
 node build.js                 # -> dist/spacedream-v<BUILD>.html, dist/spacedream.html, site/
@@ -103,6 +104,12 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.13.6 — modest stand-ins, barefoot (owner's report 04.12)
+- `logic.js`: `MODEST_SWAP` / `MODEST_DROP` / `MODEST_SLOT`, `modestOf(desc, slot, tags)`; `outfitLook` puts a hidden explicit thing in as `{ modest: true }` (still counted in `hidden`). `companion.js` `lookPrompt`: a worn look without anything on the feet says «Barefoot.».
+- Published together with 0.13.4-0.13.5 (ComfyUI, the installer, 18+ local pictures) so the fix reaches the phone; the installer is not checked yet.
+- Live check: the owner's outfit (crystal pendant, lace leather shorts, an encrusted bra) → leather shorts, a jewelled bikini top, barefoot ($0.018). Ukrainian names reach the model as they are; a name it does not get (the pendant) comes out loosely.
+- Tests: logic 230 (+1), companion 88 (+1), browser `ui.outfit` (the stand-in case); all 28 browser tests pass.
 
 ## 0.13.5 — 18+ pictures on the player's own PC (owner 04.12: "18+ on: nudity allowed" with a local model)
 - `logic.js`: `outfitLook(state, { explicit })` keeps explicit things (`parts[].explicit`, `explicit`). `companion.js`: `lookPrompt` says «she wears only what is listed» for an explicit look; `KPIC.dressed` / `COMFY.dressed` (the nudity words) leave the negative prompt when `nude`. `ui-companion.js`: `picAdult()` (local + 18+), `herOutfitLook()`, `picGen` passes `nude`.

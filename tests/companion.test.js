@@ -1201,6 +1201,13 @@ test('0.13.5: an explicit look is drawn as listed; nude lifts only the dressed p
   } finally { global.fetch = old; }
 });
 
+test('0.13.6: nothing on her feet in a worn look = barefoot; her usual clothes keep shoes', () => {
+  const c = C.defaultCharacter();
+  assert.ok(/Barefoot\./.test(C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'top' }], words: ['a shirt (top)'] }).prompt));
+  assert.ok(!/Barefoot/.test(C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'feet' }], words: ['boots (on her feet)'] }).prompt));
+  assert.ok(/Shoes that suit/.test(C.lookPrompt(c, { kind: 'usual', parts: [], words: [] }).prompt));
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
