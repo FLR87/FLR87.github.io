@@ -4230,6 +4230,33 @@ test('0.12.9: strip Speed — 18+, from close, her roll to play; each lost hand 
   assert.ok(ab.events.some(e => e.type === 'together' && e.strip.why === 'left') && !st.together.strip);
 });
 
+test('0.12.10: read or watch together — needs a book, film or log chip; a new one is a shared topic in her memory, once', () => {
+  const s = benchAt(3); s.time = 5000; s.companion.wants.active = []; s.companion.cond = { energy: 80, stress: 20 };
+  assert.ok(/Needs something with books or data/.test(SD.activityCheck(s, 'read')));
+  SD.addItem(s, 'gift.film', 1, { origin: 'bought', owner: 'captain' });
+  SD.addItem(s, 'mat.datalog', 1, { origin: 'found', q: 2, cond: 80 });
+  assert.strictEqual(SD.activityCheck(s, 'read'), null);
+  assert.ok(SD.STATIONS.hub.gifts.includes('film'));
+  const play = () => { let r; for (let i = 0; i < 30; i++) { r = SD.startActivity(s, 'read', false); if (r.events[0].type === 'togetherStart') break; s.time += 3000; } return r; };
+  const r1 = play();
+  assert.ok(r1.events[0].read && r1.events[0].read.fresh, JSON.stringify(r1.events[0]));
+  const first = r1.events[0].read.name;
+  let end = []; for (let i = 0; i < 200 && s.act; i++) end = end.concat(SD.tick(s, 1));
+  const t1 = end.find(e => e.type === 'together');
+  assert.ok(t1 && /together: something we share/.test(t1.fact), JSON.stringify(t1));
+  assert.ok(/watched|went through/.test(t1.fact));
+  // the next time: the other one (not shared yet) first
+  s.time += 3000; const r2 = play();
+  assert.ok(r2.events[0].read.name !== first && r2.events[0].read.fresh);
+  end = []; for (let i = 0; i < 200 && s.act; i++) end = end.concat(SD.tick(s, 1));
+  // both shared: the third time is again, no new fact
+  s.time += 3000; const r3 = play();
+  assert.ok(!r3.events[0].read.fresh);
+  end = []; for (let i = 0; i < 200 && s.act; i++) end = end.concat(SD.tick(s, 1));
+  const t3 = end.find(e => e.type === 'together');
+  assert.ok(t3 && !/something we share/.test(t3.fact || ''));
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

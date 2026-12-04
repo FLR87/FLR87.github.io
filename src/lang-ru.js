@@ -1894,3 +1894,8 @@ I18N.add('ru', {
   "your boots": "твои ботинки", "your top": "твой верх", "your trousers": "твои брюки", "your underwear": "твоё бельё",
 });
 I18N.add('ru', { "together strip": "«Спид» на раздевание", "together tryon": "примерка", "strip last": "последняя вещь" });
+// 0.12.10: read or watch together
+I18N.add('ru', {
+  "Read or watch something together": "Читать или смотреть что-то вместе", "Classic film datachip": "Датачип с классическим фильмом",
+  "An old film to watch together.": "Старый фильм, чтобы посмотреть вместе.", "something new you share": "теперь это у вас общее", "together read": "чтение вместе",
+});

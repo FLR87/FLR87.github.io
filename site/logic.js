@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.9.156';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.10.157';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -832,6 +832,7 @@
     snacks:  { name: 'Station snacks',        price: 10,  cat: 'food',  kind: 'consumable', desc: 'Small energy boost.',              fx: { energy: 8,  stress: -3 } },
     coffee:  { name: 'Real coffee beans',     price: 25,  cat: 'food',  kind: 'consumable', desc: 'Good coffee. Energy up.',          fx: { energy: 22, stress: -6 } },
     scifi:   { name: 'Sci-fi novel datachip', price: 40,  cat: 'books', kind: 'keepsake',   desc: 'Something to read in downtime.',   fx: { stress: -15, affinity: 2 } },
+    film:    { name: 'Classic film datachip', price: 35,  cat: 'books', kind: 'keepsake',   desc: 'An old film to watch together.',   fx: { stress: -12, affinity: 2 } },   // 0.12.10
     modkit:  { name: 'Drone mod kit',         price: 90,  cat: 'tech',  kind: 'keepsake',   desc: 'Toys for her drones.',             fx: { stress: -10, trust: 2 } },
     vinyl:   { name: 'Vintage vinyl record',  price: 120, cat: 'music', kind: 'keepsake',   desc: 'Rare record. She would love it.',  fx: { stress: -25, affinity: 3, intimacy: 1 } },
   };
@@ -874,9 +875,9 @@
   // a mining station pays the full ore price (the 0.5 economy at home), the others a little less.
   const STATIONS = {
     mining: { name: 'mining station',          makes: ['scrap', 'polymer'],                         needs: ['food', 'plant', 'tech'],         ore: 1,    spread: 0.25, gifts: ['snacks', 'coffee', 'scifi', 'modkit'] },
-    agri:   { name: 'agri-textile station',    makes: ['spices', 'seeds', 'synthcloth', 'silk', 'leather', 'lace'], needs: ['metal', 'tech'], ore: 0.9, spread: 0.25, gifts: ['snacks', 'coffee', 'scifi', 'vinyl'] },
+    agri:   { name: 'agri-textile station',    makes: ['spices', 'seeds', 'synthcloth', 'silk', 'leather', 'lace'], needs: ['metal', 'tech'], ore: 0.9, spread: 0.25, gifts: ['snacks', 'coffee', 'scifi', 'vinyl', 'film'] },
     tech:   { name: 'tech station',            makes: ['electronics', 'servo', 'polymer'],          needs: ['metal', 'crystal', 'conductive'], ore: 0.9, spread: 0.25, gifts: ['snacks', 'coffee', 'scifi', 'modkit'] },
-    hub:    { name: 'trade hub',               makes: ['electronics', 'synthcloth', 'silk', 'lace', 'spices', 'seeds', 'leather', 'scrap'], needs: [], ore: 0.95, spread: 0.15, gifts: ['snacks', 'coffee', 'scifi', 'modkit', 'vinyl'] },
+    hub:    { name: 'trade hub',               makes: ['electronics', 'synthcloth', 'silk', 'lace', 'spices', 'seeds', 'leather', 'scrap'], needs: [], ore: 0.95, spread: 0.15, gifts: ['snacks', 'coffee', 'scifi', 'modkit', 'vinyl', 'film'] },
   };
   // Can the captain get a gift with this tag: one aboard, or a station within two jumps sells one? Her wishes for a
   // kind of gift come only when the answer is yes, so a wish is never impossible.
@@ -1670,6 +1671,9 @@
   // 0.12.8: she tries on for the captain what she has (lingerie, nightwear, revealing things: gifts or his handmade); 18+, her cabin
   ACTIVITIES.tryon = { name: 'She tries things on for you', room: 'hers', time: 30, ease: 1, tags: ['romantic', 'playful'], invite: true, from: 'friends', adult: true, tryon: true,
     check: { type: 'intimacy', size: 2 }, fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['date', 'invite'], best: ['evening', 'night'] };
+  // 0.12.10: read or watch something together (a book or film datachip, or a dead ship's log): a shared topic for her memory
+  ACTIVITIES.read = { name: 'Read or watch something together', room: 'cabin', time: 45, ease: 2, tags: ['books', 'calm'], needs: ['books', 'data'], reads: true,
+    fx: { stress: -8, affinity: 1 }, wants: ['calm', 'together', 'attention'], best: ['evening', 'night'] };
   // 0.12.9: strip Speed — the card game where each lost hand takes one thing off the loser (18+, from "close", her cabin)
   ACTIVITIES.strip = { name: 'Strip Speed', room: 'hers', time: 0, ease: 0, tags: ['game', 'playful', 'romantic'], invite: true, from: 'close', adult: true, adultTag: 'strip', minigame: true, strip: true,
     check: { type: 'intimacy', size: 2 }, fx: { stress: -8, affinity: 1, intimacy: 1 }, wants: ['date', 'invite'], best: ['evening', 'night'] };
@@ -1752,6 +1756,14 @@
     return items(state).filter(x => x.owner === 'her' && slotOf(x) && adultTagsOf(x).some(t => TRYON.tags.includes(t)) && !hitsLimit(state, x))
       .sort((a, b) => (adultTagsOf(b).some(t => likes.includes(t)) - adultTagsOf(a).some(t => likes.includes(t))) || ((b.q || 2) - (a.q || 2)) || (a.id < b.id ? -1 : 1));
   }
+  // 0.12.10: what to read or watch: something you have not shared yet first (any owner: hers, the captain's, the hold)
+  function readPick(state) {
+    const done = (state.together && state.together.read) || [];
+    const all = items(state).filter(x => itemTagsOf(x).some(t => t === 'books' || t === 'data'));
+    return all.find(x => !done.includes(readKey(x))) || all[0] || null;
+  }
+  const readKey = x => x.unique ? x.id : x.def;
+  const readVerb = x => /film/i.test(x.def) ? 'watched' : itemTagsOf(x).includes('data') ? 'went through' : 'read';
   const askOf = (state, key) => { const A = ACTIVITIES[key], ck = A.check || { type: 'request', size: 1 };
     return { attempt: true, type: ck.type, size: ck.size, goal: 'together_' + key, ease: (A.ease || 0) + (A.invite && cabin(state).shared ? CABIN.sharedEase : 0) + (A.check && inviteWant(state) ? CABIN.wishEase : 0), loves: lovesIt(state, key) }; };
   const lovesIt = (state, key) => interests(state).some(x => ACTIVITIES[key].tags.some(t => tagFits(x.hook, [t]))) || (ACTIVITIES[key].adultTag ? herLikes(state).includes(ACTIVITIES[key].adultTag) : false);
@@ -1808,7 +1820,8 @@
     if (A.uses) { const it = findFor(state, A.uses, true); used = itemName(it); it.qty -= 1; state.items = items(state).filter(x => x.qty > 0); }
     if (A.usesOre) takeItem(state, 'ore.' + A.usesOre, 1, 'ship');
     if (A.price) state.credits -= A.price;
-    let tried = null, wore = null;
+    let tried = null, wore = null, read = null;
+    if (A.reads) { const it = readPick(state); read = { key: readKey(it), name: itemName(it), verb: readVerb(it), fresh: !((together(state).read || []).includes(readKey(it))) }; }
     if (A.tryon) {   // she shows a few; on a full yes she keeps the first on (the code picks: what she likes, then the finest)
       const list = tryonItems(state).slice(0, TRYON.show); tried = list.map(itemName);
       if (ck.outcome === 'success' && list.length) { const it = list[0], W = wardrobe(state).her; if (!isWorn(state, 'her', it)) { W[slotFor(W, it)] = it.id; it.wear = 'worn'; } wore = itemName(it); }
@@ -1822,9 +1835,9 @@
     }
     // 0.11.7: the scene plays as it begins, so the captain talks with her while the game time runs, not after it
     const sceneStart = scene !== false && !!state.companion;
-    state.act = { type: 'together', key, elapsed: 0, duration: A.time, outcome: ck.outcome, line: ck.line, scene: scene !== false, sceneStart, used };
+    state.act = { type: 'together', key, elapsed: 0, duration: A.time, outcome: ck.outcome, line: ck.line, scene: scene !== false, sceneStart, used, read };
     const T = together(state), c = state.companion;
-    return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used, idea, scene: sceneStart, time: A.time, tried, wore,
+    return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used, idea, scene: sceneStart, time: A.time, tried, wore, read,
       loves: lovesIt(state, key), first: !!TOGETHER_FIRSTS[key] && !(T.moments || []).some(m => m.key === key) ? TOGETHER_FIRSTS[key] : null,
       where: A.anywhere ? ROOMS[A.room] : null, intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null }] };
   }
@@ -2221,9 +2234,12 @@
     const te = act.key === 'drink' ? tipsyEvent(state) : null;
     if (ch.length) updateStage(state);
     if (A.harvest && projectDone(state, 'garden')) addItem(state, A.harvest, 1, { origin: 'crafted', owner: 'ship', q: 2 });   // a real garden: twice the harvest
+    // 0.12.10: a new book or film is a shared topic: a fact for her memory (once per thing)
+    const rd = act.read && act.read.fresh && act.outcome !== 'refused' ? act.read : null;
+    if (rd) T.read = (T.read || []).concat(rd.key).slice(-40);
     return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, healed: healed ? healed.energy : undefined, scene: act.sceneStart ? !!te || !!(projectStep && projectStep.done) : act.scene || !!mo || !!te, played: !!act.sceneStart, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, strip: act.strip || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
       watch: watchBoost ? watchOf(state) : null, toast: cel, tipsy: act.key === 'drink' ? tipsyStage(state, 'her') : null, tipsyEvent: te ? te.text : null, project: projectStep, moment: mo ? mo.text : null,
-      fact: mo ? `A moment I keep: ${mo.text} with the captain.` : te && te.fact ? te.fact : null,
+      fact: mo ? `A moment I keep: ${mo.text} with the captain.` : te && te.fact ? te.fact : rd ? `The captain and I ${rd.verb} "${rd.name}" together: something we share and can talk about.` : null, read: act.read || null,
       intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null, shared: A.invite ? cabin(state).shared : null,
       relLines: ch.length ? [`${ch.join(', ')} (time together: ${A.name.toLowerCase()})`] : [] }];
   }
@@ -5346,7 +5362,7 @@
         return [big ? 3 : 2, `The captain gave you a gift: ${it.name}` + (e.repeat ? ' (you already got this recently; react briefly).' : big ? ' (a keepsake, something personal and meaningful; this matters to you).' : ' (a small everyday thing; a short reaction is enough).')];
       }
       case 'roomBuilt': return [2, `The captain fitted a new room aboard: ${e.name}.`];
-      case 'together': return [e.scene ? 3 : 1, `You and the captain spent time together: ${e.name.toLowerCase()}` + (e.used ? ` (using ${e.used})` : '') +
+      case 'together': return [e.scene ? 3 : 1, `You and the captain spent time together: ${e.name.toLowerCase()}` + (e.used ? ` (using ${e.used})` : '') + (e.read ? ` (${e.read.name}${e.read.fresh ? ', new to both of you: now something you share' : ''})` : '') +
         (e.strip ? ` After ${e.strip.hands} hand${e.strip.hands === 1 ? '' : 's'} the game is over (${STRIP_WHY[e.strip.why] || e.strip.why}). Off the captain by the end: ${e.strip.you.join(', ') || 'nothing'}; off you: ${e.strip.her.join(', ').replace(/\bher /g, 'your ') || 'nothing'}. Now you both dress again. The score between you is ${e.speed.score[0]}:${e.speed.score[1]} (captain : you).` :
         e.speed ? (e.speed.abandoned ? ' The captain walked away from the game in the middle: it counts as your win.' : e.speed.won ? ` The captain won${e.speed.close ? ', barely' : ''}: you want a rematch.` : ` You won${e.speed.close ? ', barely' : ''}: tease the captain a little.`) + ` The score between you is ${e.speed.score[0]}:${e.speed.score[1]} (captain : you).` : '') +
         (e.nowRitual ? ' This is becoming your thing, a ritual of yours.' : e.ritual ? ' It is your ritual: it feels like home.' : '') + (e.harvest ? ` The greenhouse gave a little harvest: ${e.harvest}.` : '') +
@@ -5372,6 +5388,7 @@
       case 'cabinOffer': return [3, 'You feel ready to ask the captain to share your cabin, to live together aboard. Ask them, in your own words.'];
       case 'cabinLost': return [3, 'You have drifted apart, and you moved back into your own cabin. Say it, in your own way.'];
       case 'togetherStart': if (e.scene && !e.speed) return [3, `You and the captain are starting now: ${e.where ? `making love right here, in the ${e.where} (not in a cabin: this room, with what is in it)` : e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes)' : e.idea === 'wish' ? ' (what you wanted)' : '') + (e.used ? ` (using ${e.used})` : '') +
+          (e.read ? `. Tonight: ${e.read.name}` + (e.read.fresh ? ' (new to both of you)' : ' (again: you both know it)') : '') +
           (e.tried ? `. You try on for the captain, one after another: ${e.tried.join(', ')}` + (e.wore ? `; you keep ${e.wore} on` : '; then you change back into your own clothes') : '') +
           `. It takes a while of game time; the game counts it and will tell you how it ended. Play the scene as it begins and goes on, in character, and leave room for the captain to answer; do not wrap it up yet.` +
           (e.first ? ` It is a first for you two: ${e.first}. Make it count.` : '') + (e.outcome === 'partial' ? ' You went along, but your heart is not quite in it.' : e.loves ? ' You love this.' : '') +
@@ -5504,7 +5521,7 @@
       case 'contractTaken': return `Contract taken: ${e.title} · ${e.pay} cr` + (e.npc ? ` · from ${e.npc.name}` : '');
       case 'contractDone': return `Contract done: ${e.title} · +${e.pay} cr` + (e.bonus ? ` · bonus ${e.bonus} cr` : '') + ` · standing: ${e.standing}` + (e.npc ? ` · ${e.npc.name}: ${e.npc.attName}` : '');
       case 'contractFailed': return `Contract failed: ${e.title} · ${CONTRACT_FAIL[e.why]}` + (e.fine ? ` · fine ${e.fine} cr` : '') + (e.npc ? ` · ${e.npc.name}: ${e.npc.attName}` : '');
-      case 'together': return `Time together: ${e.name}` + (e.toast ? ` · a toast to ${e.toast}` : '') + (e.tipsy && e.tipsy !== 'sober' ? ` · ${name} is ${e.tipsy}` : '') + (e.project ? (e.project.done ? ` · finished: ${e.project.result}` : ` · ${e.project.n}/${e.project.of}`) : '') + (e.moment ? ` · a moment: ${e.moment}` : '') + (e.watch ? ` · the ${e.watch} watch suits it` : '') + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.healed != null ? ` · wound dressed: it heals faster` + (e.healed > 0 ? ` · energy +${e.healed}` : '') : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
+      case 'together': return `Time together: ${e.name}` + (e.read ? ` · ${e.read.name}` + (e.read.fresh ? ' · something new you share' : '') : '') + (e.toast ? ` · a toast to ${e.toast}` : '') + (e.tipsy && e.tipsy !== 'sober' ? ` · ${name} is ${e.tipsy}` : '') + (e.project ? (e.project.done ? ` · finished: ${e.project.result}` : ` · ${e.project.n}/${e.project.of}`) : '') + (e.moment ? ` · a moment: ${e.moment}` : '') + (e.watch ? ` · the ${e.watch} watch suits it` : '') + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.healed != null ? ` · wound dressed: it heals faster` + (e.healed > 0 ? ` · energy +${e.healed}` : '') : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
       default: return null;
     }
   }
@@ -6260,7 +6277,7 @@
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
-    ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
+    ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,

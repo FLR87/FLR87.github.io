@@ -1893,3 +1893,8 @@ I18N.add('uk', {
   "your boots": "твої черевики", "your top": "твій верх", "your trousers": "твої штани", "your underwear": "твоя білизна",
 });
 I18N.add('uk', { "together strip": "«Спід» на роздягання", "together tryon": "примірка", "strip last": "остання річ" });
+// 0.12.10: read or watch together
+I18N.add('uk', {
+  "Read or watch something together": "Читати чи дивитися щось разом", "Classic film datachip": "Датачип із класичним фільмом",
+  "An old film to watch together.": "Старий фільм, щоб подивитися разом.", "something new you share": "тепер це у вас спільне", "together read": "читання разом",
+});

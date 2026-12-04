@@ -2079,6 +2079,11 @@ I18N.add('ru', {
   "your boots": "твои ботинки", "your top": "твой верх", "your trousers": "твои брюки", "your underwear": "твоё бельё",
 });
 I18N.add('ru', { "together strip": "«Спид» на раздевание", "together tryon": "примерка", "strip last": "последняя вещь" });
+// 0.12.10: read or watch together
+I18N.add('ru', {
+  "Read or watch something together": "Читать или смотреть что-то вместе", "Classic film datachip": "Датачип с классическим фильмом",
+  "An old film to watch together.": "Старый фильм, чтобы посмотреть вместе.", "something new you share": "теперь это у вас общее", "together read": "чтение вместе",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -3975,3 +3980,8 @@ I18N.add('uk', {
   "your boots": "твої черевики", "your top": "твій верх", "your trousers": "твої штани", "your underwear": "твоя білизна",
 });
 I18N.add('uk', { "together strip": "«Спід» на роздягання", "together tryon": "примірка", "strip last": "остання річ" });
+// 0.12.10: read or watch together
+I18N.add('uk', {
+  "Read or watch something together": "Читати чи дивитися щось разом", "Classic film datachip": "Датачип із класичним фільмом",
+  "An old film to watch together.": "Старий фільм, щоб подивитися разом.", "something new you share": "тепер це у вас спільне", "together read": "читання разом",
+});
