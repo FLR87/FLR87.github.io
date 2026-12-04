@@ -2239,6 +2239,14 @@ I18N.add('ru', {
   "Into the wreck {x}: {#n} rooms.": "К обломкам {x}: {n} {n|помещение|помещения|помещений}.",
   "Get back to the ship first.": "Сначала вернись на корабль.",
 });
+// 0.12.4: AI spend by kind (AI settings)
+I18N.add('ru', {
+  "chat ${n}": "разговоры ${n}",
+  "reactions ${n}": "реакции ${n}",
+  "scenes ${n}": "сцены ${n}",
+  "memory ${n}": "память ${n}",
+  "other ${n}": "другое ${n}",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4028,6 +4036,14 @@ I18N.add('uk', {
   "Into the wreck {x}: {#n} rooms.": "До уламків {x}: {n} {n|приміщення|приміщення|приміщень}.",
   "Get back to the ship first.": "Спершу повернися на корабель.",
 });
+// 0.12.4: AI spend by kind (AI settings)
+I18N.add('uk', {
+  "chat ${n}": "розмови ${n}",
+  "reactions ${n}": "реакції ${n}",
+  "scenes ${n}": "сцени ${n}",
+  "memory ${n}": "памʼять ${n}",
+  "other ${n}": "інше ${n}",
+});
 
 </script>
 <script>
@@ -4036,7 +4052,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.4.148';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.4.149';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -4732,7 +4748,7 @@ I18N.add('uk', {
     if (c.stage !== from) {
       const up = STAGES.indexOf(c.stage) > STAGES.indexOf(from);
       if (up) celebrate(state, 'the two of you growing closer');
-      pushCompanionEvent(state, 'stage', 3, `Your relationship with the captain has changed: ${up ? 'you grew closer and are now' : 'you drifted apart and are now'} ${c.stage} (before: ${from}).`, { from, to: c.stage, fact: STAGE_FACT[c.stage] });
+      pushCompanionEvent(state, 'stage', 3, `Your relationship with the captain has changed: ${up ? 'you grew closer and are now' : 'you drifted apart and are now'} ${c.stage} (before: ${from}).`, { from, to: c.stage, fact: STAGE_FACT[c.stage], close: true });
     }
     return c.stage;
   }
@@ -5829,6 +5845,9 @@ I18N.add('uk', {
       loves: lovesIt(state, key), first: !!TOGETHER_FIRSTS[key] && !(T.moments || []).some(m => m.key === key) ? TOGETHER_FIRSTS[key] : null,
       where: A.anywhere ? ROOMS[A.room] : null, intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null }] };
   }
+  // 0.12.4: closeness keeps the full prompt and a full reply (an intimate or romantic time together)
+  function isClose(key) { const A = ACTIVITIES[key]; return !!(A && (A.intimate || A.anywhere || (A.tags || []).includes('romantic'))); }
+  function closeNow(state) { const a = state.act; return !!(a && a.type === 'together' && isClose(a.key)); }
   // ---------- 0.9.2: ship watches — the phase of the game day ----------
   const WATCHES = ['morning', 'day', 'evening', 'night'];
   function watchView(state) {
@@ -9106,6 +9125,8 @@ I18N.add('uk', {
         if (e.type === 'herDressed' || e.type === 'together' || e.type === 'contractDone') extra.noteKind = 'want';
         if (e.type === 'togetherNo' || e.type === 'cabinAsk' || (e.type === 'cabinShare' && e.line)) extra.noteKind = 'roll';
         if (e.type === 'cabinOffer' || e.type === 'cabinShare' && e.yes) extra.noteKind = 'want';
+        // 0.12.4: closeness keeps the full prompt and a full reply (an intimate or romantic time together, the cabin, a new stage)
+        if ((e.type === 'together' || e.type === 'togetherStart') && (isClose(e.key) || e.where) || ['cabinOffer', 'cabinShare', 'cabinAsk', 'stage'].includes(e.type)) extra.close = true;
         pushCompanionEvent(state, e.type, importance, text, extra);
       }
       // relationship changes from an encounter or a gift: their own coloured lines, after the event
@@ -9822,7 +9843,7 @@ I18N.add('uk', {
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
-    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
+    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, isClose, closeNow, ritualsView, ritualsTick, herSkills, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
@@ -9884,6 +9905,9 @@ I18N.add('uk', {
     journalsMax: 3,
     replyTokens: 1500,     // headroom: you pay only for tokens actually generated
     smallReactTokens: 500, // reactions to small things stay short (cut cleanly at a sentence if needed; 350 cut too often)
+    liteHistory: 4,        // 0.12.4 (owner 04.12, to spend less): automatic reactions and plain scenes see only the last few lines
+    liteFacts: 0.07,       // ... and fewer facts (a share of the budget; full prompts use 0.12)
+    shortChat: 200,        // a plain line shorter than this (no attempt, nothing close going on) gets a short answer
   };
 
   // ---------- data ----------
@@ -10375,7 +10399,9 @@ I18N.add('uk', {
   }
 
   function buildPrompt(ctx) {
-    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null, report = '' } = ctx;
+    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null, report = '', lite = false, brief = false } = ctx;
+    // lite (0.12.4): an automatic reaction or a plain scene — the same opening (so the provider's prompt cache still hits),
+    // fewer facts, a short history, no initiative / will / overused-phrase sections, and a short answer asked for.
     const budget = settings.contextChars || CFG.contextChars;
     const name = c.name || 'Companion';
     const recentMsgs = mem.messages.slice(-4).map(m => m.text).join(' ');
@@ -10442,7 +10468,7 @@ I18N.add('uk', {
       sumBlock = `## What happened before (your long-term memory, oldest first)\n${lines.join('\n')}`;
     }
 
-    const facts = selectFacts(mem, recent, Math.floor(budget * 0.12));
+    const facts = selectFacts(mem, recent, Math.floor(budget * (lite ? CFG.liteFacts : 0.12)));
     const factBlock = facts.length ? `## Things you know\n${facts.map(f => '- ' + f.text).join('\n')}` : '';
 
     const js = triggeredJournals(mem, recent);
@@ -10453,6 +10479,10 @@ I18N.add('uk', {
 
     const task = mode === 'report'
       ? `## Task\nThe captain asked you for a report. Below are the game's exact numbers since your last report. Comment on them in character, in a few sentences: what went well, what worries you, what you want next. Use ONLY these numbers (you may skip any); never invent points, scores or percentages.\n${report}`
+      : mode === 'react' && lite && events.some(e => e.type === 'togetherStart')
+      ? `## Task\nThe moment with the captain starts now (see recent events). Play its opening as a short scene in character: 3-5 sentences, mostly what you say and do, with a small detail of the place. Do not add events (no alarms, readings or surprises). You are right there with the player. Do not ask the player to type anything.`
+      : mode === 'react' && lite
+      ? `## Task\nSomething just happened (see recent events). React to it in character, and only to the listed events: do not add new ones (no alarms, readings or surprises). Keep it short: one or two sentences for small or routine things; at most four for something that really matters (a first time, real danger, a personal gift). You are right there with the player. Do not ask the player to type anything.`
       : mode === 'react'
       ? `## Task\nSomething just happened (see recent events). React to it in character, and only to the listed events: do not add new ones (no alarms, readings or surprises). Match the length to how much it matters: small or repeated things get one short line; meaningful moments (a personal gift, a first time, real danger) deserve a fuller reaction of a few sentences. You are right there with the player. Do not ask the player to type anything.`
       : '';
@@ -10477,14 +10507,19 @@ I18N.add('uk', {
     const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
       `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
       `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
-    const system = [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
+    const briefBlock = brief ? '## Length\nThe captain said something short and everyday: answer in 2-4 sentences, mostly speech. (A longer, fuller reply is for moments that matter: feelings, closeness, a big event, or a long message from the captain.)' : '';
+    const openBlock = openings.length ? `## Your last openings (start differently this time)\n${openings.map(o => '- ' + o + '…').join('\n')}` : '';
+    const system = (lite
+      ? [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, task, openBlock, langBlock]
+      : [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, repeatBlock, briefBlock, langBlock]).filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');
     const history = []; let used = system.length + userText.length;
     for (let i = convo.length - 1; i >= 0; i--) {
       const m = convo[i];
-      if (history.length >= CFG.minHistory && used + m.text.length > budget) break;
+      if (lite && history.length >= CFG.liteHistory) break;
+      if (!lite && history.length >= CFG.minHistory && used + m.text.length > budget) break;
       history.unshift({ role: m.role, content: m.text });
       used += m.text.length;
     }
@@ -10493,7 +10528,7 @@ I18N.add('uk', {
     // a bare "(ship event)" here made the model invent alarms and sensor contacts; tell it exactly what happened
     else if (mode === 'report') messages.push({ role: 'user', content: '(The captain asks you for a report.)' });
     else messages.push({ role: 'user', content: `(What just happened, and nothing else: ${events.map(e => e.text).join(' ') || 'nothing new'})` });
-    return { messages, stats: { chars: used, history: history.length, summaries: sums.length, facts: facts.length, journals: js.map(j => j.id) } };
+    return { messages, stats: { lite, brief, chars: used, history: history.length, summaries: sums.length, facts: facts.length, journals: js.map(j => j.id) } };
   }
 
   // ---------- guard: the model must not invent world events ----------
@@ -10692,8 +10727,11 @@ I18N.add('uk', {
       }
     }
 
-    async function talk(mode, userText, game, rel, events, check, report) {
-      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check, report });
+    // 0.12.4: what may be light — an automatic reaction or a plain scene; never closeness (an intimate or romantic time together)
+    const isLite = (mode, events) => mode === 'react' && !(events || []).some(e => e.close);
+    async function talk(mode, userText, game, rel, events, check, report, brief) {
+      const lite = isLite(mode, events);
+      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check, report, lite, brief: !!brief });
       // small things (a repeated gift, routine events) get a short reaction: the cap enforces what the prompt asks
       const small = mode === 'react' && !(events || []).some(e => e.importance >= 3);
       const maxTokens = small ? CFG.smallReactTokens : CFG.replyTokens;
@@ -10711,7 +10749,7 @@ I18N.add('uk', {
         built.stats.inventedRetry = true;
       }
       const recent = recentOpenings(mem, 3);
-      if (parsed.text && repeatsOpening(parsed.text, recent)) {
+      if (parsed.text && !lite && repeatsOpening(parsed.text, recent)) {   // a light reaction is not worth a second call for that
         const retry = built.messages.slice();
         retry[0] = { role: 'system', content: retry[0].content + `\n\nYour draft started exactly like a previous reply ("${parsed.text.split(/\s+/).slice(0, 6).join(' ')}…"). Write a new reply that starts in a completely different way.` };
         const res2 = await llm.complete(retry, { maxTokens, temperature: 1.0 });
@@ -10812,7 +10850,9 @@ I18N.add('uk', {
         }
       }
       rememberEvents(events);
-      const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check);
+      // 0.12.4: a short everyday line gets a short answer; an attempt, closeness, a long message or a big event keeps the full reply
+      const brief = !check && !(cls && cls.activity) && !opt.full && text.length < CFG.shortChat && !(events || []).some(e => e.importance >= 3 || e.close);
+      const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check, '', brief);
       const cost = (res.cost || 0) + extraCost;
       const classified = cls ? { attempt: cls.attempt, tokens: cls.tokens, cost: cls.cost } : null;
       if (!parsed.text) return { error: 'The model returned an empty reply.', cost, check, classified, cut: cutInfo(res), usage: usageOf(res) };
@@ -10837,7 +10877,8 @@ I18N.add('uk', {
       remember('assistant', parsed.text, { react: true });
       // what an event does to the relationship is decided by the game (shared-life rules), not by the model's mood
       const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
-      return { text: parsed.text, meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res) };
+      const kind = events.some(e => e.type === 'togetherStart' || (e.type === 'together' && e.importance >= 3)) ? 'scene' : 'react';
+      return { text: parsed.text, meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res), kind, lite: isLite('react', events) };
     }
 
     function transcript(list) {
@@ -11157,7 +11198,7 @@ function ensureBarks() {
   if (live() && !canSpend()) { cb.barks = Object.assign({}, Companion.DEFAULT_BARKS); return; }
   barksBusy = true;
   comp.combatBarks().then(r => {
-    addSpend(r.cost);
+    addSpend(r.cost, 'react');
     if (state.encounter && state.encounter.combat) { state.encounter.combat.barks = r.barks; save(); combatKey = ''; render(); }
   }).finally(() => { barksBusy = false; });
 }
@@ -12201,8 +12242,12 @@ function ensureCompanion() {
 function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
 function setKey(k) { try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) {} }
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-function spent() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? Number(j.usd) || 0 : 0; } catch (e) { return 0; } }
-function addSpend(c) { if (!c) return; try { localStorage.setItem(SPEND_KEY, JSON.stringify({ date: today(), usd: spent() + c })); } catch (e) {} }
+function spendDay() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? j : { date: today(), usd: 0 }; } catch (e) { return { date: today(), usd: 0 }; } }
+function spent() { return Number(spendDay().usd) || 0; }
+// 0.12.4: today's spend by kind: chat (the captain's messages, reports), react (automatic reactions), scene (time together), memory (upkeep), other
+const SPEND_KINDS = [['chat', 'chat'], ['react', 'reactions'], ['scene', 'scenes'], ['memory', 'memory'], ['other', 'other']];
+function addSpend(c, kind) { if (!c) return; try { const j = spendDay(), by = Object.assign({}, j.by); const k = SPEND_KINDS.some(x => x[0] === kind) ? kind : 'other'; by[k] = (Number(by[k]) || 0) + c; localStorage.setItem(SPEND_KEY, JSON.stringify({ date: today(), usd: spent() + c, by })); } catch (e) {} }
+function spendByKind() { const by = spendDay().by || {}; return SPEND_KINDS.filter(([k]) => by[k] > 0).map(([k, label]) => `${label} $${by[k].toFixed(4)}`).join(' · '); }
 function live() { return !!(state && state.companion && state.companion.settings.provider !== 'stub'); }
 function canSpend() { const st = cs().settings; return st.provider !== 'openrouter' || spent() < (Number(st.dailyLimit) || 0); }
 function makeLLM() {
@@ -12224,7 +12269,7 @@ async function readInterests(fillEditor) {
   interestsBusy = true;
   try {
     const r = await comp.extractInterests(SD.HOOK_KEYS);
-    addSpend(r.cost);
+    addSpend(r.cost, 'memory');
     if (fillEditor && $('ce-interests')) { $('ce-interests').value = Companion.interestsToText(r.list); whyEl().textContent = r.list.length ? 'Suggested from the sheet. Check them and tap Save.' : 'Nothing fitting found in the sheet.'; }
     else { cs().character.interests = r.list; save(); renderAllChat(); }
   } catch (e) { if (fillEditor) whyEl().textContent = 'Could not read interests: ' + e.message; }
@@ -12267,8 +12312,8 @@ async function sendChat(text, inputEl) {
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })) });
-    addSpend(r.cost);
+      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state) });
+    addSpend(r.cost, 'chat');
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
     else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; if (seen0 != null) state.companion.seen = seen0; }
@@ -12278,7 +12323,7 @@ async function sendChat(text, inputEl) {
     }
     save();
     if (!r.blocked && !r.error) {
-      comp.maintain().then(m => { addSpend(m.cost); save(); renderAllChat(); }).catch(e => note('Memory upkeep failed: ' + e.message, 'bad'));
+      comp.maintain().then(m => { addSpend(m.cost, 'memory'); save(); renderAllChat(); }).catch(e => note('Memory upkeep failed: ' + e.message, 'bad'));
     }
   } catch (e) { note('Comms down: ' + e.message, 'bad'); failed = true; if (seen0 != null) state.companion.seen = seen0; save(); }
   finally {
@@ -12310,7 +12355,7 @@ async function maybeReact(force) {
   const seen0 = c.seen;   // a failed call keeps the events for the next one
   try {
     const r = await comp.react(SD.getState(state), SD.drainEvents(state), SD.relView(state));
-    addSpend(r.cost);
+    addSpend(r.cost, r.kind || 'react');
     trackUsage(r);
     if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); }
     save();
@@ -12431,7 +12476,7 @@ async function askReport() {
   try {
     const text = SD.reportText(SD.reportData(state));
     const r = await comp.report(text, SD.getState(state), SD.relView(state), SD.drainEvents(state));
-    addSpend(r.cost); trackUsage(r);
+    addSpend(r.cost, 'chat'); trackUsage(r);
     if (r.error) note('No report: ' + r.error, 'bad');
     else { SD.resetLedger(state); SD.applyCompanionMeta(state, r.meta); }
     save();
@@ -12737,7 +12782,7 @@ function aiSettingsHTML() {
       <p id="ai-price" style="margin-top:4px">${m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''}</p>
       <div class="btns one">${button(models.length ? `Reload model list (${models.length})` : 'Load model list', loadModels)}</div>
       <label class="f" for="ai-limit">Daily spending limit, USD</label><input id="ai-limit" type="number" min="0" step="0.1" value="${esc(st.dailyLimit)}">
-      <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>
+      <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>${spendByKind() ? `<p style="margin-top:2px;opacity:.75">${spendByKind()}</p>` : ''}
     </div>
     <div id="ai-kb" ${st.provider === 'kobold' ? '' : 'hidden'}>
       <label class="f" for="ai-url">KoboldCpp address</label><input id="ai-url" value="${esc(st.koboldUrl)}">

@@ -1787,3 +1787,11 @@ I18N.add('ru', {
   "Into the wreck {x}: {#n} rooms.": "К обломкам {x}: {n} {n|помещение|помещения|помещений}.",
   "Get back to the ship first.": "Сначала вернись на корабль.",
 });
+// 0.12.4: AI spend by kind (AI settings)
+I18N.add('ru', {
+  "chat ${n}": "разговоры ${n}",
+  "reactions ${n}": "реакции ${n}",
+  "scenes ${n}": "сцены ${n}",
+  "memory ${n}": "память ${n}",
+  "other ${n}": "другое ${n}",
+});

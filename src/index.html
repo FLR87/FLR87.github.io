@@ -482,7 +482,7 @@ function ensureBarks() {
   if (live() && !canSpend()) { cb.barks = Object.assign({}, Companion.DEFAULT_BARKS); return; }
   barksBusy = true;
   comp.combatBarks().then(r => {
-    addSpend(r.cost);
+    addSpend(r.cost, 'react');
     if (state.encounter && state.encounter.combat) { state.encounter.combat.barks = r.barks; save(); combatKey = ''; render(); }
   }).finally(() => { barksBusy = false; });
 }

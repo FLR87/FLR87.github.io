@@ -25,6 +25,9 @@
     journalsMax: 3,
     replyTokens: 1500,     // headroom: you pay only for tokens actually generated
     smallReactTokens: 500, // reactions to small things stay short (cut cleanly at a sentence if needed; 350 cut too often)
+    liteHistory: 4,        // 0.12.4 (owner 04.12, to spend less): automatic reactions and plain scenes see only the last few lines
+    liteFacts: 0.07,       // ... and fewer facts (a share of the budget; full prompts use 0.12)
+    shortChat: 200,        // a plain line shorter than this (no attempt, nothing close going on) gets a short answer
   };
 
   // ---------- data ----------
@@ -516,7 +519,9 @@
   }
 
   function buildPrompt(ctx) {
-    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null, report = '' } = ctx;
+    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null, report = '', lite = false, brief = false } = ctx;
+    // lite (0.12.4): an automatic reaction or a plain scene — the same opening (so the provider's prompt cache still hits),
+    // fewer facts, a short history, no initiative / will / overused-phrase sections, and a short answer asked for.
     const budget = settings.contextChars || CFG.contextChars;
     const name = c.name || 'Companion';
     const recentMsgs = mem.messages.slice(-4).map(m => m.text).join(' ');
@@ -583,7 +588,7 @@
       sumBlock = `## What happened before (your long-term memory, oldest first)\n${lines.join('\n')}`;
     }
 
-    const facts = selectFacts(mem, recent, Math.floor(budget * 0.12));
+    const facts = selectFacts(mem, recent, Math.floor(budget * (lite ? CFG.liteFacts : 0.12)));
     const factBlock = facts.length ? `## Things you know\n${facts.map(f => '- ' + f.text).join('\n')}` : '';
 
     const js = triggeredJournals(mem, recent);
@@ -594,6 +599,10 @@
 
     const task = mode === 'report'
       ? `## Task\nThe captain asked you for a report. Below are the game's exact numbers since your last report. Comment on them in character, in a few sentences: what went well, what worries you, what you want next. Use ONLY these numbers (you may skip any); never invent points, scores or percentages.\n${report}`
+      : mode === 'react' && lite && events.some(e => e.type === 'togetherStart')
+      ? `## Task\nThe moment with the captain starts now (see recent events). Play its opening as a short scene in character: 3-5 sentences, mostly what you say and do, with a small detail of the place. Do not add events (no alarms, readings or surprises). You are right there with the player. Do not ask the player to type anything.`
+      : mode === 'react' && lite
+      ? `## Task\nSomething just happened (see recent events). React to it in character, and only to the listed events: do not add new ones (no alarms, readings or surprises). Keep it short: one or two sentences for small or routine things; at most four for something that really matters (a first time, real danger, a personal gift). You are right there with the player. Do not ask the player to type anything.`
       : mode === 'react'
       ? `## Task\nSomething just happened (see recent events). React to it in character, and only to the listed events: do not add new ones (no alarms, readings or surprises). Match the length to how much it matters: small or repeated things get one short line; meaningful moments (a personal gift, a first time, real danger) deserve a fuller reaction of a few sentences. You are right there with the player. Do not ask the player to type anything.`
       : '';
@@ -618,14 +627,19 @@
     const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
       `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
       `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
-    const system = [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, repeatBlock, langBlock].filter(Boolean).join('\n\n');
+    const briefBlock = brief ? '## Length\nThe captain said something short and everyday: answer in 2-4 sentences, mostly speech. (A longer, fuller reply is for moments that matter: feelings, closeness, a big event, or a long message from the captain.)' : '';
+    const openBlock = openings.length ? `## Your last openings (start differently this time)\n${openings.map(o => '- ' + o + '…').join('\n')}` : '';
+    const system = (lite
+      ? [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, task, openBlock, langBlock]
+      : [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, repeatBlock, briefBlock, langBlock]).filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');
     const history = []; let used = system.length + userText.length;
     for (let i = convo.length - 1; i >= 0; i--) {
       const m = convo[i];
-      if (history.length >= CFG.minHistory && used + m.text.length > budget) break;
+      if (lite && history.length >= CFG.liteHistory) break;
+      if (!lite && history.length >= CFG.minHistory && used + m.text.length > budget) break;
       history.unshift({ role: m.role, content: m.text });
       used += m.text.length;
     }
@@ -634,7 +648,7 @@
     // a bare "(ship event)" here made the model invent alarms and sensor contacts; tell it exactly what happened
     else if (mode === 'report') messages.push({ role: 'user', content: '(The captain asks you for a report.)' });
     else messages.push({ role: 'user', content: `(What just happened, and nothing else: ${events.map(e => e.text).join(' ') || 'nothing new'})` });
-    return { messages, stats: { chars: used, history: history.length, summaries: sums.length, facts: facts.length, journals: js.map(j => j.id) } };
+    return { messages, stats: { lite, brief, chars: used, history: history.length, summaries: sums.length, facts: facts.length, journals: js.map(j => j.id) } };
   }
 
   // ---------- guard: the model must not invent world events ----------
@@ -833,8 +847,11 @@
       }
     }
 
-    async function talk(mode, userText, game, rel, events, check, report) {
-      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check, report });
+    // 0.12.4: what may be light — an automatic reaction or a plain scene; never closeness (an intimate or romantic time together)
+    const isLite = (mode, events) => mode === 'react' && !(events || []).some(e => e.close);
+    async function talk(mode, userText, game, rel, events, check, report, brief) {
+      const lite = isLite(mode, events);
+      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check, report, lite, brief: !!brief });
       // small things (a repeated gift, routine events) get a short reaction: the cap enforces what the prompt asks
       const small = mode === 'react' && !(events || []).some(e => e.importance >= 3);
       const maxTokens = small ? CFG.smallReactTokens : CFG.replyTokens;
@@ -852,7 +869,7 @@
         built.stats.inventedRetry = true;
       }
       const recent = recentOpenings(mem, 3);
-      if (parsed.text && repeatsOpening(parsed.text, recent)) {
+      if (parsed.text && !lite && repeatsOpening(parsed.text, recent)) {   // a light reaction is not worth a second call for that
         const retry = built.messages.slice();
         retry[0] = { role: 'system', content: retry[0].content + `\n\nYour draft started exactly like a previous reply ("${parsed.text.split(/\s+/).slice(0, 6).join(' ')}…"). Write a new reply that starts in a completely different way.` };
         const res2 = await llm.complete(retry, { maxTokens, temperature: 1.0 });
@@ -953,7 +970,9 @@
         }
       }
       rememberEvents(events);
-      const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check);
+      // 0.12.4: a short everyday line gets a short answer; an attempt, closeness, a long message or a big event keeps the full reply
+      const brief = !check && !(cls && cls.activity) && !opt.full && text.length < CFG.shortChat && !(events || []).some(e => e.importance >= 3 || e.close);
+      const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check, '', brief);
       const cost = (res.cost || 0) + extraCost;
       const classified = cls ? { attempt: cls.attempt, tokens: cls.tokens, cost: cls.cost } : null;
       if (!parsed.text) return { error: 'The model returned an empty reply.', cost, check, classified, cut: cutInfo(res), usage: usageOf(res) };
@@ -978,7 +997,8 @@
       remember('assistant', parsed.text, { react: true });
       // what an event does to the relationship is decided by the game (shared-life rules), not by the model's mood
       const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
-      return { text: parsed.text, meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res) };
+      const kind = events.some(e => e.type === 'togetherStart' || (e.type === 'together' && e.importance >= 3)) ? 'scene' : 'react';
+      return { text: parsed.text, meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res), kind, lite: isLite('react', events) };
     }
 
     function transcript(list) {

@@ -1972,6 +1972,14 @@ I18N.add('ru', {
   "Into the wreck {x}: {#n} rooms.": "К обломкам {x}: {n} {n|помещение|помещения|помещений}.",
   "Get back to the ship first.": "Сначала вернись на корабль.",
 });
+// 0.12.4: AI spend by kind (AI settings)
+I18N.add('ru', {
+  "chat ${n}": "разговоры ${n}",
+  "reactions ${n}": "реакции ${n}",
+  "scenes ${n}": "сцены ${n}",
+  "memory ${n}": "память ${n}",
+  "other ${n}": "другое ${n}",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -3760,4 +3768,12 @@ I18N.add('uk', {
   "You ran for it": "Довелося тікати",
   "Into the wreck {x}: {#n} rooms.": "До уламків {x}: {n} {n|приміщення|приміщення|приміщень}.",
   "Get back to the ship first.": "Спершу повернися на корабель.",
+});
+// 0.12.4: AI spend by kind (AI settings)
+I18N.add('uk', {
+  "chat ${n}": "розмови ${n}",
+  "reactions ${n}": "реакції ${n}",
+  "scenes ${n}": "сцени ${n}",
+  "memory ${n}": "памʼять ${n}",
+  "other ${n}": "інше ${n}",
 });

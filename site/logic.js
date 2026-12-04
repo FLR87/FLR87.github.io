@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.4.148';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.4.149';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -699,7 +699,7 @@
     if (c.stage !== from) {
       const up = STAGES.indexOf(c.stage) > STAGES.indexOf(from);
       if (up) celebrate(state, 'the two of you growing closer');
-      pushCompanionEvent(state, 'stage', 3, `Your relationship with the captain has changed: ${up ? 'you grew closer and are now' : 'you drifted apart and are now'} ${c.stage} (before: ${from}).`, { from, to: c.stage, fact: STAGE_FACT[c.stage] });
+      pushCompanionEvent(state, 'stage', 3, `Your relationship with the captain has changed: ${up ? 'you grew closer and are now' : 'you drifted apart and are now'} ${c.stage} (before: ${from}).`, { from, to: c.stage, fact: STAGE_FACT[c.stage], close: true });
     }
     return c.stage;
   }
@@ -1796,6 +1796,9 @@
       loves: lovesIt(state, key), first: !!TOGETHER_FIRSTS[key] && !(T.moments || []).some(m => m.key === key) ? TOGETHER_FIRSTS[key] : null,
       where: A.anywhere ? ROOMS[A.room] : null, intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null }] };
   }
+  // 0.12.4: closeness keeps the full prompt and a full reply (an intimate or romantic time together)
+  function isClose(key) { const A = ACTIVITIES[key]; return !!(A && (A.intimate || A.anywhere || (A.tags || []).includes('romantic'))); }
+  function closeNow(state) { const a = state.act; return !!(a && a.type === 'together' && isClose(a.key)); }
   // ---------- 0.9.2: ship watches — the phase of the game day ----------
   const WATCHES = ['morning', 'day', 'evening', 'night'];
   function watchView(state) {
@@ -5073,6 +5076,8 @@
         if (e.type === 'herDressed' || e.type === 'together' || e.type === 'contractDone') extra.noteKind = 'want';
         if (e.type === 'togetherNo' || e.type === 'cabinAsk' || (e.type === 'cabinShare' && e.line)) extra.noteKind = 'roll';
         if (e.type === 'cabinOffer' || e.type === 'cabinShare' && e.yes) extra.noteKind = 'want';
+        // 0.12.4: closeness keeps the full prompt and a full reply (an intimate or romantic time together, the cabin, a new stage)
+        if ((e.type === 'together' || e.type === 'togetherStart') && (isClose(e.key) || e.where) || ['cabinOffer', 'cabinShare', 'cabinAsk', 'stage'].includes(e.type)) extra.close = true;
         pushCompanionEvent(state, e.type, importance, text, extra);
       }
       // relationship changes from an encounter or a gift: their own coloured lines, after the event
@@ -5789,7 +5794,7 @@
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
-    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, ritualsView, ritualsTick, herSkills, herDroneLevel,
+    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, isClose, closeNow, ritualsView, ritualsTick, herSkills, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,

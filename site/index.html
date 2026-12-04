@@ -264,9 +264,9 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.12.4.148"></script>
-<script src="logic.js?v=0.12.4.148"></script>
-<script src="companion.js?v=0.12.4.148"></script>
+<script src="i18n.js?v=0.12.4.149"></script>
+<script src="logic.js?v=0.12.4.149"></script>
+<script src="companion.js?v=0.12.4.149"></script>
 <script>
 (function () {
 'use strict';
@@ -476,7 +476,7 @@ function ensureBarks() {
   if (live() && !canSpend()) { cb.barks = Object.assign({}, Companion.DEFAULT_BARKS); return; }
   barksBusy = true;
   comp.combatBarks().then(r => {
-    addSpend(r.cost);
+    addSpend(r.cost, 'react');
     if (state.encounter && state.encounter.combat) { state.encounter.combat.barks = r.barks; save(); combatKey = ''; render(); }
   }).finally(() => { barksBusy = false; });
 }
@@ -1520,8 +1520,12 @@ function ensureCompanion() {
 function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
 function setKey(k) { try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) {} }
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-function spent() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? Number(j.usd) || 0 : 0; } catch (e) { return 0; } }
-function addSpend(c) { if (!c) return; try { localStorage.setItem(SPEND_KEY, JSON.stringify({ date: today(), usd: spent() + c })); } catch (e) {} }
+function spendDay() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? j : { date: today(), usd: 0 }; } catch (e) { return { date: today(), usd: 0 }; } }
+function spent() { return Number(spendDay().usd) || 0; }
+// 0.12.4: today's spend by kind: chat (the captain's messages, reports), react (automatic reactions), scene (time together), memory (upkeep), other
+const SPEND_KINDS = [['chat', 'chat'], ['react', 'reactions'], ['scene', 'scenes'], ['memory', 'memory'], ['other', 'other']];
+function addSpend(c, kind) { if (!c) return; try { const j = spendDay(), by = Object.assign({}, j.by); const k = SPEND_KINDS.some(x => x[0] === kind) ? kind : 'other'; by[k] = (Number(by[k]) || 0) + c; localStorage.setItem(SPEND_KEY, JSON.stringify({ date: today(), usd: spent() + c, by })); } catch (e) {} }
+function spendByKind() { const by = spendDay().by || {}; return SPEND_KINDS.filter(([k]) => by[k] > 0).map(([k, label]) => `${label} $${by[k].toFixed(4)}`).join(' · '); }
 function live() { return !!(state && state.companion && state.companion.settings.provider !== 'stub'); }
 function canSpend() { const st = cs().settings; return st.provider !== 'openrouter' || spent() < (Number(st.dailyLimit) || 0); }
 function makeLLM() {
@@ -1543,7 +1547,7 @@ async function readInterests(fillEditor) {
   interestsBusy = true;
   try {
     const r = await comp.extractInterests(SD.HOOK_KEYS);
-    addSpend(r.cost);
+    addSpend(r.cost, 'memory');
     if (fillEditor && $('ce-interests')) { $('ce-interests').value = Companion.interestsToText(r.list); whyEl().textContent = r.list.length ? 'Suggested from the sheet. Check them and tap Save.' : 'Nothing fitting found in the sheet.'; }
     else { cs().character.interests = r.list; save(); renderAllChat(); }
   } catch (e) { if (fillEditor) whyEl().textContent = 'Could not read interests: ' + e.message; }
@@ -1586,8 +1590,8 @@ async function sendChat(text, inputEl) {
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })) });
-    addSpend(r.cost);
+      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state) });
+    addSpend(r.cost, 'chat');
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
     else if (r.error) { note('No reply: ' + r.error, 'bad'); failed = true; if (seen0 != null) state.companion.seen = seen0; }
@@ -1597,7 +1601,7 @@ async function sendChat(text, inputEl) {
     }
     save();
     if (!r.blocked && !r.error) {
-      comp.maintain().then(m => { addSpend(m.cost); save(); renderAllChat(); }).catch(e => note('Memory upkeep failed: ' + e.message, 'bad'));
+      comp.maintain().then(m => { addSpend(m.cost, 'memory'); save(); renderAllChat(); }).catch(e => note('Memory upkeep failed: ' + e.message, 'bad'));
     }
   } catch (e) { note('Comms down: ' + e.message, 'bad'); failed = true; if (seen0 != null) state.companion.seen = seen0; save(); }
   finally {
@@ -1629,7 +1633,7 @@ async function maybeReact(force) {
   const seen0 = c.seen;   // a failed call keeps the events for the next one
   try {
     const r = await comp.react(SD.getState(state), SD.drainEvents(state), SD.relView(state));
-    addSpend(r.cost);
+    addSpend(r.cost, r.kind || 'react');
     trackUsage(r);
     if (r.text) { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); }
     save();
@@ -1750,7 +1754,7 @@ async function askReport() {
   try {
     const text = SD.reportText(SD.reportData(state));
     const r = await comp.report(text, SD.getState(state), SD.relView(state), SD.drainEvents(state));
-    addSpend(r.cost); trackUsage(r);
+    addSpend(r.cost, 'chat'); trackUsage(r);
     if (r.error) note('No report: ' + r.error, 'bad');
     else { SD.resetLedger(state); SD.applyCompanionMeta(state, r.meta); }
     save();
@@ -2056,7 +2060,7 @@ function aiSettingsHTML() {
       <p id="ai-price" style="margin-top:4px">${m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''}</p>
       <div class="btns one">${button(models.length ? `Reload model list (${models.length})` : 'Load model list', loadModels)}</div>
       <label class="f" for="ai-limit">Daily spending limit, USD</label><input id="ai-limit" type="number" min="0" step="0.1" value="${esc(st.dailyLimit)}">
-      <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>
+      <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>${spendByKind() ? `<p style="margin-top:2px;opacity:.75">${spendByKind()}</p>` : ''}
     </div>
     <div id="ai-kb" ${st.provider === 'kobold' ? '' : 'hidden'}>
       <label class="f" for="ai-url">KoboldCpp address</label><input id="ai-url" value="${esc(st.koboldUrl)}">

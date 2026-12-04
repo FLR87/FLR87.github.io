@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.12.4.148** · Sorties into wrecks: 8-16 rooms on foot, suit air, hazards on skill rolls, scavengers, Lyra beside you with orders (also in the fight on foot) · 2026-12-04
+Build: **0.12.4.149** · Sorties into wrecks: 8-16 rooms on foot, suit air, hazards on skill rolls, scavengers, Lyra beside you with orders (also in the fight on foot) · 2026-12-04
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -54,7 +54,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 ## How to build and test
 ```
 node tests/logic.test.js      # logic tests (213)
-node tests/companion.test.js  # companion + contract tests (75)
+node tests/companion.test.js  # companion + contract tests (79)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
 node build.js                 # -> dist/spacedream-v<BUILD>.html, dist/spacedream.html, site/
@@ -102,6 +102,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - Owner's request 04.12: "⏩ Skip to the end" for the workbench too (the map panel and the busy workbench card): the same game time passes at once through the same ticks (`skipAct(type)`, `skipTogether` kept); checked in `ui.craft`.
 - Fix (owner's screenshot 04.12, "Comms down: Failed to fetch"): when a call to the model fails (no connection), the events she had not heard are no longer lost — they wait for her next reaction or chat reply.
 - Fix (owner's note 04.12): buying a room from the interior did not update the credits in the header until the screen changed — `render()` now refreshes them in every mode (checked in `ui.interior`).
+- Owner's request 04.12, spending less on AI without losing the spirit: automatic reactions and plain scenes of time together (coffee, cooking, music, drones, stars, the nebula, the garden, a drink, cards, projects) get a light prompt (`buildPrompt({ lite })`: the same opening word for word so the provider's prompt cache still hits; fewer facts, the last 4 lines of history, no initiative / will / overused-phrase sections; no second call for a repeated opening) and are asked for short answers (1-2 sentences for routine things, at most 4 for what matters; a plain scene opens in 3-5 sentences). A short everyday line from the captain (no attempt, under 200 characters, nothing big or close going on) is asked for 2-4 sentences. Closeness stays full: romantic and intimate activities (`isClose`, `closeNow`; events carry `close`), the cabin, a new stage, attempts with a roll, long messages, the report. Measured: a light reaction prompt ~20% smaller; most of the saving is output (expected −25…−35% a day).
+- AI settings show today's spend by kind (chat / reactions / scenes / memory / other; `addSpend(cost, kind)`, `comp.react` returns `kind`).
+- Tests: companion 79 (+4).
 
 ## 0.12.3 — the ship fight on the d20 rule, Lyra as a crewmate (layer 0.12, step 4)
 - `SHIPCHK` (shot / move difficulty offsets, request DC 8, her DC 13, pincer, partial effects); `newCombat` fixes `cb.sk` (the captain's Shooting / Piloting: level, mods, keen, steady, marksman) and `cb.her` (`herCrew`: her levels, trust, the request mods trust / stress, help); `shipRoll` is the d20 for a fighting ship (its dice are the fight's rnd, so `fightOdds` still plays it out without the save) and notes practice in `cb.pend`; `drainPractice` turns it into the captain's skills (`learnFrom`, split out of `check`; auto-play teaches half) and hers (`herPractice`).

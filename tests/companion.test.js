@@ -969,6 +969,61 @@ test('0.11.6: she knows the nebula and the outpost the sensors found, with the k
   assert.ok(/Never invent other wrecks, stations or places/.test(seen));
 });
 
+// ---------- 0.12.4: spending less on AI ----------
+function chatLog(mem, n) { for (let i = 0; i < n; i++) { mem.messages.push({ role: 'user', text: 'Line ' + i + ' from the captain about the ore run today.', t: i }); mem.messages.push({ role: 'assistant', text: 'Reply ' + i + ' from her about the ore, the dust and the long shift.', t: i }); } }
+
+test('0.12.4: a light reaction keeps the same opening (cache) but is smaller, with a short history', () => {
+  const s = SD.newGame(5); const mem = C.newMemory(); chatLog(mem, 10);
+  const ev = [{ type: 'sold', importance: 1, text: 'The captain sold ore.' }];
+  const base = { character: C.defaultCharacter(), memory: mem, settings: {}, game: SD.getState(s), rel: SD.relView(s), events: ev, mode: 'react' };
+  const full = C.buildPrompt(base), lite = C.buildPrompt(Object.assign({}, base, { lite: true }));
+  const fs = full.messages[0].content, ls = lite.messages[0].content;
+  const cut = fs.indexOf('## Right now') > 0 ? fs.indexOf('## Right now') : 2000;
+  assert.strictEqual(ls.slice(0, cut), fs.slice(0, cut), 'the opening (rules, character, key memories) is the same word for word');
+  assert.ok(ls.length < fs.length - 1000, `lite ${ls.length} < full ${fs.length}`);
+  assert.ok(!/## Initiative/.test(ls) && /## Initiative/.test(fs));
+  assert.ok(/one or two sentences/.test(ls));
+  assert.strictEqual(lite.stats.history, 4); assert.ok(full.stats.history > 4);
+});
+
+test('0.12.4: a plain scene is light and short; a romantic or intimate one keeps the full prompt', async () => {
+  const llm = fakeLLM('*She smiles.* Here we go.\n<meta>{"mood":"happy","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>');
+  const { s, comp } = setup(llm);
+  const r = await comp.react(SD.getState(s), [{ type: 'togetherStart', importance: 3, text: 'You and the captain are starting now: coffee.', seq: 1 }], SD.relView(s));
+  assert.strictEqual(r.kind, 'scene'); assert.strictEqual(r.lite, true);
+  assert.ok(/short scene in character: 3-5 sentences/.test(llm.calls[0].messages[0].content));
+  const r2 = await comp.react(SD.getState(s), [{ type: 'togetherStart', importance: 3, text: 'You and the captain are starting now: dance.', close: true, seq: 2 }], SD.relView(s));
+  assert.strictEqual(r2.lite, false);
+  assert.ok(/## Initiative/.test(llm.calls[1].messages[0].content) && !/short scene/.test(llm.calls[1].messages[0].content));
+  const r3 = await comp.react(SD.getState(s), [{ type: 'sold', importance: 1, text: 'The captain sold ore.', seq: 3 }], SD.relView(s));
+  assert.strictEqual(r3.kind, 'react'); assert.strictEqual(r3.lite, true);
+});
+
+test('0.12.4: the game marks closeness on events and on the running activity', () => {
+  assert.ok(SD.isClose('dance') && SD.isClose('love') && SD.isClose('cuddle'));
+  assert.ok(!SD.isClose('coffee') && !SD.isClose('cards') && !SD.isClose('drones'));
+  const s = SD.newGame(3);
+  SD.recordEvents(s, [{ type: 'togetherStart', key: 'coffee', name: 'Coffee and a talk', scene: true }, { type: 'togetherStart', key: 'dance', name: 'Dance', scene: true }]);
+  const ev = s.companion.events.filter(e => e.type === 'togetherStart');
+  assert.strictEqual(ev.length, 2); assert.ok(!ev[0].close); assert.strictEqual(ev[1].close, true);
+  s.act = { type: 'together', key: 'massage', elapsed: 0, duration: 30 }; assert.ok(SD.closeNow(s));
+  s.act = { type: 'together', key: 'cook', elapsed: 0, duration: 30 }; assert.ok(!SD.closeNow(s));
+});
+
+test('0.12.4: a short everyday line gets a short answer; a long one, an attempt or closeness keep the full reply', async () => {
+  const llm = fakeLLM(msgs => msgs[0].content.startsWith('[TASK:CLASSIFY]') ? '{"attempt":false}' : 'Sure.\n<meta>{"mood":"calm","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>');
+  const { s, comp } = setup(llm);
+  const sys = () => llm.calls.filter(c => !c.messages[0].content.startsWith('[TASK:CLASSIFY]')).pop().messages[0].content;
+  await comp.chat('How was your shift?', SD.getState(s), [], SD.relView(s), {});
+  assert.ok(/answer in 2-4 sentences/.test(sys()), 'short line: brief');
+  await comp.chat('How was your shift? '.repeat(14), SD.getState(s), [], SD.relView(s), {});
+  assert.ok(!/answer in 2-4 sentences/.test(sys()), 'long message: full');
+  await comp.chat('Stay with me a bit', SD.getState(s), [], SD.relView(s), { full: true });
+  assert.ok(!/answer in 2-4 sentences/.test(sys()), 'during closeness: full');
+  await comp.chat('Hi', SD.getState(s), [{ type: 'stage', importance: 3, text: 'closer', close: true }], SD.relView(s), {});
+  assert.ok(!/answer in 2-4 sentences/.test(sys()), 'a big event: full');
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {
