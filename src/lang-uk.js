@@ -1928,3 +1928,11 @@ I18N.add('uk', {
   "Picture model (her avatar)": "Модель картинок (її аватар)", "About $0.02 a picture. A model must take a reference image; some refuse a bikini.": "Близько $0.02 за картинку. Модель має приймати картинку-зразок; деякі відмовляються малювати бікіні.",
   "pictures": "картинки",
 });
+// 0.13.2: her outfit picture
+I18N.add('uk', {
+  "Drawing her outfit…": "Малюю її образ…",
+  "Her outfit is drawn when it changes.": "Образ малюється, коли вона перевдягається.",
+  "Her outfit is not drawn: pictures need OpenRouter.": "Образ не намальовано: картинки потребують OpenRouter.",
+  "Shown in her reference picture.": "Показано на її еталонній картинці.",
+  "Her clothes contain content that is not allowed.": "Одяг містить заборонене.",
+});

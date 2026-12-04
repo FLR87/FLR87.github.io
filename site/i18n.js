@@ -2114,6 +2114,14 @@ I18N.add('ru', {
   "Picture model (her avatar)": "Модель картинок (её аватар)", "About $0.02 a picture. A model must take a reference image; some refuse a bikini.": "Около $0.02 за картинку. Модель должна принимать картинку-образец; некоторые отказываются рисовать бикини.",
   "pictures": "картинки",
 });
+// 0.13.2: her outfit picture
+I18N.add('ru', {
+  "Drawing her outfit…": "Рисую её образ…",
+  "Her outfit is drawn when it changes.": "Образ рисуется, когда она переодевается.",
+  "Her outfit is not drawn: pictures need OpenRouter.": "Образ не нарисован: картинкам нужен OpenRouter.",
+  "Shown in her reference picture.": "Показано на её эталонной картинке.",
+  "Her clothes contain content that is not allowed.": "Одежда содержит запрещённое.",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4044,4 +4052,12 @@ I18N.add('uk', {
   "Describe her looks first.": "Спершу опиши її зовнішність.", "Her looks must describe an adult.": "Зовнішність має описувати дорослу.", "Her looks contain content that is not allowed.": "Опис зовнішності містить заборонене.",
   "Picture model (her avatar)": "Модель картинок (її аватар)", "About $0.02 a picture. A model must take a reference image; some refuse a bikini.": "Близько $0.02 за картинку. Модель має приймати картинку-зразок; деякі відмовляються малювати бікіні.",
   "pictures": "картинки",
+});
+// 0.13.2: her outfit picture
+I18N.add('uk', {
+  "Drawing her outfit…": "Малюю її образ…",
+  "Her outfit is drawn when it changes.": "Образ малюється, коли вона перевдягається.",
+  "Her outfit is not drawn: pictures need OpenRouter.": "Образ не намальовано: картинки потребують OpenRouter.",
+  "Shown in her reference picture.": "Показано на її еталонній картинці.",
+  "Her clothes contain content that is not allowed.": "Одяг містить заборонене.",
 });

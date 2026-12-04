@@ -4280,6 +4280,28 @@ test('0.12.11: the gym — a room bought at a station; training together tires n
   s.companion.injury = { until: s.time + 9999 }; assert.ok(/hurt/.test(SD.activityCheck(s, 'train') || ''));
 });
 
+test('0.13.2: outfitLook — her visible things in words for her picture; explicit things are never drawn', () => {
+  const s = SD.newGame(5);
+  let l = SD.outfitLook(s);
+  assert.ok(l.kind === 'usual' && l.key === '@usual' && !l.parts.length, 'nothing worn: her usual clothes');
+  const top = SD.addItem(s, 'craft.top', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Star Jacket', looks: 'a short dark-green flight jacket with star patches', tags: SD.CRAFT.cats.top.tags.concat(['handmade']), named: true });
+  const boots = SD.addItem(s, 'craft.shoes', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Dock Boots', tags: SD.CRAFT.cats.shoes.tags.concat(['handmade']), named: true });
+  SD.wardrobe(s).her.top = top.id; SD.wardrobe(s).her.feet = boots.id;
+  l = SD.outfitLook(s);
+  assert.strictEqual(l.kind, 'worn');
+  assert.ok(l.words.includes('a short dark-green flight jacket with star patches (top)') && l.words.includes('Dock Boots (on her feet)'), JSON.stringify(l.words));
+  const k1 = l.key;
+  SD.wardrobe(s).her.feet = null; SD.wardrobe(s).her.feet = boots.id;
+  assert.strictEqual(SD.outfitLook(s).key, k1, 'the same things, the same key');
+  const lace = SD.addItem(s, 'craft.lingerie', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 40, name: 'Silk Whisper', tags: SD.CRAFT.cats.lingerie.tags.concat(['handmade']), named: true });
+  SD.wardrobe(s).her.underwear = lace.id;
+  l = SD.outfitLook(s);
+  assert.ok(l.key === k1 && l.hidden === 1 && !l.words.some(w => /Silk/.test(w)), 'an explicit thing is left out of the picture');
+  SD.wardrobe(s).her.top = null; SD.wardrobe(s).her.feet = null;
+  l = SD.outfitLook(s);
+  assert.ok(l.kind === 'base' && l.key === '@base', 'only explicit things on: her reference picture stands in');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

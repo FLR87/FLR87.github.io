@@ -435,16 +435,65 @@ const PICKEY = 'spacedream.avatar.ref';
 let picCur = null, picRefs = [], picPick = { list: [], sel: -1, busy: false, color: 'blue', note: '', zoom: null, archive: false };
 function picDB() {
   return new Promise((ok, no) => {
-    try { const r = indexedDB.open('spacedream-pictures', 1); r.onupgradeneeded = () => r.result.createObjectStore('refs', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); }
+    try {
+      const r = indexedDB.open('spacedream-pictures', 2);   // 2 (0.13.2): + 'looks', her pictures in what she wears
+      r.onupgradeneeded = () => { for (const n of ['refs', 'looks']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    } catch (e) { no(e); }
   });
 }
-async function picStore(fn) { const db = await picDB(); return new Promise((ok, no) => { const tx = db.transaction('refs', 'readwrite'), st = tx.objectStore('refs'); const r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); }
+async function picStore(fn, name) { const db = await picDB(), n = name || 'refs'; return new Promise((ok, no) => { const tx = db.transaction(n, 'readwrite'), st = tx.objectStore(n); const r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); }
 async function picLoad() {
   try { picRefs = (await picStore(st => st.getAll())) || []; } catch (e) { picRefs = []; }
   picRefs.sort((a, b) => b.created - a.created);
   let id = null; try { id = localStorage.getItem(PICKEY); } catch (e) {}
   picCur = picRefs.find(x => x.id === id) || null;
-  avKey = '';
+  try { for (const l of (await picStore(st => st.getAll(), 'looks')) || []) lookCache[l.id] = l; } catch (e) {}
+  picReady = true; lookShow();
+}
+// ---------- 0.13.2: her picture in what she wears ----------
+// The look of her visible things (SD.outfitLook) + her reference = one picture, drawn once and kept in this browser;
+// the same look again costs nothing. Drawn only when it shows (her window open, or the big portrait in the journal),
+// with OpenRouter and within the daily limit. Explicit things are never drawn: with only those on, she shows as her reference.
+let lookCache = {}, lookBusy = '', lookFail = {}, picReady = false;   // picReady: the store is read (no drawing before: it may be kept)
+function lookShow() { avKey = ''; if (typeof renderAvatar === 'function') setTimeout(renderAvatar, 0); }   // the window shows the new status / picture
+const DEFAULT_APPEARANCE = Companion.defaultCharacter().appearance;
+function lookNow() {
+  const pic = herPic(); if (!pic) return null;
+  const look = SD.outfitLook(state), c = cs().character;
+  const key = (pic.id || 'builtin') + '#' + look.key + (look.kind === 'usual' ? '#' + (c.appearance || '') : '');
+  return { pic, look, key };
+}
+// what the window shows now: { src, key, missing } (missing: her reference stands in until the look is drawn)
+function herLook() {
+  const k = lookNow(); if (!k) return null;
+  if (k.look.kind === 'base') return { src: k.pic.src, key: k.key };
+  if (lookCache[k.key]) return { src: lookCache[k.key].src, key: k.key, drawn: true };
+  if (k.pic.builtin && k.look.kind === 'usual' && cs().character.appearance === DEFAULT_APPEARANCE && AVATAR_LYRA.usual) return { src: AVATAR_LYRA.usual, key: k.key, builtin: true };
+  return { src: k.pic.src, key: k.key, missing: true };
+}
+function lookCan() { const st = cs().settings; return st.provider === 'openrouter' && !!getKey() && canSpend(); }
+async function lookDraw(force) {
+  const k = lookNow(); if (!picReady || !k || k.look.kind === 'base' || lookBusy) return;
+  if (!force && (lookCache[k.key] || lookFail[k.key] || !herLook().missing)) return;
+  if (!lookCan()) return;
+  const pr = Companion.lookPrompt(cs().character, k.look);
+  if (!pr.ok) { lookFail[k.key] = pr.why; lookShow(); return; }
+  lookBusy = k.key; delete lookFail[k.key]; lookShow();
+  try {
+    const r = await Companion.imageGen({ key: getKey(), model: cs().settings.imageModel || Companion.PIC.model, prompt: pr.prompt, refs: [k.pic.src], seed: 1 + Math.floor(Math.random() * 999999) });
+    addSpend(r.cost, 'picture');
+    const rec = { id: k.key, src: await picShrink(r.src), created: Date.now() };
+    lookCache[k.key] = rec;
+    try { await picStore(st => st.put(rec), 'looks'); } catch (e) {}
+  } catch (e) { lookFail[k.key] = String(e && e.message || e); }
+  lookBusy = ''; lookShow();
+}
+async function lookRedraw() {
+  const k = lookNow(); if (!k || k.look.kind === 'base' || lookBusy || !lookCan()) return;
+  delete lookCache[k.key]; delete lookFail[k.key];
+  try { await picStore(st => st.delete(k.key), 'looks'); } catch (e) {}
+  lookDraw(true);
 }
 // the picture shown for her now: the one picked in this browser, else the built-in one of the default Lyra
 function herPic() {

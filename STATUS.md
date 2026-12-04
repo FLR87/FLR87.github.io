@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.13.1.163** · Her picture: a looks field, four generated variants to pick from (a bikini colour), the built-in Lyra, the archive; the avatar window shows her for real · 2026-12-04
+Build: **0.13.2.166** · Her outfit picture: she is drawn in what she wears (her reference + the look of her visible things), each look drawn once and kept in this browser · 2026-12-04
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,8 +12,9 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.13.1) at a glance
-- **Her picture (0.13.1):** Comms → Character → «Her look»: a «Looks» field (her body and face; the model reads it too; the default Lyra has copper-red hair in a high ponytail, blue-grey eyes, freckles, a slim athletic build), a bikini colour (black / white / red / blue) and «Make 4 variants» (OpenRouter's picture model, Seedream 5.0 Flash by default, about $0.018 each, counted in the daily limit as «pictures»); tap one to pick, tap again to see it big, «Pick this one» makes it her reference, «4 more» draws again; the archive keeps every earlier reference (and the built-in one) to go back to. The default Lyra comes with a built-in picture. The bubble shows her face, the window her full height, the journal header her portrait. Pictures live in this browser (IndexedDB), never in the save. Without OpenRouter the button only says why. The picture model is a field in Settings → Companion AI. Outfits come in 0.13.2.
+## The game today (0.13.2) at a glance
+- **Her outfit picture (0.13.2):** the window and the big journal portrait show her in what she wears. Her picked reference + the look of her visible things (each thing's own looks words or its name) = one picture, drawn by OpenRouter when it first shows (about $0.018, counted as «pictures») and kept in this browser by face + look; the same outfit again costs nothing. ↻ in the window redraws the current look. The default Lyra in her usual clothes has a built-in picture. Explicit things are never drawn: with only those on, she shows in her reference picture. Without OpenRouter her reference stands in and the window says why.
+- **Her picture (0.13.1):** Comms → Character → «Her look»: a «Looks» field (her body and face; the model reads it too; the default Lyra has copper-red hair in a high ponytail, blue-grey eyes, freckles, a slim athletic build), a bikini colour (black / white / red / blue) and «Make 4 variants» (OpenRouter's picture model, Seedream 5.0 Flash by default, about $0.018 each, counted in the daily limit as «pictures»); tap one to pick, tap again to see it big, «Pick this one» makes it her reference, «4 more» draws again; the archive keeps every earlier reference (and the built-in one) to go back to. The default Lyra comes with a built-in picture. The bubble shows her face, the window her full height, the journal header her portrait. Pictures live in this browser (IndexedDB), never in the save. Without OpenRouter the button only says why. The picture model is a field in Settings → Companion AI. Outfits: 0.13.2.
 - **Her avatar window (0.13.0, layer 0.13 «her picture», step 1, the owner approved the preview):** a square bubble with her picture floats over every screen; drag it anywhere, on release it snaps to the nearest side, pushed against the edge it hides by half; a tap opens her full height beside that edge with what she wears (▾ folds, ⇄ the other side); the place is remembered. In the journal it is not floating: the header shows a square portrait, a tap makes it bigger with what she wears (the chat moves down, nothing is covered). In a fight, a sortie and Speed an open window folds and the bubble sits half behind the edge, off the buttons. While you type anywhere it fades and lets taps through. The picture is a drawn placeholder for now.
 - **Gym (0.12.11):** a room fitted at a station (300 cr); "Train together": stress well down, energy down now, the next rest at a station restores half as much again; the captain's Melee learns (its daily cap holds); not while she is hurt; she can invite you there too.
 - **Read or watch together (0.12.10):** in your cabin, with a book or film datachip (a new gift: the classic film, sold at agri stations and the hub) or a ship's log chip from a wreck; the game picks something you have not shared yet; a new one becomes a fact in her memory ("we watched … together"), a topic to talk about; once shared, it is "again".
@@ -42,7 +43,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 
 ## Next
 1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); 0.12.3 ✓ ship combat on the same rule, Lyra as a crewmate (skills, orders, the pincer); 0.12.4 ✓ sorties into wrecks (8-16 rooms, suit air, hazards, scavengers, carrying the wounded), her orders on foot; 0.12.5 ✓ the pirate lair and its leader who remembers. **Layer 0.12 is done.** 0.12.6 ✓ (owner 04.12): her suggestions become real moves — a flight or a light activity she proposes is a button, checked by code. 0.12.7 ✓: her invitation to a room or her cabin moves the scene (item 6a done).
-2. Layer 0.13 — her picture (owner 04.12, decisions in TZ «Аватар»): 0.13.0 ✓ the window (preview approved: square bubble, square portrait in the journal); 0.13.1 ✓ the looks field, four variants in a bikini of a chosen colour, picked any time, the archive, the built-in Lyra (an upload of one's own picture is left for later); 0.13.2 one body reference in a bikini (sports underwear if refused), every outfit as «the same woman, in X», a cache by face + body + the look of worn things (IndexedDB, not the save), Redraw / Keep, within the spend limit. Provider: OpenRouter, the model a settings field (Seedream 5.5 by default, FLUX 3.1 for quality); openrouter.ai is closed from the cloud session, so live tests need the owner.
+2. Layer 0.13 — her picture (owner 04.12, decisions in TZ «Аватар»): 0.13.0 ✓ the window (preview approved: square bubble, square portrait in the journal); 0.13.1 ✓ the looks field, four variants in a bikini of a chosen colour, picked any time, the archive, the built-in Lyra (an upload of one's own picture is left for later); 0.13.2 ✓ every outfit as «the same woman, in X» from her reference, a cache by reference + the look of worn things (IndexedDB, not the save), Redraw, within the spend limit. Next in the layer: maybe an upload of one's own reference, a face crop that follows the drawn picture. Provider: OpenRouter, the model a settings field (Seedream 5.5 by default, FLUX 3.1 for quality); openrouter.ai is closed from the cloud session, so live tests need the owner.
 2b. Later layer (was 0.13): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
 3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
 4. Layer 0.9 leftovers (owner 04.12, in this order): 0.12.8 ✓ trying things on for him; 0.12.9 ✓ strip Speed; 0.12.10 ✓ reading / films together; 0.12.11 ✓ a gym. **Done.**
@@ -63,8 +64,8 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (227)
-node tests/companion.test.js  # companion + contract tests (82)
+node tests/logic.test.js      # logic tests (228)
+node tests/companion.test.js  # companion + contract tests (83)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
 node build.js                 # -> dist/spacedream-v<BUILD>.html, dist/spacedream.html, site/
@@ -99,6 +100,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.13.2 — her outfit picture (layer 0.13, step 3)
+- `logic.js`: `outfitLook(state)` — her visible things in words (`looks` or name, per slot), `kind` usual / worn / base (only explicit things on), a stable `key`; explicit things never go into it.
+- `companion.js`: `lookPrompt(c, look)` — «the same adult woman as in the reference image… Now she wears: …», «Shoes that suit the clothes.» unless something is on her feet; the usual look uses her appearance; refuses minor / banned words.
+- `avatar-lyra.js`: `AVATAR_LYRA.usual` — the built-in Lyra in her usual clothes.
+- `ui-companion.js`: `lookCache` (IndexedDB store `looks`, v2), `herLook()`, `lookDraw` (only when shown, after the store is read, with OpenRouter and within the limit), `lookRedraw`; `index.html`: the window line (drawing / why not / reference) and ↻.
+- Tests: logic 228 (+1), companion 83 (+1), browser `ui.outfit`; all 26 browser tests pass. A live check: the jacket + cargo shorts look kept her face and body ($0.018).
 
 ## 0.13.1 — her picture (layer 0.13, step 2)
 - `companion.js`: `character.looks` (`LIMITS.looks` 600, checked like `appearance`, an adult; «Looks:» in the character block of every prompt), `LYRA_LOOKS`; `PIC` (model `bytedance-seed/seedream-5-0-flash`, 1K, 2:3, 4 variants, bikini colours), `picPrompt(c, color)` (adult woman + age ≥ 18 from the card, neutral words, dark navy background; refuses empty / minor / banned looks), `imageGen` (POST `/api/v1/images`, refs as `input_references`, a link is fetched into a data URL).

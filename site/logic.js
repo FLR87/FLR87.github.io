@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.1.163';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.2.166';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1625,6 +1625,25 @@
       return { id: x.id, name: itemName(x), slot: sl || slotOf(x), wearing: !!sl, stats: statsText(itemStats(x)) }; });
     return { captain: list('captain'), her, shown, danger, hers, mine,
       gear: { captain: statsText(gearStats(state, 'captain')), her: statsText(gearStats(state, 'her')) } };
+  }
+
+  // ---------- 0.13.2: what her picture shows — the look of what she wears ----------
+  // Her visible things in words (their own looks, else the name) with where they sit; a thing tagged explicit is never
+  // drawn (her picture goes no further than a swimsuit): with only such things on, the picture is her reference itself.
+  // Nothing worn at all: her usual clothes from the character card. `key` names the look for the picture cache.
+  const LOOK_SLOT = { head: 'on her head', top: 'top', bottom: 'bottom', underwear: 'underwear', feet: 'on her feet', accessory: 'accessory', suit: 'suit',
+    helmet: 'helmet', hands: 'on her hands', neck: 'around her neck', ring: 'ring', ring2: 'ring', back: 'on her back', belt: 'belt', weapon: 'weapon', offhand: 'in her other hand', tool: 'tool' };
+  function outfitLook(state) {
+    const o = outfitView(state), parts = [];
+    let hidden = 0;
+    for (const x of o.shown) {
+      const it = items(state).find(i => i.id === x.id);
+      if (!it || itemTagsOf(it).includes('explicit')) { hidden++; continue; }
+      parts.push({ slot: x.slot, desc: String(x.looks || x.name).replace(/\s+/g, ' ').trim().slice(0, 120) });
+    }
+    const kind = parts.length ? 'worn' : hidden ? 'base' : 'usual';
+    const key = kind === 'worn' ? parts.map(p => p.slot + ':' + p.desc.toLowerCase()).sort().join('|') : '@' + kind;
+    return { kind, parts, words: parts.map(p => `${p.desc} (${LOOK_SLOT[p.slot] || p.slot})`), hidden, key, danger: o.danger };
   }
 
   // ---------- 0.9.0: the ship interior — rooms and time together ----------
@@ -6286,7 +6305,7 @@
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
+    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,

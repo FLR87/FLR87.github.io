@@ -1099,6 +1099,16 @@ test('0.13.1: her looks go to the model and to her pictures; the picture prompt 
   assert.ok(C.validateCharacter(Object.assign(C.defaultCharacter(), { looks: 'x'.repeat(601) })).some(e => /looks is longer/.test(e)));
 });
 
+test('0.13.2: lookPrompt — the same woman from her reference, in her usual clothes or in what she wears', async () => {
+  const c = C.defaultCharacter();
+  const u = C.lookPrompt(c, { kind: 'usual', parts: [], words: [] });
+  assert.ok(u.ok && /same adult woman as in the reference image/.test(u.prompt) && /usual clothes: Casual geekwear/.test(u.prompt) && /Shoes that suit/.test(u.prompt));
+  const w = C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'top' }, { slot: 'feet' }], words: ['a green jacket (top)', 'Dock Boots (on her feet)'] });
+  assert.ok(w.ok && /Now she wears: a green jacket \(top\), Dock Boots \(on her feet\)\./.test(w.prompt) && /Anything not listed is simple everyday clothing/.test(w.prompt) && !/Shoes that suit/.test(w.prompt));
+  assert.strictEqual(C.lookPrompt(c, { kind: 'base' }).ok, false);
+  assert.strictEqual(C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'top' }], words: ['a shirt for a schoolgirl teen (top)'] }).ok, false);
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
