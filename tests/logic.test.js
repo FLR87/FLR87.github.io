@@ -4146,6 +4146,44 @@ test('0.12.6: her invitation to a room — checked by the game, no roll, the sce
   assert.strictEqual(SD.pendingIdea(t).what, 'go');
 });
 
+test('0.12.8: she tries things on for the captain — 18+, her cabin, only what she owns, never past her limits; on a yes she keeps one on', () => {
+  const prep = sd => {
+    const s = benchAt(sd); s.time = 5000; s.companion.settings.adult = true; SD.setStartStage(s, 'close'); s.companion.wants.active = [];
+    s.companion.cond = { energy: 90, stress: 5 }; s.together = s.together || { recent: [], n: 0 };
+    SD.setInvite(s, 'hers'); SD.followInvite(s);
+    return s;
+  };
+  const s0 = prep(1);
+  assert.ok(SD.cabinOpen(s0));
+  assert.ok(/nothing like that to try on/.test(SD.activityCheck(s0, 'tryon')), 'nothing of hers yet');
+  // a gift of lingerie and nightwear (hers now)
+  const give = (s, cat, extra) => { const it = craftThing(s, cat, extra); it.owner = 'her'; return it; };
+  const l = give(s0, 'lingerie', { q: 2 }), n = give(s0, 'nightwear', { q: 3 });
+  assert.strictEqual(SD.activityCheck(s0, 'tryon'), null);
+  assert.deepStrictEqual(SD.tryonItems(s0).map(x => x.id), [n.id, l.id], 'the finest first');
+  // what she likes goes first; a limit is never shown
+  s0.companion.character.likes = ['lingerie'];
+  assert.strictEqual(SD.tryonItems(s0)[0].id, l.id, 'what she likes first');
+  s0.companion.character.limits = ['nightwear'];
+  assert.deepStrictEqual(SD.tryonItems(s0).map(x => x.id), [l.id], 'past her limits: never');
+  // 18+ off: hidden and closed
+  const off = SD.deserialize(SD.serialize(s0)); off.companion.settings.adult = false;
+  assert.ok(/18\+/.test(SD.activityCheck(off, 'tryon')) && !SD.activitiesView(off).list.some(x => x.key === 'tryon'));
+  // a yes: she keeps the first on, a first-time moment; a no changes nothing
+  let yes = null, no = null;
+  for (let sd = 1; sd < 120 && !(yes && no); sd++) {
+    const s = prep(sd); const it = give(s, 'lingerie', { q: 2 });
+    const r = SD.startActivity(s, 'tryon', false), e = r.events[0];
+    if (e.type === 'togetherStart' && e.outcome === 'success' && !yes) yes = { s, it, e };
+    if (e.type === 'togetherNo' && !no) no = { s, it, e };
+  }
+  assert.ok(yes && no, 'both outcomes happen');
+  assert.ok(yes.e.tried.includes(yes.it.name || 'Handmade lingerie') && yes.e.wore && SD.wardrobe(yes.s).her.underwear === yes.it.id);
+  assert.ok(/You tried on .* and kept .* on\./.test(SD.eventInfo(yes.e)[1]));
+  assert.strictEqual(SD.wardrobe(no.s).her.underwear || null, null, 'a no: nothing worn');
+  assert.ok(SD.isClose('tryon'));
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

@@ -427,7 +427,7 @@ function handle(events) {
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
       case 'craftStart': sys('Work started at the workbench.'); break;
       case 'askWear': sys(e.line); break;
-      case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '')); if (e.scene && !e.speed && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;   // 0.11.7: the scene plays as it begins
+      case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '') + (e.tried ? ` · she tries on: ${e.tried.join(', ')}` : '') + (e.wore ? ` · she keeps on: ${e.wore}` : '')); if (e.scene && !e.speed && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;   // 0.11.7: the scene plays as it begins
       case 'roomBuilt': sys(`Fitted: ${e.name}.`); break;
       case 'togetherNo': sys(e.line); break;
       case 'cabinAsk': sys(e.line); if (typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;

@@ -2060,6 +2060,13 @@ I18N.add('ru', {
   "you too": "ты тоже", "You go with {name}: {x}": "Ты идёшь с {name}: {x}",
   "Her invitation is no longer on the table.": "Её приглашение уже неактуально.", "Nothing she suggested is on the table.": "Сейчас она ничего не предлагала.",
 });
+// 0.12.8: she tries things on for the captain
+I18N.add('ru', {
+  "She tries things on for you": "Она примеряет для тебя",
+  "She has nothing like that to try on (a gift, or something you made her).": "Ей нечего примерить (нужен подарок или что-то, сделанное тобой для неё).",
+  "she tries on: {x}": "она примеряет: {x}", "she keeps on: {x}": "остаётся в: {x}",
+  "the first time she tried things on for you": "первый раз, когда она примеряла для тебя",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -3936,4 +3943,11 @@ I18N.add('uk', {
   "Come with her: {x}": "Піти з нею: {x}", "Let's go": "Ходімо", "her invitation: no roll": "її запрошення: без кидка", "aboard the ship": "на борту",
   "you too": "ти теж", "You go with {name}: {x}": "Ти йдеш із {name}: {x}",
   "Her invitation is no longer on the table.": "Її запрошення вже неактуальне.", "Nothing she suggested is on the table.": "Зараз вона нічого не пропонувала.",
+});
+// 0.12.8: she tries things on for the captain
+I18N.add('uk', {
+  "She tries things on for you": "Вона приміряє для тебе",
+  "She has nothing like that to try on (a gift, or something you made her).": "Їй нема чого приміряти (потрібен подарунок або щось, зроблене тобою для неї).",
+  "she tries on: {x}": "вона приміряє: {x}", "she keeps on: {x}": "лишається в: {x}",
+  "the first time she tried things on for you": "перший раз, коли вона приміряла для тебе",
 });

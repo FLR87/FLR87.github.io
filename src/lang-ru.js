@@ -1875,3 +1875,10 @@ I18N.add('ru', {
   "you too": "ты тоже", "You go with {name}: {x}": "Ты идёшь с {name}: {x}",
   "Her invitation is no longer on the table.": "Её приглашение уже неактуально.", "Nothing she suggested is on the table.": "Сейчас она ничего не предлагала.",
 });
+// 0.12.8: she tries things on for the captain
+I18N.add('ru', {
+  "She tries things on for you": "Она примеряет для тебя",
+  "She has nothing like that to try on (a gift, or something you made her).": "Ей нечего примерить (нужен подарок или что-то, сделанное тобой для неё).",
+  "she tries on: {x}": "она примеряет: {x}", "she keeps on: {x}": "остаётся в: {x}",
+  "the first time she tried things on for you": "первый раз, когда она примеряла для тебя",
+});

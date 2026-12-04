@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.7';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.8';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1667,6 +1667,9 @@
     shower: { name: 'Shower together', room: 'shower', time: 30, ease: 0, tags: ['romantic'], needsRoom: 'shower', usesOre: 'ice', from: 'close', check: { type: 'intimacy', size: 3 }, intimate: true, adult: true, adultTag: 'shower', notInjured: true, fx: { stress: -10, intimacy: 2, energy: 5 }, wants: ['date', 'invite'] },
     zerog:  { name: 'Zero-g together', room: 'zerog', time: 40, ease: 0, tags: ['romantic', 'stars'], needsRoom: 'zerog', from: 'close', check: { type: 'intimacy', size: 3 }, intimate: true, adult: true, adultTag: 'zerog', notInjured: true, fx: { stress: -12, intimacy: 2, affinity: 1 }, wants: ['date', 'invite'] },
   };
+  // 0.12.8: she tries on for the captain what she has (lingerie, nightwear, revealing things: gifts or his handmade); 18+, her cabin
+  ACTIVITIES.tryon = { name: 'She tries things on for you', room: 'hers', time: 30, ease: 1, tags: ['romantic', 'playful'], invite: true, from: 'friends', adult: true, tryon: true,
+    check: { type: 'intimacy', size: 2 }, fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['date', 'invite'], best: ['evening', 'night'] };
   // 0.12.2 (owner 03.12): far along — devoted, or a shared cabin — making love is not tied to her cabin: any room aboard.
   // Still her roll, her state and her limits; still 18+ rules. These show only once it is open.
   const ANYWHERE = { from: 'devoted' };
@@ -1721,6 +1724,7 @@
     if (A.anywhere && !anywhereOpen(state)) return 'Not yet: when you are devoted, or share a cabin.';
     if (A.watch && !A.watch.includes(watchOf(state))) return 'Only in the evening or night watch.';
     if (A.notInjured && injured(state)) return 'She is hurt: not now.';
+    if (A.tryon && !tryonItems(state).length) return 'She has nothing like that to try on (a gift, or something you made her).';
     if (A.usesOre && !countItem(state, 'ore.' + A.usesOre, 'ship')) return `Needs ${ORES[A.usesOre].name.toLowerCase()} in the hold.`;
     if (A.price && state.credits < A.price) return `Not enough credits (${A.price} needed).`;
     if (key === 'drink') {
@@ -1737,6 +1741,13 @@
     if (A.needs && !findFor(state, A.needs, false) && !(A.needs.includes('music') && projectDone(state, 'player'))) return `Needs something with ${A.needs.join(' or ')} aboard.`;
     if (A.uses && !findFor(state, A.uses, true)) return `Needs ${A.uses.join(' or ')} to use up.`;
     return null;
+  }
+  // 0.12.8: what she could try on: her own wearable intimate things, never past her limits; the ones she likes first, then the finest
+  const TRYON = { show: 3, tags: ['lingerie', 'nightwear', 'revealing', 'explicit'] };
+  function tryonItems(state) {
+    const likes = herLikes(state);
+    return items(state).filter(x => x.owner === 'her' && slotOf(x) && adultTagsOf(x).some(t => TRYON.tags.includes(t)) && !hitsLimit(state, x))
+      .sort((a, b) => (adultTagsOf(b).some(t => likes.includes(t)) - adultTagsOf(a).some(t => likes.includes(t))) || ((b.q || 2) - (a.q || 2)) || (a.id < b.id ? -1 : 1));
   }
   const askOf = (state, key) => { const A = ACTIVITIES[key], ck = A.check || { type: 'request', size: 1 };
     return { attempt: true, type: ck.type, size: ck.size, goal: 'together_' + key, ease: (A.ease || 0) + (A.invite && cabin(state).shared ? CABIN.sharedEase : 0) + (A.check && inviteWant(state) ? CABIN.wishEase : 0), loves: lovesIt(state, key) }; };
@@ -1777,7 +1788,7 @@
     return w ? 'wish' : null;
   }
   const offerKeys = state => state.act || state.encounter || !state.companion ? [] : Object.keys(ACTIVITIES).filter(k => lightAct(k) && !activityCheck(state, k));
-  const TOGETHER_FIRSTS = { stars: 'the first time you watched the stars together', dance: 'your first dance together', drink: 'your first drink together', cards: 'your first game of Speed', nebula: 'the first time you watched a nebula together', garden: 'the first time you gardened together',
+  const TOGETHER_FIRSTS = { tryon: 'the first time she tried things on for you', stars: 'the first time you watched the stars together', dance: 'your first dance together', drink: 'your first drink together', cards: 'your first game of Speed', nebula: 'the first time you watched a nebula together', garden: 'the first time you gardened together',
       night: 'your first night together', love: 'your first time together', shower: 'your first shower together', zerog: 'the first time in zero-g together' };
   function startActivity(state, key, scene) {
     const why = activityCheck(state, key);
@@ -1794,6 +1805,11 @@
     if (A.uses) { const it = findFor(state, A.uses, true); used = itemName(it); it.qty -= 1; state.items = items(state).filter(x => x.qty > 0); }
     if (A.usesOre) takeItem(state, 'ore.' + A.usesOre, 1, 'ship');
     if (A.price) state.credits -= A.price;
+    let tried = null, wore = null;
+    if (A.tryon) {   // she shows a few; on a full yes she keeps the first on (the code picks: what she likes, then the finest)
+      const list = tryonItems(state).slice(0, TRYON.show); tried = list.map(itemName);
+      if (ck.outcome === 'success' && list.length) { const it = list[0], W = wardrobe(state).her; if (!isWorn(state, 'her', it)) { W[slotFor(W, it)] = it.id; it.wear = 'worn'; } wore = itemName(it); }
+    }
     if (A.project) for (const tags of PROJECTS[A.project].uses) { const it = findFor(state, tags, true); used = (used ? used + ', ' : '') + itemName(it); it.qty -= 1; state.items = items(state).filter(x => x.qty > 0); }
     if (A.minigame) {   // the card game is played on screen; its result comes back through finishSpeed
       const seed = hash32(state.seed, 'speed', together(state).n, Math.floor(state.time));
@@ -1804,7 +1820,7 @@
     const sceneStart = scene !== false && !!state.companion;
     state.act = { type: 'together', key, elapsed: 0, duration: A.time, outcome: ck.outcome, line: ck.line, scene: scene !== false, sceneStart, used };
     const T = together(state), c = state.companion;
-    return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used, idea, scene: sceneStart, time: A.time,
+    return { ok: true, events: [{ type: 'togetherStart', key, name: A.name, line: ck.line, outcome: ck.outcome, used, idea, scene: sceneStart, time: A.time, tried, wore,
       loves: lovesIt(state, key), first: !!TOGETHER_FIRSTS[key] && !(T.moments || []).some(m => m.key === key) ? TOGETHER_FIRSTS[key] : null,
       where: A.anywhere ? ROOMS[A.room] : null, intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null }] };
   }
@@ -5283,10 +5299,12 @@
       case 'cabinOffer': return [3, 'You feel ready to ask the captain to share your cabin, to live together aboard. Ask them, in your own words.'];
       case 'cabinLost': return [3, 'You have drifted apart, and you moved back into your own cabin. Say it, in your own way.'];
       case 'togetherStart': if (e.scene && !e.speed) return [3, `You and the captain are starting now: ${e.where ? `making love right here, in the ${e.where} (not in a cabin: this room, with what is in it)` : e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes)' : e.idea === 'wish' ? ' (what you wanted)' : '') + (e.used ? ` (using ${e.used})` : '') +
+          (e.tried ? `. You try on for the captain, one after another: ${e.tried.join(', ')}` + (e.wore ? `; you keep ${e.wore} on` : '; then you change back into your own clothes') : '') +
           `. It takes a while of game time; the game counts it and will tell you how it ended. Play the scene as it begins and goes on, in character, and leave room for the captain to answer; do not wrap it up yet.` +
           (e.first ? ` It is a first for you two: ${e.first}. Make it count.` : '') + (e.outcome === 'partial' ? ' You went along, but your heart is not quite in it.' : e.loves ? ' You love this.' : '') +
           (e.intimate ? (e.offscreen ? ' Keep the intimate part off-screen (a fade to black, a warm mention afterwards); no description.' : ' Adult mode is on: you may describe it openly, within the safety rules, between adults, as yourself; only what the game decided happened.') : '')];
-        return [e.idea || e.chat ? 1 : 0, `You and the captain began: ${e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes).' : e.idea === 'wish' ? ' (what you wanted).' : '.')];
+        return [e.idea || e.chat ? 1 : 0, `You and the captain began: ${e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes).' : e.idea === 'wish' ? ' (what you wanted).' : '.') +
+          (e.tried ? ` You tried on ${e.tried.join(', ')}` + (e.wore ? ` and kept ${e.wore} on.` : '.') : '')];
       case 'herDressed': return [1, `You changed into ${e.names.join(', ')} for the work ahead.`];
       case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'dressed': return [1, `The captain put on ${e.name}.`];
@@ -6168,7 +6186,7 @@
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
-    ADULT_TAGS, herLikes, herLimits, GEAR, DRESS, dressFor, wears,
+    ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,

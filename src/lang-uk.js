@@ -1874,3 +1874,10 @@ I18N.add('uk', {
   "you too": "ти теж", "You go with {name}: {x}": "Ти йдеш із {name}: {x}",
   "Her invitation is no longer on the table.": "Її запрошення вже неактуальне.", "Nothing she suggested is on the table.": "Зараз вона нічого не пропонувала.",
 });
+// 0.12.8: she tries things on for the captain
+I18N.add('uk', {
+  "She tries things on for you": "Вона приміряє для тебе",
+  "She has nothing like that to try on (a gift, or something you made her).": "Їй нема чого приміряти (потрібен подарунок або щось, зроблене тобою для неї).",
+  "she tries on: {x}": "вона приміряє: {x}", "she keeps on: {x}": "лишається в: {x}",
+  "the first time she tried things on for you": "перший раз, коли вона приміряла для тебе",
+});

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.12.7.154** · Her invitation moves the scene: "come with me" to a room or her cabin is a "Let's go" button, she knows the room you are in · 2026-12-04
+Build: **0.12.8.155** · She tries things on for you (18+, her cabin): only what she owns, her roll and limits; on a yes she keeps one on · 2026-12-04
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.12.7) at a glance
+## The game today (0.12.8) at a glance
+- **She tries things on for you (0.12.8, 18+):** a new activity in her cabin (from "friends", with her cabin open): she shows up to three of her own intimate things (lingerie, nightwear, revealing; gifts or his handmade), the ones she likes first, never past her limits; an intimacy roll (size 2) decides; on a full yes she keeps the first on (her wardrobe), the first time is a moment. Without 18+ it is not listed.
 - **Her invitation, a real place (0.12.7):** when Lyra asks the captain to come with her to a room (the bridge, the galley, the workshop, a fitted room; her cabin from "friends"), the model marks it in meta (`invite`), the code checks it, and the same idea card offers "Let's go" / "Not now". "Let's go" opens the interior with both of you in that room ("Lyra is here · you too"); her invitation to her cabin is her own yes (no roll) and opens it to the captain till the end of the day (the first time is a moment). She is told the room you are in, so she does not play the scene somewhere else. The scene lasts until the ship does something (a flight, drilling…). What happens in her cabin keeps its own rolls, limits and the 18+ setting. In chat, "йду" / "так" right after her invitation follows it too.
 - **Her idea, a real move (0.12.6):** when Lyra suggests taking the ship somewhere (the station, the contract, a sector inward / outward, the nearest rock of an ore, a known wreck, outpost or pirate lair in this sector), the model marks it in meta with a key from the game's list, the code checks it (fuel for the whole way, oxygen, busy, charted), and the map panel shows a card "💡 Lyra: her idea" with "Let's fly" (the same autopilot as a course order) and "Not now" (no roll, a small note for her). Her invitation to a light activity shows on the same card ("Let's do it", no roll). In chat a plain "yes" / "давай" right after her suggestion sets the course too. The idea fades after ~150 s of game time.
 - **Pirate lair (0.12.5):** in about half the sectors from depth 2, a lair held by a named leader with a nature (cruel / vain / cunning / greedy / proud) and a memory of you. In sight of it: pay the toll (their crews let you pass for 3 game days), slip in to the dock (🎲 Piloting with her drones; fail: the guard ship fights), or break the guard ship (the ship fight; the dock stays open about a game day). Inside it is a sortie: guards hold rooms (storm them: the fight on foot), the barracks, the stash, and the leader's den with the strongbox. A beaten leader brings the station's bounty and a quiet sector until a new one takes over (5 game days); one who runs comes back, holds a grudge (a higher toll, their crews ask more and listen less) and their men are back in the rooms a game day later. Near a lair its crews hunt more often.
@@ -38,7 +39,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); 0.12.3 ✓ ship combat on the same rule, Lyra as a crewmate (skills, orders, the pincer); 0.12.4 ✓ sorties into wrecks (8-16 rooms, suit air, hazards, scavengers, carrying the wounded), her orders on foot; 0.12.5 ✓ the pirate lair and its leader who remembers. **Layer 0.12 is done.** 0.12.6 ✓ (owner 04.12): her suggestions become real moves — a flight or a light activity she proposes is a button, checked by code. 0.12.7 ✓: her invitation to a room or her cabin moves the scene (item 6a done).
 2. Layer 0.13 (later): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
 3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
-4. Left from layer 0.9 for later: strip Speed (18+), trying on lingerie for him as an activity, a gym, reading / films together.
+4. Layer 0.9 leftovers (owner 04.12, in this order): 0.12.8 ✓ trying things on for him; next strip Speed (18+, from "close": each lost hand takes one worn thing, her roll to agree, she can stop or forgive the debt), then reading / films together (a datachip, a shared topic in her memory), then a gym (a room; training together).
 5. ✓ Density pass (owner approved the before/after 03.12): one CSS block at the end of the page style — buttons 40px, smaller paddings and gaps, base text 14px; the places of things unchanged. On a phone the whole station panel, the whole hold and her cabin's actions now fit on one screen.
 6. Owner's notes 03.12 (in memory too): (a) ✓ 0.12.6-0.12.7 — when she invites the captain somewhere (a flight, a room, her cabin), the game follows: a key in meta, checked by code, a button, the current room in the prompt; (b) a farce in intimacy (wrong act named, a success played as a refusal): prompt and classifier fixed in 0.12.2; a refusal now holds for one watch of game time.
 7. Later (owner's request 03.12): the Ship tab is getting crowded — split it into sub-tabs. **Show an interface preview to the owner first, build only after approval.**
@@ -56,7 +57,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (223)
+node tests/logic.test.js      # logic tests (224)
 node tests/companion.test.js  # companion + contract tests (81)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -90,6 +91,10 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.12.8 — she tries things on for you (layer 0.9 leftovers, step 1)
+- Activity `tryon` (her cabin, `invite`, from friends, `adult`, check intimacy 2, tags romantic / playful, best evening / night); `TRYON`, `tryonItems` (her wearable things with lingerie / nightwear / revealing / explicit tags, never past `hitsLimit`, liked first, then quality); `activityCheck` needs one; `startActivity` adds `tried` (up to 3 names) and on success `wore` (put into her wardrobe); `TOGETHER_FIRSTS.tryon`; the prompt and the short note name what she tried and kept on.
+- Tests: logic 224 (+1), browser `ui.tryon`.
 
 ## 0.12.7 — her invitation moves the scene (owner 04.12)
 - `INVITE`, `inviteKeys` (rooms aboard except where she is and the captain's cabin; fitted upgrades only, 18+ rooms only with 18+; her cabin `hers` from `INVITE.from` = friends), meta `invite` → `setInvite` (`together.invite`), `herInvite`, `followInvite` (no roll; `together.scene = { room }`; her cabin: `cabin.until` = end of the day, the moment "the first time she let you into her cabin"; event `inviteGo`, `close` for her cabin), `dropIdea(state, 'invite')`, `pendingIdea` / `followIdea` (the newest of a flight and a room, for a chat yes).
