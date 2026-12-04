@@ -51,6 +51,10 @@ const C = require('../src/companion.js');
   const st = await saved();
   if (!st.act || st.act.type !== 'craft') errors.push('the craft did not start');
   if (st.items.some(x => x.def === 'mat.luminite')) errors.push('the materials are still in the hold');
+  // owner's request 04.12: the work need not be watched — "Skip to the end" passes the same game time at once
+  const skip = bench().locator('button', { hasText: /^⏩ Skip to the end/ });
+  if (!(await skip.count())) errors.push('no skip button on the busy workbench');
+  else { const t0 = st.time; await skip.click(); await page.waitForTimeout(300); const sk = await saved(); if (sk.act) errors.push('the skip did not finish the work'); if (!(sk.time > t0 + 30)) errors.push('the skip did not pass the game time'); }
   await page.waitForFunction(() => !JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).act, null, { timeout: 90000 }).catch(() => errors.push('the craft never finished'));
   await page.waitForTimeout(400);
   const end = await saved();

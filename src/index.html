@@ -705,10 +705,12 @@ function doActivity(key, scene) {
   render();
 }
 // 0.11.7: time together need not be watched: the same game time passes at once (the same ticks, so nothing is skipped)
-function skipTogether() {
-  for (let n = 0; n < 20000 && state.act && state.act.type === 'together'; n++) { const ev = SD.tick(state, 0.5); if (ev.length) onEvents(ev); }
-  save(); panelKey = ''; mapKey = ''; interiorKey = ''; render(); maybeReact();
+// (owner's request 04.12: the same for the workbench — skipAct('craft'))
+function skipAct(type) {
+  for (let n = 0; n < 20000 && state.act && state.act.type === type; n++) { const ev = SD.tick(state, 0.5); if (ev.length) onEvents(ev); }
+  save(); panelKey = ''; mapKey = ''; interiorKey = ''; render(); if (view === 'ship') renderShip(); maybeReact();
 }
+function skipTogether() { skipAct('together'); }
 // ---------- 0.9.1: the card game Speed on screen ----------
 let speedUI = null;
 const RANK = r => ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' })[r] || String(r);
@@ -1078,7 +1080,7 @@ function renderPanel() {
       (cv ? `<p class="t2">🧭 <span>Autopilot</span>: <span>${esc(cv.desc)}</span> · <span>leg ${cv.step} of ${cv.of}</span></p>` : '') +
       (a.type === 'travel' || cv ? `<div class="btns${a.type === 'travel' && cv ? '' : ' one'}">` + (a.type === 'travel' ? button('Stop engines', () => act('stopTravel'), null, { sub: 'halt here, keep unused fuel' }) : '') +
         (cv ? button('Autopilot off', () => act('cancelCourse'), null, { sub: 'finish this leg, then wait' }) : '') + `</div>` : '') +
-      (a.type === 'together' ? `<div class="btns one">${button('⏩ Skip to the end', skipTogether, null, { sub: 'the game time passes at once' })}</div>` : '') + `</div>`;
+      (a.type === 'together' || a.type === 'craft' ? `<div class="btns one">${button('⏩ Skip to the end', () => skipAct(a.type), null, { sub: 'the game time passes at once' })}</div>` : '') + `</div>`;
   } else if (sel) {
     const c = SD.travelCost(state, sel);
     let title, info;
@@ -1363,7 +1365,7 @@ function skillsCard() {
 function workbenchCard() {
   const cv = SD.craftView(state);
   let h = `<div class="card"><h3>Workbench</h3><p class="t2">Craftsmanship ${cv.skill} (+${cv.level} to the roll)</p>`;
-  if (cv.busy) return h + `<p>Making: ${esc(cv.busy.catName)} · ~${cv.busy.left}s left</p></div>`;
+  if (cv.busy) return h + `<p>Making: ${esc(cv.busy.catName)} · ~${cv.busy.left}s left</p><div class="btns one">${button('⏩ Skip to the end', () => skipAct('craft'), null, { sub: 'the game time passes at once' })}</div></div>`;
   bench.sel = bench.sel.filter(id => cv.bench.some(b => b.id === id));
   h += `<p>Put 1-4 things on the bench, then say what you want to make.</p><div style="margin:6px 0">` + cv.bench.map(b => {
     const on = bench.sel.includes(b.id), id = 'w' + Math.random().toString(36).slice(2, 8);

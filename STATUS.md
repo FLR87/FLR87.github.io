@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.12.4.146** · Sorties into wrecks: 8-16 rooms on foot, suit air, hazards on skill rolls, scavengers, Lyra beside you with orders (also in the fight on foot) · 2026-12-04
+Build: **0.12.4.147** · Sorties into wrecks: 8-16 rooms on foot, suit air, hazards on skill rolls, scavengers, Lyra beside you with orders (also in the fight on foot) · 2026-12-04
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -99,6 +99,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - Fix: game time now moves during a sortie (a plain `tick` without an operation does nothing).
 - UI: `#screen-sortie` (mode `sortie`, tabs locked): the plan (SVG), the air bar with the way-back marker, the room card with hazards, the last turn with the dice, your move, her panel, the bag; a result screen; "⛑ Go inside" in the wreck panel; "⚔ Scavengers" and her panel in the fight on foot. Translations uk / ru (182 lines).
 - Tests: logic 213 (+10), browser `ui.sortie` (inside, an order, scavengers, the end, Ukrainian); `i18n.coverage` plays sorties.
+- Owner's request 04.12: "⏩ Skip to the end" for the workbench too (the map panel and the busy workbench card): the same game time passes at once through the same ticks (`skipAct(type)`, `skipTogether` kept); checked in `ui.craft`.
 - Fix (owner's note 04.12): buying a room from the interior did not update the credits in the header until the screen changed — `render()` now refreshes them in every mode (checked in `ui.interior`).
 
 ## 0.12.3 — the ship fight on the d20 rule, Lyra as a crewmate (layer 0.12, step 4)
