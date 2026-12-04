@@ -9,6 +9,7 @@ function ensureCompanion() {
   const c = cs();
   if (!c.character) c.character = Companion.defaultCharacter();
   if (!c.memory) c.memory = Companion.newMemory();
+  if (c.character.looks == null && c.character.name === 'Lyra') c.character.looks = Companion.LYRA_LOOKS;   // 0.13.1: an older save's Lyra learns her looks
   // a free-text language from older versions ("Ukraine") becomes the name the model knows best
   const L = String(c.settings.lang || '');
   if (/^(укр|ukr)/i.test(L)) c.settings.lang = 'Ukrainian';
@@ -23,7 +24,7 @@ function ideaShown(res) { if (res && (res.go || res.offer || res.invite) && type
 function spendDay() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? j : { date: today(), usd: 0 }; } catch (e) { return { date: today(), usd: 0 }; } }
 function spent() { return Number(spendDay().usd) || 0; }
 // 0.12.4: today's spend by kind: chat (the captain's messages, reports), react (automatic reactions), scene (time together), memory (upkeep), other
-const SPEND_KINDS = [['chat', 'chat'], ['react', 'reactions'], ['scene', 'scenes'], ['memory', 'memory'], ['other', 'other']];
+const SPEND_KINDS = [['chat', 'chat'], ['react', 'reactions'], ['scene', 'scenes'], ['memory', 'memory'], ['picture', 'pictures'], ['other', 'other']];
 function addSpend(c, kind) { if (!c) return; try { const j = spendDay(), by = Object.assign({}, j.by); const k = SPEND_KINDS.some(x => x[0] === kind) ? kind : 'other'; by[k] = (Number(by[k]) || 0) + c; localStorage.setItem(SPEND_KEY, JSON.stringify({ date: today(), usd: spent() + c, by })); } catch (e) {} }
 function spendByKind() { const by = spendDay().by || {}; return SPEND_KINDS.filter(([k]) => by[k] > 0).map(([k, label]) => `${label} $${by[k].toFixed(4)}`).join(' · '); }
 function live() { return !!(state && state.companion && state.companion.settings.provider !== 'stub'); }
@@ -426,12 +427,124 @@ function renderComms() {
   renderAllChat();
 }
 
+// ---------- 0.13.1: her picture — the reference all her pictures are made from ----------
+// The pictures live in this browser (IndexedDB), never in the save. The default Lyra has a built-in one (AVATAR_LYRA);
+// any other character shows the drawn placeholder until a picture is picked. Four variants at a time, from the looks text
+// and a bikini colour; a tap picks one, a second tap shows it big; older references stay in the archive.
+const PICKEY = 'spacedream.avatar.ref';
+let picCur = null, picRefs = [], picPick = { list: [], sel: -1, busy: false, color: 'blue', note: '', zoom: null, archive: false };
+function picDB() {
+  return new Promise((ok, no) => {
+    try { const r = indexedDB.open('spacedream-pictures', 1); r.onupgradeneeded = () => r.result.createObjectStore('refs', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); }
+  });
+}
+async function picStore(fn) { const db = await picDB(); return new Promise((ok, no) => { const tx = db.transaction('refs', 'readwrite'), st = tx.objectStore('refs'); const r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); }
+async function picLoad() {
+  try { picRefs = (await picStore(st => st.getAll())) || []; } catch (e) { picRefs = []; }
+  picRefs.sort((a, b) => b.created - a.created);
+  let id = null; try { id = localStorage.getItem(PICKEY); } catch (e) {}
+  picCur = picRefs.find(x => x.id === id) || null;
+  avKey = '';
+}
+// the picture shown for her now: the one picked in this browser, else the built-in one of the default Lyra
+function herPic() {
+  if (picCur) return picCur;
+  const c = cs().character;
+  return typeof AVATAR_LYRA !== 'undefined' && c && c.name === 'Lyra' && (!c.looks || c.looks === Companion.LYRA_LOOKS) ? AVATAR_LYRA : null;
+}
+function picUse(ref) {
+  picCur = ref && !ref.builtin ? ref : null;
+  try { if (picCur) localStorage.setItem(PICKEY, picCur.id); else localStorage.removeItem(PICKEY); } catch (e) {}
+  avKey = '';
+}
+// a generated picture, made smaller for the browser store (512 wide keeps the face sharp in the window)
+function picShrink(src) {
+  return new Promise(ok => {
+    const im = new Image();
+    im.onload = () => { const w = Math.min(512, im.naturalWidth), h = Math.round(im.naturalHeight * w / im.naturalWidth), cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(im, 0, 0, w, h); ok(cv.toDataURL('image/jpeg', 0.82)); };
+    im.onerror = () => ok(src); im.src = src;
+  });
+}
+function picWhyNot() {
+  const st = cs().settings;
+  if (st.provider !== 'openrouter') return 'Pictures need OpenRouter (Settings → Companion AI).';
+  if (!getKey()) return 'Pictures need an OpenRouter key (Settings → Companion AI).';
+  if (!canSpend()) return 'Today\'s spending limit is reached.';
+  return '';
+}
+async function picGenerate() {
+  if (picPick.busy) return;
+  const why = picWhyNot(); if (why) { picPick.note = why; renderPicBox(); return; }
+  const looks = $('ce-looks') ? $('ce-looks').value : cs().character.looks, age = $('ce-age') ? Number($('ce-age').value) : cs().character.age;
+  const pr = Companion.picPrompt({ looks, age }, picPick.color);
+  if (!pr.ok) { picPick.note = pr.why; renderPicBox(); return; }
+  picPick.busy = true; picPick.note = ''; picPick.err = ''; picPick.list = []; picPick.sel = -1; renderPicBox();
+  const model = cs().settings.imageModel || Companion.PIC.model, key = getKey();
+  const seeds = Array.from({ length: Companion.PIC.variants }, () => 1 + Math.floor(Math.random() * 999999));
+  const res = await Promise.allSettled(seeds.map(seed => Companion.imageGen({ key, model, prompt: pr.prompt, seed })));
+  let cost = 0, errs = [];
+  for (const r of res) {
+    if (r.status === 'fulfilled') { cost += r.value.cost; picPick.list.push({ src: await picShrink(r.value.src), seed: r.value.seed }); }
+    else errs.push(String(r.reason && r.reason.message || r.reason));
+  }
+  addSpend(cost, 'picture');
+  picPick.busy = false;
+  picPick.note = picPick.list.length ? `${picPick.list.length} variants · $${cost.toFixed(3)}. Tap one to pick it, tap again to see it big.` : 'No pictures came back.';
+  picPick.err = errs.length ? errs[0] : '';   // the provider's own words (a refusal, no credit): shown as is
+  picPick.looks = looks;
+  renderPicBox();
+}
+async function picChoose() {
+  const v = picPick.list[picPick.sel]; if (!v) return;
+  const ref = { id: 'p' + Date.now().toString(36), src: v.src, seed: v.seed, color: picPick.color, looks: picPick.looks || '', model: cs().settings.imageModel || Companion.PIC.model, created: Date.now() };
+  try { await picStore(st => st.put(ref)); } catch (e) {}
+  picRefs.unshift(ref); picUse(ref);
+  picPick.list = []; picPick.sel = -1; picPick.note = 'Picked. This is her picture now.';
+  renderPicBox(); if (typeof render === 'function') render();
+}
+const PIC_COLORS = [['black', 'Black', '#111'], ['white', 'White', '#eee'], ['red', 'Red', '#c0392b'], ['blue', 'Blue', '#6cb6e8']];
+function picCard(c, ta) {
+  return `<div class="card"><h3>Her look</h3>${ta('looks', 'Looks: her body and face (for her pictures, and she knows it)', c.looks, Companion.LIMITS.looks, 4)}<div id="picbox"></div></div>`;
+}
+function renderPicBox() {
+  const el = $('picbox'); if (!el) return;
+  const cur = herPic(), why = picWhyNot(), P = picPick;
+  let h = `<div class="pic"><div class="now">${cur ? `<img src="${cur.src}" alt="">` : avFigure(cs().character.name.slice(0, 1).toUpperCase(), false)}</div>` +
+    `<p><span>${cur ? (cur.builtin ? 'Her built-in picture.' : 'Her picture, made in this browser.') : 'No picture yet: the window shows a silhouette.'}</span> <span>All her pictures start from it. Edit her looks and make new variants any time; older ones stay in the archive. Pictures stay in this browser, never in the save.</span></p></div>`;
+  h += `<div class="f">Bikini for the reference</div><div class="chips">${PIC_COLORS.map(([k, l, col]) => `<button data-pc="${k}" class="${P.color === k ? 'on' : ''}"><span class="sw" style="background:${col}"></span>${l}</button>`).join('')}</div>`;
+  h += `<div class="btns one" style="margin-top:8px">${button(P.busy ? 'Drawing…' : `Make ${Companion.PIC.variants} variants`, picGenerate, why || null, { primary: true, sub: why ? '' : `about $${(0.018 * Companion.PIC.variants).toFixed(2)} · counts toward the daily limit` })}</div>`;
+  if (P.busy) h += `<div class="vgrid">${'<div class="v busy"></div>'.repeat(Companion.PIC.variants)}</div>`;
+  if (P.list.length) {
+    h += `<div class="vgrid">${P.list.map((v, i) => `<div class="v${P.sel === i ? ' on' : ''}" data-pv="${i}"><img src="${v.src}" alt=""><small data-notr>seed ${v.seed}</small></div>`).join('')}</div>`;
+    h += `<div class="btns" style="margin-top:8px">${button('Pick this one', picChoose, P.sel < 0 ? 'Tap a variant first.' : null, { primary: true })}${button(`${Companion.PIC.variants} more`, picGenerate, why || null)}</div>`;
+  }
+  if (P.note) h += `<p class="picnote">${esc(P.note)}</p>`;
+  if (P.err && !P.busy) h += `<p class="picnote" data-notr>${esc(P.err)}</p>`;
+  const arch = (typeof AVATAR_LYRA !== 'undefined' ? [AVATAR_LYRA] : []).concat(picRefs);
+  if (arch.length > 1 || picRefs.length) {
+    h += `<div class="btns one" style="margin-top:8px">${button(P.archive ? 'Hide the archive' : `Archive (${arch.length})`, () => { P.archive = !P.archive; renderPicBox(); })}</div>`;
+    if (P.archive) h += `<div class="vgrid three">${arch.map((r, i) => `<div class="v${cur === r ? ' on' : ''}" data-pa="${i}"><img src="${r.src}" alt="">${r.builtin ? '<small>built-in</small>' : ''}</div>`).join('')}</div>`;
+  }
+  el.innerHTML = h;
+  el.onclick = e => {
+    const c = e.target.closest('[data-pc]'); if (c) { P.color = c.dataset.pc; renderPicBox(); return; }
+    const v = e.target.closest('[data-pv]');
+    if (v) { const i = +v.dataset.pv; if (P.sel === i) picZoom(P.list[i].src); else { P.sel = i; renderPicBox(); } return; }
+    const a = e.target.closest('[data-pa]');
+    if (a) { const r = arch[+a.dataset.pa]; if (r === herPic()) picZoom(r.src); else { picUse(r); P.note = 'This picture is hers again.'; renderPicBox(); if (typeof render === 'function') render(); } }
+  };
+}
+function picZoom(src) {
+  const z = document.createElement('div'); z.className = 'piczoom'; z.innerHTML = `<img src="${src}" alt="">`;
+  z.onclick = () => z.remove(); document.body.appendChild(z);
+}
+
 // ---------- character editor ----------
 function renderCharacter(v) {
   const c = cs().character, L = Companion.LIMITS, sl = c.sliders || {};
   const ta = (id, label, val, max, rows) => `<label class="f" for="ce-${id}">${label} <span style="float:right">${String(val || '').length}/${max}</span></label><textarea id="ce-${id}" rows="${rows || 4}" maxlength="${max}">${esc(val || '')}</textarea>`;
   const sld = (id, label, val) => `<label class="f">${label}: <b id="ce-${id}-v">${val}</b></label><input type="range" id="ce-${id}" min="0" max="10" step="1" value="${val}" oninput="document.getElementById('ce-${id}-v').textContent=this.value">`;
-  v.innerHTML =
+  v.innerHTML = picCard(c, ta) +
     `<div class="card"><h3>Character</h3><p>Fields work like Kindroid. Everything is saved inside your game save.</p>
      <details><summary style="color:var(--accent);font-size:13px">Paste from Kindroid</summary>
       <p style="margin-top:8px">Paste text with headings like "Backstory:", "Key Memories:", "Response Directive:", "Example Message:".</p>
@@ -439,7 +552,7 @@ function renderCharacter(v) {
      <label class="f" for="ce-name">Name</label><input id="ce-name" maxlength="${L.name}" value="${esc(c.name)}">
      <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><div><label class="f" for="ce-age">Age (18+)</label><input id="ce-age" type="number" min="18" step="1" value="${esc(c.age)}"></div>
      <div><label class="f" for="ce-role">Role aboard</label><input id="ce-role" maxlength="${L.role}" value="${esc(c.role || '')}"></div></div>
-     ${ta('appearance', 'Appearance (avatar description)', c.appearance, L.appearance, 3)}
+     ${ta('appearance', 'Appearance: her clothes and style', c.appearance, L.appearance, 3)}
      ${ta('backstory', 'Backstory', c.backstory, L.backstory, 7)}
      ${ta('keyMemories', 'Key memories (always remembered)', cs().memory.keyMemories, L.keyMemories, 4)}
      ${ta('directive', 'Response directive', c.directive, L.directive, 2)}
@@ -456,9 +569,10 @@ function renderCharacter(v) {
      <div class="why"></div>
      <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back', () => { commsSub = 'chat'; renderComms(); })}</div>
      <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
+  renderPicBox();
 }
 function fillForm(o) {
-  for (const k of ['name', 'age', 'role', 'appearance', 'backstory', 'keyMemories', 'directive', 'example', 'player', 'playerLooks']) {
+  for (const k of ['name', 'age', 'role', 'appearance', 'looks', 'backstory', 'keyMemories', 'directive', 'example', 'player', 'playerLooks']) {
     if (o[k] != null && $('ce-' + k)) $('ce-' + k).value = o[k];
   }
   if (Array.isArray(o.interests) && $('ce-interests')) $('ce-interests').value = Companion.interestsToText(o.interests);
@@ -473,7 +587,7 @@ function fillFromPaste() {
 function saveCharacter() {
   const c = cs().character, val = id => $('ce-' + id).value;
   const next = {
-    name: val('name').trim(), age: Number(val('age')), role: val('role').trim(), appearance: val('appearance'), backstory: val('backstory'),
+    name: val('name').trim(), age: Number(val('age')), role: val('role').trim(), appearance: val('appearance'), looks: val('looks'), backstory: val('backstory'),
     directive: val('directive'), example: val('example'), player: val('player'), playerLooks: val('playerLooks'),
     sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy'), initiative: +val('initiative') }, startStage: val('stage'),
   };
@@ -495,7 +609,7 @@ function saveCharacter() {
   if (stageChanged) SD.setStartStage(state, next.startStage);
   save(); buildComp();
   whyEl().textContent = 'Saved.';
-  $('ava').textContent = c.name.slice(0, 1).toUpperCase();
+  avKey = '';   // the avatar window and the journal portrait follow the new name and picture
 }
 
 // ---------- memory screen ----------
@@ -560,6 +674,9 @@ function aiSettingsHTML() {
       <datalist id="ai-models">${models.map(x => `<option value="${esc(x.id)}">${esc(x.name)} · $${x.inPerM.toFixed(2)}/$${x.outPerM.toFixed(2)} per 1M</option>`).join('')}</datalist>
       <p id="ai-price" style="margin-top:4px">${m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''}</p>
       <div class="btns one">${button(models.length ? `Reload model list (${models.length})` : 'Load model list', loadModels)}</div>
+      <label class="f" for="ai-imodel">Picture model (her avatar)</label>
+      <input id="ai-imodel" value="${esc(st.imageModel || Companion.PIC.model)}" placeholder="${esc(Companion.PIC.model)}">
+      <p style="margin-top:4px">About $0.02 a picture. A model must take a reference image; some refuse a bikini.</p>
       <label class="f" for="ai-limit">Daily spending limit, USD</label><input id="ai-limit" type="number" min="0" step="0.1" value="${esc(st.dailyLimit)}">
       <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>${spendByKind() ? `<p style="margin-top:2px;opacity:.75">${spendByKind()}</p>` : ''}
     </div>
@@ -586,6 +703,7 @@ function readAIForm() {
     provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
     lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
+    imageModel: ($('ai-imodel') ? $('ai-imodel').value.trim() : '') || Companion.PIC.model,
   };
 }
 function saveAISettings() {

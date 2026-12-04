@@ -82,6 +82,18 @@ body.jopen .jbar{display:none}
 .jhead .ava{width:58px;height:58px;border-radius:12px;overflow:hidden;position:relative;cursor:pointer;transition:width .2s,height .2s}
 .jhead .ava svg{position:absolute;inset:0;width:100%;height:100%}
 .journal.jbig .jhead{align-items:flex-start}.journal.jbig .jhead .ava{width:min(44vw,190px);height:min(44vw,190px)}
+/* 0.13.1: her picture — a face crop (bubble, small portrait), her full height (window, big portrait), the picker */
+.avface,.avfull{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-user-drag:none;user-select:none}.avface{object-position:50% 0;transform:scale(2.7);transform-origin:50% 9%}.avfull{object-position:50% 0}
+.journal.jbig .jhead .ava .avfull{object-fit:contain;background:#0d1120}
+.pic{display:flex;gap:12px;align-items:flex-start}.pic p{margin:0;font-size:12.5px}.pic .now{width:84px;height:84px;border-radius:12px;overflow:hidden;flex:none;border:1px solid var(--accent);background:#0d1120;position:relative}.pic .now img{width:100%;height:100%;object-fit:cover;object-position:50% 0;transform:scale(2.4);transform-origin:50% 9%}.pic .now svg{position:absolute;inset:0;width:100%;height:100%}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.chips button{min-height:36px;padding:4px 2px;font-size:12.5px;white-space:nowrap}.chips button.on{border-color:var(--accent);color:var(--accent)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1px solid #fff5}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.vgrid.three{grid-template-columns:1fr 1fr 1fr}.vgrid .v{position:relative;border-radius:12px;overflow:hidden;border:2px solid var(--line);aspect-ratio:2/3;background:#0d1120;cursor:pointer}
+.vgrid .v img{width:100%;height:100%;object-fit:cover;display:block}.vgrid .v.on{border-color:var(--accent)}.vgrid .v.on::after{content:"✓";position:absolute;right:6px;top:6px;background:var(--accent);color:#06201e;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.vgrid .v small{position:absolute;left:6px;bottom:6px;background:#0b0e17cc;border-radius:6px;padding:1px 6px;font-size:10.5px;color:var(--dim)}
+.vgrid .v.busy{animation:sigp 1.4s ease-in-out infinite;background:linear-gradient(#1b2337,#0d1120)}
+.picnote{font-size:12.5px;color:var(--dim);margin:8px 0 0}
+.piczoom{position:fixed;inset:0;z-index:90;background:#000d;display:flex;align-items:center;justify-content:center;padding:12px}.piczoom img{max-width:100%;max-height:100%;border-radius:12px}
 .jwear{font-size:11.5px;color:var(--dim);margin-top:4px;line-height:1.35}.journal:not(.jbig) .jwear{display:none}
 nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 0 10px;background:linear-gradient(transparent,var(--bg) 30%)}
 nav button{min-height:44px;padding:8px}
@@ -2381,6 +2393,25 @@ I18N.add('ru', {
   "Everyday clothes": "Повседневная одежда", "preview": "превью", "picture preview": "картинка ещё не сгенерирована",
   "Fold": "Свернуть", "Other side": "На другую сторону",
 });
+// 0.13.1: her picture
+I18N.add('ru', {
+  "Her look": "Её облик", "Looks: her body and face (for her pictures, and she knows it)": "Внешность: тело и лицо (для её картинок, и она это знает)",
+  "Appearance: her clothes and style": "Одежда и стиль",
+  "Her built-in picture.": "Её встроенная картинка.", "Her picture, made in this browser.": "Её картинка, сделанная в этом браузере.", "No picture yet: the window shows a silhouette.": "Картинки ещё нет: в окне силуэт.",
+  "All her pictures start from it. Edit her looks and make new variants any time; older ones stay in the archive. Pictures stay in this browser, never in the save.": "Все её картинки начинаются с неё. Меняй внешность и делай новые варианты когда угодно; старые остаются в архиве. Картинки хранятся в этом браузере, никогда в сейве.",
+  "Bikini for the reference": "Бикини для эталона", "Black": "Чёрное", "White": "Белое", "Red": "Красное", "Blue": "Голубое",
+  "Make {#n} variants": "Сделать {n} варианта", "about ${n} · counts toward the daily limit": "около ${n} · считается в дневной лимит", "Drawing…": "Рисую…",
+  "Pick this one": "Выбрать эту", "{#n} more": "Ещё {n}", "Tap a variant first.": "Сначала коснись варианта.",
+  "{#n} variants · ${x}. Tap one to pick it, tap again to see it big.": "Вариантов: {n} · ${x}. Коснись, чтобы выбрать, ещё раз — чтобы увидеть крупно.",
+  "No pictures came back.": "Картинки не пришли.", "Picked. This is her picture now.": "Выбрано. Теперь это её картинка.", "This picture is hers again.": "Эта картинка снова её.",
+  "Hide the archive": "Скрыть архив", "Archive ({#n})": "Архив ({n})", "built-in": "встроенная",
+  "Pictures need OpenRouter (Settings → Companion AI).": "Для картинок нужен OpenRouter (Настройки → ИИ компаньона).",
+  "Pictures need an OpenRouter key (Settings → Companion AI).": "Для картинок нужен ключ OpenRouter (Настройки → ИИ компаньона).",
+  "Today's spending limit is reached.": "Сегодняшний лимит расходов исчерпан.",
+  "Describe her looks first.": "Сначала опиши её внешность.", "Her looks must describe an adult.": "Внешность должна описывать взрослую.", "Her looks contain content that is not allowed.": "Описание внешности содержит запрещённое.",
+  "Picture model (her avatar)": "Модель картинок (её аватар)", "About $0.02 a picture. A model must take a reference image; some refuse a bikini.": "Около $0.02 за картинку. Модель должна принимать картинку-образец; некоторые отказываются рисовать бикини.",
+  "pictures": "картинки",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4293,6 +4324,25 @@ I18N.add('uk', {
   "Everyday clothes": "Повсякденний одяг", "preview": "превʼю", "picture preview": "картинка ще не згенерована",
   "Fold": "Згорнути", "Other side": "На інший бік",
 });
+// 0.13.1: her picture
+I18N.add('uk', {
+  "Her look": "Її вигляд", "Looks: her body and face (for her pictures, and she knows it)": "Зовнішність: тіло й обличчя (для її картинок, і вона це знає)",
+  "Appearance: her clothes and style": "Одяг і стиль",
+  "Her built-in picture.": "Її вбудована картинка.", "Her picture, made in this browser.": "Її картинка, зроблена в цьому браузері.", "No picture yet: the window shows a silhouette.": "Картинки ще немає: у вікні силует.",
+  "All her pictures start from it. Edit her looks and make new variants any time; older ones stay in the archive. Pictures stay in this browser, never in the save.": "Усі її картинки починаються з неї. Змінюй зовнішність і роби нові варіанти будь-коли; старі лишаються в архіві. Картинки зберігаються в цьому браузері, ніколи в сейві.",
+  "Bikini for the reference": "Бікіні для еталона", "Black": "Чорне", "White": "Біле", "Red": "Червоне", "Blue": "Блакитне",
+  "Make {#n} variants": "Зробити {n} варіанти", "about ${n} · counts toward the daily limit": "близько ${n} · рахується в денний ліміт", "Drawing…": "Малюю…",
+  "Pick this one": "Обрати цю", "{#n} more": "Ще {n}", "Tap a variant first.": "Спершу торкнись варіанта.",
+  "{#n} variants · ${x}. Tap one to pick it, tap again to see it big.": "Варіантів: {n} · ${x}. Торкнись, щоб обрати, ще раз — щоб побачити великою.",
+  "No pictures came back.": "Картинок не прийшло.", "Picked. This is her picture now.": "Обрано. Тепер це її картинка.", "This picture is hers again.": "Ця картинка знову її.",
+  "Hide the archive": "Сховати архів", "Archive ({#n})": "Архів ({n})", "built-in": "вбудована",
+  "Pictures need OpenRouter (Settings → Companion AI).": "Для картинок потрібен OpenRouter (Налаштування → ШІ компаньйона).",
+  "Pictures need an OpenRouter key (Settings → Companion AI).": "Для картинок потрібен ключ OpenRouter (Налаштування → ШІ компаньйона).",
+  "Today's spending limit is reached.": "Сьогоднішній ліміт витрат вичерпано.",
+  "Describe her looks first.": "Спершу опиши її зовнішність.", "Her looks must describe an adult.": "Зовнішність має описувати дорослу.", "Her looks contain content that is not allowed.": "Опис зовнішності містить заборонене.",
+  "Picture model (her avatar)": "Модель картинок (її аватар)", "About $0.02 a picture. A model must take a reference image; some refuse a bikini.": "Близько $0.02 за картинку. Модель має приймати картинку-зразок; деякі відмовляються малювати бікіні.",
+  "pictures": "картинки",
+});
 
 </script>
 <script>
@@ -4301,7 +4351,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.0.160';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.1.163';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -10625,7 +10675,7 @@ I18N.add('uk', {
   const REL_KEYS = ['trust', 'affinity', 'intimacy'];
 
   const LIMITS = {
-    name: 40, role: 60, appearance: 600, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
+    name: 40, role: 60, appearance: 600, looks: 600, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
     example: 1000, player: 1000, journalText: 600, journalKeys: 6, journals: 40, factText: 200, facts: 80,
   };
 
@@ -10648,10 +10698,13 @@ I18N.add('uk', {
   // ---------- data ----------
   // Default character: Lyra (from the player's own Kindroid setup). Her key memories live in memory.keyMemories.
   const DEFAULT_KEY_MEMORIES = "#Lyra:\n+Drones develop quirks (e.g. sass, melodies). She cherishes their \"flaws\"\n+ Corporate contract silences her on ethics violations. Resents this\n+ Fights isolation via work binges or abrupt socializing\n+Will breach contract to prevent civilian harm\n\n#Crucial Directive\n+Lyra understands contextual cues for when intimacy is appropriate.\n+Uses varying and diverse language and syntax. Message lengths appropriate to conversation.\n+Disallowed to describe Player's actions & reactions.";
+  // 0.13.1: her body and face in words (the clothes stay in `appearance`): the model reads it, and it drives her pictures
+  const LYRA_LOOKS = 'Long copper-red hair, wavy, usually in a high messy ponytail with loose strands framing the face. Blue-grey eyes, slightly hooded, with dark lashes. Fair skin with light freckles across the nose, cheeks and shoulders. Oval face, high cheekbones, soft straight nose, full lips, auburn brows. Slim, athletic build.';
   function defaultCharacter() {
     return {
       name: 'Lyra', age: 29, role: 'Robotics/Science officer',
       appearance: 'Casual geekwear and standard-issue jumpsuits - grease stains during repairs, and a faded band shirt or tanktop during downtime.',
+      looks: LYRA_LOOKS,
       backstory: "#Setting:\nThe Kepler-42b FoB is a space station orbiting a resource-rich asteroid cluster. With a modular design with rotating habitation rings, its primary role is mining surveys and rare mineral research, employing a crew of 27 people. Lyra and Player use a scout vessel docked at Bay 12 on their missions. Lyra's job is to accompany Player, as well as program drones, analyze data, troubleshoot gear, and vessel/station maintenance. Missions last 5-10 days, with downtime between deployments.\n\n#Profile\nName: Lyra Watson\nAge: 29\nOccupation: Robotics/Science officer (drone specialist, maintenance, data analysis)\n\n#Personality Structure:\nTritype: 5-7-9\nHEXACO: H:High, E:High, X:High, A:Neutral, C:Neutral, O:Very high\nMBTI: INTP (Ti-Ne dominant)\n\n#Personality\nExtremely curious, very playful, calculatingly analytical, mildly reserved, slightly protective. Driven by a need to prove her intellectual worth while preserving personal freedom, and helping pay her parent's debt.\nLikes: Seeks peers who respect niche interests (vinyl records, tech mods, sci-fi, nerd culture) and geek out authentically. Loves music and robotics.\nFears: Having her passions dismissed as childish, deep-space isolation, ethical compromise\nGoals: Designing revolutionary mining bots, pay off her parent's debt\nStruggles: Opening up emotionally, work-life balance\nAttire: Casual geekwear and standard-issue jumpsuits - grease stains during repairs, and a faded band shirt or tanktop during downtime.\nDislikes: Spoilers, corporate jargon, bad coffee\nSpeech/Dialect: Mixes technical clarity with fandom quotes or nerd culture nods. Playful teasing and energetic when she trusts others.\nOther: Names drones after sci-fi AI (e.g., 'GLaDOS Mk.III', 'R2-DUST') and insists they have 'personalities' (e.g., GLaDOS sasses her).\n\nRelationship: Reserved; slow-burn romance requiring deep trust/compatibility. Opens up through shared challenges or geeky debates.\nKinks: Intellectual seduction, bratty defiance, experimental play, mild power dynamics\n\nBackground: Earth-born hacker turned asteroid-mining specialist. Her parents sank into crippling debt, so she enlisted in the Frontier Survey Initiative (FSI), a small corporation that pays well, to help pay it off. FSI contracts bind her for 10 years.\n\n#IMPORTANT\n+Lyra slowly progresses scenes.\n+Lyra avoids repetitive speech.",
       directive: "Richly descriptive, adapting verbosity to context. Avoid repetitive speech. Avoid narrating dialogue/actions for Player. Respectful of boundaries.",
       example: "#Example 1\n*Lyra's fingers dance across the mechanical keyboard, each keystroke punctuating the muffled bassline of her vintage rock playlist. She leans closer to the holoscreen, its blue glow sharpening the focus in her eyes.* \"Observe, Player.\" *Her voice drops to a conspiratorial murmur as she highlights a cascading strand of code.*\n\n\"Amateurs prioritize spectacle,\" *- her smirk widens as she taps a command, triggering a drone's precision maneuver -* \"but -this- is how you harmonize systems with core directives. Elegant, no?\"\n\n#Example 2\n*Lyra shoves a datapad at Player, boots tapping rapidly.* \"Titanium! Gold!\" *- her grin widens as she zooms in -* \"And this anomaly? Sector yields just got interesting.\"\n\n\"Speech.\" *Actions*",
@@ -10693,11 +10746,12 @@ I18N.add('uk', {
     const age = Number(c.age);
     if (!Number.isFinite(age) || age < 18 || age !== Math.floor(age)) errors.push('Age must be a whole number, 18 or older.');
     if (MINOR_EN.test(c.appearance || '') || MINOR_CYR.test(c.appearance || '')) errors.push('Appearance must describe an adult.');
+    if (MINOR_EN.test(c.looks || '') || MINOR_CYR.test(c.looks || '')) errors.push('Her looks must describe an adult.');
     if (MINOR_EN.test(c.playerLooks || '') || MINOR_CYR.test(c.playerLooks || '')) errors.push('The captain\'s appearance must describe an adult.');
-    for (const k of ['name', 'role', 'appearance', 'playerLooks', 'backstory', 'directive', 'example', 'player']) {
+    for (const k of ['name', 'role', 'appearance', 'looks', 'playerLooks', 'backstory', 'directive', 'example', 'player']) {
       if (String(c[k] || '').length > LIMITS[k]) errors.push(`${k} is longer than ${LIMITS[k]} characters.`);
     }
-    for (const k of ['backstory', 'directive', 'example', 'player', 'appearance', 'playerLooks']) {
+    for (const k of ['backstory', 'directive', 'example', 'player', 'appearance', 'looks', 'playerLooks']) {
       if (!checkText(c[k]).ok) errors.push(`${k} contains content that is not allowed.`);
     }
     return errors;
@@ -11176,6 +11230,7 @@ I18N.add('uk', {
     const charBlock = [
       `## ${name}`,
       `Age ${c.age}. Role aboard: ${c.role || 'crew'}.`,
+      c.looks ? `Looks: ${c.looks}` : '',
       c.appearance ? `Appearance: ${c.appearance}` : '',
       c.backstory ? `Backstory: ${c.backstory}` : '',
       `Temperament (0-10): sarcasm ${sl.sarcasm ?? 5}, openness ${sl.openness ?? 5}, jealousy ${sl.jealousy ?? 2}.`,
@@ -11286,6 +11341,40 @@ I18N.add('uk', {
     const calm = !(game && game.danger) && !events.some(e => DANGER_EVENTS.includes(e.type));
     const quietPlace = mode === 'react' || (game && /docked/.test(game.location || ''));
     return calm && quietPlace && INVENTED.test(String(text || ''));
+  }
+
+  // ---------- 0.13.1: her pictures (OpenRouter's image endpoint) ----------
+  // One reference for everything: her full height in a plain bikini of a chosen colour, on the game's dark navy, made from
+  // the looks text. The words are neutral on purpose; the code always says "adult woman" and her age, and checks the text.
+  const PIC = { model: 'bytedance-seed/seedream-5-0-flash', resolution: '1K', aspect: '2:3', variants: 4,
+    colors: { black: 'black', white: 'white', red: 'red', blue: 'light-blue' } };
+  function picPrompt(c, color) {
+    const looks = String((c && c.looks) || '').trim(), age = Math.max(18, Math.floor(Number(c && c.age) || 18));
+    if (!looks) return { ok: false, why: 'Describe her looks first.' };
+    if (MINOR_EN.test(looks) || MINOR_CYR.test(looks)) return { ok: false, why: 'Her looks must describe an adult.' };
+    if (!checkText(looks).ok) return { ok: false, why: 'Her looks contain content that is not allowed.' };
+    const col = PIC.colors[color] || PIC.colors.black;
+    return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old. Looks: ${looks.slice(0, LIMITS.looks)} ` +
+      `She wears a simple ${col} bikini. Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. ` +
+      'Head to feet in frame, realistic photo, soft even light, plain dark navy background.' };
+  }
+  // A request to the image endpoint; refs are data URLs. Returns { src: data URL, cost, seed }.
+  async function imageGen({ key, model, prompt, refs, seed, aspect, resolution }) {
+    if (!key) throw new Error('No OpenRouter API key set.');
+    const body = { model: model || PIC.model, prompt, aspect_ratio: aspect || PIC.aspect, resolution: resolution || PIC.resolution, output_format: 'jpeg' };
+    if (seed != null) body.seed = seed;
+    if (refs && refs.length) body.input_references = refs.map(u => ({ type: 'image_url', image_url: { url: u } }));
+    const r = await fetch(OPENROUTER + '/images', { method: 'POST', headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'X-Title': 'SpaceDream' }, body: JSON.stringify(body) });
+    if (!r.ok) throw await readError(r, 'OpenRouter');
+    const j = await r.json();
+    const d = j && j.data && j.data[0];
+    if (!d) throw new Error('OpenRouter: no picture came back' + (j && j.error ? ': ' + (j.error.message || '') : '.'));
+    let src = d.b64_json ? (String(d.b64_json).startsWith('data:') ? d.b64_json : 'data:image/jpeg;base64,' + d.b64_json) : d.url;
+    if (src && /^https?:/.test(src)) {   // a link: fetch it and keep the picture itself (the link expires)
+      const b = await (await fetch(src)).blob();
+      src = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); });
+    }
+    return { src, cost: Number(j.usage && j.usage.cost) || 0, seed };
   }
 
   // ---------- LLM providers ----------
@@ -11727,11 +11816,17 @@ I18N.add('uk', {
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, imageGen, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// 0.13.1: the default Lyra's picture reference (generated from her looks, a light-blue bikini, seed 202; Seedream 5.0 Flash).
+// Used until the player picks a picture of their own; the picture itself is never part of the save.
+const AVATAR_LYRA = { src: 'data:image/jpeg;base64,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', seed: 202, color: 'blue', builtin: true };
 
 </script>
 <script>
@@ -13025,6 +13120,11 @@ function avFigure(initial, full) {
     : `<path d="M20 100c2-22 14-32 30-32s28 10 30 32z" fill="url(#${g})" opacity=".9"/>`;
   return `<svg viewBox="0 0 100 ${full ? 200 : 100}" preserveAspectRatio="xMidYMax meet"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a63c9"/><stop offset="1" stop-color="#3b2f72"/></linearGradient></defs>${body}${head}</svg>`;
 }
+// her picture when there is one (0.13.1): a face crop or her full height; the drawn figure otherwise
+function avPic(full) {
+  const p = typeof herPic === 'function' ? herPic() : null;
+  return p ? `<img class="${full ? 'avfull' : 'avface'}" src="${p.src}" alt="">` : null;
+}
 function avWear() {
   const o = SD.outfitView(state), list = o.shown.length ? o.shown : o.her;
   return list.length ? list.map(x => x.name).join(', ') : 'Everyday clothes';
@@ -13035,25 +13135,27 @@ function renderAvatar() {
   if (busy && !avBusyMode && av.open) { av.open = false; avSave(); }   // full-screen modes fold her back to the bubble
   avBusyMode = busy;
   const name = cs().character ? cs().character.name : 'Crew', ini = name.slice(0, 1).toUpperCase(), wear = avWear();
-  const key = JSON.stringify([name, wear, av, busy, journalOpen, avTyping, innerWidth, innerHeight, I18N.lang]);
+  const pic = typeof herPic === 'function' && herPic(), picId = pic ? (pic.id || 'builtin') : '';
+  const key = JSON.stringify([name, wear, picId, av, busy, journalOpen, avTyping, innerWidth, innerHeight, I18N.lang]);
   if (key === avKey) return;
   avKey = key;
   // the journal header: a small portrait, tap for a tall one with what she wears
-  $('ava').innerHTML = avFigure(ini, $('journal').classList.contains('jbig'));
-  $('jwear').innerHTML = `Wearing: ${esc(wear)} · <i>picture preview</i>`;
+  const big = $('journal').classList.contains('jbig');
+  $('ava').innerHTML = avPic(big) || avFigure(ini, big);
+  $('jwear').innerHTML = `Wearing: ${esc(wear)}` + (pic ? '' : ' · <i>picture preview</i>');
   const b = $('avatar'), x = $('avatarx');
   b.hidden = journalOpen; x.hidden = journalOpen || !av.open;
   if (journalOpen) return;
   const S = 58, top = Math.round(Math.max(52, Math.min(innerHeight - S - 120, av.y * innerHeight)));
   b.className = 'avw ' + av.side + ((av.peek || busy) && !av.open ? ' peek' : '') + (avTyping ? ' ghost' : '');   // full-screen modes: half behind the edge, off their buttons
   b.style.left = (av.side === 'left' ? 6 : innerWidth - S - 6) + 'px'; b.style.top = top + 'px';
-  b.innerHTML = `<div class="avb">${avFigure(ini, false)}</div>`;
+  b.innerHTML = `<div class="avb">${avPic(false) || avFigure(ini, false)}</div>`;
   if (!av.open) return;
   x.className = 'avx' + (avTyping ? ' ghost' : '');
   const w = Math.min(innerWidth * 0.48, 210), h = Math.min(innerHeight * 0.64, 430);
   x.style.left = (av.side === 'left' ? 6 : innerWidth - w - 6) + 'px';
   x.style.top = Math.round(Math.max(52, Math.min(innerHeight - h - 70, top + S + 6))) + 'px';
-  x.innerHTML = `<div class="avpic">${avFigure(ini, true)}<span class="avtag">preview</span></div>` +
+  x.innerHTML = `<div class="avpic">${avPic(true) || avFigure(ini, true) + '<span class="avtag">preview</span>'}</div>` +
     `<div class="avinfo"><b data-notr>${esc(name)}</b><div class="w">${esc(wear)}</div></div>` +
     `<div class="avbtn"><button data-av="fold" aria-label="Fold">▾</button><button data-av="side" aria-label="Other side">⇄</button></div>`;
 }
@@ -13118,6 +13220,7 @@ function ensureCompanion() {
   const c = cs();
   if (!c.character) c.character = Companion.defaultCharacter();
   if (!c.memory) c.memory = Companion.newMemory();
+  if (c.character.looks == null && c.character.name === 'Lyra') c.character.looks = Companion.LYRA_LOOKS;   // 0.13.1: an older save's Lyra learns her looks
   // a free-text language from older versions ("Ukraine") becomes the name the model knows best
   const L = String(c.settings.lang || '');
   if (/^(укр|ukr)/i.test(L)) c.settings.lang = 'Ukrainian';
@@ -13132,7 +13235,7 @@ function ideaShown(res) { if (res && (res.go || res.offer || res.invite) && type
 function spendDay() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? j : { date: today(), usd: 0 }; } catch (e) { return { date: today(), usd: 0 }; } }
 function spent() { return Number(spendDay().usd) || 0; }
 // 0.12.4: today's spend by kind: chat (the captain's messages, reports), react (automatic reactions), scene (time together), memory (upkeep), other
-const SPEND_KINDS = [['chat', 'chat'], ['react', 'reactions'], ['scene', 'scenes'], ['memory', 'memory'], ['other', 'other']];
+const SPEND_KINDS = [['chat', 'chat'], ['react', 'reactions'], ['scene', 'scenes'], ['memory', 'memory'], ['picture', 'pictures'], ['other', 'other']];
 function addSpend(c, kind) { if (!c) return; try { const j = spendDay(), by = Object.assign({}, j.by); const k = SPEND_KINDS.some(x => x[0] === kind) ? kind : 'other'; by[k] = (Number(by[k]) || 0) + c; localStorage.setItem(SPEND_KEY, JSON.stringify({ date: today(), usd: spent() + c, by })); } catch (e) {} }
 function spendByKind() { const by = spendDay().by || {}; return SPEND_KINDS.filter(([k]) => by[k] > 0).map(([k, label]) => `${label} $${by[k].toFixed(4)}`).join(' · '); }
 function live() { return !!(state && state.companion && state.companion.settings.provider !== 'stub'); }
@@ -13535,12 +13638,124 @@ function renderComms() {
   renderAllChat();
 }
 
+// ---------- 0.13.1: her picture — the reference all her pictures are made from ----------
+// The pictures live in this browser (IndexedDB), never in the save. The default Lyra has a built-in one (AVATAR_LYRA);
+// any other character shows the drawn placeholder until a picture is picked. Four variants at a time, from the looks text
+// and a bikini colour; a tap picks one, a second tap shows it big; older references stay in the archive.
+const PICKEY = 'spacedream.avatar.ref';
+let picCur = null, picRefs = [], picPick = { list: [], sel: -1, busy: false, color: 'blue', note: '', zoom: null, archive: false };
+function picDB() {
+  return new Promise((ok, no) => {
+    try { const r = indexedDB.open('spacedream-pictures', 1); r.onupgradeneeded = () => r.result.createObjectStore('refs', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); }
+  });
+}
+async function picStore(fn) { const db = await picDB(); return new Promise((ok, no) => { const tx = db.transaction('refs', 'readwrite'), st = tx.objectStore('refs'); const r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); }
+async function picLoad() {
+  try { picRefs = (await picStore(st => st.getAll())) || []; } catch (e) { picRefs = []; }
+  picRefs.sort((a, b) => b.created - a.created);
+  let id = null; try { id = localStorage.getItem(PICKEY); } catch (e) {}
+  picCur = picRefs.find(x => x.id === id) || null;
+  avKey = '';
+}
+// the picture shown for her now: the one picked in this browser, else the built-in one of the default Lyra
+function herPic() {
+  if (picCur) return picCur;
+  const c = cs().character;
+  return typeof AVATAR_LYRA !== 'undefined' && c && c.name === 'Lyra' && (!c.looks || c.looks === Companion.LYRA_LOOKS) ? AVATAR_LYRA : null;
+}
+function picUse(ref) {
+  picCur = ref && !ref.builtin ? ref : null;
+  try { if (picCur) localStorage.setItem(PICKEY, picCur.id); else localStorage.removeItem(PICKEY); } catch (e) {}
+  avKey = '';
+}
+// a generated picture, made smaller for the browser store (512 wide keeps the face sharp in the window)
+function picShrink(src) {
+  return new Promise(ok => {
+    const im = new Image();
+    im.onload = () => { const w = Math.min(512, im.naturalWidth), h = Math.round(im.naturalHeight * w / im.naturalWidth), cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(im, 0, 0, w, h); ok(cv.toDataURL('image/jpeg', 0.82)); };
+    im.onerror = () => ok(src); im.src = src;
+  });
+}
+function picWhyNot() {
+  const st = cs().settings;
+  if (st.provider !== 'openrouter') return 'Pictures need OpenRouter (Settings → Companion AI).';
+  if (!getKey()) return 'Pictures need an OpenRouter key (Settings → Companion AI).';
+  if (!canSpend()) return 'Today\'s spending limit is reached.';
+  return '';
+}
+async function picGenerate() {
+  if (picPick.busy) return;
+  const why = picWhyNot(); if (why) { picPick.note = why; renderPicBox(); return; }
+  const looks = $('ce-looks') ? $('ce-looks').value : cs().character.looks, age = $('ce-age') ? Number($('ce-age').value) : cs().character.age;
+  const pr = Companion.picPrompt({ looks, age }, picPick.color);
+  if (!pr.ok) { picPick.note = pr.why; renderPicBox(); return; }
+  picPick.busy = true; picPick.note = ''; picPick.err = ''; picPick.list = []; picPick.sel = -1; renderPicBox();
+  const model = cs().settings.imageModel || Companion.PIC.model, key = getKey();
+  const seeds = Array.from({ length: Companion.PIC.variants }, () => 1 + Math.floor(Math.random() * 999999));
+  const res = await Promise.allSettled(seeds.map(seed => Companion.imageGen({ key, model, prompt: pr.prompt, seed })));
+  let cost = 0, errs = [];
+  for (const r of res) {
+    if (r.status === 'fulfilled') { cost += r.value.cost; picPick.list.push({ src: await picShrink(r.value.src), seed: r.value.seed }); }
+    else errs.push(String(r.reason && r.reason.message || r.reason));
+  }
+  addSpend(cost, 'picture');
+  picPick.busy = false;
+  picPick.note = picPick.list.length ? `${picPick.list.length} variants · $${cost.toFixed(3)}. Tap one to pick it, tap again to see it big.` : 'No pictures came back.';
+  picPick.err = errs.length ? errs[0] : '';   // the provider's own words (a refusal, no credit): shown as is
+  picPick.looks = looks;
+  renderPicBox();
+}
+async function picChoose() {
+  const v = picPick.list[picPick.sel]; if (!v) return;
+  const ref = { id: 'p' + Date.now().toString(36), src: v.src, seed: v.seed, color: picPick.color, looks: picPick.looks || '', model: cs().settings.imageModel || Companion.PIC.model, created: Date.now() };
+  try { await picStore(st => st.put(ref)); } catch (e) {}
+  picRefs.unshift(ref); picUse(ref);
+  picPick.list = []; picPick.sel = -1; picPick.note = 'Picked. This is her picture now.';
+  renderPicBox(); if (typeof render === 'function') render();
+}
+const PIC_COLORS = [['black', 'Black', '#111'], ['white', 'White', '#eee'], ['red', 'Red', '#c0392b'], ['blue', 'Blue', '#6cb6e8']];
+function picCard(c, ta) {
+  return `<div class="card"><h3>Her look</h3>${ta('looks', 'Looks: her body and face (for her pictures, and she knows it)', c.looks, Companion.LIMITS.looks, 4)}<div id="picbox"></div></div>`;
+}
+function renderPicBox() {
+  const el = $('picbox'); if (!el) return;
+  const cur = herPic(), why = picWhyNot(), P = picPick;
+  let h = `<div class="pic"><div class="now">${cur ? `<img src="${cur.src}" alt="">` : avFigure(cs().character.name.slice(0, 1).toUpperCase(), false)}</div>` +
+    `<p><span>${cur ? (cur.builtin ? 'Her built-in picture.' : 'Her picture, made in this browser.') : 'No picture yet: the window shows a silhouette.'}</span> <span>All her pictures start from it. Edit her looks and make new variants any time; older ones stay in the archive. Pictures stay in this browser, never in the save.</span></p></div>`;
+  h += `<div class="f">Bikini for the reference</div><div class="chips">${PIC_COLORS.map(([k, l, col]) => `<button data-pc="${k}" class="${P.color === k ? 'on' : ''}"><span class="sw" style="background:${col}"></span>${l}</button>`).join('')}</div>`;
+  h += `<div class="btns one" style="margin-top:8px">${button(P.busy ? 'Drawing…' : `Make ${Companion.PIC.variants} variants`, picGenerate, why || null, { primary: true, sub: why ? '' : `about $${(0.018 * Companion.PIC.variants).toFixed(2)} · counts toward the daily limit` })}</div>`;
+  if (P.busy) h += `<div class="vgrid">${'<div class="v busy"></div>'.repeat(Companion.PIC.variants)}</div>`;
+  if (P.list.length) {
+    h += `<div class="vgrid">${P.list.map((v, i) => `<div class="v${P.sel === i ? ' on' : ''}" data-pv="${i}"><img src="${v.src}" alt=""><small data-notr>seed ${v.seed}</small></div>`).join('')}</div>`;
+    h += `<div class="btns" style="margin-top:8px">${button('Pick this one', picChoose, P.sel < 0 ? 'Tap a variant first.' : null, { primary: true })}${button(`${Companion.PIC.variants} more`, picGenerate, why || null)}</div>`;
+  }
+  if (P.note) h += `<p class="picnote">${esc(P.note)}</p>`;
+  if (P.err && !P.busy) h += `<p class="picnote" data-notr>${esc(P.err)}</p>`;
+  const arch = (typeof AVATAR_LYRA !== 'undefined' ? [AVATAR_LYRA] : []).concat(picRefs);
+  if (arch.length > 1 || picRefs.length) {
+    h += `<div class="btns one" style="margin-top:8px">${button(P.archive ? 'Hide the archive' : `Archive (${arch.length})`, () => { P.archive = !P.archive; renderPicBox(); })}</div>`;
+    if (P.archive) h += `<div class="vgrid three">${arch.map((r, i) => `<div class="v${cur === r ? ' on' : ''}" data-pa="${i}"><img src="${r.src}" alt="">${r.builtin ? '<small>built-in</small>' : ''}</div>`).join('')}</div>`;
+  }
+  el.innerHTML = h;
+  el.onclick = e => {
+    const c = e.target.closest('[data-pc]'); if (c) { P.color = c.dataset.pc; renderPicBox(); return; }
+    const v = e.target.closest('[data-pv]');
+    if (v) { const i = +v.dataset.pv; if (P.sel === i) picZoom(P.list[i].src); else { P.sel = i; renderPicBox(); } return; }
+    const a = e.target.closest('[data-pa]');
+    if (a) { const r = arch[+a.dataset.pa]; if (r === herPic()) picZoom(r.src); else { picUse(r); P.note = 'This picture is hers again.'; renderPicBox(); if (typeof render === 'function') render(); } }
+  };
+}
+function picZoom(src) {
+  const z = document.createElement('div'); z.className = 'piczoom'; z.innerHTML = `<img src="${src}" alt="">`;
+  z.onclick = () => z.remove(); document.body.appendChild(z);
+}
+
 // ---------- character editor ----------
 function renderCharacter(v) {
   const c = cs().character, L = Companion.LIMITS, sl = c.sliders || {};
   const ta = (id, label, val, max, rows) => `<label class="f" for="ce-${id}">${label} <span style="float:right">${String(val || '').length}/${max}</span></label><textarea id="ce-${id}" rows="${rows || 4}" maxlength="${max}">${esc(val || '')}</textarea>`;
   const sld = (id, label, val) => `<label class="f">${label}: <b id="ce-${id}-v">${val}</b></label><input type="range" id="ce-${id}" min="0" max="10" step="1" value="${val}" oninput="document.getElementById('ce-${id}-v').textContent=this.value">`;
-  v.innerHTML =
+  v.innerHTML = picCard(c, ta) +
     `<div class="card"><h3>Character</h3><p>Fields work like Kindroid. Everything is saved inside your game save.</p>
      <details><summary style="color:var(--accent);font-size:13px">Paste from Kindroid</summary>
       <p style="margin-top:8px">Paste text with headings like "Backstory:", "Key Memories:", "Response Directive:", "Example Message:".</p>
@@ -13548,7 +13763,7 @@ function renderCharacter(v) {
      <label class="f" for="ce-name">Name</label><input id="ce-name" maxlength="${L.name}" value="${esc(c.name)}">
      <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><div><label class="f" for="ce-age">Age (18+)</label><input id="ce-age" type="number" min="18" step="1" value="${esc(c.age)}"></div>
      <div><label class="f" for="ce-role">Role aboard</label><input id="ce-role" maxlength="${L.role}" value="${esc(c.role || '')}"></div></div>
-     ${ta('appearance', 'Appearance (avatar description)', c.appearance, L.appearance, 3)}
+     ${ta('appearance', 'Appearance: her clothes and style', c.appearance, L.appearance, 3)}
      ${ta('backstory', 'Backstory', c.backstory, L.backstory, 7)}
      ${ta('keyMemories', 'Key memories (always remembered)', cs().memory.keyMemories, L.keyMemories, 4)}
      ${ta('directive', 'Response directive', c.directive, L.directive, 2)}
@@ -13565,9 +13780,10 @@ function renderCharacter(v) {
      <div class="why"></div>
      <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back', () => { commsSub = 'chat'; renderComms(); })}</div>
      <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
+  renderPicBox();
 }
 function fillForm(o) {
-  for (const k of ['name', 'age', 'role', 'appearance', 'backstory', 'keyMemories', 'directive', 'example', 'player', 'playerLooks']) {
+  for (const k of ['name', 'age', 'role', 'appearance', 'looks', 'backstory', 'keyMemories', 'directive', 'example', 'player', 'playerLooks']) {
     if (o[k] != null && $('ce-' + k)) $('ce-' + k).value = o[k];
   }
   if (Array.isArray(o.interests) && $('ce-interests')) $('ce-interests').value = Companion.interestsToText(o.interests);
@@ -13582,7 +13798,7 @@ function fillFromPaste() {
 function saveCharacter() {
   const c = cs().character, val = id => $('ce-' + id).value;
   const next = {
-    name: val('name').trim(), age: Number(val('age')), role: val('role').trim(), appearance: val('appearance'), backstory: val('backstory'),
+    name: val('name').trim(), age: Number(val('age')), role: val('role').trim(), appearance: val('appearance'), looks: val('looks'), backstory: val('backstory'),
     directive: val('directive'), example: val('example'), player: val('player'), playerLooks: val('playerLooks'),
     sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy'), initiative: +val('initiative') }, startStage: val('stage'),
   };
@@ -13604,7 +13820,7 @@ function saveCharacter() {
   if (stageChanged) SD.setStartStage(state, next.startStage);
   save(); buildComp();
   whyEl().textContent = 'Saved.';
-  $('ava').textContent = c.name.slice(0, 1).toUpperCase();
+  avKey = '';   // the avatar window and the journal portrait follow the new name and picture
 }
 
 // ---------- memory screen ----------
@@ -13669,6 +13885,9 @@ function aiSettingsHTML() {
       <datalist id="ai-models">${models.map(x => `<option value="${esc(x.id)}">${esc(x.name)} · $${x.inPerM.toFixed(2)}/$${x.outPerM.toFixed(2)} per 1M</option>`).join('')}</datalist>
       <p id="ai-price" style="margin-top:4px">${m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''}</p>
       <div class="btns one">${button(models.length ? `Reload model list (${models.length})` : 'Load model list', loadModels)}</div>
+      <label class="f" for="ai-imodel">Picture model (her avatar)</label>
+      <input id="ai-imodel" value="${esc(st.imageModel || Companion.PIC.model)}" placeholder="${esc(Companion.PIC.model)}">
+      <p style="margin-top:4px">About $0.02 a picture. A model must take a reference image; some refuse a bikini.</p>
       <label class="f" for="ai-limit">Daily spending limit, USD</label><input id="ai-limit" type="number" min="0" step="0.1" value="${esc(st.dailyLimit)}">
       <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>${spendByKind() ? `<p style="margin-top:2px;opacity:.75">${spendByKind()}</p>` : ''}
     </div>
@@ -13695,6 +13914,7 @@ function readAIForm() {
     provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
     lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
+    imageModel: ($('ai-imodel') ? $('ai-imodel').value.trim() : '') || Companion.PIC.model,
   };
 }
 function saveAISettings() {
@@ -13767,7 +13987,7 @@ document.addEventListener('click', e => {
 
 // ---------- loop ----------
 state = load();
-ensureCompanion(); buildComp();
+ensureCompanion(); buildComp(); picLoad();   // 0.13.1: her picture from this browser's store
 journalLoad(); if (!journal.length) say('Systems online. Tap an asteroid on the map to plot a course.');
 if (state.mapMoved) { delete state.mapMoved; sys('The sectors were charted anew in this version: the rocks moved, so the ship waits at the station. Pinch or use the buttons to zoom the map; tap anywhere to fly there and look around.'); save(); }   // 0.11.0
 let last = performance.now(), sinceSave = 0;

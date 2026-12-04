@@ -2095,6 +2095,25 @@ I18N.add('ru', {
   "Everyday clothes": "Повседневная одежда", "preview": "превью", "picture preview": "картинка ещё не сгенерирована",
   "Fold": "Свернуть", "Other side": "На другую сторону",
 });
+// 0.13.1: her picture
+I18N.add('ru', {
+  "Her look": "Её облик", "Looks: her body and face (for her pictures, and she knows it)": "Внешность: тело и лицо (для её картинок, и она это знает)",
+  "Appearance: her clothes and style": "Одежда и стиль",
+  "Her built-in picture.": "Её встроенная картинка.", "Her picture, made in this browser.": "Её картинка, сделанная в этом браузере.", "No picture yet: the window shows a silhouette.": "Картинки ещё нет: в окне силуэт.",
+  "All her pictures start from it. Edit her looks and make new variants any time; older ones stay in the archive. Pictures stay in this browser, never in the save.": "Все её картинки начинаются с неё. Меняй внешность и делай новые варианты когда угодно; старые остаются в архиве. Картинки хранятся в этом браузере, никогда в сейве.",
+  "Bikini for the reference": "Бикини для эталона", "Black": "Чёрное", "White": "Белое", "Red": "Красное", "Blue": "Голубое",
+  "Make {#n} variants": "Сделать {n} варианта", "about ${n} · counts toward the daily limit": "около ${n} · считается в дневной лимит", "Drawing…": "Рисую…",
+  "Pick this one": "Выбрать эту", "{#n} more": "Ещё {n}", "Tap a variant first.": "Сначала коснись варианта.",
+  "{#n} variants · ${x}. Tap one to pick it, tap again to see it big.": "Вариантов: {n} · ${x}. Коснись, чтобы выбрать, ещё раз — чтобы увидеть крупно.",
+  "No pictures came back.": "Картинки не пришли.", "Picked. This is her picture now.": "Выбрано. Теперь это её картинка.", "This picture is hers again.": "Эта картинка снова её.",
+  "Hide the archive": "Скрыть архив", "Archive ({#n})": "Архив ({n})", "built-in": "встроенная",
+  "Pictures need OpenRouter (Settings → Companion AI).": "Для картинок нужен OpenRouter (Настройки → ИИ компаньона).",
+  "Pictures need an OpenRouter key (Settings → Companion AI).": "Для картинок нужен ключ OpenRouter (Настройки → ИИ компаньона).",
+  "Today's spending limit is reached.": "Сегодняшний лимит расходов исчерпан.",
+  "Describe her looks first.": "Сначала опиши её внешность.", "Her looks must describe an adult.": "Внешность должна описывать взрослую.", "Her looks contain content that is not allowed.": "Описание внешности содержит запрещённое.",
+  "Picture model (her avatar)": "Модель картинок (её аватар)", "About $0.02 a picture. A model must take a reference image; some refuse a bikini.": "Около $0.02 за картинку. Модель должна принимать картинку-образец; некоторые отказываются рисовать бикини.",
+  "pictures": "картинки",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4006,4 +4025,23 @@ I18N.add('uk', {
 I18N.add('uk', {
   "Everyday clothes": "Повсякденний одяг", "preview": "превʼю", "picture preview": "картинка ще не згенерована",
   "Fold": "Згорнути", "Other side": "На інший бік",
+});
+// 0.13.1: her picture
+I18N.add('uk', {
+  "Her look": "Її вигляд", "Looks: her body and face (for her pictures, and she knows it)": "Зовнішність: тіло й обличчя (для її картинок, і вона це знає)",
+  "Appearance: her clothes and style": "Одяг і стиль",
+  "Her built-in picture.": "Її вбудована картинка.", "Her picture, made in this browser.": "Її картинка, зроблена в цьому браузері.", "No picture yet: the window shows a silhouette.": "Картинки ще немає: у вікні силует.",
+  "All her pictures start from it. Edit her looks and make new variants any time; older ones stay in the archive. Pictures stay in this browser, never in the save.": "Усі її картинки починаються з неї. Змінюй зовнішність і роби нові варіанти будь-коли; старі лишаються в архіві. Картинки зберігаються в цьому браузері, ніколи в сейві.",
+  "Bikini for the reference": "Бікіні для еталона", "Black": "Чорне", "White": "Біле", "Red": "Червоне", "Blue": "Блакитне",
+  "Make {#n} variants": "Зробити {n} варіанти", "about ${n} · counts toward the daily limit": "близько ${n} · рахується в денний ліміт", "Drawing…": "Малюю…",
+  "Pick this one": "Обрати цю", "{#n} more": "Ще {n}", "Tap a variant first.": "Спершу торкнись варіанта.",
+  "{#n} variants · ${x}. Tap one to pick it, tap again to see it big.": "Варіантів: {n} · ${x}. Торкнись, щоб обрати, ще раз — щоб побачити великою.",
+  "No pictures came back.": "Картинок не прийшло.", "Picked. This is her picture now.": "Обрано. Тепер це її картинка.", "This picture is hers again.": "Ця картинка знову її.",
+  "Hide the archive": "Сховати архів", "Archive ({#n})": "Архів ({n})", "built-in": "вбудована",
+  "Pictures need OpenRouter (Settings → Companion AI).": "Для картинок потрібен OpenRouter (Налаштування → ШІ компаньйона).",
+  "Pictures need an OpenRouter key (Settings → Companion AI).": "Для картинок потрібен ключ OpenRouter (Налаштування → ШІ компаньйона).",
+  "Today's spending limit is reached.": "Сьогоднішній ліміт витрат вичерпано.",
+  "Describe her looks first.": "Спершу опиши її зовнішність.", "Her looks must describe an adult.": "Зовнішність має описувати дорослу.", "Her looks contain content that is not allowed.": "Опис зовнішності містить заборонене.",
+  "Picture model (her avatar)": "Модель картинок (її аватар)", "About $0.02 a picture. A model must take a reference image; some refuse a bikini.": "Близько $0.02 за картинку. Модель має приймати картинку-зразок; деякі відмовляються малювати бікіні.",
+  "pictures": "картинки",
 });

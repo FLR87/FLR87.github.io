@@ -82,6 +82,18 @@ body.jopen .jbar{display:none}
 .jhead .ava{width:58px;height:58px;border-radius:12px;overflow:hidden;position:relative;cursor:pointer;transition:width .2s,height .2s}
 .jhead .ava svg{position:absolute;inset:0;width:100%;height:100%}
 .journal.jbig .jhead{align-items:flex-start}.journal.jbig .jhead .ava{width:min(44vw,190px);height:min(44vw,190px)}
+/* 0.13.1: her picture — a face crop (bubble, small portrait), her full height (window, big portrait), the picker */
+.avface,.avfull{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-user-drag:none;user-select:none}.avface{object-position:50% 0;transform:scale(2.7);transform-origin:50% 9%}.avfull{object-position:50% 0}
+.journal.jbig .jhead .ava .avfull{object-fit:contain;background:#0d1120}
+.pic{display:flex;gap:12px;align-items:flex-start}.pic p{margin:0;font-size:12.5px}.pic .now{width:84px;height:84px;border-radius:12px;overflow:hidden;flex:none;border:1px solid var(--accent);background:#0d1120;position:relative}.pic .now img{width:100%;height:100%;object-fit:cover;object-position:50% 0;transform:scale(2.4);transform-origin:50% 9%}.pic .now svg{position:absolute;inset:0;width:100%;height:100%}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.chips button{min-height:36px;padding:4px 2px;font-size:12.5px;white-space:nowrap}.chips button.on{border-color:var(--accent);color:var(--accent)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1px solid #fff5}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.vgrid.three{grid-template-columns:1fr 1fr 1fr}.vgrid .v{position:relative;border-radius:12px;overflow:hidden;border:2px solid var(--line);aspect-ratio:2/3;background:#0d1120;cursor:pointer}
+.vgrid .v img{width:100%;height:100%;object-fit:cover;display:block}.vgrid .v.on{border-color:var(--accent)}.vgrid .v.on::after{content:"✓";position:absolute;right:6px;top:6px;background:var(--accent);color:#06201e;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.vgrid .v small{position:absolute;left:6px;bottom:6px;background:#0b0e17cc;border-radius:6px;padding:1px 6px;font-size:10.5px;color:var(--dim)}
+.vgrid .v.busy{animation:sigp 1.4s ease-in-out infinite;background:linear-gradient(#1b2337,#0d1120)}
+.picnote{font-size:12.5px;color:var(--dim);margin:8px 0 0}
+.piczoom{position:fixed;inset:0;z-index:90;background:#000d;display:flex;align-items:center;justify-content:center;padding:12px}.piczoom img{max-width:100%;max-height:100%;border-radius:12px}
 .jwear{font-size:11.5px;color:var(--dim);margin-top:4px;line-height:1.35}.journal:not(.jbig) .jwear{display:none}
 nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 0 10px;background:linear-gradient(transparent,var(--bg) 30%)}
 nav button{min-height:44px;padding:8px}
@@ -291,6 +303,9 @@ td,th{padding:4px 3px}
 </script>
 <script>
 /*COMPANION*/
+</script>
+<script>
+/*AVATAR*/
 </script>
 <script>
 (function () {
@@ -1583,6 +1598,11 @@ function avFigure(initial, full) {
     : `<path d="M20 100c2-22 14-32 30-32s28 10 30 32z" fill="url(#${g})" opacity=".9"/>`;
   return `<svg viewBox="0 0 100 ${full ? 200 : 100}" preserveAspectRatio="xMidYMax meet"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a63c9"/><stop offset="1" stop-color="#3b2f72"/></linearGradient></defs>${body}${head}</svg>`;
 }
+// her picture when there is one (0.13.1): a face crop or her full height; the drawn figure otherwise
+function avPic(full) {
+  const p = typeof herPic === 'function' ? herPic() : null;
+  return p ? `<img class="${full ? 'avfull' : 'avface'}" src="${p.src}" alt="">` : null;
+}
 function avWear() {
   const o = SD.outfitView(state), list = o.shown.length ? o.shown : o.her;
   return list.length ? list.map(x => x.name).join(', ') : 'Everyday clothes';
@@ -1593,25 +1613,27 @@ function renderAvatar() {
   if (busy && !avBusyMode && av.open) { av.open = false; avSave(); }   // full-screen modes fold her back to the bubble
   avBusyMode = busy;
   const name = cs().character ? cs().character.name : 'Crew', ini = name.slice(0, 1).toUpperCase(), wear = avWear();
-  const key = JSON.stringify([name, wear, av, busy, journalOpen, avTyping, innerWidth, innerHeight, I18N.lang]);
+  const pic = typeof herPic === 'function' && herPic(), picId = pic ? (pic.id || 'builtin') : '';
+  const key = JSON.stringify([name, wear, picId, av, busy, journalOpen, avTyping, innerWidth, innerHeight, I18N.lang]);
   if (key === avKey) return;
   avKey = key;
   // the journal header: a small portrait, tap for a tall one with what she wears
-  $('ava').innerHTML = avFigure(ini, $('journal').classList.contains('jbig'));
-  $('jwear').innerHTML = `Wearing: ${esc(wear)} · <i>picture preview</i>`;
+  const big = $('journal').classList.contains('jbig');
+  $('ava').innerHTML = avPic(big) || avFigure(ini, big);
+  $('jwear').innerHTML = `Wearing: ${esc(wear)}` + (pic ? '' : ' · <i>picture preview</i>');
   const b = $('avatar'), x = $('avatarx');
   b.hidden = journalOpen; x.hidden = journalOpen || !av.open;
   if (journalOpen) return;
   const S = 58, top = Math.round(Math.max(52, Math.min(innerHeight - S - 120, av.y * innerHeight)));
   b.className = 'avw ' + av.side + ((av.peek || busy) && !av.open ? ' peek' : '') + (avTyping ? ' ghost' : '');   // full-screen modes: half behind the edge, off their buttons
   b.style.left = (av.side === 'left' ? 6 : innerWidth - S - 6) + 'px'; b.style.top = top + 'px';
-  b.innerHTML = `<div class="avb">${avFigure(ini, false)}</div>`;
+  b.innerHTML = `<div class="avb">${avPic(false) || avFigure(ini, false)}</div>`;
   if (!av.open) return;
   x.className = 'avx' + (avTyping ? ' ghost' : '');
   const w = Math.min(innerWidth * 0.48, 210), h = Math.min(innerHeight * 0.64, 430);
   x.style.left = (av.side === 'left' ? 6 : innerWidth - w - 6) + 'px';
   x.style.top = Math.round(Math.max(52, Math.min(innerHeight - h - 70, top + S + 6))) + 'px';
-  x.innerHTML = `<div class="avpic">${avFigure(ini, true)}<span class="avtag">preview</span></div>` +
+  x.innerHTML = `<div class="avpic">${avPic(true) || avFigure(ini, true) + '<span class="avtag">preview</span>'}</div>` +
     `<div class="avinfo"><b data-notr>${esc(name)}</b><div class="w">${esc(wear)}</div></div>` +
     `<div class="avbtn"><button data-av="fold" aria-label="Fold">▾</button><button data-av="side" aria-label="Other side">⇄</button></div>`;
 }
@@ -1679,7 +1701,7 @@ document.addEventListener('click', e => {
 
 // ---------- loop ----------
 state = load();
-ensureCompanion(); buildComp();
+ensureCompanion(); buildComp(); picLoad();   // 0.13.1: her picture from this browser's store
 journalLoad(); if (!journal.length) say('Systems online. Tap an asteroid on the map to plot a course.');
 if (state.mapMoved) { delete state.mapMoved; sys('The sectors were charted anew in this version: the rocks moved, so the ship waits at the station. Pinch or use the buttons to zoom the map; tap anywhere to fly there and look around.'); save(); }   // 0.11.0
 let last = performance.now(), sinceSave = 0;

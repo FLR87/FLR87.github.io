@@ -1082,6 +1082,23 @@ test('0.12.6: she knows the room you are in and can invite the captain to anothe
   const g = SD.getState(s); assert.ok(g.room.here === 'your cabin' && g.room.captain, 'the next prompt has the two of them in her cabin');
 });
 
+test('0.13.1: her looks go to the model and to her pictures; the picture prompt is adult and neutral', async () => {
+  const c = C.defaultCharacter();
+  assert.ok(/copper-red/.test(c.looks) && c.looks === C.LYRA_LOOKS);
+  const p = C.buildPrompt({ character: c, memory: C.newMemory(), settings: {}, game: SD.getState(SD.newGame(3)), rel: { trust: 0, affinity: 0, intimacy: 0 }, events: [], userText: 'hi' });
+  assert.ok(/Looks: Long copper-red hair/.test(p.system || JSON.stringify(p)), 'the model reads her looks');
+  const r = C.picPrompt(c, 'red');
+  assert.ok(r.ok && /adult woman, 29 years old/.test(r.prompt) && /simple red bikini/.test(r.prompt) && /plain dark navy background/.test(r.prompt));
+  assert.ok(!/sexy|seductive|nude/i.test(r.prompt), 'neutral words');
+  assert.ok(/light-blue bikini/.test(C.picPrompt(c, 'blue').prompt) && /black bikini/.test(C.picPrompt(c, 'nonsense').prompt));
+  assert.ok(/adult woman, 18 years old/.test(C.picPrompt({ looks: 'Short dark hair.', age: 12 }, 'black').prompt), 'never under 18 in a prompt');
+  assert.strictEqual(C.picPrompt({ looks: '', age: 30 }, 'red').ok, false);
+  assert.strictEqual(C.picPrompt({ looks: 'She looks like a schoolgirl, a teen.', age: 30 }, 'red').ok, false);
+  const bad = Object.assign(C.defaultCharacter(), { looks: 'A young teen girl.' });
+  assert.ok(C.validateCharacter(bad).some(e => /looks must describe an adult/i.test(e)));
+  assert.ok(C.validateCharacter(Object.assign(C.defaultCharacter(), { looks: 'x'.repeat(601) })).some(e => /looks is longer/.test(e)));
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
