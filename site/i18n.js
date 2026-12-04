@@ -2054,6 +2054,12 @@ I18N.add('ru', {
   "Her idea is no longer on the table.": "Её идея уже неактуальна.",
   "Nothing to turn down.": "Не от чего отказываться.",
 });
+// 0.12.6: her invitation to a room
+I18N.add('ru', {
+  "Come with her: {x}": "Пойти с ней: {x}", "Let's go": "Пойдём", "her invitation: no roll": "её приглашение: без броска", "aboard the ship": "на борту",
+  "you too": "ты тоже", "You go with {name}: {x}": "Ты идёшь с {name}: {x}",
+  "Her invitation is no longer on the table.": "Её приглашение уже неактуально.", "Nothing she suggested is on the table.": "Сейчас она ничего не предлагала.",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -3924,4 +3930,10 @@ I18N.add('uk', {
   "No such place is charted in this sector.": "У цьому секторі немає такого розвіданого місця.",
   "Her idea is no longer on the table.": "Її ідея вже неактуальна.",
   "Nothing to turn down.": "Немає від чого відмовлятися.",
+});
+// 0.12.6: her invitation to a room
+I18N.add('uk', {
+  "Come with her: {x}": "Піти з нею: {x}", "Let's go": "Ходімо", "her invitation: no roll": "її запрошення: без кидка", "aboard the ship": "на борту",
+  "you too": "ти теж", "You go with {name}: {x}": "Ти йдеш із {name}: {x}",
+  "Her invitation is no longer on the table.": "Її запрошення вже неактуальне.", "Nothing she suggested is on the table.": "Зараз вона нічого не пропонувала.",
 });

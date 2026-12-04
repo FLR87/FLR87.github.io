@@ -1868,3 +1868,9 @@ I18N.add('uk', {
   "Her idea is no longer on the table.": "Її ідея вже неактуальна.",
   "Nothing to turn down.": "Немає від чого відмовлятися.",
 });
+// 0.12.6: her invitation to a room
+I18N.add('uk', {
+  "Come with her: {x}": "Піти з нею: {x}", "Let's go": "Ходімо", "her invitation: no roll": "її запрошення: без кидка", "aboard the ship": "на борту",
+  "you too": "ти теж", "You go with {name}: {x}": "Ти йдеш із {name}: {x}",
+  "Her invitation is no longer on the table.": "Її запрошення вже неактуальне.", "Nothing she suggested is on the table.": "Зараз вона нічого не пропонувала.",
+});

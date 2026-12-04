@@ -1869,3 +1869,9 @@ I18N.add('ru', {
   "Her idea is no longer on the table.": "Её идея уже неактуальна.",
   "Nothing to turn down.": "Не от чего отказываться.",
 });
+// 0.12.6: her invitation to a room
+I18N.add('ru', {
+  "Come with her: {x}": "Пойти с ней: {x}", "Let's go": "Пойдём", "her invitation: no roll": "её приглашение: без броска", "aboard the ship": "на борту",
+  "you too": "ты тоже", "You go with {name}: {x}": "Ты идёшь с {name}: {x}",
+  "Her invitation is no longer on the table.": "Её приглашение уже неактуально.", "Nothing she suggested is on the table.": "Сейчас она ничего не предлагала.",
+});

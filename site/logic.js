@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.6.153';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.7.154';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -819,11 +819,12 @@
     const hint = meta && HINTS.includes(meta.hint) ? meta.hint : null;
     const offer = meta && typeof meta.offer === 'string' ? setOffer(state, meta.offer) : null;   // 0.11.5: checked by the game
     const go = meta && typeof meta.go === 'string' ? setGo(state, meta.go) : null;   // 0.12.6: the same for a flight
+    const invite = meta && typeof meta.invite === 'string' ? setInvite(state, meta.invite) : null;   // 0.12.6: and for a room
     if (Object.keys(applied).length) {
       pushCompanionEvent(state, 'rel', 1, 'Relationship: ' + Object.entries(applied).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ') + ' (how the talk went)');
       updateStage(state);
     }
-    return { applied, mood: c.mood, hint, offer, go };
+    return { applied, mood: c.mood, hint, offer, go, invite };
   }
 
   // ---------- meaning layer: things that exist, her condition, her real help ----------
@@ -1693,6 +1694,8 @@
     if (a && (a.type === 'travel' || a.type === 'jump' || a.type === 'drill' || a.type === 'scan')) return 'bridge';
     if (a && a.type === 'craft') return 'workshop';
     if (a && a.type === 'rest') return 'hers';
+    const sc = state.together && state.together.scene;   // 0.12.6: where she led the captain (until the ship does something)
+    if (!a && sc && ROOMS[sc.room]) return sc.room;
     return state.loc.kind === 'station' ? 'galley' : 'bridge';
   }
   // a thing aboard that fits (by tags), not hers unless only needed (a record she owns can be played)
@@ -1741,7 +1744,7 @@
   function activitiesView(state) {
     const used = key => together(state).recent.filter(r => r.key === key && Math.floor(r.t / REL.gameDay) === Math.floor(state.time / REL.gameDay)).length;
     const adult = !!(state.companion && state.companion.settings && state.companion.settings.adult);
-    return { her: herRoom(state), rooms: Object.entries(ROOMS).filter(([k]) => !ROOM_UPGRADES[k] || hasRoom(state, k)).map(([k, name]) => ({ key: k, name: k === 'hers' && cabin(state).shared ? 'your shared cabin' : name })), rituals: ritualsView(state),
+    return { her: herRoom(state), you: state.together && state.together.scene && !state.act ? state.together.scene.room : null, rooms: Object.entries(ROOMS).filter(([k]) => !ROOM_UPGRADES[k] || hasRoom(state, k)).map(([k, name]) => ({ key: k, name: k === 'hers' && cabin(state).shared ? 'your shared cabin' : name })), rituals: ritualsView(state),
       upgrades: Object.entries(ROOM_UPGRADES).filter(([, R]) => !R.adult || adult).map(([k, R]) => ({ key: k, name: R.name, price: R.price, what: R.what, have: hasRoom(state, k) })),
       cabin: cabinView(state),
       list: Object.entries(ACTIVITIES).filter(([, A]) => (!A.adult || adult) && (!A.anywhere || (anywhereOpen(state) && (!A.needsRoom || hasRoom(state, A.needsRoom))))).map(([key, A]) => {
@@ -5023,9 +5026,47 @@
     for (const e of r.events) if (e.type === 'courseSet') e.her = true;
     return r;
   }
-  // the captain's "not now" to her idea (a flight or a light activity): no roll, a small note for her memory
+  // ---------- 0.12.6: her invitation to a room ("come to the galley", "not here: my cabin") ----------
+  // The model names a room from the game's list; the code checks it (the ship is free, the room exists, her cabin only
+  // from "friends"). Her invitation is her own yes: no roll. "Let's go" moves the scene there (herRoom) until the ship does
+  // something; her cabin stays open to the captain till the end of the day. What happens there keeps its own rolls.
+  const INVITE = { lasts: 150, from: 'friends' };
+  function inviteKeys(state) {
+    if (!state.companion || state.act || state.encounter || state.sortie) return [];
+    const here = herRoom(state), adult = !!(state.companion.settings && state.companion.settings.adult);
+    return Object.keys(ROOMS).filter(k => k !== here && k !== 'cabin' && (!ROOM_UPGRADES[k] || (hasRoom(state, k) && (!ROOM_UPGRADES[k].adult || adult))) &&
+      (k !== 'hers' || stageIx(state) >= CHECK.stages.indexOf(INVITE.from)));
+  }
+  const roomWords = (state, k) => k === 'hers' ? (cabin(state).shared ? 'your shared cabin' : 'her cabin') : 'the ' + ROOMS[k];
+  const roomName = (state, k) => k === 'hers' ? (cabin(state).shared ? 'your shared cabin' : 'her cabin') : ROOMS[k];   // on screen
+  function setInvite(state, key) {
+    if (typeof key !== 'string' || !inviteKeys(state).includes(key)) return null;
+    together(state).invite = { key, until: Math.floor(state.time) + INVITE.lasts };
+    return key;
+  }
+  function herInvite(state) {
+    const i = state.together && state.together.invite;
+    return i && state.time < i.until && inviteKeys(state).includes(i.key) ? { key: i.key, desc: roomWords(state, i.key), until: i.until } : null;
+  }
+  function followInvite(state) {
+    const i = herInvite(state);
+    if (!i) return fail('Her invitation is no longer on the table.');
+    const T = together(state); T.invite = null; T.scene = { room: i.key, t: Math.floor(state.time) };
+    let mo = null;
+    if (i.key === 'hers') { const C = cabin(state); if (!C.shared) C.until = Math.max(C.until, dayEnd(state)); mo = moment(state, 'cabin', 'the first time she let you into her cabin'); }
+    return { ok: true, events: [{ type: 'inviteGo', room: i.key, desc: roomName(state, i.key), moment: mo ? mo.text : null, fact: mo ? `A moment I keep: ${mo.text}.` : null }] };
+  }
+  // the newest of her open ideas the captain can say yes to in chat (a flight or a room)
+  function pendingIdea(state) {
+    const g = herGo(state), i = herInvite(state);
+    if (g && (!i || state.together.go.until >= i.until)) return { what: 'go', desc: g.desc };
+    return i ? { what: 'invite', desc: i.desc } : null;
+  }
+  function followIdea(state) { const p = pendingIdea(state); return !p ? fail('Nothing she suggested is on the table.') : p.what === 'go' ? followGo(state) : followInvite(state); }
+  // the captain's "not now" to her idea (a flight, a room or a light activity): no roll, a small note for her memory
   function dropIdea(state, what) {
     const t = state.together;
+    if (what === 'invite' && t && t.invite) { const room = t.invite.key; t.invite = null; return { ok: true, events: [{ type: 'ideaNo', what, room, desc: roomName(state, room) }] }; }
     if (what === 'go' && t && t.go) { const desc = t.go.desc; t.go = null; return { ok: true, events: [{ type: 'ideaNo', what, desc }] }; }
     if (what === 'offer' && t && t.offer) { const name = ACTIVITIES[t.offer.key].name; t.offer = null; return { ok: true, events: [{ type: 'ideaNo', what, desc: name.toLowerCase() }] }; }
     return fail('Nothing to turn down.');
@@ -5034,6 +5075,8 @@
   function ideasView(state) {
     const out = [], g = herGo(state), o = herOffer(state);
     if (g) out.push({ what: 'go', key: g.key, desc: g.desc, route: g.route, fuel: g.fuel });
+    const i = herInvite(state);
+    if (i) out.push({ what: 'invite', key: i.key, desc: roomName(state, i.key) });
     if (o && offerKeys(state).includes(o.key)) out.push({ what: 'offer', key: o.key, desc: ACTIVITIES[o.key].name });
     return out;
   }
@@ -5107,6 +5150,9 @@
       herOffer: herOffer(state) && !activityCheck(state, herOffer(state).key) ? ACTIVITIES[herOffer(state).key].name.toLowerCase() : null,
       goKeys: goTargets(state).map(g => `${g.key} = fly ${g.desc}`),   // 0.12.6: where she can suggest flying (checked by the game)
       herGo: herGo(state) ? herGo(state).desc : null,
+      room: state.companion && !state.sortie ? { here: herRoom(state) === 'hers' ? 'your cabin' : 'the ' + ROOMS[herRoom(state)], captain: !!(state.together && state.together.scene && !state.act) } : null,   // 0.12.6
+      inviteKeys: inviteKeys(state).map(k => `${k} = ${k === 'hers' ? 'your cabin' : ROOMS[k]}`),
+      herInvite: herInvite(state) ? (herInvite(state).key === 'hers' ? 'your cabin' : 'the ' + ROOMS[herInvite(state).key]) : null,
       cabin: state.together && state.together.cabin ? { shared: state.together.cabin.shared, open: cabinOpen(state), offer: !!(state.together.cabin.offer && state.time < state.together.cabin.offer.until) } : null,
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
@@ -5179,7 +5225,8 @@
       case 'rumour': return [2, `${e.keeper} told us a rumour: ${e.what} in sector ${e.sector} (depth ${e.depth}). It is on our charts now.`];
       case 'outpostNeed': return [2, `We brought ${e.what} to ${e.keeper} at the outpost ${e.name}; they paid ${e.pay} cr and were glad of it.`];
       case 'courseSet': return [2, (e.her ? `It was your idea and the captain said yes: you set the autopilot ${e.desc}` : `At the captain's word you set the autopilot ${e.desc}`) + ` (${e.route}). The game flies it leg by leg and stops for trouble.`];
-      case 'ideaNo': return [1, `You suggested ${e.what === 'go' ? 'flying ' + e.desc : e.desc}; the captain said "not now". No hard feelings: it was only an idea.`];
+      case 'ideaNo': return [1, `You suggested ${e.what === 'go' ? 'flying ' + e.desc : e.what === 'invite' ? 'going to ' + (e.room === 'hers' ? 'your cabin' : 'the ' + ROOMS[e.room]) : e.desc}; the captain said "not now". No hard feelings: it was only an idea.`];
+      case 'inviteGo': return [2, e.room === 'hers' ? 'You invited the captain into your cabin and they came: you are there together now, the door closed behind you (your own choice; your cabin is open to them tonight). What happens next is still up to both of you.' : `You invited the captain to the ${ROOMS[e.room]} and they came with you: you are there together now.`];
       case 'courseNo': return [2, `The captain asked you to fly ${COURSE_ASK[e.to] || (String(e.to).startsWith('ore:') ? 'to a ' + String(e.to).slice(4) + ' rock' : e.to)}, but the game cannot set that course: ${e.reason}`];
       case 'courseDone': return [1, `The autopilot got us there: ${e.desc}.`];
       case 'courseStopped': return [e.why === 'order' ? 1 : 2, `The autopilot is off (${COURSE_WHY[e.why] || e.why}${e.reason ? ': ' + e.reason : ''}); the captain has the helm.`];
@@ -5359,6 +5406,7 @@
       case 'cabinAsk': return `${e.line} · ` + (e.yes ? `${name} lets you in` : `${name}: not tonight`) + (e.moment ? ` · a moment: ${e.moment}` : '');
       case 'cabinShare': return e.declined ? `You said not yet to sharing a cabin` + (e.line ? ` · ${e.line}` : '') : (e.line ? `${e.line} · ` : '') + (e.yes ? `You share a cabin now` : `${name}: not yet`) + (e.moment ? ` · a moment: ${e.moment}` : '');
       case 'cabinOffer': return `${name} asks you to share her cabin`;
+      case 'inviteGo': return `You go with ${name}: ${e.desc}` + (e.moment ? ` · a moment: ${e.moment}` : '');
       case 'cabinLost': return `${name} moved back into her own cabin`;
       case 'roomBuilt': return null;
       case 'contractTaken': return `Contract taken: ${e.title} · ${e.pay} cr` + (e.npc ? ` · from ${e.npc.name}` : '');
@@ -5397,7 +5445,7 @@
         if (e.type === 'togetherNo' || e.type === 'cabinAsk' || (e.type === 'cabinShare' && e.line)) extra.noteKind = 'roll';
         if (e.type === 'cabinOffer' || e.type === 'cabinShare' && e.yes) extra.noteKind = 'want';
         // 0.12.4: closeness keeps the full prompt and a full reply (an intimate or romantic time together, the cabin, a new stage)
-        if ((e.type === 'together' || e.type === 'togetherStart') && (isClose(e.key) || e.where) || ['cabinOffer', 'cabinShare', 'cabinAsk', 'stage'].includes(e.type)) extra.close = true;
+        if ((e.type === 'together' || e.type === 'togetherStart') && (isClose(e.key) || e.where) || ['cabinOffer', 'cabinShare', 'cabinAsk', 'stage'].includes(e.type) || (e.type === 'inviteGo' && e.room === 'hers')) extra.close = true;
         pushCompanionEvent(state, e.type, importance, text, extra);
       }
       // relationship changes from an encounter or a gift: their own coloured lines, after the event
@@ -5782,6 +5830,7 @@
     events.push(...drainSkillNews(state));   // 0.12.0: a new level from anything done since the last tick
     if (!dt || !state.act) return events;
     if (state.encounter) return events;   // an open encounter stops time (Space Rangers rule)
+    if (state.together && state.together.scene) { if (state.act.type !== 'together') state.together.scene = null; else state.together.scene.room = ACTIVITIES[state.act.key].room; }   // 0.12.6: back to work, or on to the next room together
     state.time += dt;
     bodyTick(state, dt);   // 0.12.2: the captain heals while time moves
 
@@ -6118,7 +6167,7 @@
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
-    ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView,
+    ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,

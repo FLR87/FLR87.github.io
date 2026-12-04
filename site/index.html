@@ -265,9 +265,9 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.12.6.153"></script>
-<script src="logic.js?v=0.12.6.153"></script>
-<script src="companion.js?v=0.12.6.153"></script>
+<script src="i18n.js?v=0.12.7.154"></script>
+<script src="logic.js?v=0.12.7.154"></script>
+<script src="companion.js?v=0.12.7.154"></script>
 <script>
 (function () {
 'use strict';
@@ -405,6 +405,7 @@ function handle(events) {
       case 'outpostNeed': sys(`Brought ${e.what}: +${e.pay} cr.`); break;
       case 'courseSet': sys((e.her ? `Autopilot (her idea): ${e.desc}` : `Autopilot: ${e.desc}`) + (e.legs > 1 ? ` · ${e.legs} legs` : '')); sel = null; mapKey = ''; break;   // 0.11.3
       case 'ideaNo': sys(`Not now: ${e.desc}`); break;   // 0.12.6
+      case 'inviteGo': interiorKey = ''; break;   // the journal note comes from her memory (noteOf)
       case 'courseNo': sys(`No course: ${e.reason}`); break;
       case 'courseDone': sys('Autopilot: we are there.'); break;
       case 'courseStopped': sys(`Autopilot off: ${COURSE_WHY[e.why] || e.why}` + (e.reason ? ` (${e.reason})` : '') + '.'); break;
@@ -781,7 +782,7 @@ function cabinBlock(c) {
 function renderInterior() {
   if (speedUI) { renderSpeed(); return; }
   const v = SD.activitiesView(state), a = state.act, her = cs().character ? cs().character.name : 'Crew';
-  const key = JSON.stringify([v.her, v.list.map(x => [x.key, x.reason, x.today, x.chance && Math.round(x.chance * 20), x.idea, x.best, x.project]), a && a.type, a && Math.ceil(a.duration - a.elapsed), pendingAct, v.watch.watch, v.tipsy, v.toast, v.moments.length, v.cabin, v.rooms.length]);
+  const key = JSON.stringify([v.her, v.you, v.list.map(x => [x.key, x.reason, x.today, x.chance && Math.round(x.chance * 20), x.idea, x.best, x.project]), a && a.type, a && Math.ceil(a.duration - a.elapsed), pendingAct, v.watch.watch, v.tipsy, v.toast, v.moments.length, v.cabin, v.rooms.length]);
   if (key === interiorKey) return;
   interiorKey = key; handlers = {};
   const mode = cs().settings.sceneMode || 'ask';
@@ -795,7 +796,7 @@ function renderInterior() {
   if (v.rituals.length) h += `<p class="t2">Your rituals: ${v.rituals.map(r => esc(r.name) + (r.missed ? ' (missed)' : '')).join(', ')}</p>`;
   h += `<div class="rooms">` + v.rooms.map(r => {
     const acts = v.list.filter(x => x.room === r.key);
-    return `<div class="room${v.her === r.key ? ' here' : ''}"><h4>${esc(r.name[0].toUpperCase() + r.name.slice(1))}</h4>` + (v.her === r.key ? `<div class="who"><span data-notr>${esc(her)}</span> is here</div>` : '') +
+    return `<div class="room${v.her === r.key ? ' here' : ''}"><h4>${esc(r.name[0].toUpperCase() + r.name.slice(1))}</h4>` + (v.her === r.key ? `<div class="who"><span data-notr>${esc(her)}</span> is here${v.you === r.key ? ' · <span>you too</span>' : ''}</div>` : '') +
       (acts.length ? `<div class="btns">` + acts.map(x => {
         if (pendingAct === x.key) return button('Play it as a scene', () => doActivity(x.key, true), null, { primary: true, sub: 'the AI plays the moment' }) + button('Just do it', () => doActivity(x.key, false), null, { sub: 'a short note, no AI call' });
         const sub = [`~${x.time}s`, x.price ? `${x.price} cr` : '', x.idea === 'offer' ? 'her idea: she joins' : x.idea === 'wish' ? 'what she wants: she joins' : x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.best ? 'a good time for it' : '',
@@ -1069,8 +1070,9 @@ function renderPanel() {
   if (ideas.length) {
     const who = esc((state.companion.character || {}).name || 'She');
     h += `<div class="card idea"><h3>💡 <span data-notr>${who}</span>: <span>her idea</span></h3>` + ideas.map((i, n) =>
-      `<p${n ? ' style="margin-top:10px"' : ''}>${i.what === 'go' ? `<span>Fly ${esc(i.desc)}</span>` + (i.route.includes('→') ? ` · <span>${esc(i.route)}</span>` : '') : `<span>${esc(i.desc)}</span>`}</p><div class="btns">` +
+      `<p${n ? ' style="margin-top:10px"' : ''}>${i.what === 'go' ? `<span>Fly ${esc(i.desc)}</span>` + (i.route.includes('→') ? ` · <span>${esc(i.route)}</span>` : '') : i.what === 'invite' ? `<span>Come with her: ${esc(i.desc)}</span>` : `<span>${esc(i.desc)}</span>`}</p><div class="btns">` +
       (i.what === 'go' ? button("Let's fly", () => act('followGo'), null, { primary: true, sub: `autopilot · ~${i.fuel} fuel` })
+        : i.what === 'invite' ? button("Let's go", () => { act('followInvite'); openInterior(); }, null, { primary: true, sub: i.key === 'hers' ? 'her invitation: no roll' : 'aboard the ship' })
         : button("Let's do it", () => act('startActivity', i.key), null, { primary: true, sub: 'her idea: no roll' })) +
       button('Not now', () => act('dropIdea', i.what)) + `</div>`).join('') + `</div>`;
   }
@@ -1559,7 +1561,7 @@ function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e
 function setKey(k) { try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) {} }
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 // 0.12.6: her idea (a flight or a light activity) became a button on the panel: redraw it
-function ideaShown(res) { if (res && (res.go || res.offer) && typeof render === 'function') { panelKey = ''; render(); } }
+function ideaShown(res) { if (res && (res.go || res.offer || res.invite) && typeof render === 'function') { panelKey = ''; render(); } }
 function spendDay() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? j : { date: today(), usd: 0 }; } catch (e) { return { date: today(), usd: 0 }; } }
 function spent() { return Number(spendDay().usd) || 0; }
 // 0.12.4: today's spend by kind: chat (the captain's messages, reports), react (automatic reactions), scene (time together), memory (upkeep), other
@@ -1622,7 +1624,7 @@ async function sendChat(text, inputEl) {
     const onDecline = id => { SD.declineWant(state, id); save(); };
     const onPromise = pr => { SD.makePromise(state, pr); save(); };
     // 0.11.3: a course order — the game checks and sets the autopilot; what happened goes to her before she answers
-    const onCourse = to => { const r = to === 'her' ? SD.followGo(state) : SD.orderCourse(state, to);   // 0.12.6: "yes" to her idea of a flight
+    const onCourse = to => { const r = to === 'her' ? SD.followIdea(state) : SD.orderCourse(state, to); if (r.events.some(e => e.type === 'inviteGo') && typeof openInterior === 'function') setTimeout(openInterior, 0);   // 0.12.6: "yes" to her idea of a flight
     SD.recordEvents(state, r.events); courseEvents = r.events; save(); if (typeof render === 'function') { panelKey = ''; render(); } return SD.drainEvents(state); };
     // 0.11.5: "let's play" — the game starts the real thing (its own roll, or none when it was her idea)
     const onActivity = key => { if (!SD.offerKeys(state).includes(key)) return null; const r = SD.startActivity(state, key); if (!r.ok) return null; r.events.forEach(e => { e.chat = true; });
@@ -1631,7 +1633,7 @@ async function sendChat(text, inputEl) {
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: SD.herGo(state) ? SD.herGo(state).desc : null });
+      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: (p => !p ? null : p.what === 'go' ? 'suggested flying ' + p.desc : 'invited the captain to ' + p.desc.replace(/^the /, 'the '))(SD.pendingIdea(state)) });
     addSpend(r.cost, 'chat');
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');

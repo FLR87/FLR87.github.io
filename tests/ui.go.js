@@ -50,11 +50,32 @@ function goGame() {
     }
     await p.close();
   }
+  // her invitation to her cabin: "Let's go" opens the interior with both of you there, her cabin open
   {
-    const { s } = goGame();
+    const { s } = goGame(); s.together.go = null; s.together.offer = null; Object.assign(s.companion.rel, { trust: 60, affinity: 60, intimacy: 20 }); s.companion.stage = 'friends';
+    if (!SD.setInvite(s, 'hers')) errors.push('the invite was refused');
+    const p = await open(s, 'en');
+    const card = p.locator('#panel .card.idea');
+    const txt = (await card.count()) ? await card.innerText() : '';
+    for (const t of ['Come with her: her cabin', "Let's go", 'her invitation: no roll']) if (!txt.includes(t)) errors.push('invite card: lacks ' + t);
+    if (await card.count()) {
+      await card.locator('button', { hasText: "Let's go" }).click(); await p.waitForTimeout(300);
+      const scr = p.locator('#screen-interior');
+      if (!(await scr.isVisible())) errors.push('the interior did not open');
+      else {
+        const it = await scr.locator('.room.here').innerText();
+        if (!/Her cabin/i.test(it) || !/you too/.test(it)) errors.push('interior: not both in her cabin: ' + it.slice(0, 120));
+        if (/only when she invites you/.test(it)) errors.push('her cabin still closed');
+        await p.screenshot({ path: 'shots/go-cabin.png' });
+      }
+    }
+    await p.close();
+  }
+  {
+    const { s } = goGame(); s.companion.stage = 'friends'; SD.setInvite(s, 'bridge');
     const p = await open(s, 'uk');
     const txt = (await p.locator('#panel .card.idea').innerText()).replace(/Lyra/g, '');
-    const left = txt.match(/\b(her|idea|Fly|wreck|fly|Not|now|roll|fuel|autopilot|Let)\b/g) || [];
+    const left = txt.match(/\b(her|idea|Fly|wreck|fly|Not|now|roll|fuel|autopilot|Let|Come|bridge|go)\b/g) || [];
     if (left.length) errors.push('uk card: English left: ' + [...new Set(left)].join(', ') + ' | ' + txt);
     await p.screenshot({ path: 'shots/go-uk.png' });
     await p.close();

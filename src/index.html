@@ -411,6 +411,7 @@ function handle(events) {
       case 'outpostNeed': sys(`Brought ${e.what}: +${e.pay} cr.`); break;
       case 'courseSet': sys((e.her ? `Autopilot (her idea): ${e.desc}` : `Autopilot: ${e.desc}`) + (e.legs > 1 ? ` · ${e.legs} legs` : '')); sel = null; mapKey = ''; break;   // 0.11.3
       case 'ideaNo': sys(`Not now: ${e.desc}`); break;   // 0.12.6
+      case 'inviteGo': interiorKey = ''; break;   // the journal note comes from her memory (noteOf)
       case 'courseNo': sys(`No course: ${e.reason}`); break;
       case 'courseDone': sys('Autopilot: we are there.'); break;
       case 'courseStopped': sys(`Autopilot off: ${COURSE_WHY[e.why] || e.why}` + (e.reason ? ` (${e.reason})` : '') + '.'); break;
@@ -787,7 +788,7 @@ function cabinBlock(c) {
 function renderInterior() {
   if (speedUI) { renderSpeed(); return; }
   const v = SD.activitiesView(state), a = state.act, her = cs().character ? cs().character.name : 'Crew';
-  const key = JSON.stringify([v.her, v.list.map(x => [x.key, x.reason, x.today, x.chance && Math.round(x.chance * 20), x.idea, x.best, x.project]), a && a.type, a && Math.ceil(a.duration - a.elapsed), pendingAct, v.watch.watch, v.tipsy, v.toast, v.moments.length, v.cabin, v.rooms.length]);
+  const key = JSON.stringify([v.her, v.you, v.list.map(x => [x.key, x.reason, x.today, x.chance && Math.round(x.chance * 20), x.idea, x.best, x.project]), a && a.type, a && Math.ceil(a.duration - a.elapsed), pendingAct, v.watch.watch, v.tipsy, v.toast, v.moments.length, v.cabin, v.rooms.length]);
   if (key === interiorKey) return;
   interiorKey = key; handlers = {};
   const mode = cs().settings.sceneMode || 'ask';
@@ -801,7 +802,7 @@ function renderInterior() {
   if (v.rituals.length) h += `<p class="t2">Your rituals: ${v.rituals.map(r => esc(r.name) + (r.missed ? ' (missed)' : '')).join(', ')}</p>`;
   h += `<div class="rooms">` + v.rooms.map(r => {
     const acts = v.list.filter(x => x.room === r.key);
-    return `<div class="room${v.her === r.key ? ' here' : ''}"><h4>${esc(r.name[0].toUpperCase() + r.name.slice(1))}</h4>` + (v.her === r.key ? `<div class="who"><span data-notr>${esc(her)}</span> is here</div>` : '') +
+    return `<div class="room${v.her === r.key ? ' here' : ''}"><h4>${esc(r.name[0].toUpperCase() + r.name.slice(1))}</h4>` + (v.her === r.key ? `<div class="who"><span data-notr>${esc(her)}</span> is here${v.you === r.key ? ' · <span>you too</span>' : ''}</div>` : '') +
       (acts.length ? `<div class="btns">` + acts.map(x => {
         if (pendingAct === x.key) return button('Play it as a scene', () => doActivity(x.key, true), null, { primary: true, sub: 'the AI plays the moment' }) + button('Just do it', () => doActivity(x.key, false), null, { sub: 'a short note, no AI call' });
         const sub = [`~${x.time}s`, x.price ? `${x.price} cr` : '', x.idea === 'offer' ? 'her idea: she joins' : x.idea === 'wish' ? 'what she wants: she joins' : x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.best ? 'a good time for it' : '',
@@ -1075,8 +1076,9 @@ function renderPanel() {
   if (ideas.length) {
     const who = esc((state.companion.character || {}).name || 'She');
     h += `<div class="card idea"><h3>💡 <span data-notr>${who}</span>: <span>her idea</span></h3>` + ideas.map((i, n) =>
-      `<p${n ? ' style="margin-top:10px"' : ''}>${i.what === 'go' ? `<span>Fly ${esc(i.desc)}</span>` + (i.route.includes('→') ? ` · <span>${esc(i.route)}</span>` : '') : `<span>${esc(i.desc)}</span>`}</p><div class="btns">` +
+      `<p${n ? ' style="margin-top:10px"' : ''}>${i.what === 'go' ? `<span>Fly ${esc(i.desc)}</span>` + (i.route.includes('→') ? ` · <span>${esc(i.route)}</span>` : '') : i.what === 'invite' ? `<span>Come with her: ${esc(i.desc)}</span>` : `<span>${esc(i.desc)}</span>`}</p><div class="btns">` +
       (i.what === 'go' ? button("Let's fly", () => act('followGo'), null, { primary: true, sub: `autopilot · ~${i.fuel} fuel` })
+        : i.what === 'invite' ? button("Let's go", () => { act('followInvite'); openInterior(); }, null, { primary: true, sub: i.key === 'hers' ? 'her invitation: no roll' : 'aboard the ship' })
         : button("Let's do it", () => act('startActivity', i.key), null, { primary: true, sub: 'her idea: no roll' })) +
       button('Not now', () => act('dropIdea', i.what)) + `</div>`).join('') + `</div>`;
   }

@@ -4107,6 +4107,45 @@ test('0.12.6: the ship can fly to a pirate lair it knows', () => {
   assert.ok(SD.lairView(s, p).sneak && SD.getState(s).places.some(x => /pirate lair/.test(x)));
 });
 
+test('0.12.6: her invitation to a room — checked by the game, no roll, the scene moves there; her cabin only from friends and open tonight', () => {
+  const s = benchAt(3); s.time = 5000; s.companion.wants.active = [];
+  s.companion.stage = 'acquaintances';
+  assert.strictEqual(SD.herRoom(s), 'galley', 'docked: the galley');
+  assert.ok(!SD.inviteKeys(s).includes('hers'), 'her cabin: not yet');
+  assert.ok(SD.inviteKeys(s).includes('bridge') && !SD.inviteKeys(s).includes('galley') && !SD.inviteKeys(s).includes('dome'), 'not where she is, not a room the ship lacks');
+  for (const k of ['hers', 'galley', 'dome', 'cabin', 'credits']) assert.strictEqual(SD.applyCompanionMeta(s, { invite: k }).invite, null, k);
+  // a room: kept, shown, told to her; "let's go" moves the scene, no dice
+  assert.strictEqual(SD.applyCompanionMeta(s, { invite: 'bridge' }).invite, 'bridge');
+  assert.ok(SD.getState(s).herInvite === 'the bridge' && SD.getState(s).inviteKeys.some(x => x === 'bridge = bridge'));
+  assert.ok(SD.ideasView(s).some(i => i.what === 'invite' && i.desc === 'bridge'));
+  const rng = JSON.stringify(s.rng), r = SD.followInvite(s);
+  assert.ok(r.ok && r.events[0].type === 'inviteGo' && JSON.stringify(s.rng) === rng);
+  assert.strictEqual(SD.herRoom(s), 'bridge');
+  assert.ok(SD.getState(s).room.here === 'the bridge' && SD.getState(s).room.captain && SD.activitiesView(s).you === 'bridge');
+  assert.ok(/they came with you/.test(SD.eventInfo(r.events[0])[1]) && !SD.followInvite(s).ok);
+  // her cabin from friends: her own yes, open till the end of the day, a moment, a close event
+  s.companion.stage = 'friends';
+  assert.ok(!SD.cabinOpen(s) && SD.inviteKeys(s).includes('hers'));
+  SD.setInvite(s, 'hers');
+  const r2 = SD.followInvite(s);
+  assert.ok(SD.cabinOpen(s) && SD.herRoom(s) === 'hers' && r2.events[0].moment);
+  SD.recordEvents(s, r2.events);
+  assert.ok(s.companion.events.some(e => e.type === 'inviteGo' && e.close));
+  // what happens there keeps its own roll: cuddling is a request, not her idea
+  assert.ok(!SD.activityCheck(s, 'cuddle') && SD.herIdea(s, 'cuddle') === null);
+  // the ship doing something ends the scene
+  SD.startTravel(s, { kind: 'asteroid', id: SD.sectorOf(s).asteroids.findIndex(a => SD.rockSeen(s, a)) }); SD.tick(s, 1);
+  assert.ok(!s.together.scene, 'back to work');
+  // "not now", and the newest idea is what a chat yes follows
+  const t = benchAt(3); t.time = 5000; t.companion.wants.active = []; t.companion.stage = 'friends';
+  SD.setInvite(t, 'hers'); const no = SD.dropIdea(t, 'invite');
+  assert.ok(no.ok && no.events[0].room === 'hers' && /going to your cabin/.test(SD.eventInfo(no.events[0])[1]) && !SD.herInvite(t));
+  SD.setGo(t, 'ore:ice'); t.time += 10; SD.setInvite(t, 'bridge');
+  assert.strictEqual(SD.pendingIdea(t).what, 'invite');
+  assert.strictEqual(SD.followIdea(t).events[0].type, 'inviteGo');
+  assert.strictEqual(SD.pendingIdea(t).what, 'go');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

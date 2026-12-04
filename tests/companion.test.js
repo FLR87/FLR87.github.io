@@ -1043,7 +1043,7 @@ test('0.12.4: a short everyday line gets a short answer; a long one, an attempt 
   // the captain says yes: the classifier marks "her", the game sets the course
   let set = null;
   const onCourse = to => { const r = to === 'her' ? SD.followGo(s) : SD.orderCourse(s, to); set = r.events; SD.recordEvents(s, r.events); return SD.drainEvents(s); };
-  await comp.chat('Давай', SD.getState(s), [], SD.relView(s), { decide: decideWith(s), onCourse, herGo: SD.herGo(s).desc });
+  await comp.chat('Давай', SD.getState(s), [], SD.relView(s), { decide: decideWith(s), onCourse, herGo: 'suggested flying ' + SD.herGo(s).desc });
   assert.ok(/has just suggested flying to the nearest Ice rock/.test(cls) && /"course":"her"/.test(cls));
   assert.ok(set && set[0].type === 'courseSet' && set[0].her && s.course, JSON.stringify(set));
   assert.ok(/It was your idea and the captain said yes/.test(seen));
@@ -1052,11 +1052,34 @@ test('0.12.4: a short everyday line gets a short answer; a long one, an attempt 
   // the stub hears "так" as yes only when she has just suggested a flight
   const u = setup(); u.s.time = 5000; let got = null;
   SD.setGo(u.s, 'ore:ice');
-  await u.comp.chat('Так', SD.getState(u.s), [], SD.relView(u.s), { decide: decideWith(u.s), onCourse: t => { got = t; return []; }, herGo: SD.herGo(u.s) ? SD.herGo(u.s).desc : 'x' });
+  await u.comp.chat('Так', SD.getState(u.s), [], SD.relView(u.s), { decide: decideWith(u.s), onCourse: t => { got = t; return []; }, herGo: 'suggested flying ' + (SD.herGo(u.s) ? SD.herGo(u.s).desc : 'x') });
   assert.strictEqual(got, 'her');
   got = null;
   await u.comp.chat('Так', SD.getState(u.s), [], SD.relView(u.s), { decide: decideWith(u.s), onCourse: t => { got = t; return []; } });
   assert.strictEqual(got, null);
+});
+
+test('0.12.6: she knows the room you are in and can invite the captain to another; "invite" in meta; a yes in chat follows it', async () => {
+  let seen = '', cls = '';
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) { cls = msgs[0].content; return { text: '{"attempt":false,"course":"her"}', cost: 0 }; }
+    seen = msgs.map(m => m.content).join('\n');
+    return { text: 'Not here. Come.\n<meta>{"mood":"tender","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null,"offer":null,"go":null,"invite":"hers"}</meta>', cost: 0 };
+  } };
+  const { s, comp } = setup(llm); s.time = 5000; s.companion.wants.active = []; s.companion.stage = 'friends';
+  const first = await comp.chat('Long day.', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
+  assert.strictEqual(first.meta.invite, 'hers');
+  assert.ok(/Where you are aboard right now: the galley\./.test(seen), 'the room she is in');
+  assert.ok(/Rooms you can invite the captain to \(key = where\): .*hers = your cabin/.test(seen) && /"invite":null/.test(seen));
+  assert.strictEqual(SD.applyCompanionMeta(s, first.meta).invite, 'hers');
+  let got = null;
+  const onCourse = to => { const r = SD.followIdea(s); got = r.events; SD.recordEvents(s, r.events); return SD.drainEvents(s); };
+  const p = SD.pendingIdea(s);
+  await comp.chat('Йду', SD.getState(s), [], SD.relView(s), { decide: decideWith(s), onCourse, herGo: 'invited the captain to ' + p.desc });
+  assert.ok(/has just invited the captain to her cabin/.test(cls));
+  assert.ok(got && got[0].type === 'inviteGo' && SD.herRoom(s) === 'hers');
+  assert.ok(/You invited the captain into your cabin and they came/.test(seen));
+  const g = SD.getState(s); assert.ok(g.room.here === 'your cabin' && g.room.captain, 'the next prompt has the two of them in her cabin');
 });
 
 for (const [name, fn] of tests) {
