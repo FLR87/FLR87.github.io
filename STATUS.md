@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.12.10.157** · Read or watch something together: a book, a film or a dead ship's log becomes a shared topic in her memory · 2026-12-04
+Build: **0.12.11.158** · A gym aboard: train together — tired now, a better rest after, your melee grows; the layer 0.9 leftovers are done · 2026-12-04
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.12.10) at a glance
+## The game today (0.12.11) at a glance
+- **Gym (0.12.11):** a room fitted at a station (300 cr); "Train together": stress well down, energy down now, the next rest at a station restores half as much again; the captain's Melee learns (its daily cap holds); not while she is hurt; she can invite you there too.
 - **Read or watch together (0.12.10):** in your cabin, with a book or film datachip (a new gift: the classic film, sold at agri stations and the hub) or a ship's log chip from a wreck; the game picks something you have not shared yet; a new one becomes a fact in her memory ("we watched … together"), a topic to talk about; once shared, it is "again".
 - **Strip Speed (0.12.9, 18+, from "close", her cabin):** the same card game, but each lost hand takes one thing off the loser, outermost first: what is really worn (jewellery, a ring, a hat…) and the everyday basics (boots, top, trousers, underwear), so it works with an empty wardrobe. She agrees through an intimacy roll (her limits: "strip" is a new tag in her adult side, a limit is always a no). Her last piece is her own call (a roll, size 3: a no ends the game with a laugh); the captain's last piece she may forgive (fixed by the seed). After each hand: "Another hand" (a new deal, no new roll) or "Enough"; walking away mid-hand ends it. Nothing leaves the wardrobe: both dress again at the end. She reacts to every hand.
 - **She tries things on for you (0.12.8, 18+):** a new activity in her cabin (from "friends", with her cabin open): she shows up to three of her own intimate things (lingerie, nightwear, revealing; gifts or his handmade), the ones she likes first, never past her limits; an intimacy roll (size 2) decides; on a full yes she keeps the first on (her wardrobe), the first time is a moment. Without 18+ it is not listed.
@@ -41,7 +42,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); 0.12.3 ✓ ship combat on the same rule, Lyra as a crewmate (skills, orders, the pincer); 0.12.4 ✓ sorties into wrecks (8-16 rooms, suit air, hazards, scavengers, carrying the wounded), her orders on foot; 0.12.5 ✓ the pirate lair and its leader who remembers. **Layer 0.12 is done.** 0.12.6 ✓ (owner 04.12): her suggestions become real moves — a flight or a light activity she proposes is a button, checked by code. 0.12.7 ✓: her invitation to a room or her cabin moves the scene (item 6a done).
 2. Layer 0.13 (later): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
 3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
-4. Layer 0.9 leftovers (owner 04.12, in this order): 0.12.8 ✓ trying things on for him; 0.12.9 ✓ strip Speed; 0.12.10 ✓ reading / films together; next a gym (a room; training together).
+4. Layer 0.9 leftovers (owner 04.12, in this order): 0.12.8 ✓ trying things on for him; 0.12.9 ✓ strip Speed; 0.12.10 ✓ reading / films together; 0.12.11 ✓ a gym. **Done.**
 5. ✓ Density pass (owner approved the before/after 03.12): one CSS block at the end of the page style — buttons 40px, smaller paddings and gaps, base text 14px; the places of things unchanged. On a phone the whole station panel, the whole hold and her cabin's actions now fit on one screen.
 6. Owner's notes 03.12 (in memory too): (a) ✓ 0.12.6-0.12.7 — when she invites the captain somewhere (a flight, a room, her cabin), the game follows: a key in meta, checked by code, a button, the current room in the prompt; (b) a farce in intimacy (wrong act named, a success played as a refusal): prompt and classifier fixed in 0.12.2; a refusal now holds for one watch of game time.
 7. Later (owner's request 03.12): the Ship tab is getting crowded — split it into sub-tabs. **Show an interface preview to the owner first, build only after approval.**
@@ -59,7 +60,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (226)
+node tests/logic.test.js      # logic tests (227)
 node tests/companion.test.js  # companion + contract tests (81)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -93,6 +94,10 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.12.11 — the gym (layer 0.9 leftovers, step 4: done)
+- Room `gym` (`ROOMS`, `ROOM_UPGRADES`, 300 cr); activity `train` (gym, `notInjured`, fx stress −12 / energy −10 / trust +1); `GYM` (`restMul` 1.5, `melee` 6 practice points × the again multiplier); `together.fit` (a game day; the rest tick multiplies energy, cleared when a rest ends); `together.fit` event field `fit: { melee }`.
+- Tests: logic 227 (+1).
 
 ## 0.12.10 — read or watch together (layer 0.9 leftovers, step 3)
 - Activity `read` (your cabin, `needs` books / data, `reads`); gift `film` (`gift.film`, cat books, at agri and hub); `readPick` (not shared yet first), `together.read` (shared keys); `togetherStart.read` / `together.read` (`name`, `verb`, `fresh`), a fresh one adds a `fact` for her memory.

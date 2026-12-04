@@ -2084,6 +2084,12 @@ I18N.add('ru', {
   "Read or watch something together": "Читать или смотреть что-то вместе", "Classic film datachip": "Датачип с классическим фильмом",
   "An old film to watch together.": "Старый фильм, чтобы посмотреть вместе.", "something new you share": "теперь это у вас общее", "together read": "чтение вместе",
 });
+// 0.12.11: the gym
+I18N.add('ru', {
+  "Gym": "Спортзал", "gym": "спортзал", "Train together": "Тренироваться вместе", "together train": "тренировка вместе",
+  "train together: stress down; tired now, a better rest after; your melee grows": "тренироваться вместе: меньше стресса; сейчас усталость, зато лучший отдых потом; растёт твой ближний бой",
+  "a better rest after": "потом лучший отдых",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -3984,4 +3990,10 @@ I18N.add('uk', { "together strip": "«Спід» на роздягання", "to
 I18N.add('uk', {
   "Read or watch something together": "Читати чи дивитися щось разом", "Classic film datachip": "Датачип із класичним фільмом",
   "An old film to watch together.": "Старий фільм, щоб подивитися разом.", "something new you share": "тепер це у вас спільне", "together read": "читання разом",
+});
+// 0.12.11: the gym
+I18N.add('uk', {
+  "Gym": "Спортзал", "gym": "спортзал", "Train together": "Тренуватися разом", "together train": "тренування разом",
+  "train together: stress down; tired now, a better rest after; your melee grows": "тренуватися разом: менше стресу; зараз утома, зате кращий відпочинок потім; росте твій ближній бій",
+  "a better rest after": "потім кращий відпочинок",
 });

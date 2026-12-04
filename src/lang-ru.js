@@ -1899,3 +1899,9 @@ I18N.add('ru', {
   "Read or watch something together": "Читать или смотреть что-то вместе", "Classic film datachip": "Датачип с классическим фильмом",
   "An old film to watch together.": "Старый фильм, чтобы посмотреть вместе.", "something new you share": "теперь это у вас общее", "together read": "чтение вместе",
 });
+// 0.12.11: the gym
+I18N.add('ru', {
+  "Gym": "Спортзал", "gym": "спортзал", "Train together": "Тренироваться вместе", "together train": "тренировка вместе",
+  "train together: stress down; tired now, a better rest after; your melee grows": "тренироваться вместе: меньше стресса; сейчас усталость, зато лучший отдых потом; растёт твой ближний бой",
+  "a better rest after": "потом лучший отдых",
+});

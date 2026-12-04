@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.12.10';      // game build, shown in-game and in the file name
+  const BUILD = '0.12.11';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1631,7 +1631,7 @@
   // An activity is a proposal: she agrees, joins without much mood, or says no (the usual dice and pressure of a request).
   // It costs game time (an act, like a rest) and sometimes a thing; what it gives is computed by the game, with the daily
   // cap, less for the same activity again within a game day, more when it is something she loves (her interests by tags).
-  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop', dome: 'observation dome', greenhouse: 'greenhouse', music: 'music corner', medbay: 'med bay', bar: 'bar', shower: 'shower room', zerog: 'zero-g bay' };
+  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop', dome: 'observation dome', greenhouse: 'greenhouse', music: 'music corner', medbay: 'med bay', bar: 'bar', shower: 'shower room', zerog: 'zero-g bay', gym: 'gym' };
   const hasRoom = (state, k) => !!(state.ship.rooms && state.ship.rooms[k]);
   function buyRoom(state, k) {
     const R = ROOM_UPGRADES[k];
@@ -1671,6 +1671,10 @@
   // 0.12.8: she tries on for the captain what she has (lingerie, nightwear, revealing things: gifts or his handmade); 18+, her cabin
   ACTIVITIES.tryon = { name: 'She tries things on for you', room: 'hers', time: 30, ease: 1, tags: ['romantic', 'playful'], invite: true, from: 'friends', adult: true, tryon: true,
     check: { type: 'intimacy', size: 2 }, fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['date', 'invite'], best: ['evening', 'night'] };
+  // 0.12.11: train together in the gym: tired now (energy down), stress well down, a better rest after; the captain's melee
+  ACTIVITIES.train = { name: 'Train together', room: 'gym', time: 45, ease: 1, tags: ['sport'], needsRoom: 'gym', notInjured: true,
+    fx: { stress: -12, energy: -10, trust: 1 }, wants: ['together', 'calm'], best: ['morning', 'day'] };
+  const GYM = { restMul: 1.5, melee: 6 };
   // 0.12.10: read or watch something together (a book or film datachip, or a dead ship's log): a shared topic for her memory
   ACTIVITIES.read = { name: 'Read or watch something together', room: 'cabin', time: 45, ease: 2, tags: ['books', 'calm'], needs: ['books', 'data'], reads: true,
     fx: { stress: -8, affinity: 1 }, wants: ['calm', 'together', 'attention'], best: ['evening', 'night'] };
@@ -1690,6 +1694,7 @@
     music:      { name: 'Music corner', price: 250, what: 'music means more; from "friends": dance' },
     medbay:     { name: 'Med bay', price: 350, what: 'her injury heals twice as fast; tend her wound' },
     bar:        { name: 'Drinks machine «Abyss Kiss»', price: 200, what: 'have a drink together, celebrate; being tipsy changes things' },
+    gym:        { name: 'Gym', price: 300, what: 'train together: stress down; tired now, a better rest after; your melee grows' },   // 0.12.11
     // 0.9.3 (18+)
     shower:     { name: 'Shower room', price: 300, what: 'hot water from your own ice; a shower together (18+, from "close")', adult: true },
     zerog:      { name: 'Zero-g bay', price: 450, what: 'gravity off in a padded bay: something only space can give (18+, from "close")', adult: true },
@@ -2236,8 +2241,10 @@
     if (A.harvest && projectDone(state, 'garden')) addItem(state, A.harvest, 1, { origin: 'crafted', owner: 'ship', q: 2 });   // a real garden: twice the harvest
     // 0.12.10: a new book or film is a shared topic: a fact for her memory (once per thing)
     const rd = act.read && act.read.fresh && act.outcome !== 'refused' ? act.read : null;
+    let fit = null;   // 0.12.11: after the gym, the next rest restores more; the captain's melee learns (its daily cap holds)
+    if (act.key === 'train') { T.fit = Math.floor(state.time) + REL.gameDay; fit = { melee: practice(state, 'melee', GYM.melee * mult) }; }
     if (rd) T.read = (T.read || []).concat(rd.key).slice(-40);
-    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, healed: healed ? healed.energy : undefined, scene: act.sceneStart ? !!te || !!(projectStep && projectStep.done) : act.scene || !!mo || !!te, played: !!act.sceneStart, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, strip: act.strip || null, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
+    return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, healed: healed ? healed.energy : undefined, scene: act.sceneStart ? !!te || !!(projectStep && projectStep.done) : act.scene || !!mo || !!te, played: !!act.sceneStart, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, strip: act.strip || null, fit, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
       watch: watchBoost ? watchOf(state) : null, toast: cel, tipsy: act.key === 'drink' ? tipsyStage(state, 'her') : null, tipsyEvent: te ? te.text : null, project: projectStep, moment: mo ? mo.text : null,
       fact: mo ? `A moment I keep: ${mo.text} with the captain.` : te && te.fact ? te.fact : rd ? `The captain and I ${rd.verb} "${rd.name}" together: something we share and can talk about.` : null, read: act.read || null,
       intimate: A.intimate || null, offscreen: A.intimate ? !(c.settings && c.settings.adult) : null, shared: A.invite ? cabin(state).shared : null,
@@ -5362,7 +5369,7 @@
         return [big ? 3 : 2, `The captain gave you a gift: ${it.name}` + (e.repeat ? ' (you already got this recently; react briefly).' : big ? ' (a keepsake, something personal and meaningful; this matters to you).' : ' (a small everyday thing; a short reaction is enough).')];
       }
       case 'roomBuilt': return [2, `The captain fitted a new room aboard: ${e.name}.`];
-      case 'together': return [e.scene ? 3 : 1, `You and the captain spent time together: ${e.name.toLowerCase()}` + (e.used ? ` (using ${e.used})` : '') + (e.read ? ` (${e.read.name}${e.read.fresh ? ', new to both of you: now something you share' : ''})` : '') +
+      case 'together': return [e.scene ? 3 : 1, `You and the captain spent time together: ${e.name.toLowerCase()}` + (e.used ? ` (using ${e.used})` : '') + (e.fit ? ' (you are both pleasantly worn out; the next rest will do you good)' : '') + (e.read ? ` (${e.read.name}${e.read.fresh ? ', new to both of you: now something you share' : ''})` : '') +
         (e.strip ? ` After ${e.strip.hands} hand${e.strip.hands === 1 ? '' : 's'} the game is over (${STRIP_WHY[e.strip.why] || e.strip.why}). Off the captain by the end: ${e.strip.you.join(', ') || 'nothing'}; off you: ${e.strip.her.join(', ').replace(/\bher /g, 'your ') || 'nothing'}. Now you both dress again. The score between you is ${e.speed.score[0]}:${e.speed.score[1]} (captain : you).` :
         e.speed ? (e.speed.abandoned ? ' The captain walked away from the game in the middle: it counts as your win.' : e.speed.won ? ` The captain won${e.speed.close ? ', barely' : ''}: you want a rematch.` : ` You won${e.speed.close ? ', barely' : ''}: tease the captain a little.`) + ` The score between you is ${e.speed.score[0]}:${e.speed.score[1]} (captain : you).` : '') +
         (e.nowRitual ? ' This is becoming your thing, a ritual of yours.' : e.ritual ? ' It is your ritual: it feels like home.' : '') + (e.harvest ? ` The greenhouse gave a little harvest: ${e.harvest}.` : '') +
@@ -5521,7 +5528,7 @@
       case 'contractTaken': return `Contract taken: ${e.title} · ${e.pay} cr` + (e.npc ? ` · from ${e.npc.name}` : '');
       case 'contractDone': return `Contract done: ${e.title} · +${e.pay} cr` + (e.bonus ? ` · bonus ${e.bonus} cr` : '') + ` · standing: ${e.standing}` + (e.npc ? ` · ${e.npc.name}: ${e.npc.attName}` : '');
       case 'contractFailed': return `Contract failed: ${e.title} · ${CONTRACT_FAIL[e.why]}` + (e.fine ? ` · fine ${e.fine} cr` : '') + (e.npc ? ` · ${e.npc.name}: ${e.npc.attName}` : '');
-      case 'together': return `Time together: ${e.name}` + (e.read ? ` · ${e.read.name}` + (e.read.fresh ? ' · something new you share' : '') : '') + (e.toast ? ` · a toast to ${e.toast}` : '') + (e.tipsy && e.tipsy !== 'sober' ? ` · ${name} is ${e.tipsy}` : '') + (e.project ? (e.project.done ? ` · finished: ${e.project.result}` : ` · ${e.project.n}/${e.project.of}`) : '') + (e.moment ? ` · a moment: ${e.moment}` : '') + (e.watch ? ` · the ${e.watch} watch suits it` : '') + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.healed != null ? ` · wound dressed: it heals faster` + (e.healed > 0 ? ` · energy +${e.healed}` : '') : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
+      case 'together': return `Time together: ${e.name}` + (e.read ? ` · ${e.read.name}` + (e.read.fresh ? ' · something new you share' : '') : '') + (e.fit ? ' · a better rest after' : '') + (e.toast ? ` · a toast to ${e.toast}` : '') + (e.tipsy && e.tipsy !== 'sober' ? ` · ${name} is ${e.tipsy}` : '') + (e.project ? (e.project.done ? ` · finished: ${e.project.result}` : ` · ${e.project.n}/${e.project.of}`) : '') + (e.moment ? ` · a moment: ${e.moment}` : '') + (e.watch ? ` · the ${e.watch} watch suits it` : '') + (e.speed ? (e.speed.abandoned ? ' · left in the middle: her win' : e.speed.won ? ' · you won' : ` · ${name} won`) + ` · score ${e.speed.score[0]}:${e.speed.score[1]}` : '') + (e.nowRitual ? ' · a ritual now' : e.ritual ? ' · your ritual' : '') + (e.variety ? ' · something new today' : '') + (e.harvest ? ` · harvest: ${e.harvest}` : '') + (e.healed != null ? ` · wound dressed: it heals faster` + (e.healed > 0 ? ` · energy +${e.healed}` : '') : '') + (e.outcome === 'partial' ? ` · ${name} went along, half-hearted` : e.loves ? ` · ${name} loves this` : '') + (e.again ? ' · again today: less' : '');
       default: return null;
     }
   }
@@ -5966,7 +5973,7 @@
       if (state.companion) { const cz = cosiness(state); if (cz) stressAdd(state, -DECOR.perSec * cz * dt); }   // 0.7.1: a cosy ship
       if (state.companion) tipsyTick(state, dt);   // 0.9.2
       if (state.companion) { const dd = Math.floor(state.time / REL.gameDay), T = together(state); if (T.lastDay !== dd) { T.lastDay = dd; ritualsTick(state); events.push(...cabinTick(state)); } }   // 0.9.3: her cabin, once a game day   // 0.9.1: missed rituals, once a game day   // her drones and hands at the bench
-      if (act.type === 'rest') { energyAdd(state, 3 * dt); stressAdd(state, -1.5 * dt); }
+      if (act.type === 'rest') { energyAdd(state, 3 * dt * (state.together && state.together.fit > state.time ? GYM.restMul : 1)); stressAdd(state, -1.5 * dt); }
       act.elapsed = Math.min(act.duration, act.elapsed + dt);
       if (act.type === 'travel') {
         const t = act.elapsed / act.duration;
@@ -6034,6 +6041,7 @@
           events.push(...finishActivity(state, act));
         } else if (act.type === 'rest') {
           relaxPressure(state, 1);
+          if (state.together && state.together.fit) state.together.fit = null;   // 0.12.11: the good rest after the gym is used
           events.push({ type: 'rested' });
         } else if (act.type === 'jump') {
           state.sector = act.to;
@@ -6277,7 +6285,7 @@
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
-    ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
+    ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
     OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,

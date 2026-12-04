@@ -4257,6 +4257,29 @@ test('0.12.10: read or watch together — needs a book, film or log chip; a new 
   assert.ok(t3 && !/something we share/.test(t3.fact || ''));
 });
 
+test('0.12.11: the gym — a room bought at a station; training together tires now, rests better after, and teaches the captain melee', () => {
+  const s = benchAt(3); s.time = 5000; s.companion.wants.active = []; s.credits = 1000; s.companion.cond = { energy: 80, stress: 40 };
+  assert.ok(/Needs the gym/.test(SD.activityCheck(s, 'train')));
+  assert.ok(SD.buyRoom(s, 'gym').ok && s.credits === 700);
+  assert.ok(SD.inviteKeys(s).includes('gym'), 'she can invite the captain there too');
+  const xp0 = JSON.stringify(SD.prog(s).xp.melee) + SD.prog(s).lv.melee;
+  let r; for (let i = 0; i < 30; i++) { r = SD.startActivity(s, 'train', false); if (r.events[0].type === 'togetherStart') break; s.time += 3000; }
+  assert.strictEqual(r.events[0].type, 'togetherStart');
+  const e0 = (s).companion.cond.energy, st0 = (s).companion.cond.stress;
+  let end = []; for (let i = 0; i < 200 && s.act; i++) end = end.concat(SD.tick(s, 1));
+  const t = end.find(e => e.type === 'together');
+  assert.ok(t && t.fit && (s).companion.cond.energy < e0 && (s).companion.cond.stress < st0, JSON.stringify(t));
+  assert.notStrictEqual(JSON.stringify(SD.prog(s).xp.melee) + SD.prog(s).lv.melee, xp0, 'melee learnt');
+  assert.ok(/pleasantly worn out/.test(SD.eventInfo(t)[1]));
+  // the next rest restores more, once
+  const twin = SD.deserialize(SD.serialize(s)); twin.together.fit = null;
+  for (const g of [s, twin]) { g.companion.cond.energy = 20; assert.ok(SD.startRest(g).ok); for (let i = 0; i < 400 && g.act; i++) SD.tick(g, 1); }
+  assert.ok((s).companion.cond.energy > (twin).companion.cond.energy || (s).companion.cond.energy >= 100, `${(s).companion.cond.energy} vs ${(twin).companion.cond.energy}`);
+  assert.ok(!s.together.fit, 'used');
+  // hurt: not now
+  s.companion.injury = { until: s.time + 9999 }; assert.ok(/hurt/.test(SD.activityCheck(s, 'train') || ''));
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }
