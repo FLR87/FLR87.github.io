@@ -1608,7 +1608,7 @@ function avStatus(hl) {
   if (!hl) return '';
   if (lookBusy === hl.key) return '<div class="w avst">Drawing her outfit…</div>';
   if (lookFail[hl.key]) return `<div class="w avst">${esc(lookFail[hl.key])}</div>`;
-  if (hl.missing) return `<div class="w avst">${lookCan() ? 'Her outfit is drawn when it changes.' : 'Her outfit is not drawn: pictures need OpenRouter.'}</div>`;
+  if (hl.missing) return `<div class="w avst">${lookCan() ? 'Her outfit is drawn when it changes.' : (picProv() === 'kobold' ? 'Her outfit is not drawn: the image model in KoboldCpp does not take a reference.' : 'Her outfit is not drawn: see Settings → Companion AI → Her pictures.')}</div>`;
   if (SD.outfitLook(state).kind === 'base') return '<div class="w avst">Shown in her reference picture.</div>';
   return '';
 }

@@ -723,6 +723,42 @@
     return { src, cost: Number(j.usage && j.usage.cost) || 0, seed };
   }
 
+  // 0.13.3: pictures on the player's own PC through KoboldCpp (its A1111-style /sdapi/v1/txt2img). Free, no provider filter:
+  // the game's own checks above still decide what may be drawn, and the negative prompt keeps her dressed.
+  // A preset fits the image model loaded in KoboldCpp; only models that take a reference (ref) keep her face in new clothes.
+  const KPIC = {
+    w: 512, h: 768,
+    negative: 'nudity, nsfw, naked, topless, nipples, child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
+    presets: {
+      kontext: { name: 'Flux Kontext', steps: 20, cfg: 1, guidance: 2.5, ref: true },
+      qwen: { name: 'Qwen Image Edit', steps: 20, cfg: 2.5, ref: true },
+      qwenfast: { name: 'Qwen Image Edit + Lightning LoRA', steps: 8, cfg: 1, ref: true },
+      plain: { name: 'A plain model (SDXL, SD 1.5…): no reference', steps: 25, cfg: 6, ref: false },
+    },
+  };
+  function kbase(url) { return String(url || 'http://localhost:5001').trim().replace(/\/+$/, '').replace(/\/(v1|api|sdapi)(\/.*)?$/, ''); }
+  async function koboldImageGen({ url, preset, prompt, refs, seed }) {
+    const P = KPIC.presets[preset] || KPIC.presets.kontext;
+    const body = { prompt, negative_prompt: KPIC.negative, width: KPIC.w, height: KPIC.h, steps: P.steps, cfg_scale: P.cfg, seed: seed != null ? seed : -1, sampler_name: 'default' };
+    if (P.guidance != null) body.distilled_guidance = P.guidance;
+    if (P.ref && refs && refs.length) body.extra_images = refs.slice(0, 4);
+    let r;
+    try { r = await fetch(kbase(url) + '/sdapi/v1/txt2img', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('KoboldCpp is not reachable at ' + kbase(url) + '.'); }
+    if (!r.ok) throw await readError(r, 'KoboldCpp');
+    const j = await r.json(), img = j && j.images && j.images[0];
+    if (!img) throw new Error('KoboldCpp drew nothing: is an image model loaded?');
+    return { src: String(img).startsWith('data:') ? img : 'data:image/png;base64,' + img, cost: 0, seed };
+  }
+  // the image model KoboldCpp has loaded ('' when none)
+  async function koboldImageModel(url) {
+    let r;
+    try { r = await fetch(kbase(url) + '/sdapi/v1/sd-models'); } catch (e) { throw new Error('KoboldCpp is not reachable at ' + kbase(url) + '.'); }
+    if (!r.ok) throw await readError(r, 'KoboldCpp');
+    const j = await r.json();
+    return Array.isArray(j) && j[0] ? String(j[0].model_name || j[0].title || '') : '';
+  }
+
   // ---------- LLM providers ----------
   const OPENROUTER = 'https://openrouter.ai/api/v1';
   async function readError(r, label) {
@@ -1162,7 +1198,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, imageGen, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

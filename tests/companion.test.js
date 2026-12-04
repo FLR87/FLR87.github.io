@@ -1109,6 +1109,26 @@ test('0.13.2: lookPrompt — the same woman from her reference, in her usual clo
   assert.strictEqual(C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'top' }], words: ['a shirt for a schoolgirl teen (top)'] }).ok, false);
 });
 
+test('0.13.3: koboldImageGen — the A1111-style request on the player\'s PC; a reference only for a model that takes one', async () => {
+  const sent = [], old = global.fetch;
+  global.fetch = async (url, o) => { sent.push({ url, body: o && o.body ? JSON.parse(o.body) : null }); return { ok: true, json: async () => /sd-models/.test(url) ? [{ model_name: 'flux1-kontext-dev-Q4' }] : { images: ['AAAA'] } }; };
+  try {
+    const r = await C.koboldImageGen({ url: 'http://pc:5001/api/', preset: 'kontext', prompt: 'p', refs: ['data:image/jpeg;base64,REF'], seed: 7 });
+    assert.strictEqual(sent[0].url, 'http://pc:5001/sdapi/v1/txt2img');
+    const b = sent[0].body;
+    assert.ok(b.extra_images[0] === 'data:image/jpeg;base64,REF' && b.cfg_scale === 1 && b.distilled_guidance === 2.5 && b.seed === 7 && b.width === 512 && b.height === 768);
+    assert.ok(/nudity/.test(b.negative_prompt) && /child/.test(b.negative_prompt), 'the negative prompt keeps her dressed and adult');
+    assert.ok(r.src === 'data:image/png;base64,AAAA' && r.cost === 0);
+    await C.koboldImageGen({ url: 'http://pc:5001', preset: 'plain', prompt: 'p', refs: ['x'] });
+    assert.ok(!sent[1].body.extra_images, 'a plain model gets no reference');
+    assert.strictEqual(await C.koboldImageModel('http://pc:5001'), 'flux1-kontext-dev-Q4');
+    global.fetch = async () => ({ ok: true, json: async () => ({ images: [''] }) });
+    await assert.rejects(C.koboldImageGen({ url: 'http://pc:5001', prompt: 'p' }), /drew nothing/);
+    global.fetch = async () => { throw new TypeError('Failed to fetch'); };
+    await assert.rejects(C.koboldImageGen({ url: 'http://pc:5001', prompt: 'p' }), /not reachable/);
+  } finally { global.fetch = old; }
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

@@ -295,10 +295,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.13.2.166"></script>
-<script src="logic.js?v=0.13.2.166"></script>
-<script src="companion.js?v=0.13.2.166"></script>
-<script src="avatar.js?v=0.13.2.166"></script>
+<script src="i18n.js?v=0.13.3.169"></script>
+<script src="logic.js?v=0.13.3.169"></script>
+<script src="companion.js?v=0.13.3.169"></script>
+<script src="avatar.js?v=0.13.3.169"></script>
 <script>
 (function () {
 'use strict';
@@ -1600,7 +1600,7 @@ function avStatus(hl) {
   if (!hl) return '';
   if (lookBusy === hl.key) return '<div class="w avst">Drawing her outfit…</div>';
   if (lookFail[hl.key]) return `<div class="w avst">${esc(lookFail[hl.key])}</div>`;
-  if (hl.missing) return `<div class="w avst">${lookCan() ? 'Her outfit is drawn when it changes.' : 'Her outfit is not drawn: pictures need OpenRouter.'}</div>`;
+  if (hl.missing) return `<div class="w avst">${lookCan() ? 'Her outfit is drawn when it changes.' : (picProv() === 'kobold' ? 'Her outfit is not drawn: the image model in KoboldCpp does not take a reference.' : 'Her outfit is not drawn: see Settings → Companion AI → Her pictures.')}</div>`;
   if (SD.outfitLook(state).kind === 'base') return '<div class="w avst">Shown in her reference picture.</div>';
   return '';
 }
@@ -2164,7 +2164,19 @@ function herLook() {
   if (k.pic.builtin && k.look.kind === 'usual' && cs().character.appearance === DEFAULT_APPEARANCE && AVATAR_LYRA.usual) return { src: AVATAR_LYRA.usual, key: k.key, builtin: true };
   return { src: k.pic.src, key: k.key, missing: true };
 }
-function lookCan() { const st = cs().settings; return st.provider === 'openrouter' && !!getKey() && canSpend(); }
+// 0.13.3: where her pictures come from — OpenRouter (paid, in the daily limit), KoboldCpp on the player's PC (free) or off
+function picProv() { const st = cs().settings; return st.picProvider || (st.provider === 'kobold' ? 'kobold' : st.provider === 'openrouter' ? 'openrouter' : 'off'); }
+function picPreset() { return Companion.KPIC.presets[cs().settings.picPreset] || Companion.KPIC.presets.kontext; }
+function picCanPay() { const st = cs().settings; return spent() < (Number(st.dailyLimit) || 0); }
+// one picture from the chosen place: { src, cost, seed }
+function picGen(o) {
+  const st = cs().settings;
+  if (picProv() === 'kobold') return Companion.koboldImageGen(Object.assign({ url: st.picUrl || st.koboldUrl, preset: st.picPreset || 'kontext' }, o));
+  return Companion.imageGen(Object.assign({ key: getKey(), model: st.imageModel || Companion.PIC.model }, o));
+}
+function picModelName() { const st = cs().settings; return picProv() === 'kobold' ? 'koboldcpp:' + (st.picPreset || 'kontext') : st.imageModel || Companion.PIC.model; }
+// outfits need a model that keeps her from the reference
+function lookCan() { const pv = picProv(); return pv === 'kobold' ? !!picPreset().ref : pv === 'openrouter' && !!getKey() && picCanPay(); }
 async function lookDraw(force) {
   const k = lookNow(); if (!picReady || !k || k.look.kind === 'base' || lookBusy) return;
   if (!force && (lookCache[k.key] || lookFail[k.key] || !herLook().missing)) return;
@@ -2173,7 +2185,7 @@ async function lookDraw(force) {
   if (!pr.ok) { lookFail[k.key] = pr.why; lookShow(); return; }
   lookBusy = k.key; delete lookFail[k.key]; lookShow();
   try {
-    const r = await Companion.imageGen({ key: getKey(), model: cs().settings.imageModel || Companion.PIC.model, prompt: pr.prompt, refs: [k.pic.src], seed: 1 + Math.floor(Math.random() * 999999) });
+    const r = await picGen({ prompt: pr.prompt, refs: [k.pic.src], seed: 1 + Math.floor(Math.random() * 999999) });
     addSpend(r.cost, 'picture');
     const rec = { id: k.key, src: await picShrink(r.src), created: Date.now() };
     lookCache[k.key] = rec;
@@ -2208,9 +2220,11 @@ function picShrink(src) {
 }
 function picWhyNot() {
   const st = cs().settings;
-  if (st.provider !== 'openrouter') return 'Pictures need OpenRouter (Settings → Companion AI).';
+  const pv = picProv();
+  if (pv === 'kobold') return '';
+  if (pv !== 'openrouter') return 'Pictures need OpenRouter or KoboldCpp (Settings → Companion AI → Her pictures).';
   if (!getKey()) return 'Pictures need an OpenRouter key (Settings → Companion AI).';
-  if (!canSpend()) return 'Today\'s spending limit is reached.';
+  if (!picCanPay()) return 'Today\'s spending limit is reached.';
   return '';
 }
 async function picGenerate() {
@@ -2220,9 +2234,16 @@ async function picGenerate() {
   const pr = Companion.picPrompt({ looks, age }, picPick.color);
   if (!pr.ok) { picPick.note = pr.why; renderPicBox(); return; }
   picPick.busy = true; picPick.note = ''; picPick.err = ''; picPick.list = []; picPick.sel = -1; renderPicBox();
-  const model = cs().settings.imageModel || Companion.PIC.model, key = getKey();
   const seeds = Array.from({ length: Companion.PIC.variants }, () => 1 + Math.floor(Math.random() * 999999));
-  const res = await Promise.allSettled(seeds.map(seed => Companion.imageGen({ key, model, prompt: pr.prompt, seed })));
+  let res;
+  if (picProv() === 'kobold') {   // one PC draws one at a time: in turn, with a progress line
+    res = [];
+    for (let i = 0; i < seeds.length; i++) {
+      picPick.note = `Drawing ${i + 1} of ${seeds.length} on your PC…`; renderPicBox();
+      try { res.push({ status: 'fulfilled', value: await picGen({ prompt: pr.prompt, seed: seeds[i] }) }); }
+      catch (e) { res.push({ status: 'rejected', reason: e }); if (/not reachable|drew nothing/.test(e.message)) break; }
+    }
+  } else res = await Promise.allSettled(seeds.map(seed => picGen({ prompt: pr.prompt, seed })));
   let cost = 0, errs = [];
   for (const r of res) {
     if (r.status === 'fulfilled') { cost += r.value.cost; picPick.list.push({ src: await picShrink(r.value.src), seed: r.value.seed }); }
@@ -2230,14 +2251,14 @@ async function picGenerate() {
   }
   addSpend(cost, 'picture');
   picPick.busy = false;
-  picPick.note = picPick.list.length ? `${picPick.list.length} variants · $${cost.toFixed(3)}. Tap one to pick it, tap again to see it big.` : 'No pictures came back.';
+  picPick.note = picPick.list.length ? (picProv() === 'kobold' ? `${picPick.list.length} variants from your PC. Tap one to pick it, tap again to see it big.` : `${picPick.list.length} variants · $${cost.toFixed(3)}. Tap one to pick it, tap again to see it big.`) : 'No pictures came back.';
   picPick.err = errs.length ? errs[0] : '';   // the provider's own words (a refusal, no credit): shown as is
   picPick.looks = looks;
   renderPicBox();
 }
 async function picChoose() {
   const v = picPick.list[picPick.sel]; if (!v) return;
-  const ref = { id: 'p' + Date.now().toString(36), src: v.src, seed: v.seed, color: picPick.color, looks: picPick.looks || '', model: cs().settings.imageModel || Companion.PIC.model, created: Date.now() };
+  const ref = { id: 'p' + Date.now().toString(36), src: v.src, seed: v.seed, color: picPick.color, looks: picPick.looks || '', model: picModelName(), created: Date.now() };
   try { await picStore(st => st.put(ref)); } catch (e) {}
   picRefs.unshift(ref); picUse(ref);
   picPick.list = []; picPick.sel = -1; picPick.note = 'Picked. This is her picture now.';
@@ -2253,7 +2274,7 @@ function renderPicBox() {
   let h = `<div class="pic"><div class="now">${cur ? `<img src="${cur.src}" alt="">` : avFigure(cs().character.name.slice(0, 1).toUpperCase(), false)}</div>` +
     `<p><span>${cur ? (cur.builtin ? 'Her built-in picture.' : 'Her picture, made in this browser.') : 'No picture yet: the window shows a silhouette.'}</span> <span>All her pictures start from it. Edit her looks and make new variants any time; older ones stay in the archive. Pictures stay in this browser, never in the save.</span></p></div>`;
   h += `<div class="f">Bikini for the reference</div><div class="chips">${PIC_COLORS.map(([k, l, col]) => `<button data-pc="${k}" class="${P.color === k ? 'on' : ''}"><span class="sw" style="background:${col}"></span>${l}</button>`).join('')}</div>`;
-  h += `<div class="btns one" style="margin-top:8px">${button(P.busy ? 'Drawing…' : `Make ${Companion.PIC.variants} variants`, picGenerate, why || null, { primary: true, sub: why ? '' : `about $${(0.018 * Companion.PIC.variants).toFixed(2)} · counts toward the daily limit` })}</div>`;
+  h += `<div class="btns one" style="margin-top:8px">${button(P.busy ? 'Drawing…' : `Make ${Companion.PIC.variants} variants`, picGenerate, why || null, { primary: true, sub: why ? '' : picProv() === 'kobold' ? 'free · drawn on your PC, one by one' : `about $${(0.018 * Companion.PIC.variants).toFixed(2)} · counts toward the daily limit` })}</div>`;
   if (P.busy) h += `<div class="vgrid">${'<div class="v busy"></div>'.repeat(Companion.PIC.variants)}</div>`;
   if (P.list.length) {
     h += `<div class="vgrid">${P.list.map((v, i) => `<div class="v${P.sel === i ? ' on' : ''}" data-pv="${i}"><img src="${v.src}" alt=""><small data-notr>seed ${v.seed}</small></div>`).join('')}</div>`;
@@ -2403,27 +2424,41 @@ function aiSettingsHTML() {
   const st = cs().settings;
   const opt = (v, label) => `<option value="${v}" ${st.provider === v ? 'selected' : ''}>${label}</option>`;
   const m = models.find(x => x.id === st.model);
+  const pv = picProv(), popt = (v, label) => `<option value="${v}" ${pv === v ? 'selected' : ''}>${label}</option>`;
   return `<div class="card"><h3>Companion AI</h3>
     <label class="f" for="ai-prov">Provider</label>
     <select id="ai-prov">${opt('stub', 'Test stub (free, offline, canned)')}${opt('openrouter', 'OpenRouter')}${opt('kobold', 'KoboldCpp (local PC)')}</select>
-    <div id="ai-or" ${st.provider === 'openrouter' ? '' : 'hidden'}>
+    <div id="ai-keyw" ${st.provider === 'openrouter' || pv === 'openrouter' ? '' : 'hidden'}>
       <label class="f" for="ai-key">OpenRouter API key</label>
       <div class="chatin" style="margin-top:0"><input id="ai-key" data-notr type="password" autocomplete="off" value="${esc(getKey())}" placeholder="sk-or-…"><button id="ai-keyshow" type="button">Show</button></div>
       <p style="margin-top:4px">Stored only on this device. Never included in save files.</p>
+    </div>
+    <div id="ai-or" ${st.provider === 'openrouter' ? '' : 'hidden'}>
       <label class="f" for="ai-model">Model</label>
       <input id="ai-model" list="ai-models" value="${esc(st.model)}" placeholder="pick from the list or type a model id">
       <datalist id="ai-models">${models.map(x => `<option value="${esc(x.id)}">${esc(x.name)} · $${x.inPerM.toFixed(2)}/$${x.outPerM.toFixed(2)} per 1M</option>`).join('')}</datalist>
       <p id="ai-price" style="margin-top:4px">${m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''}</p>
       <div class="btns one">${button(models.length ? `Reload model list (${models.length})` : 'Load model list', loadModels)}</div>
-      <label class="f" for="ai-imodel">Picture model (her avatar)</label>
-      <input id="ai-imodel" value="${esc(st.imageModel || Companion.PIC.model)}" placeholder="${esc(Companion.PIC.model)}">
-      <p style="margin-top:4px">About $0.02 a picture. A model must take a reference image; some refuse a bikini.</p>
       <label class="f" for="ai-limit">Daily spending limit, USD</label><input id="ai-limit" type="number" min="0" step="0.1" value="${esc(st.dailyLimit)}">
       <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>${spendByKind() ? `<p style="margin-top:2px;opacity:.75">${spendByKind()}</p>` : ''}
     </div>
     <div id="ai-kb" ${st.provider === 'kobold' ? '' : 'hidden'}>
       <label class="f" for="ai-url">KoboldCpp address</label><input id="ai-url" value="${esc(st.koboldUrl)}">
       <p style="margin-top:4px">Works when the game runs on the same PC as KoboldCpp, or on a phone in the same Wi-Fi with the PC's address.</p>
+    </div>
+    <label class="f" for="ai-pprov">Her pictures</label>
+    <select id="ai-pprov">${popt('openrouter', 'OpenRouter (about $0.02 a picture)')}${popt('kobold', 'KoboldCpp on your PC (free)')}${popt('off', 'Off')}</select>
+    <div id="ai-por" ${pv === 'openrouter' ? '' : 'hidden'}>
+      <label class="f" for="ai-imodel">Picture model (her avatar)</label>
+      <input id="ai-imodel" value="${esc(st.imageModel || Companion.PIC.model)}" placeholder="${esc(Companion.PIC.model)}">
+      <p style="margin-top:4px">About $0.02 a picture, counted in the daily limit. A model must take a reference image; some refuse a bikini.</p>
+    </div>
+    <div id="ai-pkb" ${pv === 'kobold' ? '' : 'hidden'}>
+      <label class="f" for="ai-purl">KoboldCpp address for pictures</label><input id="ai-purl" value="${esc(st.picUrl || st.koboldUrl)}">
+      <label class="f" for="ai-pset">Image model loaded in KoboldCpp</label>
+      <select id="ai-pset">${Object.entries(Companion.KPIC.presets).map(([k, x]) => `<option value="${k}" ${(st.picPreset || 'kontext') === k ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      <p style="margin-top:4px">Free, drawn by your PC's video card: a picture takes from seconds to minutes. To keep her face in new clothes the model must take a reference picture (Flux Kontext, Qwen Image Edit); a plain model draws only the four variants, not her outfits. From the website on a phone use KoboldCpp's https tunnel address (Remote Tunnel): a browser does not let an https page reach a plain http address.</p>
+      <div class="btns one">${button('Check the image model', checkPicModel)}</div>
     </div>
     <label class="f" for="ai-lang">Conversation language</label>
     <select id="ai-lang">${[['English', 'English'], ['Ukrainian', 'Українська (Ukrainian)'], ['Russian', 'Русский (Russian)']].map(([v, l]) => `<option value="${v}" data-notr ${st.lang === v ? 'selected' : ''}>${l}</option>`).join('')}<option value="other" ${['English', 'Ukrainian', 'Russian'].includes(st.lang) ? '' : 'selected'}>Other…</option></select>
@@ -2445,6 +2480,7 @@ function readAIForm() {
     lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
     imageModel: ($('ai-imodel') ? $('ai-imodel').value.trim() : '') || Companion.PIC.model,
+    picProvider: $('ai-pprov') ? $('ai-pprov').value : picProv(), picUrl: $('ai-purl') ? $('ai-purl').value.trim() : '', picPreset: $('ai-pset') ? $('ai-pset').value : 'kontext',
   };
 }
 function saveAISettings() {
@@ -2470,6 +2506,14 @@ async function testConnection() {
     const r = await llm.complete([{ role: 'system', content: 'Reply with one word: ready' }, { role: 'user', content: 'ping' }], { maxTokens: 5, temperature: 0 });
     addSpend(r.cost);
     whyEl().textContent = 'Connected. The model answered: ' + String(r.text).slice(0, 40);
+  } catch (e) { whyEl().textContent = 'Failed: ' + e.message; }
+}
+async function checkPicModel() {
+  const url = $('ai-purl').value.trim() || $('ai-url').value.trim();
+  whyEl().textContent = 'Asking KoboldCpp…';
+  try {
+    const name = await Companion.koboldImageModel(url);
+    whyEl().textContent = name ? 'KoboldCpp has the image model: ' + name : 'KoboldCpp answers, but no image model is loaded (its Image Gen tab).';
   } catch (e) { whyEl().textContent = 'Failed: ' + e.message; }
 }
 async function loadModels() {
@@ -2500,7 +2544,11 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'ai-lang') $('ai-lang-other').hidden = e.target.value !== 'other';
-  if (e.target.id === 'ai-prov') { $('ai-or').hidden = e.target.value !== 'openrouter'; $('ai-kb').hidden = e.target.value !== 'kobold'; }
+  if (e.target.id === 'ai-prov' || e.target.id === 'ai-pprov') {
+    const tp = $('ai-prov').value, pp = $('ai-pprov').value;
+    $('ai-or').hidden = tp !== 'openrouter'; $('ai-kb').hidden = tp !== 'kobold'; $('ai-keyw').hidden = tp !== 'openrouter' && pp !== 'openrouter';
+    $('ai-por').hidden = pp !== 'openrouter'; $('ai-pkb').hidden = pp !== 'kobold';
+  }
   if (e.target.id === 'ai-model') { const m = models.find(x => x.id === e.target.value); $('ai-price').textContent = m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''; }
 });
 

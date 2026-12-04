@@ -1936,3 +1936,26 @@ I18N.add('uk', {
   "Shown in her reference picture.": "Показано на її еталонній картинці.",
   "Her clothes contain content that is not allowed.": "Одяг містить заборонене.",
 });
+// 0.13.3: her pictures through KoboldCpp
+I18N.add('uk', {
+  "Her pictures": "Її картинки",
+  "OpenRouter (about $0.02 a picture)": "OpenRouter (близько $0.02 за картинку)",
+  "KoboldCpp on your PC (free)": "KoboldCpp на твоєму ПК (безкоштовно)",
+  "About $0.02 a picture, counted in the daily limit. A model must take a reference image; some refuse a bikini.": "Близько $0.02 за картинку, рахується в денний ліміт. Модель має приймати картинку-зразок; деякі відмовляються малювати бікіні.",
+  "KoboldCpp address for pictures": "Адреса KoboldCpp для картинок",
+  "Image model loaded in KoboldCpp": "Модель картинок, завантажена в KoboldCpp",
+  "A plain model (SDXL, SD 1.5…): no reference": "Звичайна модель (SDXL, SD 1.5…): без зразка",
+  "Free, drawn by your PC's video card: a picture takes from seconds to minutes. To keep her face in new clothes the model must take a reference picture (Flux Kontext, Qwen Image Edit); a plain model draws only the four variants, not her outfits. From the website on a phone use KoboldCpp's https tunnel address (Remote Tunnel): a browser does not let an https page reach a plain http address.": "Безкоштовно, малює відеокарта твого ПК: картинка займає від секунд до хвилин. Щоб у новому одязі лишалося її обличчя, модель має приймати картинку-зразок (Flux Kontext, Qwen Image Edit); звичайна модель малює лише чотири варіанти, але не образи. З сайту на телефоні вкажи https-адресу тунелю KoboldCpp (Remote Tunnel): браузер не пускає https-сторінку на звичайну http-адресу.",
+  "Check the image model": "Перевірити модель картинок",
+  "Asking KoboldCpp…": "Питаю KoboldCpp…",
+  "KoboldCpp has the image model: {x}": "У KoboldCpp завантажено модель картинок: {x}",
+  "KoboldCpp answers, but no image model is loaded (its Image Gen tab).": "KoboldCpp відповідає, але модель картинок не завантажено (вкладка Image Gen).",
+  "Pictures need OpenRouter or KoboldCpp (Settings → Companion AI → Her pictures).": "Для картинок потрібен OpenRouter або KoboldCpp (Налаштування → ШІ компаньйона → Її картинки).",
+  "Drawing {#n} of {#m} on your PC…": "Малюю {n} з {m} на твоєму ПК…",
+  "{#n} variants from your PC. Tap one to pick it, tap again to see it big.": "Варіантів з твого ПК: {n}. Торкнись, щоб обрати, ще раз — щоб побачити великою.",
+  "free · drawn on your PC, one by one": "безкоштовно · малює твій ПК, по одній",
+  "Her outfit is not drawn: the image model in KoboldCpp does not take a reference.": "Образ не намальовано: модель картинок у KoboldCpp не приймає зразок.",
+  "Her outfit is not drawn: see Settings → Companion AI → Her pictures.": "Образ не намальовано: див. Налаштування → ШІ компаньйона → Її картинки.",
+  "KoboldCpp is not reachable at {x}.": "KoboldCpp недоступний за адресою {x}.",
+  "KoboldCpp drew nothing: is an image model loaded?": "KoboldCpp нічого не намалював: чи завантажено модель картинок?",
+});
