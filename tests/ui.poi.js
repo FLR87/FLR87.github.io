@@ -30,6 +30,7 @@ const C = require('../src/companion.js');
   const saved = page => page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data));
   const idle = (page, ms) => page.waitForFunction(() => !JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data).act, null, { timeout: ms || 20000 }).catch(() => errors.push('the action did not finish'));
   const tapWorld = async (page, x, y) => {   // a tap on a world point: from the camera to the screen
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(50);   // the panel may have scrolled the page: the map must be on screen
     const pt = await page.evaluate(([x, y]) => { const m = document.getElementById('map'), r = m.getBoundingClientRect(), v = m.getAttribute('viewBox').split(' ').map(Number); return { x: r.left + (x - v[0]) / v[2] * r.width, y: r.top + (y - v[1]) / v[3] * r.height }; }, [x, y]);
     await page.mouse.click(pt.x, pt.y); await page.waitForTimeout(250);
   };
@@ -50,7 +51,8 @@ const C = require('../src/companion.js');
       await idle(page, 12000);
       const st2 = await saved(page);
       if (st2.pois && st2.pois['0:' + w.id] && st2.pois['0:' + w.id].found != null) break;
-      await tapWorld(page, w.x, w.y);
+      // 0.12.0: the probe is a roll and can fail: try again (the signature stays selected; a second tap would deselect it)
+      if (!(await page.textContent('#panel')).includes('Ask her to probe it')) await tapWorld(page, w.x, w.y);
     }
     if (!(await page.$('g[data-kind="poi"]'))) errors.push('the probed wreck is not on the map');
     await page.screenshot({ path: 'shots/p2-wreck-found.png' });
