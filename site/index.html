@@ -67,6 +67,22 @@ button small{display:block;font-size:11px;color:var(--dim);margin-top:2px}
 .note.sys{align-self:flex-start;text-align:left;color:var(--dim);font-size:12.5px}
 body.jopen{overflow:hidden}
 body.jopen .jbar{display:none}
+/* 0.13.0: her avatar — a floating bubble (snaps to an edge, peeks, expands), a header portrait in the journal */
+.avw{position:fixed;z-index:58;top:0;left:0;touch-action:none;user-select:none;-webkit-user-select:none;transition:opacity .2s}
+.avw.ghost{opacity:.3;pointer-events:none}.avw.drag{opacity:.75;transition:none}
+.avb{width:58px;height:58px;border-radius:14px;border:2px solid var(--accent);box-shadow:0 4px 14px #0009;overflow:hidden;background:#2c2350;cursor:grab;transition:transform .25s}
+.avw.peek.left .avb{transform:translateX(-34px)}.avw.peek.right .avb{transform:translateX(34px)}
+.avx{position:fixed;z-index:58;width:min(48vw,210px);height:min(64vh,430px);background:#141a2af2;border:1px solid var(--accent);border-radius:16px;box-shadow:0 8px 28px #000b;display:flex;flex-direction:column;overflow:hidden}
+.avx .avpic{flex:1;min-height:0;position:relative;background:radial-gradient(ellipse at 50% 35%,#2a2450,#0d1120 75%)}
+.avx .avpic svg{position:absolute;inset:0;width:100%;height:100%}
+.avx .avtag{position:absolute;left:8px;top:8px;font-size:10.5px;color:var(--dim);background:#0b0e17bb;border-radius:6px;padding:1px 6px}
+.avx .avinfo{padding:7px 10px 4px;font-size:12px;border-top:1px solid var(--line)}
+.avx .avinfo b{font-size:13.5px}.avx .avinfo .w{color:var(--dim);margin-top:2px;line-height:1.35}
+.avx .avbtn{display:flex;gap:6px;padding:6px 8px 8px}.avx .avbtn button{flex:1;min-height:34px;padding:4px;font-size:13px}
+.jhead .ava{width:58px;height:58px;border-radius:12px;overflow:hidden;position:relative;cursor:pointer;transition:width .2s,height .2s}
+.jhead .ava svg{position:absolute;inset:0;width:100%;height:100%}
+.journal.jbig .jhead{align-items:flex-start}.journal.jbig .jhead .ava{width:min(44vw,190px);height:min(44vw,190px)}
+.jwear{font-size:11.5px;color:var(--dim);margin-top:4px;line-height:1.35}.journal:not(.jbig) .jwear{display:none}
 nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 0 10px;background:linear-gradient(transparent,var(--bg) 30%)}
 nav button{min-height:44px;padding:8px}
 nav button.on{border-color:var(--accent);color:var(--accent)}
@@ -251,12 +267,14 @@ td,th{padding:4px 3px}
   <section id="screen-interior" class="screen" hidden></section>
   <section id="screen-sortie" class="screen" hidden></section>
   <section id="journal" class="journal" hidden>
-    <div class="jhead" id="jhead"><div class="ava" id="ava" data-notr>K</div><div style="flex:1;min-width:0"><b id="jname" data-notr></b><div id="jstat" class="jstat"></div></div><button id="jclose" aria-label="Close">▾</button></div>
+    <div class="jhead" id="jhead"><div class="ava" id="ava" data-notr>K</div><div style="flex:1;min-width:0"><b id="jname" data-notr></b><div id="jstat" class="jstat"></div><div id="jwear" class="jwear"></div></div><button id="jclose" aria-label="Close">▾</button></div>
     <div id="chatlog" class="chatlog jfeed"></div>
     <div class="hint" id="hint"></div>
     <div class="chatin"><textarea id="chatin" rows="1" maxlength="2000" placeholder="Reply…"></textarea><button id="chatsend" class="primary">Send</button></div>
     <div id="chatstatus" class="jstatus"></div>
   </section>
+  <div id="avatar" class="avw" hidden></div>
+  <div id="avatarx" class="avx" hidden></div>
   <nav>
     <div id="jbar" class="jbar"><span id="jlast" class="jlast"></span><span id="jbadges" class="jbadges"></span></div>
     <button data-view="map" class="on">Map</button>
@@ -265,9 +283,9 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.12.11.158"></script>
-<script src="logic.js?v=0.12.11.158"></script>
-<script src="companion.js?v=0.12.11.158"></script>
+<script src="i18n.js?v=0.13.0.160"></script>
+<script src="logic.js?v=0.13.0.160"></script>
+<script src="companion.js?v=0.13.0.160"></script>
 <script>
 (function () {
 'use strict';
@@ -1528,6 +1546,7 @@ function render() {
   const md = applyMode();
   $('credits').textContent = Math.floor(state.credits) + ' cr';   // the header shows in the interior too: keep it current in every mode
   if (state.companion) { journalSync(); if (!journalOpen) renderJBar(); }   // the journal follows everything, in every mode
+  renderAvatar();   // 0.13.0: her avatar floats over every mode
   if (md === 'combat') { renderCombat(); return; }
   if (md === 'interior') { renderInterior(); return; }
   if (md === 'sortie') { renderSortie(); return; }
@@ -1536,9 +1555,94 @@ function render() {
   const t = Math.floor(state.time), mm = String(Math.floor(t / 60)).padStart(2, '0'), ss = String(t % 60).padStart(2, '0');
   $('clock').textContent = (state.encounter ? '❚❚ decide · ' : state.act ? '▶ ' : '❚❚ time paused · ') + 'T+' + mm + ':' + ss;
   renderWatch();
-  $('ava').textContent = (cs().character ? cs().character.name : 'K').slice(0, 1).toUpperCase();
   if (view === 'map') { renderMap(); renderBars(); const pk = panelKey; renderPanel(); if (pk !== panelKey) sizeMap(); }
 }
+
+// ---------- 0.13.0: her avatar window (preview: a drawn placeholder instead of a generated picture) ----------
+// Collapsed: a face bubble that can be dragged anywhere; on release it snaps to the nearest side edge, and pushed past the
+// edge it peeks out by half. Tapped: her full height next to that edge. In the journal it is the header portrait instead
+// (nothing covers the text); in combat, a sortie and Speed it folds back to the bubble, half behind the edge (a tap still
+// opens her); while typing it fades out.
+const AVKEY = 'spacedream.avatar';
+let av = { side: 'left', y: 0.36, open: false, peek: false };
+try { const v = JSON.parse(localStorage.getItem(AVKEY)); if (v && (v.side === 'left' || v.side === 'right') && isFinite(v.y)) av = Object.assign(av, v); } catch (e) {}
+const avSave = () => { try { localStorage.setItem(AVKEY, JSON.stringify(av)); } catch (e) {} };
+let avKey = '', avBusyMode = false, avTyping = false;
+// The placeholder figure: a soft silhouette with her initial; the clothes are only listed in words for now.
+let avGid = 0;
+function avFigure(initial, full) {
+  const g = 'avg' + (++avGid);
+  const head = `<circle cx="50" cy="${full ? 22 : 40}" r="${full ? 11 : 20}" fill="url(#${g})"/><text x="50" y="${full ? 26 : 47}" text-anchor="middle" font-size="${full ? 11 : 20}" font-weight="600" fill="#e8deff" font-family="system-ui">${esc(initial)}</text>`;
+  const body = full ? `<path d="M44 33h12l2 5c8 2 12 6 13 13l3 30-6 1-3-24-2 26 4 34-6 52h-6l-3-48-3 48h-6l-6-52 4-34-2-26-3 24-6-1 3-30c1-7 5-11 13-13z" fill="url(#${g})" opacity=".9"/>`
+    : `<path d="M20 100c2-22 14-32 30-32s28 10 30 32z" fill="url(#${g})" opacity=".9"/>`;
+  return `<svg viewBox="0 0 100 ${full ? 200 : 100}" preserveAspectRatio="xMidYMax meet"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a63c9"/><stop offset="1" stop-color="#3b2f72"/></linearGradient></defs>${body}${head}</svg>`;
+}
+function avWear() {
+  const o = SD.outfitView(state), list = o.shown.length ? o.shown : o.her;
+  return list.length ? list.map(x => x.name).join(', ') : 'Everyday clothes';
+}
+function renderAvatar() {
+  if (!state || !state.companion) return;
+  const md = mode(), busy = md === 'combat' || md === 'sortie' || !!speedUI;
+  if (busy && !avBusyMode && av.open) { av.open = false; avSave(); }   // full-screen modes fold her back to the bubble
+  avBusyMode = busy;
+  const name = cs().character ? cs().character.name : 'Crew', ini = name.slice(0, 1).toUpperCase(), wear = avWear();
+  const key = JSON.stringify([name, wear, av, busy, journalOpen, avTyping, innerWidth, innerHeight, I18N.lang]);
+  if (key === avKey) return;
+  avKey = key;
+  // the journal header: a small portrait, tap for a tall one with what she wears
+  $('ava').innerHTML = avFigure(ini, $('journal').classList.contains('jbig'));
+  $('jwear').innerHTML = `Wearing: ${esc(wear)} · <i>picture preview</i>`;
+  const b = $('avatar'), x = $('avatarx');
+  b.hidden = journalOpen; x.hidden = journalOpen || !av.open;
+  if (journalOpen) return;
+  const S = 58, top = Math.round(Math.max(52, Math.min(innerHeight - S - 120, av.y * innerHeight)));
+  b.className = 'avw ' + av.side + ((av.peek || busy) && !av.open ? ' peek' : '') + (avTyping ? ' ghost' : '');   // full-screen modes: half behind the edge, off their buttons
+  b.style.left = (av.side === 'left' ? 6 : innerWidth - S - 6) + 'px'; b.style.top = top + 'px';
+  b.innerHTML = `<div class="avb">${avFigure(ini, false)}</div>`;
+  if (!av.open) return;
+  x.className = 'avx' + (avTyping ? ' ghost' : '');
+  const w = Math.min(innerWidth * 0.48, 210), h = Math.min(innerHeight * 0.64, 430);
+  x.style.left = (av.side === 'left' ? 6 : innerWidth - w - 6) + 'px';
+  x.style.top = Math.round(Math.max(52, Math.min(innerHeight - h - 70, top + S + 6))) + 'px';
+  x.innerHTML = `<div class="avpic">${avFigure(ini, true)}<span class="avtag">preview</span></div>` +
+    `<div class="avinfo"><b data-notr>${esc(name)}</b><div class="w">${esc(wear)}</div></div>` +
+    `<div class="avbtn"><button data-av="fold" aria-label="Fold">▾</button><button data-av="side" aria-label="Other side">⇄</button></div>`;
+}
+(function avInput() {
+  const b = $('avatar');
+  let d = null;
+  b.addEventListener('pointerdown', e => { d = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId }; b.setPointerCapture(e.pointerId); });
+  b.addEventListener('pointermove', e => {
+    if (!d) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
+    d.moved = true; b.classList.add('drag'); b.classList.remove('peek');
+    b.style.left = (e.clientX - 29) + 'px'; b.style.top = (e.clientY - 29) + 'px';
+    if (av.open) { av.open = false; $('avatarx').hidden = true; }
+  });
+  const up = e => {
+    if (!d) return;
+    const was = d; d = null; b.classList.remove('drag');
+    if (!was.moved) { if (av.peek && !avBusyMode) av.peek = false; else av.open = !av.open; }
+    else {
+      av.side = e.clientX < innerWidth / 2 ? 'left' : 'right';
+      av.y = Math.max(0, Math.min(1, (e.clientY - 29) / innerHeight));
+      av.peek = e.clientX < 14 || e.clientX > innerWidth - 14;   // pushed against the edge: hide by half
+    }
+    avSave(); avKey = ''; renderAvatar();
+  };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  $('avatarx').addEventListener('click', e => {
+    const k = e.target.closest('button[data-av]'); if (!k) return;
+    if (k.dataset.av === 'fold') av.open = false; else av.side = av.side === 'left' ? 'right' : 'left';
+    avSave(); avKey = ''; renderAvatar();
+  });
+  $('ava').addEventListener('click', () => { $('journal').classList.toggle('jbig'); avKey = ''; renderAvatar(); });
+  // typing anywhere (the editor, settings): she fades and lets taps through
+  document.addEventListener('focusin', e => { if (e.target.matches('input,textarea')) { avTyping = true; renderAvatar(); } });
+  document.addEventListener('focusout', e => { if (e.target.matches('input,textarea')) { avTyping = false; renderAvatar(); } });
+  addEventListener('resize', () => { avKey = ''; });
+})();
 
 function renderLegend() {
   $('legend').innerHTML = SD.ORE_KEYS.map(k => `<span><span class="dot" style="background:${SD.ORES[k].color}"></span>${SD.ORES[k].name}</span>`).join('') +

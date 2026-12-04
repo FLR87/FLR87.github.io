@@ -1905,3 +1905,8 @@ I18N.add('ru', {
   "train together: stress down; tired now, a better rest after; your melee grows": "тренироваться вместе: меньше стресса; сейчас усталость, зато лучший отдых потом; растёт твой ближний бой",
   "a better rest after": "потом лучший отдых",
 });
+// 0.13.0: her avatar window
+I18N.add('ru', {
+  "Everyday clothes": "Повседневная одежда", "preview": "превью", "picture preview": "картинка ещё не сгенерирована",
+  "Fold": "Свернуть", "Other side": "На другую сторону",
+});

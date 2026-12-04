@@ -2090,6 +2090,11 @@ I18N.add('ru', {
   "train together: stress down; tired now, a better rest after; your melee grows": "тренироваться вместе: меньше стресса; сейчас усталость, зато лучший отдых потом; растёт твой ближний бой",
   "a better rest after": "потом лучший отдых",
 });
+// 0.13.0: her avatar window
+I18N.add('ru', {
+  "Everyday clothes": "Повседневная одежда", "preview": "превью", "picture preview": "картинка ещё не сгенерирована",
+  "Fold": "Свернуть", "Other side": "На другую сторону",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -3996,4 +4001,9 @@ I18N.add('uk', {
   "Gym": "Спортзал", "gym": "спортзал", "Train together": "Тренуватися разом", "together train": "тренування разом",
   "train together: stress down; tired now, a better rest after; your melee grows": "тренуватися разом: менше стресу; зараз утома, зате кращий відпочинок потім; росте твій ближній бій",
   "a better rest after": "потім кращий відпочинок",
+});
+// 0.13.0: her avatar window
+I18N.add('uk', {
+  "Everyday clothes": "Повсякденний одяг", "preview": "превʼю", "picture preview": "картинка ще не згенерована",
+  "Fold": "Згорнути", "Other side": "На інший бік",
 });

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.12.11.158** · A gym aboard: train together — tired now, a better rest after, your melee grows; the layer 0.9 leftovers are done · 2026-12-04
+Build: **0.13.0.160** · Her avatar window: a floating bubble that snaps to an edge, her full height on a tap, a portrait in the journal (placeholder art; generated pictures come next) · 2026-12-04
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.12.11) at a glance
+## The game today (0.13.0) at a glance
+- **Her avatar window (0.13.0, layer 0.13 «her picture», step 1, the owner approved the preview):** a square bubble with her picture floats over every screen; drag it anywhere, on release it snaps to the nearest side, pushed against the edge it hides by half; a tap opens her full height beside that edge with what she wears (▾ folds, ⇄ the other side); the place is remembered. In the journal it is not floating: the header shows a square portrait, a tap makes it bigger with what she wears (the chat moves down, nothing is covered). In a fight, a sortie and Speed an open window folds and the bubble sits half behind the edge, off the buttons. While you type anywhere it fades and lets taps through. The picture is a drawn placeholder for now.
 - **Gym (0.12.11):** a room fitted at a station (300 cr); "Train together": stress well down, energy down now, the next rest at a station restores half as much again; the captain's Melee learns (its daily cap holds); not while she is hurt; she can invite you there too.
 - **Read or watch together (0.12.10):** in your cabin, with a book or film datachip (a new gift: the classic film, sold at agri stations and the hub) or a ship's log chip from a wreck; the game picks something you have not shared yet; a new one becomes a fact in her memory ("we watched … together"), a topic to talk about; once shared, it is "again".
 - **Strip Speed (0.12.9, 18+, from "close", her cabin):** the same card game, but each lost hand takes one thing off the loser, outermost first: what is really worn (jewellery, a ring, a hat…) and the everyday basics (boots, top, trousers, underwear), so it works with an empty wardrobe. She agrees through an intimacy roll (her limits: "strip" is a new tag in her adult side, a limit is always a no). Her last piece is her own call (a roll, size 3: a no ends the game with a laugh); the captain's last piece she may forgive (fixed by the seed). After each hand: "Another hand" (a new deal, no new roll) or "Enough"; walking away mid-hand ends it. Nothing leaves the wardrobe: both dress again at the end. She reacts to every hand.
@@ -40,7 +41,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 
 ## Next
 1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); 0.12.3 ✓ ship combat on the same rule, Lyra as a crewmate (skills, orders, the pincer); 0.12.4 ✓ sorties into wrecks (8-16 rooms, suit air, hazards, scavengers, carrying the wounded), her orders on foot; 0.12.5 ✓ the pirate lair and its leader who remembers. **Layer 0.12 is done.** 0.12.6 ✓ (owner 04.12): her suggestions become real moves — a flight or a light activity she proposes is a button, checked by code. 0.12.7 ✓: her invitation to a room or her cabin moves the scene (item 6a done).
-2. Layer 0.13 (later): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
+2. Layer 0.13 — her picture (owner 04.12, decisions in TZ «Аватар»): 0.13.0 ✓ the window (preview approved: square bubble, square portrait in the journal); 0.13.1 a «Face» field in the character card (generate 3-4 in game and pick — the default; upload; or text only) and a «Body» block of marks; 0.13.2 one body reference in a bikini (sports underwear if refused), every outfit as «the same woman, in X», a cache by face + body + the look of worn things (IndexedDB, not the save), Redraw / Keep, within the spend limit. Provider: OpenRouter, the model a settings field (Seedream 5.5 by default, FLUX 3.1 for quality); openrouter.ai is closed from the cloud session, so live tests need the owner.
+2b. Later layer (was 0.13): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
 3. After layer 0.12: station functions and factions (map step 3); layer 0.10's dangerous contracts (rescue, a named pirate, escort, chains).
 4. Layer 0.9 leftovers (owner 04.12, in this order): 0.12.8 ✓ trying things on for him; 0.12.9 ✓ strip Speed; 0.12.10 ✓ reading / films together; 0.12.11 ✓ a gym. **Done.**
 5. ✓ Density pass (owner approved the before/after 03.12): one CSS block at the end of the page style — buttons 40px, smaller paddings and gaps, base text 14px; the places of things unchanged. On a phone the whole station panel, the whole hold and her cabin's actions now fit on one screen.
@@ -79,6 +81,7 @@ node tests/ui.gear.js         #   gear: a gun planned with its stats, wearing a 
 node tests/ui.skills.js       #   skills: the card, taking a knack, a level and a roll in the journal, Ukrainian
 node tests/ui.interior.js     #   interior: rooms, where she is, an activity with game time, a game of Speed, the watch, a drink and a moment, asking to come into her cabin, leaving by a tab, Ukrainian
 node tests/ui.sortie.js       #   a sortie into a wreck: the plan, an order to her, scavengers on foot with her orders, the result, Ukrainian
+node tests/ui.avatar.js       #   her avatar window: bubble, open / fold, drag and snap, peek, the journal portrait, folded in a fight
 ```
 Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/spacedream.html`, or `SD_PAGE=../site/index.html` for the split site.
 
@@ -94,6 +97,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.13.0 — her avatar window (layer 0.13, step 1)
+- UI only (`src/index.html`): `#avatar` (the bubble) and `#avatarx` (her full height), `renderAvatar` called at the top of `render()` in every mode, `avFigure` (the placeholder SVG; a unique gradient id per picture), `avWear` (from `SD.outfitView`: what shows, else "Everyday clothes"); the place in localStorage `spacedream.avatar` {side, y, open, peek}; the journal header `#ava` is a square portrait, a tap toggles `.journal.jbig` with `#jwear`.
+- Full-screen modes (combat, sortie, Speed) fold an open window and keep the bubble half behind the edge (it covered the combat and map buttons in the tests); the default place is the left edge, below the map buttons.
+- Tests: new browser `ui.avatar`; all 24 browser tests pass.
 
 ## 0.12.11 — the gym (layer 0.9 leftovers, step 4: done)
 - Room `gym` (`ROOMS`, `ROOM_UPGRADES`, 300 cr); activity `train` (gym, `notInjured`, fx stress −12 / energy −10 / trust +1); `GYM` (`restMul` 1.5, `melee` 6 practice points × the again multiplier); `together.fit` (a game day; the rest tick multiplies energy, cleared when a rest ends); `together.fit` event field `fit: { melee }`.

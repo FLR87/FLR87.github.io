@@ -70,9 +70,8 @@ body.jopen .jbar{display:none}
 /* 0.13.0: her avatar — a floating bubble (snaps to an edge, peeks, expands), a header portrait in the journal */
 .avw{position:fixed;z-index:58;top:0;left:0;touch-action:none;user-select:none;-webkit-user-select:none;transition:opacity .2s}
 .avw.ghost{opacity:.3;pointer-events:none}.avw.drag{opacity:.75;transition:none}
-.avb{width:58px;height:58px;border-radius:50%;border:2px solid var(--accent);box-shadow:0 4px 14px #0009;overflow:hidden;background:#2c2350;cursor:grab;transition:transform .25s}
+.avb{width:58px;height:58px;border-radius:14px;border:2px solid var(--accent);box-shadow:0 4px 14px #0009;overflow:hidden;background:#2c2350;cursor:grab;transition:transform .25s}
 .avw.peek.left .avb{transform:translateX(-34px)}.avw.peek.right .avb{transform:translateX(34px)}
-.avw .avdot{position:absolute;top:-2px;right:-2px;width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
 .avx{position:fixed;z-index:58;width:min(48vw,210px);height:min(64vh,430px);background:#141a2af2;border:1px solid var(--accent);border-radius:16px;box-shadow:0 8px 28px #000b;display:flex;flex-direction:column;overflow:hidden}
 .avx .avpic{flex:1;min-height:0;position:relative;background:radial-gradient(ellipse at 50% 35%,#2a2450,#0d1120 75%)}
 .avx .avpic svg{position:absolute;inset:0;width:100%;height:100%}
@@ -80,9 +79,9 @@ body.jopen .jbar{display:none}
 .avx .avinfo{padding:7px 10px 4px;font-size:12px;border-top:1px solid var(--line)}
 .avx .avinfo b{font-size:13.5px}.avx .avinfo .w{color:var(--dim);margin-top:2px;line-height:1.35}
 .avx .avbtn{display:flex;gap:6px;padding:6px 8px 8px}.avx .avbtn button{flex:1;min-height:34px;padding:4px;font-size:13px}
-.jhead .ava{width:46px;height:58px;border-radius:10px;overflow:hidden;position:relative;cursor:pointer;transition:width .2s,height .2s}
+.jhead .ava{width:58px;height:58px;border-radius:12px;overflow:hidden;position:relative;cursor:pointer;transition:width .2s,height .2s}
 .jhead .ava svg{position:absolute;inset:0;width:100%;height:100%}
-.journal.jbig .jhead{align-items:flex-start}.journal.jbig .jhead .ava{width:118px;height:min(34vh,230px)}
+.journal.jbig .jhead{align-items:flex-start}.journal.jbig .jhead .ava{width:min(44vw,190px);height:min(44vw,190px)}
 .jwear{font-size:11.5px;color:var(--dim);margin-top:4px;line-height:1.35}.journal:not(.jbig) .jwear{display:none}
 nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 0 10px;background:linear-gradient(transparent,var(--bg) 30%)}
 nav button{min-height:44px;padding:8px}
@@ -1568,9 +1567,10 @@ function render() {
 // ---------- 0.13.0: her avatar window (preview: a drawn placeholder instead of a generated picture) ----------
 // Collapsed: a face bubble that can be dragged anywhere; on release it snaps to the nearest side edge, and pushed past the
 // edge it peeks out by half. Tapped: her full height next to that edge. In the journal it is the header portrait instead
-// (nothing covers the text); in combat, a sortie and Speed it folds back to the bubble; while typing it fades out.
+// (nothing covers the text); in combat, a sortie and Speed it folds back to the bubble, half behind the edge (a tap still
+// opens her); while typing it fades out.
 const AVKEY = 'spacedream.avatar';
-let av = { side: 'right', y: 0.22, open: false, peek: false };
+let av = { side: 'left', y: 0.36, open: false, peek: false };
 try { const v = JSON.parse(localStorage.getItem(AVKEY)); if (v && (v.side === 'left' || v.side === 'right') && isFinite(v.y)) av = Object.assign(av, v); } catch (e) {}
 const avSave = () => { try { localStorage.setItem(AVKEY, JSON.stringify(av)); } catch (e) {} };
 let avKey = '', avBusyMode = false, avTyping = false;
@@ -1593,7 +1593,7 @@ function renderAvatar() {
   if (busy && !avBusyMode && av.open) { av.open = false; avSave(); }   // full-screen modes fold her back to the bubble
   avBusyMode = busy;
   const name = cs().character ? cs().character.name : 'Crew', ini = name.slice(0, 1).toUpperCase(), wear = avWear();
-  const key = JSON.stringify([name, wear, av, journalOpen, avTyping, innerWidth, innerHeight, I18N.lang]);
+  const key = JSON.stringify([name, wear, av, busy, journalOpen, avTyping, innerWidth, innerHeight, I18N.lang]);
   if (key === avKey) return;
   avKey = key;
   // the journal header: a small portrait, tap for a tall one with what she wears
@@ -1603,7 +1603,7 @@ function renderAvatar() {
   b.hidden = journalOpen; x.hidden = journalOpen || !av.open;
   if (journalOpen) return;
   const S = 58, top = Math.round(Math.max(52, Math.min(innerHeight - S - 120, av.y * innerHeight)));
-  b.className = 'avw ' + av.side + (av.peek && !av.open ? ' peek' : '') + (avTyping ? ' ghost' : '');
+  b.className = 'avw ' + av.side + ((av.peek || busy) && !av.open ? ' peek' : '') + (avTyping ? ' ghost' : '');   // full-screen modes: half behind the edge, off their buttons
   b.style.left = (av.side === 'left' ? 6 : innerWidth - S - 6) + 'px'; b.style.top = top + 'px';
   b.innerHTML = `<div class="avb">${avFigure(ini, false)}</div>`;
   if (!av.open) return;
@@ -1629,7 +1629,7 @@ function renderAvatar() {
   const up = e => {
     if (!d) return;
     const was = d; d = null; b.classList.remove('drag');
-    if (!was.moved) { if (av.peek) av.peek = false; else av.open = !av.open; }
+    if (!was.moved) { if (av.peek && !avBusyMode) av.peek = false; else av.open = !av.open; }
     else {
       av.side = e.clientX < innerWidth / 2 ? 'left' : 'right';
       av.y = Math.max(0, Math.min(1, (e.clientY - 29) / innerHeight));
