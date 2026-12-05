@@ -97,7 +97,8 @@ $PACKS = @(
 function Find-Hf($f) {
   foreach ($r in $f.repos) {
     try { $m = Invoke-RestMethod -UseBasicParsing "https://huggingface.co/api/models/$r`?blobs=true" } catch { Say "  (could not read $r : $($_.Exception.Message))" DarkYellow; continue }
-    $hit = $m.siblings | Where-Object { $_.rfilename -match $f.pat } | Sort-Object { $_.rfilename.Length } | Select-Object -First 1
+    $hit = $null
+    foreach ($x in @($m.siblings)) { if ($x.rfilename -match $f.pat -and (-not $hit -or $x.rfilename.Length -lt $hit.rfilename.Length)) { $hit = $x } }
     if ($hit) { return [pscustomobject]@{ url = "https://huggingface.co/$r/resolve/main/$($hit.rfilename)"; name = (Split-Path $hit.rfilename -Leaf); size = [int64]$hit.size; dir = $f.dir } }
   }
   Fail "no file matching '$($f.pat)' in $($f.repos -join ', ')"
@@ -113,6 +114,7 @@ function Get-File($url, $out) {
 }
 
 try {
+  Say 'SpaceDream ComfyUI setup, version 3 (2026-12-05)' DarkGray
   Say 'SpaceDream: her pictures on your own PC, free.' White
   Say 'This sets up a separate portable ComfyUI just for the game, with an image model chosen for your video card.'
 
