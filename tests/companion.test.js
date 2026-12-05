@@ -1208,6 +1208,26 @@ test('0.13.6: nothing on her feet in a worn look = barefoot; her usual clothes k
   assert.ok(/Shoes that suit/.test(C.lookPrompt(c, { kind: 'usual', parts: [], words: [] }).prompt));
 });
 
+test('0.13.7: comfyFill gives every required input the workflow leaves out its /object_info default; the installer picks the 2509 Lightning LoRA', () => {
+  const g = C.comfyWorkflow({ kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'l', cfgnorm: true }, { prompt: 'P', seed: 1 });
+  C.comfyFill(g, {
+    CFGNorm: { input: { required: { model: ['MODEL'], strength: ['FLOAT', { default: 1 }], per_cond: ['BOOLEAN', { default: false }] } } },
+    KSampler: { input: { required: { sampler_name: [['dpmpp_2m', 'euler']], extra: ['COMBO', { options: ['a', 'b'] }] } } },
+  });
+  assert.strictEqual(g.norm.inputs.per_cond, false);
+  assert.strictEqual(g.norm.inputs.strength, 1);
+  assert.strictEqual(g.ks.inputs.sampler_name, 'euler', 'what the game sets stays');
+  assert.strictEqual(g.ks.inputs.extra, 'a');
+  // the lookup takes the shortest name that matches: only the 2509 8-step bf16 file may match (names as on HuggingFace 05.12)
+  const t = require('fs').readFileSync(require('path').join(__dirname, '../tools/SpaceDream-ComfyUI-Setup.bat'), 'latin1');
+  const pat = new RegExp(/\$QWEN_LORA = @\{[^}]*pat = '([^']+)'/.exec(t)[1], 'i');
+  const names = ['Qwen-Image-Edit-Lightning-8steps-V1.0.safetensors', 'Qwen-Image-Edit-Lightning-8steps-V1.0-bf16.safetensors',
+    'Qwen-Image-Edit-2509/Qwen-Image-Edit-2509-Lightning-4steps-V1.0-bf16.safetensors', 'Qwen-Image-Edit-2509/Qwen-Image-Edit-2509-Lightning-8steps-V1.0-fp32.safetensors',
+    'Qwen-Image-Edit-2509/Qwen-Image-Edit-2509-Lightning-8steps-V1.0-bf16.safetensors', 'Qwen-Image-Lightning-8steps-V2.0-bf16.safetensors'];
+  assert.deepStrictEqual(names.filter(n => pat.test(n)), ['Qwen-Image-Edit-2509/Qwen-Image-Edit-2509-Lightning-8steps-V1.0-bf16.safetensors']);
+  assert.ok(!/Qwen-Image_ComfyUI|Lumina_Image_2\.0_Repackaged/.test(t), 'renamed HuggingFace repos');
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

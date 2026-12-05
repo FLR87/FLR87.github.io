@@ -847,6 +847,30 @@
     g.dec = { class_type: 'VAEDecode', inputs: { samples: ['ks', 0], vae: ['vae', 0] } };
     return Object.assign(g, out);
   }
+  // 0.13.7: a newer ComfyUI may give a node another required widget (the official 2509 template saves CFGNorm with two):
+  // every required input the workflow leaves out gets the default /object_info gives it, so the prompt still validates.
+  function comfyFill(g, info) {
+    for (const n of Object.values(g)) {
+      const d = info[n.class_type], req = d && d.input && d.input.required;
+      if (!req) continue;
+      for (const [k, spec] of Object.entries(req)) {
+        if (k in n.inputs || !Array.isArray(spec)) continue;
+        const o = spec[1] || {};
+        if (o.default !== undefined) n.inputs[k] = o.default;
+        else if (Array.isArray(spec[0]) && spec[0].length) n.inputs[k] = spec[0][0];
+        else if (Array.isArray(o.options) && o.options.length) n.inputs[k] = o.options[0];
+      }
+    }
+    return g;
+  }
+  const comfyInfo = {};
+  async function comfyComplete(url, g) {
+    const k = cbase(url), info = comfyInfo[k] || (comfyInfo[k] = {});
+    for (const t of new Set(Object.values(g).map(n => n.class_type))) {
+      if (info[t] === undefined) { try { info[t] = (await cget(url, '/object_info/' + t))[t] || null; } catch (e) { info[t] = null; } }
+    }
+    return comfyFill(g, info);
+  }
   function dataBlob(src) {
     const m = /^data:([^;]+);base64,(.*)$/.exec(src || ''); if (!m) return null;
     const bin = atob(m[2]), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
@@ -864,7 +888,7 @@
       if (!r.ok) throw await readError(r, 'ComfyUI upload');
       const j = await r.json(); image = (j.subfolder ? j.subfolder + '/' : '') + j.name;
     }
-    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: comfyWorkflow(d, { prompt, seed, image, nude }), client_id: 'spacedream' }) });
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude })), client_id: 'spacedream' }) });
     if (!r.ok) {
       let msg = 'ComfyUI error ' + r.status;
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
@@ -1328,7 +1352,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyImageGen, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

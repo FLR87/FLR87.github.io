@@ -21,9 +21,9 @@ function GB($bytes) { [math]::Round($bytes / 1GB, 1) }
 
 # Packs: an image-editing model that keeps her face from her reference picture, plus what it needs.
 # Files are looked up on HuggingFace when you install (by a name pattern), so a renamed file is still found.
-$QWEN_TE  = @{ repos = @('Comfy-Org/Qwen-Image_ComfyUI'); pat = 'qwen_2\.5_vl_7b_fp8_scaled\.safetensors$'; dir = 'text_encoders' }
-$QWEN_VAE = @{ repos = @('Comfy-Org/Qwen-Image_ComfyUI'); pat = 'qwen_image_vae\.safetensors$'; dir = 'vae' }
-$QWEN_LORA = @{ repos = @('lightx2v/Qwen-Image-Lightning'); pat = 'Qwen-Image-Edit-2509.*Lightning-8steps.*bf16\.safetensors$|Edit.*Lightning-8steps.*\.safetensors$'; dir = 'loras' }
+$QWEN_TE  = @{ repos = @('Comfy-Org/Qwen-Image'); pat = 'qwen_2\.5_vl_7b_fp8_scaled\.safetensors$'; dir = 'text_encoders' }
+$QWEN_VAE = @{ repos = @('Comfy-Org/Qwen-Image'); pat = 'qwen_image_vae\.safetensors$'; dir = 'vae' }
+$QWEN_LORA = @{ repos = @('lightx2v/Qwen-Image-Lightning'); pat = 'Qwen-Image-Edit-2509-Lightning-8steps-V[\d.]+-bf16\.safetensors$'; dir = 'loras' }
 function QwenUnet($q) { @{ repos = @('QuantStack/Qwen-Image-Edit-2509-GGUF'); pat = "Qwen-Image-Edit-2509-$q\.gguf$"; dir = 'unet' } }
 $PACKS = @(
   @{ key = 'qwen-q8'; name = 'Qwen Image Edit Q8_0 + Lightning (best, 24 GB+ video memory)';  min = 22; files = @((QwenUnet 'Q8_0'),  $QWEN_TE, $QWEN_VAE, $QWEN_LORA) },
@@ -34,7 +34,7 @@ $PACKS = @(
       @{ repos = @('QuantStack/FLUX.1-Kontext-dev-GGUF'); pat = 'Q4_K_S\.gguf$'; dir = 'unet' },
       @{ repos = @('comfyanonymous/flux_text_encoders'); pat = '(^|/)clip_l\.safetensors$'; dir = 'text_encoders' },
       @{ repos = @('comfyanonymous/flux_text_encoders'); pat = 't5xxl_fp8_e4m3fn_scaled\.safetensors$|t5xxl_fp8_e4m3fn\.safetensors$'; dir = 'text_encoders' },
-      @{ repos = @('Comfy-Org/Lumina_Image_2.0_Repackaged', 'ffxvs/vae-flux'); pat = '(^|/)ae\.safetensors$'; dir = 'vae' }) }
+      @{ repos = @('Comfy-Org/Lumina-Image-2', 'ffxvs/vae-flux'); pat = '(^|/)ae\.safetensors$'; dir = 'vae' }) }
 )
 
 # Finds a file in a HuggingFace repo by pattern: @{ url; name; size }
