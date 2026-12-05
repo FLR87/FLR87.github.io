@@ -355,10 +355,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.15.3.237"></script>
-<script src="logic.js?v=0.15.3.237"></script>
-<script src="companion.js?v=0.15.3.237"></script>
-<script src="avatar.js?v=0.15.3.237"></script>
+<script src="i18n.js?v=0.15.3.238"></script>
+<script src="logic.js?v=0.15.3.238"></script>
+<script src="companion.js?v=0.15.3.238"></script>
+<script src="avatar.js?v=0.15.3.238"></script>
 <script>
 (function () {
 'use strict';
@@ -2410,7 +2410,7 @@ async function photoRun() {
         job.explicit = !!pr.anatomy;
         // an explicit photo starts from the face's nude base (18+ on the player's PC only; never sent anywhere else)
         const ref = pr.anatomy && picAdult() && pic.nude ? pic.nude : pic.full || pic.src;
-        r = await picGen({ prompt: pr.prompt, refs: [ref], seed: 1 + Math.floor(Math.random() * 999999), nude: pr.nude, anatomy: pr.anatomy, aspect, onQueued: cid => { job.cid = cid; photoQSave(); } });
+        r = await picGen({ prompt: pr.prompt, refs: [ref], seed: 1 + Math.floor(Math.random() * 999999), nude: pr.nude, anatomy: pr.anatomy, male: pr.male, aspect, onQueued: cid => { job.cid = cid; photoQSave(); } });
       }
       addSpend(r.cost, 'picture');
       if (job.cancel) throw new Error('cancelled');

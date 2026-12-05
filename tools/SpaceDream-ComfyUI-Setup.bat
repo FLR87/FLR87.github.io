@@ -85,7 +85,8 @@ function QwenUnet($q) { @{ repos = @('unsloth/Qwen-Image-Edit-2511-GGUF'); pat =
 # Optional 18+ LoRAs (third-party, HuggingFace): used by the game only for explicit pictures with 18+ on
 $LORAS18 = @(
   @{ repos = @('ScottzillaSystems/qwen-image-edit-plus-nsfw-lora'); pat = 'qwen-image-edit-plus-nsfw-lora\.safetensors$'; dir = 'loras' },
-  @{ repos = @('Baraje/SexGod_NSFW_Female_Nudes_QWEN_Image_Edit_2511'); pat = 'SEXGOD_FemaleNudity_QwenEdit_2511.*\.safetensors$'; dir = 'loras' })
+  @{ repos = @('Baraje/SexGod_NSFW_Female_Nudes_QWEN_Image_Edit_2511'); pat = 'SEXGOD_FemaleNudity_QwenEdit_2511.*\.safetensors$'; dir = 'loras' },
+  @{ repos = @('nnndite/qweneditpenis'); pat = '2511_penis_v\d+\.safetensors$'; dir = 'loras' })
 $PACKS = @(
   @{ key = 'qwen-q8'; name = 'Qwen Image Edit 2511 Q8_0 + Lightning (best, 24 GB+ video memory)';  min = 23; files = @((QwenUnet 'Q8_0'),  $QWEN_TE, $QWEN_VAE, $QWEN_LORA) },
   @{ key = 'qwen-q6'; name = 'Qwen Image Edit 2511 Q6_K + Lightning (16-23 GB)';                     min = 15; files = @((QwenUnet 'Q6_K'),  $QWEN_TE, $QWEN_VAE, $QWEN_LORA) },
@@ -104,7 +105,7 @@ function Find-Hf($f) {
     try { $m = Invoke-RestMethod -UseBasicParsing "https://huggingface.co/api/models/$r`?blobs=true" } catch { Say "  (could not read $r : $($_.Exception.Message))" DarkYellow; continue }
     $hit = $null
     foreach ($x in @($m.siblings)) { if ($x.rfilename -match $f.pat -and (-not $hit -or $x.rfilename.Length -lt $hit.rfilename.Length)) { $hit = $x } }
-    if ($hit) { return [pscustomobject]@{ url = "https://huggingface.co/$r/resolve/main/$($hit.rfilename)"; name = (Split-Path $hit.rfilename -Leaf); size = [int64]$hit.size; dir = $f.dir } }
+    if ($hit) { return [pscustomobject]@{ url = "https://huggingface.co/$r/resolve/main/" + ((($hit.rfilename -split '/') | ForEach-Object { [uri]::EscapeDataString($_) }) -join '/'); name = (Split-Path $hit.rfilename -Leaf); size = [int64]$hit.size; dir = $f.dir } }
   }
   Fail "no file matching '$($f.pat)' in $($f.repos -join ', ')"
 }
@@ -234,7 +235,7 @@ try {
     }
 
     Head '18+ LoRAs (optional)'
-    Say 'Qwen draws nudity like a mannequin. Two community LoRAs for Qwen Image Edit 2511 (about 3 GB together) add real anatomy;'
+    Say 'Qwen draws nudity like a mannequin. Three community LoRAs for Qwen Image Edit 2511 (about 3.5 GB together) add real anatomy, male too;'
     Say 'the game uses them only for explicit pictures with 18+ on. They are third-party files from HuggingFace.' DarkYellow
     if ((Ask 'Add the 18+ LoRAs? (y/n)' 'n') -match '^[yY]') {
       $ld = Join-Path $cu 'ComfyUI\models\loras'; New-Item -ItemType Directory -Force -Path $ld | Out-Null
@@ -243,7 +244,7 @@ try {
         $out = Join-Path $ld $a.name
         if ((Test-Path $out) -and ((Get-Item $out).Length -eq $a.size)) { Say "  $($a.name): already there" } else { Say "  $($a.name) ($(GB $a.size) GB)" White; Get-File $a.url $out }
       }
-      Say '  Restart ComfyUI, then "Check ComfyUI" in the game should say "+ 18+ LoRA x2".' Green
+      Say '  Restart ComfyUI, then "Check ComfyUI" in the game should say "+ 18+ LoRA x2 + male LoRA".' Green
     }
   }
 

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.237** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
+Build: **0.15.3.238** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.3 (build 238) — a male anatomy LoRA for pair photos (owner: the naked captain had nothing there)
+- The two 18+ LoRAs are trained on women. The installer's «18+ LoRAs» now adds a third, `nnndite/qweneditpenis` → «Qwen-Edit 2511_penis_v2.safetensors» (~0.4 GB, Qwen Image Edit 2511); file URLs are escaped (the name has a space). `comfyDetect` finds it apart (`d.male`); `photoPrompt` returns `male` only for a pair photo with a naked man (explicit, intimate, the captain a man); `comfyWorkflow({ male })` adds it then. «Check ComfyUI» says «+ male LoRA».
+- Players with the LoRAs already: run the installer again, answer y to «18+ LoRAs» (existing files are skipped), restart ComfyUI.
+- Tests: 258 logic + 114 companion + 14 i18n (+1); browser `ui.comfy`, `ui.photo` pass.
 
 ## 0.15.3 (build 237) — the captain's sex (owner: a naked captain in a pair photo came out with no clear sex)
 - Character editor: «The captain is: a man / a woman» (`character.playerSex`; older saves: a man, `captainSex`). Her prompt's «The player» block always says it; the pair photo draws «an adult man / woman», and naked with the matching anatomy.

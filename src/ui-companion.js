@@ -571,7 +571,7 @@ async function photoRun() {
         job.explicit = !!pr.anatomy;
         // an explicit photo starts from the face's nude base (18+ on the player's PC only; never sent anywhere else)
         const ref = pr.anatomy && picAdult() && pic.nude ? pic.nude : pic.full || pic.src;
-        r = await picGen({ prompt: pr.prompt, refs: [ref], seed: 1 + Math.floor(Math.random() * 999999), nude: pr.nude, anatomy: pr.anatomy, aspect, onQueued: cid => { job.cid = cid; photoQSave(); } });
+        r = await picGen({ prompt: pr.prompt, refs: [ref], seed: 1 + Math.floor(Math.random() * 999999), nude: pr.nude, anatomy: pr.anatomy, male: pr.male, aspect, onQueued: cid => { job.cid = cid; photoQSave(); } });
       }
       addSpend(r.cost, 'picture');
       if (job.cancel) throw new Error('cancelled');

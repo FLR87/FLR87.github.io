@@ -927,7 +927,7 @@
     }
     const frame = { '1:1': 'A waist-up photo', '2:3': 'A full-body photo, head to feet in frame', '3:2': 'A wide photo showing the place around ' + (pair ? 'them' : 'her') }[opt.aspect] || 'A full-body photo';
     const explicitPic = !!(s.nude || (s.explicit && (L.explicit || (s.bare && s.bare.length))));
-    return { ok: true, nude: !!s.explicit, anatomy: explicitPic,
+    return { ok: true, nude: !!s.explicit, anatomy: explicitPic, male: !!(explicitPic && pair && s.nude && s.intimate && !s.sortie && captainSex(c) === 'man'),
       prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions. ${wear}${capt} ` +
         `Pose: ${pose} ${frame}. Setting: ${s.setting}${s.outside ? '; ' + s.outside : ''}. ${s.light.charAt(0).toUpperCase() + s.light.slice(1)}. ` +
         'Candid realistic photo, sharp detailed face with clear natural eyes, natural skin texture, no text, no watermark.' };
@@ -1043,7 +1043,9 @@
       const lora = v2511 ? pick(loras, /2511.*lightning|lightning.*2511/i) : pick(loras.filter(x => !/2511/.test(x)), /edit.*lightning|lightning.*edit/i);
       const cfgnorm = (await cchoices(url, 'CFGNorm', 'strength')) !== null;
       // 0.13.10-0.13.11: optional 18+ LoRAs (the installer's «18+ LoRAs»), used only for explicit pictures
-      const anatomy = loras.filter(x => /nsfw|nud(e|ity)|sexgod/i.test(x) && !/lightning/i.test(x));
+      const anatomy = loras.filter(x => /nsfw|nud(e|ity)|sexgod/i.test(x) && !/lightning|penis/i.test(x));
+      // 0.15.3 fix (owner: «a man without manhood»): the male anatomy LoRA, only for a pair photo with a naked man
+      const male = loras.find(x => /penis|male.?anatom/i.test(x) && !/female/i.test(x)) || null;
       // 2511 reads its reference through FluxKontextMultiReferenceLatentMethod (the official template: index_timestep_zero)
       let refMethod = null;
       if (v2511) {
@@ -1054,7 +1056,7 @@
         refMethod = { name, value: 'index_timestep_zero' };
       }
       if (!clip || !vae) throw new Error('Qwen Image Edit is there, but its text encoder (qwen_2.5_vl) or VAE (qwen_image_vae) is missing.');
-      d = { kind: 'qwen', unet: qwen, clip, vae, lora, cfgnorm, anatomy, v2511, refMethod };
+      d = { kind: 'qwen', unet: qwen, clip, vae, lora, cfgnorm, anatomy, male, v2511, refMethod };
     } else if (kontext) {
       const clips = await cchoices(url, 'DualCLIPLoader', 'clip_name1') || [];
       const clip1 = pick(clips, /clip_l/i), clip2 = pick(clips, /t5xxl/i), vae = pick(vaes, /^ae\.|flux.*vae|(^|[\\/])ae\.safetensors/i);
@@ -1065,10 +1067,10 @@
     return d;
   }
   const lorasOf = d => [].concat(d && d.anatomy || []).filter(Boolean);
-  function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
+  function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') + (d.male ? ' + male LoRA' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
   // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
   // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
-  function comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect }) {
+  function comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male }) {
     const wh = COMFY.sizes[aspect] || [COMFY.w, COMFY.h];
     const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = wh[0], H = wh[1], sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
     const g = {}, out = { save: { class_type: 'SaveImage', inputs: { images: ['dec', 0], filename_prefix: 'spacedream' } } };
@@ -1080,7 +1082,7 @@
     if (d.kind === 'qwen') {
       g.clip = { class_type: 'CLIPLoader', inputs: { clip_name: d.clip, type: 'qwen_image', device: 'default' } };
       if (d.lora) { g.lora = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: d.lora, strength_model: 1 } }; model = ['lora', 0]; }
-      const l18 = nude && anatomy ? lorasOf(d) : [];   // two LoRAs together each get a little less
+      const l18 = (nude && anatomy ? lorasOf(d) : []).concat(nude && anatomy && male && d.male ? [d.male] : []);   // two LoRAs together each get a little less
       l18.forEach((name, i) => { const id = i ? 'lora18_' + i : 'lora18'; g[id] = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: name, strength_model: l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy } }; model = [id, 0]; });
       if (l18.length) prompt = 'nsfw, Nude. ' + prompt;   // their trigger words
       g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: d.v2511 ? 3.1 : 3 } }; model = ['shift', 0];
@@ -1143,7 +1145,7 @@
     return new Blob([a], { type: m[1] });
   }
   function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
-  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, onQueued }) {
+  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, onQueued }) {
     const d = await comfyDetect(url), base = cbase(url);
     let image = '';
     if (refs && refs[0]) {
@@ -1154,7 +1156,7 @@
       if (!r.ok) throw await readError(r, 'ComfyUI upload');
       const j = await r.json(); image = (j.subfolder ? j.subfolder + '/' : '') + j.name;
     }
-    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect })), client_id: 'spacedream' }) });
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male })), client_id: 'spacedream' }) });
     if (!r.ok) {
       let msg = 'ComfyUI error ' + r.status;
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
