@@ -80,13 +80,31 @@ const LOOKS = [
   await p.locator('#picbox button', { hasText: /^Delete the look/ }).click(); await p.waitForTimeout(300);
   if (!(await p.locator('#picbox').innerText()).includes('Looks (2)')) errors.push('«Delete the look» did not delete');
   await p.screenshot({ path: 'shots/faces1.png', fullPage: true });
-  // the face: two taps
+  // 0.13.17: export this face to a file
+  const fs = require('fs');
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('#picbox button', { hasText: /^Export this face/ }).click()]);
+  const file = await dl.path(), pack = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!(pack.format === 'spacedream-pics' && pack.faces.length === 1 && pack.faces[0].nude && pack.looks.length === 2 && /\.spacedream-pics$/.test(dl.suggestedFilename()))) errors.push('the exported file: ' + JSON.stringify({ f: pack.format, faces: pack.faces.length, looks: pack.looks.length, name: dl.suggestedFilename() }));
+  if (/sk-|apikey|"companion"/.test(JSON.stringify(pack))) errors.push('the picture file holds more than pictures');
   await p.locator('#picbox button', { hasText: /^Delete this face/ }).click(); await p.waitForTimeout(150);
   if (!(await p.locator('#picbox button', { hasText: /^Tap again to delete/ }).count())) errors.push('deleting a face does not ask first');
   await p.locator('#picbox button', { hasText: /^Tap again to delete/ }).click(); await p.waitForTimeout(400);
   const left = await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('spacedream-pictures'); r.onsuccess = () => { const tx = r.result.transaction(['refs', 'looks']); const a = tx.objectStore('refs').getAll(), b = tx.objectStore('looks').getAll(); tx.oncomplete = () => ok([a.result.length, b.result.length]); }; }));
   if (left[0] !== 0 || left[1] !== 0) errors.push('the face or its looks are still stored: ' + left);
   if (!/The face is deleted/.test(await p.locator('#picbox').innerText())) errors.push('no note after deleting the face');
+  // import it back: everything returns; a second import adds nothing
+  if (!/18\+ pictures/.test(await p.locator('#picbox').innerText()) === false) errors.push('the 18+ warning shows with nothing stored');
+  const imp = async () => { const [ch] = await Promise.all([p.waitForEvent('filechooser'), p.locator('#picbox button', { hasText: /^Import from a file/ }).click()]); await ch.setFiles(file); await p.waitForTimeout(600); return p.locator('#picbox').innerText(); };
+  let t = await imp();
+  if (!/Imported: 1 faces, 2 looks, 3 pictures; 0 were already here/.test(t)) errors.push('first import: ' + (t.match(/Imported[^\n]*/) || [t.slice(-200)])[0]);
+  if (!/Faces \(2\)/.test(t) || !/Lyra — red ponytail/.test(t)) errors.push('the imported face is not listed with its name');
+  if (!/Keep it private/.test(t)) errors.push('no 18+ warning with a nude base stored');
+  t = await imp();
+  if (!/Imported: 0 faces, 0 looks, 0 pictures; 3 were already here/.test(t)) errors.push('second import: ' + (t.match(/Imported[^\n]*/) || [t.slice(-200)])[0]);
+  fs.writeFileSync('shots/faces.bad.json', '{"format":"other"}');
+  const [ch2] = await Promise.all([p.waitForEvent('filechooser'), p.locator('#picbox button', { hasText: /^Import from a file/ }).click()]); await ch2.setFiles('shots/faces.bad.json'); await p.waitForTimeout(400);
+  if (!/not a SpaceDream pictures file/.test(await p.locator('#picbox').innerText())) errors.push('a wrong file is not refused');
+  await p.screenshot({ path: 'shots/faces2.png', fullPage: true });
   await ctx.close();
   console.log({ errors });
   await browser.close();

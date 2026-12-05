@@ -300,10 +300,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.13.16.187"></script>
-<script src="logic.js?v=0.13.16.187"></script>
-<script src="companion.js?v=0.13.16.187"></script>
-<script src="avatar.js?v=0.13.16.187"></script>
+<script src="i18n.js?v=0.13.17.188"></script>
+<script src="logic.js?v=0.13.17.188"></script>
+<script src="companion.js?v=0.13.17.188"></script>
+<script src="avatar.js?v=0.13.17.188"></script>
 <script>
 (function () {
 'use strict';
@@ -2380,6 +2380,76 @@ async function faceDrop(f) {
   if (picCur === f) picUse(null);
   if (typeof render === 'function') render();
 }
+// ---------- 0.13.17: export / import of faces to one file (the «prefab» for the phone) ----------
+// One JSON file: { format, v, made, faces: [refs records], looks: [looks records] }. Never the save, keys or settings.
+// Import adds and never replaces: a known face keeps its name, a known look gets the new versions as older ones.
+const PICFILE = { format: 'spacedream-pics', v: 1, ext: '.spacedream-pics' };
+function picPack(faces, looks) { return { format: PICFILE.format, v: PICFILE.v, made: Date.now(), faces: faces.filter(f => !f.builtin), looks }; }
+// the size without building the file (it can be tens of MB): the pictures are almost all of it
+function packMB(pack) {
+  let n = 0; const add = x => { for (const k of ['src', 'full', 'nude']) if (typeof x[k] === 'string') n += x[k].length; };
+  for (const f of pack.faces) add(f);
+  for (const l of pack.looks) { add(l); for (const v of l.old || []) add(v); }
+  return Math.max(0.1, Math.round(n / 1048576 * 10) / 10);
+}
+function packAdult(pack) { return pack.faces.some(f => f.nude) || pack.looks.some(l => lookExplicit(l)); }
+function allPack() { return picPack(picRefs, Object.values(lookCache)); }
+function facePack(f) { return picPack([f], faceLooks(f)); }
+function picExport(pack, name) {
+  const d = new Date(), stamp = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(pack)], { type: 'application/json' }));
+  a.download = `spacedream-${name}-${stamp}${PICFILE.ext}`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const isPic = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(s);
+const okId = s => typeof s === 'string' && s.length < 2000 && !/[<>]/.test(s);
+// a version from the file: only pictures and a time
+function cleanVer(v) { return v && isPic(v.src) ? { src: v.src, full: isPic(v.full) ? v.full : undefined, created: Number(v.created) || Date.now() } : null; }
+async function picImport(text) {
+  let pack; try { pack = JSON.parse(text); } catch (e) { pack = null; }
+  if (!pack || pack.format !== PICFILE.format || !Array.isArray(pack.faces) || !Array.isArray(pack.looks)) return { error: 'This file is not a SpaceDream pictures file.' };
+  const out = { faces: 0, looks: 0, pics: 0, dup: 0 };
+  for (const x of pack.faces) {
+    if (!x || !/^[\w-]{1,40}$/.test(String(x.id)) || !isPic(x.src)) continue;
+    const have = picRefs.find(r => r.id === x.id);
+    if (have) { let ch = false; if (!have.nude && isPic(x.nude)) { have.nude = x.nude; ch = true; } if (!have.full && isPic(x.full)) { have.full = x.full; ch = true; } if (ch) faceSave(have); out.dup++; continue; }
+    const f = { id: x.id, src: x.src, full: isPic(x.full) ? x.full : undefined, nude: isPic(x.nude) ? x.nude : undefined, seed: Number(x.seed) || undefined,
+      color: typeof x.color === 'string' ? x.color.slice(0, 20) : undefined, looks: typeof x.looks === 'string' ? x.looks.slice(0, 2000) : '', model: typeof x.model === 'string' ? x.model.slice(0, 80) : '',
+      name: typeof x.name === 'string' ? x.name.slice(0, 40) : undefined, created: Number(x.created) || Date.now() };
+    picRefs.push(f); faceSave(f); out.faces++; out.pics++;
+  }
+  picRefs.sort((a, b) => b.created - a.created);
+  for (const x of pack.looks) {
+    if (!x || !okId(x.id) || !x.id.includes('#')) continue;
+    const vers = [cleanVer(x)].concat(Array.isArray(x.old) ? x.old.map(cleanVer) : []).filter(Boolean);
+    if (!vers.length) continue;
+    const have = lookCache[x.id];
+    if (!have) {
+      const l = { id: x.id, src: vers[0].src, full: vers[0].full, created: vers[0].created, old: vers.slice(1, LOOK_KEEP + 1),
+        label: typeof x.label === 'string' ? x.label.slice(0, 300) : undefined, explicit: typeof x.explicit === 'boolean' ? x.explicit : undefined };
+      lookCache[l.id] = l; picStore(st => st.put(l), 'looks').catch(() => {}); out.looks++; out.pics += 1 + l.old.length; continue;
+    }
+    const known = new Set(lookVersions(have).map(v => v.src)), add = vers.filter(v => !known.has(v.src));
+    out.dup += vers.length - add.length;
+    if (add.length) { have.old = (have.old || []).concat(add).sort((a, b) => b.created - a.created).slice(0, LOOK_KEEP); out.pics += add.length; picStore(st => st.put(have), 'looks').catch(() => {}); }
+  }
+  lookShow(); if (typeof render === 'function') render();
+  return out;
+}
+function picImportPick() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = PICFILE.ext + ',.json,application/json'; inp.id = 'picimport'; inp.style.display = 'none';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
+    picPick.note = 'Reading the file…'; picPick.err = ''; renderPicBox();
+    const r = await picImport(await f.text());
+    if (r.error) { picPick.note = ''; picPick.err = r.error; }
+    else picPick.note = `Imported: ${r.faces} faces, ${r.looks} looks, ${r.pics} pictures; ${r.dup} were already here.`;
+    renderPicBox();
+  };
+  document.body.appendChild(inp); inp.click();
+}
 function renderFace(P) {
   const f = faceOf(P.face); if (!f) { P.face = null; return ''; }
   const adult = picAdult(), looks = faceLooks(f).filter(l => adult || !lookExplicit(l)), cur = herPic();
@@ -2400,7 +2470,9 @@ function renderFace(P) {
     h += `<div class="btns" style="margin-top:8px">${button('Use this version', () => { lookUseVersion(l, sel); P.verSel = 0; renderPicBox(); }, sel === 0 ? 'This version is in use.' : null, { primary: true })}${button('Big view', () => picZoom(v[sel].full || v[sel].src))}</div>`;
     h += `<div class="btns" style="margin-top:6px">${button('Delete this version', () => { lookDropVersion(l, sel); P.verSel = 0; renderPicBox(); }, v.length < 2 ? 'This is the only version: delete the look instead.' : null)}${button('Delete the look', () => { lookDrop(l); P.lookOpen = null; P.verSel = 0; renderPicBox(); }, null, { sub: 'all its versions' })}</div></div>`;
   } else if (looks.length) h += `<p class="picnote">Tap a look to see its versions.</p>`;
-  if (!f.builtin) h += `<div class="btns one" style="margin-top:10px">${button(P.delArm ? 'Tap again to delete this face' : 'Delete this face', async () => { if (!P.delArm) { P.delArm = true; renderPicBox(); return; } P.delArm = false; P.face = null; P.lookOpen = null; await faceDrop(f); P.note = 'The face is deleted.'; renderPicBox(); }, null, { sub: P.delArm ? 'its pictures and looks are gone for good' : 'its pictures and looks; asks first' })}</div>`;
+  if (looks.length || !f.builtin) { const pk = facePack(f);
+    h += `<div class="btns one" style="margin-top:10px">${button('Export this face', () => picExport(facePack(f), f.builtin ? 'lyra' : 'face'), null, { sub: packAdult(pk) ? `its pictures and looks · about ${packMB(pk)} MB · 18+ inside` : `its pictures and looks · about ${packMB(pk)} MB` })}</div>`; }
+  if (!f.builtin) h += `<div class="btns one" style="margin-top:6px">${button(P.delArm ? 'Tap again to delete this face' : 'Delete this face', async () => { if (!P.delArm) { P.delArm = true; renderPicBox(); return; } P.delArm = false; P.face = null; P.lookOpen = null; await faceDrop(f); P.note = 'The face is deleted.'; renderPicBox(); }, null, { sub: P.delArm ? 'its pictures and looks are gone for good' : 'its pictures and looks; asks first' })}</div>`;
   return h + '</div>';
 }
 function renderPicBox() {
@@ -2450,6 +2522,11 @@ function renderPicBox() {
       return `<div class="face${cur === r ? ' on' : ''}" data-pa="${i}"><div class="t"><img src="${r.src}" alt=""></div><div><b>${r.builtin ? 'Built-in Lyra' : r.name ? `<span data-notr>${esc(r.name)}</span>` : `Face ${num(r)}`}</b>` +
         `<small>${cur === r ? '<span>in use</span> · ' : ''}<span>looks: ${st.looks} · pictures: ${st.pics}</span>${picAdult() && !r.builtin ? ` · <span>${r.nude ? 'nude base ✓' : 'no nude base'}</span>` : ''}${r.seed ? ` · <span data-notr>seed ${r.seed}</span>` : ''}</small></div></div>`; }).join('');
     h += `<p class="picnote">Tap a face to use it: her window and every outfit switch at once, nothing is drawn again. Tap the face in use to see its looks and versions.</p>`;
+  }
+  { // 0.13.17: one file with every face (also when there is nothing yet: an import fills the browser)
+    const pk = allPack(), any = pk.faces.length || pk.looks.length;
+    h += `<div class="btns" style="margin-top:8px">${button('Export all faces', () => picExport(allPack(), 'faces'), any ? null : 'There is nothing to export yet.', { sub: any ? `one file · about ${packMB(pk)} MB` : '' })}${button('Import from a file', picImportPick, null, { sub: 'adds, never replaces' })}</div>`;
+    if (any && packAdult(pk)) h += `<p class="picnote">The file holds 18+ pictures (nude bases, explicit looks). Keep it private. The game save never holds pictures.</p>`;
   }
   el.innerHTML = h;
   el.onclick = e => {
