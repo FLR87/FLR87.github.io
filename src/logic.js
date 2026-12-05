@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.5';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.6';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2178,6 +2178,13 @@
   }
   // 0.12.4: closeness keeps the full prompt and a full reply (an intimate or romantic time together)
   function isClose(key) { const A = ACTIVITIES[key]; return !!(A && (A.intimate || A.anywhere || (A.tags || []).includes('romantic'))); }
+  // 0.14.6: the moment is intimate now: an intimate activity runs, or her yes to an intimate ask of size 2+ still holds
+  function intimateNow(state) {
+    const a = state.act;
+    if (a && a.type === 'together' && ACTIVITIES[a.key] && ACTIVITIES[a.key].intimate) return true;
+    const g = state.companion && checks(state).granted;
+    return !!(g && g.size >= 2 && grantedLive(state, g));
+  }
   function closeNow(state) { const a = state.act; return !!(a && a.type === 'together' && isClose(a.key)); }
   // ---------- 0.9.2: ship watches — the phase of the game day ----------
   const WATCHES = ['morning', 'day', 'evening', 'night'];
@@ -5929,6 +5936,8 @@
         if (e.fact && !extra.fact) extra.fact = e.fact;   // 0.9.2: any event may carry a memory (a moment, a secret)
         if (e.type === 'crafted' || e.type === 'askWear' || e.type === 'askOff') extra.noteKind = 'roll';
         if (e.type === 'askOff' && e.size > 1) extra.close = true;   // 0.14.5
+        // 0.14.6: what the game holds as an intimate moment (18+ only is checked by the companion): the scene gets room
+        if (((e.type === 'together' || e.type === 'togetherStart') && ACTIVITIES[e.key] && ACTIVITIES[e.key].intimate && e.ok !== false) || (e.type === 'askOff' && e.yes && e.size > 1) || e.type === 'stripHand') extra.intimate = true;
         if (e.type === 'herDressed' || e.type === 'together' || e.type === 'contractDone') extra.noteKind = 'want';
         if (e.type === 'togetherNo' || e.type === 'cabinAsk' || (e.type === 'cabinShare' && e.line)) extra.noteKind = 'roll';
         if (e.type === 'cabinOffer' || e.type === 'cabinShare' && e.yes) extra.noteKind = 'want';
@@ -6653,7 +6662,7 @@
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
-    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, isClose, closeNow, ritualsView, ritualsTick, herSkills, herDroneLevel,
+    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, isClose, closeNow, intimateNow, ritualsView, ritualsTick, herSkills, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,

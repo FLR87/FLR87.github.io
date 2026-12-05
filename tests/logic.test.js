@@ -3698,6 +3698,21 @@ test('0.14.1 (owner 05.12): a category per slot at the workbench — bra, pantie
   assert.ok(SD.CRAFT.cats.earrings.takes.includes('crit'));
 });
 
+test('0.14.6 intimateNow: an intimate activity, or her yes of size 2+ while it holds; the event of one is marked intimate', () => {
+  const s = SD.newGame(5); s.time = 5000;
+  assert.ok(!SD.intimateNow(s));
+  s.companion.checks = s.companion.checks || {};
+  s.companion.checks.granted = { size: 2, t: 5000, until: 5300 };
+  assert.ok(SD.intimateNow(s), 'her yes holds');
+  s.time = 6000; assert.ok(!SD.intimateNow(s), 'and passes');
+  s.companion.checks.granted = { size: 1, t: 6000, until: 6300 }; assert.ok(!SD.intimateNow(s), 'words are not enough');
+  s.act = { type: 'together', key: 'love', t0: 6000, dur: 60 }; assert.ok(SD.intimateNow(s));
+  s.act = null;
+  SD.recordEvents(s, [{ type: 'askOff', itemId: 1, name: 'Tee', yes: true, size: 2, line: '🎲', outcome: 'success' }]);
+  const ev = s.companion.events[s.companion.events.length - 1];
+  assert.ok(ev.intimate && ev.close, JSON.stringify(ev));
+});
+
 test('0.14.5 (owner 05.12): ask her to take a thing off — sized by what it bares, 18+ for the last layer, her limits, a yes takes it off', () => {
   const s = SD.newGame(5), W = SD.wardrobe(s); s.time = 5000;
   s.companion.character = { name: 'Lyra' };

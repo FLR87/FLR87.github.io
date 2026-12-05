@@ -1435,6 +1435,32 @@ test('0.14.5: «take off / put on that» in chat — the classifier names her th
   assert.deepStrictEqual(w, { n: 1, on: true });
 });
 
+test('0.14.6: an intimate moment with 18+ on gets the scene block, more room and the scene model; never without 18+ or a yes', async () => {
+  const reply = 'Mm.\n<meta>{"mood":"tender","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>';
+  const run = async (adult, check, opt) => {
+    const llm = fakeLLM(m => m[0].content.startsWith('[TASK:CLASSIFY]') ? '{"attempt":true,"type":"intimacy","size":3,"goal":"undress"}' : reply);
+    const { s, comp } = setup(llm); s.companion.settings.adult = adult; s.companion.settings.sceneModel = 'some/scene-model';
+    await comp.chat('come here', SD.getState(s), [], SD.relView(s), Object.assign({ decide: () => ({ check }) }, opt || {}));
+    return llm.calls[llm.calls.length - 1];
+  };
+  const yes = { id: 1, type: 'intimacy', size: 3, goal: 'intimacy:undress', outcome: 'success', reasons: [], mods: [], line: '' };
+  let c = await run(true, yes);
+  assert.ok(/This is an intimate scene \(adult mode\)/.test(c.messages[0].content) && c.opt.maxTokens === 2500 && c.opt.model === 'some/scene-model', 'a yes with 18+');
+  assert.ok(/Your limits and the safety rules stand/.test(c.messages[0].content));
+  c = await run(false, yes);
+  assert.ok(!/This is an intimate scene/.test(c.messages[0].content) && c.opt.maxTokens !== 2500 && !c.opt.model, 'no 18+: nothing changes');
+  c = await run(true, Object.assign({}, yes, { outcome: 'refused' }));
+  assert.ok(!/This is an intimate scene/.test(c.messages[0].content), 'a no is not a scene');
+  c = await run(true, Object.assign({}, yes, { size: 1, type: 'intimacy' }));
+  assert.ok(!/This is an intimate scene/.test(c.messages[0].content), 'words are not a scene');
+  c = await run(true, null, { intimate: true });
+  assert.ok(/This is an intimate scene/.test(c.messages[0].content), 'the moment the game holds');
+  // a reaction to an intimate event
+  const llm = fakeLLM(reply); const { s, comp } = setup(llm); s.companion.settings.adult = true;
+  await comp.react(SD.getState(s), [{ type: 'together', text: 'Make love: began.', importance: 3, close: true, intimate: true }], SD.relView(s));
+  assert.ok(/This is an intimate scene/.test(llm.calls[0].messages[0].content) && llm.calls[0].opt.maxTokens === 2500);
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

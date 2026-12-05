@@ -23,7 +23,8 @@
     mergeN: 4,             // how many summaries merge into one of the next level
     factEvery: 8,          // extract facts after this many player messages
     journalsMax: 3,
-    replyTokens: 1500,     // headroom: you pay only for tokens actually generated
+    replyTokens: 1500,
+    sceneTokens: 2500,     // 0.14.6: an intimate scene with 18+ on has room to unfold     // headroom: you pay only for tokens actually generated
     smallReactTokens: 500, // reactions to small things stay short (cut cleanly at a sentence if needed; 350 cut too often)
     liteHistory: 4,        // 0.12.4 (owner 04.12, to spend less): automatic reactions and plain scenes see only the last few lines
     liteFacts: 0.07,       // ... and fewer facts (a share of the budget; full prompts use 0.12)
@@ -584,7 +585,7 @@
   }
 
   function buildPrompt(ctx) {
-    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null, report = '', lite = false, brief = false } = ctx;
+    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null, report = '', lite = false, brief = false, scene = false } = ctx;
     // lite (0.12.4): an automatic reaction or a plain scene — the same opening (so the provider's prompt cache still hits),
     // fewer facts, a short history, no initiative / will / overused-phrase sections, and a short answer asked for.
     const budget = settings.contextChars || CFG.contextChars;
@@ -695,11 +696,21 @@
     const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
       `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
       `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
-    const briefBlock = brief ? '## Length\nThe captain said something short and everyday: answer in 2-4 sentences, mostly speech. (A longer, fuller reply is for moments that matter: feelings, closeness, a big event, or a long message from the captain.)' : '';
+    // 0.14.6 (owner 05.12: explicit scenes came out short and dry): with 18+ on and a moment the game holds as intimate
+    // (her yes to an intimate ask, an intimate activity, undressing) the scene gets room and a way to be written.
+    // What may happen is still decided by the game; the hard bans above stand in every word.
+    const sceneBlock = scene && settings.adult ? '## This is an intimate scene (adult mode)\n' +
+      'The two of you are adults and this moment is consensual: the game has settled what happens, so write it fully instead of summarising it. ' +
+      'Stay inside the moment, unhurried: what you feel and want, your body\'s reactions (breath, warmth, skin, heartbeat, voice), touch, taste, scent and sound, small details of the room. ' +
+      'You are an active partner with your own desire: you lead as well as follow, you say what you want and how it feels, in your own voice and temperament. ' +
+      'Plain, direct words for bodies and acts are fine here; no coy euphemisms, no clinical terms, no fading out, no skipping ahead, no "and then they…" summary. ' +
+      'Length: a full scene of several paragraphs (about 250-500 words), mostly what you do, feel and say. End on a natural beat that leaves room for the captain, not on a question by habit. ' +
+      'Your limits and the safety rules stand: nothing past what the game allowed.' : '';
+    const briefBlock = brief && !sceneBlock ? '## Length\nThe captain said something short and everyday: answer in 2-4 sentences, mostly speech. (A longer, fuller reply is for moments that matter: feelings, closeness, a big event, or a long message from the captain.)' : '';
     const openBlock = openings.length ? `## Your last openings (start differently this time)\n${openings.map(o => '- ' + o + '…').join('\n')}` : '';
     const system = (lite
       ? [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, task, openBlock, langBlock]
-      : [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, repeatBlock, briefBlock, langBlock]).filter(Boolean).join('\n\n');
+      : [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, sceneBlock, repeatBlock, briefBlock, langBlock]).filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');
@@ -1203,7 +1214,7 @@
         const send = () => fetch(OPENROUTER + '/chat/completions', {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'X-Title': 'SpaceDream' },
-          body: JSON.stringify(Object.assign({ model, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85,
+          body: JSON.stringify(Object.assign({ model: opt.model || model, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85,
             frequency_penalty: opt.temperature === undefined ? 0.4 : 0, presence_penalty: opt.temperature === undefined ? 0.3 : 0, usage: { include: true } },
             noReasoning ? { reasoning: { enabled: false } } : {})),
         });
@@ -1335,19 +1346,23 @@
 
     // 0.12.4: what may be light — an automatic reaction or a plain scene; never closeness (an intimate or romantic time together)
     const isLite = (mode, events) => mode === 'react' && !(events || []).some(e => e.close);
-    async function talk(mode, userText, game, rel, events, check, report, brief) {
-      const lite = isLite(mode, events);
-      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check, report, lite, brief: !!brief });
+    async function talk(mode, userText, game, rel, events, check, report, brief, scene) {
+      scene = !!(scene && settings.adult);
+      const lite = !scene && isLite(mode, events);
+      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check, report, lite, brief: !!brief && !scene, scene });
       // small things (a repeated gift, routine events) get a short reaction: the cap enforces what the prompt asks
-      const small = mode === 'react' && !(events || []).some(e => e.importance >= 3);
-      const maxTokens = small ? CFG.smallReactTokens : CFG.replyTokens;
-      let res = await llm.complete(built.messages, { maxTokens });
+      const small = !scene && mode === 'react' && !(events || []).some(e => e.importance >= 3);
+      const maxTokens = scene ? CFG.sceneTokens : small ? CFG.smallReactTokens : CFG.replyTokens;
+      const model = scene && settings.sceneModel ? settings.sceneModel : undefined;   // 0.14.6: an optional model of the player's own for 18+ scenes
+      const llmOpt = o => Object.assign(o, model ? { model } : {});
+      built.stats.scene = scene;
+      let res = await llm.complete(built.messages, llmOpt({ maxTokens }));
       let parsed = parseReply(res.text, c.name);
       if (res.finish === 'length') parsed.text = trimCut(parsed.text);
       if (parsed.text && inventsEvent(parsed.text, { game, events, mode })) {
         const fix = built.messages.slice();
         fix[0] = { role: 'system', content: fix[0].content + '\n\nYour draft invented an event (an alarm, a sensor or scanner contact, an object or debris nearby, a signal). That did not happen: nothing is going on with the ship. Write the reply again without any of it, reacting only to what actually happened.' };
-        const resF = await llm.complete(fix, { maxTokens });
+        const resF = await llm.complete(fix, llmOpt({ maxTokens }));
         const pF = parseReply(resF.text, c.name);
         if (resF.finish === 'length') pF.text = trimCut(pF.text);
         const cost = (res.cost || 0) + (resF.cost || 0);
@@ -1358,7 +1373,7 @@
       if (parsed.text && !lite && repeatsOpening(parsed.text, recent)) {   // a light reaction is not worth a second call for that
         const retry = built.messages.slice();
         retry[0] = { role: 'system', content: retry[0].content + `\n\nYour draft started exactly like a previous reply ("${parsed.text.split(/\s+/).slice(0, 6).join(' ')}…"). Write a new reply that starts in a completely different way.` };
-        const res2 = await llm.complete(retry, { maxTokens, temperature: 1.0 });
+        const res2 = await llm.complete(retry, llmOpt({ maxTokens, temperature: 1.0 }));
         const p2 = parseReply(res2.text, c.name);
         if (res2.finish === 'length') p2.text = trimCut(p2.text);
         const cost = (res.cost || 0) + (res2.cost || 0);
@@ -1483,7 +1498,9 @@
       rememberEvents(events);
       // 0.12.4: a short everyday line gets a short answer; an attempt, closeness, a long message or a big event keeps the full reply
       const brief = !check && !(cls && cls.activity) && !opt.full && text.length < CFG.shortChat && !(events || []).some(e => e.importance >= 3 || e.close);
-      const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check, '', brief);
+      // 0.14.6: the scene is intimate when the game says so: her yes to an intimate ask of size 2+, or the moment it holds
+      const scene = !!(check && check.type === 'intimacy' && check.size >= 2 && (check.outcome === 'success' || check.yes)) || !!opt.intimate || (events || []).some(e => e.intimate);
+      const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check, '', brief, scene);
       const cost = (res.cost || 0) + extraCost;
       const classified = cls ? { attempt: cls.attempt, tokens: cls.tokens, cost: cls.cost } : null;
       if (!parsed.text) return { error: 'The model returned an empty reply.', cost, check, classified, cut: cutInfo(res), usage: usageOf(res) };
@@ -1503,7 +1520,7 @@
     async function react(game, events, rel) {
       if (!events || !events.length) return { error: 'no events' };
       rememberEvents(events);
-      const { parsed, res } = await talk('react', '', game, rel, events);
+      const { parsed, res } = await talk('react', '', game, rel, events, null, '', false, events.some(e => e.intimate));
       if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reaction', cost: res.cost };
       remember('assistant', parsed.text, { react: true });
       // what an event does to the relationship is decided by the game (shared-life rules), not by the model's mood

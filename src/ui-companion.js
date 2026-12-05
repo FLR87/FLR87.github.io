@@ -95,7 +95,7 @@ async function sendChat(text, inputEl) {
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, onWear, things: wearList.map(x => `${x.n} = ${x.name} (${x.worn ? 'wearing' : 'in her things'})`), acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: (p => !p ? null : p.what === 'go' ? 'suggested flying ' + p.desc : 'invited the captain to ' + p.desc.replace(/^the /, 'the '))(SD.pendingIdea(state)) });
+      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, onWear, intimate: SD.intimateNow(state), things: wearList.map(x => `${x.n} = ${x.name} (${x.worn ? 'wearing' : 'in her things'})`), acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: (p => !p ? null : p.what === 'go' ? 'suggested flying ' + p.desc : 'invited the captain to ' + p.desc.replace(/^the /, 'the '))(SD.pendingIdea(state)) });
     addSpend(r.cost, 'chat');
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
@@ -1212,6 +1212,9 @@ function aiSettingsHTML() {
       <input id="ai-model" list="ai-models" value="${esc(st.model)}" placeholder="pick from the list or type a model id">
       <datalist id="ai-models">${models.map(x => `<option value="${esc(x.id)}">${esc(x.name)} · $${x.inPerM.toFixed(2)}/$${x.outPerM.toFixed(2)} per 1M</option>`).join('')}</datalist>
       <p id="ai-price" style="margin-top:4px">${m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''}</p>
+      <label class="f" for="ai-smodel">Model for 18+ scenes (optional)</label>
+      <input id="ai-smodel" list="ai-models" value="${esc(st.sceneModel || '')}" placeholder="empty: the same model">
+      <p style="margin-top:4px">With adult content on, an intimate moment the game allows is written by this model with more room. Leave empty to use the model above.</p>
       <div class="btns one">${button(models.length ? `Reload model list (${models.length})` : 'Load model list', loadModels)}</div>
       <label class="f" for="ai-limit">Daily spending limit, USD</label><input id="ai-limit" type="number" min="0" step="0.1" value="${esc(st.dailyLimit)}">
       <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>${spendByKind() ? `<p style="margin-top:2px;opacity:.75">${spendByKind()}</p>` : ''}
@@ -1255,7 +1258,7 @@ function aiSettingsHTML() {
 }
 function readAIForm() {
   return {
-    provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
+    provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), sceneModel: ($('ai-smodel') ? $('ai-smodel').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
     lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
     imageModel: ($('ai-imodel') ? $('ai-imodel').value.trim() : '') || Companion.PIC.model,
@@ -1306,7 +1309,7 @@ async function loadModels() {
     models = (await Companion.listOpenRouterModels()).sort((a, b) => a.inPerM + a.outPerM - b.inPerM - b.outPerM);
     const keep = readAIForm(); const key = $('ai-key').value;
     renderSettings();
-    $('ai-model').value = keep.model; $('ai-key').value = key;
+    $('ai-model').value = keep.model; $('ai-smodel').value = keep.sceneModel; $('ai-key').value = key;
     whyEl().textContent = `Loaded ${models.length} models, cheapest first. Start typing in the Model field to search.`;
   } catch (e) { whyEl().textContent = 'Could not load models: ' + e.message; }
 }

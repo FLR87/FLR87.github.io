@@ -2207,6 +2207,8 @@ I18N.add('ru', {"You": "Ты", "Head & face": "Голова и лицо", "Body"
 I18N.add('ru', {"Thrown away: {x}. She changed back into her usual clothes.": "Выброшено: {x}. Она переоделась в своё обычное.", "Thrown away: {x}. She changed into {y}.": "Выброшено: {x}. Она переоделась в {y}.", "Thrown away: {x}. She changed out of it.": "Выброшено: {x}. Она это сняла.", "Not in the middle of this.": "Не посреди этого."});
 // 0.14.5
 I18N.add('ru', {"Ask her to take it off": "Попросить снять", "She is not wearing that.": "Она этого не носит.", "Not now: it is not safe.": "Не сейчас: опасно.", "{line} · she takes off {item}": "{line} · она снимает: {item}", "{name}: undressing is past her limits — no": "{name}: раздеваться — за её пределами, нет", "take off {x}": "снять: {x}", "undress {x}": "раздеть: {x}"});
+// 0.14.6
+I18N.add('ru', {"Model for 18+ scenes (optional)": "Модель для 18+ сцен (необязательно)", "empty: the same model": "пусто: та же модель", "With adult content on, an intimate moment the game allows is written by this model with more room. Leave empty to use the model above.": "С включённым 18+ интимный момент, который разрешила игра, пишет эта модель и с большим простором. Пусто — та же модель, что выше."});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4231,3 +4233,5 @@ I18N.add('uk', {"You": "Ти", "Head & face": "Голова й обличчя", 
 I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "Викинуто: {x}. Вона перевдяглася у своє звичне.", "Thrown away: {x}. She changed into {y}.": "Викинуто: {x}. Вона перевдяглася в {y}.", "Thrown away: {x}. She changed out of it.": "Викинуто: {x}. Вона це зняла.", "Not in the middle of this.": "Не посеред цього."});
 // 0.14.5
 I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She is not wearing that.": "Вона цього не носить.", "Not now: it is not safe.": "Не зараз: небезпечно.", "{line} · she takes off {item}": "{line} · вона знімає: {item}", "{name}: undressing is past her limits — no": "{name}: роздягатися — за її межами, ні", "take off {x}": "зняти: {x}", "undress {x}": "роздягнути: {x}"});
+// 0.14.6
+I18N.add('uk', {"Model for 18+ scenes (optional)": "Модель для 18+ сцен (необов'язково)", "empty: the same model": "порожньо: та сама модель", "With adult content on, an intimate moment the game allows is written by this model with more room. Leave empty to use the model above.": "З увімкненим 18+ інтимний момент, який дозволила гра, пише ця модель і з більшим простором. Порожньо — та сама модель, що вище."});

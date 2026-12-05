@@ -2558,6 +2558,8 @@ I18N.add('ru', {"You": "Ты", "Head & face": "Голова и лицо", "Body"
 I18N.add('ru', {"Thrown away: {x}. She changed back into her usual clothes.": "Выброшено: {x}. Она переоделась в своё обычное.", "Thrown away: {x}. She changed into {y}.": "Выброшено: {x}. Она переоделась в {y}.", "Thrown away: {x}. She changed out of it.": "Выброшено: {x}. Она это сняла.", "Not in the middle of this.": "Не посреди этого."});
 // 0.14.5
 I18N.add('ru', {"Ask her to take it off": "Попросить снять", "She is not wearing that.": "Она этого не носит.", "Not now: it is not safe.": "Не сейчас: опасно.", "{line} · she takes off {item}": "{line} · она снимает: {item}", "{name}: undressing is past her limits — no": "{name}: раздеваться — за её пределами, нет", "take off {x}": "снять: {x}", "undress {x}": "раздеть: {x}"});
+// 0.14.6
+I18N.add('ru', {"Model for 18+ scenes (optional)": "Модель для 18+ сцен (необязательно)", "empty: the same model": "пусто: та же модель", "With adult content on, an intimate moment the game allows is written by this model with more room. Leave empty to use the model above.": "С включённым 18+ интимный момент, который разрешила игра, пишет эта модель и с большим простором. Пусто — та же модель, что выше."});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4582,6 +4584,8 @@ I18N.add('uk', {"You": "Ти", "Head & face": "Голова й обличчя", 
 I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "Викинуто: {x}. Вона перевдяглася у своє звичне.", "Thrown away: {x}. She changed into {y}.": "Викинуто: {x}. Вона перевдяглася в {y}.", "Thrown away: {x}. She changed out of it.": "Викинуто: {x}. Вона це зняла.", "Not in the middle of this.": "Не посеред цього."});
 // 0.14.5
 I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She is not wearing that.": "Вона цього не носить.", "Not now: it is not safe.": "Не зараз: небезпечно.", "{line} · she takes off {item}": "{line} · вона знімає: {item}", "{name}: undressing is past her limits — no": "{name}: роздягатися — за її межами, ні", "take off {x}": "зняти: {x}", "undress {x}": "роздягнути: {x}"});
+// 0.14.6
+I18N.add('uk', {"Model for 18+ scenes (optional)": "Модель для 18+ сцен (необов'язково)", "empty: the same model": "порожньо: та сама модель", "With adult content on, an intimate moment the game allows is written by this model with more room. Leave empty to use the model above.": "З увімкненим 18+ інтимний момент, який дозволила гра, пише ця модель і з більшим простором. Порожньо — та сама модель, що вище."});
 
 </script>
 <script>
@@ -4590,7 +4594,7 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.5.208';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.6.209';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -6765,6 +6769,13 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
   }
   // 0.12.4: closeness keeps the full prompt and a full reply (an intimate or romantic time together)
   function isClose(key) { const A = ACTIVITIES[key]; return !!(A && (A.intimate || A.anywhere || (A.tags || []).includes('romantic'))); }
+  // 0.14.6: the moment is intimate now: an intimate activity runs, or her yes to an intimate ask of size 2+ still holds
+  function intimateNow(state) {
+    const a = state.act;
+    if (a && a.type === 'together' && ACTIVITIES[a.key] && ACTIVITIES[a.key].intimate) return true;
+    const g = state.companion && checks(state).granted;
+    return !!(g && g.size >= 2 && grantedLive(state, g));
+  }
   function closeNow(state) { const a = state.act; return !!(a && a.type === 'together' && isClose(a.key)); }
   // ---------- 0.9.2: ship watches — the phase of the game day ----------
   const WATCHES = ['morning', 'day', 'evening', 'night'];
@@ -10516,6 +10527,8 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
         if (e.fact && !extra.fact) extra.fact = e.fact;   // 0.9.2: any event may carry a memory (a moment, a secret)
         if (e.type === 'crafted' || e.type === 'askWear' || e.type === 'askOff') extra.noteKind = 'roll';
         if (e.type === 'askOff' && e.size > 1) extra.close = true;   // 0.14.5
+        // 0.14.6: what the game holds as an intimate moment (18+ only is checked by the companion): the scene gets room
+        if (((e.type === 'together' || e.type === 'togetherStart') && ACTIVITIES[e.key] && ACTIVITIES[e.key].intimate && e.ok !== false) || (e.type === 'askOff' && e.yes && e.size > 1) || e.type === 'stripHand') extra.intimate = true;
         if (e.type === 'herDressed' || e.type === 'together' || e.type === 'contractDone') extra.noteKind = 'want';
         if (e.type === 'togetherNo' || e.type === 'cabinAsk' || (e.type === 'cabinShare' && e.line)) extra.noteKind = 'roll';
         if (e.type === 'cabinOffer' || e.type === 'cabinShare' && e.yes) extra.noteKind = 'want';
@@ -11240,7 +11253,7 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
-    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, isClose, closeNow, ritualsView, ritualsTick, herSkills, herDroneLevel,
+    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, isClose, closeNow, intimateNow, ritualsView, ritualsTick, herSkills, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
@@ -11300,7 +11313,8 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
     mergeN: 4,             // how many summaries merge into one of the next level
     factEvery: 8,          // extract facts after this many player messages
     journalsMax: 3,
-    replyTokens: 1500,     // headroom: you pay only for tokens actually generated
+    replyTokens: 1500,
+    sceneTokens: 2500,     // 0.14.6: an intimate scene with 18+ on has room to unfold     // headroom: you pay only for tokens actually generated
     smallReactTokens: 500, // reactions to small things stay short (cut cleanly at a sentence if needed; 350 cut too often)
     liteHistory: 4,        // 0.12.4 (owner 04.12, to spend less): automatic reactions and plain scenes see only the last few lines
     liteFacts: 0.07,       // ... and fewer facts (a share of the budget; full prompts use 0.12)
@@ -11861,7 +11875,7 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
   }
 
   function buildPrompt(ctx) {
-    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null, report = '', lite = false, brief = false } = ctx;
+    const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null, report = '', lite = false, brief = false, scene = false } = ctx;
     // lite (0.12.4): an automatic reaction or a plain scene — the same opening (so the provider's prompt cache still hits),
     // fewer facts, a short history, no initiative / will / overused-phrase sections, and a short answer asked for.
     const budget = settings.contextChars || CFG.contextChars;
@@ -11972,11 +11986,21 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
     const langBlock = `## Language rule (most important)\nWrite your ENTIRE reply in ${lang}: the spoken lines AND the actions/narration between *asterisks*. ` +
       `The character sheet and examples above may be in another language; they show personality and style only, never copy their language. ` +
       `Do not mix in any other language. If your earlier replies narrated in another language, that was a mistake; narrate in ${lang} from now on.` + (/^(укр|ukr)/i.test(lang) ? ' Пиши українською, не російською, і дії між *зірочками* теж українською.' : '');
-    const briefBlock = brief ? '## Length\nThe captain said something short and everyday: answer in 2-4 sentences, mostly speech. (A longer, fuller reply is for moments that matter: feelings, closeness, a big event, or a long message from the captain.)' : '';
+    // 0.14.6 (owner 05.12: explicit scenes came out short and dry): with 18+ on and a moment the game holds as intimate
+    // (her yes to an intimate ask, an intimate activity, undressing) the scene gets room and a way to be written.
+    // What may happen is still decided by the game; the hard bans above stand in every word.
+    const sceneBlock = scene && settings.adult ? '## This is an intimate scene (adult mode)\n' +
+      'The two of you are adults and this moment is consensual: the game has settled what happens, so write it fully instead of summarising it. ' +
+      'Stay inside the moment, unhurried: what you feel and want, your body\'s reactions (breath, warmth, skin, heartbeat, voice), touch, taste, scent and sound, small details of the room. ' +
+      'You are an active partner with your own desire: you lead as well as follow, you say what you want and how it feels, in your own voice and temperament. ' +
+      'Plain, direct words for bodies and acts are fine here; no coy euphemisms, no clinical terms, no fading out, no skipping ahead, no "and then they…" summary. ' +
+      'Length: a full scene of several paragraphs (about 250-500 words), mostly what you do, feel and say. End on a natural beat that leaves room for the captain, not on a question by habit. ' +
+      'Your limits and the safety rules stand: nothing past what the game allowed.' : '';
+    const briefBlock = brief && !sceneBlock ? '## Length\nThe captain said something short and everyday: answer in 2-4 sentences, mostly speech. (A longer, fuller reply is for moments that matter: feelings, closeness, a big event, or a long message from the captain.)' : '';
     const openBlock = openings.length ? `## Your last openings (start differently this time)\n${openings.map(o => '- ' + o + '…').join('\n')}` : '';
     const system = (lite
       ? [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, task, openBlock, langBlock]
-      : [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, repeatBlock, briefBlock, langBlock]).filter(Boolean).join('\n\n');
+      : [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, sceneBlock, repeatBlock, briefBlock, langBlock]).filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');
@@ -12480,7 +12504,7 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
         const send = () => fetch(OPENROUTER + '/chat/completions', {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'X-Title': 'SpaceDream' },
-          body: JSON.stringify(Object.assign({ model, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85,
+          body: JSON.stringify(Object.assign({ model: opt.model || model, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85,
             frequency_penalty: opt.temperature === undefined ? 0.4 : 0, presence_penalty: opt.temperature === undefined ? 0.3 : 0, usage: { include: true } },
             noReasoning ? { reasoning: { enabled: false } } : {})),
         });
@@ -12612,19 +12636,23 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
 
     // 0.12.4: what may be light — an automatic reaction or a plain scene; never closeness (an intimate or romantic time together)
     const isLite = (mode, events) => mode === 'react' && !(events || []).some(e => e.close);
-    async function talk(mode, userText, game, rel, events, check, report, brief) {
-      const lite = isLite(mode, events);
-      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check, report, lite, brief: !!brief });
+    async function talk(mode, userText, game, rel, events, check, report, brief, scene) {
+      scene = !!(scene && settings.adult);
+      const lite = !scene && isLite(mode, events);
+      const built = buildPrompt({ character: c, memory: mem, settings, game, rel, events, mode, userText, check, report, lite, brief: !!brief && !scene, scene });
       // small things (a repeated gift, routine events) get a short reaction: the cap enforces what the prompt asks
-      const small = mode === 'react' && !(events || []).some(e => e.importance >= 3);
-      const maxTokens = small ? CFG.smallReactTokens : CFG.replyTokens;
-      let res = await llm.complete(built.messages, { maxTokens });
+      const small = !scene && mode === 'react' && !(events || []).some(e => e.importance >= 3);
+      const maxTokens = scene ? CFG.sceneTokens : small ? CFG.smallReactTokens : CFG.replyTokens;
+      const model = scene && settings.sceneModel ? settings.sceneModel : undefined;   // 0.14.6: an optional model of the player's own for 18+ scenes
+      const llmOpt = o => Object.assign(o, model ? { model } : {});
+      built.stats.scene = scene;
+      let res = await llm.complete(built.messages, llmOpt({ maxTokens }));
       let parsed = parseReply(res.text, c.name);
       if (res.finish === 'length') parsed.text = trimCut(parsed.text);
       if (parsed.text && inventsEvent(parsed.text, { game, events, mode })) {
         const fix = built.messages.slice();
         fix[0] = { role: 'system', content: fix[0].content + '\n\nYour draft invented an event (an alarm, a sensor or scanner contact, an object or debris nearby, a signal). That did not happen: nothing is going on with the ship. Write the reply again without any of it, reacting only to what actually happened.' };
-        const resF = await llm.complete(fix, { maxTokens });
+        const resF = await llm.complete(fix, llmOpt({ maxTokens }));
         const pF = parseReply(resF.text, c.name);
         if (resF.finish === 'length') pF.text = trimCut(pF.text);
         const cost = (res.cost || 0) + (resF.cost || 0);
@@ -12635,7 +12663,7 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
       if (parsed.text && !lite && repeatsOpening(parsed.text, recent)) {   // a light reaction is not worth a second call for that
         const retry = built.messages.slice();
         retry[0] = { role: 'system', content: retry[0].content + `\n\nYour draft started exactly like a previous reply ("${parsed.text.split(/\s+/).slice(0, 6).join(' ')}…"). Write a new reply that starts in a completely different way.` };
-        const res2 = await llm.complete(retry, { maxTokens, temperature: 1.0 });
+        const res2 = await llm.complete(retry, llmOpt({ maxTokens, temperature: 1.0 }));
         const p2 = parseReply(res2.text, c.name);
         if (res2.finish === 'length') p2.text = trimCut(p2.text);
         const cost = (res.cost || 0) + (res2.cost || 0);
@@ -12760,7 +12788,9 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
       rememberEvents(events);
       // 0.12.4: a short everyday line gets a short answer; an attempt, closeness, a long message or a big event keeps the full reply
       const brief = !check && !(cls && cls.activity) && !opt.full && text.length < CFG.shortChat && !(events || []).some(e => e.importance >= 3 || e.close);
-      const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check, '', brief);
+      // 0.14.6: the scene is intimate when the game says so: her yes to an intimate ask of size 2+, or the moment it holds
+      const scene = !!(check && check.type === 'intimacy' && check.size >= 2 && (check.outcome === 'success' || check.yes)) || !!opt.intimate || (events || []).some(e => e.intimate);
+      const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check, '', brief, scene);
       const cost = (res.cost || 0) + extraCost;
       const classified = cls ? { attempt: cls.attempt, tokens: cls.tokens, cost: cls.cost } : null;
       if (!parsed.text) return { error: 'The model returned an empty reply.', cost, check, classified, cut: cutInfo(res), usage: usageOf(res) };
@@ -12780,7 +12810,7 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
     async function react(game, events, rel) {
       if (!events || !events.length) return { error: 'no events' };
       rememberEvents(events);
-      const { parsed, res } = await talk('react', '', game, rel, events);
+      const { parsed, res } = await talk('react', '', game, rel, events, null, '', false, events.some(e => e.intimate));
       if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reaction', cost: res.cost };
       remember('assistant', parsed.text, { react: true });
       // what an event does to the relationship is decided by the game (shared-life rules), not by the model's mood
@@ -14432,7 +14462,7 @@ async function sendChat(text, inputEl) {
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, onWear, things: wearList.map(x => `${x.n} = ${x.name} (${x.worn ? 'wearing' : 'in her things'})`), acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: (p => !p ? null : p.what === 'go' ? 'suggested flying ' + p.desc : 'invited the captain to ' + p.desc.replace(/^the /, 'the '))(SD.pendingIdea(state)) });
+      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, onWear, intimate: SD.intimateNow(state), things: wearList.map(x => `${x.n} = ${x.name} (${x.worn ? 'wearing' : 'in her things'})`), acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: (p => !p ? null : p.what === 'go' ? 'suggested flying ' + p.desc : 'invited the captain to ' + p.desc.replace(/^the /, 'the '))(SD.pendingIdea(state)) });
     addSpend(r.cost, 'chat');
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
@@ -15549,6 +15579,9 @@ function aiSettingsHTML() {
       <input id="ai-model" list="ai-models" value="${esc(st.model)}" placeholder="pick from the list or type a model id">
       <datalist id="ai-models">${models.map(x => `<option value="${esc(x.id)}">${esc(x.name)} · $${x.inPerM.toFixed(2)}/$${x.outPerM.toFixed(2)} per 1M</option>`).join('')}</datalist>
       <p id="ai-price" style="margin-top:4px">${m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''}</p>
+      <label class="f" for="ai-smodel">Model for 18+ scenes (optional)</label>
+      <input id="ai-smodel" list="ai-models" value="${esc(st.sceneModel || '')}" placeholder="empty: the same model">
+      <p style="margin-top:4px">With adult content on, an intimate moment the game allows is written by this model with more room. Leave empty to use the model above.</p>
       <div class="btns one">${button(models.length ? `Reload model list (${models.length})` : 'Load model list', loadModels)}</div>
       <label class="f" for="ai-limit">Daily spending limit, USD</label><input id="ai-limit" type="number" min="0" step="0.1" value="${esc(st.dailyLimit)}">
       <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>${spendByKind() ? `<p style="margin-top:2px;opacity:.75">${spendByKind()}</p>` : ''}
@@ -15592,7 +15625,7 @@ function aiSettingsHTML() {
 }
 function readAIForm() {
   return {
-    provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
+    provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), sceneModel: ($('ai-smodel') ? $('ai-smodel').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
     lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
     imageModel: ($('ai-imodel') ? $('ai-imodel').value.trim() : '') || Companion.PIC.model,
@@ -15643,7 +15676,7 @@ async function loadModels() {
     models = (await Companion.listOpenRouterModels()).sort((a, b) => a.inPerM + a.outPerM - b.inPerM - b.outPerM);
     const keep = readAIForm(); const key = $('ai-key').value;
     renderSettings();
-    $('ai-model').value = keep.model; $('ai-key').value = key;
+    $('ai-model').value = keep.model; $('ai-smodel').value = keep.sceneModel; $('ai-key').value = key;
     whyEl().textContent = `Loaded ${models.length} models, cheapest first. Start typing in the Model field to search.`;
   } catch (e) { whyEl().textContent = 'Could not load models: ' + e.message; }
 }
