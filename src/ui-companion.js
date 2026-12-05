@@ -473,12 +473,13 @@ setInterval(() => { itemsEnTick(); }, 5000);
 // pose and a caption, the code builds the picture prompt (Companion.photoPrompt) and the face in use draws it. Kept in this
 // browser (store 'photos'), never in the save; the journal entry { k: 'photo', id } shows a preview where it was asked for.
 const PHOTO_SIZES = { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] };
-let photoSet = { aspect: '2:3', pair: false, chat: true, adult: false }, photoCache = {}, photoBusy = '', photoSheetOpen = false, photoOpen = null, photoFrom = '', photoDel = false, photoNote = '';
+let photoSet = { aspect: '2:3', pair: false, chat: true, adult: false }, photoCache = {}, photoBusy = '', photoSheetOpen = false, photoOpen = null, photoFrom = '', photoDel = false, photoNote = '', photoQueue = [];   // 0.15.3 fix (owner): photos wait in a queue, each with the moment it was asked in
+const PHOTO_QUEUE = 5;
 try { const j = JSON.parse(localStorage.getItem('spacedream.photo') || '{}'); if (PHOTO_SIZES[j.aspect]) photoSet.aspect = j.aspect; photoSet.pair = !!j.pair; photoSet.chat = j.chat !== false; photoSet.adult = !!j.adult; } catch (e) {}
 function photoKeep() { try { localStorage.setItem('spacedream.photo', JSON.stringify(photoSet)); } catch (e) {} }
 function photoAdult() { return picAdult() && photoSet.adult; }
 function photoWhy() {
-  if (photoBusy) return 'A photo is being taken: wait for it.';
+  if (photoQueue.length >= PHOTO_QUEUE) return 'The queue is full: wait for a photo to finish.';
   if (!picReady) return 'Her pictures are still loading.';
   if (!herPic()) return 'She has no picture yet: make one first (Comms → Character → Her picture).';
   const w = picWhyNot(); if (w) return w;
@@ -506,7 +507,8 @@ function renderPhotoSheet() {
   if (P.pair && !String(cs().character.playerLooks || '').trim()) h += `<p class="picnote">Your appearance is not filled in (Comms → Character): the picture makes the captain up.</p>`;
   h += `<button class="tog${P.chat ? ' on' : ''}" data-pht="chat"><b>Show in the chat<small>a preview here in the journal, where you asked for it</small></b><span class="sw2"></span></button>`;
   if (picAdult()) h += `<button class="tog${P.adult ? ' on' : ''}" data-pht="adult"><b>Allow 18+<small>only what the game has now (her clothes, strip Speed, an intimate moment); drawn on your PC only</small></b><span class="sw2"></span></button>`;
-  h += `<button class="primary go${why ? ' off' : ''}" data-ph="take">Take the photo</button><div class="cost">${photoCost()}</div>`;
+  h += `<button class="primary go${why ? ' off' : ''}" data-ph="take">${photoBusy ? 'Queue the photo' : 'Take the photo'}</button><div class="cost">${photoCost()}</div>`;
+  if (photoBusy) h += `<p class="picnote">A photo is being taken; ${photoQueue.length} more in the queue. A new one keeps this very moment.</p>`;
   if (why) h += `<p class="picnote">${esc(why)}</p>`;
   if (photoNote) h += `<p class="picnote">${esc(photoNote)}</p>`;
   h += `<button class="glink" data-ph="gallery">🖼 Gallery (${n})</button></div>`;
@@ -517,39 +519,47 @@ function photoList() { return Object.values(photoCache).filter(p => !p.explicit 
 function photoHidden() { return Object.values(photoCache).length - photoList().length; }
 function photoFallback(sc) { return `A photo from the ${sc.roomName || (sc.sortie ? 'wreck' : 'ship')}, day ${sc.day}, ${sc.clock}.`; }
 function photoEntry(id) { return journal.find(x => x.k === 'photo' && x.id === id); }
-async function photoTake() {
+function photoTake() {
   const why = photoWhy(); if (why) { photoNote = ''; renderPhotoSheet(); return; }
-  const pic = herPic(), pair = photoSet.pair, aspect = photoSet.aspect, chat = photoSet.chat;
-  const scene = SD.photoScene(state, { explicit: photoAdult() });
-  const id = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  photoBusy = id; photoSheet(false);
-  if (chat) { journal.push({ k: 'photo', id, wait: 1, a: aspect, p: pair ? 1 : 0, text: '' }); journalSave(); if (journalOpen) renderChatLog(); }
-  try {
-    let ask = { pose: '', caption: '' };
-    if (comp && canSpend()) { ask = await comp.photoAsk(scene, { pair }); addSpend(ask.cost, 'picture'); }
-    const pr = Companion.photoPrompt(cs().character, scene, { aspect, pair, pose: ask.pose });
-    if (!pr.ok) throw new Error(pr.why);
-    // an explicit photo starts from the face's nude base (18+ on the player's PC only; never sent anywhere else)
-    const ref = pr.anatomy && picAdult() && pic.nude ? pic.nude : pic.full || pic.src;
-    const r = await picGen({ prompt: pr.prompt, refs: [ref], seed: 1 + Math.floor(Math.random() * 999999), nude: pr.nude, anatomy: pr.anatomy, aspect });
-    addSpend(r.cost, 'picture');
-    if (!r.src) throw new Error('no picture came back');
-    const full = await picFull(r.src), src = await picShrink(r.src);
-    const rec = { id, src, full, created: Date.now(), caption: ask.caption || photoFallback(scene), g: ask.caption ? 0 : 1, day: scene.day, clock: scene.clock,
-      room: scene.roomName || (scene.sortie ? 'wreck' : ''), sector: scene.sector, aspect, pair, explicit: !!pr.anatomy, face: pic.id || 'builtin', model: picModelName() };
-    photoCache[id] = rec;
-    try { await picStore(st => st.put(rec), 'photos'); } catch (e) {}
-    if (comp) { comp.photoTaken(rec.caption, pair); save(); }
-    const en = photoEntry(id);
-    if (en) { delete en.wait; en.text = rec.caption; if (rec.g) en.g = 1; journalSave(); }
-    else jpush('sys', 'The photo is in the gallery.');
-  } catch (e) {
-    const i = journal.findIndex(x => x.k === 'photo' && x.id === id); if (i >= 0) journal.splice(i, 1);
-    jpush('sys', `The photo failed: ${String(e && e.message || e)}`);
+  // the moment is fixed now: the place, her clothes and the settings of this very tap
+  const job = { pic: herPic(), pair: photoSet.pair, aspect: photoSet.aspect, chat: photoSet.chat, scene: SD.photoScene(state, { explicit: photoAdult() }),
+    id: 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
+  photoSheet(false);
+  if (job.chat) { journal.push({ k: 'photo', id: job.id, wait: 1, a: job.aspect, p: job.pair ? 1 : 0, text: '' }); journalSave(); if (journalOpen) renderChatLog(); }
+  photoQueue.push(job);
+  if (!photoBusy) photoRun();
+}
+async function photoRun() {
+  while (photoQueue.length) {
+    const { pic, pair, aspect, scene, id } = photoQueue.shift();
+    photoBusy = id;
+    try {
+      let ask = { pose: '', caption: '' };
+      if (comp && canSpend()) { ask = await comp.photoAsk(scene, { pair }); addSpend(ask.cost, 'picture'); }
+      const pr = Companion.photoPrompt(cs().character, scene, { aspect, pair, pose: ask.pose });
+      if (!pr.ok) throw new Error(pr.why);
+      // an explicit photo starts from the face's nude base (18+ on the player's PC only; never sent anywhere else)
+      const ref = pr.anatomy && picAdult() && pic.nude ? pic.nude : pic.full || pic.src;
+      const r = await picGen({ prompt: pr.prompt, refs: [ref], seed: 1 + Math.floor(Math.random() * 999999), nude: pr.nude, anatomy: pr.anatomy, aspect });
+      addSpend(r.cost, 'picture');
+      if (!r.src) throw new Error('no picture came back');
+      const full = await picFull(r.src), src = await picShrink(r.src);
+      const rec = { id, src, full, created: Date.now(), caption: ask.caption || photoFallback(scene), g: ask.caption ? 0 : 1, day: scene.day, clock: scene.clock,
+        room: scene.roomName || (scene.sortie ? 'wreck' : ''), sector: scene.sector, aspect, pair, explicit: !!pr.anatomy, face: pic.id || 'builtin', model: picModelName() };
+      photoCache[id] = rec;
+      try { await picStore(st => st.put(rec), 'photos'); } catch (e) {}
+      if (comp) { comp.photoTaken(rec.caption, pair); save(); }
+      const en = photoEntry(id);
+      if (en) { delete en.wait; en.text = rec.caption; if (rec.g) en.g = 1; journalSave(); }
+      else jpush('sys', 'The photo is in the gallery.');
+    } catch (e) {
+      const i = journal.findIndex(x => x.k === 'photo' && x.id === id); if (i >= 0) journal.splice(i, 1);
+      jpush('sys', `The photo failed: ${String(e && e.message || e)}`);
+    }
+    photoBusy = '';
+    if (journalOpen) renderChatLog();
+    renderPhotoSheet();
   }
-  photoBusy = '';
-  if (journalOpen) renderChatLog();
-  renderPhotoSheet();
 }
 function photoMeta(r) { return `<span>Day ${r.day}</span> · ${esc(r.clock)}${r.room ? ` · <span>${esc(r.room)}</span>` : ''}`; }
 function photoMsg(x) {

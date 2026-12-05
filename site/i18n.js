@@ -2308,6 +2308,12 @@ I18N.add('ru', {
 I18N.add('ru', {"Let the model think before it answers (much slower; off: a model like Qwen3 is asked to answer at once)": "Разрешить модели думать перед ответом (намного медленнее; выключено: модель вроде Qwen3 просят отвечать сразу)"});
 // 0.15.3: a too-early refusal says from which stage it opens
 I18N.add('ru', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) — refused": "🎲 {what}: рано для этого ({s}; с этапа «{t}») — отказ"});
+// 0.15.3 fix: the photo queue
+I18N.add('ru', {
+  "Queue the photo": "Поставить фото в очередь",
+  "The queue is full: wait for a photo to finish.": "Очередь полна: подожди, пока снимется фото.",
+  "A photo is being taken; {#n} more in the queue. A new one keeps this very moment.": "Фото снимается; ещё {#n} в очереди. Новое сохранит именно этот момент."
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4428,3 +4434,9 @@ I18N.add('uk', {
 I18N.add('uk', {"Let the model think before it answers (much slower; off: a model like Qwen3 is asked to answer at once)": "Дозволити моделі думати перед відповіддю (набагато повільніше; вимкнено: модель на кшталт Qwen3 просять відповідати одразу)"});
 // 0.15.3: a too-early refusal says from which stage it opens
 I18N.add('uk', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) — refused": "🎲 {what}: зарано для цього ({s}; з етапу «{t}») — відмова"});
+// 0.15.3 fix: the photo queue
+I18N.add('uk', {
+  "Queue the photo": "Поставити фото в чергу",
+  "The queue is full: wait for a photo to finish.": "Черга повна: зачекай, поки зніметься фото.",
+  "A photo is being taken; {#n} more in the queue. A new one keeps this very moment.": "Фото знімається; ще {#n} у черзі. Нове збереже саме цю мить."
+});

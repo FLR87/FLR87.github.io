@@ -2118,3 +2118,9 @@ I18N.add('ru', {
 I18N.add('ru', {"Let the model think before it answers (much slower; off: a model like Qwen3 is asked to answer at once)": "Разрешить модели думать перед ответом (намного медленнее; выключено: модель вроде Qwen3 просят отвечать сразу)"});
 // 0.15.3: a too-early refusal says from which stage it opens
 I18N.add('ru', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) — refused": "🎲 {what}: рано для этого ({s}; с этапа «{t}») — отказ"});
+// 0.15.3 fix: the photo queue
+I18N.add('ru', {
+  "Queue the photo": "Поставить фото в очередь",
+  "The queue is full: wait for a photo to finish.": "Очередь полна: подожди, пока снимется фото.",
+  "A photo is being taken; {#n} more in the queue. A new one keeps this very moment.": "Фото снимается; ещё {#n} в очереди. Новое сохранит именно этот момент."
+});
