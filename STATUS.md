@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.238** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
+Build: **0.15.3.239** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.3 (build 239) — an explicit pair photo shows the act; the female-only LoRA stays out with a man (owner's screenshots)
+- The photo of a sex scene showed them standing and posing, and the man came out with blended anatomy. An explicit photo's pose (`photoAskPrompt`, `s.intimate && s.explicit && s.nude`) now shows plainly what they are doing in the recent lines, as a frozen moment. With the male LoRA, a female-only LoRA (`female|sexgod`) is left out and the general one runs at `COMFY.withMale` 0.5, the male one at `COMFY.male` 0.9.
+- The room is still the game's (where they are aboard), not the bed from the chat.
+- Tests: 258 logic + 114 companion + 14 i18n; browser `ui.comfy`, `ui.photo` pass.
 
 ## 0.15.3 (build 238) — a male anatomy LoRA for pair photos (owner: the naked captain had nothing there)
 - The two 18+ LoRAs are trained on women. The installer's «18+ LoRAs» now adds a third, `nnndite/qweneditpenis` → «Qwen-Edit 2511_penis_v2.safetensors» (~0.4 GB, Qwen Image Edit 2511); file URLs are escaped (the name has a space). `comfyDetect` finds it apart (`d.male`); `photoPrompt` returns `male` only for a pair photo with a naked man (explicit, intimate, the captain a man); `comfyWorkflow({ male })` adds it then. «Check ComfyUI» says «+ male LoRA».

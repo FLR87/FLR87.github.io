@@ -1283,10 +1283,16 @@ test('0.13.19: a picture address off this PC goes over https; a tunnel loses its
   assert.strictEqual(f(''), 'http://127.0.0.1:8188');
 });
 test('0.15.3 fix (owner: «a man without manhood»): the male anatomy LoRA joins only a pair photo with a naked man', () => {
-  const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'light', cfgnorm: true, anatomy: ['sexgod.safetensors'], male: 'Qwen-Edit 2511_penis_v2.safetensors', v2511: true };
+  const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'light', cfgnorm: true, anatomy: ['qwen-image-edit-plus-nsfw-lora.safetensors', 'SEXGOD_FemaleNudity_QwenEdit_2511.safetensors'], male: 'Qwen-Edit 2511_penis_v2.safetensors', v2511: true };
   const ls = g => Object.values(g).filter(n => n.class_type === 'LoraLoaderModelOnly').map(n => n.inputs.lora_name);
   assert.ok(ls(C.comfyWorkflow(d, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true, male: true })).includes(d.male));
   assert.ok(!ls(C.comfyWorkflow(d, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true })).includes(d.male), 'solo: not used');
+  const wm = ls(C.comfyWorkflow(d, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true, male: true }));
+  assert.deepStrictEqual(wm, ['light', 'qwen-image-edit-plus-nsfw-lora.safetensors', d.male], 'with a man the female-only LoRA stays out');
+  assert.strictEqual(ls(C.comfyWorkflow(d, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true })).length, 3, 'solo: Lightning and both female LoRAs');
+  const sc2 = { ok: true, intimate: true, explicit: true, nude: true, look: { kind: 'usual', parts: [], words: [] } };
+  assert.ok(/show plainly what they are doing/.test(C.photoAskPrompt(C.defaultCharacter(), sc2, { pair: true }, '', 'English')[0].content));
+  assert.ok(!/show plainly/.test(C.photoAskPrompt(C.defaultCharacter(), Object.assign({}, sc2, { explicit: false }), { pair: true }, '', 'English')[0].content));
   assert.ok(/male LoRA/.test(C.comfyName(d)));
   const c = C.defaultCharacter(), sc = { ok: true, nude: true, explicit: true, intimate: true, look: { kind: 'usual', parts: [], words: [] }, mood: 'calm', setting: 'a galley', light: 'warm', outside: 'stars', captain: [] };
   assert.strictEqual(C.photoPrompt(c, sc, { pair: true, aspect: '2:3' }).male, true);

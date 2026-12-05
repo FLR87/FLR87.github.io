@@ -4818,7 +4818,7 @@ I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.238';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.239';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -12662,7 +12662,8 @@ I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік
       { role: 'system', content: `[TASK:PHOTO] You compose a candid photo of a moment in a space-mining game and write its caption. ${name} is the companion, an adult woman; the captain is an adult. ` +
         'Use ONLY the facts given and the recent lines: do not add people, things, places or events. ' +
         `pose: one English sentence (at most 35 words) about ${pair ? `how ${name} and the captain are placed together` : `${name}'s pose`}, the expression, what the hands do, where in the place; never mention clothes or nudity; ` +
-        (s.intimate ? 'the moment is intimate and tender: they may be close, embracing. ' : 'nothing sexual. ') +
+        // 0.15.3 fix (owner: the photo of sex showed them standing and posing): an explicit photo shows what they are doing
+        (s.intimate && s.explicit && s.nude ? 'the moment is sexual and consensual between adults: show plainly what they are doing in the recent lines (the position, who is where, the touch) as one frozen moment, not a posed picture. ' : s.intimate ? 'the moment is intimate and tender: they may be close, embracing. ' : 'nothing sexual. ') +
         `caption: one or two short sentences in ${lang || 'English'}, like the caption under a photo in a shared album: third person, the place and the moment, warm and plain. ` +
         'All people are adults. Answer with JSON only: {"pose":"…","caption":"…"}' },
       { role: 'user', content: photoFacts(c, s, pair) + (lines ? `\n\nThe last lines of their talk:\n${lines}` : '') },
@@ -12781,7 +12782,7 @@ I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік
     w: 832, h: 1248, sizes: { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] }, poll: 1500, timeout: 15 * 60 * 1000,
     negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
     dressed: 'nudity, nsfw, naked, topless, nipples',
-    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8,
+    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8, male: 0.9, withMale: 0.5,
   };
   // 0.13.19 (owner 05.12: «http://….trycloudflare.com» was typed over the default): an address that is not on this PC or
   // home network goes over https (a tunnel has no plain http, and an https page cannot reach one); no scheme = the same rule;
@@ -12868,8 +12869,11 @@ I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік
     if (d.kind === 'qwen') {
       g.clip = { class_type: 'CLIPLoader', inputs: { clip_name: d.clip, type: 'qwen_image', device: 'default' } };
       if (d.lora) { g.lora = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: d.lora, strength_model: 1 } }; model = ['lora', 0]; }
-      const l18 = (nude && anatomy ? lorasOf(d) : []).concat(nude && anatomy && male && d.male ? [d.male] : []);   // two LoRAs together each get a little less
-      l18.forEach((name, i) => { const id = i ? 'lora18_' + i : 'lora18'; g[id] = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: name, strength_model: l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy } }; model = [id, 0]; });
+      // two LoRAs together each get a little less; 0.15.3 fix (owner: with a man in the picture a female-only LoRA blended the
+      // anatomy): with the male LoRA, the female-only one stays out and the general one is weaker
+      const withMale = !!(nude && anatomy && male && d.male);
+      const l18 = (nude && anatomy ? lorasOf(d) : []).filter(x => !withMale || !/female|sexgod/i.test(x)).concat(withMale ? [d.male] : []);
+      l18.forEach((name, i) => { const id = i ? 'lora18_' + i : 'lora18'; g[id] = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: name, strength_model: withMale ? (name === d.male ? COMFY.male : COMFY.withMale) : l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy } }; model = [id, 0]; });
       if (l18.length) prompt = 'nsfw, Nude. ' + prompt;   // their trigger words
       g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: d.v2511 ? 3.1 : 3 } }; model = ['shift', 0];
       if (d.cfgnorm) { g.norm = { class_type: 'CFGNorm', inputs: { model, strength: 1 } }; model = ['norm', 0]; }
