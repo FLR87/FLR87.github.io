@@ -29,7 +29,7 @@ main{flex:1}
 .card h3{margin:0 0 4px;font-size:15px}
 .constrip{padding:8px 12px;font-size:12px;color:var(--dim)}.constrip div{padding:2px 0}.constrip .ready{color:var(--good)}.constrip .late{color:var(--warn)}
 .msg.npc{border-left:3px solid var(--warn)}.msg.npc b,.npcn{color:var(--warn)}
-button small.who{color:var(--dim);margin-top:4px}.herv{color:#c9a7ff;font-style:italic}.good{color:var(--good)}.bad{color:var(--bad)}
+button small.who{color:var(--dim);margin-top:4px}button.ghost{opacity:.65;min-width:40px}button.danger{color:var(--bad);border-color:var(--bad)}.herv{color:#c9a7ff;font-style:italic}.good{color:var(--good)}.bad{color:var(--bad)}
 .contact{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.contact:last-of-type{border:none}.contact .t2{font-size:12px;color:var(--dim)}
 .npcava{width:30px;height:30px;border-radius:50%;background:#3b2f14;color:var(--warn);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 .conitem{margin:8px 0 4px;font-size:13px}.conitem small{display:block;color:var(--dim);font-size:12px;margin-top:2px}.conitem.ready b{color:var(--good)}
@@ -2542,6 +2542,8 @@ I18N.add('ru', {"face": "лицо", "ears": "уши", "piercing": "пирсин�
 I18N.add('ru', { '{a} + {b}': '{a} + {b}' });
 // 0.14.1
 I18N.add('ru', {"bra": "бра", "panties": "трусики", "stockings or tights": "чулки или колготки", "dress": "платье", "jacket or coat": "куртка или пальто", "headwear": "головной убор", "earrings": "серьги", "bracelet": "браслет", "piercing": "пирсинг", "nipple piercing": "пирсинг сосков", "intimate piercing": "интимный пирсинг", "underwear": "бельё", "legwear": "чулочное", "outer": "верхнее", "intimate": "интимное"});
+// 0.14.2
+I18N.add('ru', {"Tap again to throw away": "Ещё раз — выбросить", "Thrown away: {x}.": "Выброшено: {x}.", "That is not something to throw away here.": "Это здесь не выбрасывают.", "She is wearing it now.": "Она сейчас это носит.", "Take it off first.": "Сначала сними."});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4558,6 +4560,8 @@ I18N.add('uk', {"face": "обличчя", "ears": "вуха", "piercing": "пі�
 I18N.add('uk', { '{a} + {b}': '{a} + {b}' });
 // 0.14.1
 I18N.add('uk', {"bra": "бра", "panties": "трусики", "stockings or tights": "панчохи чи колготки", "dress": "сукня", "jacket or coat": "куртка чи пальто", "headwear": "головний убір", "earrings": "сережки", "bracelet": "браслет", "piercing": "пірсинг", "nipple piercing": "пірсинг сосків", "intimate piercing": "інтимний пірсинг", "underwear": "білизна", "legwear": "панчішне", "outer": "верхнє", "intimate": "інтимне"});
+// 0.14.2
+I18N.add('uk', {"Tap again to throw away": "Ще раз — викинути", "Thrown away: {x}.": "Викинуто: {x}.", "That is not something to throw away here.": "Це тут не викидають.", "She is wearing it now.": "Вона зараз це носить.", "Take it off first.": "Спершу зніми."});
 
 </script>
 <script>
@@ -4566,7 +4570,7 @@ I18N.add('uk', {"bra": "бра", "panties": "трусики", "stockings or tigh
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.1.203';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.2.204';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -6173,6 +6177,17 @@ I18N.add('uk', {"bra": "бра", "panties": "трусики", "stockings or tigh
     if (itemTagsOf(it).includes('explicit') && !(state.companion && state.companion.settings.adult)) return fail('That needs adult content (18+) switched on.');
     const W = wardrobe(state).captain, sl = putOn(W, it)[0];
     return { ok: true, events: [{ type: 'dressed', who: 'captain', name: itemName(it), slot: sl }] };
+  }
+  // 0.14.2 (owner 05.12: a pile of near-identical shorts in her drawer): a thing to wear can be thrown away — gone, not sold.
+  // Not while it is worn (take it off first; hers: she takes it off herself or is asked into something else).
+  function discardThing(state, itemId) {
+    const it = items(state).find(x => x.id === itemId && (x.owner === 'her' || x.owner === 'captain'));
+    if (!it || !slotOf(it)) return fail('That is not something to throw away here.');
+    const who = it.owner === 'her' ? 'her' : 'captain';
+    if (isWorn(state, who, it)) return fail(who === 'her' ? 'She is wearing it now.' : 'Take it off first.');
+    const name = itemName(it);
+    state.items = items(state).filter(x => x !== it);
+    return { ok: true, events: [{ type: 'discarded', who, name }] };
   }
   function takeOff(state, who, slot) {
     const W = wardrobe(state);
@@ -10245,6 +10260,7 @@ I18N.add('uk', {"bra": "бра", "panties": "трусики", "stockings or tigh
       case 'herDressed': return [1, `You changed into ${e.names.join(', ')} for the work ahead.`];
       case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'dressed': return [1, `The captain put on ${e.name}.`];
+      case 'discarded': return [0, e.who === 'her' ? `The captain cleared ${e.name} out of your things.` : `The captain threw away ${e.name}.`];
       case 'undressed': return [0, `The captain took off ${e.name}.`];
       case 'decor': return [1, e.placed ? `The captain put ${e.name} on display aboard.` : `The captain took ${e.name} down.`];
       case 'bought': return [0, `Bought ${ITEMS[e.item].name}.`];
@@ -11127,7 +11143,7 @@ I18N.add('uk', {"bra": "бра", "panties": "трусики", "stockings or tigh
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
+    OUTFIT, wardrobe, discardThing, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
@@ -12942,6 +12958,7 @@ function handle(events) {
       case 'together': sys(`Time together: ${e.name}.`); if (e.scene && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
       case 'herDressed': sys(`${cs().character ? cs().character.name : 'She'} changed into ${e.names.join(', ')}.`); break;
       case 'dressed': sys(`You put on ${e.name}.`); break;
+      case 'discarded': sys(`Thrown away: ${e.name}.`); break;
       case 'undressed': sys(`You took off ${e.name}.`); break;
       case 'decor': sys(e.placed ? `On display: ${e.name}.` : `Taken down: ${e.name}.`); break;
       case 'crafted': sys(e.line); if (e.outcome !== 'fail') setTimeout(() => nameCraft(e.itemId), 0); break;
@@ -13955,14 +13972,21 @@ const SLOT_LABEL = { head: 'head', top: 'top', bottom: 'bottom', underwear: 'und
 const slotLabel = x => (x.slots && x.slots.length > 1 ? x.slots : [x.slot]).map(s => SLOT_LABEL[s] || s).join(' + ');
 const statsSpan = list => list && list.length ? `<div class="t2">${list.map(x => `<span>${esc(x)}</span>`).join(' · ')}</div>` : '';
 const WEAR_LABEL = { wearing: 'wearing it', later: 'for later', kept: 'not her style' };
+// 0.14.2: throw a thing away — a second tap within a few seconds confirms
+let discardArm = null;
+function discardBtn(x) {
+  if (x.wear === 'wearing' || x.wearing) return '';
+  const armed = discardArm && discardArm.id === x.id && Date.now() - discardArm.t < 5000;
+  return button(armed ? 'Tap again to throw away' : '🗑', () => { if (armed) { discardArm = null; invAct('discardThing', x.id); } else { discardArm = { id: x.id, t: Date.now() }; renderShip(); } }, null, { cls: armed ? 'danger' : 'ghost' });
+}
 function wardrobeCard() {
   const o = SD.outfitView(state), her = esc(cs().character ? cs().character.name : 'Crew');
   if (!o.mine.length && !o.hers.length && !o.captain.length) return `<div class="card"><h3>Wardrobe</h3><p class="t2">Nothing to wear yet: clothes, gear, weapons and jewellery are made at the workbench.</p></div>`;
   let h = `<div class="card"><h3>Wardrobe</h3>`;
   h += `<p><b>You</b></p>` + (o.gear.captain.length ? `<p class="t2">Gear in all: ${o.gear.captain.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>` : '') + (o.mine.length ? o.mine.map(x => `<div class="item inv"><div class="row"><div><b${x.wearing ? '' : ''} data-notr>${esc(x.name)}</b><div class="t2">${esc(slotLabel(x))}${x.wearing ? ' · wearing it' : ''}</div>${statsSpan(x.stats)}</div><div class="act">` +
-    (x.wearing ? button('Take off', () => invAct('takeOff', 'captain', x.slot)) : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id))) + `</div></div></div>`).join('') : `<p class="t2">Nothing of yours to wear.</p>`);
+    (x.wearing ? button('Take off', () => invAct('takeOff', 'captain', x.slot)) : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id))) + discardBtn(x) + `</div></div></div>`).join('') : `<p class="t2">Nothing of yours to wear.</p>`);
   h += `<p style="margin-top:8px"><b>${her}</b>${o.danger ? ' · in danger: her work suit shows' : ''}</p>` + (o.gear.her.length ? `<p class="t2">Gear in all: ${o.gear.her.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>` : '') + (o.hers.length ? o.hers.map(x => `<div class="item inv"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${esc(slotLabel(x))} · ${esc(WEAR_LABEL[x.wear] || x.wear)}</div>${statsSpan(x.stats)}</div><div class="act">` +
-    (x.wear === 'wearing' ? '' : button('Ask her to wear it', () => { invAct('askToWear', x.id); if (typeof maybeReact === 'function') maybeReact(true); }, why('askToWear', x.id), { sub: x.intimate ? 'an intimate ask: dice' : 'a request: dice' })) + `</div></div></div>`).join('') :
+    (x.wear === 'wearing' ? '' : button('Ask her to wear it', () => { invAct('askToWear', x.id); if (typeof maybeReact === 'function') maybeReact(true); }, why('askToWear', x.id), { sub: x.intimate ? 'an intimate ask: dice' : 'a request: dice' })) + discardBtn(x) + `</div></div></div>`).join('') :
     `<p class="t2">She has nothing to wear from you yet. What you give her, she decides about herself.</p>`);
   return h + `<div class="why"></div></div>`;
 }

@@ -2013,3 +2013,5 @@ I18N.add('uk', {"face": "обличчя", "ears": "вуха", "piercing": "пі�
 I18N.add('uk', { '{a} + {b}': '{a} + {b}' });
 // 0.14.1
 I18N.add('uk', {"bra": "бра", "panties": "трусики", "stockings or tights": "панчохи чи колготки", "dress": "сукня", "jacket or coat": "куртка чи пальто", "headwear": "головний убір", "earrings": "сережки", "bracelet": "браслет", "piercing": "пірсинг", "nipple piercing": "пірсинг сосків", "intimate piercing": "інтимний пірсинг", "underwear": "білизна", "legwear": "панчішне", "outer": "верхнє", "intimate": "інтимне"});
+// 0.14.2
+I18N.add('uk', {"Tap again to throw away": "Ще раз — викинути", "Thrown away: {x}.": "Викинуто: {x}.", "That is not something to throw away here.": "Це тут не викидають.", "She is wearing it now.": "Вона зараз це носить.", "Take it off first.": "Спершу зніми."});

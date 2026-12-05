@@ -29,7 +29,7 @@ main{flex:1}
 .card h3{margin:0 0 4px;font-size:15px}
 .constrip{padding:8px 12px;font-size:12px;color:var(--dim)}.constrip div{padding:2px 0}.constrip .ready{color:var(--good)}.constrip .late{color:var(--warn)}
 .msg.npc{border-left:3px solid var(--warn)}.msg.npc b,.npcn{color:var(--warn)}
-button small.who{color:var(--dim);margin-top:4px}.herv{color:#c9a7ff;font-style:italic}.good{color:var(--good)}.bad{color:var(--bad)}
+button small.who{color:var(--dim);margin-top:4px}button.ghost{opacity:.65;min-width:40px}button.danger{color:var(--bad);border-color:var(--bad)}.herv{color:#c9a7ff;font-style:italic}.good{color:var(--good)}.bad{color:var(--bad)}
 .contact{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.contact:last-of-type{border:none}.contact .t2{font-size:12px;color:var(--dim)}
 .npcava{width:30px;height:30px;border-radius:50%;background:#3b2f14;color:var(--warn);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 .conitem{margin:8px 0 4px;font-size:13px}.conitem small{display:block;color:var(--dim);font-size:12px;margin-top:2px}.conitem.ready b{color:var(--good)}
@@ -516,6 +516,7 @@ function handle(events) {
       case 'together': sys(`Time together: ${e.name}.`); if (e.scene && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
       case 'herDressed': sys(`${cs().character ? cs().character.name : 'She'} changed into ${e.names.join(', ')}.`); break;
       case 'dressed': sys(`You put on ${e.name}.`); break;
+      case 'discarded': sys(`Thrown away: ${e.name}.`); break;
       case 'undressed': sys(`You took off ${e.name}.`); break;
       case 'decor': sys(e.placed ? `On display: ${e.name}.` : `Taken down: ${e.name}.`); break;
       case 'crafted': sys(e.line); if (e.outcome !== 'fail') setTimeout(() => nameCraft(e.itemId), 0); break;
@@ -1529,14 +1530,21 @@ const SLOT_LABEL = { head: 'head', top: 'top', bottom: 'bottom', underwear: 'und
 const slotLabel = x => (x.slots && x.slots.length > 1 ? x.slots : [x.slot]).map(s => SLOT_LABEL[s] || s).join(' + ');
 const statsSpan = list => list && list.length ? `<div class="t2">${list.map(x => `<span>${esc(x)}</span>`).join(' · ')}</div>` : '';
 const WEAR_LABEL = { wearing: 'wearing it', later: 'for later', kept: 'not her style' };
+// 0.14.2: throw a thing away — a second tap within a few seconds confirms
+let discardArm = null;
+function discardBtn(x) {
+  if (x.wear === 'wearing' || x.wearing) return '';
+  const armed = discardArm && discardArm.id === x.id && Date.now() - discardArm.t < 5000;
+  return button(armed ? 'Tap again to throw away' : '🗑', () => { if (armed) { discardArm = null; invAct('discardThing', x.id); } else { discardArm = { id: x.id, t: Date.now() }; renderShip(); } }, null, { cls: armed ? 'danger' : 'ghost' });
+}
 function wardrobeCard() {
   const o = SD.outfitView(state), her = esc(cs().character ? cs().character.name : 'Crew');
   if (!o.mine.length && !o.hers.length && !o.captain.length) return `<div class="card"><h3>Wardrobe</h3><p class="t2">Nothing to wear yet: clothes, gear, weapons and jewellery are made at the workbench.</p></div>`;
   let h = `<div class="card"><h3>Wardrobe</h3>`;
   h += `<p><b>You</b></p>` + (o.gear.captain.length ? `<p class="t2">Gear in all: ${o.gear.captain.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>` : '') + (o.mine.length ? o.mine.map(x => `<div class="item inv"><div class="row"><div><b${x.wearing ? '' : ''} data-notr>${esc(x.name)}</b><div class="t2">${esc(slotLabel(x))}${x.wearing ? ' · wearing it' : ''}</div>${statsSpan(x.stats)}</div><div class="act">` +
-    (x.wearing ? button('Take off', () => invAct('takeOff', 'captain', x.slot)) : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id))) + `</div></div></div>`).join('') : `<p class="t2">Nothing of yours to wear.</p>`);
+    (x.wearing ? button('Take off', () => invAct('takeOff', 'captain', x.slot)) : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id))) + discardBtn(x) + `</div></div></div>`).join('') : `<p class="t2">Nothing of yours to wear.</p>`);
   h += `<p style="margin-top:8px"><b>${her}</b>${o.danger ? ' · in danger: her work suit shows' : ''}</p>` + (o.gear.her.length ? `<p class="t2">Gear in all: ${o.gear.her.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>` : '') + (o.hers.length ? o.hers.map(x => `<div class="item inv"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${esc(slotLabel(x))} · ${esc(WEAR_LABEL[x.wear] || x.wear)}</div>${statsSpan(x.stats)}</div><div class="act">` +
-    (x.wear === 'wearing' ? '' : button('Ask her to wear it', () => { invAct('askToWear', x.id); if (typeof maybeReact === 'function') maybeReact(true); }, why('askToWear', x.id), { sub: x.intimate ? 'an intimate ask: dice' : 'a request: dice' })) + `</div></div></div>`).join('') :
+    (x.wear === 'wearing' ? '' : button('Ask her to wear it', () => { invAct('askToWear', x.id); if (typeof maybeReact === 'function') maybeReact(true); }, why('askToWear', x.id), { sub: x.intimate ? 'an intimate ask: dice' : 'a request: dice' })) + discardBtn(x) + `</div></div></div>`).join('') :
     `<p class="t2">She has nothing to wear from you yet. What you give her, she decides about herself.</p>`);
   return h + `<div class="why"></div></div>`;
 }

@@ -3698,6 +3698,21 @@ test('0.14.1 (owner 05.12): a category per slot at the workbench — bra, pantie
   assert.ok(SD.CRAFT.cats.earrings.takes.includes('crit'));
 });
 
+test('0.14.2 (owner 05.12): a thing to wear can be thrown away — gone, not sold; never while worn', () => {
+  const s = SD.newGame(5);
+  const mk = (owner, name) => SD.addItem(s, 'craft.bottom', 1, { unique: true, origin: 'crafted', owner, q: 2, cond: 100, rarity: 1, value: 30, name, looks: 'black shorts', tags: SD.CRAFT.cats.bottom.tags.concat(['handmade']), named: true });
+  const a = mk('her', 'Black shorts A'), b = mk('her', 'Black shorts B'), m = mk('captain', 'My shorts');
+  SD.putOn(SD.wardrobe(s).her, a); SD.wearItem(s, m.id);
+  const cr0 = s.credits;
+  assert.ok(!SD.discardThing(s, a.id).ok && /wearing/.test(SD.discardThing(s, a.id).reason), 'not while she wears it');
+  assert.ok(!SD.discardThing(s, m.id).ok, 'yours: take it off first');
+  const r = SD.discardThing(s, b.id);
+  assert.ok(r.ok && r.events[0].type === 'discarded' && !s.items.some(x => x.id === b.id) && s.credits === cr0, 'gone, no money');
+  assert.ok(/cleared Black shorts B out of your things/.test(SD.eventInfo(r.events[0])[1]));
+  SD.takeOff(s, 'captain', 'bottom'); assert.ok(SD.discardThing(s, m.id).ok);
+  assert.ok(!SD.discardThing(s, 9999).ok);
+});
+
 test('0.13.22 the English record of a thing: pictures read it, the screen keeps its own words; older things are listed for one batch; stockings are on her legs', () => {
   const s = SD.newGame(5);
   const st = SD.addItem(s, 'craft.shoes', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Панчохи з кришталем', looks: 'Напівпрозорі, мʼякі, з кришталиками по краю', tags: SD.CRAFT.cats.shoes.tags.concat(['handmade']), named: true });

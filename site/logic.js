@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.1.203';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.2.204';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1610,6 +1610,17 @@
     if (itemTagsOf(it).includes('explicit') && !(state.companion && state.companion.settings.adult)) return fail('That needs adult content (18+) switched on.');
     const W = wardrobe(state).captain, sl = putOn(W, it)[0];
     return { ok: true, events: [{ type: 'dressed', who: 'captain', name: itemName(it), slot: sl }] };
+  }
+  // 0.14.2 (owner 05.12: a pile of near-identical shorts in her drawer): a thing to wear can be thrown away — gone, not sold.
+  // Not while it is worn (take it off first; hers: she takes it off herself or is asked into something else).
+  function discardThing(state, itemId) {
+    const it = items(state).find(x => x.id === itemId && (x.owner === 'her' || x.owner === 'captain'));
+    if (!it || !slotOf(it)) return fail('That is not something to throw away here.');
+    const who = it.owner === 'her' ? 'her' : 'captain';
+    if (isWorn(state, who, it)) return fail(who === 'her' ? 'She is wearing it now.' : 'Take it off first.');
+    const name = itemName(it);
+    state.items = items(state).filter(x => x !== it);
+    return { ok: true, events: [{ type: 'discarded', who, name }] };
   }
   function takeOff(state, who, slot) {
     const W = wardrobe(state);
@@ -5682,6 +5693,7 @@
       case 'herDressed': return [1, `You changed into ${e.names.join(', ')} for the work ahead.`];
       case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'dressed': return [1, `The captain put on ${e.name}.`];
+      case 'discarded': return [0, e.who === 'her' ? `The captain cleared ${e.name} out of your things.` : `The captain threw away ${e.name}.`];
       case 'undressed': return [0, `The captain took off ${e.name}.`];
       case 'decor': return [1, e.placed ? `The captain put ${e.name} on display aboard.` : `The captain took ${e.name} down.`];
       case 'bought': return [0, `Bought ${ITEMS[e.item].name}.`];
@@ -6564,7 +6576,7 @@
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
+    OUTFIT, wardrobe, discardThing, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
