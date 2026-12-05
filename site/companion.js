@@ -296,7 +296,7 @@
     if (/(station|home|dock|станці|додому|станци|домой)/.test(t)) return 'station';
     return null;
   }
-  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo) {
+  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo, things) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
       `- persuade: convince her, change her mind, opinion or decision\n- request: ask her to do something, a favour, her time\n` +
@@ -322,6 +322,7 @@
       (herGo ? `${name} has just ${herGo}. If the captain says yes to that ("yes, let's go", "давай, летимо", "веди", "йду"), add "course":"her". ` : '') +
       `A course order alone is not an attempt.\n` +
       (acts && acts.length ? `Things the two of them can do aboard right now (key = what): ${acts.join('; ')}. If the captain proposes doing one of these together right now, or says yes to ${name}'s invitation to one of them ("let's play", "пішли грати", "давай кави"), add "activity":"<key>"; the game then decides, so do not also mark it as an attempt. Talking about it, a question or "later" is not an activity.\n` : '') +
+      (things && things.length ? `${name}'s own things to wear (n = thing): ${things.join('; ')}. If the captain asks ${name} to put on one of these, or to take off one she wears ("put on the red dress", "зніми светр", "сними куртку"), add "wear":{"n":<number>,"on":true|false}; the game rolls for it, so do not also mark it as an attempt. Only a thing from this list; a question, a joke or "later" is not a wear ask.\n` : '') +
       `Answer with JSON only, no other text: {"attempt":false} or {"attempt":true,"type":"<type>","size":1,"goal":"<key>"}`;
     const user = (recentLines ? `Recent conversation:\n${recentLines}\n\n` : '') + `The captain's new message:\n${text}`;
     return [{ role: 'system', content: sys }, { role: 'user', content: user }];
@@ -336,6 +337,7 @@
       if (j && j.appreciation === true) { extra.appreciation = true; if (j.tookAdvice === true) extra.tookAdvice = true; }
       if (j && typeof j.course === 'string' && (COURSE_TO.includes(j.course) || j.course === 'her')) extra.course = j.course;   // 0.12.6: her = the flight she suggested
       if (j && typeof j.activity === 'string' && /^[a-z_]{2,24}$/.test(j.activity)) extra.activity = j.activity;   // 0.11.5: the game checks it
+      if (j && j.wear && Number.isInteger(j.wear.n) && j.wear.n > 0 && typeof j.wear.on === 'boolean') extra.wear = { n: j.wear.n, on: j.wear.on };   // 0.14.5: the game checks it
       if (j && j.promise && PROMISE_TARGETS.includes(j.promise.what)) extra.promise = { what: j.promise.what, want: /^w\d+$/.test(j.promise.want || '') ? j.promise.want : null };
       if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return Object.assign({ attempt: false }, extra);
       return Object.assign({ attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) }, extra);
@@ -1293,7 +1295,11 @@
           const course = /has just (suggested flying|invited)/.test(sys) && /^\s*(yes|yeah|ok|okay|let's go|так|давай|ага|гаразд|летимо|полетіли|веди|йду|ходімо|да|летим|полетели|иду|пошли)(?![a-zа-яіїєґё])/i.test(msg) ? 'her' : courseKeywords(msg);
           const acts = (sys.match(/can do aboard right now \(key = what\): ([^\n]*)/) || [])[1] || '';
           const actKw = [['cards', 'play|грат|карт|сыгра|карты'], ['coffee', 'coffee|кав|кофе'], ['music', 'music|музик|музык']].find(([k, re]) => acts.includes(k + ' =') && new RegExp(re).test(msg.toLowerCase()));
-          if (course) j = { attempt: false, course };
+          const things = ((sys.match(/own things to wear \(n = thing\): ([^\n]*?)\. If the captain/) || [])[1] || '').split('; ').map(x => x.match(/^(\d+) = (.*) \((wearing|in her things)\)$/)).filter(Boolean);
+          const off = /take off|зніми|сними|роздягн|раздень/i.test(msg), on = /put on|wear|вдягни|одягни|надінь|надень|одень/i.test(msg);
+          const thing = (off || on) && things.find(t => t[3] === (off ? 'wearing' : 'in her things') && msg.toLowerCase().includes(t[2].toLowerCase().split(' ').pop()));
+          if (thing) j = { attempt: false, wear: { n: Number(thing[1]), on: !off } };
+          else if (course) j = { attempt: false, course };
           else if (actKw && !/\?\s*$/.test(msg)) j = { attempt: false, activity: actKw[0] };
           else if (/kiss|поцілу|поцелу/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' };
           else if (/excuse to be|привід бути|я шукаю|зізнаюсь/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 1, goal: 'confession' };
@@ -1442,11 +1448,11 @@
     }
 
     // Is this message an attempt (persuade / request / intimacy / risk / comfort)? A short, cheap call.
-    async function classify(text, openGoals, wishes, acts, herGo) {
+    async function classify(text, openGoals, wishes, acts, herGo, things) {
       // six recent lines, each cut to 300 chars: enough to know what words refer to, at about the same token cost
       const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-6)
         .map(m => Object.assign({}, m, { text: m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text })));
-      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo), { maxTokens: 120, temperature: 0 });
+      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo, things), { maxTokens: 120, temperature: 0 });
       return Object.assign(parseClassify(r.text), { cost: r.cost || 0, tokens: r.tokens || 0 });
     }
 
@@ -1458,13 +1464,15 @@
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
       let check = null, cls = null, extraCost = 0, appreciated = null;
       if (opt.decide) {
-        cls = await classify(text, opt.openGoals || [], opt.wishes || [], opt.acts || [], opt.herGo || null);
+        cls = await classify(text, opt.openGoals || [], opt.wishes || [], opt.acts || [], opt.herGo || null, opt.things || []);
         extraCost = cls.cost;
         if (cls.declines && opt.onDecline) opt.onDecline(cls.declines);
         if (cls.promise && opt.onPromise) opt.onPromise(cls.promise);
         if (cls.course && opt.onCourse) { const told = opt.onCourse(cls.course); if (told && told.length) events = (events || []).concat(told); }   // 0.11.3
         // 0.11.5: "let's play" starts the real thing; the game's own roll (or her idea) replaces a free-floating chat roll
         if (cls.activity && opt.onActivity) { const told = opt.onActivity(cls.activity); if (told) { events = (events || []).concat(told); cls.attempt = false; } }
+        // 0.14.5: «put on / take off that» — the game's own ask and roll; she plays its result in this reply
+        if (cls.wear && opt.onWear) { const d = opt.onWear(cls.wear); if (d) { events = (events || []).concat(d.events || []); if (d.check) check = d.check; if (d.rel) rel = d.rel; cls.attempt = false; } }
         if (cls.appreciation && !cls.attempt && opt.onAppreciate) appreciated = opt.onAppreciate({ tookAdvice: !!cls.tookAdvice });
         if (cls.attempt) {
           const d = opt.decide(cls) || {};

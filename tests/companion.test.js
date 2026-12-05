@@ -1409,6 +1409,32 @@ test('0.13.25 her yes held by the game is played as a yes: no lecture, no turnin
   assert.ok(!/crude/.test(C.checkPrompt({ type: 'intimacy', size: 3, goal: 'undress', outcome: 'refused', reasons: [] })), 'not for a no');
 });
 
+test('0.14.5: «take off / put on that» in chat — the classifier names her thing, the game rolls, she plays the result', async () => {
+  let cls = '', seen = '';
+  const llm = { async complete(msgs) {
+    if (msgs[0].content.startsWith('[TASK:CLASSIFY]')) { cls = msgs[0].content; return { text: '{"attempt":false,"wear":{"n":1,"on":false}}', cost: 0 }; }
+    seen = msgs.map(m => m.content).join('\n');
+    return { text: 'Fine.\n<meta>{"mood":"calm","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>', cost: 0 };
+  } };
+  const { s, comp } = setup(llm); s.time = 5000; s.companion.wants.active = [];
+  const jk = SD.addItem(s, 'craft.outerwear', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Old jacket', looks: 'an old jacket', tags: SD.CRAFT.cats.outerwear.tags.concat(['handmade']), named: true });
+  SD.putOn(SD.wardrobe(s).her, jk);
+  let got = null;
+  const onWear = w => { const r = SD.askWearChat(s, w); got = r; if (!r) return null; SD.recordEvents(s, r.events); return { check: r.check, events: SD.drainEvents(s) }; };
+  const things = SD.wearChoices(s).map(x => `${x.n} = ${x.name} (${x.worn ? 'wearing' : 'in her things'})`);
+  const r = await comp.chat('Зніми куртку', SD.getState(s), [], SD.relView(s), { decide: decideWith(s), onWear, things });
+  assert.ok(/own things to wear \(n = thing\): 1 = Old jacket \(wearing\)/.test(cls) && /"wear":\{"n"/.test(cls), 'the classifier is given her things');
+  assert.ok(got && got.events[0].type === 'askOff' && r.check && /take_off_outer/.test(r.check.goal), JSON.stringify(r.check));
+  assert.ok(/take off Old jacket/.test(seen), 'she hears the ask and its result');
+  assert.deepStrictEqual(C.parseClassify('{"attempt":false,"wear":{"n":"x","on":true}}'), { attempt: false }, 'a bad wear key is dropped');
+  // the stub hears it too
+  const u = setup(); u.s.time = 5000;
+  const sw = SD.addItem(u.s, 'craft.top', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Blue sweater', looks: 'a sweater', tags: SD.CRAFT.cats.top.tags.concat(['handmade']), named: true });
+  let w = null;
+  await u.comp.chat('Вдягни, будь ласка, sweater', SD.getState(u.s), [], SD.relView(u.s), { decide: decideWith(u.s), onWear: x => { w = x; return null; }, things: SD.wearChoices(u.s).map(x => `${x.n} = ${x.name} (${x.worn ? 'wearing' : 'in her things'})`) });
+  assert.deepStrictEqual(w, { n: 1, on: true });
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

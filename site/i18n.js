@@ -2205,6 +2205,8 @@ I18N.add('ru', {"Tap again to throw away": "Ещё раз — выбросить
 I18N.add('ru', {"You": "Ты", "Head & face": "Голова и лицо", "Body": "Тело", "Underwear": "Бельё", "Legs & feet": "Ноги", "Jewellery": "Украшения", "Gear": "Снаряжение", "{#a} on · {#b} more": "{a} надето · ещё {b}", "{#n} on": "{n} надето", "{#n} more": "ещё {n}", "nothing on": "ничего не надето", "{x} — barefoot": "{x} — босиком", "{x} — nothing": "{x} — ничего", "+{#n} more ▾": "ещё {n} ▾", "Show less ▴": "Свернуть ▴", "In danger: her work suit shows.": "Опасность: виден её рабочий костюм."});
 // 0.14.4
 I18N.add('ru', {"Thrown away: {x}. She changed back into her usual clothes.": "Выброшено: {x}. Она переоделась в своё обычное.", "Thrown away: {x}. She changed into {y}.": "Выброшено: {x}. Она переоделась в {y}.", "Thrown away: {x}. She changed out of it.": "Выброшено: {x}. Она это сняла.", "Not in the middle of this.": "Не посреди этого."});
+// 0.14.5
+I18N.add('ru', {"Ask her to take it off": "Попросить снять", "She is not wearing that.": "Она этого не носит.", "Not now: it is not safe.": "Не сейчас: опасно.", "{line} · she takes off {item}": "{line} · она снимает: {item}", "{name}: undressing is past her limits — no": "{name}: раздеваться — за её пределами, нет", "take off {x}": "снять: {x}", "undress {x}": "раздеть: {x}"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4227,3 +4229,5 @@ I18N.add('uk', {"Tap again to throw away": "Ще раз — викинути", "
 I18N.add('uk', {"You": "Ти", "Head & face": "Голова й обличчя", "Body": "Тіло", "Underwear": "Білизна", "Legs & feet": "Ноги", "Jewellery": "Прикраси", "Gear": "Спорядження", "{#a} on · {#b} more": "{a} вдягнено · ще {b}", "{#n} on": "{n} вдягнено", "{#n} more": "ще {n}", "nothing on": "нічого не вдягнено", "{x} — barefoot": "{x} — босоніж", "{x} — nothing": "{x} — нічого", "+{#n} more ▾": "ще {n} ▾", "Show less ▴": "Згорнути ▴", "In danger: her work suit shows.": "Небезпека: видно її робочий костюм."});
 // 0.14.4
 I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "Викинуто: {x}. Вона перевдяглася у своє звичне.", "Thrown away: {x}. She changed into {y}.": "Викинуто: {x}. Вона перевдяглася в {y}.", "Thrown away: {x}. She changed out of it.": "Викинуто: {x}. Вона це зняла.", "Not in the middle of this.": "Не посеред цього."});
+// 0.14.5
+I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She is not wearing that.": "Вона цього не носить.", "Not now: it is not safe.": "Не зараз: небезпечно.", "{line} · she takes off {item}": "{line} · вона знімає: {item}", "{name}: undressing is past her limits — no": "{name}: роздягатися — за її межами, ні", "take off {x}": "зняти: {x}", "undress {x}": "роздягнути: {x}"});

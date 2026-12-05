@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.4';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.5';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1683,7 +1683,45 @@
     commitAttempt(state);
     const yes = ck.outcome === 'success';
     if (yes) { putOn(wardrobe(state).her, it); it.wear = 'worn'; }
-    return { ok: true, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: ck.outcome, line: ck.line, yes }] };
+    return { ok: true, check: ck, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: ck.outcome, line: ck.line, yes }] };
+  }
+  // 0.14.5 (owner 05.12): the captain asks her to take a thing off. The code sizes the ask by what it bares: jewellery,
+  // shoes, an outer layer = a small request; a top, a bottom, a dress, a suit (down to her underwear), or underwear under
+  // clothes = intimacy size 2; underwear with nothing over it, an intimate piercing = size 3, only with 18+ on. Her yes
+  // takes it off (kept for later); the roll is hers, her limits and the consent line work as for any intimate ask.
+  function offSize(state, it) {
+    const W = wardrobe(state).her, sl = slotsOf(it).filter(x => W[x] === it.id), on = x => !!W[x] && W[x] !== it.id;
+    if (sl.some(x => OUTFIT.intimate.includes(x))) return 3;
+    if (sl.includes('bra') && !sl.includes('panties')) return on('top') || on('suit') ? 2 : 3;
+    if (sl.includes('panties') && !sl.includes('bra')) return on('bottom') || on('suit') ? 2 : 3;
+    if (sl.includes('bra')) return on('top') || on('suit') || on('bottom') ? 2 : 3;   // a set
+    if (sl.some(x => ['top', 'bottom', 'suit'].includes(x)) || itemTagsOf(it).includes('explicit')) return 2;
+    return 1;
+  }
+  function askTakeOff(state, itemId) {
+    const it = items(state).find(x => x.id === itemId && x.owner === 'her');
+    if (!it || !isWorn(state, 'her', it)) return fail('She is not wearing that.');
+    if (inDangerNow(state)) return fail('Not now: it is not safe.');
+    if ((state.act && state.act.type === 'together') || (state.together && state.together.strip)) return fail('Not in the middle of this.');
+    const size = offSize(state, it);
+    if (size === 3 && !(state.companion && state.companion.settings && state.companion.settings.adult)) return fail('That needs adult content (18+) switched on.');
+    if (size > 1 && herLimits(state).includes('strip')) return { ok: true, events: [{ type: 'askOff', itemId, name: itemName(it), outcome: 'refused', line: `${companionName(state)}: undressing is past her limits — no`, yes: false, limit: 'strip', size }] };
+    const ck = resolveAttempt(state, size === 1 ? { attempt: true, type: 'request', size: 1, goal: 'take_off_' + slotOf(it) } : { attempt: true, type: 'intimacy', size, goal: 'undress_' + slotOf(it) });
+    commitAttempt(state);
+    const yes = ck.outcome === 'success';
+    if (yes) { offId(wardrobe(state).her, it.id); it.wear = 'later'; }
+    return { ok: true, check: ck, events: [{ type: 'askOff', itemId, name: itemName(it), outcome: ck.outcome, line: ck.line, yes, size }] };
+  }
+  // what the chat classifier may name: her things, numbered, with whether she wears them
+  function wearChoices(state) {
+    return items(state).filter(x => x.owner === 'her' && slotOf(x)).map((x, i) => ({ n: i + 1, id: x.id, name: itemName(x), worn: isWorn(state, 'her', x) }));
+  }
+  // the classifier said «put on / take off thing n»: the matching ask, or null when it names nothing real
+  function askWearChat(state, w) {
+    const x = w && wearChoices(state).find(c => c.n === w.n);
+    if (!x || (w.on ? x.worn : !x.worn)) return null;
+    const r = w.on ? askToWear(state, x.id) : askTakeOff(state, x.id);
+    return r.ok ? r : null;
   }
   // 0.8.1: what the gear does (small, capped): armour on her — a shorter injury and less fight stress; work clothes on her —
   // a little more help; armour on the captain — a fracture burst hits a little softer; work clothes on him — a little faster drilling.
@@ -5733,6 +5771,7 @@
         return [e.idea || e.chat ? 1 : 0, `You and the captain began: ${e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes).' : e.idea === 'wish' ? ' (what you wanted).' : '.') +
           (e.tried ? ` You tried on ${e.tried.join(', ')}` + (e.wore ? ` and kept ${e.wore} on.` : '.') : '')];
       case 'herDressed': return [1, `You changed into ${e.names.join(', ')} for the work ahead.`];
+      case 'askOff': return [2, e.yes ? `The captain asked you to take off ${e.name}, and you agreed: you took it off (it is in your things).` : `The captain asked you to take off ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'dressed': return [1, `The captain put on ${e.name}.`];
       case 'discarded': return [0, e.who === 'her' ? (e.worn ? `The captain threw away ${e.name}, the thing you were wearing; you changed ${e.into === 'usual' ? 'back into your usual clothes' : e.into ? 'into ' + e.into : 'out of it'}.` : `The captain cleared ${e.name} out of your things.`) : `The captain threw away ${e.name}.`];
@@ -5847,6 +5886,7 @@
       case 'scanned': return null;
       case 'crafted': return e.line + (e.outcome === 'fail' ? ' · part of the materials spoilt' : '');
       case 'askWear': return e.line + (e.yes ? ` · she puts on ${e.name}` : '');
+      case 'askOff': return e.line + (e.yes ? ` · she takes off ${e.name}` : '');
       case 'herDressed': return `${name} changed into ${e.names.join(', ')}.`;
       case 'togetherNo': return `${e.line} · ${name} says not now`;
       case 'cabinAsk': return `${e.line} · ` + (e.yes ? `${name} lets you in` : `${name}: not tonight`) + (e.moment ? ` · a moment: ${e.moment}` : '');
@@ -5887,7 +5927,8 @@
         extra = extra || {};
         if (!extra.note) { const n = eventNote(state, e); if (n) extra.note = n; }
         if (e.fact && !extra.fact) extra.fact = e.fact;   // 0.9.2: any event may carry a memory (a moment, a secret)
-        if (e.type === 'crafted' || e.type === 'askWear') extra.noteKind = 'roll';
+        if (e.type === 'crafted' || e.type === 'askWear' || e.type === 'askOff') extra.noteKind = 'roll';
+        if (e.type === 'askOff' && e.size > 1) extra.close = true;   // 0.14.5
         if (e.type === 'herDressed' || e.type === 'together' || e.type === 'contractDone') extra.noteKind = 'want';
         if (e.type === 'togetherNo' || e.type === 'cabinAsk' || (e.type === 'cabinShare' && e.line)) extra.noteKind = 'roll';
         if (e.type === 'cabinOffer' || e.type === 'cabinShare' && e.yes) extra.noteKind = 'want';
@@ -6618,7 +6659,7 @@
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, discardThing, wardrobeZones, WARD_ZONES, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
+    OUTFIT, wardrobe, discardThing, wardrobeZones, WARD_ZONES, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, askTakeOff, offSize, wearChoices, askWearChat, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,

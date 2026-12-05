@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.14.4.207** · throw away what she is wearing too (she changes, never left undressed by it) · 2026-12-05
+Build: **0.14.5.208** · ask her to put on / take off her things, from the wardrobe or in chat (dice) · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.14.4) at a glance
+## The game today (0.14.5) at a glance
+- **Ask her to take it off / put it on (0.14.5, owner's idea 05.12):** her worn things have «Ask her to take it off». The code sizes the ask by what it bares: jewellery, shoes, an outer layer = a small request; a top, a bottom, a dress, a suit, or underwear under clothes = intimacy size 2; underwear with nothing over it or an intimate piercing = size 3, only with 18+ on. Her yes takes it off (kept for later); her limit «strip» is a no with no roll; the consent line (drunk) and «her yes holds» work as for any intimate ask; not in danger, not during a try-on or strip Speed. In chat the classifier is given her things, numbered: «зніми куртку», «вдягни сукню» become the same game ask and roll, and she plays the result in her reply.
 - **Throw away what she wears (0.14.4, owner 05.12):** her worn things have 🗑 too. She changes off-screen: into a thing of hers kept «for later» for that place, or, if she would be left without a top or a bottom, back into her usual clothes (the button never undresses her). Not during a try-on or strip Speed. Her memory: the captain threw away what she was wearing and what she changed into.
 - **The wardrobe by zone (0.14.3, owner-approved mockup):** a You / her toggle on top, then zones Head & face · Body · Underwear · Legs & feet · Jewellery · Gear. Each zone header says «N on · M more» and folds on a tap (Gear starts folded while nothing there is on). Worn things first (a dress or a set once, with a teal edge and both slots), an empty head / bare feet row when nothing in that zone is worn, then the spares of that zone: 3 shown, «+N more ▾» for the rest. Buttons sit side by side: Wear / Ask her to wear it + 🗑.
 - **Throw things away (0.14.2, owner 05.12: a pile of near-identical shorts in her drawer):** every thing to wear in the wardrobe (hers and yours) has 🗑; a second tap within 5 s («Tap again to throw away») removes it for good, no money. Not while it is worn (hers: she is wearing it; yours: take it off first). Her memory notes that the captain cleared it out of her things. Pictures of looks stay until deleted on the face screen.
@@ -71,7 +72,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-- Owner's queue 05.12, in this order: **0.14.0** ✓ new slots; **0.14.1** ✓ new workbench categories; **0.14.2** ✓ throw things away; **0.14.3** ✓ the wardrobe screen grouped; **0.14.4** ✓ throw away what she wears; next: **she dresses / undresses / changes from her own things** when the captain asks (a request roll, intimacy-sized for undressing, her limits a no, the consent line) or the situation calls for it (a code-checked, capped meta proposal) — the code changes the wardrobe, the picture follows; then photos in the faces export / import.
+- Owner's queue 05.12, in this order: **0.14.0** ✓ new slots; **0.14.1** ✓ new workbench categories; **0.14.2** ✓ throw things away; **0.14.3** ✓ the wardrobe screen grouped; **0.14.4** ✓ throw away what she wears; **0.14.5** ✓ she puts on / takes off at the captain's ask (wardrobe and chat); next: she changes on her own when the situation calls for it (a capped meta proposal, code-checked); **she dresses / undresses / changes from her own things** when the captain asks (a request roll, intimacy-sized for undressing, her limits a no, the consent line) or the situation calls for it (a code-checked, capped meta proposal) — the code changes the wardrobe, the picture follows; then photos in the faces export / import.
 - Photos next: photos in the faces export / import (after the 0.14 steps); maybe show the English record on screen when the interface language differs from the one a thing was made in; later maybe she sends a photo herself at a special moment (with a limit), a captain face reference.
 - Faces next (owner 05.12, agreed plan): 0.13.16 ✓ the face screen; 0.13.17 ✓ export / import of a face or of all pictures to one file (`.spacedream-pics`, JSON with the pictures inside; never inside the save; a warning about 18+ pictures; import merges, no duplicates) — the «prefab» for the phone; 0.13.18 ✓ «Draw ahead»: the PC draws likely looks while idle (worn sets, each new item, try-on / 18+ looks, a second version), off by default, with a limit, paused by any picture the player asks for. Maybe a non-18+ pack of the built-in Lyra on the site later; never an 18+ one.
 - Richer intimate scenes (owner 05.12, screenshot of a chat with deepseek-v4-flash): with 18+ on, explicit scenes come out short and dry (215 of 1500 tokens, ended by the model; not the brief mode, which a check already turns off) and the model avoids some words. Ideas: an 18+ scene-style block in `buildPrompt` when the line is intimate (a check of an intimate kind, `closeNow`, an adult activity): sensory detail, her feelings and body reactions, pacing, explicit words allowed, a longer reply; maybe a per-mode model choice (a less reserved model for 18+ scenes) and a check that the hard bans stay in code. Not started.
@@ -134,6 +135,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.14.5 — ask her to put on / take off (owner 05.12)
+- logic `offSize`, `askTakeOff` (event `askOff`, close when size > 1), `wearChoices`, `askWearChat`; `askToWear` returns `check`. companion: `classifyPrompt` `things` → `wear: {n, on}` (`parseClassify`, stub), `chat` option `onWear`. UI `offBtn`; in chat the roll line comes with her answer. Tests: logic 242 (+1), companion 103 (+1), i18n 13.
 
 ## 0.14.4 — throw away what she wears (owner 05.12)
 - logic `discardThing` takes her worn thing (event `discarded` with `worn`, `into`: a thing for later / 'usual' / null); UI `discardBtn` on her worn rows. Tests: logic 241 (+1), companion 102, i18n 13.

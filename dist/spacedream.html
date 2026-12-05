@@ -2556,6 +2556,8 @@ I18N.add('ru', {"Tap again to throw away": "Ещё раз — выбросить
 I18N.add('ru', {"You": "Ты", "Head & face": "Голова и лицо", "Body": "Тело", "Underwear": "Бельё", "Legs & feet": "Ноги", "Jewellery": "Украшения", "Gear": "Снаряжение", "{#a} on · {#b} more": "{a} надето · ещё {b}", "{#n} on": "{n} надето", "{#n} more": "ещё {n}", "nothing on": "ничего не надето", "{x} — barefoot": "{x} — босиком", "{x} — nothing": "{x} — ничего", "+{#n} more ▾": "ещё {n} ▾", "Show less ▴": "Свернуть ▴", "In danger: her work suit shows.": "Опасность: виден её рабочий костюм."});
 // 0.14.4
 I18N.add('ru', {"Thrown away: {x}. She changed back into her usual clothes.": "Выброшено: {x}. Она переоделась в своё обычное.", "Thrown away: {x}. She changed into {y}.": "Выброшено: {x}. Она переоделась в {y}.", "Thrown away: {x}. She changed out of it.": "Выброшено: {x}. Она это сняла.", "Not in the middle of this.": "Не посреди этого."});
+// 0.14.5
+I18N.add('ru', {"Ask her to take it off": "Попросить снять", "She is not wearing that.": "Она этого не носит.", "Not now: it is not safe.": "Не сейчас: опасно.", "{line} · she takes off {item}": "{line} · она снимает: {item}", "{name}: undressing is past her limits — no": "{name}: раздеваться — за её пределами, нет", "take off {x}": "снять: {x}", "undress {x}": "раздеть: {x}"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4578,6 +4580,8 @@ I18N.add('uk', {"Tap again to throw away": "Ще раз — викинути", "
 I18N.add('uk', {"You": "Ти", "Head & face": "Голова й обличчя", "Body": "Тіло", "Underwear": "Білизна", "Legs & feet": "Ноги", "Jewellery": "Прикраси", "Gear": "Спорядження", "{#a} on · {#b} more": "{a} вдягнено · ще {b}", "{#n} on": "{n} вдягнено", "{#n} more": "ще {n}", "nothing on": "нічого не вдягнено", "{x} — barefoot": "{x} — босоніж", "{x} — nothing": "{x} — нічого", "+{#n} more ▾": "ще {n} ▾", "Show less ▴": "Згорнути ▴", "In danger: her work suit shows.": "Небезпека: видно її робочий костюм."});
 // 0.14.4
 I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "Викинуто: {x}. Вона перевдяглася у своє звичне.", "Thrown away: {x}. She changed into {y}.": "Викинуто: {x}. Вона перевдяглася в {y}.", "Thrown away: {x}. She changed out of it.": "Викинуто: {x}. Вона це зняла.", "Not in the middle of this.": "Не посеред цього."});
+// 0.14.5
+I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She is not wearing that.": "Вона цього не носить.", "Not now: it is not safe.": "Не зараз: небезпечно.", "{line} · she takes off {item}": "{line} · вона знімає: {item}", "{name}: undressing is past her limits — no": "{name}: роздягатися — за її межами, ні", "take off {x}": "зняти: {x}", "undress {x}": "роздягнути: {x}"});
 
 </script>
 <script>
@@ -4586,7 +4590,7 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.4.207';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.5.208';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -6266,7 +6270,45 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
     commitAttempt(state);
     const yes = ck.outcome === 'success';
     if (yes) { putOn(wardrobe(state).her, it); it.wear = 'worn'; }
-    return { ok: true, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: ck.outcome, line: ck.line, yes }] };
+    return { ok: true, check: ck, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: ck.outcome, line: ck.line, yes }] };
+  }
+  // 0.14.5 (owner 05.12): the captain asks her to take a thing off. The code sizes the ask by what it bares: jewellery,
+  // shoes, an outer layer = a small request; a top, a bottom, a dress, a suit (down to her underwear), or underwear under
+  // clothes = intimacy size 2; underwear with nothing over it, an intimate piercing = size 3, only with 18+ on. Her yes
+  // takes it off (kept for later); the roll is hers, her limits and the consent line work as for any intimate ask.
+  function offSize(state, it) {
+    const W = wardrobe(state).her, sl = slotsOf(it).filter(x => W[x] === it.id), on = x => !!W[x] && W[x] !== it.id;
+    if (sl.some(x => OUTFIT.intimate.includes(x))) return 3;
+    if (sl.includes('bra') && !sl.includes('panties')) return on('top') || on('suit') ? 2 : 3;
+    if (sl.includes('panties') && !sl.includes('bra')) return on('bottom') || on('suit') ? 2 : 3;
+    if (sl.includes('bra')) return on('top') || on('suit') || on('bottom') ? 2 : 3;   // a set
+    if (sl.some(x => ['top', 'bottom', 'suit'].includes(x)) || itemTagsOf(it).includes('explicit')) return 2;
+    return 1;
+  }
+  function askTakeOff(state, itemId) {
+    const it = items(state).find(x => x.id === itemId && x.owner === 'her');
+    if (!it || !isWorn(state, 'her', it)) return fail('She is not wearing that.');
+    if (inDangerNow(state)) return fail('Not now: it is not safe.');
+    if ((state.act && state.act.type === 'together') || (state.together && state.together.strip)) return fail('Not in the middle of this.');
+    const size = offSize(state, it);
+    if (size === 3 && !(state.companion && state.companion.settings && state.companion.settings.adult)) return fail('That needs adult content (18+) switched on.');
+    if (size > 1 && herLimits(state).includes('strip')) return { ok: true, events: [{ type: 'askOff', itemId, name: itemName(it), outcome: 'refused', line: `${companionName(state)}: undressing is past her limits — no`, yes: false, limit: 'strip', size }] };
+    const ck = resolveAttempt(state, size === 1 ? { attempt: true, type: 'request', size: 1, goal: 'take_off_' + slotOf(it) } : { attempt: true, type: 'intimacy', size, goal: 'undress_' + slotOf(it) });
+    commitAttempt(state);
+    const yes = ck.outcome === 'success';
+    if (yes) { offId(wardrobe(state).her, it.id); it.wear = 'later'; }
+    return { ok: true, check: ck, events: [{ type: 'askOff', itemId, name: itemName(it), outcome: ck.outcome, line: ck.line, yes, size }] };
+  }
+  // what the chat classifier may name: her things, numbered, with whether she wears them
+  function wearChoices(state) {
+    return items(state).filter(x => x.owner === 'her' && slotOf(x)).map((x, i) => ({ n: i + 1, id: x.id, name: itemName(x), worn: isWorn(state, 'her', x) }));
+  }
+  // the classifier said «put on / take off thing n»: the matching ask, or null when it names nothing real
+  function askWearChat(state, w) {
+    const x = w && wearChoices(state).find(c => c.n === w.n);
+    if (!x || (w.on ? x.worn : !x.worn)) return null;
+    const r = w.on ? askToWear(state, x.id) : askTakeOff(state, x.id);
+    return r.ok ? r : null;
   }
   // 0.8.1: what the gear does (small, capped): armour on her — a shorter injury and less fight stress; work clothes on her —
   // a little more help; armour on the captain — a fracture burst hits a little softer; work clothes on him — a little faster drilling.
@@ -10316,6 +10358,7 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
         return [e.idea || e.chat ? 1 : 0, `You and the captain began: ${e.name.toLowerCase()}` + (e.idea === 'offer' ? ' (your own idea: the captain said yes).' : e.idea === 'wish' ? ' (what you wanted).' : '.') +
           (e.tried ? ` You tried on ${e.tried.join(', ')}` + (e.wore ? ` and kept ${e.wore} on.` : '.') : '')];
       case 'herDressed': return [1, `You changed into ${e.names.join(', ')} for the work ahead.`];
+      case 'askOff': return [2, e.yes ? `The captain asked you to take off ${e.name}, and you agreed: you took it off (it is in your things).` : `The captain asked you to take off ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'dressed': return [1, `The captain put on ${e.name}.`];
       case 'discarded': return [0, e.who === 'her' ? (e.worn ? `The captain threw away ${e.name}, the thing you were wearing; you changed ${e.into === 'usual' ? 'back into your usual clothes' : e.into ? 'into ' + e.into : 'out of it'}.` : `The captain cleared ${e.name} out of your things.`) : `The captain threw away ${e.name}.`];
@@ -10430,6 +10473,7 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
       case 'scanned': return null;
       case 'crafted': return e.line + (e.outcome === 'fail' ? ' · part of the materials spoilt' : '');
       case 'askWear': return e.line + (e.yes ? ` · she puts on ${e.name}` : '');
+      case 'askOff': return e.line + (e.yes ? ` · she takes off ${e.name}` : '');
       case 'herDressed': return `${name} changed into ${e.names.join(', ')}.`;
       case 'togetherNo': return `${e.line} · ${name} says not now`;
       case 'cabinAsk': return `${e.line} · ` + (e.yes ? `${name} lets you in` : `${name}: not tonight`) + (e.moment ? ` · a moment: ${e.moment}` : '');
@@ -10470,7 +10514,8 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
         extra = extra || {};
         if (!extra.note) { const n = eventNote(state, e); if (n) extra.note = n; }
         if (e.fact && !extra.fact) extra.fact = e.fact;   // 0.9.2: any event may carry a memory (a moment, a secret)
-        if (e.type === 'crafted' || e.type === 'askWear') extra.noteKind = 'roll';
+        if (e.type === 'crafted' || e.type === 'askWear' || e.type === 'askOff') extra.noteKind = 'roll';
+        if (e.type === 'askOff' && e.size > 1) extra.close = true;   // 0.14.5
         if (e.type === 'herDressed' || e.type === 'together' || e.type === 'contractDone') extra.noteKind = 'want';
         if (e.type === 'togetherNo' || e.type === 'cabinAsk' || (e.type === 'cabinShare' && e.line)) extra.noteKind = 'roll';
         if (e.type === 'cabinOffer' || e.type === 'cabinShare' && e.yes) extra.noteKind = 'want';
@@ -11201,7 +11246,7 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, discardThing, wardrobeZones, WARD_ZONES, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
+    OUTFIT, wardrobe, discardThing, wardrobeZones, WARD_ZONES, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, askTakeOff, offSize, wearChoices, askWearChat, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
@@ -11528,7 +11573,7 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
     if (/(station|home|dock|станці|додому|станци|домой)/.test(t)) return 'station';
     return null;
   }
-  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo) {
+  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo, things) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
       `- persuade: convince her, change her mind, opinion or decision\n- request: ask her to do something, a favour, her time\n` +
@@ -11554,6 +11599,7 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
       (herGo ? `${name} has just ${herGo}. If the captain says yes to that ("yes, let's go", "давай, летимо", "веди", "йду"), add "course":"her". ` : '') +
       `A course order alone is not an attempt.\n` +
       (acts && acts.length ? `Things the two of them can do aboard right now (key = what): ${acts.join('; ')}. If the captain proposes doing one of these together right now, or says yes to ${name}'s invitation to one of them ("let's play", "пішли грати", "давай кави"), add "activity":"<key>"; the game then decides, so do not also mark it as an attempt. Talking about it, a question or "later" is not an activity.\n` : '') +
+      (things && things.length ? `${name}'s own things to wear (n = thing): ${things.join('; ')}. If the captain asks ${name} to put on one of these, or to take off one she wears ("put on the red dress", "зніми светр", "сними куртку"), add "wear":{"n":<number>,"on":true|false}; the game rolls for it, so do not also mark it as an attempt. Only a thing from this list; a question, a joke or "later" is not a wear ask.\n` : '') +
       `Answer with JSON only, no other text: {"attempt":false} or {"attempt":true,"type":"<type>","size":1,"goal":"<key>"}`;
     const user = (recentLines ? `Recent conversation:\n${recentLines}\n\n` : '') + `The captain's new message:\n${text}`;
     return [{ role: 'system', content: sys }, { role: 'user', content: user }];
@@ -11568,6 +11614,7 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
       if (j && j.appreciation === true) { extra.appreciation = true; if (j.tookAdvice === true) extra.tookAdvice = true; }
       if (j && typeof j.course === 'string' && (COURSE_TO.includes(j.course) || j.course === 'her')) extra.course = j.course;   // 0.12.6: her = the flight she suggested
       if (j && typeof j.activity === 'string' && /^[a-z_]{2,24}$/.test(j.activity)) extra.activity = j.activity;   // 0.11.5: the game checks it
+      if (j && j.wear && Number.isInteger(j.wear.n) && j.wear.n > 0 && typeof j.wear.on === 'boolean') extra.wear = { n: j.wear.n, on: j.wear.on };   // 0.14.5: the game checks it
       if (j && j.promise && PROMISE_TARGETS.includes(j.promise.what)) extra.promise = { what: j.promise.what, want: /^w\d+$/.test(j.promise.want || '') ? j.promise.want : null };
       if (!j || !j.attempt || !CHECK_TYPES.includes(j.type)) return Object.assign({ attempt: false }, extra);
       return Object.assign({ attempt: true, type: j.type, size: Math.max(1, Math.min(3, Math.round(Number(j.size) || 1))), goal: String(j.goal || 'general').slice(0, 40) }, extra);
@@ -12525,7 +12572,11 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
           const course = /has just (suggested flying|invited)/.test(sys) && /^\s*(yes|yeah|ok|okay|let's go|так|давай|ага|гаразд|летимо|полетіли|веди|йду|ходімо|да|летим|полетели|иду|пошли)(?![a-zа-яіїєґё])/i.test(msg) ? 'her' : courseKeywords(msg);
           const acts = (sys.match(/can do aboard right now \(key = what\): ([^\n]*)/) || [])[1] || '';
           const actKw = [['cards', 'play|грат|карт|сыгра|карты'], ['coffee', 'coffee|кав|кофе'], ['music', 'music|музик|музык']].find(([k, re]) => acts.includes(k + ' =') && new RegExp(re).test(msg.toLowerCase()));
-          if (course) j = { attempt: false, course };
+          const things = ((sys.match(/own things to wear \(n = thing\): ([^\n]*?)\. If the captain/) || [])[1] || '').split('; ').map(x => x.match(/^(\d+) = (.*) \((wearing|in her things)\)$/)).filter(Boolean);
+          const off = /take off|зніми|сними|роздягн|раздень/i.test(msg), on = /put on|wear|вдягни|одягни|надінь|надень|одень/i.test(msg);
+          const thing = (off || on) && things.find(t => t[3] === (off ? 'wearing' : 'in her things') && msg.toLowerCase().includes(t[2].toLowerCase().split(' ').pop()));
+          if (thing) j = { attempt: false, wear: { n: Number(thing[1]), on: !off } };
+          else if (course) j = { attempt: false, course };
           else if (actKw && !/\?\s*$/.test(msg)) j = { attempt: false, activity: actKw[0] };
           else if (/kiss|поцілу|поцелу/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' };
           else if (/excuse to be|привід бути|я шукаю|зізнаюсь/i.test(msg)) j = { attempt: true, type: 'intimacy', size: 1, goal: 'confession' };
@@ -12674,11 +12725,11 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
     }
 
     // Is this message an attempt (persuade / request / intimacy / risk / comfort)? A short, cheap call.
-    async function classify(text, openGoals, wishes, acts, herGo) {
+    async function classify(text, openGoals, wishes, acts, herGo, things) {
       // six recent lines, each cut to 300 chars: enough to know what words refer to, at about the same token cost
       const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-6)
         .map(m => Object.assign({}, m, { text: m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text })));
-      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo), { maxTokens: 120, temperature: 0 });
+      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo, things), { maxTokens: 120, temperature: 0 });
       return Object.assign(parseClassify(r.text), { cost: r.cost || 0, tokens: r.tokens || 0 });
     }
 
@@ -12690,13 +12741,15 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
       let check = null, cls = null, extraCost = 0, appreciated = null;
       if (opt.decide) {
-        cls = await classify(text, opt.openGoals || [], opt.wishes || [], opt.acts || [], opt.herGo || null);
+        cls = await classify(text, opt.openGoals || [], opt.wishes || [], opt.acts || [], opt.herGo || null, opt.things || []);
         extraCost = cls.cost;
         if (cls.declines && opt.onDecline) opt.onDecline(cls.declines);
         if (cls.promise && opt.onPromise) opt.onPromise(cls.promise);
         if (cls.course && opt.onCourse) { const told = opt.onCourse(cls.course); if (told && told.length) events = (events || []).concat(told); }   // 0.11.3
         // 0.11.5: "let's play" starts the real thing; the game's own roll (or her idea) replaces a free-floating chat roll
         if (cls.activity && opt.onActivity) { const told = opt.onActivity(cls.activity); if (told) { events = (events || []).concat(told); cls.attempt = false; } }
+        // 0.14.5: «put on / take off that» — the game's own ask and roll; she plays its result in this reply
+        if (cls.wear && opt.onWear) { const d = opt.onWear(cls.wear); if (d) { events = (events || []).concat(d.events || []); if (d.check) check = d.check; if (d.rel) rel = d.rel; cls.attempt = false; } }
         if (cls.appreciation && !cls.attempt && opt.onAppreciate) appreciated = opt.onAppreciate({ tookAdvice: !!cls.tookAdvice });
         if (cls.attempt) {
           const d = opt.decide(cls) || {};
@@ -13004,7 +13057,7 @@ function handle(events) {
       case 'hazard': line(LINES.hazard); sys(e.partial ? `The rock shifted: a knock, hull -${e.dmg}.` : `Hazard: hull -${e.dmg}` + (e.lostUnit ? ', 1 unit lost' : '')); if (e.worn && e.worn.length) sys(`Crates knocked about: ${e.worn.map(w => SD.ITEM_DEFS[w.def].name).join(', ')}.`); break;
       case 'rareFind': sys(`Rare find in the rock: ${SD.ITEM_DEFS[e.def].name} ×${e.qty}.`); break;
       case 'craftStart': sys('Work started at the workbench.'); break;
-      case 'askWear': sys(e.line); break;
+      case 'askWear': case 'askOff': if (!e.chat || e.limit) sys(e.line); break;   // 0.14.5: in chat the roll line comes with her answer
       case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '') + (e.tried ? ` · she tries on: ${e.tried.join(', ')}` : '') + (e.wore ? ` · she keeps on: ${e.wore}` : '') + (e.read ? ` · ${e.read.name}` : '')); if (e.scene && !e.speed && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;   // 0.11.7: the scene plays as it begins
       case 'roomBuilt': sys(`Fitted: ${e.name}.`); break;
       case 'togetherNo': sys(e.line); break;
@@ -14040,6 +14093,11 @@ function discardBtn(x) {
 // 0.14.3: the wardrobe grouped by body zone, one side at a time (you / her); zones fold on a tap, spares show 3 then «more»
 let wardSide = 'captain';
 const wardFold = {}, wardAll = {};
+// 0.14.5: ask her to take a thing off — the code sizes the ask (a request, or intimate) and rolls
+function offBtn(x) {
+  const it = state.items.find(i => i.id === x.id), size = it ? SD.offSize(state, it) : 1;
+  return button('Ask her to take it off', () => { invAct('askTakeOff', x.id); if (typeof maybeReact === 'function') maybeReact(true); }, why('askTakeOff', x.id), { sub: size > 1 ? 'an intimate ask: dice' : 'a request: dice' });
+}
 function wardrobeCard() {
   const o = SD.outfitView(state), her = esc(cs().character ? cs().character.name : 'Crew');
   if (!o.mine.length && !o.hers.length && !o.captain.length && !o.her.length) return `<div class="card"><h3>Wardrobe</h3><p class="t2">Nothing to wear yet: clothes, gear, weapons and jewellery are made at the workbench.</p></div>`;
@@ -14059,7 +14117,7 @@ function wardrobeCard() {
     h += `<div class="zh" data-zone="${z.key}">` + button(`${esc(z.name)} <span class="zc">${count}</span> <span class="zc">${open ? '▾' : '▸'}</span>`, () => { wardFold[k] = !open; renderShip(); }, null, { cls: 'zbtn' }) + `</div>`;
     if (!open) continue;
     for (const x of z.worn) h += row(x, esc(slotLabel(x)) + (isHer ? ' · wearing it' : ''),
-      isHer ? (x.mine ? discardBtn({ id: x.id, her: true }) : '') : button('Take off', () => invAct('takeOff', 'captain', x.slot)));
+      isHer ? (x.mine ? offBtn(x) + discardBtn({ id: x.id, her: true }) : '') : button('Take off', () => invAct('takeOff', 'captain', x.slot)));
     for (const sl of z.empty) h += `<div class="item inv empty"><div class="t2">${esc(SLOT_LABEL[sl] || sl)} ${sl === 'feet' ? '— barefoot' : '— nothing'}</div></div>`;
     const sp = wardAll[k] ? z.spare : z.spare.slice(0, 3);
     if (z.spare.length) h += `<div class="more">`;
@@ -14367,11 +14425,14 @@ async function sendChat(text, inputEl) {
     // 0.11.5: "let's play" — the game starts the real thing (its own roll, or none when it was her idea)
     const onActivity = key => { if (!SD.offerKeys(state).includes(key)) return null; const r = SD.startActivity(state, key); if (!r.ok) return null; r.events.forEach(e => { e.chat = true; });
       SD.recordEvents(state, r.events); actEvents = r.events; save(); return SD.drainEvents(state); };
+    // 0.14.5: «put it on / take it off» — the game's own ask about her own thing (dice, her limits); the result goes to her
+    const wearList = SD.wearChoices(state);
+    const onWear = w => { const r = SD.askWearChat(state, w); if (!r) return null; r.events.forEach(e => { e.chat = true; }); SD.recordEvents(state, r.events); actEvents = (actEvents || []).concat(r.events); save(); return { check: r.check || null, events: SD.drainEvents(state), rel: SD.relView(state) }; };
     const onAppreciate = a => { const r = SD.appreciate(state, a.tookAdvice); save(); return r && r.changes.length ? r : null; };
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: (p => !p ? null : p.what === 'go' ? 'suggested flying ' + p.desc : 'invited the captain to ' + p.desc.replace(/^the /, 'the '))(SD.pendingIdea(state)) });
+      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, onWear, things: wearList.map(x => `${x.n} = ${x.name} (${x.worn ? 'wearing' : 'in her things'})`), acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: (p => !p ? null : p.what === 'go' ? 'suggested flying ' + p.desc : 'invited the captain to ' + p.desc.replace(/^the /, 'the '))(SD.pendingIdea(state)) });
     addSpend(r.cost, 'chat');
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');

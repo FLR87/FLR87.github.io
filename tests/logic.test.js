@@ -3698,6 +3698,31 @@ test('0.14.1 (owner 05.12): a category per slot at the workbench — bra, pantie
   assert.ok(SD.CRAFT.cats.earrings.takes.includes('crit'));
 });
 
+test('0.14.5 (owner 05.12): ask her to take a thing off — sized by what it bares, 18+ for the last layer, her limits, a yes takes it off', () => {
+  const s = SD.newGame(5), W = SD.wardrobe(s); s.time = 5000;
+  s.companion.character = { name: 'Lyra' };
+  const mk = (cat, name) => SD.addItem(s, 'craft.' + cat, 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks: name, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true });
+  const jk = mk('outerwear', 'Jacket'), tee = mk('top', 'Tee'), br = mk('bra', 'Bra'), ear = mk('earrings', 'Hoops'), sh = mk('bottom', 'Shorts');
+  for (const x of [jk, tee, br, ear]) SD.putOn(W.her, x);
+  assert.strictEqual(SD.offSize(s, jk), 1); assert.strictEqual(SD.offSize(s, ear), 1);
+  assert.strictEqual(SD.offSize(s, tee), 2, 'down to her bra'); assert.strictEqual(SD.offSize(s, br), 2, 'a bra under a top');
+  assert.ok(!SD.askTakeOff(s, sh.id).ok, 'not worn');
+  let r = SD.askTakeOff(s, jk.id);
+  assert.ok(r.ok && r.check.type === 'request' && r.events[0].type === 'askOff');
+  if (r.events[0].yes) assert.ok(!SD.wornIds(W.her).includes(jk.id) && jk.wear === 'later');
+  W.her.top = null;   // the tee is gone: the bra is the last layer
+  assert.strictEqual(SD.offSize(s, br), 3);
+  assert.ok(!SD.askTakeOff(s, br.id).ok && /18\+/.test(SD.askTakeOff(s, br.id).reason), '18+ for the last layer');
+  s.companion.settings.adult = true;
+  r = SD.askTakeOff(s, br.id); assert.ok(r.ok && r.check.type === 'intimacy' && r.check.size === 3);
+  SD.putOn(W.her, tee);
+  s.companion.character.limits = ['strip'];
+  const lim = SD.askTakeOff(s, tee.id);
+  assert.ok(lim.ok && lim.events[0].limit === 'strip' && !lim.events[0].yes && !lim.check, 'a limit is a no, no roll');
+  assert.ok(SD.wearChoices(s).find(x => x.id === tee.id).worn);
+  assert.strictEqual(SD.askWearChat(s, { n: 99, on: true }), null, 'nothing real: nothing');
+});
+
 test('0.14.4 (owner 05.12): her worn thing can be thrown away — she changes, never left undressed by it', () => {
   const s = SD.newGame(5), W = SD.wardrobe(s);
   const mk = (cat, name, wear) => SD.addItem(s, 'craft.' + cat, 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks: name, wear, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true });
