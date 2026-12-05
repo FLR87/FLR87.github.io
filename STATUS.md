@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.224** · four stats, kits in three places; a PC model answers without thinking; game lines in the chat translated · 2026-12-05
+Build: **0.15.3.225** · four stats, kits in three places; a too-early no is light and says what opens it · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -104,7 +104,6 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
 
 ## Known issues / to watch
-- **Bug report to fix later (a friend's test, 05.12, Russian chat, stage «acquaintances»):** she wanted a rematch at Speed; the player offered a stake («if you lose, you show me your breasts»). The classifier made it intimacy `show breasts`, the game refused with no roll («too early for this (acquaintances)»), and the model kept to that firmly; the friend reads it as a hard soft-lock («the model dug in, and that's it»). To look at: whether a playful stake inside a game should be a hard stage refusal (maybe a counter-offer, or a pointer to what opens it: strip Speed needs 18+ and «close»), and whether the refusal line explains why and how it opens.
 - 0.11.0 moved every rock: an older save loses what was mined and scanned (the ship waits at the station, a journal notice says why). Balance of the bigger sector to watch in play: more rocks per sector (9-20, was 6-9), far fields cost up to ~30 fuel one way.
 - Browser test flake (test environment only): on file:// pages Chromium sometimes comes back from `page.reload()` with the localStorage of the first load. `SD_PAGE=../site/index.html node tests/ui.combat.js` fails about 1 in 4 runs because of it (it also did on 0.5.6); `ui.inventory` opens a fresh page instead. The one-file build and the real https site are not affected.
 - Rarity words in Ukrainian / Russian are feminine adjectives ("рідкісна", for «річ»); next to a masculine name ("Лід") they read a little stiff.
@@ -151,6 +150,10 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.3 (build 225) — a too-early no is light and says what opens it (a friend's test)
+- At «acquaintances» she wanted a rematch at Speed; the player offered a stake («if you lose, you show me your breasts»). The game refuses an intimate ask two stages early with no roll (by design), but the model played it as a hard, firm no and the friend read it as a soft-lock. Now the roll line says what opens it («too early for this (acquaintances; from close)»), the reason she gets says the same, and `checkPrompt` has its own block for `gated`: a light no with humour, no lecture, not offended, the game or talk goes on, a counter-offer that fits the stage is welcome; nothing of the ask happens, not even as a stake.
+- Tests: 256 logic + 109 companion + 14 i18n (+1).
 
 ## 0.15.3 (build 224) — the game's template lines in the chat are translated (a friend's screenshot)
 - A contact's line and her canned answer («The smelter does not wait. Neither do I.» / «Straight talk. I like that.») stayed English in a Russian interface although both have translations: the page translator skips every chat message (`.msg`, the model's and the player's words), so the game's own lines inside one were skipped too (since 0.10.1). Now such a line carries `data-tr` and is translated; her and the player's words are not. (These templates show when the exchange with a contact does not come from the model: Settings → «Templates», or the model's call failed.)

@@ -256,6 +256,13 @@
       'The captain is trying to get closer, intimately. You have had too much to drink for that: the answer is a soft, clear "not like this, not tonight". ' +
       'Not a rejection of the captain: you may be affectionate, ask to just sit together or be helped to bed, but nothing intimate happens. ' +
       'Never mention dice, rolls or the game. Put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
+    // 0.15.3 (a friend's test: a playful stake at Speed — «if you lose, show me» — at «acquaintances» was refused, and she
+    // dug in): too early is not a quarrel. A light no, no lecture; what you were doing together goes on; a counter-offer that
+    // fits where you are now is welcome
+    if (ck.gated) return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
+      `The captain proposes something intimate${goal && goal !== 'general' ? ` (${goal})` : ''}, maybe as a joke, a dare or a stake in a game. It is simply too early between you for that, so the answer is no: nothing of it happens, not even "with a condition" or "if I lose". ` +
+      'But it is not a quarrel and not pushy: refuse lightly, with humour or a tease, in a sentence or two, no lecture and no list of reasons. Do not get cold or offended, do not end the moment: whatever you were doing together (a game, a talk) goes on. ' +
+      'You may counter with something that fits where you are now (a silly stake, a dare, a favour) and you may let a smile say that one day things could be different. Never mention dice, rolls, stages or the game. Put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
     const verdict = ck.outcome === 'success'
       ? (ck.crit === 'success' ? 'YES, wholeheartedly: you go along with it gladly and it really works on you, in your own way and style.' : 'YES: you agree, or it works on you, in your own way and style.')
       : ck.outcome === 'partial'

@@ -2663,6 +2663,8 @@ I18N.add('ru', {
 });
 // 0.15.3: a PC model answers without thinking first
 I18N.add('ru', {"Let the model think before it answers (much slower; off: a model like Qwen3 is asked to answer at once)": "Разрешить модели думать перед ответом (намного медленнее; выключено: модель вроде Qwen3 просят отвечать сразу)"});
+// 0.15.3: a too-early refusal says from which stage it opens
+I18N.add('ru', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) — refused": "🎲 {what}: рано для этого ({s}; с этапа «{t}») — отказ"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4781,6 +4783,8 @@ I18N.add('uk', {
 });
 // 0.15.3: a PC model answers without thinking first
 I18N.add('uk', {"Let the model think before it answers (much slower; off: a model like Qwen3 is asked to answer at once)": "Дозволити моделі думати перед відповіддю (набагато повільніше; вимкнено: модель на кшталт Qwen3 просять відповідати одразу)"});
+// 0.15.3: a too-early refusal says from which stage it opens
+I18N.add('uk', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) — refused": "🎲 {what}: зарано для цього ({s}; з етапу «{t}») — відмова"});
 
 </script>
 <script>
@@ -4789,7 +4793,7 @@ I18N.add('uk', {"Let the model think before it answers (much slower; off: a mode
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.224';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.225';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -7785,12 +7789,12 @@ I18N.add('uk', {"Let the model think before it answers (much slower; off: a mode
 
     const reasons = mods.filter(m => outcome === 'success' ? m.v > 0 : outcome === 'refused' ? m.v < 0 : true)
       .sort((x, y) => Math.abs(y.v) - Math.abs(x.v)).slice(0, 4).map(m => m.why);
-    if (gated) reasons.unshift(`it is far too early in your relationship (${stage}) for this`);
+    if (gated) reasons.unshift(`it is far too early in your relationship (${stage}) for this; it could come once you are ${CHECK.stages[CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1]}`);
     const word = gated ? 'refused (too early)' : crit === 'success' ? 'critical success' : crit === 'fail' ? 'critical fail' : outcome === 'partial' ? 'not now' : outcome;
     const sign = v => (v < 0 ? ' − ' : ' + ') + Math.abs(v);
     const what = `${cap(a.type)} (${a.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')})`;   // shows how the classifier read the message
     const line = gated
-      ? `🎲 ${what}: too early for this (${stage}) — refused`
+      ? `🎲 ${what}: too early for this (${stage}; from ${CHECK.stages[CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1]}) — refused`   // 0.15.3: what opens it
       : `🎲 ${what}: ${d20}${mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${word}`;
     const changeText = Object.entries(changes).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ');
     const capText = outcome === 'success' && !changes[main] ? limitTag(state, [main]) : '';
@@ -11976,6 +11980,13 @@ I18N.add('uk', {"Let the model think before it answers (much slower; off: a mode
       'The captain is trying to get closer, intimately. You have had too much to drink for that: the answer is a soft, clear "not like this, not tonight". ' +
       'Not a rejection of the captain: you may be affectionate, ask to just sit together or be helped to bed, but nothing intimate happens. ' +
       'Never mention dice, rolls or the game. Put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
+    // 0.15.3 (a friend's test: a playful stake at Speed — «if you lose, show me» — at «acquaintances» was refused, and she
+    // dug in): too early is not a quarrel. A light no, no lecture; what you were doing together goes on; a counter-offer that
+    // fits where you are now is welcome
+    if (ck.gated) return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
+      `The captain proposes something intimate${goal && goal !== 'general' ? ` (${goal})` : ''}, maybe as a joke, a dare or a stake in a game. It is simply too early between you for that, so the answer is no: nothing of it happens, not even "with a condition" or "if I lose". ` +
+      'But it is not a quarrel and not pushy: refuse lightly, with humour or a tease, in a sentence or two, no lecture and no list of reasons. Do not get cold or offended, do not end the moment: whatever you were doing together (a game, a talk) goes on. ' +
+      'You may counter with something that fits where you are now (a silly stake, a dare, a favour) and you may let a smile say that one day things could be different. Never mention dice, rolls, stages or the game. Put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
     const verdict = ck.outcome === 'success'
       ? (ck.crit === 'success' ? 'YES, wholeheartedly: you go along with it gladly and it really works on you, in your own way and style.' : 'YES: you agree, or it works on you, in your own way and style.')
       : ck.outcome === 'partial'

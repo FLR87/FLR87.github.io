@@ -485,6 +485,9 @@ test('classifier sees open goals so the same ask keeps the same key; stub classi
   const { s, comp } = setup(C.stubLLM('Lyra'));
   const r = await comp.chat('Kiss me, Lyra', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
   assert.ok(r.check && r.check.gated, 'stub: a kiss at acquaintances is too early');
+  assert.ok(/\(acquaintances; from friends\) — refused/.test(r.check.line), '0.15.3: the line says what opens it: ' + r.check.line);
+  const p = C.checkPrompt(r.check);
+  assert.ok(/too early between you/.test(p) && /not a quarrel/.test(p) && /goes on/.test(p) && /not even "with a condition"/.test(p), '0.15.3: a light no that keeps the moment');
   const r2 = await comp.chat('How is the drill?', SD.getState(s), [], SD.relView(s), { decide: decideWith(s) });
   assert.strictEqual(r2.check, null);
 });

@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.224';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.225';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2999,12 +2999,12 @@
 
     const reasons = mods.filter(m => outcome === 'success' ? m.v > 0 : outcome === 'refused' ? m.v < 0 : true)
       .sort((x, y) => Math.abs(y.v) - Math.abs(x.v)).slice(0, 4).map(m => m.why);
-    if (gated) reasons.unshift(`it is far too early in your relationship (${stage}) for this`);
+    if (gated) reasons.unshift(`it is far too early in your relationship (${stage}) for this; it could come once you are ${CHECK.stages[CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1]}`);
     const word = gated ? 'refused (too early)' : crit === 'success' ? 'critical success' : crit === 'fail' ? 'critical fail' : outcome === 'partial' ? 'not now' : outcome;
     const sign = v => (v < 0 ? ' − ' : ' + ') + Math.abs(v);
     const what = `${cap(a.type)} (${a.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')})`;   // shows how the classifier read the message
     const line = gated
-      ? `🎲 ${what}: too early for this (${stage}) — refused`
+      ? `🎲 ${what}: too early for this (${stage}; from ${CHECK.stages[CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1]}) — refused`   // 0.15.3: what opens it
       : `🎲 ${what}: ${d20}${mods.map(m => `${sign(m.v)} (${m.label})`).join('')} = ${String(total).replace('-', '−')} vs ${dc} — ${word}`;
     const changeText = Object.entries(changes).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ');
     const capText = outcome === 'success' && !changes[main] ? limitTag(state, [main]) : '';

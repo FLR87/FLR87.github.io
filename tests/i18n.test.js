@@ -140,6 +140,12 @@ test('dictionaries are sound: every {value} in a translation exists in its key, 
   }
 });
 
+test('0.15.3: a too-early refusal says from which stage it opens, in both stages\' words', () => {
+  I18N.setLang('ru');
+  assert.strictEqual(I18N.tr('🎲 Intimacy (show breasts): too early for this (acquaintances; from close) — refused'), '🎲 Близость (show breasts): рано для этого (знакомые; с этапа «близкие») — отказ');
+  I18N.setLang('en');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

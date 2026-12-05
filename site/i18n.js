@@ -2306,6 +2306,8 @@ I18N.add('ru', {
 });
 // 0.15.3: a PC model answers without thinking first
 I18N.add('ru', {"Let the model think before it answers (much slower; off: a model like Qwen3 is asked to answer at once)": "Разрешить модели думать перед ответом (намного медленнее; выключено: модель вроде Qwen3 просят отвечать сразу)"});
+// 0.15.3: a too-early refusal says from which stage it opens
+I18N.add('ru', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) — refused": "🎲 {what}: рано для этого ({s}; с этапа «{t}») — отказ"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4424,3 +4426,5 @@ I18N.add('uk', {
 });
 // 0.15.3: a PC model answers without thinking first
 I18N.add('uk', {"Let the model think before it answers (much slower; off: a model like Qwen3 is asked to answer at once)": "Дозволити моделі думати перед відповіддю (набагато повільніше; вимкнено: модель на кшталт Qwen3 просять відповідати одразу)"});
+// 0.15.3: a too-early refusal says from which stage it opens
+I18N.add('uk', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) — refused": "🎲 {what}: зарано для цього ({s}; з етапу «{t}») — відмова"});

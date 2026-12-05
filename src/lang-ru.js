@@ -2116,3 +2116,5 @@ I18N.add('ru', {
 });
 // 0.15.3: a PC model answers without thinking first
 I18N.add('ru', {"Let the model think before it answers (much slower; off: a model like Qwen3 is asked to answer at once)": "Разрешить модели думать перед ответом (намного медленнее; выключено: модель вроде Qwen3 просят отвечать сразу)"});
+// 0.15.3: a too-early refusal says from which stage it opens
+I18N.add('ru', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) — refused": "🎲 {what}: рано для этого ({s}; с этапа «{t}») — отказ"});
