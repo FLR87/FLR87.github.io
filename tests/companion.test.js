@@ -1228,6 +1228,22 @@ test('0.13.7: comfyFill gives every required input the workflow leaves out its /
   assert.ok(!/Qwen-Image_ComfyUI|Lumina_Image_2\.0_Repackaged/.test(t), 'renamed HuggingFace repos');
 });
 
+test('0.13.8: the installer picks a folder (always a SpaceDream-ComfyUI folder), writes an uninstaller, pip keeps no cache', () => {
+  const t = require('fs').readFileSync(require('path').join(__dirname, '../tools/SpaceDream-ComfyUI-Setup.bat'), 'latin1');
+  assert.ok(/FolderBrowserDialog/.test(t) && /function Sd-Root/.test(t) && /\$root = Sd-Root \$base/.test(t));
+  assert.ok(/--no-cache-dir/.test(t));
+  const m = /\$UNINSTALL = @'\r\n([\s\S]*?)\r\n'@/.exec(t);
+  assert.ok(m, 'the uninstaller text');
+  const u = m[1].replace('#PS_MARK', '#PS' + 'START');
+  assert.strictEqual(u.split('#PS' + 'START').length, 2, 'one marker in the uninstaller');
+  assert.strictEqual(t.split('#PS' + 'START').length, 2, 'still one marker in the installer');
+  assert.ok(/& exit \/b/.test(u) && /cd \/d "%TEMP%"/.test(u), 'runs outside the folder it removes');
+  assert.ok(/-ne 'SpaceDream-ComfyUI'/.test(u) && /spacedream-pack\.txt/.test(u) && /Remove it\? \(y\/n\)/.test(u), 'only its own folder, only after a y');
+  const ps = u.slice(u.indexOf('#PS' + 'START')).replace(/'[^'\r\n]*'/g, "''").replace(/#[^\r\n]*/g, '');
+  for (const [o, c] of [['{', '}'], ['(', ')'], ['[', ']']]) assert.strictEqual(ps.split(o).length, ps.split(c).length, `uninstaller balanced ${o}${c}`);
+  assert.ok(/Uninstall SpaceDream ComfyUI\.bat/.test(t) && /To remove it all later/.test(t));
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

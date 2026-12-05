@@ -1,7 +1,8 @@
 @echo off
 rem SpaceDream - one-click ComfyUI for her pictures (Windows 10/11).
 rem Installs its own portable ComfyUI with the ComfyUI-GGUF node and an image-editing model chosen for your video card,
-rem and makes start shortcuts. Nothing outside the folder you pick is changed. The PowerShell part follows the marker line below.
+rem and makes start shortcuts. Everything goes into one folder named SpaceDream-ComfyUI (in the place you pick), with
+rem "Uninstall SpaceDream ComfyUI.bat" inside it. The PowerShell part follows the marker line below.
 setlocal
 set "SD_SELF=%~f0"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:SD_SELF); $i=$t.LastIndexOf('#PS'+'START'); Invoke-Expression $t.Substring($i)"
@@ -18,6 +19,61 @@ function Head($t) { Write-Host ''; Write-Host "== $t ==" -ForegroundColor Cyan }
 function Fail($t) { Write-Host ''; Write-Host "Stopped: $t" -ForegroundColor Red; throw 'SDSTOP' }
 function Ask($q, $def) { $a = Read-Host "$q [$def]"; if ([string]::IsNullOrWhiteSpace($a)) { $def } else { $a.Trim() } }
 function GB($bytes) { [math]::Round($bytes / 1GB, 1) }
+# Everything lives in a folder named SpaceDream-ComfyUI, so the uninstaller never removes more than that folder.
+function Sd-Root($p) {
+  $p = $p.Trim().Trim('"').TrimEnd('\')
+  if ((Split-Path $p -Leaf) -eq 'SpaceDream-ComfyUI') { return $p }
+  return (Join-Path $p 'SpaceDream-ComfyUI')
+}
+# The usual Windows folder window ('' when it cannot be shown or is cancelled)
+function Pick-Folder {
+  try {
+    Add-Type -AssemblyName System.Windows.Forms
+    $d = New-Object System.Windows.Forms.FolderBrowserDialog
+    $d.Description = 'Where to install: a folder named SpaceDream-ComfyUI is made inside the folder you pick.'
+    $d.ShowNewFolderButton = $true
+    $d.SelectedPath = $env:USERPROFILE
+    $top = New-Object System.Windows.Forms.Form
+    $top.TopMost = $true
+    $r = $d.ShowDialog($top)
+    $top.Dispose()
+    if ($r -eq [System.Windows.Forms.DialogResult]::OK) { return $d.SelectedPath }
+  } catch { Say "  (the folder window could not open: $($_.Exception.Message))" DarkYellow }
+  return ''
+}
+# The uninstaller written into the folder: it stops ComfyUI / the tunnel run from there, then removes the folder and the
+# shortcuts that point into it, only after a y on this PC and only if the folder holds spacedream-pack.txt.
+$UNINSTALL = @'
+@echo off
+rem SpaceDream - removes the ComfyUI the SpaceDream installer set up (this folder) and its desktop shortcuts.
+set "SD_SELF=%~f0"
+set "SD_ROOT=%~dp0"
+cd /d "%TEMP%"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:SD_SELF); $i=$t.LastIndexOf('#PS'+'START'); Invoke-Expression $t.Substring($i)" & exit /b
+#PS_MARK
+$ErrorActionPreference = 'Stop'
+$Host.UI.RawUI.WindowTitle = 'SpaceDream - remove ComfyUI'
+$root = $env:SD_ROOT.TrimEnd('\')
+function Done($t, $c) { Write-Host ''; Write-Host $t -ForegroundColor $c; Read-Host 'Press Enter to close' | Out-Null }
+try {
+  if ((Split-Path $root -Leaf) -ne 'SpaceDream-ComfyUI' -or -not (Test-Path (Join-Path $root 'spacedream-pack.txt'))) { Done "Not a folder made by the SpaceDream installer, nothing removed: $root" Red; return }
+  Write-Host 'Counting...'
+  $size = (Get-ChildItem -LiteralPath $root -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+  Write-Host ("This removes {0} ({1} GB): ComfyUI, the models and the start shortcuts." -f $root, [math]::Round($size / 1GB, 1)) -ForegroundColor White
+  if ((Read-Host 'Remove it? (y/n)') -notmatch '^[yY]') { Done 'Nothing removed.' Gray; return }
+  $run = Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase) }
+  foreach ($x in $run) { Write-Host "  stopping $($x.Name)"; Stop-Process -Id $x.ProcessId -Force -ErrorAction SilentlyContinue }
+  if ($run) { Start-Sleep -Seconds 2 }
+  $ws = New-Object -ComObject WScript.Shell
+  foreach ($l in Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Desktop')) -Filter '*.lnk' -ErrorAction SilentlyContinue) {
+    $to = $ws.CreateShortcut($l.FullName).TargetPath
+    if ($to -and $to.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $l.FullName -Force; Write-Host "  shortcut removed: $($l.Name)" }
+  }
+  Remove-Item -LiteralPath $root -Recurse -Force
+  if (Test-Path -LiteralPath $root) { throw 'some files are still there' }
+  Done 'Removed. Nothing of it is left on this PC.' Green
+} catch { Done "Error: $($_.Exception.Message) - close ComfyUI and run this again, or delete the folder by hand." Red }
+'@
 
 # Packs: an image-editing model that keeps her face from her reference picture, plus what it needs.
 # Files are looked up on HuggingFace when you install (by a name pattern), so a renamed file is still found.
@@ -97,7 +153,14 @@ try {
   $pack = $PACKS[$n - 1]
 
   Head 'Folder'
-  $root = Ask 'Install into' (Join-Path $env:USERPROFILE 'SpaceDream-ComfyUI')
+  Say 'Free space:'
+  Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | ForEach-Object { Say ("  {0}:  {1} GB free" -f $_.Name, (GB $_.Free)) }
+  $def = Join-Path $env:USERPROFILE 'SpaceDream-ComfyUI'
+  $base = ''
+  if ((Ask "Pick the place in a window? (n = type a path, or keep $def)" 'y') -match '^[yY]') { $base = Pick-Folder }
+  if (-not $base) { $base = Ask 'Install into' $def }
+  $root = Sd-Root $base
+  Say "Installing into: $root" White
   New-Item -ItemType Directory -Force -Path $root | Out-Null
   $drive = (Get-Item $root).PSDrive
   Say 'Looking up the model files on HuggingFace...'
@@ -133,7 +196,7 @@ try {
     Rename-Item (Join-Path $cu 'ComfyUI\custom_nodes\ComfyUI-GGUF-main') 'ComfyUI-GGUF'
     Remove-Item $zip -Force
   }
-  & $py -s -m pip install --disable-pip-version-check -r (Join-Path $node 'requirements.txt')
+  & $py -s -m pip install --disable-pip-version-check --no-cache-dir -r (Join-Path $node 'requirements.txt')
   if ($LASTEXITCODE -ne 0) { Fail 'could not install what ComfyUI-GGUF needs (pip).' }
 
   Head 'Model files'
@@ -166,6 +229,8 @@ try {
   }
   $packLines = @("pack=$($pack.key)", "gpu=$gpu", "vram=$vram") + @($files | ForEach-Object { "$($_.dir)/$($_.name)" })
   Set-Content -Path (Join-Path $root 'spacedream-pack.txt') -Encoding ASCII -Value $packLines
+  $un = Join-Path $root 'Uninstall SpaceDream ComfyUI.bat'
+  Set-Content -Path $un -Encoding ASCII -Value ($UNINSTALL.Replace('#PS_MARK', '#PS' + 'START') -split "\r?\n")
   $ws = New-Object -ComObject WScript.Shell
   foreach ($l in $links) {
     $sc = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) (([IO.Path]::GetFileNameWithoutExtension($l)) + '.lnk')))
@@ -176,6 +241,7 @@ try {
   Say 'Start "Start SpaceDream ComfyUI" on the desktop (the first start takes a while).' Green
   Say 'In the game: Settings -> Companion AI -> Her pictures -> ComfyUI, address http://127.0.0.1:8188, then "Check ComfyUI".' Green
   if ($tun) { Say 'On a phone: "Start with phone access", then put the https://....trycloudflare.com address into the game.' Green }
+  Say "To remove it all later: $un" White
 } catch {
   if ($_.Exception.Message -ne 'SDSTOP') { Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red }
 }
