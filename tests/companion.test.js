@@ -1104,7 +1104,7 @@ test('0.13.2: lookPrompt — the same woman from her reference, in her usual clo
   const u = C.lookPrompt(c, { kind: 'usual', parts: [], words: [] });
   assert.ok(u.ok && /same adult woman as in the reference image/.test(u.prompt) && /usual clothes: Casual geekwear/.test(u.prompt) && /Shoes that suit/.test(u.prompt));
   const w = C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'top' }, { slot: 'feet' }], words: ['a green jacket (top)', 'Dock Boots (on her feet)'] });
-  assert.ok(w.ok && /Now she wears: a green jacket \(top\), Dock Boots \(on her feet\)\./.test(w.prompt) && /Anything not listed is simple everyday clothing/.test(w.prompt) && !/Shoes that suit/.test(w.prompt));
+  assert.ok(w.ok && /Now she wears exactly these 2 things, each one clearly visible: 1\) a green jacket \(top\); 2\) Dock Boots \(on her feet\)\./.test(w.prompt) && /Anything not listed is simple everyday clothing/.test(w.prompt) && !/Shoes that suit/.test(w.prompt));
   assert.strictEqual(C.lookPrompt(c, { kind: 'base' }).ok, false);
   assert.strictEqual(C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'top' }], words: ['a shirt for a schoolgirl teen (top)'] }).ok, false);
 });
@@ -1203,7 +1203,7 @@ test('0.13.5: an explicit look is drawn as listed; nude lifts only the dressed p
 
 test('0.13.6: nothing on her feet in a worn look = barefoot; her usual clothes keep shoes', () => {
   const c = C.defaultCharacter();
-  assert.ok(/Barefoot\./.test(C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'top' }], words: ['a shirt (top)'] }).prompt));
+  assert.ok(/No shoes: barefoot\./.test(C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'top' }], words: ['a shirt (top)'] }).prompt));
   assert.ok(!/Barefoot/.test(C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'feet' }], words: ['boots (on her feet)'] }).prompt));
   assert.ok(/Shoes that suit/.test(C.lookPrompt(c, { kind: 'usual', parts: [], words: [] }).prompt));
 });
@@ -1350,6 +1350,20 @@ test('0.13.20 photo of the moment: the code builds the prompt from the game; a p
   // sizes reach the workflow
   const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v' };
   assert.deepStrictEqual([C.comfyWorkflow(d, { prompt: 'p', aspect: '3:2' }).lat.inputs.width, C.comfyWorkflow(d, { prompt: 'p', aspect: '1:1' }).lat.inputs.height, C.comfyWorkflow(d, { prompt: 'p' }).lat.inputs.width], [1248, 1024, 832]);
+});
+
+test('0.13.22 the English record: the workbench call asks for it in another language, a batch call fills older things; the picture prompt numbers every thing', () => {
+  const uk = C.craftNamePrompt({ catName: 'top', materials: ['fabric'], q: 2, tags: [] }, 'Ukrainian')[0].content, en = C.craftNamePrompt({ catName: 'top', materials: ['fabric'], q: 2, tags: [] }, 'English')[0].content;
+  assert.ok(/"en":\{/.test(uk) && !/"en"/.test(en));
+  const r = C.parseCraftName('{"name":"Бірюзова куртка","desc":"Пошита вручну.","looks":"Бірюзова куртка","en":{"name":"Teal jacket","desc":"Sewn by hand.","looks":"a teal flight jacket"}}');
+  assert.ok(r.name === 'Бірюзова куртка' && r.en.looks === 'a teal flight jacket');
+  assert.ok(!C.parseCraftName('{"name":"x","desc":"y","looks":"z","en":{"name":"a 16 year old schoolgirl outfit"}}').en, 'a bad record is left out');
+  const p = C.itemsEnPrompt([{ id: 7, name: 'Панчохи', desc: '', looks: 'напівпрозорі' }]);
+  assert.ok(p[0].content.startsWith('[TASK:ITEMSEN]') && /Панчохи/.test(p[1].content));
+  assert.deepStrictEqual(C.parseItemsEn('[{"id":7,"name":"Stockings","desc":"","looks":"sheer stockings"},{"id":99,"name":"x"}]', [7]), [{ id: 7, en: { name: 'Stockings', desc: '', looks: 'sheer stockings' } }]);
+  const c = C.defaultCharacter();
+  const lp = C.lookPrompt(c, { kind: 'worn', explicit: true, parts: [{ slot: 'bottom' }, { slot: 'feet', legs: true }, { slot: 'neck' }], words: ['black shorts (bottom)', 'sheer stockings (on her legs)', 'a crystal pendant (around her neck)'] }).prompt;
+  assert.ok(/exactly these 3 things, each one clearly visible: 1\) black shorts \(bottom\); 2\) sheer stockings \(on her legs\); 3\) a crystal pendant/.test(lp) && /No shoes: barefoot apart from what is on her legs\./.test(lp));
 });
 
 for (const [name, fn] of tests) {

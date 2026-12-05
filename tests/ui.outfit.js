@@ -83,7 +83,7 @@ function game(wear) {
     const b = bodies[before] || {};
     if (bodies.length !== before + 1) errors.push('the stand-in was not drawn: ' + (bodies.length - before));
     if (!/Now she wears: a simple bikini \(underwear\)/.test(b.prompt || '') || /Silk/.test(b.prompt || '')) errors.push('stand-in prompt: ' + (b.prompt || '').slice(0, 200));
-    if (!/Barefoot/.test(b.prompt || '')) errors.push('nothing on her feet is not barefoot');
+    if (!/No shoes: barefoot/.test(b.prompt || '')) errors.push('nothing on her feet is not barefoot');
   });
   console.log({ errors, requests: bodies.length });
   await browser.close();

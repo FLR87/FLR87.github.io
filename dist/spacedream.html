@@ -4552,7 +4552,7 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.21.195';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.22.197';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -5815,7 +5815,24 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
     const name = clean(r.name, CRAFT.nameMax);
     if (!name) return fail('No name.');
     it.name = name; it.desc = clean(r.desc, CRAFT.descMax) || it.desc; it.looks = clean(r.looks, CRAFT.looksMax) || null; it.named = true;
+    if (r.en) setItemEn(state, itemId, r.en);
     return { ok: true, events: [] };
+  }
+  // 0.13.22: a thing's English record { name, desc, looks }: what pictures and photos are drawn from; the screen keeps the words it was
+  // made with. Things made before have none until one batch call fills it (itemsNeedEn); a thing in plain English needs none.
+  function setItemEn(state, itemId, en) {
+    const it = items(state).find(x => x.id === itemId && x.unique);
+    if (!it || !en) return fail('Unknown item.');
+    const clean = (t, n) => String(t || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+    const e = { name: clean(en.name, CRAFT.nameMax), desc: clean(en.desc, CRAFT.descMax), looks: clean(en.looks, CRAFT.looksMax) };
+    if (!e.name && !e.looks) return fail('Nothing to keep.');
+    it.en = e;
+    return { ok: true, events: [] };
+  }
+  const NOT_EN = /[^\x00-\x7F‘’“”«»—–…·×é]/;
+  function itemsNeedEn(state) {
+    return items(state).filter(x => x.unique && x.named && !x.en && [x.name, x.desc, x.looks].some(t => t && NOT_EN.test(t)))
+      .map(x => ({ id: x.id, name: x.name, desc: x.desc || '', looks: x.looks || '' }));
   }
   function craftView(state) {
     const a = state.act && state.act.type === 'craft' ? state.act : null;
@@ -6180,7 +6197,9 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
   // Her visible things in words (their own looks, else the name) with where they sit; a thing tagged explicit is never
   // drawn (her picture goes no further than a swimsuit): with only such things on, the picture is her reference itself.
   // Nothing worn at all: her usual clothes from the character card. `key` names the look for the picture cache.
-  const LOOK_SLOT = { head: 'on her head', top: 'top', bottom: 'bottom', underwear: 'underwear', feet: 'on her feet', accessory: 'accessory', suit: 'suit',
+  // 0.13.22: stockings and the like sit on her legs whatever slot they take (owner 05.12: drawn as «on her feet», she came out barefoot)
+  const LEGWEAR = /\b(stockings?|tights|pantyhose|leggings|garters?|suspenders?|thigh[- ]highs?|knee[- ]highs?|fishnets?|socks?)\b|панчох|колгот|гетр|шкарпет|чулк|носк/i;
+  const LOOK_SLOT = { head: 'on her head', top: 'top', bottom: 'bottom', underwear: 'underwear', feet: 'on her feet', accessory: 'jewellery or accessory', suit: 'suit',
     helmet: 'helmet', hands: 'on her hands', neck: 'around her neck', ring: 'ring', ring2: 'ring', back: 'on her back', belt: 'belt', weapon: 'weapon', offhand: 'in her other hand', tool: 'tool' };
   // 0.13.6: an explicit thing that is not drawn as it is shows as the nearest modest thing of the same kind in the same
   // place (a bra -> a bikini top, lace leather shorts -> leather shorts, plain lingerie -> a simple bikini).
@@ -6210,18 +6229,20 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
     for (const x of o.shown) {
       const it = items(state).find(i => i.id === x.id), ex = !!it && itemTagsOf(it).includes('explicit');
       if (!it) { hidden++; continue; }
-      const desc = String(x.looks || x.name).replace(/\s+/g, ' ').trim().slice(0, 120);
+      const en = it.en || null;   // 0.13.22: the English record, when there is one
+      const desc = String((en && (en.looks || en.name)) || x.looks || x.name).replace(/\s+/g, ' ').trim().slice(0, 120);
+      const legs = LEGWEAR.test(desc) || LEGWEAR.test(String(x.name || ''));
       if (ex && !allow) {   // drawn as its modest stand-in, or not at all
         hidden++;
         const m = modestOf(desc, x.slot, itemTagsOf(it));
-        if (m) parts.push({ slot: x.slot, desc: m.slice(0, 120), modest: true });
+        if (m) parts.push({ slot: x.slot, desc: m.slice(0, 120), modest: true, legs: legs && LEGWEAR.test(m) });
         continue;
       }
-      parts.push({ slot: x.slot, desc, explicit: ex });
+      parts.push({ slot: x.slot, desc, explicit: ex, legs });
     }
     const kind = parts.length ? 'worn' : hidden ? 'base' : 'usual';
     const key = kind === 'worn' ? parts.map(p => p.slot + ':' + p.desc.toLowerCase()).sort().join('|') : '@' + kind;
-    return { kind, parts, words: parts.map(p => `${p.desc} (${LOOK_SLOT[p.slot] || p.slot})`), hidden, key, danger: o.danger, explicit: parts.some(p => p.explicit) };
+    return { kind, parts, words: parts.map(p => `${p.desc} (${p.legs ? 'on her legs' : LOOK_SLOT[p.slot] || p.slot})`), hidden, key, danger: o.danger, explicit: parts.some(p => p.explicit) };
   }
 
   // 0.13.18: the looks she is likely to show next, for drawing them ahead: what she wears now, then each of her other things
@@ -6275,7 +6296,7 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
     const stripOff = S && !S.over ? stripView(state).her.off : [];
     const bare = offSlots.filter(sl => PHOTO.off.includes(sl));
     const nude = !!(S && !S.over && !stripLeft(state, 'her').some(p => PHOTO.off.includes(p.slot))) || intimate && (A.room === 'hers' || A.room === 'shower');
-    const cap = outfitView(state).captain.map(x => x.looks || x.name);
+    const cap = outfitView(state).captain.map(x => { const it = items(state).find(i => i.id === x.id), en = it && it.en; return (en && (en.looks || en.name)) || x.looks || x.name; });
     const room = state.sortie ? null : herRoom(state);
     const nb = state.loc.kind === 'space' && inNebula(state);
     const outside = state.sortie ? '' : nb ? `the viewport is filled with the glowing gas of the nebula ${nb.name}` : state.loc.kind === 'station' ? 'a space station dock is outside the viewport'
@@ -10970,7 +10991,7 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, inDangerNow,
+    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
@@ -11389,7 +11410,8 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
         `Use ONLY the given materials and qualities; do not add materials, magic or powers. Write in ${lang || 'English'}. ` +
         `name: at most 7 words. Build it from the captain's own words in the idea (keep their nouns as they wrote them), and weave in a natural hint of its quality (${['', 'rough', 'decent', 'fine'][info.q] || 'decent'}${info.master ? ', a masterpiece' : ''})${info.main ? ` and of its main material (${info.main})` : ''} — for example "Masterwork luminite rivet sawn-off"; ` +
         `desc: one sentence (at most 25 words) about how it is made; looks: one sentence (at most 25 words) describing how it looks, for a picture later. ` +
-        `All people involved are adults. Answer with JSON only: {"name":"…","desc":"…","looks":"…"}` },
+        (/^en/i.test(lang || 'English') ? '' : `Also give "en": the same three in natural English (the game keeps the English record for pictures). `) +   // 0.13.22
+        `All people involved are adults. Answer with JSON only: {"name":"…","desc":"…","looks":"…"${/^en/i.test(lang || 'English') ? '' : ',"en":{"name":"…","desc":"…","looks":"…"}'}}` },
       { role: 'user', content: `Kind: ${info.catName}. Made from: ${info.materials.join(', ')}. Quality: ${['', 'rough', 'decent', 'fine'][info.q] || 'decent'}. Tags: ${info.tags.join(', ')}.` +
         (info.idea ? ` The captain's idea: ${String(info.idea).slice(0, 200)}` : '') },
     ];
@@ -11403,8 +11425,35 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
       const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 160) };
       if (!r.name) return null;
       for (const k of ['name', 'desc', 'looks']) if (r[k] && !checkText(r[k]).ok) return null;   // the safety filter checks all three
+      const en = itemEn(j.en);   // 0.13.22: the English record (for pictures); a bad one is just left out
+      if (en) r.en = en;
       return r;
     } catch (e) { return null; }
+  }
+  // 0.13.22: an item's English record { name, desc, looks } (checked like the rest); null when unusable
+  function itemEn(j) {
+    if (!j || typeof j !== 'object') return null;
+    const clean = (t, n) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').replace(/^["«]|["»]$/g, '').trim().slice(0, n) : '');
+    const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 160) };
+    if (!r.name && !r.looks) return null;
+    for (const k of ['name', 'desc', 'looks']) if (r[k] && (!checkText(r[k]).ok || MINOR_EN.test(r[k]))) return null;
+    return r;
+  }
+  // 0.13.22: the English record of things made before it (one call for a batch): [{ id, name, desc, looks }] in → [{ id, en }] out
+  function itemsEnPrompt(list) {
+    return [
+      { role: 'system', content: '[TASK:ITEMSEN] Translate the texts of handmade things from a space-mining game into natural English. Keep the meaning, materials, colours and details exactly; ' +
+        'name: at most 7 words; desc and looks: one sentence each. Add nothing. All people involved are adults. Answer with JSON only: an array [{"id":…,"name":"…","desc":"…","looks":"…"}] in the same order.' },
+      { role: 'user', content: JSON.stringify(list.map(x => ({ id: x.id, name: x.name || '', desc: x.desc || '', looks: x.looks || '' }))) },
+    ];
+  }
+  function parseItemsEn(raw, ids) {
+    const m = String(raw || '').match(/\[[\s\S]*\]/);
+    if (!m) return [];
+    try {
+      const j = JSON.parse(m[0]);
+      return (Array.isArray(j) ? j : []).filter(x => x && ids.includes(x.id)).map(x => ({ id: x.id, en: itemEn(x) })).filter(x => x.en);
+    } catch (e) { return []; }
   }
   // Offline (test stub) mapping by keywords, in English, Ukrainian and Russian.
   const CRAFT_WORDS = [
@@ -11704,10 +11753,17 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
     const what = look.kind === 'usual' ? String((c && c.appearance) || '').trim() || 'a plain work jumpsuit' : look.words.join(', ');
     if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
     return { ok: true, prompt: 'The same adult woman as in the reference image: keep exactly her face, hair, skin, body and proportions. ' +
-      (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : `Now she wears: ${what.slice(0, 600)}. ` + (look.explicit ? 'She wears only what is listed, nothing else. ' : 'Anything not listed is simple everyday clothing. ')) +
-      (look.kind === 'usual' ? 'Shoes that suit the clothes. ' : look.parts.some(p => p.slot === 'feet') ? '' : 'Barefoot. ') +   // 0.13.6: nothing on her feet = barefoot
+      (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : wearList(look) + ' ' + (look.explicit ? 'She wears only what is listed, nothing else. ' : 'Anything not listed is simple everyday clothing. ')) +
+      (look.kind === 'usual' ? 'Shoes that suit the clothes. ' : shoesOn(look) ? '' : 'No shoes: barefoot' + (look.parts.some(p => p.legs) ? ' apart from what is on her legs' : '') + '. ') +   // 0.13.6: nothing on her feet = barefoot
       'Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
+  // 0.13.22 (owner 05.12: a pendant and stockings were lost): every thing numbered, each to be clearly visible
+  function wearList(look) {
+    const ps = look.parts || [];
+    if (ps.length === 1) return `Now she wears: ${look.words[0].slice(0, 300)}; it is clearly visible.`;
+    return `Now she wears exactly these ${ps.length} things, each one clearly visible: ` + look.words.map((w, i) => `${i + 1}) ${w.slice(0, 160)}`).join('; ').slice(0, 900) + '.';
+  }
+  const shoesOn = look => (look.parts || []).some(p => p.slot === 'feet' && !p.legs);
   // 0.13.9: the owner's test of what a local model draws: her, nude, from her reference. Only through picAdult() (18+ on and
   // the player's own PC); the card's age must be 18+, the words are fixed (nothing from the player or the model).
   function nudePrompt(c) {
@@ -11785,8 +11841,8 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
     else {
       const what = L.kind === 'usual' ? String(c.appearance || '').trim() || 'a plain work jumpsuit' : L.words.join(', ');
       if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
-      wear = L.kind === 'usual' ? `She wears her usual clothes: ${what.slice(0, 400)}` : `She wears: ${what.slice(0, 600)}.` + (L.explicit ? ' She wears only what is listed, nothing else.' : '');
-      if (L.kind !== 'usual' && !L.parts.some(p => p.slot === 'feet')) wear += ' Barefoot.';
+      wear = L.kind === 'usual' ? `She wears her usual clothes: ${what.slice(0, 400)}` : wearList(L).replace(/^Now she/, 'She') + (L.explicit ? ' She wears only what is listed, nothing else.' : '');
+      if (L.kind !== 'usual' && !shoesOn(L)) wear += ' No shoes: barefoot' + (L.parts.some(p => p.legs) ? ' apart from what is on her legs' : '') + '.';
       if (s.explicit && s.bare && s.bare.length) wear += (s.bare.includes('top') ? ' Her top is off: topless, bare breasts with natural nipples.' : '') + (s.bare.includes('underwear') ? ' Nothing below the waist: natural anatomically correct female genitals.' : s.bare.includes('bottom') ? ' Her trousers are off: only her underwear below the waist.' : '');
       else if (s.covered) wear += ' A soft blanket is wrapped around her body; only her shoulders, arms and legs are bare.';
     }
@@ -12189,7 +12245,10 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
         if (sys.startsWith('[TASK:PHOTO]')) return { text: JSON.stringify({ pose: 'She leans on the nearest rail and smiles at the camera, one hand pushing her hair back.', caption: 'A quiet moment aboard.' }), cost: 0, tokens: 0 };
         if (sys.startsWith('[TASK:CRAFTNAME]')) {
           const kind = (last.match(/Kind: ([^.]+)\./) || [, 'thing'])[1], from = (last.match(/Made from: ([^.]+)\./) || [, ''])[1];
-          return { text: JSON.stringify({ name: `Handmade ${kind}`, desc: `Made by hand from ${from}.`, looks: `A small handmade ${kind} of ${from}.` }), cost: 0, tokens: 0 };
+          return { text: JSON.stringify({ name: `Handmade ${kind}`, desc: `Made by hand from ${from}.`, looks: `A small handmade ${kind} of ${from}.`, en: { name: `Handmade ${kind}`, desc: `Made by hand from ${from}.`, looks: `A small handmade ${kind} of ${from}.` } }), cost: 0, tokens: 0 };
+        }
+        if (sys.startsWith('[TASK:ITEMSEN]')) {   // 0.13.22: the stub keeps the texts as they are
+          try { return { text: JSON.stringify(JSON.parse(last)), cost: 0, tokens: 0 }; } catch (e) { return { text: '[]', cost: 0, tokens: 0 }; }
         }
         if (sys.startsWith('[TASK:INTERESTS]')) {
           const t = last.toLowerCase(), out = [];
@@ -12333,6 +12392,14 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
         return Object.assign(j.error ? stubCraftMap(idea, keys) : j, { cost: r.cost || 0, guessed: !!j.error });
       } catch (e) { return Object.assign(stubCraftMap(idea, keys), { cost: 0, guessed: true, error: e.message }); }
     }
+    // 0.13.22: the English record of older things, one call for a batch (at most 12)
+    async function itemsEn(list) {
+      list = list.slice(0, 12);
+      try {
+        const r = await llm.complete(itemsEnPrompt(list), { maxTokens: 120 + 90 * list.length, temperature: 0.1 });
+        return { list: parseItemsEn(r.text, list.map(x => x.id)), cost: r.cost || 0 };
+      } catch (e) { return { list: [], cost: 0, error: e.message }; }
+    }
     // 0.7.0: a name, a line about how it is made and a line about how it looks, in the conversation language
     async function craftName(info) {
       try {
@@ -12460,7 +12527,7 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
       return { cost };
     }
 
-    return { chat, react, report, npcExchange, photoAsk, photoTaken, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, react, report, npcExchange, photoAsk, photoTaken, itemsEn, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -12510,7 +12577,7 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
@@ -14352,6 +14419,25 @@ function renderComms() {
 // and a bikini colour; a tap picks one, a second tap shows it big; older references stay in the archive.
 const PICKEY = 'spacedream.avatar.ref';
 let picCur = null, picRefs = [], picPick = { list: [], sel: -1, busy: false, color: 'blue', note: '', zoom: null, archive: false, nudeFirst: false, pair: null };
+// ---------- 0.13.22: the English record of older things (pictures are drawn from it) ----------
+// Things made before 0.13.22 in another language get it in one batch call (at most 12 a call, one call at a time, a minute apart).
+let enBusy = false, enLast = 0;
+async function itemsEnTick() {
+  if (enBusy || !state || !state.companion || !live() || Date.now() - enLast < 60000 || !canSpend()) return;   // a real model only: the stub would keep the words as they are
+  const need = SD.itemsNeedEn(state); if (!need.length) return;
+  if (!comp) buildComp();
+  enBusy = true; enLast = Date.now();
+  try {
+    const r = await comp.itemsEn(need);
+    addSpend(r.cost, 'other');
+    let n = 0;
+    for (const x of r.list) if (SD.setItemEn(state, x.id, x.en).ok) n++;
+    if (n) { save(); avKey = ''; if (typeof lookShow === 'function') lookShow(); }
+  } catch (e) {}
+  enBusy = false;
+}
+setInterval(() => { itemsEnTick(); }, 5000);
+
 // ---------- 0.13.20: a photo of the moment ----------
 // The game gives the facts (SD.photoScene: place, time, what she wears now, what they do, her mood), one short call gives a
 // pose and a caption, the code builds the picture prompt (Companion.photoPrompt) and the face in use draws it. Kept in this

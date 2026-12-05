@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.21.195';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.22.197';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1266,7 +1266,24 @@
     const name = clean(r.name, CRAFT.nameMax);
     if (!name) return fail('No name.');
     it.name = name; it.desc = clean(r.desc, CRAFT.descMax) || it.desc; it.looks = clean(r.looks, CRAFT.looksMax) || null; it.named = true;
+    if (r.en) setItemEn(state, itemId, r.en);
     return { ok: true, events: [] };
+  }
+  // 0.13.22: a thing's English record { name, desc, looks }: what pictures and photos are drawn from; the screen keeps the words it was
+  // made with. Things made before have none until one batch call fills it (itemsNeedEn); a thing in plain English needs none.
+  function setItemEn(state, itemId, en) {
+    const it = items(state).find(x => x.id === itemId && x.unique);
+    if (!it || !en) return fail('Unknown item.');
+    const clean = (t, n) => String(t || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+    const e = { name: clean(en.name, CRAFT.nameMax), desc: clean(en.desc, CRAFT.descMax), looks: clean(en.looks, CRAFT.looksMax) };
+    if (!e.name && !e.looks) return fail('Nothing to keep.');
+    it.en = e;
+    return { ok: true, events: [] };
+  }
+  const NOT_EN = /[^\x00-\x7F‘’“”«»—–…·×é]/;
+  function itemsNeedEn(state) {
+    return items(state).filter(x => x.unique && x.named && !x.en && [x.name, x.desc, x.looks].some(t => t && NOT_EN.test(t)))
+      .map(x => ({ id: x.id, name: x.name, desc: x.desc || '', looks: x.looks || '' }));
   }
   function craftView(state) {
     const a = state.act && state.act.type === 'craft' ? state.act : null;
@@ -1631,7 +1648,9 @@
   // Her visible things in words (their own looks, else the name) with where they sit; a thing tagged explicit is never
   // drawn (her picture goes no further than a swimsuit): with only such things on, the picture is her reference itself.
   // Nothing worn at all: her usual clothes from the character card. `key` names the look for the picture cache.
-  const LOOK_SLOT = { head: 'on her head', top: 'top', bottom: 'bottom', underwear: 'underwear', feet: 'on her feet', accessory: 'accessory', suit: 'suit',
+  // 0.13.22: stockings and the like sit on her legs whatever slot they take (owner 05.12: drawn as «on her feet», she came out barefoot)
+  const LEGWEAR = /\b(stockings?|tights|pantyhose|leggings|garters?|suspenders?|thigh[- ]highs?|knee[- ]highs?|fishnets?|socks?)\b|панчох|колгот|гетр|шкарпет|чулк|носк/i;
+  const LOOK_SLOT = { head: 'on her head', top: 'top', bottom: 'bottom', underwear: 'underwear', feet: 'on her feet', accessory: 'jewellery or accessory', suit: 'suit',
     helmet: 'helmet', hands: 'on her hands', neck: 'around her neck', ring: 'ring', ring2: 'ring', back: 'on her back', belt: 'belt', weapon: 'weapon', offhand: 'in her other hand', tool: 'tool' };
   // 0.13.6: an explicit thing that is not drawn as it is shows as the nearest modest thing of the same kind in the same
   // place (a bra -> a bikini top, lace leather shorts -> leather shorts, plain lingerie -> a simple bikini).
@@ -1661,18 +1680,20 @@
     for (const x of o.shown) {
       const it = items(state).find(i => i.id === x.id), ex = !!it && itemTagsOf(it).includes('explicit');
       if (!it) { hidden++; continue; }
-      const desc = String(x.looks || x.name).replace(/\s+/g, ' ').trim().slice(0, 120);
+      const en = it.en || null;   // 0.13.22: the English record, when there is one
+      const desc = String((en && (en.looks || en.name)) || x.looks || x.name).replace(/\s+/g, ' ').trim().slice(0, 120);
+      const legs = LEGWEAR.test(desc) || LEGWEAR.test(String(x.name || ''));
       if (ex && !allow) {   // drawn as its modest stand-in, or not at all
         hidden++;
         const m = modestOf(desc, x.slot, itemTagsOf(it));
-        if (m) parts.push({ slot: x.slot, desc: m.slice(0, 120), modest: true });
+        if (m) parts.push({ slot: x.slot, desc: m.slice(0, 120), modest: true, legs: legs && LEGWEAR.test(m) });
         continue;
       }
-      parts.push({ slot: x.slot, desc, explicit: ex });
+      parts.push({ slot: x.slot, desc, explicit: ex, legs });
     }
     const kind = parts.length ? 'worn' : hidden ? 'base' : 'usual';
     const key = kind === 'worn' ? parts.map(p => p.slot + ':' + p.desc.toLowerCase()).sort().join('|') : '@' + kind;
-    return { kind, parts, words: parts.map(p => `${p.desc} (${LOOK_SLOT[p.slot] || p.slot})`), hidden, key, danger: o.danger, explicit: parts.some(p => p.explicit) };
+    return { kind, parts, words: parts.map(p => `${p.desc} (${p.legs ? 'on her legs' : LOOK_SLOT[p.slot] || p.slot})`), hidden, key, danger: o.danger, explicit: parts.some(p => p.explicit) };
   }
 
   // 0.13.18: the looks she is likely to show next, for drawing them ahead: what she wears now, then each of her other things
@@ -1726,7 +1747,7 @@
     const stripOff = S && !S.over ? stripView(state).her.off : [];
     const bare = offSlots.filter(sl => PHOTO.off.includes(sl));
     const nude = !!(S && !S.over && !stripLeft(state, 'her').some(p => PHOTO.off.includes(p.slot))) || intimate && (A.room === 'hers' || A.room === 'shower');
-    const cap = outfitView(state).captain.map(x => x.looks || x.name);
+    const cap = outfitView(state).captain.map(x => { const it = items(state).find(i => i.id === x.id), en = it && it.en; return (en && (en.looks || en.name)) || x.looks || x.name; });
     const room = state.sortie ? null : herRoom(state);
     const nb = state.loc.kind === 'space' && inNebula(state);
     const outside = state.sortie ? '' : nb ? `the viewport is filled with the glowing gas of the nebula ${nb.name}` : state.loc.kind === 'station' ? 'a space station dock is outside the viewport'
@@ -6421,7 +6442,7 @@
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, inDangerNow,
+    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,

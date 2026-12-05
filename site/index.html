@@ -340,10 +340,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.13.21.195"></script>
-<script src="logic.js?v=0.13.21.195"></script>
-<script src="companion.js?v=0.13.21.195"></script>
-<script src="avatar.js?v=0.13.21.195"></script>
+<script src="i18n.js?v=0.13.22.197"></script>
+<script src="logic.js?v=0.13.22.197"></script>
+<script src="companion.js?v=0.13.22.197"></script>
+<script src="avatar.js?v=0.13.22.197"></script>
 <script>
 (function () {
 'use strict';
@@ -2171,6 +2171,25 @@ function renderComms() {
 // and a bikini colour; a tap picks one, a second tap shows it big; older references stay in the archive.
 const PICKEY = 'spacedream.avatar.ref';
 let picCur = null, picRefs = [], picPick = { list: [], sel: -1, busy: false, color: 'blue', note: '', zoom: null, archive: false, nudeFirst: false, pair: null };
+// ---------- 0.13.22: the English record of older things (pictures are drawn from it) ----------
+// Things made before 0.13.22 in another language get it in one batch call (at most 12 a call, one call at a time, a minute apart).
+let enBusy = false, enLast = 0;
+async function itemsEnTick() {
+  if (enBusy || !state || !state.companion || !live() || Date.now() - enLast < 60000 || !canSpend()) return;   // a real model only: the stub would keep the words as they are
+  const need = SD.itemsNeedEn(state); if (!need.length) return;
+  if (!comp) buildComp();
+  enBusy = true; enLast = Date.now();
+  try {
+    const r = await comp.itemsEn(need);
+    addSpend(r.cost, 'other');
+    let n = 0;
+    for (const x of r.list) if (SD.setItemEn(state, x.id, x.en).ok) n++;
+    if (n) { save(); avKey = ''; if (typeof lookShow === 'function') lookShow(); }
+  } catch (e) {}
+  enBusy = false;
+}
+setInterval(() => { itemsEnTick(); }, 5000);
+
 // ---------- 0.13.20: a photo of the moment ----------
 // The game gives the facts (SD.photoScene: place, time, what she wears now, what they do, her mood), one short call gives a
 // pose and a caption, the code builds the picture prompt (Companion.photoPrompt) and the face in use draws it. Kept in this

@@ -388,7 +388,8 @@
         `Use ONLY the given materials and qualities; do not add materials, magic or powers. Write in ${lang || 'English'}. ` +
         `name: at most 7 words. Build it from the captain's own words in the idea (keep their nouns as they wrote them), and weave in a natural hint of its quality (${['', 'rough', 'decent', 'fine'][info.q] || 'decent'}${info.master ? ', a masterpiece' : ''})${info.main ? ` and of its main material (${info.main})` : ''} — for example "Masterwork luminite rivet sawn-off"; ` +
         `desc: one sentence (at most 25 words) about how it is made; looks: one sentence (at most 25 words) describing how it looks, for a picture later. ` +
-        `All people involved are adults. Answer with JSON only: {"name":"…","desc":"…","looks":"…"}` },
+        (/^en/i.test(lang || 'English') ? '' : `Also give "en": the same three in natural English (the game keeps the English record for pictures). `) +   // 0.13.22
+        `All people involved are adults. Answer with JSON only: {"name":"…","desc":"…","looks":"…"${/^en/i.test(lang || 'English') ? '' : ',"en":{"name":"…","desc":"…","looks":"…"}'}}` },
       { role: 'user', content: `Kind: ${info.catName}. Made from: ${info.materials.join(', ')}. Quality: ${['', 'rough', 'decent', 'fine'][info.q] || 'decent'}. Tags: ${info.tags.join(', ')}.` +
         (info.idea ? ` The captain's idea: ${String(info.idea).slice(0, 200)}` : '') },
     ];
@@ -402,8 +403,35 @@
       const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 160) };
       if (!r.name) return null;
       for (const k of ['name', 'desc', 'looks']) if (r[k] && !checkText(r[k]).ok) return null;   // the safety filter checks all three
+      const en = itemEn(j.en);   // 0.13.22: the English record (for pictures); a bad one is just left out
+      if (en) r.en = en;
       return r;
     } catch (e) { return null; }
+  }
+  // 0.13.22: an item's English record { name, desc, looks } (checked like the rest); null when unusable
+  function itemEn(j) {
+    if (!j || typeof j !== 'object') return null;
+    const clean = (t, n) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').replace(/^["«]|["»]$/g, '').trim().slice(0, n) : '');
+    const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 160) };
+    if (!r.name && !r.looks) return null;
+    for (const k of ['name', 'desc', 'looks']) if (r[k] && (!checkText(r[k]).ok || MINOR_EN.test(r[k]))) return null;
+    return r;
+  }
+  // 0.13.22: the English record of things made before it (one call for a batch): [{ id, name, desc, looks }] in → [{ id, en }] out
+  function itemsEnPrompt(list) {
+    return [
+      { role: 'system', content: '[TASK:ITEMSEN] Translate the texts of handmade things from a space-mining game into natural English. Keep the meaning, materials, colours and details exactly; ' +
+        'name: at most 7 words; desc and looks: one sentence each. Add nothing. All people involved are adults. Answer with JSON only: an array [{"id":…,"name":"…","desc":"…","looks":"…"}] in the same order.' },
+      { role: 'user', content: JSON.stringify(list.map(x => ({ id: x.id, name: x.name || '', desc: x.desc || '', looks: x.looks || '' }))) },
+    ];
+  }
+  function parseItemsEn(raw, ids) {
+    const m = String(raw || '').match(/\[[\s\S]*\]/);
+    if (!m) return [];
+    try {
+      const j = JSON.parse(m[0]);
+      return (Array.isArray(j) ? j : []).filter(x => x && ids.includes(x.id)).map(x => ({ id: x.id, en: itemEn(x) })).filter(x => x.en);
+    } catch (e) { return []; }
   }
   // Offline (test stub) mapping by keywords, in English, Ukrainian and Russian.
   const CRAFT_WORDS = [
@@ -703,10 +731,17 @@
     const what = look.kind === 'usual' ? String((c && c.appearance) || '').trim() || 'a plain work jumpsuit' : look.words.join(', ');
     if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
     return { ok: true, prompt: 'The same adult woman as in the reference image: keep exactly her face, hair, skin, body and proportions. ' +
-      (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : `Now she wears: ${what.slice(0, 600)}. ` + (look.explicit ? 'She wears only what is listed, nothing else. ' : 'Anything not listed is simple everyday clothing. ')) +
-      (look.kind === 'usual' ? 'Shoes that suit the clothes. ' : look.parts.some(p => p.slot === 'feet') ? '' : 'Barefoot. ') +   // 0.13.6: nothing on her feet = barefoot
+      (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : wearList(look) + ' ' + (look.explicit ? 'She wears only what is listed, nothing else. ' : 'Anything not listed is simple everyday clothing. ')) +
+      (look.kind === 'usual' ? 'Shoes that suit the clothes. ' : shoesOn(look) ? '' : 'No shoes: barefoot' + (look.parts.some(p => p.legs) ? ' apart from what is on her legs' : '') + '. ') +   // 0.13.6: nothing on her feet = barefoot
       'Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
+  // 0.13.22 (owner 05.12: a pendant and stockings were lost): every thing numbered, each to be clearly visible
+  function wearList(look) {
+    const ps = look.parts || [];
+    if (ps.length === 1) return `Now she wears: ${look.words[0].slice(0, 300)}; it is clearly visible.`;
+    return `Now she wears exactly these ${ps.length} things, each one clearly visible: ` + look.words.map((w, i) => `${i + 1}) ${w.slice(0, 160)}`).join('; ').slice(0, 900) + '.';
+  }
+  const shoesOn = look => (look.parts || []).some(p => p.slot === 'feet' && !p.legs);
   // 0.13.9: the owner's test of what a local model draws: her, nude, from her reference. Only through picAdult() (18+ on and
   // the player's own PC); the card's age must be 18+, the words are fixed (nothing from the player or the model).
   function nudePrompt(c) {
@@ -784,8 +819,8 @@
     else {
       const what = L.kind === 'usual' ? String(c.appearance || '').trim() || 'a plain work jumpsuit' : L.words.join(', ');
       if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
-      wear = L.kind === 'usual' ? `She wears her usual clothes: ${what.slice(0, 400)}` : `She wears: ${what.slice(0, 600)}.` + (L.explicit ? ' She wears only what is listed, nothing else.' : '');
-      if (L.kind !== 'usual' && !L.parts.some(p => p.slot === 'feet')) wear += ' Barefoot.';
+      wear = L.kind === 'usual' ? `She wears her usual clothes: ${what.slice(0, 400)}` : wearList(L).replace(/^Now she/, 'She') + (L.explicit ? ' She wears only what is listed, nothing else.' : '');
+      if (L.kind !== 'usual' && !shoesOn(L)) wear += ' No shoes: barefoot' + (L.parts.some(p => p.legs) ? ' apart from what is on her legs' : '') + '.';
       if (s.explicit && s.bare && s.bare.length) wear += (s.bare.includes('top') ? ' Her top is off: topless, bare breasts with natural nipples.' : '') + (s.bare.includes('underwear') ? ' Nothing below the waist: natural anatomically correct female genitals.' : s.bare.includes('bottom') ? ' Her trousers are off: only her underwear below the waist.' : '');
       else if (s.covered) wear += ' A soft blanket is wrapped around her body; only her shoulders, arms and legs are bare.';
     }
@@ -1188,7 +1223,10 @@
         if (sys.startsWith('[TASK:PHOTO]')) return { text: JSON.stringify({ pose: 'She leans on the nearest rail and smiles at the camera, one hand pushing her hair back.', caption: 'A quiet moment aboard.' }), cost: 0, tokens: 0 };
         if (sys.startsWith('[TASK:CRAFTNAME]')) {
           const kind = (last.match(/Kind: ([^.]+)\./) || [, 'thing'])[1], from = (last.match(/Made from: ([^.]+)\./) || [, ''])[1];
-          return { text: JSON.stringify({ name: `Handmade ${kind}`, desc: `Made by hand from ${from}.`, looks: `A small handmade ${kind} of ${from}.` }), cost: 0, tokens: 0 };
+          return { text: JSON.stringify({ name: `Handmade ${kind}`, desc: `Made by hand from ${from}.`, looks: `A small handmade ${kind} of ${from}.`, en: { name: `Handmade ${kind}`, desc: `Made by hand from ${from}.`, looks: `A small handmade ${kind} of ${from}.` } }), cost: 0, tokens: 0 };
+        }
+        if (sys.startsWith('[TASK:ITEMSEN]')) {   // 0.13.22: the stub keeps the texts as they are
+          try { return { text: JSON.stringify(JSON.parse(last)), cost: 0, tokens: 0 }; } catch (e) { return { text: '[]', cost: 0, tokens: 0 }; }
         }
         if (sys.startsWith('[TASK:INTERESTS]')) {
           const t = last.toLowerCase(), out = [];
@@ -1332,6 +1370,14 @@
         return Object.assign(j.error ? stubCraftMap(idea, keys) : j, { cost: r.cost || 0, guessed: !!j.error });
       } catch (e) { return Object.assign(stubCraftMap(idea, keys), { cost: 0, guessed: true, error: e.message }); }
     }
+    // 0.13.22: the English record of older things, one call for a batch (at most 12)
+    async function itemsEn(list) {
+      list = list.slice(0, 12);
+      try {
+        const r = await llm.complete(itemsEnPrompt(list), { maxTokens: 120 + 90 * list.length, temperature: 0.1 });
+        return { list: parseItemsEn(r.text, list.map(x => x.id)), cost: r.cost || 0 };
+      } catch (e) { return { list: [], cost: 0, error: e.message }; }
+    }
     // 0.7.0: a name, a line about how it is made and a line about how it looks, in the conversation language
     async function craftName(info) {
       try {
@@ -1459,7 +1505,7 @@
       return { cost };
     }
 
-    return { chat, react, report, npcExchange, photoAsk, photoTaken, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, react, report, npcExchange, photoAsk, photoTaken, itemsEn, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -1509,7 +1555,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

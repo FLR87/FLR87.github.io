@@ -3590,6 +3590,26 @@ test('0.13.21 (owner 05.12): a craft at the workbench does not end the scene she
   assert.ok(!later.yes, 'out of the scene and past the watch: a new question');
 });
 
+test('0.13.22 the English record of a thing: pictures read it, the screen keeps its own words; older things are listed for one batch; stockings are on her legs', () => {
+  const s = SD.newGame(5);
+  const st = SD.addItem(s, 'craft.shoes', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Панчохи з кришталем', looks: 'Напівпрозорі, мʼякі, з кришталиками по краю', tags: SD.CRAFT.cats.shoes.tags.concat(['handmade']), named: true });
+  const pen = SD.addItem(s, 'craft.amulet', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Crystal pendant', looks: 'a rough crystal in a bent metal frame', tags: SD.CRAFT.cats.amulet.tags.concat(['handmade']), named: true });
+  SD.wardrobe(s).her.feet = st.id; SD.wardrobe(s).her.neck = pen.id;
+  assert.deepStrictEqual(SD.itemsNeedEn(s).map(x => x.id), [st.id], 'only a thing not in English waits for its record');
+  let l = SD.outfitLook(s);
+  assert.ok(l.parts.find(p => p.slot === 'feet').legs && l.words.some(w => /Напівпрозорі.*\(on her legs\)/.test(w)), 'stockings are on her legs: ' + l.words);
+  assert.ok(SD.setItemEn(s, st.id, { name: 'Crystal stockings', desc: 'Sewn by hand.', looks: 'sheer soft stockings with tiny crystals along the edge' }).ok);
+  l = SD.outfitLook(s);
+  assert.ok(l.words.includes('sheer soft stockings with tiny crystals along the edge (on her legs)') && l.words.includes('a rough crystal in a bent metal frame (around her neck)'));
+  assert.strictEqual(SD.itemName(SD.items(s).find(x => x.id === st.id)), 'Панчохи з кришталем', 'the screen keeps the name it was made with');
+  assert.strictEqual(SD.itemsNeedEn(s).length, 0);
+  // a new name from the workbench carries its English record
+  const t = SD.addItem(s, 'craft.top', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'top', tags: SD.CRAFT.cats.top.tags.concat(['handmade']) });
+  SD.nameCrafted(s, t.id, { name: 'Бірюзова куртка', desc: 'Пошита вручну.', looks: 'Бірюзова льотна куртка', en: { name: 'Teal jacket', desc: 'Sewn by hand.', looks: 'a teal flight jacket' } });
+  const ti = SD.items(s).find(x => x.id === t.id);
+  assert.ok(ti.name === 'Бірюзова куртка' && ti.en.looks === 'a teal flight jacket');
+});
+
 test('0.13.18 outfitAhead: her look now, each of her things put on, each worn thing taken off; her limits and explicit things kept out; the wardrobe untouched', () => {
   const s = SD.newGame(5); s.companion.stage = 'close';
   const mk = (cat, name, looks, extra) => SD.addItem(s, 'craft.' + cat, 1, Object.assign({ unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true }, extra || {}));
