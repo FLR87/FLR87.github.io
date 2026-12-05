@@ -3698,6 +3698,23 @@ test('0.14.1 (owner 05.12): a category per slot at the workbench — bra, pantie
   assert.ok(SD.CRAFT.cats.earrings.takes.includes('crit'));
 });
 
+test('0.14.4 (owner 05.12): her worn thing can be thrown away — she changes, never left undressed by it', () => {
+  const s = SD.newGame(5), W = SD.wardrobe(s);
+  const mk = (cat, name, wear) => SD.addItem(s, 'craft.' + cat, 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks: name, wear, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true });
+  const sh = mk('bottom', 'Silly shorts'), jeans = mk('bottom', 'Jeans', 'later'), top = mk('top', 'Tee'), ear = mk('earrings', 'Hoops');
+  SD.putOn(W.her, sh); SD.putOn(W.her, top); SD.putOn(W.her, ear);
+  let r = SD.discardThing(s, sh.id);
+  assert.ok(r.ok && !s.items.some(x => x.id === sh.id) && W.her.bottom === jeans.id && r.events[0].into === 'Jeans', 'into her thing for later');
+  assert.ok(/you were wearing; you changed into Jeans/.test(SD.eventInfo(r.events[0])[1]));
+  r = SD.discardThing(s, jeans.id);
+  assert.ok(r.ok && r.events[0].into === 'usual' && SD.wornIds(W.her).length === 0, 'no bottom left: back into her usual clothes');
+  SD.putOn(W.her, top); SD.putOn(W.her, ear);
+  r = SD.discardThing(s, ear.id);
+  assert.ok(r.ok && W.her.top === top.id && r.events[0].into === null, 'jewellery just goes');
+  s.together = s.together || {}; s.together.strip = { off: { you: [], her: [] } };
+  assert.ok(!SD.discardThing(s, top.id).ok, 'not during strip Speed');
+});
+
 test('0.14.3 the wardrobe by zone: worn things once under their zone, spares where they belong, empty head / feet', () => {
   const s = SD.newGame(5);
   const mk = (cat, owner, name, extra) => SD.addItem(s, 'craft.' + cat, 1, Object.assign({ unique: true, origin: 'crafted', owner, q: 2, cond: 100, rarity: 1, value: 30, name, looks: name, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true }, extra || {}));
@@ -3719,7 +3736,6 @@ test('0.14.2 (owner 05.12): a thing to wear can be thrown away — gone, not sol
   const a = mk('her', 'Black shorts A'), b = mk('her', 'Black shorts B'), m = mk('captain', 'My shorts');
   SD.putOn(SD.wardrobe(s).her, a); SD.wearItem(s, m.id);
   const cr0 = s.credits;
-  assert.ok(!SD.discardThing(s, a.id).ok && /wearing/.test(SD.discardThing(s, a.id).reason), 'not while she wears it');
   assert.ok(!SD.discardThing(s, m.id).ok, 'yours: take it off first');
   const r = SD.discardThing(s, b.id);
   assert.ok(r.ok && r.events[0].type === 'discarded' && !s.items.some(x => x.id === b.id) && s.credits === cr0, 'gone, no money');

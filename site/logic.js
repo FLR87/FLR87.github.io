@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.3.206';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.4.207';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1617,8 +1617,27 @@
     const it = items(state).find(x => x.id === itemId && (x.owner === 'her' || x.owner === 'captain'));
     if (!it || !slotOf(it)) return fail('That is not something to throw away here.');
     const who = it.owner === 'her' ? 'her' : 'captain';
-    if (isWorn(state, who, it)) return fail(who === 'her' ? 'She is wearing it now.' : 'Take it off first.');
     const name = itemName(it);
+    if (isWorn(state, who, it)) {
+      if (who === 'captain') return fail('Take it off first.');
+      // 0.14.4 (owner 05.12): her worn thing too. She changes out of it off-screen: into a thing of hers she keeps for later
+      // for the freed place, or, when that would leave her without a top or a bottom, back into her usual clothes. The
+      // button never undresses her. Not in the middle of a try-on or strip Speed.
+      if ((state.act && state.act.type === 'together') || (state.together && state.together.strip)) return fail('Not in the middle of this.');
+      const W = wardrobe(state), had = sl => !!W.her[sl], before = { top: had('top') || had('suit'), bottom: had('bottom') || had('suit') };
+      const freed = slotsOf(it).filter(sl => W.her[sl] === it.id);
+      offId(W.her, it.id);
+      state.items = items(state).filter(x => x !== it);
+      let into = null;
+      const repl = items(state).find(x => x.owner === 'her' && x.wear === 'later' && !isWorn(state, 'her', x) && !hitsLimit(state, x)
+        && slotsOf(x).some(sl => freed.includes(sl)) && slotsOf(x).every(sl => !W.her[sl]));
+      if (repl) { putOn(W.her, repl); into = itemName(repl); }
+      if ((before.top && !(had('top') || had('suit'))) || (before.bottom && !(had('bottom') || had('suit')))) {
+        for (const id of wornIds(W.her)) offId(W.her, id);
+        into = 'usual';
+      }
+      return { ok: true, events: [{ type: 'discarded', who, name, worn: true, into }] };
+    }
     state.items = items(state).filter(x => x !== it);
     return { ok: true, events: [{ type: 'discarded', who, name }] };
   }
@@ -5716,7 +5735,7 @@
       case 'herDressed': return [1, `You changed into ${e.names.join(', ')} for the work ahead.`];
       case 'askWear': return [2, e.yes ? `The captain asked you to wear ${e.name}, and you agreed: you are wearing it now.` : `The captain asked you to wear ${e.name}. Not now: you said no (the game decided; play it in character).`];
       case 'dressed': return [1, `The captain put on ${e.name}.`];
-      case 'discarded': return [0, e.who === 'her' ? `The captain cleared ${e.name} out of your things.` : `The captain threw away ${e.name}.`];
+      case 'discarded': return [0, e.who === 'her' ? (e.worn ? `The captain threw away ${e.name}, the thing you were wearing; you changed ${e.into === 'usual' ? 'back into your usual clothes' : e.into ? 'into ' + e.into : 'out of it'}.` : `The captain cleared ${e.name} out of your things.`) : `The captain threw away ${e.name}.`];
       case 'undressed': return [0, `The captain took off ${e.name}.`];
       case 'decor': return [1, e.placed ? `The captain put ${e.name} on display aboard.` : `The captain took ${e.name} down.`];
       case 'bought': return [0, `Bought ${ITEMS[e.item].name}.`];
