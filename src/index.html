@@ -874,8 +874,8 @@ const pct = c => c != null ? `${Math.round(c * 100)}% she says yes` : '';
 function cabinBlock(c) {
   let h = `<p class="t2">` + (c.shared ? 'You live here together.' : c.invited ? 'She invited you in: open until the end of the day.' : 'Closed: her space.') + (c.nights ? ` <span>Nights together: ${c.nights}</span>` : '') + `</p><div class="btns">`;
   if (c.offer) h += button('Yes, move in together', () => { act('answerShare', true); interiorKey = ''; render(); }, null, { primary: true, sub: 'her own wish: no roll' }) + button('Not yet', () => { act('answerShare', false); interiorKey = ''; render(); });
-  if (!c.open) h += button('Ask to come in', () => { act('askCabin'); interiorKey = ''; render(); }, c.ask.reason, { sub: esc([pct(c.ask.chance), 'she decides (dice)'].filter(Boolean).join(' · ')) });
-  if (!c.shared && !c.offer) h += button('Ask to share a cabin', () => { act('askShare'); interiorKey = ''; render(); }, c.share.reason, { sub: esc([pct(c.share.chance), 'a milestone'].filter(Boolean).join(' · ')) });
+  if (!c.open) h += button('Ask to come in', () => { act('askCabin'); interiorKey = ''; render(); }, c.ask.reason, { sub: esc(c.ask.yes ? 'she already said yes — no roll' : [pct(c.ask.chance), 'she decides (dice)'].filter(Boolean).join(' · ')) });
+  if (!c.shared && !c.offer) h += button('Ask to share a cabin', () => { act('askShare'); interiorKey = ''; render(); }, c.share.reason, { sub: esc(c.share.yes ? 'she already said yes — no roll' : [pct(c.share.chance), 'a milestone'].filter(Boolean).join(' · ')) });
   return h + `</div>`;
 }
 function renderInterior() {

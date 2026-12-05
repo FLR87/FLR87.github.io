@@ -3551,7 +3551,7 @@ test('0.13.12 her yes holds for the moment (owner 05.12): after a yes, the same 
   const bigger = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 3, goal: 'sex' }); SD.commitAttempt(s);
   assert.ok(!bigger.yes && bigger.d20 != null, 'a bigger step is a new question');
   if (bigger.outcome === 'success') {
-    const go = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 3, goal: 'sex_other_position' }); SD.commitAttempt(s);
+    const go = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 3, goal: 'sex' }); SD.commitAttempt(s);
     assert.ok(go.yes && go.d20 == null, 'the bigger yes holds too');
   } else assert.ok(!s.companion.checks.granted || bigger.outcome !== 'refused', 'a no ends the yes');
   // time passes: a new moment
@@ -3588,6 +3588,42 @@ test('0.13.21 (owner 05.12): a craft at the workbench does not end the scene she
   u.act = null;
   const later = SD.resolveAttempt(u, { attempt: true, type: 'intimacy', size: 3, goal: 'sex' }); SD.commitAttempt(u);
   assert.ok(!later.yes, 'out of the scene and past the watch: a new question');
+});
+
+test('0.13.25 (owner 05.12): her yes remembers what it was to; a new step of the same size is rolled with a bonus; a no to it keeps the moment; the cabin button tells a sure answer', () => {
+  const mk = () => { const u = SD.newGame(1); u.companion.stage = 'devoted'; u.companion.rel = { trust: 70, affinity: 70, intimacy: 60 }; u.time = 10;
+    u.companion.checks = { n: 0, goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, granted: { size: 3, t: 0, until: 150, goals: ['intimacy:undress_fully'] } }; return u; };
+  const u = mk();
+  const same = SD.resolveAttempt(u, { attempt: true, type: 'intimacy', size: 3, goal: 'undress_fully' }); SD.commitAttempt(u);
+  assert.ok(same.yes && same.d20 == null, 'what she agreed to: no roll');
+  const smaller = SD.resolveAttempt(u, { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' }); SD.commitAttempt(u);
+  assert.ok(smaller.yes, 'something smaller: no roll');
+  const step = SD.resolveAttempt(u, { attempt: true, type: 'intimacy', size: 3, goal: 'oral_sex' }); SD.commitAttempt(u);
+  assert.ok(!step.yes && step.d20 != null, 'a new step of the same size is a roll: ' + step.line);
+  assert.ok(step.mods.some(m => m.label === 'in the moment' && m.v === 6) && /\+ 6 \(in the moment\)/.test(step.line), step.line);
+  // a success adds the step to her yes; a no is a no to that step only
+  let yes = null, no = null;
+  for (let sd = 1; sd < 300 && !(yes && no); sd++) {
+    const t = mk(); t.seed = sd; t.rngCalls = 0;
+    const r = SD.resolveAttempt(t, { attempt: true, type: 'intimacy', size: 3, goal: 'oral_sex' }); SD.commitAttempt(t);
+    if (r.outcome === 'success' && !yes) yes = t; if (r.outcome === 'refused' && !no) no = t;
+  }
+  assert.ok(yes, 'a yes found');
+  assert.deepStrictEqual(yes.companion.checks.granted.goals, ['intimacy:undress_fully', 'intimacy:oral_sex']);
+  const again = SD.resolveAttempt(yes, { attempt: true, type: 'intimacy', size: 3, goal: 'oral_sex' }); SD.commitAttempt(yes);
+  assert.ok(again.yes, 'now that is agreed too');
+  if (no) {
+    assert.ok(no.companion.checks.granted && !no.companion.checks.held, 'a no to a new step does not end the moment');
+    const back = SD.resolveAttempt(no, { attempt: true, type: 'intimacy', size: 3, goal: 'undress_fully' }); SD.commitAttempt(no);
+    assert.ok(back.yes, 'what she agreed to still holds');
+  }
+  // the cabin button: a sure yes is not "0%", a held no is a reason, not dice
+  const c = mk(); c.companion.stage = 'close'; c.companion.rel = { trust: 60, affinity: 60, intimacy: 50 };
+  let v = SD.cabinView(c).ask;
+  if (!v.reason || v.yes) assert.ok(v.yes && v.chance === 1, 'her yes holds: ' + JSON.stringify(v));
+  c.companion.checks.granted = null; c.companion.checks.held = { size: 2, until: 150 };
+  v = SD.cabinView(c).ask;
+  assert.ok(!v.chance && /said no a moment ago|^[A-Z]/.test(v.reason || ''), 'her no holds: ' + JSON.stringify(v));
 });
 
 test('0.13.22 the English record of a thing: pictures read it, the screen keeps its own words; older things are listed for one batch; stockings are on her legs', () => {

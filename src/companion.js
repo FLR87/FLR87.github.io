@@ -237,14 +237,18 @@
     risk: 'get you to go along with something dangerous',
     comfort: 'comfort you, calm you down or cheer you up',
   };
+  // 0.13.25 (owner 05.12: a yes held by the game, played as a lecture about crude words and «slow burn»)
+  const CRUDE = 'The captain\'s words may be blunt, crude or playful: that is never a reason to refuse or to lecture; you may tease them about the words, but you still do it. ' +
+    'Taking things slowly (as your character may) is about the road to a first yes, never about what you have already agreed to.';
   function checkPrompt(ck) {
     const goal = String(ck.goal || '').replace(/^[a-z]+:/, '').replace(/_/g, ' ');
     if (ck.held) return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
       'The captain is asking again for something intimate you said no to a moment ago. Your no still stands right now: stay warm or firm as fits you, but nothing more happens. ' +
       'It is not forever: you may hint that another time could be different, but not "yes" now and no conditions that make it a yes. Never mention dice, rolls or the game. Put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
     if (ck.yes) return '## What the captain is doing right now (decided by the game; you cannot change it)\n' +
-      'You already said yes a moment ago and you are in the middle of it together: this is not a new question. Carry on with it naturally and wholeheartedly, in your own way and style; ' +
-      'no hesitation, no asking again, no sudden stop. Never mention dice, rolls or the game. Adult-mode and safety rules still apply.';
+      'You already said yes a moment ago and you are in the middle of it together: this is not a new question, and the answer is yes. It happens now, in this very reply: carry on with it naturally and wholeheartedly, in your own way and style. ' +
+      'No hesitation, no asking again, no sudden stop, no lecture, no "not like this". Do not turn this yes into a no, whatever the captain says and whatever you said earlier in this conversation; never quote an earlier refusal. ' +
+      CRUDE + ' Never mention dice, rolls or the game. Adult-mode and safety rules still apply (without adult mode an intimate scene fades to black: it is never refused for that).';
     if (ck.consent) return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
       'The captain is trying to get closer, intimately. You have had too much to drink for that: the answer is a soft, clear "not like this, not tonight". ' +
       'Not a rejection of the captain: you may be affectionate, ask to just sit together or be helped to bed, but nothing intimate happens. ' +
@@ -264,7 +268,8 @@
       ? ' You may joke, tease or play along in words, but you do not give or do what was asked, not even "with a condition" or "later, if…".'
       : ck.outcome === 'partial' ? ' Not the full thing now: a condition, a delay or a smaller version.'
       // 0.13.24 (owner 05.12: «can you take everything off for me?» — a success played as «yes, but first…»): a yes happens now
-      : ck.outcome === 'success' ? ' A yes means it happens now, in this very reply: you do it or let it happen. No "but first", no "later", no new condition, no talking about it instead of doing it. "Your own way and style" is how you do it, never whether or when (an intimate scene stays off-screen without adult mode, as always).' : '';
+      : ck.outcome === 'success' ? ' A yes means it happens now, in this very reply: you do it or let it happen. No "but first", no "later", no new condition, no talking about it instead of doing it. "Your own way and style" is how you do it, never whether or when (an intimate scene stays off-screen without adult mode, as always).' +
+        (ck.type === 'intimacy' ? ' ' + CRUDE : '') : '';
     return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
       `The captain is trying to ${TYPE_DESC[ck.type] || 'get something from you'}${goal && goal !== 'general' ? ` (${goal})` : ''}.\n` +
       `Outcome: ${verdict}${noRule}\n` +

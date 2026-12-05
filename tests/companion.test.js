@@ -1380,6 +1380,16 @@ test('0.13.24 a success is played now: no «but first», no «later»; a partial
   assert.ok(!/happens now/.test(words) && /It lands/.test(words));
   assert.ok(/happens now/.test(C.checkPrompt({ type: 'persuade', size: 2, goal: 'general', outcome: 'success', reasons: [] })));
 });
+test('0.13.25 her yes held by the game is played as a yes: no lecture, no turning it into a no; crude words are no reason to refuse', () => {
+  const y = C.checkPrompt({ type: 'intimacy', size: 3, goal: 'oral_sex', yes: true, outcome: 'success', reasons: [] });
+  assert.ok(/the answer is yes/.test(y) && /Do not turn this yes into a no/.test(y) && /never quote an earlier refusal/.test(y), y);
+  assert.ok(/blunt, crude or playful: that is never a reason to refuse/.test(y) && /road to a first yes/.test(y), y);
+  assert.ok(/fades to black: it is never refused/.test(y));
+  const ok = C.checkPrompt({ type: 'intimacy', size: 3, goal: 'undress', outcome: 'success', reasons: [] });
+  assert.ok(/crude or playful/.test(ok), 'an intimate success has the same line');
+  assert.ok(!/crude/.test(C.checkPrompt({ type: 'persuade', size: 2, goal: 'general', outcome: 'success', reasons: [] })), 'not for other checks');
+  assert.ok(!/crude/.test(C.checkPrompt({ type: 'intimacy', size: 3, goal: 'undress', outcome: 'refused', reasons: [] })), 'not for a no');
+});
 
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }

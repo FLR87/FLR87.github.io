@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.24';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.25';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2086,13 +2086,20 @@
     if (C.nights < CABIN.nightsToShare) return `First spend a few nights together (${C.nights}/${CABIN.nightsToShare}).`;
     return null;
   }
-  const chanceOf = (state, raw) => { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, raw); return ck && ck.d20 !== null ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : ck ? 0 : null; };
+  // 0.13.25: an answer with no roll is told as it is (her yes holds: sure; her no holds, too drunk, too early: why not), never as "0%"
+  const askView = (state, raw) => {
+    const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, raw);
+    if (!ck) return { reason: null, chance: null };
+    if (ck.d20 !== null) return { reason: null, chance: Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) };
+    if (ck.yes) return { reason: null, chance: 1, yes: true };
+    return { reason: ck.held ? 'She said no a moment ago.' : ck.consent ? 'Not like this: she has had too much to drink.' : ck.gated ? 'Too early in your relationship for this.' : 'Not now.', chance: null };
+  };
   const askCabinRaw = () => ({ attempt: true, type: 'intimacy', size: 2, goal: 'her_cabin', ease: 1 });
   const askShareRaw = state => ({ attempt: true, type: 'intimacy', size: 3, goal: 'shared_cabin', ease: Math.min(4, cabin(state).nights - CABIN.nightsToShare + 2) });
   function cabinView(state) {
     const C = cabin(state), a = cabinAskCheck(state), sh = shareCheck(state);
     return { open: cabinOpen(state), shared: C.shared, invited: inviteWant(state) || state.time < C.until, nights: C.nights, offer: C.offer && state.time < C.offer.until ? true : false,
-      ask: { reason: a, chance: a ? null : chanceOf(state, askCabinRaw()) }, share: { reason: sh, chance: sh ? null : chanceOf(state, askShareRaw(state)) } };
+      ask: a ? { reason: a, chance: null } : askView(state, askCabinRaw()), share: sh ? { reason: sh, chance: null } : askView(state, askShareRaw(state)) };
   }
   // ask to come in: her yes opens her cabin until the end of the day
   function askCabin(state) {
@@ -2434,6 +2441,7 @@
     stageMod: { strangers: -6, acquaintances: -4, friends: -2, close: 0, devoted: 2 },   // intimacy only
     stageNeed: { 1: 'friends', 2: 'close', 3: 'devoted' },                              // intimacy: 2 stages short = no roll
     goalPenalty: 3, otherPenalty: 1,
+    inScene: 6,                 // 0.13.25: a new step of the same size inside her yes: rolled, with this bonus
     noticeAt: 1,                // pressure on this goal before the attempt: 1 = she notices you push
     hurtAt: 2,                  // 2+ = she understands what is going on: trust (and affinity for intimacy) -1, stress +5
     hurtDayCap: 3,              // max loss per stat per game day from pushing
@@ -2562,9 +2570,15 @@
     }
     // 0.13.12 (owner 05.12): her yes holds for the moment too. Inside it the same or a smaller ask is not rolled again: two people in
     // the middle of it do not stop to decide again at every line. Something bigger is a new question (rolled); trouble aboard ends the moment.
-    if (a.type === 'intimacy' && a.size >= 2 && ck.granted && grantedLive(state, ck.granted) && a.size <= ck.granted.size &&
+    // 0.13.25 (owner 05.12: a yes to undressing passed oral sex with no roll): the yes remembers what it was to. Something smaller,
+    // or what she already agreed to, is not rolled; a new step of the same size is rolled, with a big bonus for being in the middle of it.
+    // Only explicit steps (size 3) are told apart: a kiss and a kiss on the neck are the same moment.
+    const inYes = a.type === 'intimacy' && a.size >= 2 && ck.granted && grantedLive(state, ck.granted) && a.size <= ck.granted.size &&
         CHECK.stages.indexOf(stage) >= CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1 &&
-        !(c.events || []).some(e => (e.type === 'hazard' || e.type === 'towed') && e.time >= ck.granted.t)) {
+        !(c.events || []).some(e => (e.type === 'hazard' || e.type === 'towed') && e.time >= ck.granted.t);
+    const newStep = inYes && a.size === 3 && a.size === ck.granted.size && Array.isArray(ck.granted.goals) && !ck.granted.goals.includes(a.goal);
+    if (newStep) add(CHECK.inScene, 'in the moment', 'you already said yes a moment ago and you are in the middle of it; this is a natural next step');
+    if (inYes && !newStep) {
       setPressure(state, a.goal, 0, false);
       const check = { id: (ck.n || 0) + 1, type: a.type, size: a.size, goal: a.goal, d20: null, dc: 0, total: null, mods: [], outcome: 'success', crit: null, gated: false, yes: true, noticed: false, hurt: false, changes: {},
         reasons: ['you already said yes a moment ago and you are in the middle of it'],
@@ -2603,11 +2617,15 @@
     let noticed = false, hurt = false;
     // her will has teeth: a refused risk stands for a while; a later yes lifts it
     if (a.type === 'intimacy' && a.size >= 2) {
-      if (outcome === 'refused') { ck.held = { size: a.size, until: Math.floor(state.time) + HOLD_NO }; ck.granted = null; }
+      // a no to a new step inside her yes is a no to that step only: the moment goes on (pressure still counts if he pushes)
+      if (outcome === 'refused' && !newStep) { ck.held = { size: a.size, until: Math.floor(state.time) + HOLD_NO }; ck.granted = null; }
       else if (outcome === 'success') {
         ck.held = null;
         const g = ck.granted && grantedLive(state, ck.granted) ? ck.granted : null;
-        ck.granted = { size: Math.max(a.size, g ? g.size : 0), t: Math.floor(state.time), until: Math.floor(state.time) + HOLD_NO };
+        const size = Math.max(a.size, g ? g.size : 0);
+        // goals agreed at the top size (an old save's yes has no list: it still covers everything at its size)
+        const goals = size < 3 ? null : g && g.size === size ? (Array.isArray(g.goals) ? g.goals.concat(a.size === size ? [a.goal] : []) : null) : a.size === size ? [a.goal] : [];
+        ck.granted = Object.assign({ size, t: Math.floor(state.time), until: Math.floor(state.time) + HOLD_NO }, goals ? { goals: goals.slice(-12) } : {});
       }
     }
     if (a.type === 'risk') {

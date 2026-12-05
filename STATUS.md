@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.13.24.200** · a yes on the dice is played now, not «yes, but first» · 2026-12-05
+Build: **0.13.25.201** · her yes remembers what it was to; a held yes is played as a yes; the cabin button tells a sure answer · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.13.24) at a glance
+## The game today (0.13.25) at a glance
+- **One moment, one answer (0.13.25, owner 05.12):** after a yes to undressing, «lick…» and «kiss your other lips» went with no roll («she already said yes»), the model played a lecture about crude words and «slow burn», and the «Ask to come in» button showed «0% she says yes». Three fixes: (1) her yes remembers what it was to (`checks.granted.goals`, explicit asks only): something smaller or what she agreed to is not rolled, a new explicit step is rolled with +6 «in the moment» (about 70% at devoted); a no to that step is a no to it only (the moment goes on, pressure counts). Kisses and touches (size 2) are one moment as before. (2) The held-yes prompt is as firm as a success: the answer is yes, now, never turned into a no, no lecture; for every intimate success crude or playful words are never a reason to refuse, and «slow» is about the road to a first yes. (3) The cabin buttons tell an answer with no roll as it is (`askView`): her yes holds → «she already said yes — no roll»; her no holds / too drunk / too early → the button is off with the reason.
 - **A yes is played now (0.13.24, owner 05.12):** «can you take everything off for me?» rolled a success, and she answered «yes, but first I want you to see me…». `checkPrompt` now adds to every success (not words that land, not a partial): it happens in this very reply — no «but first», no «later», no new condition, no talk instead of the act; her own way and style is how, never whether or when; without adult mode an intimate scene stays off-screen. The wardrobe still does not change from a chat yes (queued below).
 - **What is worn under what (0.13.23, owner 05.12, after a picture with footless stockings):** the picture prompt lists her things from the inside out (`layered`: underwear, legwear, clothes, shoes, belt, jewellery…), each with where it sits — underwear under the top / lower garment (seen only where uncovered), stockings covering legs and feet, their tops under the lower garment and under shoes, a pendant over a top, shoes over legwear. With legwear and no shoes the line is «her feet are covered only by the legwear» (not «barefoot»). The same list goes into photos of the moment.
 - **An English record of things (0.13.22, owner 05.12: a pendant and stockings were lost in her picture):** the workbench call in another language also returns `en` { name, desc, looks }; pictures and photos are drawn from it (`outfitLook` reads `it.en`), the screen keeps the words the thing was made with. Things made before get it in one batch call with a real model (`itemsNeedEn` → `[TASK:ITEMSEN]` → `setItemEn`; at most 12 a call, a minute apart; a thing in plain English needs none). Stockings / tights / socks are «on her legs» whatever slot they take (`LEGWEAR`), so the rest stays barefoot; the picture prompt numbers every thing and asks for each one to be clearly visible. A look with a new record has a new key, so it is drawn again once.
@@ -128,6 +129,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.13.25 — one moment, one answer (owner 05.12)
+- logic `CHECK.inScene`, `granted.goals`, the new-step roll in `resolveAttempt`, `askView` (was `chanceOf`) in `cabinView`; companion `CRUDE`, the `ck.yes` block; UI cabin buttons. Tests: logic 236 (+1), companion 100 (+1), i18n 13.
 
 ## 0.13.24 — a yes is played now (owner 05.12)
 - companion `checkPrompt`: the success rule. Tests: companion 99 (+1).
