@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.13.8.175** · The ComfyUI installer: a folder window and free space per drive, everything in one SpaceDream-ComfyUI folder, and an uninstaller in it · 2026-12-05
+Build: **0.13.9.178** · Her pictures run on the owner's PC (ComfyUI, Qwen Image Edit 2509 Q4_K_M + Lightning, ~63 s a picture on an RTX 4070 12 GB); a «Nude test» button for 18+ on a local model · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,9 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.13.8) at a glance
+## The game today (0.13.9) at a glance
+- **Running on the owner's PC (05.12):** the installer worked on Windows (after the 5.1 fix), «Check ComfyUI» found Qwen Image Edit + Lightning, the first outfit picture took 63 s (8 steps × 5.75 s; the model is partly offloaded on 12 GB). Faster options if wanted: the 4-step Lightning LoRA or the Q3_K_M pack.
+- **Nude test (0.13.9):** with 18+ on and pictures drawn on the player's PC, the character card shows «Nude test»: one picture of her, fully nude, from her current picture (`Companion.nudePrompt`: fixed words, the card's adult age required). Not kept anywhere and never sent to OpenRouter; the game state is not touched.
 - **Installing and removing (0.13.8):** the installer lists the drives with their free space and opens the usual Windows folder window (or takes a typed path); everything always goes into a folder named `SpaceDream-ComfyUI` in the place picked. pip keeps no cache, so nothing is left outside that folder except the desktop shortcuts. `Uninstall SpaceDream ComfyUI.bat` in the folder shows the size, asks y/n, stops ComfyUI / the tunnel run from there, removes the shortcuts that point into the folder and the folder itself; it refuses a folder without `spacedream-pack.txt` or with another name. Not yet run on Windows here (no PowerShell in this sandbox).
 - **The ComfyUI installer is checked (0.13.7):** every file it downloads was looked up on HuggingFace with the installer's own rule (shortest matching name): all found, none gated. Fixed: the Lightning LoRA rule would have taken the old Qwen-Image-Edit (not 2509) LoRA; `Comfy-Org/Qwen-Image_ComfyUI` → `Comfy-Org/Qwen-Image`, `Comfy-Org/Lumina_Image_2.0_Repackaged` → `Comfy-Org/Lumina-Image-2` (renamed; the old names only redirected). The game's workflows match the official ComfyUI templates (`comfyui-workflow-templates-json` 0.1.151: node names, inputs, the model chain, 2509 «Comfy Original» 20 steps / cfg 2.5, Kontext guidance 2.5); any required input a newer ComfyUI adds gets its `/object_info` default (`comfyFill`). 7zr.exe link checked.
 - **Modest stand-ins (0.13.6):** an explicit thing that is not drawn as it is (OpenRouter, or 18+ off) shows as the nearest modest thing of the same kind in the same place: a bra → a bikini top, lace leather shorts → leather shorts, lingerie with no garment word → a simple bikini, a negligee / nightwear → a knee-length satin slip dress (`modestOf`, English and Ukrainian / Russian names). In a worn look nothing on her feet means barefoot; her usual clothes keep «shoes that suit». Owner's report 04.12: lace leather shorts + a bra + a pendant came out as a T-shirt, jeans and heels, because the hidden things became «everyday clothing».
@@ -48,6 +50,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
+- Big screens (owner 05.12): on a 2K monitor the game is a narrow phone column with small text and the avatar window snaps to the phone column's side; a big-screen layout some day (wider column or two panes, larger type). Not urgent.
 1. Layer 0.12 (agreed 03.12, see TZ «Навички, спорядження, бій на ногах»): 0.12.0 ✓ one roll, skills 1-100, knacks; 0.12.1 ✓ slots, stats, gear craft, your words in the name; 0.12.2 ✓ the captain's body, belt kits, combat on foot, boarding (weapon mods left for later); 0.12.3 ✓ ship combat on the same rule, Lyra as a crewmate (skills, orders, the pincer); 0.12.4 ✓ sorties into wrecks (8-16 rooms, suit air, hazards, scavengers, carrying the wounded), her orders on foot; 0.12.5 ✓ the pirate lair and its leader who remembers. **Layer 0.12 is done.** 0.12.6 ✓ (owner 04.12): her suggestions become real moves — a flight or a light activity she proposes is a button, checked by code. 0.12.7 ✓: her invitation to a room or her cabin moves the scene (item 6a done).
 2. Layer 0.13 — her picture (owner 04.12, decisions in TZ «Аватар»): 0.13.0 ✓ the window (preview approved: square bubble, square portrait in the journal); 0.13.1 ✓ the looks field, four variants in a bikini of a chosen colour, picked any time, the archive, the built-in Lyra (an upload of one's own picture is left for later); 0.13.8 ✓ folder choice, uninstaller; 0.13.7 ✓ installer checked; 0.13.6 ✓ modest stand-ins, barefoot; 0.13.4-0.13.5 ✓ ComfyUI with a one-click installer, 18+ pictures on the player's PC; 0.13.3 ✓ pictures through KoboldCpp on the player's PC; 0.13.2 ✓ every outfit as «the same woman, in X» from her reference, a cache by reference + the look of worn things (IndexedDB, not the save), Redraw, within the spend limit. Next in the layer: maybe an upload of one's own reference, a face crop that follows the drawn picture. Provider: OpenRouter, the model a settings field (Seedream 5.5 by default, FLUX 3.1 for quality); openrouter.ai is closed from the cloud session, so live tests need the owner.
 2b. Later layer (was 0.13): crew members (no own AI), then 1-2 more full companions. Everything in 0.12 is written for a squad.
@@ -71,7 +74,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 ## How to build and test
 ```
 node tests/logic.test.js      # logic tests (230)
-node tests/companion.test.js  # companion + contract tests (90)
+node tests/companion.test.js  # companion + contract tests (91)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
 node build.js                 # -> dist/spacedream-v<BUILD>.html, dist/spacedream.html, site/
@@ -106,6 +109,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.13.9 — the nude test (owner 05.12: «to see what the model can draw»)
+- `companion.js` `nudePrompt(c)`; `ui-companion.js` `picNudeTest` and the button in `renderPicBox` (only when `picAdult()` and she has a picture), the result shown small (tap → big) and dropped with the screen.
+- Owner's note for later: on a 2K monitor the interface is a narrow phone column with small text; polish it for big screens some day.
+- Tests: companion 91 (+1), browser `ui.comfy` (the button is hidden without 18+; with 18+ its workflow says «fully nude» and the negative prompt has no nudity words).
 
 ## 0.13.8 — choose the folder, uninstall (owner 05.12)
 - `tools/SpaceDream-ComfyUI-Setup.bat`: drives with free space, `Pick-Folder` (FolderBrowserDialog, TopMost), `Sd-Root` (always a `SpaceDream-ComfyUI` folder), `pip --no-cache-dir`, the uninstaller written from `$UNINSTALL` (its marker is written as `#PS_MARK` and replaced, so the installer still has one marker), «To remove it all later» at the end.

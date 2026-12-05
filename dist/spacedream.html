@@ -2463,6 +2463,15 @@ I18N.add('ru', {
   "ComfyUI finished without a picture.": "ComfyUI закончил без картинки.",
   "Her reference picture could not be read.": "Не удалось прочитать её эталонную картинку.",
 });
+// 0.13.9: the nude test
+I18N.add('ru', {
+  "Nude test": "Тест обнажённой",
+  "18+ · drawn on your PC from her picture · not kept": "18+ · рисует твой ПК с её картинки · не сохраняется",
+  "Wait for the variants.": "Подожди варианты.",
+  "Drawing on your PC…": "Рисую на твоём ПК…",
+  "Tap it to see it big. It is not kept: leaving the screen drops it.": "Нажми, чтобы увидеть крупно. Не сохраняется: уйдёшь с экрана — пропадёт.",
+  "Her card needs an adult age.": "В её карточке должен быть взрослый возраст.",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4445,6 +4454,15 @@ I18N.add('uk', {
   "ComfyUI finished without a picture.": "ComfyUI закінчив без картинки.",
   "Her reference picture could not be read.": "Не вдалося прочитати її еталонну картинку.",
 });
+// 0.13.9: the nude test
+I18N.add('uk', {
+  "Nude test": "Тест оголеної",
+  "18+ · drawn on your PC from her picture · not kept": "18+ · малює твій ПК з її картинки · не зберігається",
+  "Wait for the variants.": "Зачекай на варіанти.",
+  "Drawing on your PC…": "Малюю на твоєму ПК…",
+  "Tap it to see it big. It is not kept: leaving the screen drops it.": "Торкнись, щоб побачити більше. Не зберігається: якщо підеш з екрана, зникне.",
+  "Her card needs an adult age.": "У її картці має бути дорослий вік.",
+});
 
 </script>
 <script>
@@ -4453,7 +4471,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.8.177';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.9.178';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -11519,6 +11537,13 @@ I18N.add('uk', {
       (look.kind === 'usual' ? 'Shoes that suit the clothes. ' : look.parts.some(p => p.slot === 'feet') ? '' : 'Barefoot. ') +   // 0.13.6: nothing on her feet = barefoot
       'Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, realistic photo, soft even light, plain dark navy background.' };
   }
+  // 0.13.9: the owner's test of what a local model draws: her, nude, from her reference. Only through picAdult() (18+ on and
+  // the player's own PC); the card's age must be 18+, the words are fixed (nothing from the player or the model).
+  function nudePrompt(c) {
+    if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
+    return { ok: true, prompt: `The same adult woman as in the reference image, ${Math.floor(Number(c.age))} years old: keep exactly her face, hair, skin, body and proportions. ` +
+      'She is fully nude, nothing on, barefoot. Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, realistic photo, soft even light, plain dark navy background.' };
+  }
   // A request to the image endpoint; refs are data URLs. Returns { src: data URL, cost, seed }.
   async function imageGen({ key, model, prompt, refs, seed, aspect, resolution }) {
     if (!key) throw new Error('No OpenRouter API key set.');
@@ -12167,7 +12192,7 @@ I18N.add('uk', {
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
@@ -14146,6 +14171,16 @@ async function picGenerate() {
   picPick.looks = looks;
   renderPicBox();
 }
+async function picNudeTest() {
+  const P = picPick, cur = herPic();
+  if (P.nudeBusy || P.busy || !picAdult() || !cur) return;
+  const pr = Companion.nudePrompt(cs().character);
+  if (!pr.ok) { P.note = pr.why; renderPicBox(); return; }
+  P.nudeBusy = true; P.nude = ''; P.err = ''; P.note = 'Drawing on your PC…'; renderPicBox();
+  try { P.nude = (await picGen({ prompt: pr.prompt, refs: [cur.src], seed: 1 + Math.floor(Math.random() * 999999), nude: true })).src; P.note = 'Tap it to see it big. It is not kept: leaving the screen drops it.'; }
+  catch (e) { P.note = ''; P.err = String(e && e.message || e); }
+  P.nudeBusy = false; renderPicBox();
+}
 async function picChoose() {
   const v = picPick.list[picPick.sel]; if (!v) return;
   const ref = { id: 'p' + Date.now().toString(36), src: v.src, seed: v.seed, color: picPick.color, looks: picPick.looks || '', model: picModelName(), created: Date.now() };
@@ -14170,6 +14205,10 @@ function renderPicBox() {
     h += `<div class="vgrid">${P.list.map((v, i) => `<div class="v${P.sel === i ? ' on' : ''}" data-pv="${i}"><img src="${v.src}" alt=""><small data-notr>seed ${v.seed}</small></div>`).join('')}</div>`;
     h += `<div class="btns" style="margin-top:8px">${button('Pick this one', picChoose, P.sel < 0 ? 'Tap a variant first.' : null, { primary: true })}${button(`${Companion.PIC.variants} more`, picGenerate, why || null)}</div>`;
   }
+  if (picAdult() && cur) {   // 0.13.9: the owner's nude test (18+ and the player's own PC only); not kept anywhere
+    h += `<div class="btns one" style="margin-top:8px">${button(P.nudeBusy ? 'Drawing…' : 'Nude test', picNudeTest, P.busy ? 'Wait for the variants.' : null, { sub: '18+ · drawn on your PC from her picture · not kept' })}</div>`;
+    if (P.nude) h += `<div class="vgrid three"><div class="v" data-pn="1"><img src="${P.nude}" alt=""></div></div>`;
+  }
   if (P.note) h += `<p class="picnote">${esc(P.note)}</p>`;
   if (P.err && !P.busy) h += `<p class="picnote" data-notr>${esc(P.err)}</p>`;
   const arch = (typeof AVATAR_LYRA !== 'undefined' ? [AVATAR_LYRA] : []).concat(picRefs);
@@ -14180,6 +14219,7 @@ function renderPicBox() {
   el.innerHTML = h;
   el.onclick = e => {
     const c = e.target.closest('[data-pc]'); if (c) { P.color = c.dataset.pc; renderPicBox(); return; }
+    if (e.target.closest('[data-pn]')) { picZoom(P.nude); return; }
     const v = e.target.closest('[data-pv]');
     if (v) { const i = +v.dataset.pv; if (P.sel === i) picZoom(P.list[i].src); else { P.sel = i; renderPicBox(); } return; }
     const a = e.target.closest('[data-pa]');

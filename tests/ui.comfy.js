@@ -81,6 +81,7 @@ function game(jacket, lace) {
   if (!/adult woman, 29 years old/.test(g.pos ? g.pos.inputs.prompt : '')) errors.push('the prompt is not hers');
   const spend = await p.evaluate(() => JSON.parse(localStorage.getItem('spacedream.spend') || '{}'));
   if (spend.by && spend.by.picture) errors.push('ComfyUI pictures were counted as spending');
+  if (await p.locator('#picbox button', { hasText: /^Nude test/ }).count()) errors.push('the nude test shows without 18+');
   await ctx.close();
 
   ctx = await ctxFor(); const n0 = prompts.length;
@@ -98,6 +99,14 @@ function game(jacket, lace) {
   const x = prompts[n1] || {};
   if (!(x.pos && /black silk lingerie/.test(x.pos.inputs.prompt) && /only what is listed/.test(x.pos.inputs.prompt))) errors.push('18+: the explicit thing is not drawn: ' + JSON.stringify(x.pos || {}).slice(0, 200));
   if (x.neg && /nudity/.test(x.neg.inputs.prompt)) errors.push('18+: the negative prompt still forbids nudity');
+  // 0.13.9: the nude test in her card (18+ and ComfyUI only)
+  await p.click('nav button[data-view="comms"]'); await p.waitForTimeout(150);
+  await p.locator('#view-comms button', { hasText: /^Character/ }).first().click(); await p.waitForTimeout(300);
+  const n2 = prompts.length;
+  await p.locator('#picbox button', { hasText: /^Nude test/ }).click();
+  await p.waitForSelector('#picbox [data-pn] img', { timeout: 20000 }).catch(() => errors.push('the nude test showed nothing'));
+  const z = prompts[n2] || {};
+  if (!(z.pos && /fully nude/.test(z.pos.inputs.prompt) && z.img && z.neg && !/nudity/.test(z.neg.inputs.prompt))) errors.push('nude test workflow: ' + JSON.stringify(z.pos || {}).slice(0, 200));
   await ctx.close();
 
   console.log({ errors, prompts: prompts.length });

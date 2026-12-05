@@ -1245,6 +1245,12 @@ test('0.13.8: the installer picks a folder (always a SpaceDream-ComfyUI folder),
   assert.ok(/Uninstall SpaceDream ComfyUI\.bat/.test(t) && /To remove it all later/.test(t));
 });
 
+test('0.13.9: the nude test prompt: her reference, an adult age, fixed words', () => {
+  const c = C.defaultCharacter(), r = C.nudePrompt(c);
+  assert.ok(r.ok && /fully nude/.test(r.prompt) && new RegExp(`${c.age} years old`).test(r.prompt));
+  assert.strictEqual(C.nudePrompt(Object.assign({}, c, { age: 17 })).ok, false);
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

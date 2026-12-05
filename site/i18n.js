@@ -2165,6 +2165,15 @@ I18N.add('ru', {
   "ComfyUI finished without a picture.": "ComfyUI закончил без картинки.",
   "Her reference picture could not be read.": "Не удалось прочитать её эталонную картинку.",
 });
+// 0.13.9: the nude test
+I18N.add('ru', {
+  "Nude test": "Тест обнажённой",
+  "18+ · drawn on your PC from her picture · not kept": "18+ · рисует твой ПК с её картинки · не сохраняется",
+  "Wait for the variants.": "Подожди варианты.",
+  "Drawing on your PC…": "Рисую на твоём ПК…",
+  "Tap it to see it big. It is not kept: leaving the screen drops it.": "Нажми, чтобы увидеть крупно. Не сохраняется: уйдёшь с экрана — пропадёт.",
+  "Her card needs an adult age.": "В её карточке должен быть взрослый возраст.",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4146,4 +4155,13 @@ I18N.add('uk', {
   "ComfyUI took too long (over 15 minutes).": "ComfyUI малював задовго (понад 15 хвилин).",
   "ComfyUI finished without a picture.": "ComfyUI закінчив без картинки.",
   "Her reference picture could not be read.": "Не вдалося прочитати її еталонну картинку.",
+});
+// 0.13.9: the nude test
+I18N.add('uk', {
+  "Nude test": "Тест оголеної",
+  "18+ · drawn on your PC from her picture · not kept": "18+ · малює твій ПК з її картинки · не зберігається",
+  "Wait for the variants.": "Зачекай на варіанти.",
+  "Drawing on your PC…": "Малюю на твоєму ПК…",
+  "Tap it to see it big. It is not kept: leaving the screen drops it.": "Торкнись, щоб побачити більше. Не зберігається: якщо підеш з екрана, зникне.",
+  "Her card needs an adult age.": "У її картці має бути дорослий вік.",
 });

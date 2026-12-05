@@ -1980,3 +1980,12 @@ I18N.add('ru', {
   "ComfyUI finished without a picture.": "ComfyUI закончил без картинки.",
   "Her reference picture could not be read.": "Не удалось прочитать её эталонную картинку.",
 });
+// 0.13.9: the nude test
+I18N.add('ru', {
+  "Nude test": "Тест обнажённой",
+  "18+ · drawn on your PC from her picture · not kept": "18+ · рисует твой ПК с её картинки · не сохраняется",
+  "Wait for the variants.": "Подожди варианты.",
+  "Drawing on your PC…": "Рисую на твоём ПК…",
+  "Tap it to see it big. It is not kept: leaving the screen drops it.": "Нажми, чтобы увидеть крупно. Не сохраняется: уйдёшь с экрана — пропадёт.",
+  "Her card needs an adult age.": "В её карточке должен быть взрослый возраст.",
+});
