@@ -1232,6 +1232,7 @@ test('0.13.8: the installer picks a folder (always a SpaceDream-ComfyUI folder),
   const t = require('fs').readFileSync(require('path').join(__dirname, '../tools/SpaceDream-ComfyUI-Setup.bat'), 'latin1');
   assert.ok(/FolderBrowserDialog/.test(t) && /function Sd-Root/.test(t) && /\$root = Sd-Root \$base/.test(t));
   assert.ok(/--no-cache-dir/.test(t));
+  assert.ok(!/\$files \| Measure-Object/.test(t) && /return \[pscustomobject\]@\{ url =/.test(t), 'Windows PowerShell 5.1 cannot Measure-Object hashtables (owner 05.12)');
   const m = /\$UNINSTALL = @'\r\n([\s\S]*?)\r\n'@/.exec(t);
   assert.ok(m, 'the uninstaller text');
   const u = m[1].replace('#PS_MARK', '#PS' + 'START');

@@ -98,7 +98,7 @@ function Find-Hf($f) {
   foreach ($r in $f.repos) {
     try { $m = Invoke-RestMethod -UseBasicParsing "https://huggingface.co/api/models/$r`?blobs=true" } catch { Say "  (could not read $r : $($_.Exception.Message))" DarkYellow; continue }
     $hit = $m.siblings | Where-Object { $_.rfilename -match $f.pat } | Sort-Object { $_.rfilename.Length } | Select-Object -First 1
-    if ($hit) { return @{ url = "https://huggingface.co/$r/resolve/main/$($hit.rfilename)"; name = (Split-Path $hit.rfilename -Leaf); size = [int64]$hit.size; dir = $f.dir } }
+    if ($hit) { return [pscustomobject]@{ url = "https://huggingface.co/$r/resolve/main/$($hit.rfilename)"; name = (Split-Path $hit.rfilename -Leaf); size = [int64]$hit.size; dir = $f.dir } }
   }
   Fail "no file matching '$($f.pat)' in $($f.repos -join ', ')"
 }
@@ -165,7 +165,7 @@ try {
   $drive = (Get-Item $root).PSDrive
   Say 'Looking up the model files on HuggingFace...'
   $files = @($pack.files | ForEach-Object { Find-Hf $_ })
-  $need = 2.5GB + ($files | Measure-Object -Property size -Sum).Sum
+  $need = 2.5GB; foreach ($f in $files) { $need += $f.size }
   $free = (Get-PSDrive $drive.Name).Free
   foreach ($f in $files) { Say ("  {0}  {1} GB" -f $f.name, (GB $f.size)) }
   Say ("Needs about {0} GB on {1}: ({2} GB free)." -f (GB $need), $drive.Name, (GB $free))

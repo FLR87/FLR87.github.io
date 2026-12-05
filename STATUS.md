@@ -110,6 +110,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 ## 0.13.8 — choose the folder, uninstall (owner 05.12)
 - `tools/SpaceDream-ComfyUI-Setup.bat`: drives with free space, `Pick-Folder` (FolderBrowserDialog, TopMost), `Sd-Root` (always a `SpaceDream-ComfyUI` folder), `pip --no-cache-dir`, the uninstaller written from `$UNINSTALL` (its marker is written as `#PS_MARK` and replaced, so the installer still has one marker), «To remove it all later» at the end.
 - Owner's follow-up idea: an uninstall button in the game's settings. A web page cannot run programs, so it would go through a small SpaceDream node in ComfyUI that only opens the uninstaller on the PC (the y/n stays on the PC; refused through the tunnel). Proposed as 0.13.9, needs a preview.
+- Fix the same day (owner's screenshot): Windows PowerShell 5.1 stopped at «Cannot process argument … "Property"» — `Measure-Object -Property size` over hashtables; `Find-Hf` now returns `[pscustomobject]` and the space is summed in a loop.
 - Tests: companion 90 (+1).
 
 ## 0.13.7 — the ComfyUI installer checked (owner at the PC, 05.12)
