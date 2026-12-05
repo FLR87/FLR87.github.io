@@ -2124,3 +2124,5 @@ I18N.add('ru', {
   "The queue is full: wait for a photo to finish.": "Очередь полна: подожди, пока снимется фото.",
   "A photo is being taken; {#n} more in the queue. A new one keeps this very moment.": "Фото снимается; ещё {#n} в очереди. Новое сохранит именно этот момент."
 });
+// 0.15.3 fix: the avatar in a bare moment
+I18N.add('ru', {"Nothing: an intimate moment": "Ничего: интимный момент"});

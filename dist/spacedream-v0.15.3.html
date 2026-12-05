@@ -2671,6 +2671,8 @@ I18N.add('ru', {
   "The queue is full: wait for a photo to finish.": "Очередь полна: подожди, пока снимется фото.",
   "A photo is being taken; {#n} more in the queue. A new one keeps this very moment.": "Фото снимается; ещё {#n} в очереди. Новое сохранит именно этот момент."
 });
+// 0.15.3 fix: the avatar in a bare moment
+I18N.add('ru', {"Nothing: an intimate moment": "Ничего: интимный момент"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4797,6 +4799,8 @@ I18N.add('uk', {
   "The queue is full: wait for a photo to finish.": "Черга повна: зачекай, поки зніметься фото.",
   "A photo is being taken; {#n} more in the queue. A new one keeps this very moment.": "Фото знімається; ще {#n} у черзі. Нове збереже саме цю мить."
 });
+// 0.15.3 fix: the avatar in a bare moment
+I18N.add('uk', {"Nothing: an intimate moment": "Нічого: інтимний момент"});
 
 </script>
 <script>
@@ -4805,7 +4809,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.232';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.233';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -14877,6 +14881,7 @@ function avStatus(hl) {
   return '';
 }
 function avWear() {
+  if (SD.bareMoment(state)) return 'Nothing: an intimate moment';   // 0.15.3 fix (owner): her explicit yes is a bare moment
   const o = SD.outfitView(state), list = o.shown.length ? o.shown : o.her;
   return list.length ? list.map(x => x.name).join(', ') : 'Everyday clothes';
 }
@@ -15630,6 +15635,8 @@ function lookNow() {
 // what the window shows now: { src, key, missing } (missing: her reference stands in until the look is drawn)
 function herLook() {
   const k = lookNow(); if (!k) return null;
+  // 0.15.3 fix (owner): in a bare moment (her live explicit yes) the window shows the face's 18+ base, on the player's PC only
+  if (picAdult() && k.pic.nude && SD.bareMoment(state)) return { src: k.pic.nude, key: k.key + '#bare' };
   if (k.look.kind === 'base') return { src: k.pic.src, key: k.key };
   if (lookCache[k.key]) return { src: lookCache[k.key].src, key: k.key, drawn: true };
   if (k.pic.builtin && k.look.kind === 'usual' && cs().character.appearance === DEFAULT_APPEARANCE && AVATAR_LYRA.usual) return { src: AVATAR_LYRA.usual, key: k.key, builtin: true };

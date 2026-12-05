@@ -354,10 +354,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.15.3.232"></script>
-<script src="logic.js?v=0.15.3.232"></script>
-<script src="companion.js?v=0.15.3.232"></script>
-<script src="avatar.js?v=0.15.3.232"></script>
+<script src="i18n.js?v=0.15.3.233"></script>
+<script src="logic.js?v=0.15.3.233"></script>
+<script src="companion.js?v=0.15.3.233"></script>
+<script src="avatar.js?v=0.15.3.233"></script>
 <script>
 (function () {
 'use strict';
@@ -1750,6 +1750,7 @@ function avStatus(hl) {
   return '';
 }
 function avWear() {
+  if (SD.bareMoment(state)) return 'Nothing: an intimate moment';   // 0.15.3 fix (owner): her explicit yes is a bare moment
   const o = SD.outfitView(state), list = o.shown.length ? o.shown : o.her;
   return list.length ? list.map(x => x.name).join(', ') : 'Everyday clothes';
 }
@@ -2503,6 +2504,8 @@ function lookNow() {
 // what the window shows now: { src, key, missing } (missing: her reference stands in until the look is drawn)
 function herLook() {
   const k = lookNow(); if (!k) return null;
+  // 0.15.3 fix (owner): in a bare moment (her live explicit yes) the window shows the face's 18+ base, on the player's PC only
+  if (picAdult() && k.pic.nude && SD.bareMoment(state)) return { src: k.pic.nude, key: k.key + '#bare' };
   if (k.look.kind === 'base') return { src: k.pic.src, key: k.key };
   if (lookCache[k.key]) return { src: lookCache[k.key].src, key: k.key, drawn: true };
   if (k.pic.builtin && k.look.kind === 'usual' && cs().character.appearance === DEFAULT_APPEARANCE && AVATAR_LYRA.usual) return { src: AVATAR_LYRA.usual, key: k.key, builtin: true };

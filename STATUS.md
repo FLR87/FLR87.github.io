@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.232** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
+Build: **0.15.3.233** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,10 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.3 (build 233) — her window follows a bare moment (owner's screenshot)
+- In a bare moment (`bareMoment`) the avatar's «Wearing» says «Nothing: an intimate moment», and with 18+ pictures on the player's PC her window shows the face's 18+ base (`refs.nude`) instead of her outfit look (UI `herLook`, key `#bare`); nothing is drawn or saved for it. Without a nude base or off the PC the picture stays as it was.
+- Tests: 257 logic + 112 companion + 14 i18n; browser `ui.avatar`, `ui.outfit`, `ui.faces` pass.
 
 ## 0.15.3 (build 232) — an explicit yes is a bare moment for the photo and her prompt (owner's screenshots)
 - An explicit scene in the chat while the photo and her prompt kept her in her usual clothes. `bareMoment(state)`: her live explicit yes (granted size 3, 18+ on). Then `photoScene` is bare (covered unless drawn explicit on the PC) and her prompt says her clothes come off as the scene goes and stay off in later replies (`getState.bareMoment`). The wardrobe itself is never changed; the avatar card still shows the wardrobe.

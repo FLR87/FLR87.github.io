@@ -666,6 +666,8 @@ function lookNow() {
 // what the window shows now: { src, key, missing } (missing: her reference stands in until the look is drawn)
 function herLook() {
   const k = lookNow(); if (!k) return null;
+  // 0.15.3 fix (owner): in a bare moment (her live explicit yes) the window shows the face's 18+ base, on the player's PC only
+  if (picAdult() && k.pic.nude && SD.bareMoment(state)) return { src: k.pic.nude, key: k.key + '#bare' };
   if (k.look.kind === 'base') return { src: k.pic.src, key: k.key };
   if (lookCache[k.key]) return { src: lookCache[k.key].src, key: k.key, drawn: true };
   if (k.pic.builtin && k.look.kind === 'usual' && cs().character.appearance === DEFAULT_APPEARANCE && AVATAR_LYRA.usual) return { src: AVATAR_LYRA.usual, key: k.key, builtin: true };
