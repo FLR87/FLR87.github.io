@@ -262,7 +262,9 @@
         : ' It does not move you. You may stay polite and even say thanks, but show no blush, no melting, no stepping closer, no "the ice cracked", no flirting back; a little wary or dry is fine.')
       : ck.outcome === 'refused'
       ? ' You may joke, tease or play along in words, but you do not give or do what was asked, not even "with a condition" or "later, if…".'
-      : ck.outcome === 'partial' ? ' Not the full thing now: a condition, a delay or a smaller version.' : '';
+      : ck.outcome === 'partial' ? ' Not the full thing now: a condition, a delay or a smaller version.'
+      // 0.13.24 (owner 05.12: «can you take everything off for me?» — a success played as «yes, but first…»): a yes happens now
+      : ck.outcome === 'success' ? ' A yes means it happens now, in this very reply: you do it or let it happen. No "but first", no "later", no new condition, no talking about it instead of doing it. "Your own way and style" is how you do it, never whether or when (an intimate scene stays off-screen without adult mode, as always).' : '';
     return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
       `The captain is trying to ${TYPE_DESC[ck.type] || 'get something from you'}${goal && goal !== 'general' ? ` (${goal})` : ''}.\n` +
       `Outcome: ${verdict}${noRule}\n` +

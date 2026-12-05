@@ -1371,6 +1371,16 @@ test('0.13.22 the English record: the workbench call asks for it in another lang
   assert.ok(/their tops go under the lower garment/.test(st) && /feet are covered only by the legwear/.test(st) && !/barefoot/.test(st));
 });
 
+test('0.13.24 a success is played now: no «but first», no «later»; a partial keeps its condition; words that land stay words', () => {
+  const ok = C.checkPrompt({ type: 'intimacy', size: 3, goal: 'undress', outcome: 'success', reasons: [] });
+  assert.ok(/A yes means it happens now, in this very reply/.test(ok) && /No "but first"/.test(ok));
+  const part = C.checkPrompt({ type: 'intimacy', size: 3, goal: 'undress', outcome: 'partial', reasons: [] });
+  assert.ok(!/happens now/.test(part) && /a condition, a delay or a smaller version/.test(part));
+  const words = C.checkPrompt({ type: 'intimacy', size: 1, goal: 'compliment', outcome: 'success', reasons: [] });
+  assert.ok(!/happens now/.test(words) && /It lands/.test(words));
+  assert.ok(/happens now/.test(C.checkPrompt({ type: 'persuade', size: 2, goal: 'general', outcome: 'success', reasons: [] })));
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
