@@ -728,6 +728,15 @@
       'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. ' +
       'Head to feet in frame, realistic photo, detailed natural skin texture, soft even light, plain dark navy background.' };
   }
+  // 0.13.14 (owner 05.12): a face starts nude and is then dressed: an edit model adds clothes far better than it takes them off.
+  // The picked nude variant is the reference; the bikini picture becomes her usual picture (the nude one stays a hidden 18+ base).
+  function dressPrompt(c, color) {
+    if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
+    const col = PIC.colors[color] || PIC.colors.black;
+    return { ok: true, prompt: `Dress her in a simple ${col} bikini: a ${col} bikini top and ${col} bikini bottoms. ` +
+      `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions, the same pose and the same plain dark navy background. Nothing else changes. ` +
+      'Head to feet in frame, realistic photo, soft even light.' };
+  }
   // A request to the image endpoint; refs are data URLs. Returns { src: data URL, cost, seed }.
   async function imageGen({ key, model, prompt, refs, seed, aspect, resolution }) {
     if (!key) throw new Error('No OpenRouter API key set.');
@@ -1401,7 +1410,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

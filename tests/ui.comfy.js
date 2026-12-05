@@ -110,6 +110,25 @@ function game(jacket, lace) {
   const z = prompts[n2] || {};
   // 0.13.13: drawn from her looks text (no reference), like the bikini variants
   if (!(z.pos && /completely naked/.test(z.pos.inputs.prompt) && /Looks: /.test(z.pos.inputs.prompt) && !z.img && z.neg && !/nudity/.test(z.neg.inputs.prompt) && z.lora18)) errors.push('nude test workflow: ' + JSON.stringify(z.pos || {}).slice(0, 200));
+  // 0.13.14: start nude — four nude variants, the picked one dressed in the bikini, kept as one face with its nude base
+  await p.locator('#picbox [data-pnf]').click(); await p.waitForTimeout(100);
+  const n3 = prompts.length;
+  await p.locator('#picbox button', { hasText: /^Make 4 variants/ }).click();
+  await p.waitForSelector('#picbox [data-pv="3"] img', { timeout: 30000 }).catch(() => errors.push('start nude: fewer than 4 variants'));
+  const nv = prompts[n3] || {};
+  if (!(nv.pos && /completely naked/.test(nv.pos.inputs.prompt) && !nv.img && nv.lora18)) errors.push('start nude: the variants are not nude: ' + JSON.stringify(nv.pos || {}).slice(0, 160));
+  await p.locator('#picbox [data-pv="1"]').click(); await p.waitForTimeout(100);
+  const n4 = prompts.length;
+  await p.locator('#picbox button', { hasText: /^Pick and dress her/ }).click();
+  await p.waitForSelector('#picbox [data-pz="d"] img', { timeout: 20000 }).catch(() => errors.push('start nude: no dressed picture'));
+  const dv = prompts[n4] || {};
+  if (!(dv.pos && /^Dress her in a simple/.test(dv.pos.inputs.prompt) && dv.img && !dv.lora18)) errors.push('start nude: the dressing workflow: ' + JSON.stringify(dv.pos || {}).slice(0, 160));
+  await p.screenshot({ path: 'shots/comfy_pair.png', fullPage: true });
+  await p.locator('#picbox button', { hasText: /^Use this face/ }).click(); await p.waitForTimeout(400);
+  const face = await p.evaluate(() => new Promise(ok => { const id = localStorage.getItem('spacedream.avatar.ref'); const r = indexedDB.open('spacedream-pictures'); r.onsuccess = () => { const g = r.result.transaction('refs').objectStore('refs').get(id); g.onsuccess = () => ok(g.result && { nude: !!g.result.nude, src: !!g.result.src }); g.onerror = () => ok(null); }; r.onerror = () => ok(null); }));
+  if (!(face && face.nude && face.src)) errors.push('start nude: the face has no nude base: ' + JSON.stringify(face));
+  if (!/nude base ✓/.test(await p.locator('#picbox').innerText())) errors.push('start nude: the faces list does not show the nude base');
+  await p.screenshot({ path: 'shots/comfy_faces.png', fullPage: true });
   await ctx.close();
 
   console.log({ errors, prompts: prompts.length });

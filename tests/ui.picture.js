@@ -68,8 +68,9 @@ function game(provider) {
   const p2 = await open(null);
   if (await bubbleKind(p2) !== 'picked') errors.push('the picture did not survive a new page: ' + await bubbleKind(p2));
   // the archive: the built-in one again
-  await p.locator('#picbox button', { hasText: /^Archive/ }).click(); await p.waitForTimeout(150);
-  await p.locator('#picbox .vgrid.three .v', { hasText: 'built-in' }).click(); await p.waitForTimeout(300);
+  // 0.13.14: the archive is a list of faces
+  if (!/Faces \(2\)/.test(await p.locator('#picbox').innerText())) errors.push('no faces list');
+  await p.locator('#picbox .face', { hasText: 'Built-in Lyra' }).click(); await p.waitForTimeout(300);
   if (await bubbleSrc() !== 'builtin') errors.push('the archive did not bring the built-in picture back');
   await p.close(); await p2.close();
   // on the test stub the button only says why
