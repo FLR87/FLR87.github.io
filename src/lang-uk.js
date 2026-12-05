@@ -1994,3 +1994,5 @@ I18N.add('uk', {
 });
 // 0.13.12: her yes holds for the moment
 I18N.add('uk', { "🎲 {what}: she already said yes — no roll": "🎲 {what}: вона вже сказала «так» — без кидка" });
+// 0.13.13: nude variants
+I18N.add('uk', {"Nude variants ({#n})": "Оголені варіанти ({n})", "18+ · drawn on your PC from her looks · not kept": "18+ · малює твій ПК з опису зовнішності · не зберігаються", "Tap one to see it big. They are not kept: leaving the screen drops them (on a PC, right-click the big picture to save it).": "Торкнись, щоб побачити більше. Не зберігаються: якщо підеш з екрана, зникнуть (на ПК — правий клік по великій картинці, щоб зберегти)."});

@@ -1252,6 +1252,13 @@ test('0.13.9: the nude test prompt: her reference, an adult age, fixed words', (
   assert.strictEqual(C.nudePrompt(Object.assign({}, c, { age: 17 })).ok, false);
 });
 
+test('0.13.13: nude variants come from her looks text with the same checks as the bikini ones', () => {
+  const c = C.defaultCharacter(), r = C.nudePicPrompt(c);
+  assert.ok(r.ok && /^Full-body photo of an adult woman/.test(r.prompt) && /completely naked/.test(r.prompt) && /Looks: /.test(r.prompt) && new RegExp(`${c.age} years old`).test(r.prompt));
+  assert.strictEqual(C.nudePicPrompt(Object.assign({}, c, { age: 17 })).ok, false);
+  assert.strictEqual(C.nudePicPrompt(Object.assign({}, c, { looks: '' })).ok, false);
+  assert.strictEqual(C.nudePicPrompt(Object.assign({}, c, { looks: 'a schoolgirl with freckles' })).ok, false);
+});
 test('0.13.10: the 18+ anatomy LoRA joins only an explicit picture (nude + anatomy), with its trigger word', () => {
   const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'light', cfgnorm: true, anatomy: 'qwen-image-edit-plus-nsfw-lora.safetensors' };
   const x = C.comfyWorkflow(d, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true });

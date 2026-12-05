@@ -82,7 +82,7 @@ function game(jacket, lace) {
   if (!/adult woman, 29 years old/.test(g.pos ? g.pos.inputs.prompt : '')) errors.push('the prompt is not hers');
   const spend = await p.evaluate(() => JSON.parse(localStorage.getItem('spacedream.spend') || '{}'));
   if (spend.by && spend.by.picture) errors.push('ComfyUI pictures were counted as spending');
-  if (await p.locator('#picbox button', { hasText: /^Nude test/ }).count()) errors.push('the nude test shows without 18+');
+  if (await p.locator('#picbox button', { hasText: /^Nude variants/ }).count()) errors.push('the nude test shows without 18+');
   await ctx.close();
 
   ctx = await ctxFor(); const n0 = prompts.length;
@@ -105,10 +105,11 @@ function game(jacket, lace) {
   await p.click('nav button[data-view="comms"]'); await p.waitForTimeout(150);
   await p.locator('#view-comms button', { hasText: /^Character/ }).first().click(); await p.waitForTimeout(300);
   const n2 = prompts.length;
-  await p.locator('#picbox button', { hasText: /^Nude test/ }).click();
-  await p.waitForSelector('#picbox [data-pn] img', { timeout: 20000 }).catch(() => errors.push('the nude test showed nothing'));
+  await p.locator('#picbox button', { hasText: /^Nude variants/ }).click();
+  await p.waitForSelector('#picbox [data-pn="3"] img', { timeout: 30000 }).catch(() => errors.push('the nude variants showed fewer than 4'));
   const z = prompts[n2] || {};
-  if (!(z.pos && /completely naked/.test(z.pos.inputs.prompt) && z.img && z.neg && !/nudity/.test(z.neg.inputs.prompt) && z.lora18)) errors.push('nude test workflow: ' + JSON.stringify(z.pos || {}).slice(0, 200));
+  // 0.13.13: drawn from her looks text (no reference), like the bikini variants
+  if (!(z.pos && /completely naked/.test(z.pos.inputs.prompt) && /Looks: /.test(z.pos.inputs.prompt) && !z.img && z.neg && !/nudity/.test(z.neg.inputs.prompt) && z.lora18)) errors.push('nude test workflow: ' + JSON.stringify(z.pos || {}).slice(0, 200));
   await ctx.close();
 
   console.log({ errors, prompts: prompts.length });

@@ -1995,3 +1995,5 @@ I18N.add('ru', {
 });
 // 0.13.12: her yes holds for the moment
 I18N.add('ru', { "🎲 {what}: she already said yes — no roll": "🎲 {what}: она уже сказала «да» — без броска" });
+// 0.13.13: nude variants
+I18N.add('ru', {"Nude variants ({#n})": "Обнажённые варианты ({n})", "18+ · drawn on your PC from her looks · not kept": "18+ · рисует твой ПК по опису внешности · не сохраняются", "Tap one to see it big. They are not kept: leaving the screen drops them (on a PC, right-click the big picture to save it).": "Нажми, чтобы увидеть крупно. Не сохраняются: если уйдёшь с экрана, пропадут (на ПК — правый клик по большой картинке, чтобы сохранить)."});

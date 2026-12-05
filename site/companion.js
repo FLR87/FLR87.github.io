@@ -716,6 +716,18 @@
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions. ` +
       'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, realistic photo, soft even light, plain dark navy background.' };
   }
+  // 0.13.13 (owner 05.12): nude variants drawn from her looks text, like the bikini variants (an edit of her reference came out
+  // flat). Only through picAdult() (18+ on and the player's own PC, never OpenRouter); the same checks as picPrompt, fixed words.
+  function nudePicPrompt(c) {
+    const base = picPrompt(c, 'black');
+    if (!base.ok) return base;
+    if (!(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
+    const age = Math.floor(Number(c.age)), looks = String(c.looks).trim().slice(0, LIMITS.looks);
+    return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old. Looks: ${looks} ` +
+      'She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
+      'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. ' +
+      'Head to feet in frame, realistic photo, detailed natural skin texture, soft even light, plain dark navy background.' };
+  }
   // A request to the image endpoint; refs are data URLs. Returns { src: data URL, cost, seed }.
   async function imageGen({ key, model, prompt, refs, seed, aspect, resolution }) {
     if (!key) throw new Error('No OpenRouter API key set.');
@@ -1389,7 +1401,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

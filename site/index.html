@@ -295,10 +295,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.13.12.182"></script>
-<script src="logic.js?v=0.13.12.182"></script>
-<script src="companion.js?v=0.13.12.182"></script>
-<script src="avatar.js?v=0.13.12.182"></script>
+<script src="i18n.js?v=0.13.13.183"></script>
+<script src="logic.js?v=0.13.13.183"></script>
+<script src="companion.js?v=0.13.13.183"></script>
+<script src="avatar.js?v=0.13.13.183"></script>
 <script>
 (function () {
 'use strict';
@@ -2263,14 +2263,22 @@ async function picGenerate() {
   picPick.looks = looks;
   renderPicBox();
 }
+// 0.13.13 (owner 05.12): nude variants from her looks text, drawn like the bikini variants (an edit of her reference came out flat);
+// 18+ and the player's own PC only; not kept anywhere (a PC can save one from the big view)
 async function picNudeTest() {
-  const P = picPick, cur = herPic();
-  if (P.nudeBusy || P.busy || !picAdult() || !cur) return;
-  const pr = Companion.nudePrompt(cs().character);
+  const P = picPick;
+  if (P.nudeBusy || P.busy || !picAdult()) return;
+  const looks = $('ce-looks') ? $('ce-looks').value : cs().character.looks, age = $('ce-age') ? Number($('ce-age').value) : cs().character.age;
+  const pr = Companion.nudePicPrompt({ looks, age });
   if (!pr.ok) { P.note = pr.why; renderPicBox(); return; }
-  P.nudeBusy = true; P.nude = ''; P.err = ''; P.note = 'Drawing on your PC…'; renderPicBox();
-  try { P.nude = (await picGen({ prompt: pr.prompt, refs: [cur.src], seed: 1 + Math.floor(Math.random() * 999999), nude: true, anatomy: true })).src; P.note = 'Tap it to see it big. It is not kept: leaving the screen drops it.'; }
-  catch (e) { P.note = ''; P.err = String(e && e.message || e); }
+  P.nudeBusy = true; P.nudes = []; P.err = ''; renderPicBox();
+  const n = Companion.PIC.variants;
+  for (let i = 0; i < n; i++) {
+    P.note = `Drawing ${i + 1} of ${n} on your PC…`; renderPicBox();
+    try { P.nudes.push((await picGen({ prompt: pr.prompt, seed: 1 + Math.floor(Math.random() * 999999), nude: true, anatomy: true })).src); }
+    catch (e) { P.err = String(e && e.message || e); break; }
+  }
+  P.note = P.nudes.length ? 'Tap one to see it big. They are not kept: leaving the screen drops them (on a PC, right-click the big picture to save it).' : '';
   P.nudeBusy = false; renderPicBox();
 }
 async function picChoose() {
@@ -2297,9 +2305,9 @@ function renderPicBox() {
     h += `<div class="vgrid">${P.list.map((v, i) => `<div class="v${P.sel === i ? ' on' : ''}" data-pv="${i}"><img src="${v.src}" alt=""><small data-notr>seed ${v.seed}</small></div>`).join('')}</div>`;
     h += `<div class="btns" style="margin-top:8px">${button('Pick this one', picChoose, P.sel < 0 ? 'Tap a variant first.' : null, { primary: true })}${button(`${Companion.PIC.variants} more`, picGenerate, why || null)}</div>`;
   }
-  if (picAdult() && cur) {   // 0.13.9: the owner's nude test (18+ and the player's own PC only); not kept anywhere
-    h += `<div class="btns one" style="margin-top:8px">${button(P.nudeBusy ? 'Drawing…' : 'Nude test', picNudeTest, P.busy ? 'Wait for the variants.' : null, { sub: '18+ · drawn on your PC from her picture · not kept' })}</div>`;
-    if (P.nude) h += `<div class="vgrid three"><div class="v" data-pn="1"><img src="${P.nude}" alt=""></div></div>`;
+  if (picAdult()) {   // 0.13.9 / 0.13.13: nude variants (18+ and the player's own PC only); not kept anywhere
+    h += `<div class="btns one" style="margin-top:8px">${button(P.nudeBusy ? 'Drawing…' : `Nude variants (${Companion.PIC.variants})`, picNudeTest, P.busy ? 'Wait for the variants.' : null, { sub: '18+ · drawn on your PC from her looks · not kept' })}</div>`;
+    if (P.nudeBusy || (P.nudes || []).length) h += `<div class="vgrid">${(P.nudes || []).map((src, i) => `<div class="v" data-pn="${i}"><img src="${src}" alt=""></div>`).join('')}${P.nudeBusy ? '<div class="v busy"></div>'.repeat(Companion.PIC.variants - (P.nudes || []).length) : ''}</div>`;
   }
   if (P.note) h += `<p class="picnote">${esc(P.note)}</p>`;
   if (P.err && !P.busy) h += `<p class="picnote" data-notr>${esc(P.err)}</p>`;
@@ -2311,7 +2319,7 @@ function renderPicBox() {
   el.innerHTML = h;
   el.onclick = e => {
     const c = e.target.closest('[data-pc]'); if (c) { P.color = c.dataset.pc; renderPicBox(); return; }
-    if (e.target.closest('[data-pn]')) { picZoom(P.nude); return; }
+    const pn = e.target.closest('[data-pn]'); if (pn) { picZoom(P.nudes[+pn.dataset.pn]); return; }
     const v = e.target.closest('[data-pv]');
     if (v) { const i = +v.dataset.pv; if (P.sel === i) picZoom(P.list[i].src); else { P.sel = i; renderPicBox(); } return; }
     const a = e.target.closest('[data-pa]');
