@@ -399,8 +399,8 @@ function renderChatLog() {
   if (!mem.messages.length && !optimistic) h += `<div class="note">Say hi to ${esc(c.name)}. She sees the ship's state and remembers what you talk about.</div>`;
   for (const x of journal) {
     if (x.k === 'me') h += `<div class="msg me" data-notr>${fmt(x.text)}</div>`;
-    else if (x.k === 'her') h += `<div class="msg her"><b data-notr>${esc(c.name)}</b> <span${x.g ? '' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
-    else if (x.k === 'npc') h += `<div class="msg npc"><b data-notr>${esc(x.who || '')}</b> <span${x.g ? '' : ' data-notr'}>${esc(x.text)}</span></div>`;
+    else if (x.k === 'her') h += `<div class="msg her"><b data-notr>${esc(c.name)}</b> <span${x.g ? ' data-tr' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
+    else if (x.k === 'npc') h += `<div class="msg npc"><b data-notr>${esc(x.who || '')}</b> <span${x.g ? ' data-tr' : ' data-notr'}>${esc(x.text)}</span></div>`;
     else if (x.k === 'photo') h += photoMsg(x);   // 0.13.20
     else if (x.k === 'report') h += `<div class="report">${esc(x.text)}</div>`;
     else if (x.k === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(x.text)}</div>`; }

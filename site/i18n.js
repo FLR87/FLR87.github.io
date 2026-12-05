@@ -6,7 +6,8 @@
 // (+5, −2, 0.5, 40%); {s@stage} translates the value with a context ('stage|close'); {n|a|b|c} picks a plural form.
 // '@@(mood)': '(настрій)' replaces a piece inside a line that has no other translation (labels in the dice line).
 // Lines joined with " · ", "; " or made of sentences are translated part by part; anything without a translation
-// stays English. Text written by the player or the model is never touched (see SKIP in watch()).
+// stays English. Text written by the player or the model is never touched (see SKIP in watch()); a game line inside a
+// chat message carries data-tr and is translated.
 (function (root) {
   'use strict';
   const dicts = {};          // lang -> { exact: Map, patterns: [{ re, names, ctxs, to, weight }], inline: [[from, to]] }
@@ -150,13 +151,17 @@
     if (lang === 'en') return;
     if (node.nodeType === 3) {
       const el = node.parentElement;
-      if (!el || el.closest(SKIP)) return;
+      if (!el || (el.closest(SKIP) && !el.closest('[data-tr]'))) return;
       const cx = el.closest('[data-ctx]');
       const v = node.nodeValue, t = tr(v, cx && cx.dataset.ctx);
       if (t !== v) node.nodeValue = t;
       return;
     }
-    if (node.nodeType !== 1 || node.closest(SKIP.replace('textarea,input,', ''))) return;
+    if (node.nodeType !== 1) return;
+    if (node.closest(SKIP.replace('textarea,input,', '')) && !node.closest('[data-tr]')) {   // 0.15.3: a game line inside a chat message (data-tr) is still the game's
+      if (node.querySelectorAll) for (const x of Array.from(node.querySelectorAll('[data-tr]'))) if (!x.parentElement.closest('[data-tr]')) translateTree(x);
+      return;
+    }
     for (const a of ATTRS) if (node.hasAttribute(a)) { const v = node.getAttribute(a), t = tr(v); if (t !== v) node.setAttribute(a, t); }
     if (node.matches('textarea,input')) return;
     for (const c of Array.from(node.childNodes)) translateTree(c);

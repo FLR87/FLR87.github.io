@@ -363,7 +363,8 @@ td,th{padding:4px 3px}
 // (+5, −2, 0.5, 40%); {s@stage} translates the value with a context ('stage|close'); {n|a|b|c} picks a plural form.
 // '@@(mood)': '(настрій)' replaces a piece inside a line that has no other translation (labels in the dice line).
 // Lines joined with " · ", "; " or made of sentences are translated part by part; anything without a translation
-// stays English. Text written by the player or the model is never touched (see SKIP in watch()).
+// stays English. Text written by the player or the model is never touched (see SKIP in watch()); a game line inside a
+// chat message carries data-tr and is translated.
 (function (root) {
   'use strict';
   const dicts = {};          // lang -> { exact: Map, patterns: [{ re, names, ctxs, to, weight }], inline: [[from, to]] }
@@ -507,13 +508,17 @@ td,th{padding:4px 3px}
     if (lang === 'en') return;
     if (node.nodeType === 3) {
       const el = node.parentElement;
-      if (!el || el.closest(SKIP)) return;
+      if (!el || (el.closest(SKIP) && !el.closest('[data-tr]'))) return;
       const cx = el.closest('[data-ctx]');
       const v = node.nodeValue, t = tr(v, cx && cx.dataset.ctx);
       if (t !== v) node.nodeValue = t;
       return;
     }
-    if (node.nodeType !== 1 || node.closest(SKIP.replace('textarea,input,', ''))) return;
+    if (node.nodeType !== 1) return;
+    if (node.closest(SKIP.replace('textarea,input,', '')) && !node.closest('[data-tr]')) {   // 0.15.3: a game line inside a chat message (data-tr) is still the game's
+      if (node.querySelectorAll) for (const x of Array.from(node.querySelectorAll('[data-tr]'))) if (!x.parentElement.closest('[data-tr]')) translateTree(x);
+      return;
+    }
     for (const a of ATTRS) if (node.hasAttribute(a)) { const v = node.getAttribute(a), t = tr(v); if (t !== v) node.setAttribute(a, t); }
     if (node.matches('textarea,input')) return;
     for (const c of Array.from(node.childNodes)) translateTree(c);
@@ -4784,7 +4789,7 @@ I18N.add('uk', {"Let the model think before it answers (much slower; off: a mode
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.223';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.224';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -15300,8 +15305,8 @@ function renderChatLog() {
   if (!mem.messages.length && !optimistic) h += `<div class="note">Say hi to ${esc(c.name)}. She sees the ship's state and remembers what you talk about.</div>`;
   for (const x of journal) {
     if (x.k === 'me') h += `<div class="msg me" data-notr>${fmt(x.text)}</div>`;
-    else if (x.k === 'her') h += `<div class="msg her"><b data-notr>${esc(c.name)}</b> <span${x.g ? '' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
-    else if (x.k === 'npc') h += `<div class="msg npc"><b data-notr>${esc(x.who || '')}</b> <span${x.g ? '' : ' data-notr'}>${esc(x.text)}</span></div>`;
+    else if (x.k === 'her') h += `<div class="msg her"><b data-notr>${esc(c.name)}</b> <span${x.g ? ' data-tr' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
+    else if (x.k === 'npc') h += `<div class="msg npc"><b data-notr>${esc(x.who || '')}</b> <span${x.g ? ' data-tr' : ' data-notr'}>${esc(x.text)}</span></div>`;
     else if (x.k === 'photo') h += photoMsg(x);   // 0.13.20
     else if (x.k === 'report') h += `<div class="report">${esc(x.text)}</div>`;
     else if (x.k === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(x.text)}</div>`; }

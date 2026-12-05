@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.223** · four stats, kits in three places; a PC model answers without thinking first · 2026-12-05
+Build: **0.15.3.224** · four stats, kits in three places; a PC model answers without thinking; game lines in the chat translated · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,10 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.3 (build 224) — the game's template lines in the chat are translated (a friend's screenshot)
+- A contact's line and her canned answer («The smelter does not wait. Neither do I.» / «Straight talk. I like that.») stayed English in a Russian interface although both have translations: the page translator skips every chat message (`.msg`, the model's and the player's words), so the game's own lines inside one were skipped too (since 0.10.1). Now such a line carries `data-tr` and is translated; her and the player's words are not. (These templates show when the exchange with a contact does not come from the model: Settings → «Templates», or the model's call failed.)
+- Tests: 256 logic + 109 companion + 13 i18n; browser `ui.i18n` checks both.
 
 ## 0.15.3 (build 223) — a PC model answers without thinking first (a friend's LM Studio test)
 - The friend's status line: 1347 of 1500 tokens, 1207 of them the model thinking (a Qwen3 model); slow, and the PC's fans roared. Settings → Companion AI → Your PC: «Let the model think before it answers», off by default. Off: the game asks a hybrid model not to think — Qwen's `/no_think` at the end of the system message, `chat_template_kwargs.enable_thinking: false` (LM Studio, llama.cpp), and for Ollama `reasoning_effort: "none"`; a server that refuses these extras is asked again without them (`noThink`, `localOf().think`). A thinking-only model still thinks (its thoughts never reach her words); then a non-thinking («Instruct») model is the fix.

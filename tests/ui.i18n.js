@@ -114,6 +114,18 @@ const path = require('path');
   misses.push(...await page2.evaluate(() => [...I18N.misses]));
 
   console.log('Still in English (no translation yet):\n' + [...new Set(misses)].map(m => '  · ' + m).join('\n'));
+  // 0.15.3 (a friend's screenshot): the game's own template lines in the chat (a contact's line, her canned answer) are
+  // translated; her and the player's own words are not
+  const p3 = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await p3.addInitScript(() => { localStorage.setItem('spacedream.uilang', 'ru'); localStorage.setItem('spacedream.journal', JSON.stringify({ list: [
+    { k: 'npc', text: 'The smelter does not wait. Neither do I.', g: 1, who: 'Yara Novak' }, { k: 'her', text: 'Straight talk. I like that.', g: 1 },
+    { k: 'her', text: 'Straight talk. I like that.' }, { k: 'me', text: 'Refuelled +41.' }], seen: 0, unread: { her: 1, other: 1 } })); });
+  await p3.goto('file://' + path.join(__dirname, (process.env.SD_PAGE || '../dist/spacedream.html')));
+  await p3.waitForTimeout(500); await p3.click('#jbar'); await p3.waitForTimeout(500);
+  const msgs = await p3.evaluate(() => [...document.querySelectorAll('#chatlog .msg')].slice(-4).map(x => x.textContent));
+  if (!/Плавильня не ждёт/.test(msgs[0]) || !/Говорит прямо/.test(msgs[1])) errors.push('template lines in the chat not translated: ' + msgs.join(' | '));
+  if (!/Straight talk/.test(msgs[2]) || !/Refuelled/.test(msgs[3])) errors.push('her or the player\'s own words were translated: ' + msgs.join(' | '));
+  await p3.close();
   console.log({ errors });
   await browser.close();
   if (errors.length) process.exit(1);
