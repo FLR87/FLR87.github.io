@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.17.188';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.18.189';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1673,6 +1673,27 @@
     const kind = parts.length ? 'worn' : hidden ? 'base' : 'usual';
     const key = kind === 'worn' ? parts.map(p => p.slot + ':' + p.desc.toLowerCase()).sort().join('|') : '@' + kind;
     return { kind, parts, words: parts.map(p => `${p.desc} (${LOOK_SLOT[p.slot] || p.slot})`), hidden, key, danger: o.danger, explicit: parts.some(p => p.explicit) };
+  }
+
+  // 0.13.18: the looks she is likely to show next, for drawing them ahead: what she wears now, then each of her other things
+  // put on (one at a time, over what she wears), then each visible thing taken off. Never past her limits; an explicit thing
+  // only with { explicit }. The wardrobe is only borrowed for the reading and is left exactly as it was.
+  function outfitAhead(state, opt) {
+    pruneWardrobe(state);
+    const W = wardrobe(state), keep = Object.assign({}, W.her), out = [], seen = new Set(), allow = !!(opt && opt.explicit);
+    const push = (change, name) => { const lk = outfitLook(state, opt); if (lk.kind !== 'base' && !seen.has(lk.key)) { seen.add(lk.key); out.push({ change, name, look: lk }); } };
+    try {
+      push('now', '');
+      for (const it of items(state).filter(x => x.owner === 'her' && slotOf(x) && !Object.values(keep).includes(x.id))) {
+        if (hitsLimit(state, it) || (itemTagsOf(it).includes('explicit') && !allow)) continue;
+        W.her = Object.assign({}, keep); W.her[slotFor(W.her, it)] = it.id; push('on', itemName(it));
+      }
+      for (const sl of Object.keys(keep)) {
+        W.her = Object.assign({}, keep); delete W.her[sl];
+        const it = items(state).find(x => x.id === keep[sl]); push('off', it ? itemName(it) : sl);
+      }
+    } finally { W.her = keep; }
+    return out;
   }
 
   // ---------- 0.9.0: the ship interior — rooms and time together ----------
@@ -6349,7 +6370,7 @@
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, modestOf, inDangerNow,
+    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, modestOf, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,

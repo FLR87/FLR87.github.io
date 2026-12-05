@@ -499,8 +499,12 @@ async function lookDraw(force) {
   const k = lookNow(); if (!picReady || !k || k.look.kind === 'base' || lookBusy) return;
   if (!force && (lookCache[k.key] || lookFail[k.key] || !herLook().missing)) return;
   if (!lookCan()) return;
+  return drawLook(k);
+}
+// one look from one face ({ pic, look, key }): shared by her window and «Draw ahead»; true when it was drawn
+async function drawLook(k) {
   const pr = Companion.lookPrompt(cs().character, k.look);
-  if (!pr.ok) { lookFail[k.key] = pr.why; lookShow(); return; }
+  if (!pr.ok) { lookFail[k.key] = pr.why; lookShow(); return false; }
   lookBusy = k.key; delete lookFail[k.key]; lookShow();
   try {
     // 0.13.14: an explicit look starts from the face's nude base (18+ on the player's PC only; never sent anywhere else)
@@ -513,8 +517,54 @@ async function lookDraw(force) {
     try { await picStore(st => st.put(rec), 'looks'); } catch (e) {}
   } catch (e) { lookFail[k.key] = String(e && e.message || e); }
   lookBusy = ''; lookShow();
+  return !lookFail[k.key];
 }
 const LOOK_KEEP = 12;
+// ---------- 0.13.18: «Draw ahead» — the player's PC draws her likely next looks while the game is open ----------
+// Off by default; a limit per session (the page). Anything the player asks for goes first: a step starts only while
+// nothing else is drawing. An error stops it and says why. Everything goes into the looks of the face in use.
+const AHEAD_LIMITS = [10, 30, 100, 0];
+let ahead = { on: false, limit: 30, done: 0, busy: '', err: '' };
+try { const a = JSON.parse(localStorage.getItem('spacedream.avatar.ahead') || '{}'); ahead.on = !!a.on; if (AHEAD_LIMITS.includes(a.limit)) ahead.limit = a.limit; } catch (e) {}
+function aheadKeep() { try { localStorage.setItem('spacedream.avatar.ahead', JSON.stringify({ on: ahead.on, limit: ahead.limit })); } catch (e) {} }
+function lookKeyOf(pic, look) { const c = cs().character; return (pic.id || 'builtin') + '#' + look.key + (look.kind === 'usual' ? '#' + (c.appearance || '') : ''); }
+// the queue, most likely first: missing looks (now, one thing on, one thing off), then a second version of single ones
+function aheadQueue() {
+  const pic = herPic(); if (!picReady || !pic || typeof state === 'undefined' || !state) return [];
+  const q = [], near = SD.outfitAhead(state, { explicit: picAdult() });
+  for (const a of near) {
+    const key = lookKeyOf(pic, a.look);
+    if (lookCache[key] || lookFail[key]) continue;
+    if (pic.builtin && a.look.kind === 'usual' && cs().character.appearance === DEFAULT_APPEARANCE && AVATAR_LYRA.usual) continue;
+    q.push({ pic, look: a.look, key, label: a.look.kind === 'usual' ? 'her usual clothes' : a.look.parts.map(p => p.desc).join(' · ') });
+  }
+  for (const a of near) { const key = lookKeyOf(pic, a.look), l = lookCache[key]; if (l && !(l.old || []).length && !lookFail[key + '#2']) q.push({ pic, look: a.look, key, label: lookLabel(l), again: true }); }
+  return q;
+}
+function aheadIdle() { return !lookBusy && !picPick.busy && !picPick.dressing && !picPick.nudeBusy && !ahead.busy; }
+async function aheadTick() {
+  if (!ahead.on || !picLocal() || !picReady || !aheadIdle() || (ahead.limit && ahead.done >= ahead.limit)) return;
+  const k = aheadQueue()[0]; if (!k) return;
+  ahead.busy = k.label; ahead.err = ''; aheadShow();
+  const ok = await drawLook(k);
+  ahead.busy = '';
+  if (ok) ahead.done++;
+  else { ahead.err = lookFail[k.key] || 'no picture came back'; ahead.on = false; aheadKeep(); if (k.again) { lookFail[k.key + '#2'] = ahead.err; delete lookFail[k.key]; } }
+  aheadShow();
+}
+function aheadShow() { if ($('picbox') && !picPick.face) renderPicBox(); }
+setInterval(() => { aheadTick(); }, 3000);
+function aheadHtml() {
+  let h = `<button class="tog${ahead.on ? ' on' : ''}" data-ahead="1"><b>Draw ahead (your PC)<small>While the game is open, your PC draws the looks she is likely to wear next. Any picture you ask for goes first.</small></b><span class="sw2"></span></button>`;
+  h += `<div class="f">At most per session</div><div class="chips">${AHEAD_LIMITS.map(n => `<button data-alim="${n}" class="${ahead.limit === n ? 'on' : ''}">${n || 'No limit'}</button>`).join('')}</div>`;
+  if (ahead.err) h += `<p class="picnote"><span>Drawing ahead stopped:</span> <span data-notr>${esc(ahead.err)}</span></p>`;
+  else if (ahead.on) {
+    const n = aheadQueue().length;
+    h += `<p class="picnote"><span>${ahead.limit ? `Drawing ahead: ${ahead.done} of ${ahead.limit} · ${n} in the queue.` : `Drawing ahead: ${ahead.done} drawn · ${n} in the queue.`}</span>` +
+      (ahead.busy ? ` <span>Now:</span> <span data-notr>${esc(ahead.busy)}</span>` : ahead.limit && ahead.done >= ahead.limit ? ` <span>The session limit is reached.</span>` : !n ? ` <span>Every likely look is drawn.</span>` : '') + `</p>`;
+  }
+  return h;
+}
 async function lookRedraw() {   // 0.13.14: the current picture stays shown and is kept as an older version
   const k = lookNow(); if (!k || k.look.kind === 'base' || lookBusy || !lookCan()) return;
   delete lookFail[k.key];
@@ -816,6 +866,7 @@ function renderPicBox() {
   }
   if (P.note) h += `<p class="picnote">${esc(P.note)}</p>`;
   if (P.err && !P.busy) h += `<p class="picnote" data-notr>${esc(P.err)}</p>`;
+  if (picLocal() && cur) h += aheadHtml();   // 0.13.18
   // 0.13.14: the archive is a list of faces; a tap uses one (her window and every look switch, nothing is drawn again)
   const arch = (typeof AVATAR_LYRA !== 'undefined' ? [AVATAR_LYRA] : []).concat(picRefs);
   if (arch.length > 1 || picRefs.length) {
@@ -834,6 +885,8 @@ function renderPicBox() {
   el.innerHTML = h;
   el.onclick = e => {
     const c = e.target.closest('[data-pc]'); if (c) { P.color = c.dataset.pc; if (P.pair && !P.dressing) P.pair.color = P.color; renderPicBox(); return; }
+    if (e.target.closest('[data-ahead]')) { ahead.on = !ahead.on; ahead.err = ''; aheadKeep(); renderPicBox(); return; }
+    const al = e.target.closest('[data-alim]'); if (al) { ahead.limit = +al.dataset.alim; aheadKeep(); renderPicBox(); return; }
     if (e.target.closest('[data-pnf]')) { P.nudeFirst = !P.nudeFirst; try { localStorage.setItem('spacedream.avatar.nudefirst', P.nudeFirst ? '1' : '0'); } catch (er) {} renderPicBox(); return; }
     const pz = e.target.closest('[data-pz]'); if (pz && P.pair) { picZoom(pz.dataset.pz === 'n' ? P.pair.nude : P.pair.dressedFull || P.pair.dressed); return; }
     const pn = e.target.closest('[data-pn]'); if (pn) { picZoom(P.nudes[+pn.dataset.pn]); return; }

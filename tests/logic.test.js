@@ -3569,6 +3569,25 @@ test('0.13.12 her yes holds for the moment (owner 05.12): after a yes, the same 
   assert.ok(!tr.yes, 'trouble aboard: a roll again');
 });
 
+test('0.13.18 outfitAhead: her look now, each of her things put on, each worn thing taken off; her limits and explicit things kept out; the wardrobe untouched', () => {
+  const s = SD.newGame(5); s.companion.stage = 'close';
+  const mk = (cat, name, looks, extra) => SD.addItem(s, 'craft.' + cat, 1, Object.assign({ unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true }, extra || {}));
+  const jacket = mk('top', 'Teal jacket', 'a teal flight jacket'), lace = mk('lingerie', 'Silk Whisper', 'black silk lingerie');
+  s.wardrobe.her.top = jacket.id;
+  const before = JSON.stringify(s.wardrobe);
+  const a = SD.outfitAhead(s, {});
+  assert.strictEqual(JSON.stringify(s.wardrobe), before, 'the wardrobe is left as it was');
+  assert.strictEqual(a[0].change, 'now');
+  assert.ok(/teal flight jacket/.test(a[0].look.words.join(' ')));
+  assert.ok(a.some(x => x.change === 'off' && x.look.kind === 'usual'), 'taking the jacket off shows her usual clothes');
+  assert.ok(!a.some(x => /black silk lingerie/.test(x.look.words.join(' '))), 'an explicit thing only with { explicit }');
+  const b = SD.outfitAhead(s, { explicit: true });
+  assert.ok(b.some(x => x.change === 'on' && /black silk lingerie/.test(x.look.words.join(' '))));
+  assert.strictEqual(new Set(b.map(x => x.look.key)).size, b.length, 'no look twice');
+  s.companion.character = Object.assign({}, s.companion.character, { limits: ['lingerie'] });
+  const c = SD.outfitAhead(s, { explicit: true });
+  assert.ok(!c.some(x => /black silk lingerie/.test(x.look.words.join(' '))), 'never past her limits: ' + JSON.stringify(c.map(x => x.look.words)));
+});
 // ---------- 0.12.3: the ship fight on the d20 rule; she is a crewmate with skills and orders ----------
 function fightGame(seed, trust) {
   const s = SD.newGame(seed); s.stats.trips = 5;

@@ -131,6 +131,21 @@ function game(jacket, lace) {
   await p.screenshot({ path: 'shots/comfy_faces.png', fullPage: true });
   await ctx.close();
 
+  // 0.13.18: draw ahead — the jacket she wears, then its second version; then the queue is empty
+  ctx = await ctxFor();
+  await ctx.addInitScript(() => { localStorage.setItem('spacedream.avatar.ahead', JSON.stringify({ on: true, limit: 10 })); });
+  p = await open(ctx, game(true));
+  const n5 = prompts.length;
+  await p.click('nav button[data-view="comms"]'); await p.waitForTimeout(150);
+  await p.locator('#view-comms button', { hasText: /^Character/ }).first().click(); await p.waitForTimeout(300);
+  if (!(await p.locator('#picbox [data-ahead]').count())) errors.push('no «Draw ahead» switch with ComfyUI');
+  for (let i = 0; i < 40 && !/Every likely look is drawn/.test(await p.locator('#picbox').innerText()); i++) await p.waitForTimeout(500);
+  const at = await p.locator('#picbox').innerText();
+  if (!/Drawing ahead: 2 of 10 · 0 in the queue\. Every likely look is drawn/.test(at)) errors.push('draw ahead: ' + (at.match(/Drawing ahead[^\n]*/) || [at.slice(-200)])[0]);
+  const ap = prompts.slice(n5);
+  if (!(ap.length === 2 && ap.every(g => /teal flight jacket/.test(g.pos.inputs.prompt)))) errors.push('draw ahead drew: ' + ap.map(g => g.pos.inputs.prompt.slice(0, 80)).join(' | '));
+  await ctx.close();
+
   console.log({ errors, prompts: prompts.length });
   await browser.close();
   if (errors.length) process.exit(1);
