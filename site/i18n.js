@@ -2318,6 +2318,8 @@ I18N.add('ru', {
 I18N.add('ru', {"Nothing: an intimate moment": "Ничего: интимный момент"});
 I18N.add('ru', {"Only {x}: an intimate moment": "Только {x}: интимный момент"});
 I18N.add('ru', {"In the queue…": "В очереди…", "Cancel": "Отменить"});
+// 0.15.3 fix: the captain's sex
+I18N.add('ru', {"The captain is": "Капитан —", "a man": "мужчина", "a woman": "женщина"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4448,3 +4450,5 @@ I18N.add('uk', {
 I18N.add('uk', {"Nothing: an intimate moment": "Нічого: інтимний момент"});
 I18N.add('uk', {"Only {x}: an intimate moment": "Лише {x}: інтимний момент"});
 I18N.add('uk', {"In the queue…": "У черзі…", "Cancel": "Скасувати"});
+// 0.15.3 fix: the captain's sex
+I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік", "a woman": "жінка"});

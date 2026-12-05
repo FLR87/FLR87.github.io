@@ -1336,7 +1336,7 @@ test('0.13.20 photo of the moment: the code builds the prompt from the game; a p
   const solo = C.photoPrompt(c, sc, { aspect: '2:3' });
   assert.ok(solo.ok && !solo.nude && !solo.anatomy && /same adult woman/.test(solo.prompt) && /head to feet/.test(solo.prompt) && /galley/.test(solo.prompt) && !/captain/.test(solo.prompt));
   const pair = C.photoPrompt(c, sc, { aspect: '3:2', pair: true, pose: 'They sit side by side at the counter.' });
-  assert.ok(/the captain, an adult: Tall, short grey hair/.test(pair.prompt) && /side by side/.test(pair.prompt) && /A wide photo/.test(pair.prompt));
+  assert.ok(/the captain, an adult man: Tall, short grey hair/.test(pair.prompt) && /side by side/.test(pair.prompt) && /A wide photo/.test(pair.prompt));
   assert.ok(!C.photoPrompt(Object.assign({}, c, { age: 17 }), sc, {}).ok, 'an adult age only');
   assert.ok(!C.photoPrompt(Object.assign({}, c, { playerLooks: 'a 15 year old boy, naked' }), sc, { pair: true }).ok, 'the captain is an adult');
   // the pose and caption from the model
@@ -1349,7 +1349,7 @@ test('0.13.20 photo of the moment: the code builds the prompt from the game; a p
   s.companion.settings.adult = true;
   s.act = { type: 'together', key: 'love', elapsed: 0, duration: 60, outcome: 'success' };
   const x = C.photoPrompt(c, SD.photoScene(s, { explicit: true }), { pair: true });
-  assert.ok(x.nude && x.anatomy && /completely naked/.test(x.prompt) && /The captain is naked too/.test(x.prompt));
+  assert.ok(x.nude && x.anatomy && /completely naked/.test(x.prompt) && /The captain, a man, is naked too/.test(x.prompt));
   const y = C.photoPrompt(c, SD.photoScene(s, {}), { pair: true });
   assert.ok(!y.nude && !y.anatomy && !/naked/.test(y.prompt) && /blanket/.test(y.prompt), 'the toggle off: covered');
   // sizes reach the workflow
@@ -1581,6 +1581,17 @@ test('0.15.3 fix (owner: scenes came out as an ordinary message): an 18+ scene s
   const sys = C.buildPrompt(Object.assign({ settings: { adult: true }, scene: true }, base)).messages[0].content;
   assert.ok(/## Now\nWrite this reply as the full intimate scene/.test(sys) && sys.trim().endsWith('a word or two.'));
   assert.ok(!/## Now\n/.test(C.buildPrompt(Object.assign({ settings: { adult: false }, scene: true }, base)).messages[0].content));
+});
+
+test('0.15.3 fix (owner: a naked captain came out with no clear sex): the captain is a man unless set to a woman, in her prompt and the pair photo', () => {
+  const st = SD.newGame(5), c = C.defaultCharacter();
+  const sys = ch => C.buildPrompt({ character: ch, memory: C.newMemory(), settings: {}, game: SD.getState(st), rel: SD.relView(st), userText: 'hi' }).messages[0].content;
+  assert.ok(/## The player\nThe captain is a man\./.test(sys(c)), 'an older save: a man');
+  assert.ok(/The captain is a woman\./.test(sys(Object.assign({}, c, { playerSex: 'woman' }))));
+  const sc = { ok: true, nude: true, intimate: true, look: { kind: 'usual', parts: [], words: [] }, mood: 'calm', setting: 'a galley', light: 'warm', outside: 'stars', captain: [] };
+  const pr = C.photoPrompt(c, sc, { pair: true, aspect: '2:3' });
+  assert.ok(pr.ok && /an adult man/.test(pr.prompt) && /male genitals/.test(pr.prompt), pr.prompt);
+  assert.ok(/an adult woman/.test(C.photoPrompt(Object.assign({}, c, { playerSex: 'woman' }), sc, { pair: true, aspect: '2:3' }).prompt));
 });
 
 test('0.15.1 your PC: an older save keeps KoboldCpp at its address; the 18+ scene model of the PC is its own', async () => {

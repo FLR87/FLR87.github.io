@@ -76,7 +76,7 @@ const posText = g => (g.pos && g.pos.inputs.prompt) || '', negText = g => (g.neg
   const g = prompts[0] || {};
   if (!(g.lat && g.lat.inputs.width === 1248 && g.lat.inputs.height === 832)) errors.push('3:2 is not 1248×832: ' + JSON.stringify(g.lat && g.lat.inputs));
   if (!/teal flight jacket/.test(posText(g))) errors.push('her jacket is not in the prompt');
-  if (!/the captain, an adult: Tall, short grey hair/.test(posText(g))) errors.push('the captain is not in the Pair prompt');
+  if (!/the captain, an adult man: Tall, short grey hair/.test(posText(g))) errors.push('the captain is not in the Pair prompt');
   if (!/leans on the nearest rail/.test(posText(g))) errors.push('the pose from the call is not in the prompt');
   if (!/nudity/.test(negText(g)) || g.lora18) errors.push('a plain photo is not kept dressed');
   const t1 = await p.locator('#chatlog').innerText();

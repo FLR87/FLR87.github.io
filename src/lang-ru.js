@@ -2128,3 +2128,5 @@ I18N.add('ru', {
 I18N.add('ru', {"Nothing: an intimate moment": "Ничего: интимный момент"});
 I18N.add('ru', {"Only {x}: an intimate moment": "Только {x}: интимный момент"});
 I18N.add('ru', {"In the queue…": "В очереди…", "Cancel": "Отменить"});
+// 0.15.3 fix: the captain's sex
+I18N.add('ru', {"The captain is": "Капитан —", "a man": "мужчина", "a woman": "женщина"});

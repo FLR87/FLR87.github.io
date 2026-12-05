@@ -2127,3 +2127,5 @@ I18N.add('uk', {
 I18N.add('uk', {"Nothing: an intimate moment": "Нічого: інтимний момент"});
 I18N.add('uk', {"Only {x}: an intimate moment": "Лише {x}: інтимний момент"});
 I18N.add('uk', {"In the queue…": "У черзі…", "Cancel": "Скасувати"});
+// 0.15.3 fix: the captain's sex
+I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік", "a woman": "жінка"});

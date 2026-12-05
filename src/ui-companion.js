@@ -1164,6 +1164,7 @@ function renderCharacter(v) {
      ${ta('example', 'Example message', c.example, L.example, 3)}
      ${ta('player', 'Who you are (player persona)', c.player, L.player, 3)}
      ${ta('playerLooks', 'Your appearance (she sees it; later also for pictures)', c.playerLooks, L.playerLooks, 2)}
+     <div class="f">The captain is</div><select id="ce-psex">${[['man', 'a man'], ['woman', 'a woman']].map(([v, t]) => `<option value="${v}" ${(c.playerSex === 'woman' ? 'woman' : 'man') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
      ${sld('sarcasm', 'Sarcasm', sl.sarcasm ?? 5)}${sld('openness', 'Openness', sl.openness ?? 5)}${sld('jealousy', 'Jealousy', sl.jealousy ?? 2)}${sld('initiative', 'Initiative (0 = follows your lead, 10 = acts first)', sl.initiative ?? 5)}
      ${cs().settings.adult ? `<div class="f">Her adult side (18+): what she likes (+) and her limits (never)</div>` + SD.ADULT_TAGS.map(t => `<div class="adultrow"><span>${t}</span><label><input type="checkbox" data-like="${t}" ${(c.likes || []).includes(t) ? 'checked' : ''}>likes</label><label><input type="checkbox" data-limit="${t}" ${(c.limits || []).includes(t) ? 'checked' : ''}>limit</label></div>`).join('') : ''}
      <label class="f" for="ce-interests">Interests → personal wants (one per line: hook — why). Hooks: ${SD.HOOK_KEYS.join(', ')}</label>
@@ -1193,7 +1194,7 @@ function saveCharacter() {
   const c = cs().character, val = id => $('ce-' + id).value;
   const next = {
     name: val('name').trim(), age: Number(val('age')), role: val('role').trim(), appearance: val('appearance'), looks: val('looks'), backstory: val('backstory'),
-    directive: val('directive'), example: val('example'), player: val('player'), playerLooks: val('playerLooks'),
+    directive: val('directive'), example: val('example'), player: val('player'), playerLooks: val('playerLooks'), playerSex: $('ce-psex').value === 'woman' ? 'woman' : 'man',
     sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy'), initiative: +val('initiative') }, startStage: val('stage'),
   };
   // 0.8.1: her adult side (shown only with 18+ on; kept as it was otherwise). A limit wins over a like.

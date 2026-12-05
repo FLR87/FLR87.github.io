@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.236** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
+Build: **0.15.3.237** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,10 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.3 (build 237) — the captain's sex (owner: a naked captain in a pair photo came out with no clear sex)
+- Character editor: «The captain is: a man / a woman» (`character.playerSex`; older saves: a man, `captainSex`). Her prompt's «The player» block always says it; the pair photo draws «an adult man / woman», and naked with the matching anatomy.
+- Tests: 258 logic + 113 companion + 14 i18n (+1); browser `ui.photo`, `ui.companion` pass.
 
 ## 0.15.3 (build 236) — the photo queue survives a reload; ✕ cancels a photo (owner: a reload lost two photos while ComfyUI kept drawing)
 - The queue is kept in localStorage `spacedream.photoq` with each moment, her caption once asked, and ComfyUI's prompt id (`comfyImageGen` `onQueued`). After a reload (`photoResume` when her pictures are loaded) the waiting previews stay, a picture ComfyUI already drew is fetched from its history (`comfyResult`, no second prompt), the rest goes on.

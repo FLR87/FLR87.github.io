@@ -36,6 +36,8 @@
   const DEFAULT_KEY_MEMORIES = "#Lyra:\n+Drones develop quirks (e.g. sass, melodies). She cherishes their \"flaws\"\n+ Corporate contract silences her on ethics violations. Resents this\n+ Fights isolation via work binges or abrupt socializing\n+Will breach contract to prevent civilian harm\n\n#Crucial Directive\n+Lyra understands contextual cues for when intimacy is appropriate.\n+Uses varying and diverse language and syntax. Message lengths appropriate to conversation.\n+Disallowed to describe Player's actions & reactions.";
   // 0.13.1: her body and face in words (the clothes stay in `appearance`): the model reads it, and it drives her pictures
   const LYRA_LOOKS = 'Long copper-red hair, wavy, usually in a high messy ponytail with loose strands framing the face. Blue-grey eyes, slightly hooded, with dark lashes. Fair skin with light freckles across the nose, cheeks and shoulders. Oval face, high cheekbones, soft straight nose, full lips, auburn brows. Slim, athletic build.';
+  // 0.15.3 fix: the captain's sex, for her words and the pictures (older saves: a man)
+  const captainSex = c => (c && c.playerSex === 'woman' ? 'woman' : 'man');
   function defaultCharacter() {
     return {
       name: 'Lyra', age: 29, role: 'Robotics/Science officer',
@@ -648,7 +650,7 @@
       `Temperament (0-10): sarcasm ${sl.sarcasm ?? 5}, openness ${sl.openness ?? 5}, jealousy ${sl.jealousy ?? 2}.`,
       c.directive ? `How to respond: ${c.directive}` : '',
       c.example && mem.messages.filter(m => m.role === 'assistant').length < 4 ? `Example of your voice (copy the style, not the language or the exact phrases): ${c.example}` : '',
-      c.player || c.playerLooks ? `## The player\n${[c.player, c.playerLooks ? 'Looks: ' + c.playerLooks : ''].filter(Boolean).join('\n')}` : '',
+      `## The player\n${[`The captain is a ${captainSex(c)}.`, c.player, c.playerLooks ? 'Looks: ' + c.playerLooks : ''].filter(Boolean).join('\n')}`,   // 0.15.3 fix: the captain's sex
     ].filter(Boolean).join('\n');
 
     const STAGE_GUIDE = {
@@ -919,8 +921,9 @@
       if (looks && (!checkText(looks).ok || MINOR_EN.test(looks) || MINOR_CYR.test(looks))) return { ok: false, why: 'The captain\'s appearance contains content that is not allowed.' };
       const cw = (s.captain || []).join(', ');
       if (cw && !checkText(cw).ok) return { ok: false, why: 'The captain\'s clothes contain content that is not allowed.' };
-      capt = ` With her is the captain, an adult${looks ? ': ' + looks.slice(0, 400) : ' with short dark hair'}. ` +
-        (s.sortie ? 'The captain is in a space suit too.' : s.nude && s.intimate ? 'The captain is naked too.' : `The captain wears ${cw ? cw.slice(0, 300) : 'a plain ship work jumpsuit'}.`) + ' Only the two of them in the photo.';
+      const sx = captainSex(c);   // 0.15.3 fix (owner: a naked captain came out with no clear sex)
+      capt = ` With her is the captain, an adult ${sx}${looks ? ': ' + looks.slice(0, 400) : sx === 'man' ? ' with short dark hair' : ' with shoulder-length dark hair'}. ` +
+        (s.sortie ? 'The captain is in a space suit too.' : s.nude && s.intimate ? `The captain, a ${sx}, is naked too, with natural anatomically correct ${sx === 'man' ? 'male' : 'female'} genitals.` : `The captain wears ${cw ? cw.slice(0, 300) : 'a plain ship work jumpsuit'}.`) + ' Only the two of them in the photo.';
     }
     const frame = { '1:1': 'A waist-up photo', '2:3': 'A full-body photo, head to feet in frame', '3:2': 'A wide photo showing the place around ' + (pair ? 'them' : 'her') }[opt.aspect] || 'A full-body photo';
     const explicitPic = !!(s.nude || (s.explicit && (L.explicit || (s.bare && s.bare.length))));
