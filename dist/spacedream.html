@@ -4793,7 +4793,7 @@ I18N.add('uk', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) —
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.226';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.227';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -4807,6 +4807,7 @@ I18N.add('uk', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) —
   const CFG = {
     mapW: 1000, mapH: 1200,  // 0.11.0: the open sector (was 340×220); the station is placed by the seed
     station: { x: 200, y: 1000 },   // only a fallback; use stationPos(state)
+    arrivedFresh: 1200,   // 0.15.3 fix: for 20 game minutes after a course or a jump ends, she is told they just arrived
     sense: 300, sensePerScanner: 60, homeSense: 420,   // 0.11.0: how far the fog lifts around the ship / the station
     fuelMax: 100, o2Max: 100, hullMax: 100, cargoMax: 30,
     speed: 24,               // map units per game second (0.11.0: was 14 on the small map)
@@ -10444,7 +10445,7 @@ I18N.add('uk', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) —
   }
   function courseLeg(state) {
     const C = state.course, l = C.legs[C.i];
-    if (!l) { state.course = null; return [{ type: 'courseDone', desc: C.desc }]; }
+    if (!l) { state.course = null; state.arrived = { at: state.time, sector: state.sector, desc: C.desc }; return [{ type: 'courseDone', desc: C.desc }]; }
     let r;
     if (l.k === 'fly') r = startTravel(state, l.target, true);
     else if (l.k === 'jump') r = startJump(state, l.dir);
@@ -10650,6 +10651,7 @@ I18N.add('uk', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) —
       people: contactsView(state).slice(0, 6).map(p => ({ name: p.name, role: p.role, station: p.station, traits: p.traits, attitude: p.attName, facts: p.facts.slice(-2) })),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
+      arrived: state.arrived && state.arrived.sector === state.sector && state.time - state.arrived.at < CFG.arrivedFresh ? (state.arrived.desc || 'the jump') : null,   // 0.15.3 fix
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
       refusal: refusalView(state) ? refusalView(state).what : null,
       upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`),
@@ -11438,6 +11440,7 @@ I18N.add('uk', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) —
           dockRefill(state);
           practice(state, 'piloting', 2);   // 0.12.0
           events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name });
+          state.arrived = { at: state.time, sector: state.sector };   // 0.15.3 fix: she is told they just got here
           spotPois(state);   // what the station's charts cover is known on arrival (quietly)
         }
         if (state.course && (act.type === 'travel' || act.type === 'jump') && !state.encounter) { state.course.i++; events.push(...courseLeg(state)); }   // 0.11.3: the next leg
@@ -11941,7 +11944,8 @@ I18N.add('uk', {"🎲 {what}: too early for this ({s@stage}; from {t@stage}) —
       Array.isArray(g.canDo) ? (g.canDo.length ? `Things you two can actually do aboard right now (the game's list): ${g.canDo.join('; ')}. Anything else is not available now.` : 'Right now there is nothing to do together aboard: the ship is busy (flying, drilling, a fight) or nothing is open.') : '',
       Array.isArray(g.offerKeys) && g.offerKeys.length ? `Things you can offer (key = what): ${g.offerKeys.join('; ')}. If you invite the captain to one of them, mark its key as "offer" in meta; when the captain says yes, the game starts it with no roll, because it was your idea.` : '',
       g.herOffer ? `You just suggested: ${g.herOffer}. It was your idea: if the captain agrees, you are glad and it happens; never turn down your own invitation.` : '',
-      Array.isArray(g.goKeys) && g.goKeys.length ? `Where you can suggest taking the ship (key = where; the game checked fuel and the way): ${g.goKeys.join('; ')}. If you yourself suggest flying to one of them, mark its key as "go" in meta; the captain then gets a button to set the autopilot. Do not suggest flying anywhere else as if the ship could go there now.` : '',
+      Array.isArray(g.goKeys) && g.goKeys.length ? `Where you can suggest taking the ship (key = where; the game checked fuel and the way): ${g.goKeys.join('; ')}. If you yourself suggest flying to one of them, mark its key as "go" in meta; the captain then gets a button to set the autopilot. Do not suggest flying anywhere else as if the ship could go there now. What lies in a sector you have not reached is unknown: never name it or describe what is there.` : '',
+      g.arrived ? `You have just arrived here (${g.arrived}): the trip is over, you are in sector ${g.sector} now. Notice it; do not plan the same trip again.` : '',
       g.herGo ? `You suggested flying ${g.herGo}; the captain has not answered yet.` : '',
       g.room ? `Where you are aboard right now: ${g.room.here}${g.room.captain ? ', and the captain is here with you' : ''}. Do not describe the two of you somewhere else unless you go there.` : '',
       Array.isArray(g.wearKeys) && g.wearKeys.length ? `Your things you can change into or out of yourself right now (key = what): ${g.wearKeys.join('; ')}. Only when the moment calls for it (getting ready for sleep, the gym, work, a date, being alone with the captain, feeling cold or warm) and you do it in this reply, mark its key as "wear" in meta; the game changes your clothes. Not every reply: a change is a real, noticeable act. Anything not in this list you cannot put on or take off by yourself right now.` : '',

@@ -1564,6 +1564,17 @@ test('0.15.3 fix (a friend: without thinking she repeats herself): her replies o
   } finally { global.fetch = saved; }
 });
 
+test('0.15.3 fix (owner\'s screenshot: she named a made-up next sector and missed the arrival): the next sector is unknown; a fresh arrival is said', () => {
+  const st = SD.newGame(5);
+  st.arrived = { at: st.time, sector: st.sector, desc: 'one sector outward' };   // what the end of a course leaves
+  const g = SD.getState(st);
+  assert.strictEqual(g.arrived, 'one sector outward');
+  const sys = C.buildPrompt({ character: C.defaultCharacter(), memory: C.newMemory(), settings: {}, game: Object.assign({}, g, { goKeys: ['outward = fly one sector outward'] }), rel: SD.relView(st), userText: 'well?' }).messages[0].content;
+  assert.ok(/You have just arrived here \(one sector outward\)/.test(sys) && /never name it or describe what is there/.test(sys));
+  st.time += 1300;
+  assert.strictEqual(SD.getState(st).arrived, null);
+});
+
 test('0.15.1 your PC: an older save keeps KoboldCpp at its address; the 18+ scene model of the PC is its own', async () => {
   assert.deepStrictEqual(C.localOf({ provider: 'kobold', koboldUrl: 'http://192.168.1.5:5001' }), { app: 'kobold', url: 'http://192.168.1.5:5001', model: '', think: false });
   assert.deepStrictEqual(C.localOf({ localApp: 'lmstudio', koboldUrl: 'http://localhost:5001' }), { app: 'lmstudio', url: 'http://localhost:1234', model: '', think: false });

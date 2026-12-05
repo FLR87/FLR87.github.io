@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.226';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.227';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -17,6 +17,7 @@
   const CFG = {
     mapW: 1000, mapH: 1200,  // 0.11.0: the open sector (was 340×220); the station is placed by the seed
     station: { x: 200, y: 1000 },   // only a fallback; use stationPos(state)
+    arrivedFresh: 1200,   // 0.15.3 fix: for 20 game minutes after a course or a jump ends, she is told they just arrived
     sense: 300, sensePerScanner: 60, homeSense: 420,   // 0.11.0: how far the fog lifts around the ship / the station
     fuelMax: 100, o2Max: 100, hullMax: 100, cargoMax: 30,
     speed: 24,               // map units per game second (0.11.0: was 14 on the small map)
@@ -5654,7 +5655,7 @@
   }
   function courseLeg(state) {
     const C = state.course, l = C.legs[C.i];
-    if (!l) { state.course = null; return [{ type: 'courseDone', desc: C.desc }]; }
+    if (!l) { state.course = null; state.arrived = { at: state.time, sector: state.sector, desc: C.desc }; return [{ type: 'courseDone', desc: C.desc }]; }
     let r;
     if (l.k === 'fly') r = startTravel(state, l.target, true);
     else if (l.k === 'jump') r = startJump(state, l.dir);
@@ -5860,6 +5861,7 @@
       people: contactsView(state).slice(0, 6).map(p => ({ name: p.name, role: p.role, station: p.station, traits: p.traits, attitude: p.attName, facts: p.facts.slice(-2) })),
       wants: wantsView(state).map(w => ({ desc: w.desc, level: w.level })),
       recentWish: recentWish(state) ? recentWish(state).desc : null,
+      arrived: state.arrived && state.arrived.sector === state.sector && state.time - state.arrived.at < CFG.arrivedFresh ? (state.arrived.desc || 'the jump') : null,   // 0.15.3 fix
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
       refusal: refusalView(state) ? refusalView(state).what : null,
       upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`),
@@ -6648,6 +6650,7 @@
           dockRefill(state);
           practice(state, 'piloting', 2);   // 0.12.0
           events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name });
+          state.arrived = { at: state.time, sector: state.sector };   // 0.15.3 fix: she is told they just got here
           spotPois(state);   // what the station's charts cover is known on arrival (quietly)
         }
         if (state.course && (act.type === 'travel' || act.type === 'jump') && !state.encounter) { state.course.i++; events.push(...courseLeg(state)); }   // 0.11.3: the next leg
