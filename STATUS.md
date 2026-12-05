@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.13.22.197** · things keep an English record for pictures; stockings on her legs · 2026-12-05
+Build: **0.13.23.199** · picture prompts know what is worn under what · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.13.22) at a glance
+## The game today (0.13.23) at a glance
+- **What is worn under what (0.13.23, owner 05.12, after a picture with footless stockings):** the picture prompt lists her things from the inside out (`layered`: underwear, legwear, clothes, shoes, belt, jewellery…), each with where it sits — underwear under the top / lower garment (seen only where uncovered), stockings covering legs and feet, their tops under the lower garment and under shoes, a pendant over a top, shoes over legwear. With legwear and no shoes the line is «her feet are covered only by the legwear» (not «barefoot»). The same list goes into photos of the moment.
 - **An English record of things (0.13.22, owner 05.12: a pendant and stockings were lost in her picture):** the workbench call in another language also returns `en` { name, desc, looks }; pictures and photos are drawn from it (`outfitLook` reads `it.en`), the screen keeps the words the thing was made with. Things made before get it in one batch call with a real model (`itemsNeedEn` → `[TASK:ITEMSEN]` → `setItemEn`; at most 12 a call, a minute apart; a thing in plain English needs none). Stockings / tights / socks are «on her legs» whatever slot they take (`LEGWEAR`), so the rest stays barefoot; the picture prompt numbers every thing and asks for each one to be clearly visible. A look with a new record has a new key, so it is drawn again once.
 - **Her invitation holds through a craft (0.13.21, owner's bug 05.12):** she invited the captain into her cabin, a craft was running at the workbench; its first tick ended the scene (any ship work did) and `herRoom` put her at the bench, so the model played her sending him out; past the watch her yes had run out and the retry was rolled and failed. Now the workbench runs on its own (`QUIET_ACTS`): a craft keeps the scene, she stays in the room she led him to, her cabin stays open while he is in it, and her yes (`checks.granted`) holds while they stay in that scene (`sceneHere`, `grantedLive`). The ship doing anything else (a flight, drilling…) still ends the scene, and then the yes runs out after a watch as before. Starting a time-together activity still waits for the craft to finish.
 - **A photo of the moment (0.13.20, mockup approved 05.12):** 📷 by «Send» in the journal opens a sheet like the owner's «Auto-selfie» example: size 1:1 / 2:3 / 3:2 (1024², 832×1248, 1248×832), Solo / Pair (with the captain from «Your appearance»), «Show in the chat», «Allow 18+» (only with 18+ on and pictures on the player's PC), the cost line, the gallery. The game gives the facts (`photoScene`: place and room, clock and watch, sector, what she wears now less what strip Speed took off, the activity, her mood; an intimate photo only during an intimate activity she said yes to; never explicit while she is drunk); one short call (`[TASK:PHOTO]`) gives a pose and a 1-2 sentence caption in the chat language (filtered: a pose never undresses her); the code builds the picture prompt (`photoPrompt`) and the face in use draws it. A waiting preview stands in the chat where it was asked for, then the photo with its caption; a tap opens it full screen (save to device, gallery, delete with a second tap), ✕ or a tap outside closes. Kept in the browser (IndexedDB store `photos`, never the save); her memory notes that a photo was taken. Nothing in the game changes.
@@ -63,7 +64,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-- Photos next: 0.13.23 photos in the faces export / import; maybe show the English record on screen when the interface language differs from the one a thing was made in; later maybe she sends a photo herself at a special moment (with a limit), a captain face reference.
+- Photos next: 0.13.24 photos in the faces export / import; maybe show the English record on screen when the interface language differs from the one a thing was made in; later maybe she sends a photo herself at a special moment (with a limit), a captain face reference.
 - Faces next (owner 05.12, agreed plan): 0.13.16 ✓ the face screen; 0.13.17 ✓ export / import of a face or of all pictures to one file (`.spacedream-pics`, JSON with the pictures inside; never inside the save; a warning about 18+ pictures; import merges, no duplicates) — the «prefab» for the phone; 0.13.18 ✓ «Draw ahead»: the PC draws likely looks while idle (worn sets, each new item, try-on / 18+ looks, a second version), off by default, with a limit, paused by any picture the player asks for. Maybe a non-18+ pack of the built-in Lyra on the site later; never an 18+ one.
 - Richer intimate scenes (owner 05.12, screenshot of a chat with deepseek-v4-flash): with 18+ on, explicit scenes come out short and dry (215 of 1500 tokens, ended by the model; not the brief mode, which a check already turns off) and the model avoids some words. Ideas: an 18+ scene-style block in `buildPrompt` when the line is intimate (a check of an intimate kind, `closeNow`, an adult activity): sensory detail, her feelings and body reactions, pacing, explicit words allowed, a longer reply; maybe a per-mode model choice (a less reserved model for 18+ scenes) and a check that the hard bans stay in code. Not started.
 - Big screens (owner 05.12): on a 2K monitor the game is a narrow phone column with small text and the avatar window snaps to the phone column's side; a big-screen layout some day (wider column or two panes, larger type). Not urgent.
@@ -125,6 +126,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.13.23 — what is worn under what (owner 05.12)
+- companion `LAYER`, `layered`, `wearList`, `feetLine` (used by `lookPrompt` and `photoPrompt`). Tests: companion 98 (the 0.13.22 test extended).
 
 ## 0.13.22 — an English record of things (owner 05.12)
 - logic `setItemEn`, `itemsNeedEn`, `LEGWEAR`, `outfitLook` parts `legs`; companion `craftNamePrompt` asks for `en`, `itemEn`, `itemsEnPrompt` / `parseItemsEn`, method `itemsEn`, `wearList` / `shoesOn` in `lookPrompt` and `photoPrompt`; UI `itemsEnTick`. Tests: logic 235 (+1), companion 98 (+1).

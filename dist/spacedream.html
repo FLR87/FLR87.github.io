@@ -4552,7 +4552,7 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.22.197';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.23.199';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -11754,16 +11754,36 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
     if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
     return { ok: true, prompt: 'The same adult woman as in the reference image: keep exactly her face, hair, skin, body and proportions. ' +
       (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : wearList(look) + ' ' + (look.explicit ? 'She wears only what is listed, nothing else. ' : 'Anything not listed is simple everyday clothing. ')) +
-      (look.kind === 'usual' ? 'Shoes that suit the clothes. ' : shoesOn(look) ? '' : 'No shoes: barefoot' + (look.parts.some(p => p.legs) ? ' apart from what is on her legs' : '') + '. ') +   // 0.13.6: nothing on her feet = barefoot
+      (look.kind === 'usual' ? 'Shoes that suit the clothes. ' : feetLine(look) ? feetLine(look) + ' ' : '') +   // 0.13.6: nothing on her feet = barefoot
       'Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // 0.13.22 (owner 05.12: a pendant and stockings were lost): every thing numbered, each to be clearly visible
+  // 0.13.23 (owner 05.12: «so it understands what is hidden under what»): the things go inside out, each with where it sits against
+  // the others — underwear under the clothes, stockings over the feet and under shorts and shoes, a pendant over a top
+  const LAYER = { underwear: 0, suit: 3, top: 2, bottom: 2, feet: 4, belt: 5, back: 6, hands: 5, neck: 7, accessory: 7, ring: 8, ring2: 8, head: 9, helmet: 9 };
+  function layered(look) {
+    const ps = (look.parts || []).map((p, i) => ({ p, w: String(look.words[i] || p.desc || '').slice(0, 160), i }));
+    const has = sl => ps.some(x => x.p.slot === sl && !x.p.legs), shoes = has('feet');
+    const z = x => x.p.legs ? 1 : LAYER[x.p.slot] != null ? LAYER[x.p.slot] : 6;
+    const nm = sl => sl === 'bottom' ? 'lower garment' : sl;   // «under the bottom» reads as a body part
+    return ps.sort((a, b) => z(a) - z(b) || a.i - b.i).map(({ p, w }) => {
+      const note = [];
+      if (p.legs) { note.push('covering her legs and her feet'); if (has('bottom') || has('suit')) note.push('their tops go under the ' + (has('suit') ? 'suit' : 'lower garment')); if (shoes) note.push('worn under her shoes'); }
+      else if (p.slot === 'underwear') { const over = ['top', 'bottom', 'suit'].filter(has); if (over.length) note.push(`worn under the ${over.map(nm).join(' and ')}: covered where ${over.length > 1 ? 'they cover' : 'it covers'} her, seen only where uncovered`); }
+      else if ((p.slot === 'neck' || p.slot === 'accessory') && (has('top') || has('suit'))) note.push('worn over the ' + (has('suit') ? 'suit' : 'top'));
+      else if (p.slot === 'feet' && ps.some(x => x.p.legs)) note.push('over the legwear');
+      else if (p.slot === 'belt' && (has('bottom') || has('suit'))) note.push('over the ' + (has('suit') ? 'suit' : 'lower garment'));
+      return note.length ? `${w}, ${note.join(', ')}` : w;
+    });
+  }
   function wearList(look) {
-    const ps = look.parts || [];
-    if (ps.length === 1) return `Now she wears: ${look.words[0].slice(0, 300)}; it is clearly visible.`;
-    return `Now she wears exactly these ${ps.length} things, each one clearly visible: ` + look.words.map((w, i) => `${i + 1}) ${w.slice(0, 160)}`).join('; ').slice(0, 900) + '.';
+    const ws = layered(look);
+    if (ws.length === 1) return `Now she wears: ${ws[0].slice(0, 300)}; it is clearly visible.`;
+    return `Now she wears exactly these ${ws.length} things, from the inside out, each one clearly visible where it is not covered: ` + ws.map((w, i) => `${i + 1}) ${w}`).join('; ').slice(0, 1100) + '.';
   }
   const shoesOn = look => (look.parts || []).some(p => p.slot === 'feet' && !p.legs);
+  // nothing on her feet: barefoot; stockings and the like cover the feet, so only «no shoes»
+  const feetLine = look => shoesOn(look) ? '' : (look.parts || []).some(p => p.legs) ? 'No shoes: her feet are covered only by the legwear.' : 'No shoes: barefoot.';
   // 0.13.9: the owner's test of what a local model draws: her, nude, from her reference. Only through picAdult() (18+ on and
   // the player's own PC); the card's age must be 18+, the words are fixed (nothing from the player or the model).
   function nudePrompt(c) {
@@ -11842,7 +11862,7 @@ I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of
       const what = L.kind === 'usual' ? String(c.appearance || '').trim() || 'a plain work jumpsuit' : L.words.join(', ');
       if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
       wear = L.kind === 'usual' ? `She wears her usual clothes: ${what.slice(0, 400)}` : wearList(L).replace(/^Now she/, 'She') + (L.explicit ? ' She wears only what is listed, nothing else.' : '');
-      if (L.kind !== 'usual' && !shoesOn(L)) wear += ' No shoes: barefoot' + (L.parts.some(p => p.legs) ? ' apart from what is on her legs' : '') + '.';
+      if (L.kind !== 'usual' && feetLine(L)) wear += ' ' + feetLine(L);
       if (s.explicit && s.bare && s.bare.length) wear += (s.bare.includes('top') ? ' Her top is off: topless, bare breasts with natural nipples.' : '') + (s.bare.includes('underwear') ? ' Nothing below the waist: natural anatomically correct female genitals.' : s.bare.includes('bottom') ? ' Her trousers are off: only her underwear below the waist.' : '');
       else if (s.covered) wear += ' A soft blanket is wrapped around her body; only her shoulders, arms and legs are bare.';
     }

@@ -1104,7 +1104,7 @@ test('0.13.2: lookPrompt — the same woman from her reference, in her usual clo
   const u = C.lookPrompt(c, { kind: 'usual', parts: [], words: [] });
   assert.ok(u.ok && /same adult woman as in the reference image/.test(u.prompt) && /usual clothes: Casual geekwear/.test(u.prompt) && /Shoes that suit/.test(u.prompt));
   const w = C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'top' }, { slot: 'feet' }], words: ['a green jacket (top)', 'Dock Boots (on her feet)'] });
-  assert.ok(w.ok && /Now she wears exactly these 2 things, each one clearly visible: 1\) a green jacket \(top\); 2\) Dock Boots \(on her feet\)\./.test(w.prompt) && /Anything not listed is simple everyday clothing/.test(w.prompt) && !/Shoes that suit/.test(w.prompt));
+  assert.ok(w.ok && /Now she wears exactly these 2 things, from the inside out, each one clearly visible where it is not covered: 1\) a green jacket \(top\); 2\) Dock Boots \(on her feet\)\./.test(w.prompt) && /Anything not listed is simple everyday clothing/.test(w.prompt) && !/Shoes that suit/.test(w.prompt));
   assert.strictEqual(C.lookPrompt(c, { kind: 'base' }).ok, false);
   assert.strictEqual(C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'top' }], words: ['a shirt for a schoolgirl teen (top)'] }).ok, false);
 });
@@ -1363,7 +1363,12 @@ test('0.13.22 the English record: the workbench call asks for it in another lang
   assert.deepStrictEqual(C.parseItemsEn('[{"id":7,"name":"Stockings","desc":"","looks":"sheer stockings"},{"id":99,"name":"x"}]', [7]), [{ id: 7, en: { name: 'Stockings', desc: '', looks: 'sheer stockings' } }]);
   const c = C.defaultCharacter();
   const lp = C.lookPrompt(c, { kind: 'worn', explicit: true, parts: [{ slot: 'bottom' }, { slot: 'feet', legs: true }, { slot: 'neck' }], words: ['black shorts (bottom)', 'sheer stockings (on her legs)', 'a crystal pendant (around her neck)'] }).prompt;
-  assert.ok(/exactly these 3 things, each one clearly visible: 1\) black shorts \(bottom\); 2\) sheer stockings \(on her legs\); 3\) a crystal pendant/.test(lp) && /No shoes: barefoot apart from what is on her legs\./.test(lp));
+  assert.ok(/exactly these 3 things, from the inside out, each one clearly visible where it is not covered: 1\) sheer stockings \(on her legs\), covering her legs and her feet, their tops go under the lower garment; 2\) black shorts \(bottom\); 3\) a crystal pendant/.test(lp) && /No shoes: her feet are covered only by the legwear\./.test(lp), lp);
+  // 0.13.23: what is hidden under what
+  const lay = C.lookPrompt(c, { kind: 'worn', explicit: true, parts: [{ slot: 'top' }, { slot: 'neck' }, { slot: 'underwear' }, { slot: 'feet' }], words: ['a white shirt (top)', 'a crystal pendant (around her neck)', 'black lace lingerie (underwear)', 'red heels (on her feet)'] }).prompt;
+  assert.ok(/1\) black lace lingerie \(underwear\), worn under the top: covered where it covers her, seen only where uncovered; 2\) a white shirt \(top\); 3\) red heels \(on her feet\); 4\) a crystal pendant \(around her neck\), worn over the top/.test(lay) && !/No shoes/.test(lay), lay);
+  const st = C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'feet', legs: true }, { slot: 'bottom' }], words: ['sheer stockings (on her legs)', 'a skirt (bottom)'] }).prompt;
+  assert.ok(/their tops go under the lower garment/.test(st) && /feet are covered only by the legwear/.test(st) && !/barefoot/.test(st));
 });
 
 for (const [name, fn] of tests) {
