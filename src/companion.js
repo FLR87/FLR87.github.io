@@ -1276,14 +1276,28 @@
     return (j.data || j.models || []).map(m => m.id || m.name).filter(id => id && !/embed/i.test(id));
   }
   const unthink = t => String(t || '').replace(/<think>[\s\S]*?<\/think>\s*/gi, '').replace(/^[\s\S]*?<\/think>\s*/i, '');   // a reasoning model's thoughts are not her words
-  function localLLM({ app, url, model, token }) {
+  // 0.15.3 (a friend's LM Studio test: 1207 of 1347 tokens were the model thinking, the PC's fans roared): unless the player
+  // lets it think, a hybrid model is asked not to — Qwen's «/no_think» switch at the end of the system message, the chat
+  // template's enable_thinking (LM Studio, llama.cpp), Ollama's reasoning_effort «none». A server that refuses these extras
+  // is asked again without them. A thinking-only model still thinks; its thoughts never reach her words (unthink).
+  function noThink(app, body) {
+    const m = body.messages.slice();
+    if (m[0] && m[0].role === 'system' && !/\/no_think\s*$/.test(m[0].content)) m[0] = Object.assign({}, m[0], { content: m[0].content + '\n\n/no_think' });
+    return Object.assign({}, body, { messages: m, chat_template_kwargs: { enable_thinking: false } }, app === 'ollama' ? { reasoning_effort: 'none' } : {});
+  }
+  function localLLM({ app, url, model, token, think }) {
     let picked = model || localApp(app).model || '';
     return {
       name: app || 'kobold',
       async complete(messages, opt = {}) {
         if (!opt.model && !picked) { const list = await localModels({ app, url, token }); if (!list.length) throw new Error(`${localApp(app).name} has no model: download or load one.`); picked = list[0]; }
-        const j = await localFetch(app, url, token, '/v1/chat/completions',
-          { model: opt.model || picked, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85, stream: false });
+        const body = { model: opt.model || picked, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85, stream: false };
+        let j;
+        if (think) j = await localFetch(app, url, token, '/v1/chat/completions', body);
+        else {
+          try { j = await localFetch(app, url, token, '/v1/chat/completions', noThink(app, body)); }
+          catch (e) { if (/did not answer|not reachable|API token/.test(e.message)) throw e; j = await localFetch(app, url, token, '/v1/chat/completions', body); }
+        }
         const ch = j.choices && j.choices[0];
         return Object.assign({ text: unthink(ch && ch.message ? ch.message.content : ''), cost: 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 }, usageInfo(j, opt));
       },
@@ -1293,7 +1307,7 @@
   // the PC server a save's settings name (older saves: KoboldCpp at koboldUrl); scene: the model for 18+ scenes, if one is set
   function localOf(settings, scene) {
     const st = settings || {}, app = LOCAL.apps[st.localApp] ? st.localApp : 'kobold';
-    return { app, url: st.localUrl || (app === 'kobold' ? st.koboldUrl : '') || LOCAL.apps[app].url, model: (scene && st.localSceneModel) || st.localModel || '' };
+    return { app, url: st.localUrl || (app === 'kobold' ? st.koboldUrl : '') || LOCAL.apps[app].url, model: (scene && st.localSceneModel) || st.localModel || '', think: !!st.localThink };
   }
   async function listOpenRouterModels() {
     const r = await fetch(OPENROUTER + '/models');

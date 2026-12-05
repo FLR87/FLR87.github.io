@@ -2113,3 +2113,5 @@ I18N.add('uk', {
  "Medkit: +{#n} health.": "Аптечка: +{n} здоровʼя.",
  "@@(power)": "(сила)"
 });
+// 0.15.3: a PC model answers without thinking first
+I18N.add('uk', {"Let the model think before it answers (much slower; off: a model like Qwen3 is asked to answer at once)": "Дозволити моделі думати перед відповіддю (набагато повільніше; вимкнено: модель на кшталт Qwen3 просять відповідати одразу)"});

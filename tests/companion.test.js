@@ -1518,9 +1518,33 @@ test('0.15.2 fix (a friend\'s LM Studio test): a reply that never comes is given
   } finally { global.fetch = saved; C.LOCAL.timeout = t0; }
 });
 
+test('0.15.3 (a friend\'s LM Studio test: the model thought for 1207 tokens): unless allowed, a PC model is asked not to think; a server that refuses the extras is asked again', async () => {
+  const saved = global.fetch, calls = [];
+  const ok = { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'Hi.' }, finish_reason: 'stop' }], usage: { total_tokens: 5 } }) };
+  global.fetch = async (url, o) => { calls.push(JSON.parse(o.body)); return ok; };
+  try {
+    const msgs = [{ role: 'system', content: 'You are Lyra.' }, { role: 'user', content: 'привет' }];
+    await C.localLLM(Object.assign(C.localOf({ localApp: 'lmstudio', localModel: 'qwen3' }), {})).complete(msgs);
+    let b = calls[0];
+    assert.ok(/\/no_think$/.test(b.messages[0].content) && b.chat_template_kwargs.enable_thinking === false && !('reasoning_effort' in b), JSON.stringify(b));
+    assert.strictEqual(msgs[0].content, 'You are Lyra.', 'her prompt itself is not changed');
+    calls.length = 0;
+    await C.localLLM(C.localOf({ localApp: 'ollama', localModel: 'qwen3' })).complete(msgs);
+    assert.strictEqual(calls[0].reasoning_effort, 'none');
+    calls.length = 0;
+    await C.localLLM(C.localOf({ localApp: 'lmstudio', localModel: 'qwen3', localThink: true })).complete(msgs);
+    assert.ok(!calls[0].chat_template_kwargs && calls[0].messages[0].content === 'You are Lyra.', 'allowed to think: as before');
+    // a server that refuses the extras: once more, plainly
+    calls.length = 0;
+    global.fetch = async (url, o) => { const j = JSON.parse(o.body); calls.push(j); return j.chat_template_kwargs ? { ok: false, status: 400, json: async () => ({ error: { message: 'unknown field' } }) } : ok; };
+    const r = await C.localLLM(C.localOf({ localApp: 'lmstudio', localModel: 'qwen3' })).complete(msgs);
+    assert.strictEqual(r.text, 'Hi.'); assert.strictEqual(calls.length, 2);
+  } finally { global.fetch = saved; }
+});
+
 test('0.15.1 your PC: an older save keeps KoboldCpp at its address; the 18+ scene model of the PC is its own', async () => {
-  assert.deepStrictEqual(C.localOf({ provider: 'kobold', koboldUrl: 'http://192.168.1.5:5001' }), { app: 'kobold', url: 'http://192.168.1.5:5001', model: '' });
-  assert.deepStrictEqual(C.localOf({ localApp: 'lmstudio', koboldUrl: 'http://localhost:5001' }), { app: 'lmstudio', url: 'http://localhost:1234', model: '' });
+  assert.deepStrictEqual(C.localOf({ provider: 'kobold', koboldUrl: 'http://192.168.1.5:5001' }), { app: 'kobold', url: 'http://192.168.1.5:5001', model: '', think: false });
+  assert.deepStrictEqual(C.localOf({ localApp: 'lmstudio', koboldUrl: 'http://localhost:5001' }), { app: 'lmstudio', url: 'http://localhost:1234', model: '', think: false });
   assert.strictEqual(C.localOf({ localApp: 'lmstudio', localModel: 'a', localSceneModel: 'b' }, true).model, 'b');
   assert.strictEqual(C.localOf({ localApp: 'nonsense' }).app, 'kobold');
   // a scene through the PC uses localSceneModel, never the OpenRouter one

@@ -2299,6 +2299,8 @@ I18N.add('ru', {
  "Medkit: +{#n} health.": "Аптечка: +{n} здоровья.",
  "@@(power)": "(сила)"
 });
+// 0.15.3: a PC model answers without thinking first
+I18N.add('ru', {"Let the model think before it answers (much slower; off: a model like Qwen3 is asked to answer at once)": "Разрешить модели думать перед ответом (намного медленнее; выключено: модель вроде Qwen3 просят отвечать сразу)"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4415,3 +4417,5 @@ I18N.add('uk', {
  "Medkit: +{#n} health.": "Аптечка: +{n} здоровʼя.",
  "@@(power)": "(сила)"
 });
+// 0.15.3: a PC model answers without thinking first
+I18N.add('uk', {"Let the model think before it answers (much slower; off: a model like Qwen3 is asked to answer at once)": "Дозволити моделі думати перед відповіддю (набагато повільніше; вимкнено: модель на кшталт Qwen3 просять відповідати одразу)"});

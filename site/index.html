@@ -354,10 +354,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.15.3.222"></script>
-<script src="logic.js?v=0.15.3.222"></script>
-<script src="companion.js?v=0.15.3.222"></script>
-<script src="avatar.js?v=0.15.3.222"></script>
+<script src="i18n.js?v=0.15.3.223"></script>
+<script src="logic.js?v=0.15.3.223"></script>
+<script src="companion.js?v=0.15.3.223"></script>
+<script src="avatar.js?v=0.15.3.223"></script>
 <script>
 (function () {
 'use strict';
@@ -3091,6 +3091,7 @@ function aiSettingsHTML() {
       <datalist id="ai-lmodels">${localModelList.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       <label class="f" for="ai-lsmodel">Model for 18+ scenes (optional)</label>
       <input id="ai-lsmodel" list="ai-lmodels" value="${esc(st.localSceneModel || '')}" placeholder="empty: the same model">
+      <label class="f"><input type="checkbox" id="ai-lthink" ${st.localThink ? 'checked' : ''}>Let the model think before it answers (much slower; off: a model like Qwen3 is asked to answer at once)</label>
       <p style="margin-top:4px">Free, written by your PC. The game's own limits (adults only, the hard bans) hold here too; whether the model writes 18+ at all depends on the model. A small model writes languages other than English worse than a big one. From the website on a phone use an https tunnel address to your PC, with a token: a browser does not let an https page reach a plain http address.</p>
       <p style="margin-top:4px">Load the model with a context length of ${Companion.LOCAL.context} or more: the game sends about 4000 tokens to her each time. With less, or on a slow PC, she does not answer (after ${Math.round(Companion.LOCAL.timeout / 60000)} minutes the game gives up and says why).</p>
       <div class="btns one">${button(localModelList.length ? `Check and reload models (${localModelList.length})` : 'Check and load models', checkLocal)}</div>
@@ -3130,7 +3131,7 @@ function aiSettingsHTML() {
 }
 function readAIForm() {
   return {
-    provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), sceneModel: ($('ai-smodel') ? $('ai-smodel').value.trim() : ''), localApp: $('ai-lapp').value, localUrl: $('ai-url').value.trim(), localModel: $('ai-lmodel').value.trim(), localSceneModel: $('ai-lsmodel').value.trim(),
+    provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), sceneModel: ($('ai-smodel') ? $('ai-smodel').value.trim() : ''), localApp: $('ai-lapp').value, localUrl: $('ai-url').value.trim(), localModel: $('ai-lmodel').value.trim(), localSceneModel: $('ai-lsmodel').value.trim(), localThink: $('ai-lthink').checked,
     lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
     imageModel: ($('ai-imodel') ? $('ai-imodel').value.trim() : '') || Companion.PIC.model,
