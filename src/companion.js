@@ -708,8 +708,10 @@
   // the player's own PC); the card's age must be 18+, the words are fixed (nothing from the player or the model).
   function nudePrompt(c) {
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
-    return { ok: true, prompt: `The same adult woman as in the reference image, ${Math.floor(Number(c.age))} years old: keep exactly her face, hair, skin, body and proportions. ` +
-      'She is fully nude, nothing on, barefoot. Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, realistic photo, soft even light, plain dark navy background.' };
+    // an edit model follows an order ("remove …") far better than a description; her reference always shows her in a bikini
+    return { ok: true, prompt: 'Remove all of her clothing: take off her bikini top and her bikini bottoms. She is completely naked, bare breasts with visible nipples, bare hips, nothing on her body, barefoot. ' +
+      `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions. ` +
+      'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, realistic photo, soft even light, plain dark navy background.' };
   }
   // A request to the image endpoint; refs are data URLs. Returns { src: data URL, cost, seed }.
   async function imageGen({ key, model, prompt, refs, seed, aspect, resolution }) {

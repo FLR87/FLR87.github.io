@@ -1247,7 +1247,7 @@ test('0.13.8: the installer picks a folder (always a SpaceDream-ComfyUI folder),
 
 test('0.13.9: the nude test prompt: her reference, an adult age, fixed words', () => {
   const c = C.defaultCharacter(), r = C.nudePrompt(c);
-  assert.ok(r.ok && /fully nude/.test(r.prompt) && new RegExp(`${c.age} years old`).test(r.prompt));
+  assert.ok(r.ok && /^Remove all of her clothing/.test(r.prompt) && /completely naked/.test(r.prompt) && new RegExp(`${c.age} years old`).test(r.prompt));
   assert.strictEqual(C.nudePrompt(Object.assign({}, c, { age: 17 })).ok, false);
 });
 

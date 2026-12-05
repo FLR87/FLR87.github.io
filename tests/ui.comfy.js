@@ -106,7 +106,7 @@ function game(jacket, lace) {
   await p.locator('#picbox button', { hasText: /^Nude test/ }).click();
   await p.waitForSelector('#picbox [data-pn] img', { timeout: 20000 }).catch(() => errors.push('the nude test showed nothing'));
   const z = prompts[n2] || {};
-  if (!(z.pos && /fully nude/.test(z.pos.inputs.prompt) && z.img && z.neg && !/nudity/.test(z.neg.inputs.prompt))) errors.push('nude test workflow: ' + JSON.stringify(z.pos || {}).slice(0, 200));
+  if (!(z.pos && /completely naked/.test(z.pos.inputs.prompt) && z.img && z.neg && !/nudity/.test(z.neg.inputs.prompt))) errors.push('nude test workflow: ' + JSON.stringify(z.pos || {}).slice(0, 200));
   await ctx.close();
 
   console.log({ errors, prompts: prompts.length });

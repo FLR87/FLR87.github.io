@@ -113,6 +113,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 ## 0.13.9 — the nude test (owner 05.12: «to see what the model can draw»)
 - `companion.js` `nudePrompt(c)`; `ui-companion.js` `picNudeTest` and the button in `renderPicBox` (only when `picAdult()` and she has a picture), the result shown small (tap → big) and dropped with the screen.
 - Owner's note for later: on a 2K monitor the interface is a narrow phone column with small text; polish it for big screens some day.
+- Fix the same day (owner's test): Qwen Image Edit kept the reference's bikini for «She is fully nude»; the prompt is now an edit order first («Remove all of her clothing: take off her bikini top and her bikini bottoms…»), keeping her face and body after it.
 - Tests: companion 91 (+1), browser `ui.comfy` (the button is hidden without 18+; with 18+ its workflow says «fully nude» and the negative prompt has no nudity words).
 
 ## 0.13.8 — choose the folder, uninstall (owner 05.12)
