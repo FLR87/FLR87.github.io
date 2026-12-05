@@ -1,0 +1,254 @@
+// Pace / usage simulation: an attentive captain plays with the real game functions (model off).
+// node tools/sim.js [hours=2.5] [seeds=6] [logicPath]  (prints a summary; raw runs go to SIM_OUT or the temp dir)
+const fs = require('fs'), vm = require('vm');
+const HOURS = +process.argv[2] || 2.5, SEEDS = +process.argv[3] || 6;
+const LOGIC = process.argv[4] || require('path').join(__dirname, '..', 'src', 'logic.js');
+
+// ---- instrumented copy of logic.js: counts calls of every top-level function, checks per skill, fight actions
+function load() {
+  let src = fs.readFileSync(LOGIC, 'utf8');
+  src = src.replace(/^( {2}function (\w+)\(([^)]*)\) \{)$/gm, (m, a, name) => `${a} __H.fn[${JSON.stringify(name)}]=(__H.fn[${JSON.stringify(name)}]||0)+1;`);
+  src = src.replace('function check(state, k, dc, mods, o) { ', 'function check(state, k, dc, mods, o) { __H.chk[k]=(__H.chk[k]||0)+1; ');
+  src = src.replace('function shipRoll(cb, rnd, who, sk, dc, mods, critAt, steady) { ', 'function shipRoll(cb, rnd, who, sk, dc, mods, critAt, steady) { if(__H.live)__H.chk[(sk.who==="cap"?"":"her.")+sk.k]=(__H.chk[(sk.who==="cap"?"":"her.")+sk.k]||0)+1; ');
+  src = src.replace('function combatStep(cb, action, compAct, rnd, help, name) { ', 'function combatStep(cb, action, compAct, rnd, help, name) { if(__H.live){__H.ship[action]=(__H.ship[action]||0)+1; if(compAct)__H.shipHer[compAct]=(__H.shipHer[compAct]||0)+1;} ');
+  src = src.replace('function herCheck(state, k, dc, extra) { ', 'function herCheck(state, k, dc, extra) { __H.chk["her."+k]=(__H.chk["her."+k]||0)+1; ');
+  const H = { fn: {}, chk: {}, ship: {}, shipHer: {} };
+  const mod = { exports: {} };
+  vm.runInNewContext(src, { module: mod, __H: H, console, Math, JSON, Object, Array, String, Number, Set, Map, RegExp, Date, Error, globalThis: {} });
+  return { S: mod.exports, H };
+}
+
+const sum = (o, k, v) => { o[k] = (o[k] || 0) + (v == null ? 1 : v); };
+function invCount(S, s) { const m = {}; for (const x of S.items(s)) sum(m, (x.owner === 'her' ? 'her:' : '') + x.def, x.qty || 1); return m; }
+
+function play(seed) {
+  const { S, H } = load();
+  const s = S.newGame(seed);
+  s.companion.character = { name: 'Lyra', interests: ['tag:music', 'tag:tech', 'act:drill'] };
+  s.companion.settings = Object.assign(s.companion.settings || {}, { adult: true });
+  const R = { earn: {}, spend: {}, got: {}, used: {}, enc: {}, acts: {}, craft: {}, foot: 0, footAct: {}, sortie: 0, sortieAct: {}, contracts: {}, gifts: 0, upgrades: [], rooms: [], perks: [], kitsUsed: 0, stuck: 0 };
+  const END = HOURS * 3600;
+  const run = secs => { const ev = []; for (let i = 0; i < secs * 4 && s.act && !s.encounter; i++) ev.push(...S.tick(s, 0.25)); return ev; };
+  // track inventory and credit flows of one call
+  function T(kind, fn) {
+    const a = invCount(S, s), c = s.credits, r = fn(), b = invCount(S, s), dc = s.credits - c;
+    if (dc > 0) sum(R.earn, kind, dc); else if (dc < 0) sum(R.spend, kind, -dc);
+    for (const k of new Set(Object.keys(a).concat(Object.keys(b)))) {
+      const d = (b[k] || 0) - (a[k] || 0); if (!d) continue;
+      if (k.startsWith('her:')) continue;
+      if (d > 0) { R.got[k] = R.got[k] || {}; sum(R.got[k], kind, d); } else { R.used[k] = R.used[k] || {}; sum(R.used[k], kind, -d); }
+    }
+    return r;
+  }
+  function settle(ev) { for (const e of ev || []) if (e.type === 'encounter') sum(R.enc, e.kind); }
+
+  function encounter() {
+    const enc = s.encounter;
+    if (enc.stage === 'open') {
+      const o = S.encounterOptions(s).filter(x => !x.reason);
+      let pick;
+      if (enc.type === 'pirates') { const f = o.find(x => x.id === 'fight'); pick = f && f.chance >= 0.45 ? 'fight' : (o.find(x => x.id === 'talk' && x.chance > 0.5) || o.find(x => x.id === 'flee') || o.find(x => x.id === 'pay') || f).id; }
+      else if (enc.type === 'distress') pick = enc.scanned ? (enc.trap ? 'leave' : 'help') : (o.find(x => x.id === 'scan') ? 'scan' : 'help');
+      else if (enc.type === 'wreck') pick = 'search';
+      else pick = o.find(x => x.id === 'through') && o.find(x => x.id === 'through').chance > 0.6 ? 'through' : (o.find(x => x.id === 'around') || o[0]).id;
+      sum(R.enc, enc.type + ':' + pick);
+      T('encounter:' + enc.type, () => S.chooseEncounter(s, pick));
+      return;
+    }
+    if (enc.stage === 'fight') { H.live = true; sum(R, 'shipFights'); T('shipFight', () => S.combatAuto(s)); H.live = false; return; }
+    if (S.canBoard(s) && enc.stage !== 'board') { if (s.body.hp > 15) { T('board', () => S.boardShip(s)); R.foot++; } else { T('encounter', () => S.closeEncounter(s)); } return; }
+    if (enc.stage === 'board' || enc.foot) { foot(); return; }
+    T('encounter', () => S.closeEncounter(s));
+  }
+  function foot() {
+    for (let i = 0; i < 40 && s.encounter && s.encounter.foot && !s.encounter.foot.over; i++) {
+      const A = S.footActions(s).filter(a => !a.reason);
+      const me = S.footView(s).us.find(u => u.id === 'cap');
+      let a = (me && me.hp < me.max * 0.4 && A.find(x => x.id.startsWith('kit:medkit'))) || A.find(x => x.id.startsWith('kit:grenade') && i === 0) || A.find(x => x.id.startsWith('room:')) || A.find(x => x.id === 'aimed') || A.find(x => x.id === 'shoot') || A.find(x => x.id === 'strike') || A.find(x => x.id === 'cover') || A[0];
+      if (!a) break;
+      sum(R.footAct, a.id.split(':').slice(0, 2).join(':'));
+      if (a.id.startsWith('kit')) R.kitsUsed++;
+      const herO = (S.footHerOpts ? S.footHerOpts(s) : []).find(x => x.idea && !x.reason);
+      const r = T('foot', () => S.footAct(s, a.id, a.targets ? a.targets[0].id : null, herO ? herO.id : undefined));
+      if (!r.ok && !r.end) { R.stuck++; break; }
+    }
+    if (s.encounter && (!s.encounter.foot || s.encounter.foot.over) && !s.sortie) T('encounter', () => S.closeEncounter(s));
+  }
+  function sortie() {
+    for (let i = 0; i < 80 && s.sortie; i++) {
+      if (s.encounter) { foot(); if (s.encounter) T('encounter', () => S.closeEncounter(s)); continue; }
+      const A = S.sortieActions(s).filter(a => !a.reason), V = S.sortieView(s);
+      const low = s.sortie.air < 18 || s.body.hp < 10;
+      let a = low ? A.find(x => x.id === 'back') : (A.find(x => x.id === 'search') || A.find(x => x.id.startsWith('fix') || x.hazard) || A.find(x => x.id.startsWith('go:') && /\?/.test(x.label)) || A.find(x => x.id.startsWith('go:') && !/Airlock/.test(x.label)) || A.find(x => x.id === 'back'));
+      if (!a) a = A[0]; if (!a) break;
+      const herO = S.sortieHerOpts(s).find(x => x.idea && !x.reason);
+      sum(R.sortieAct, a.id.split(':')[0]);
+      const r = T('sortie', () => S.sortieAct(s, a.id, herO ? herO.id : undefined));
+      if (!r.ok && !s.encounter) { R.stuck++; break; }
+      run(60);
+    }
+  }
+  function docked() {
+    T('sellOre', () => S.sellAll(s));
+    // sell surplus materials (keep 4 of each for the workbench)
+    for (const x of S.items(s).filter(x => x.owner === 'ship' && /^mat\./.test(x.def))) {
+      const keep = 4, n = S.countItem(s, x.def, 'ship'); if (n > keep && S.sellItem) T('sellMat', () => S.sellItem(s, x.id, Math.min(x.qty, n - keep)));
+    }
+    T('fuel', () => S.refuel(s)); T('repair', () => S.repair(s));
+    // knacks
+    for (const k of S.SKILL.list) { const o = S.perkOffer(s, k); if (o && o.length) { T('perk', () => S.takePerk(s, k, o[0].key || o[0])); R.perks.push(k + ':' + (o[0].key || o[0])); } }
+    // upgrades and rooms
+    const order = ['weapon', 'shields', 'hold', 'drill', 'armor', 'engine', 'scanner'];
+    for (const k of order) { const u = S.upgradeView(s).find(x => x.key === k); if (u && u.next && u.level < u.max && s.credits > u.next + 120) { const r = T('upgrade', () => S.buyUpgrade(s, k)); if (r.ok) R.upgrades.push(k + Math.round(s.time / 60) + 'm'); } }
+    for (const k of ['music', 'bar', 'gym', 'medbay', 'greenhouse', 'dome', 'shower']) if (!S.hasRoom(s, k) && s.credits > S.ROOM_UPGRADES[k].price + 600) { const r = T('room', () => S.buyRoom(s, k)); if (r.ok) R.rooms.push(k + '@' + Math.round(s.time / 60) + 'm'); }
+    if (s.credits > 250 && S.countItem(s, 'kit.medkit', 'captain') < 2) T('kits', () => S.buyKit(s, 'medkit'));
+    if (s.credits > 400 && S.countItem(s, 'kit.grenade', 'captain') < 1) T('kits', () => S.buyKit(s, 'grenade'));
+    // a gift a game day: her wish if any, else something she likes
+    const day = Math.floor(s.time / 600);
+    if (R.giftDay !== day && s.credits > 150) {
+      const st = S.stationStock ? null : null;
+      for (const id of ['vinyl', 'modkit', 'scifi', 'film', 'coffee', 'snacks']) { const r = T('gift', () => S.buyItem(s, id)); if (r.ok) { const it = S.items(s).filter(x => x.def === 'gift.' + id && x.owner === 'captain').pop(); if (it) T('gift', () => S.giveThing(s, it.id)); R.gifts++; R.giftDay = day; break; } }
+    }
+    // contracts: take one, hand over what fits
+    const C = S.contractsView(s);
+    for (const a of (C.active || [])) { const r = T('contract', () => S.handOver(s, a.id)); if (r && r.ok) sum(R.contracts, 'done:' + a.type); if (a.type === 'order') { for (const it of S.items(s).filter(x => x.owner === 'captain' && /^craft\./.test(x.def))) { const r2 = T('contract', () => S.handOver(s, a.id, it.id)); if (r2 && r2.ok) { sum(R.contracts, 'done:order'); break; } } } }
+    if ((C.active || []).length < 2) for (const o of (C.offers || C.board || [])) { const r = T('contract', () => S.takeContract(s, o.id)); if (r.ok) { sum(R.contracts, 'took:' + o.type); break; } }
+  }
+  function tryCraft() {
+    const mats = S.items(s).filter(x => x.owner !== 'her' && (/^mat\./.test(x.def) || /^ore\./.test(x.def)));
+    const cats = ['gun', 'melee', 'armor', 'helmet', 'gloves', 'belt', 'pack', 'tool', 'ring', 'amulet', 'shield', 'top', 'bottom', 'dress', 'shoes', 'earrings', 'bracelet', 'lingerie', 'decor', 'lamp', 'musicbox', 'droneparts', 'treat', 'planter', 'sculpture'];
+    const start = (R.craftI = ((R.craftI || 0) + 1)) % cats.length;
+    for (let j = 0; j < cats.length; j++) {
+      const cat = cats[(start + j) % cats.length];
+      for (let a = 0; a < mats.length; a++) for (let b = a; b < mats.length; b++) {
+        const ids = a === b ? [mats[a].id] : [mats[a].id, mats[b].id];
+        const v = S.craftPlanView(s, { cat, stackIds: ids, tags: [] });
+        if (!v.ok) continue;
+        const r = T('craft', () => S.startCraft(s, { cat, stackIds: ids, tags: [] }));
+        if (!r.ok) continue;
+        sum(R.craft, cat);
+        T('craft', () => run(400));
+        // wear gear, give clothes to her, place decor
+        const it = S.items(s).filter(x => x.def === 'craft.' + cat && x.owner === 'captain').pop();
+        if (it) {
+          const k = S.CRAFT.cats[cat].kind;
+          if (['weapon', 'armor'].includes(k) || ['ring', 'amulet', 'tool'].includes(cat)) T('wear', () => S.wearItem(s, it.id));
+          else if (k === 'decor') T('decor', () => S.placeDecor(s, it.id));
+          else if (k !== 'consumable') { T('giveThing', () => S.giveThing(s, it.id)); R.gifts++; }
+          else T('giveThing', () => S.giveThing(s, it.id));
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+  function together() {
+    const v = S.activitiesView(s);
+    const l = v.list.filter(a => !a.reason && a.today === 0 && !a.project && !S.ACTIVITIES[a.key].minigame).sort((a, b) => (b.chance || 1) - (a.chance || 1));
+    const a = l[0]; if (!a) return;
+    const r = T('activity:' + a.key, () => S.startActivity(s, a.key));
+    if (!r.ok) return;
+    sum(R.acts, a.key);
+    if (s.act && s.act.type === 'together') T('activity:' + a.key, () => run(200));
+  }
+  function pois() {
+    const P = S.poisView(s).filter(p => p.known);
+    for (const p of P) {
+      const mem = s.pois && s.pois[s.sector + ':' + p.id] || {};
+      if (mem.simDone) continue;
+      if (p.kind === 'wreck' || p.kind === 'lair' || p.kind === 'outpost' || p.kind === 'debris' || p.kind === 'nebula') {
+        if (p.kind === 'lair') {   // the bot leaves lairs alone
+        (s.pois[s.sector + ':' + p.id] = s.pois[s.sector + ':' + p.id] || {}).simDone = true; continue; }
+        const r = T('fly', () => S.startTravel(s, { kind: 'poi', id: p.id }));
+        if (!r.ok) continue;
+        settle(T('fly', () => run(400)));
+        if (s.encounter) return true;
+        const m = (s.pois[s.sector + ':' + p.id] = s.pois[s.sector + ':' + p.id] || {});
+        m.simDone = true;
+        if (p.kind === 'wreck') {
+          sum(R.acts, 'poi:wreck');
+          if (s.body.hp > 20 && S.startSortie(s).ok) { R.sortie++; sortie(); }
+          else { T('salvage', () => S.scoutWreck(s)); T('salvage', () => run(200)); for (const sec of (S.wreckView(s, p.id) || { sections: [] }).sections) { const r2 = T('salvage', () => S.salvage(s, sec.key)); if (r2.ok) T('salvage', () => run(200)); if (s.encounter) return true; } }
+        } else if (p.kind === 'debris') { sum(R.acts, 'poi:debris'); for (let i = 0; i < 3; i++) { const r2 = T('debris', () => S.pickDebris(s)); if (!r2.ok) break; T('debris', () => run(200)); } }
+        else if (p.kind === 'outpost') { sum(R.acts, 'poi:outpost'); T('outpost', () => S.outpostGive(s)); }
+        else if (p.kind === 'nebula') { sum(R.acts, 'poi:nebula'); const r2 = T('skim', () => S.skimNebula(s)); if (r2.ok) T('skim', () => run(200)); }
+        return true;
+      }
+    }
+    return false;
+  }
+  function mine() {
+    const sec = S.sectorOf(s);
+    const rocks = sec.asteroids.filter(a => S.asteroidLeft(s, sec, a) > 2 && S.rockSeen(s, a)).sort((a, b) => Math.hypot(a.x - s.pos.x, a.y - s.pos.y) - Math.hypot(b.x - s.pos.x, b.y - s.pos.y));
+    const a = rocks[0] || sec.asteroids.find(a => S.asteroidLeft(s, sec, a) > 2);
+    if (!a) return false;
+    const here = s.loc.kind === 'asteroid' && s.loc.id === a.id;
+    if (!here) { if (!T('fly', () => S.startTravel(s, { kind: 'asteroid', id: a.id })).ok) return false;
+    settle(T('fly', () => run(400))); if (s.encounter) return true; }
+    if (S.up && s.ship.up && !(s.ship.up.scanner >= 3)) { if (T('scan', () => S.startScan(s)).ok) T('scan', () => run(60)); }
+    for (let i = 0; i < 30 && !s.encounter; i++) {
+      const mode = a.hazard || (a.stability || 0) >= 2 ? 'careful' : 'careful';
+      const r = T('drill', () => S.startDrill(s, mode)); if (!r.ok) break;
+      settle(T('drill', () => run(60)));
+      if (S.cargoUsed(s) >= s.ship.cargoMax || s.ship.fuel < 25 || s.ship.o2 < 30) break;
+    }
+    return true;
+  }
+  function home() { if (S.docked(s)) return; T('fly', () => S.startTravel(s, { kind: 'station' })); settle(T('fly', () => run(600))); }
+
+  let guard = 0, lastT = -1, same = 0;
+  while (s.time < END && guard++ < 20000) {
+    if (s.time === lastT) { if (++same > 40) { R.stuck++; s.encounter = null; s.act = null; s.sortie = null; same = 0; } } else { same = 0; lastT = s.time; }
+    if (s.encounter) { encounter(); continue; }
+    if (s.sortie) { sortie(); if (s.sortie) { T('sortie', () => S.sortieAct(s, 'back')); } continue; }
+    if (s.act) { settle(run(300)); continue; }
+    if (S.docked(s)) {
+      docked();
+      if (S.cond ? false : (S.getState(s).energy < 35)) { T('rest', () => S.startRest(s)); run(60); }
+      together();
+      tryCraft();
+      // deeper when ready: weapon+shields bought and two upgrades a sector deeper
+      const up = s.ship.up || {}, want = Math.min(4, Math.floor(((up.weapon || 0) + (up.shields || 0) + (up.armor || 0)) / 2));
+      if (s.sector < want && s.ship.fuel >= 60) { T('jump', () => S.startJump(s, 1)); settle(run(30)); if (s.encounter) continue; R.jumps = (R.jumps || 0) + 1; continue; }
+    }
+    if (S.cargoUsed(s) >= s.ship.cargoMax * 0.8 || s.ship.fuel < 30 || s.ship.o2 < 40 || s.ship.hull < S.hullMax(s) * 0.5) { home(); continue; }
+    if (pois()) continue;
+    if (process.env.TR) console.error("t", Math.round(s.time), "sec", s.sector, "cr", s.credits, "fuel", Math.round(s.ship.fuel), "cargo", S.cargoUsed(s), "loc", s.loc.kind, "hull", Math.round(s.ship.hull));
+    if (!mine()) { if (process.env.TR) console.error("no mine");  home(); if (S.docked(s)) { T('jump', () => S.startJump(s, s.sector > 0 && (Math.floor(s.time) % 10) < 3 ? -1 : 1)); run(30); } }
+  }
+  // final state
+  const P = S.prog(s), HP = S.herProg(s), hs = S.herSkills(s);
+  const gearCap = S.gearStats(s, 'captain'), gearHer = S.gearStats(s, 'her');
+  return { R, H, s: { time: Math.round(s.time / 60), credits: s.credits, sector: s.sector, up: s.ship.up, rooms: s.ship.rooms, stage: s.companion.stage, rel: s.companion.rel,
+    skills: Object.fromEntries(S.SKILL.list.map(k => [k, S.skillLv(s, k)])), her: HP && HP.lv, herSkills: hs, gearCap, gearHer, worn: S.wardrobe(s), items: S.items(s).length } };
+}
+
+const out = [];
+for (let i = 1; i <= SEEDS; i++) out.push(play(i * 11));
+fs.writeFileSync(process.env.SIM_OUT || require('path').join(require('os').tmpdir(), 'sim.out.json'), JSON.stringify(out, null, 1));
+// summary
+const avg = f => out.reduce((t, o) => t + (f(o) || 0), 0) / out.length;
+const merge = f => { const m = {}; for (const o of out) for (const [k, v] of Object.entries(f(o) || {})) m[k] = (m[k] || 0) + v / out.length; return m; };
+const r1 = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 10) / 10]).sort((a, b) => b[1] - a[1]));
+console.log('minutes', avg(o => o.s.time), 'credits', Math.round(avg(o => o.s.credits)), 'sector', avg(o => o.s.sector), 'stuck', avg(o => o.R.stuck));
+console.log('skills', r1(merge(o => o.s.skills)));
+console.log('her prog', r1(merge(o => o.s.her)), 'herSkills', r1(merge(o => o.s.herSkills)));
+console.log('checks', r1(merge(o => o.H.chk)));
+console.log('ship actions', r1(merge(o => o.H.ship)), 'her', r1(merge(o => o.H.shipHer)));
+console.log('enc', r1(merge(o => o.R.enc)));
+console.log('foot fights', avg(o => o.R.foot), 'foot acts', r1(merge(o => o.R.footAct)), 'sorties', avg(o => o.R.sortie), r1(merge(o => o.R.sortieAct)));
+console.log('acts', r1(merge(o => o.R.acts)));
+console.log('craft', r1(merge(o => o.R.craft)));
+console.log('contracts', r1(merge(o => o.R.contracts)));
+console.log('earn', r1(merge(o => o.R.earn)));
+console.log('spend', r1(merge(o => o.R.spend)));
+console.log('gear cap', r1(merge(o => Object.fromEntries(Object.entries(o.s.gearCap).filter(([k, v]) => typeof v === 'number')))), 'her', r1(merge(o => Object.fromEntries(Object.entries(o.s.gearHer).filter(([k, v]) => typeof v === 'number')))));
+console.log('upgrades', out.map(o => o.R.upgrades.join(' ')).join(' | '));
+console.log('rooms', out.map(o => o.R.rooms.join(' ')).join(' | '));
+console.log('perks', out.map(o => o.R.perks.join(' ')).join(' | '));
+const got = {}, used = {};
+for (const o of out) { for (const [d, m] of Object.entries(o.R.got)) for (const [k, v] of Object.entries(m)) { got[d] = got[d] || {}; got[d][k] = (got[d][k] || 0) + v / out.length; } for (const [d, m] of Object.entries(o.R.used)) for (const [k, v] of Object.entries(m)) { used[d] = used[d] || {}; used[d][k] = (used[d][k] || 0) + v / out.length; } }
+console.log('MATERIAL FLOW (per run): def | got from | used by');
+for (const d of Object.keys(Object.assign({}, got, used)).sort()) console.log(d, '|', JSON.stringify(r1(got[d] || {})), '|', JSON.stringify(r1(used[d] || {})));
+const fnKeys = ['captainArms', 'armorMul', 'suitAir', 'pocketsOf', 'finishDrill', 'travelCost', 'steerRoll', 'skimNebula', 'probeSignature', 'spotPois', 'salvage', 'pickDebris', 'finishScan', 'senseRadius', 'sellOre', 'closeContract', 'craftPlanView', 'finishActivity', 'speedPace', 'tipsyEvent', 'herChange', 'cosiness', 'outpostGive', 'droneBonus', 'crewHelp'];
+console.log('fn hits', r1(Object.fromEntries(fnKeys.map(k => [k, avg(o => o.H.fn[k])]))));
