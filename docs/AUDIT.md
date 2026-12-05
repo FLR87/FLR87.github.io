@@ -348,7 +348,7 @@ difference in play or in the relationship. Her cosmetics and 18+ are a conscious
 | **Combat** | shooting + melee | ship guns (as now) | guns and blades (the weapon decides) | forcing doors, storming rooms | gym, intimidation in a toll / talk |
 | **Engineering** | craft + tech | **damage control:** captain's patch / power surge (new action on the existing repair rule, not a new system) | consoles, grenades, medkits | panel / fire hazards, salvage | the workbench, repair price, debris picking |
 | **Survey** | mining + perception | **reading the foe:** intent and weak spots (crit chance, today only her scan) | reading the room, weak spots | deck hazard, finding loot | sensors, scans, drilling yield / bursts / veins, probe |
-| **Talk** | trade | **hail:** the existing "talk" option rolls Talk, not only her help; foes break off earlier | **demand surrender:** a morale hit on a check | bluffing scavengers / alarm | prices, contracts, NPCs, toll, outpost |
+| **Speechcraft** | trade | **hail:** the existing "talk" option rolls Speechcraft, not only her help; foes break off earlier | **demand surrender:** a morale hit on a check | bluffing scavengers / alarm | prices, contracts, NPCs, toll, outpost |
 
 **Notes:**
 - **Mining fix inside Survey:** every drill cycle on unstable rock, and every rich-vein read, is a real roll. Careful
@@ -427,7 +427,8 @@ Air stays the one stat with no fight use: it is the sortie's clock by design. Th
   - cosiness then gets one more use: a cosy ship (≥ 5) gives +1 to her comfort / request rolls aboard, not only a slow
     stress drain;
   - migration: the things keep their names, the category becomes `decor`.
-- **`face` slot:** either give it a category (glasses / mask, in "headwear") or drop it. Proposal: fold it into `head`.
+- **`face` slot:** stays its own slot (owner 05.12: never merge two kinds of clothing into one slot, so a hat and glasses are worn together). It gets things through the words in a thing's text (glasses, mask: `SLOT_WORDS`), as now.
+- **Rule (owner 05.12):** merging removes only duplicate categories. Every kind of thing keeps its own slot, so jewellery, top, bottom, underwear, legs, feet, head, face and so on are all worn at the same time.
 - **`offhand` (shield only):** keep. A shield is a real choice against a gun.
 
 ## G. Activities and rooms
@@ -481,7 +482,7 @@ After each step: the pace simulation before / after, `STATUS.md` and `docs/TZ.md
 | Things eaten by the drones activity | crafted rings / tools / decor | 0 |
 | Kits used per run | ~0 | ≥ 2 |
 | Workbench categories | 38 | 32 |
-| Slots | 26 | 24 |
+| Slots | 26 | 25 (only `accessory` goes) |
 | Activities (entries) | 30 | 21 |
 | Tags | 21 | 14 |
 
