@@ -2209,6 +2209,8 @@ I18N.add('ru', {"Thrown away: {x}. She changed back into her usual clothes.": "�
 I18N.add('ru', {"Ask her to take it off": "Попросить снять", "She is not wearing that.": "Она этого не носит.", "Not now: it is not safe.": "Не сейчас: опасно.", "{line} · she takes off {item}": "{line} · она снимает: {item}", "{name}: undressing is past her limits — no": "{name}: раздеваться — за её пределами, нет", "take off {x}": "снять: {x}", "undress {x}": "раздеть: {x}"});
 // 0.14.6
 I18N.add('ru', {"Model for 18+ scenes (optional)": "Модель для 18+ сцен (необязательно)", "empty: the same model": "пусто: та же модель", "With adult content on, an intimate moment the game allows is written by this model with more room. Leave empty to use the model above.": "С включённым 18+ интимный момент, который разрешила игра, пишет эта модель и с большим простором. Пусто — та же модель, что выше."});
+// 0.14.7
+I18N.add('ru', {"hold {#a}/{#b} · mine {#c} · hers {#d}": "трюм {a}/{b} · моё {c} · её {d}", "making: {x}": "делается: {x}", "free": "свободен", "you {#a} on · her {#b} on": "на тебе {a} · на ней {b}", "health {#a}/{#b} · best: {x} {#n}": "здоровье {a}/{b} · лучший: {x} {n}", "health {#a}/{#b}": "здоровье {a}/{b}", "hold {#a} · hull {#b}": "трюм {a} · корпус {b}", "energy {#a}% · stress {#b}%": "энергия {a}% · стресс {b}%", "{#a} min · {#b} trips": "{a} мин · {b} рейсов", "test stub": "тестовая заглушка"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4235,3 +4237,5 @@ I18N.add('uk', {"Thrown away: {x}. She changed back into her usual clothes.": "�
 I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She is not wearing that.": "Вона цього не носить.", "Not now: it is not safe.": "Не зараз: небезпечно.", "{line} · she takes off {item}": "{line} · вона знімає: {item}", "{name}: undressing is past her limits — no": "{name}: роздягатися — за її межами, ні", "take off {x}": "зняти: {x}", "undress {x}": "роздягнути: {x}"});
 // 0.14.6
 I18N.add('uk', {"Model for 18+ scenes (optional)": "Модель для 18+ сцен (необов'язково)", "empty: the same model": "порожньо: та сама модель", "With adult content on, an intimate moment the game allows is written by this model with more room. Leave empty to use the model above.": "З увімкненим 18+ інтимний момент, який дозволила гра, пише ця модель і з більшим простором. Порожньо — та сама модель, що вище."});
+// 0.14.7
+I18N.add('uk', {"hold {#a}/{#b} · mine {#c} · hers {#d}": "трюм {a}/{b} · моє {c} · її {d}", "making: {x}": "робиться: {x}", "free": "вільний", "you {#a} on · her {#b} on": "на тобі {a} · на ній {b}", "health {#a}/{#b} · best: {x} {#n}": "здоров'я {a}/{b} · найвища: {x} {n}", "health {#a}/{#b}": "здоров'я {a}/{b}", "hold {#a} · hull {#b}": "трюм {a} · корпус {b}", "energy {#a}% · stress {#b}%": "енергія {a}% · стрес {b}%", "{#a} min · {#b} trips": "{a} хв · {b} рейсів", "test stub": "тестова заглушка"});

@@ -27,6 +27,12 @@ main{flex:1}
 .bar .fill{height:100%;border-radius:3px;transition:width .2s}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
 .card h3{margin:0 0 4px;font-size:15px}
+.card h3.fold{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.card h3.fold .fs{color:var(--dim);font-weight:400;font-size:12px;margin-left:auto;text-align:right}
+.card h3.fold .fa{color:var(--accent);font-size:13px;margin-left:auto}
+.card h3.fold .fs + .fa{margin-left:0}
+.card.shut > :not(h3){display:none}
+.card.shut h3{margin:0}
 .constrip{padding:8px 12px;font-size:12px;color:var(--dim)}.constrip div{padding:2px 0}.constrip .ready{color:var(--good)}.constrip .late{color:var(--warn)}
 .msg.npc{border-left:3px solid var(--warn)}.msg.npc b,.npcn{color:var(--warn)}
 button small.who{color:var(--dim);margin-top:4px}button.ghost{opacity:.65;min-width:40px}button.danger{color:var(--bad);border-color:var(--bad)}.herv{color:#c9a7ff;font-style:italic}.good{color:var(--good)}.bad{color:var(--bad)}
@@ -1585,6 +1591,43 @@ function wardrobeCard() {
   if (!any) h += `<p class="t2">${isHer ? 'She has nothing to wear from you yet. What you give her, she decides about herself.' : 'Nothing of yours to wear.'}</p>`;
   return h + `<div class="why"></div></div>`;
 }
+// 0.14.7 (owner 05.12): a card folds to its title on a tap, with a short summary; kept per card on this device.
+// The key is the English title before « · » (read before the translation runs); a card that needs a choice stays open.
+const FOLD_KEY = 'spacedream.fold';
+let folded = (() => { try { return JSON.parse(localStorage.getItem(FOLD_KEY)) || {}; } catch (e) { return {}; } })();
+function applyFold(root, info) {
+  if (!root) return;
+  for (const c of root.querySelectorAll(':scope > .card')) {
+    const h = c.querySelector(':scope > h3'); if (!h) continue;
+    const key = c.dataset.fold || h.textContent.split(' · ')[0].trim(), I = (info && info[key]) || {};
+    const title = h.innerHTML;
+    h.classList.add('fold'); c.dataset.fold = key;
+    const draw = () => {   // in place: a settings form keeps what was typed
+      const shut = !!folded[key] && !I.need;
+      h.innerHTML = `<span>${title}</span>${shut && I.sum ? `<span class="fs">${esc(I.sum)}</span>` : ''}<span class="fa">${shut ? '▸' : '▾'}</span>`;
+      c.classList.toggle('shut', shut);
+    };
+    draw();
+    h.addEventListener('click', () => {
+      if (folded[key]) delete folded[key]; else folded[key] = 1;
+      try { localStorage.setItem(FOLD_KEY, JSON.stringify(folded)); } catch (e) {}
+      draw();
+    });
+  }
+}
+function shipFoldInfo() {
+  const v = SD.inventoryView(state), cv = SD.craftView(state), o = SD.outfitView(state), bv = SD.bodyView(state), sk = SD.skillsView(state);
+  const top = sk.slice().sort((a, b) => b.lv - a.lv)[0], k = state.companion.cond;
+  return {
+    Inventory: { sum: `hold ${v.hold.used}/${v.hold.max} · mine ${v.mine.stacks.length} · hers ${v.hers.stacks.length}` },
+    Workbench: { sum: cv.busy ? `making: ${cv.busy.catName}` : 'free' },
+    Wardrobe: { sum: `you ${o.captain.length} on · her ${o.her.length} on` },
+    Skills: { sum: `health ${bv.hp}/${bv.max}` + (top ? ` · best: ${top.name} ${top.lv}` : ''), need: sk.some(x => x.offer.length) },
+    Ship: { sum: `hold ${state.ship.cargoMax} · hull ${SD.hullMax(state)}` },
+    Crew: { sum: `energy ${Math.round(k.energy)}% · stress ${Math.round(k.stress)}%` },
+    Log: { sum: `${Math.floor(state.time / 60)} min · ${state.stats.trips} trips` },
+  };
+}
 function renderShip() {
   handlers = {};
   const st = state.stats, min = Math.floor(state.time / 60);
@@ -1605,6 +1648,7 @@ function renderShip() {
       <tr><td>Ore mined</td><td class="n">${st.mined}</td></tr>
       <tr><td>Credits earned</td><td class="n">${st.earned}</td></tr>
       <tr><td>Tows</td><td class="n">${st.tows}</td></tr></table></div>`;
+  applyFold($('view-ship'), shipFoldInfo());
 }
 
 function renderSettings() {
@@ -1622,6 +1666,7 @@ function renderSettings() {
      <div class="card"><h3>For testing</h3><p>Sets trust, affinity and intimacy to 100 (devoted), rests her and opens her cabin for today. The save is marked as a test save for good.</p><div class="btns one">${button('Max relationship (test)', testMax, null, { sub: 'tap twice' })}</div><div class="why"></div></div>
      <div class="card"><h3>New game</h3><p>Wipes the current save.</p><div class="btns one">${button('Start new game', newGame)}</div></div>
      <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD}${state.test ? ' · test save' : ''}</p>`;
+  applyFold($('view-settings'), { Language: { sum: I18N.NAMES[I18N.lang] || I18N.lang }, 'Companion AI': { sum: cs().settings.provider === 'openrouter' ? 'OpenRouter' : cs().settings.provider === 'kobold' ? 'KoboldCpp' : 'test stub' } });
 }
 function importText(text) {
   try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }

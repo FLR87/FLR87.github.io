@@ -25,7 +25,7 @@ const C = require('../src/companion.js');
   await p.click('nav button[data-view="ship"]'); await p.waitForTimeout(200);
 
   // the workbench: a gun, and what it will give
-  const bench = () => p.locator('#view-ship .card:has(h3:text-is("Верстак"))');
+  const bench = () => p.locator('#view-ship .card[data-fold="Workbench"]');
   await bench().locator('button.chip', { hasText: 'Scrap metal' }).click().catch(() => errors.push('no scrap chip')); await p.waitForTimeout(100);
   await bench().locator('button.chip', { hasText: 'Electronics' }).click().catch(() => errors.push('no electronics chip')); await p.waitForTimeout(100);
   await p.fill('#bench-idea', 'обріз клепальника з магнітним прикладом');
@@ -37,7 +37,7 @@ const C = require('../src/companion.js');
   await bench().screenshot({ path: 'shots/gear-plan.png' });
 
   // the wardrobe: wear them
-  const card = () => p.locator('#view-ship .card:has(h3:text-is("Гардероб"))');
+  const card = () => p.locator('#view-ship .card[data-fold="Wardrobe"]');
   await card().locator('.zh[data-zone="gear"] button').click(); await p.waitForTimeout(100);   // 0.14.3: Gear is folded while nothing there is on
   for (const name of ['Обріз клепальника', 'Бур-різак', 'Кристальний перстень', 'Залізний перстень']) {
     await card().locator('.item.inv', { hasText: name }).locator('button', { hasText: /^Вдягнути/ }).click().catch(() => errors.push('no wear button for ' + name));
