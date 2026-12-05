@@ -2029,3 +2029,5 @@ I18N.add('uk', {"hold {#a}/{#b} · mine {#c} · hers {#d}": "трюм {a}/{b} ·
 I18N.add('uk', {"{x} put on {y}.": "{x} вдягла: {y}.", "{x} took off {y}.": "{x} зняла: {y}."});
 // 0.14.9
 I18N.add('uk', {"Imported: {#n} faces, {#m} looks, {#a} photos, {#k} pictures; {#j} were already here.": "Імпортовано: облич {n}, образів {m}, фото {a}, картинок {k}; {j} вже були.", "The file holds 18+ pictures (nude bases, explicit looks or photos). Keep it private. The game save never holds pictures.": "Файл містить 18+ картинки (оголені основи, відверті образи чи фото). Тримай його в себе. Сейв гри картинок ніколи не містить."});
+// 0.14.10
+I18N.add('uk', {"Taken from a pirate ship.": "Знято з піратського корабля.", "Given by the crew you helped.": "Подарунок екіпажу, якому ти допоміг.", "Found in a wreck.": "Знайдено в уламках."});

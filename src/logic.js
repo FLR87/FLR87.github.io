@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.9';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.10';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -907,6 +907,67 @@
       { def: 'mat.scrap', w: 30, n: [1, 3] }, { def: 'mat.polymer', w: 10, n: [1, 2] }, { def: 'mat.electronics', w: 9, n: [1, 1] }, { def: 'mat.servo', w: 5, n: [1, 1] } ] },   // threading the stream: sometimes a few chunks of the sector's ore
   };
   const LOOT_Q = [0.3, 0.85];   // quality roll: < 0.3 → 1, < 0.85 → 2, else 3
+  // 0.14.10 (owner 05.12): now and then a ready-made thing to wear or carry among the finds — clothes, jewellery, a weapon,
+  // a tool, rarely a belt kit; with 18+ on, sometimes an intimate thing. Not often, cheap (no farming by selling), fitted to
+  // where it came from (`from`) and how deep (`depth`). It goes to the captain's locker, named and described in English.
+  const FOUND = {
+    chance: { wreck: 0.12, pirates: 0.15, distress: 0.08, debris: 0.05 },
+    adult: 0.2, kit: 0.15, value: [6, 18],
+    things: [
+      { cat: 'top', name: 'Faded crew shirt', looks: 'a faded grey crew shirt with an old ship patch on the sleeve', tags: ['fabric'], from: ['wreck', 'distress', 'debris'] },
+      { cat: 'top', name: 'Patched work tee', looks: 'a dark work t-shirt with neat patches', tags: ['fabric'] },
+      { cat: 'bottom', name: 'Cargo trousers', looks: 'loose olive cargo trousers with many pockets', tags: ['fabric', 'sturdy'] },
+      { cat: 'bottom', name: 'Worn denim shorts', looks: 'short faded denim shorts', tags: ['fabric'], from: ['wreck', 'distress'] },
+      { cat: 'outerwear', name: 'Scuffed flight jacket', looks: 'a scuffed brown leather flight jacket with a fleece collar', tags: ['leather'] },
+      { cat: 'outerwear', name: 'Raider long coat', looks: 'a long dark leather coat with brass buttons', tags: ['leather', 'sturdy'], from: ['pirates'], depth: 1 },
+      { cat: 'headwear', name: 'Knit cap', looks: 'a soft knitted grey cap', tags: ['fabric'] },
+      { cat: 'headwear', name: 'Old pilot cap', looks: 'a peaked pilot cap with a faded badge', tags: ['fabric'], from: ['wreck', 'debris'] },
+      { cat: 'shoes', name: 'Deck boots', looks: 'sturdy black deck boots with magnetic soles', tags: ['leather', 'sturdy'] },
+      { cat: 'shoes', name: 'Soft cabin slippers', looks: 'soft grey cabin slippers', tags: ['fabric', 'soft'], from: ['wreck', 'distress'] },
+      { cat: 'dress', name: 'Station party dress', looks: 'a short sleeveless dark blue party dress', tags: ['fabric', 'silk'], from: ['wreck', 'distress'], depth: 1 },
+      { cat: 'legwear', name: 'Thermal leggings', looks: 'snug black thermal leggings', tags: ['fabric', 'flexible'] },
+      { cat: 'earrings', name: 'Brass hoop earrings', looks: 'small brass hoop earrings', tags: ['metal'] },
+      { cat: 'bracelet', name: 'Beaded bracelet', looks: 'a bracelet of small polished stone beads', tags: ['crystal'], from: ['wreck', 'distress', 'pirates'] },
+      { cat: 'ring', name: 'Tarnished ring', looks: 'a tarnished silver ring with a tiny chip of stone', tags: ['metal'] },
+      { cat: 'amulet', name: 'Crystal pendant', looks: 'a small clear crystal pendant on a thin chain', tags: ['crystal'], depth: 1 },
+      { cat: 'gloves', name: 'Padded work gloves', looks: 'worn padded work gloves', tags: ['leather'] },
+      { cat: 'melee', name: "Raider's knife", looks: 'a heavy knife with a wrapped grip', tags: ['metal'], from: ['pirates'] },
+      { cat: 'gun', name: 'Old service pistol', looks: 'an old scratched service pistol', tags: ['metal'], from: ['pirates', 'wreck'], depth: 1 },
+      { cat: 'tool', name: 'Battered multi-wrench', looks: 'a battered multi-wrench', tags: ['metal'], from: ['wreck', 'debris'] },
+    ],
+    adultThings: [   // with 18+ on only; never from a debris field
+      { cat: 'bra', name: 'Black lace bra', looks: 'a black lace bra', tags: ['lace'] },
+      { cat: 'panties', name: 'Black lace panties', looks: 'black lace panties', tags: ['lace'] },
+      { cat: 'lingerie', name: 'Red satin lingerie set', looks: 'a red satin lingerie set: bra and panties', tags: ['silk'] },
+      { cat: 'nightwear', name: 'Short satin nightie', looks: 'a short pale pink satin nightie', tags: ['silk'] },
+      { cat: 'legwear', name: 'Fishnet stockings', looks: 'black fishnet stockings', tags: ['revealing'] },
+    ],
+    kits: ['medkit', 'stim', 'grenade'],
+  };
+  // one ready-made find, or null; { def, qty, name } when kept, { …, left: true } when the locker is full
+  function foundThing(state, source, depth) {
+    const rnd = () => roll(state), L = LOOT[source] || { cond: [50, 100] };
+    const full = lockerUsed(state) >= STORE.captainMax;
+    if (source !== 'distress' && rnd() < FOUND.kit) {
+      const def = 'kit.' + FOUND.kits[Math.floor(rnd() * FOUND.kits.length)];
+      if (full) return { def, qty: 1, left: true };
+      addItem(state, def, 1, { origin: 'found', owner: 'captain' });
+      return { def, qty: 1 };
+    }
+    const adult = !!(state.companion && state.companion.settings && state.companion.settings.adult) && source !== 'debris' && rnd() < FOUND.adult;
+    const pool = (adult ? FOUND.adultThings : FOUND.things).filter(t => (!t.from || t.from.includes(source)) && (t.depth || 0) <= depth);
+    if (!pool.length) return null;
+    const t = pool[Math.floor(rnd() * pool.length)], C = CRAFT.cats[t.cat];
+    const qr = rnd(), q = qr < LOOT_Q[0] ? 1 : qr < LOOT_Q[1] ? 2 : 3;
+    const cond = L.cond[0] + Math.floor(rnd() * (L.cond[1] - L.cond[0] + 1));
+    const value = Math.max(3, Math.round((FOUND.value[0] + rnd() * (FOUND.value[1] - FOUND.value[0]) + depth * 2) * [0, 0.7, 1, 1.3][q]));
+    const def = 'craft.' + t.cat;
+    if (full) return { def, qty: 1, name: t.name, left: true };
+    const desc = source === 'pirates' ? 'Taken from a pirate ship.' : source === 'distress' ? 'Given by the crew you helped.' : 'Found in a wreck.';
+    addItem(state, def, 1, { unique: true, origin: 'found', owner: 'captain', q, cond, rarity: 0, value, name: t.name, desc, looks: t.looks,
+      tags: C.tags.concat(t.tags), named: true, en: { name: t.name, desc, looks: t.looks } });
+    return { def, qty: 1, name: t.name };
+  }
   // Roll the finds of one source into the ship (hold / locker by template). What does not fit stays behind, and says so.
   function rollLoot(state, source, depth, picksScale) {
     const L = LOOT[source], rnd = () => roll(state), found = [], left = [];
@@ -926,10 +987,14 @@
       if (take) found.push({ def: e.def, qty: take });
       if (n - take) left.push({ def: e.def, qty: n - take });
     }
+    const fc = FOUND.chance[source];   // 0.14.10: sometimes a ready-made thing
+    if (fc && rnd() < fc * Math.min(1.5, picksScale || 1)) { const t = foundThing(state, source, depth); if (t) (t.left ? left : found).push({ def: t.def, qty: 1, name: t.name }); }
     return { found: mergeFinds(found), left: mergeFinds(left) };
   }
-  function mergeFinds(list) { const m = {}; for (const f of list) m[f.def] = (m[f.def] || 0) + f.qty; return Object.entries(m).map(([def, qty]) => ({ def, qty })); }
-  const findsText = list => list.map(f => `${ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ');
+  // a find by template merges with the same template; a unique thing (0.14.10) keeps its own name
+  function mergeFinds(list) { const m = {}; for (const f of list) { const k = f.def + '|' + (f.name || ''); if (m[k]) m[k].qty += f.qty; else m[k] = Object.assign({}, f); } return Object.values(m); }
+  const findName = f => f.name || ITEM_DEFS[f.def].name;
+  const findsText = list => list.map(f => `${findName(f)} ×${f.qty}`).join(', ');
   function lootLines(res, loot) {
     if (loot.found.length) res.lines.push(`Found: ${findsText(loot.found)}.`);
     if (loot.left.length) res.lines.push(`No room aboard: left behind ${findsText(loot.left)}.`);
@@ -5711,13 +5776,13 @@
       case 'probeFail': return [1, 'Your drone lost the signal before it could tell what the signature was.'];
       case 'scouted': return [1, `Your drones went through the wreck ${e.name} first: ${e.reactor ? 'the reactor still holds a power cell' : 'the reactor is a melted shell'}${e.chart ? ', and the bridge memory has charts' : ''}.`];
       case 'salvaged': {
-        const got = e.found.length ? ` Found: ${e.found.map(f => `${ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ')}.` : '';
+        const got = e.found.length ? ` Found: ${e.found.map(f => `${findName(f)} ×${f.qty}`).join(', ')}.` : '';
         if (e.section === 'hold') return [1, `We cut into the cargo hold of the wreck ${e.name}.${got}${e.dmg ? ` Loose crates hit the hull (−${e.dmg}).` : ''}`];
         if (e.section === 'bridge') return [2, `We got into the bridge of the wreck ${e.name}. The log says the ${e.cls} was lost to ${e.log.cause}; its captain was ${e.log.crew}.${e.o2 ? ` A hatch blew and we lost ${e.o2} oxygen.` : ''}${e.charted ? ' Its charts showed us a far part of this sector.' : ''}`];
         if (e.empty) return [1, `The reactor of the wreck ${e.name} was a melted shell: nothing to take.`];
         return e.lostCell ? [2, `The reactor of the wreck ${e.name} flared while we worked: the cell was lost and the hull took −${e.dmg}.`] : [2, `We pulled a power cell out of the dead reactor of the wreck ${e.name}.`];
       }
-      case 'picked': return [1, `We picked through the debris.${e.found.length ? ' Found: ' + e.found.map(f => `${ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ') + '.' : ' Nothing worth keeping.'}${e.dmg ? ` A shard hit the hull (−${e.dmg}).` : ''}`];
+      case 'picked': return [1, `We picked through the debris.${e.found.length ? ' Found: ' + e.found.map(f => `${findName(f)} ×${f.qty}`).join(', ') + '.' : ' Nothing worth keeping.'}${e.dmg ? ` A shard hit the hull (−${e.dmg}).` : ''}`];
       case 'debrisHit': return [2, `Debris hit the hull as we crossed the field (−${e.dmg} hull).`];
       case 'debrisClear': return [1, 'We threaded the debris field without a scratch.'];
       case 'nebulaSteer': return [e.dmg ? 2 : 1, `The captain flew us through the nebula ${e.name}, with you helping by feel (the game rolled: ${e.outcome || 'done'}): ` + (e.dmg ? `a static discharge caught the hull anyway (−${e.dmg}).` : 'clean, not a spark touched us.')];
@@ -5731,7 +5796,7 @@
       case 'leaderBeaten': return [3, `${e.boss}, the leader of the pirate lair ${e.name}, is beaten` + (e.how === 'gave' ? ': they gave up' : '') + `. The station pays a bounty of ${e.bounty} cr.`];
       case 'leaderFled': return [3, `${e.boss}, the leader of the pirate lair ${e.name}, ran from the fight. They will remember the captain.`];
       case 'nebulaHid': return [2, `A pirate ship came hunting, but lost us in the haze of the nebula ${e.name}.`];
-      case 'skimmed': return [1, `We skimmed the gas of the nebula ${e.name}.${e.found.length ? ' Found: ' + e.found.map(f => ITEM_DEFS[f.def].name).join(', ') + '.' : ' Nothing but haze this time.'}${e.dmg ? ` A spark hit the hull (−${e.dmg}).` : ''}`];
+      case 'skimmed': return [1, `We skimmed the gas of the nebula ${e.name}.${e.found.length ? ' Found: ' + e.found.map(f => findName(f)).join(', ') + '.' : ' Nothing but haze this time.'}${e.dmg ? ` A spark hit the hull (−${e.dmg}).` : ''}`];
       case 'outpostFuel': return [0, `Bought ${e.units} fuel at the outpost, at a steep price.`];
       case 'outpostAir': return [0, 'Refilled the air at the outpost.'];
       case 'outpostCharts': return [1, `The keeper of ${e.name} sold us the sector's charts.`];
@@ -6708,7 +6773,7 @@
     OUTFIT, wardrobe, discardThing, wardrobeZones, WARD_ZONES, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, askTakeOff, wearKeys, herChange, HER_CHANGE, offSize, wearChoices, askWearChat, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
-    GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
+    GOODS, STATIONS, TRADE, LOOT, FOUND, foundThing, findName, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
     ITEM_DEFS, RARITY, STORE, items, addItem, takeItem, countItem, holdOre, lockerUsed, hookFits, inventoryView, sellOre, migrateItems,
     price, sellPreview, travelCost, stranded,
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,

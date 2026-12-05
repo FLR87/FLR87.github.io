@@ -479,8 +479,8 @@ function handle(events) {
       case 'probeFail': sys('Her drone lost the signal.'); break;
       case 'scouted': sys(`Her drones went through the wreck: ${e.reactor ? 'the reactor holds a power cell' : 'the reactor is a melted shell'}${e.chart ? '; the bridge has charts' : ''}.`); break;
       case 'salvaged':
-        if (e.found.length) sys(`Salvaged: ${e.found.map(f => `${SD.ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ')}.`);
-        if (e.left.length) sys(`No room aboard: left behind ${e.left.map(f => `${SD.ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ')}.`);
+        if (e.found.length) sys(`Salvaged: ${e.found.map(f => `${SD.findName(f)} ×${f.qty}`).join(', ')}.`);
+        if (e.left.length) sys(`No room aboard: left behind ${e.left.map(f => `${SD.findName(f)} ×${f.qty}`).join(', ')}.`);
         if (e.log) sys(`Log: lost to ${e.log.cause}; captain ${e.log.crew}.`);
         if (e.charted) { sys('The dead ship\'s charts showed a far part of the sector.'); mapKey = ''; }
         if (e.o2) sys(`A hatch blew: −${e.o2} oxygen.`);
@@ -488,14 +488,14 @@ function handle(events) {
         if (e.lostCell) sys('The reactor flared: the power cell is lost.');
         if (e.dmg) { line(LINES.hazard); sys(`Hull −${e.dmg}.`); }
         mapKey = ''; break;
-      case 'picked': sys(e.found.length ? `Picked through the debris: ${e.found.map(f => `${SD.ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ')}.` : 'Picked through the debris: nothing worth keeping.'); if (e.dmg) sys(`Hull −${e.dmg}.`); break;
+      case 'picked': sys(e.found.length ? `Picked through the debris: ${e.found.map(f => `${SD.findName(f)} ×${f.qty}`).join(', ')}.` : 'Picked through the debris: nothing worth keeping.'); if (e.dmg) sys(`Hull −${e.dmg}.`); break;
       case 'debrisHit': line(LINES.hazard); sys(`Debris hit the hull: −${e.dmg}.`); break;
       case 'debrisClear': sys('Through the debris field without a scratch.'); break;
       case 'nebulaSteer':   // 0.11.6
         sys(e.dmg ? `A static discharge in the nebula: hull −${e.dmg}.` : 'Through the nebula: not a spark.');
         if (e.dmg) line(LINES.hazard); break;
       case 'nebulaHid': sys('A pirate ship hunted for us and lost us in the nebula.'); break;
-      case 'skimmed': sys(e.found.length ? `Skimmed the nebula: ${e.found.map(f => SD.ITEM_DEFS[f.def].name).join(', ')}.` : 'Skimmed the nebula: nothing but haze.'); if (e.dmg) sys(`Hull −${e.dmg}.`); break;
+      case 'skimmed': sys(e.found.length ? `Skimmed the nebula: ${e.found.map(f => SD.findName(f)).join(', ')}.` : 'Skimmed the nebula: nothing but haze.'); if (e.dmg) sys(`Hull −${e.dmg}.`); break;
       case 'outpostFuel': sys(`Fuel +${e.units} (${e.cost} cr).`); break;
       case 'outpostAir': sys(`Air tanks refilled (${e.cost} cr).`); break;
       case 'outpostCharts': sys(`Charts bought. New rocks on the map: ${e.rocks}.`); mapKey = ''; break;
@@ -779,7 +779,7 @@ function renderSortie() {
   const herPanel = her ? `<div class="lyr"><div class="t"><span><span data-notr>${esc(her.name)}</span> · <span>${her.at === 'lock' ? 'at the airlock' : her.up ? 'with you' : 'she is down'}</span></span><span class="r">Drones ${her.drones} · Tech ${her.tech} · trust ${her.trust}</span></div>` +
     `<div class="btns g g4">` + v.herOpts.map(o => o.id === 'carry' ? button(esc(o.label), () => {}, null, { sub: esc(o.sub), cls: 'info' }) :
       button(esc(o.label), () => { sortieHerSel = o.id === v.idea ? null : o.id; sortieKey = ''; render(); }, o.reason, { sub: esc(o.sub), cls: o.id === herPick && !o.reason ? 'pick' : '' })).join('') + `</div></div>` : '';
-  const found = v.found.length ? v.found.map(f => `${SD.ITEM_DEFS[f.def].name} ×${f.qty}`).join(', ') : '';
+  const found = v.found.length ? v.found.map(f => `${SD.findName(f)} ×${f.qty}`).join(', ') : '';
   el.innerHTML = `<div class="ft sx"><div class="cbhead" style="padding-bottom:4px"><div><b>⛑ <span data-notr>${esc(v.name)}</span></b> <small>${esc(v.cls[0].toUpperCase() + v.cls.slice(1))} · inside</small></div><small>Rooms seen ${v.visited}/${v.n}</small></div>` +
     `<div class="air">Suit air <b>${v.air}</b><div class="mb"><div style="width:${Math.round(v.air / v.airMax * 100)}%;background:${airCol}"></div><i style="left:${Math.min(100, Math.round(v.back / v.airMax * 100))}%"></i></div><span>back: <b>${v.back}</b></span></div>` +
     `<div class="plan">${sortiePlan(v)}</div>` +

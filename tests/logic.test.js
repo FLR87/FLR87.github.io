@@ -3698,6 +3698,30 @@ test('0.14.1 (owner 05.12): a category per slot at the workbench — bra, pantie
   assert.ok(SD.CRAFT.cats.earrings.takes.includes('crit'));
 });
 
+test('0.14.10 (owner 05.12): now and then a ready-made thing among the finds — cheap, fitted to the source, 18+ things only with 18+', () => {
+  const run = (adult, src, n) => {
+    const s = SD.newGame(7); s.companion.settings.adult = adult; s.ship.cargoMax = 99999;
+    const got = [];
+    for (let i = 0; i < n; i++) { const r = SD.rollLoot(s, src, 3); for (const f of r.found) if (f.name) got.push(Object.assign({ it: s.items.find(x => x.name === f.name && x.origin === 'found') }, f)); s.items = s.items.filter(x => x.owner !== 'captain'); }
+    return got;
+  };
+  const w = run(false, 'wreck', 600);
+  assert.ok(w.length > 30 && w.length < 130, 'not often: ' + w.length + ' of 600');
+  for (const f of w) {
+    assert.ok(f.it && f.it.unique && f.it.owner === 'captain' && f.it.origin === 'found' && f.it.value <= 40 && f.it.en && f.it.en.looks, JSON.stringify(f));
+    assert.ok(!SD.itemTagsOf(f.it).includes('explicit') && !['bra', 'panties', 'lingerie', 'nightwear'].includes(f.it.def.slice(6)), 'no intimate thing without 18+');
+    assert.ok(SD.slotOf(f.it), 'something to wear or carry: ' + f.name);
+  }
+  assert.ok(!w.some(f => f.name === "Raider's knife"), 'a raider\'s knife comes from pirates');
+  const a = run(true, 'pirates', 900);
+  assert.ok(a.some(f => ['bra', 'panties', 'lingerie', 'nightwear', 'legwear'].includes(f.def.slice(6)) && /lace|satin|fishnet/i.test(f.name)), 'with 18+, sometimes an intimate thing');
+  assert.ok(!run(true, 'debris', 900).some(f => /lace|satin|fishnet/i.test(f.name)), 'never from debris');
+  // the locker is full: it stays behind, and says so with its name
+  const s = SD.newGame(7); let left = null;
+  for (let i = 0; i < 400 && !left; i++) { for (let k = 0; k < 60 && s.items.filter(x => x.owner === 'captain').length < SD.STORE.captainMax; k++) SD.addItem(s, 'craft.decor', 1, { unique: true, origin: 'crafted', owner: 'captain', q: 2, cond: 100, rarity: 0, value: 5, name: 'Pebble ' + k, tags: ['decor'], named: true }); const r = SD.rollLoot(s, 'pirates', 3); left = r.left.find(f => f.name) || null; }
+  assert.ok(left && SD.findName(left) === left.name, 'left behind by name');
+});
+
 test('0.14.8 (owner 05.12): she changes on her own — only her things, checked by the code, never baring herself outside an intimate moment, capped a day', () => {
   const s = SD.newGame(5), W = SD.wardrobe(s); s.time = 5000;
   const mk = (cat, name, wear, extra) => SD.addItem(s, 'craft.' + cat, 1, Object.assign({ unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks: name, wear, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true }, extra || {}));
