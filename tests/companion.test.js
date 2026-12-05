@@ -1294,6 +1294,12 @@ test('0.15.3 fix (owner: «a man without manhood»): the male anatomy LoRA joins
   assert.ok(/show plainly what they are doing/.test(C.photoAskPrompt(C.defaultCharacter(), sc2, { pair: true }, '', 'English')[0].content));
   assert.ok(!/show plainly/.test(C.photoAskPrompt(C.defaultCharacter(), Object.assign({}, sc2, { explicit: false }), { pair: true }, '', 'English')[0].content));
   assert.ok(/male LoRA/.test(C.comfyName(d)));
+  const dc = Object.assign({}, d, { couple: 'QwenEdit_2511_couple_nsfw_v1.safetensors' });
+  const gc = C.comfyWorkflow(dc, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true, male: true });
+  const st = Object.fromEntries(Object.values(gc).filter(n => n.class_type === 'LoraLoaderModelOnly').map(n => [n.inputs.lora_name, n.inputs.strength_model]));
+  assert.ok(st[dc.couple] === 0.8 && st[dc.male] === 0.6 && st['qwen-image-edit-plus-nsfw-lora.safetensors'] === 0.5, JSON.stringify(st));
+  assert.ok(!ls(C.comfyWorkflow(dc, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true })).includes(dc.couple), 'solo: no couple LoRA');
+  assert.ok(/couple LoRA/.test(C.comfyName(dc)));
   const c = C.defaultCharacter(), sc = { ok: true, nude: true, explicit: true, intimate: true, look: { kind: 'usual', parts: [], words: [] }, mood: 'calm', setting: 'a galley', light: 'warm', outside: 'stars', captain: [] };
   assert.strictEqual(C.photoPrompt(c, sc, { pair: true, aspect: '2:3' }).male, true);
   assert.strictEqual(C.photoPrompt(c, sc, { pair: false, aspect: '2:3' }).male, false);

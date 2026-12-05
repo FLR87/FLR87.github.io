@@ -996,7 +996,7 @@
     w: 832, h: 1248, sizes: { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] }, poll: 1500, timeout: 15 * 60 * 1000,
     negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
     dressed: 'nudity, nsfw, naked, topless, nipples',
-    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8, male: 0.9, withMale: 0.5,
+    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8, male: 0.9, withMale: 0.5, couple: 0.8, maleWith: 0.6,
   };
   // 0.13.19 (owner 05.12: «http://….trycloudflare.com» was typed over the default): an address that is not on this PC or
   // home network goes over https (a tunnel has no plain http, and an https page cannot reach one); no scheme = the same rule;
@@ -1044,9 +1044,10 @@
       const lora = v2511 ? pick(loras, /2511.*lightning|lightning.*2511/i) : pick(loras.filter(x => !/2511/.test(x)), /edit.*lightning|lightning.*edit/i);
       const cfgnorm = (await cchoices(url, 'CFGNorm', 'strength')) !== null;
       // 0.13.10-0.13.11: optional 18+ LoRAs (the installer's «18+ LoRAs»), used only for explicit pictures
-      const anatomy = loras.filter(x => /nsfw|nud(e|ity)|sexgod/i.test(x) && !/lightning|penis/i.test(x));
+      const anatomy = loras.filter(x => /nsfw|nud(e|ity)|sexgod/i.test(x) && !/lightning|penis|couple|hogtied/i.test(x));
       // 0.15.3 fix (owner: «a man without manhood»): the male anatomy LoRA, only for a pair photo with a naked man
       const male = loras.find(x => /penis|male.?anatom/i.test(x) && !/female/i.test(x)) || null;
+      const couple = loras.find(x => /couple/i.test(x)) || null;   // 0.15.3 fix (owner): two bodies joined, only for an explicit pair photo
       // 2511 reads its reference through FluxKontextMultiReferenceLatentMethod (the official template: index_timestep_zero)
       let refMethod = null;
       if (v2511) {
@@ -1057,7 +1058,7 @@
         refMethod = { name, value: 'index_timestep_zero' };
       }
       if (!clip || !vae) throw new Error('Qwen Image Edit is there, but its text encoder (qwen_2.5_vl) or VAE (qwen_image_vae) is missing.');
-      d = { kind: 'qwen', unet: qwen, clip, vae, lora, cfgnorm, anatomy, male, v2511, refMethod };
+      d = { kind: 'qwen', unet: qwen, clip, vae, lora, cfgnorm, anatomy, male, couple, v2511, refMethod };
     } else if (kontext) {
       const clips = await cchoices(url, 'DualCLIPLoader', 'clip_name1') || [];
       const clip1 = pick(clips, /clip_l/i), clip2 = pick(clips, /t5xxl/i), vae = pick(vaes, /^ae\.|flux.*vae|(^|[\\/])ae\.safetensors/i);
@@ -1068,7 +1069,7 @@
     return d;
   }
   const lorasOf = d => [].concat(d && d.anatomy || []).filter(Boolean);
-  function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') + (d.male ? ' + male LoRA' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
+  function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') + (d.male ? ' + male LoRA' : '') + (d.couple ? ' + couple LoRA' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
   // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
   // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
   function comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male }) {
@@ -1086,8 +1087,9 @@
       // two LoRAs together each get a little less; 0.15.3 fix (owner: with a man in the picture a female-only LoRA blended the
       // anatomy): with the male LoRA, the female-only one stays out and the general one is weaker
       const withMale = !!(nude && anatomy && male && d.male);
-      const l18 = (nude && anatomy ? lorasOf(d) : []).filter(x => !withMale || !/female|sexgod/i.test(x)).concat(withMale ? [d.male] : []);
-      l18.forEach((name, i) => { const id = i ? 'lora18_' + i : 'lora18'; g[id] = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: name, strength_model: withMale ? (name === d.male ? COMFY.male : COMFY.withMale) : l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy } }; model = [id, 0]; });
+      const l18 = (nude && anatomy ? lorasOf(d) : []).filter(x => !withMale || !/female|sexgod/i.test(x)).concat(withMale ? [d.male] : [], withMale && d.couple ? [d.couple] : []);
+      const pow = name => !withMale ? (l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy) : name === d.couple ? COMFY.couple : name === d.male ? (d.couple ? COMFY.maleWith : COMFY.male) : COMFY.withMale;
+      l18.forEach((name, i) => { const id = i ? 'lora18_' + i : 'lora18'; g[id] = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: name, strength_model: pow(name) } }; model = [id, 0]; });
       if (l18.length) prompt = 'nsfw, Nude. ' + prompt;   // their trigger words
       g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: d.v2511 ? 3.1 : 3 } }; model = ['shift', 0];
       if (d.cfgnorm) { g.norm = { class_type: 'CFGNorm', inputs: { model, strength: 1 } }; model = ['norm', 0]; }
