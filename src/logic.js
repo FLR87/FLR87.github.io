@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.7';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.8';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -820,11 +820,12 @@
     const offer = meta && typeof meta.offer === 'string' ? setOffer(state, meta.offer) : null;   // 0.11.5: checked by the game
     const go = meta && typeof meta.go === 'string' ? setGo(state, meta.go) : null;   // 0.12.6: the same for a flight
     const invite = meta && typeof meta.invite === 'string' ? setInvite(state, meta.invite) : null;   // 0.12.6: and for a room
+    const change = meta && typeof meta.wear === 'string' ? herChange(state, meta.wear) : null;   // 0.14.8: she changes on her own (checked)
     if (Object.keys(applied).length) {
       pushCompanionEvent(state, 'rel', 1, 'Relationship: ' + Object.entries(applied).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ') + ' (how the talk went)');
       updateStage(state);
     }
-    return { applied, mood: c.mood, hint, offer, go, invite };
+    return { applied, mood: c.mood, hint, offer, go, invite, change };
   }
 
   // ---------- meaning layer: things that exist, her condition, her real help ----------
@@ -1711,6 +1712,41 @@
     const yes = ck.outcome === 'success';
     if (yes) { offId(wardrobe(state).her, it.id); it.wear = 'later'; }
     return { ok: true, check: ck, events: [{ type: 'askOff', itemId, name: itemName(it), outcome: ck.outcome, line: ck.line, yes, size }] };
+  }
+  // 0.14.8 (owner 05.12): she changes on her own when the moment calls for it. The model may mark one key in her reply
+  // ("on:<id>" / "off:<id>"); the code offers only her own things and checks them: a thing she called not her style is
+  // not put on; an explicit thing only with 18+ at «close» and in private (her cabin or an intimate moment); taking off
+  // anything that bares her only inside an intimate moment the game holds, never drunk, the last layer only with 18+;
+  // not in danger, a fight, a sortie, a try-on or strip Speed; at most HER_CHANGE.perDay changes a game day.
+  const HER_CHANGE = { perDay: 4 };
+  function herChangesToday(state) { const T = state.together, d = Math.floor(state.time / REL.gameDay); return T && T.change && T.change.day === d ? T.change.n : 0; }
+  function wearKeys(state) {
+    const c = state.companion;
+    if (!c || inDangerNow(state) || state.encounter || state.sortie || (state.act && state.act.type === 'together' && ['tryon', 'strip'].includes(state.act.key)) || (state.together && state.together.strip)) return [];
+    if (herChangesToday(state) >= HER_CHANGE.perDay) return [];
+    const W = wardrobe(state).her, adult = !!(c.settings && c.settings.adult), close = stageIx(state) >= CHECK.stages.indexOf('close');
+    const intimate = intimateNow(state), drunk = ['drunk', 'wasted'].includes(tipsyStage(state, 'her')), priv = intimate || herRoom(state) === 'hers';
+    const out = [];
+    for (const x of items(state).filter(i => i.owner === 'her' && slotOf(i))) {
+      if (isWorn(state, 'her', x)) {
+        const size = offSize(state, x);
+        if (size === 1 || (intimate && !drunk && (size < 3 || adult))) out.push({ key: 'off:' + x.id, on: false, id: x.id, name: itemName(x) });
+      } else {
+        if (x.wear === 'kept' || hitsLimit(state, x)) continue;
+        if (itemTagsOf(x).includes('explicit') && !(adult && close && priv)) continue;
+        out.push({ key: 'on:' + x.id, on: true, id: x.id, name: itemName(x) });
+      }
+    }
+    return out;
+  }
+  function herChange(state, key) {
+    const k = typeof key === 'string' && wearKeys(state).find(x => x.key === key);
+    if (!k) return null;
+    const it = items(state).find(x => x.id === k.id), W = wardrobe(state).her;
+    if (k.on) { putOn(W, it); it.wear = 'worn'; } else { offId(W, it.id); it.wear = 'later'; }
+    const T = together(state), d = Math.floor(state.time / REL.gameDay);
+    T.change = { day: d, n: herChangesToday(state) + 1 };
+    return { on: k.on, id: it.id, name: itemName(it) };
   }
   // what the chat classifier may name: her things, numbered, with whether she wears them
   function wearChoices(state) {
@@ -5628,6 +5664,7 @@
       herGo: herGo(state) ? herGo(state).desc : null,
       room: state.companion && !state.sortie ? { here: herRoom(state) === 'hers' ? 'your cabin' : 'the ' + ROOMS[herRoom(state)], captain: !!sceneHere(state) } : null,   // 0.12.6; 0.13.21: a craft running keeps him there
       inviteKeys: inviteKeys(state).map(k => `${k} = ${k === 'hers' ? 'your cabin' : ROOMS[k]}`),
+      wearKeys: wearKeys(state).map(k => `${k.key} = ${k.on ? 'put on' : 'take off'} ${k.name}`),   // 0.14.8: what she may change on her own
       herInvite: herInvite(state) ? (herInvite(state).key === 'hers' ? 'your cabin' : 'the ' + ROOMS[herInvite(state).key]) : null,
       cabin: state.together && state.together.cabin ? { shared: state.together.cabin.shared, open: cabinOpen(state), offer: !!(state.together.cabin.offer && state.time < state.together.cabin.offer.until) } : null,
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
@@ -6668,7 +6705,7 @@
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, discardThing, wardrobeZones, WARD_ZONES, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, askTakeOff, offSize, wearChoices, askWearChat, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
+    OUTFIT, wardrobe, discardThing, wardrobeZones, WARD_ZONES, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, askTakeOff, wearKeys, herChange, HER_CHANGE, offSize, wearChoices, askWearChat, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,

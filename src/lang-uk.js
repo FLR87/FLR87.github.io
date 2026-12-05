@@ -2025,3 +2025,5 @@ I18N.add('uk', {"Ask her to take it off": "Попросити зняти", "She 
 I18N.add('uk', {"Model for 18+ scenes (optional)": "Модель для 18+ сцен (необов'язково)", "empty: the same model": "порожньо: та сама модель", "With adult content on, an intimate moment the game allows is written by this model with more room. Leave empty to use the model above.": "З увімкненим 18+ інтимний момент, який дозволила гра, пише ця модель і з більшим простором. Порожньо — та сама модель, що вище."});
 // 0.14.7
 I18N.add('uk', {"hold {#a}/{#b} · mine {#c} · hers {#d}": "трюм {a}/{b} · моє {c} · її {d}", "making: {x}": "робиться: {x}", "free": "вільний", "you {#a} on · her {#b} on": "на тобі {a} · на ній {b}", "health {#a}/{#b} · best: {x} {#n}": "здоров'я {a}/{b} · найвища: {x} {n}", "health {#a}/{#b}": "здоров'я {a}/{b}", "hold {#a} · hull {#b}": "трюм {a} · корпус {b}", "energy {#a}% · stress {#b}%": "енергія {a}% · стрес {b}%", "{#a} min · {#b} trips": "{a} хв · {b} рейсів", "test stub": "тестова заглушка"});
+// 0.14.8
+I18N.add('uk', {"{x} put on {y}.": "{x} вдягла: {y}.", "{x} took off {y}.": "{x} зняла: {y}."});

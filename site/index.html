@@ -354,10 +354,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.14.7.211"></script>
-<script src="logic.js?v=0.14.7.211"></script>
-<script src="companion.js?v=0.14.7.211"></script>
-<script src="avatar.js?v=0.14.7.211"></script>
+<script src="i18n.js?v=0.14.8.212"></script>
+<script src="logic.js?v=0.14.8.212"></script>
+<script src="companion.js?v=0.14.8.212"></script>
+<script src="avatar.js?v=0.14.8.212"></script>
 <script>
 (function () {
 'use strict';
@@ -1849,7 +1849,14 @@ function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e
 function setKey(k) { try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) {} }
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 // 0.12.6: her idea (a flight or a light activity) became a button on the panel: redraw it
-function ideaShown(res) { if (res && (res.go || res.offer || res.invite) && typeof render === 'function') { panelKey = ''; render(); } }
+function ideaShown(res) {
+  if (res && res.change) {   // 0.14.8: she changed on her own (the game checked it)
+    const n = cs().character ? cs().character.name : 'She';
+    sys(res.change.on ? `${n} put on ${res.change.name}.` : `${n} took off ${res.change.name}.`);
+    if (typeof lookShow === 'function') lookShow();
+  }
+  if (res && (res.go || res.offer || res.invite || res.change) && typeof render === 'function') { panelKey = ''; render(); }
+}
 function spendDay() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? j : { date: today(), usd: 0 }; } catch (e) { return { date: today(), usd: 0 }; } }
 function spent() { return Number(spendDay().usd) || 0; }
 // 0.12.4: today's spend by kind: chat (the captain's messages, reports), react (automatic reactions), scene (time together), memory (upkeep), other

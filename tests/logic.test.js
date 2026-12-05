@@ -3698,6 +3698,29 @@ test('0.14.1 (owner 05.12): a category per slot at the workbench — bra, pantie
   assert.ok(SD.CRAFT.cats.earrings.takes.includes('crit'));
 });
 
+test('0.14.8 (owner 05.12): she changes on her own — only her things, checked by the code, never baring herself outside an intimate moment, capped a day', () => {
+  const s = SD.newGame(5), W = SD.wardrobe(s); s.time = 5000;
+  const mk = (cat, name, wear, extra) => SD.addItem(s, 'craft.' + cat, 1, Object.assign({ unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks: name, wear, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true }, extra || {}));
+  const jk = mk('outerwear', 'Jacket', 'worn'), tee = mk('top', 'Tee', 'worn'), sw = mk('top', 'Sweater', 'later'), ugly = mk('top', 'Ugly top', 'kept');
+  const lin = SD.addItem(s, 'craft.lingerie', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Lace set', looks: 'lace', wear: 'later', tags: SD.CRAFT.cats.lingerie.tags.concat(['handmade']), named: true });
+  SD.putOn(W.her, jk); SD.putOn(W.her, tee);
+  let keys = SD.wearKeys(s).map(k => k.key);
+  assert.ok(keys.includes('off:' + jk.id) && !keys.includes('off:' + tee.id), 'a jacket off yes, her top not outside an intimate moment');
+  assert.ok(keys.includes('on:' + sw.id) && !keys.includes('on:' + ugly.id) && !keys.includes('on:' + lin.id), 'not what she called not her style, no explicit thing');
+  assert.strictEqual(SD.herChange(s, 'off:' + tee.id), null, 'a key not offered does nothing');
+  assert.strictEqual(SD.herChange(s, 'on:9999'), null);
+  const r = SD.applyCompanionMeta(s, { wear: 'on:' + sw.id });
+  assert.ok(r.change && r.change.on && W.her.top === sw.id && sw.wear === 'worn', 'the sweater replaces the tee');
+  s.companion.checks.granted = { size: 2, t: 5000, until: 5300 };
+  assert.ok(SD.wearKeys(s).some(k => k.key === 'off:' + sw.id), 'in an intimate moment she may take her top off herself');
+  s.companion.tipsy = s.companion.tipsy || {};
+  for (let i = 0; i < 3; i++) SD.herChange(s, 'off:' + jk.id) || SD.herChange(s, 'on:' + jk.id);
+  assert.strictEqual(SD.wearKeys(s).length, 0, 'four changes a day at most');
+  s.time += 24 * 3600; s.companion.checks.granted = null;
+  assert.ok(SD.wearKeys(s).length > 0, 'a new day');
+  assert.ok(/wearKeys/.test(Object.keys(SD.getState(s)).join(',')));
+});
+
 test('0.14.6 intimateNow: an intimate activity, or her yes of size 2+ while it holds; the event of one is marked intimate', () => {
   const s = SD.newGame(5); s.time = 5000;
   assert.ok(!SD.intimateNow(s));

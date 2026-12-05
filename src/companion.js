@@ -116,6 +116,7 @@
     if (typeof meta.offer === 'string' && /^[a-z_]{2,24}$/.test(meta.offer)) out.offer = meta.offer;   // 0.11.5: the game checks it
     if (typeof meta.go === 'string' && /^[a-z]{2,10}(:[a-z0-9]{1,8})?$/.test(meta.go)) out.go = meta.go;   // 0.12.6: the game checks it
     if (typeof meta.invite === 'string' && /^[a-z]{2,12}$/.test(meta.invite)) out.invite = meta.invite;   // 0.12.6: a room; the game checks it
+    if (typeof meta.wear === 'string' && /^(on|off):\d{1,9}$/.test(meta.wear)) out.wear = meta.wear;   // 0.14.8: a change of her own; the game checks it
     const rel = meta.rel && typeof meta.rel === 'object' ? meta.rel : {};
     for (const k of REL_KEYS) {
       const v = Math.round(Number(rel[k]) || 0);
@@ -206,6 +207,7 @@
       Array.isArray(g.goKeys) && g.goKeys.length ? `Where you can suggest taking the ship (key = where; the game checked fuel and the way): ${g.goKeys.join('; ')}. If you yourself suggest flying to one of them, mark its key as "go" in meta; the captain then gets a button to set the autopilot. Do not suggest flying anywhere else as if the ship could go there now.` : '',
       g.herGo ? `You suggested flying ${g.herGo}; the captain has not answered yet.` : '',
       g.room ? `Where you are aboard right now: ${g.room.here}${g.room.captain ? ', and the captain is here with you' : ''}. Do not describe the two of you somewhere else unless you go there.` : '',
+      Array.isArray(g.wearKeys) && g.wearKeys.length ? `Your things you can change into or out of yourself right now (key = what): ${g.wearKeys.join('; ')}. Only when the moment calls for it (getting ready for sleep, the gym, work, a date, being alone with the captain, feeling cold or warm) and you do it in this reply, mark its key as "wear" in meta; the game changes your clothes. Not every reply: a change is a real, noticeable act. Anything not in this list you cannot put on or take off by yourself right now.` : '',
       Array.isArray(g.inviteKeys) && g.inviteKeys.length ? `Rooms you can invite the captain to (key = where): ${g.inviteKeys.join('; ')}. If you yourself ask the captain to come with you to one of them, mark its key as "invite" in meta; the captain then gets a button to go. Inviting them into your cabin is your own choice and opens it to them tonight; the invitation alone settles nothing about what happens there.` : '',
       g.herInvite ? `You invited the captain to ${g.herInvite}; they have not answered yet.` : '',
       g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''}${c.route ? '; where: ' + c.route : ''}${c.ready ? '; ready to hand over now' : ''})`).join('; ')}. ` +
@@ -608,11 +610,12 @@
       settings.adult
         ? 'Adult mode is ON: romance and explicit content between consenting adults are allowed when the relationship and the moment fit. Do not rush it.'
         : 'Adult mode is OFF: romance is allowed, but keep it non-explicit; fade to black before anything sexual.',
-      'After your reply, on a new line, output exactly one tag: <meta>{"mood":"<one of ' + MOODS.join('|') + '>","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null,"offer":null,"go":null,"invite":null}</meta>. ' +
+      'After your reply, on a new line, output exactly one tag: <meta>{"mood":"<one of ' + MOODS.join('|') + '>","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null,"offer":null,"go":null,"invite":null,"wear":null}</meta>. ' +
         'rel values are integers from -2 to 2 and should be 0 unless this moment truly changes how you feel. hint is null or one of ' + HINTS.join('|') + '. ' +
         'offer is null, or, only when in this reply you yourself invite the captain to do one of "Things you can offer" right now, its key. ' +
         'go is null, or, only when in this reply you yourself suggest taking the ship to one of "Where you can suggest taking the ship", its key. ' +
-        'invite is null, or, only when in this reply you yourself ask the captain to come with you to one of "Rooms you can invite the captain to", its key.',
+        'invite is null, or, only when in this reply you yourself ask the captain to come with you to one of "Rooms you can invite the captain to", its key. ' +
+        'wear is null, or, only when in this reply you yourself put on or take off one of "Your things you can change into or out of", its key.',
     ].join('\n');
 
     const sl = c.sliders || {};

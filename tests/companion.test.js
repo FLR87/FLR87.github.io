@@ -1461,6 +1461,18 @@ test('0.14.6: an intimate moment with 18+ on gets the scene block, more room and
   assert.ok(/This is an intimate scene/.test(llm.calls[0].messages[0].content) && llm.calls[0].opt.maxTokens === 2500);
 });
 
+test('0.14.8: she is told the things she may change herself; a wear key passes the meta filter only in its own shape', async () => {
+  assert.strictEqual(C.sanitizeMeta({ wear: 'on:12' }).wear, 'on:12');
+  assert.strictEqual(C.sanitizeMeta({ wear: 'strip everything' }).wear, undefined);
+  const llm = fakeLLM('Better.\n<meta>{"mood":"calm","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null,"wear":"on:3"}</meta>');
+  const { s, comp } = setup(llm);
+  const sw = SD.addItem(s, 'craft.top', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Sweater', looks: 'a sweater', wear: 'later', tags: SD.CRAFT.cats.top.tags.concat(['handmade']), named: true });
+  const r = await comp.chat('cold in here', SD.getState(s), [], SD.relView(s));
+  assert.ok(new RegExp('Your things you can change into or out of yourself right now \\(key = what\\): on:' + sw.id + ' = put on Sweater').test(llm.calls[0].messages[0].content));
+  assert.ok(/"wear":null/.test(llm.calls[0].messages[0].content));
+  assert.strictEqual(r.meta.wear, 'on:3');
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

@@ -2026,3 +2026,5 @@ I18N.add('ru', {"Ask her to take it off": "Попросить снять", "She 
 I18N.add('ru', {"Model for 18+ scenes (optional)": "Модель для 18+ сцен (необязательно)", "empty: the same model": "пусто: та же модель", "With adult content on, an intimate moment the game allows is written by this model with more room. Leave empty to use the model above.": "С включённым 18+ интимный момент, который разрешила игра, пишет эта модель и с большим простором. Пусто — та же модель, что выше."});
 // 0.14.7
 I18N.add('ru', {"hold {#a}/{#b} · mine {#c} · hers {#d}": "трюм {a}/{b} · моё {c} · её {d}", "making: {x}": "делается: {x}", "free": "свободен", "you {#a} on · her {#b} on": "на тебе {a} · на ней {b}", "health {#a}/{#b} · best: {x} {#n}": "здоровье {a}/{b} · лучший: {x} {n}", "health {#a}/{#b}": "здоровье {a}/{b}", "hold {#a} · hull {#b}": "трюм {a} · корпус {b}", "energy {#a}% · stress {#b}%": "энергия {a}% · стресс {b}%", "{#a} min · {#b} trips": "{a} мин · {b} рейсов", "test stub": "тестовая заглушка"});
+// 0.14.8
+I18N.add('ru', {"{x} put on {y}.": "{x} надела: {y}.", "{x} took off {y}.": "{x} сняла: {y}."});
