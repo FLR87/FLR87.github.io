@@ -1507,6 +1507,17 @@ test('0.15.1 your PC: one OpenAI-style client for KoboldCpp, LM Studio and Ollam
   } finally { global.fetch = saved; }
 });
 
+test('0.15.2 fix (a friend\'s LM Studio test): a reply that never comes is given up after a while with the reason; a context error says what to set', async () => {
+  const saved = global.fetch, t0 = C.LOCAL.timeout;
+  try {
+    C.LOCAL.timeout = 50;
+    global.fetch = (url, o) => new Promise((res, rej) => { o.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; rej(e); }); });
+    await assert.rejects(C.localLLM({ app: 'lmstudio', url: '', model: 'm' }).complete([{ role: 'user', content: 'привет' }]), /LM Studio did not answer in 0 minutes.*context length of 8192/);
+    global.fetch = async () => ({ ok: false, status: 400, json: async () => ({ error: { message: 'The number of tokens to keep from the initial prompt is greater than the context length' } }) });
+    await assert.rejects(C.localLLM({ app: 'lmstudio', url: '', model: 'm' }).complete([{ role: 'user', content: 'x' }]), /context is too short: load it with a context length of 8192/);
+  } finally { global.fetch = saved; C.LOCAL.timeout = t0; }
+});
+
 test('0.15.1 your PC: an older save keeps KoboldCpp at its address; the 18+ scene model of the PC is its own', async () => {
   assert.deepStrictEqual(C.localOf({ provider: 'kobold', koboldUrl: 'http://192.168.1.5:5001' }), { app: 'kobold', url: 'http://192.168.1.5:5001', model: '' });
   assert.deepStrictEqual(C.localOf({ localApp: 'lmstudio', koboldUrl: 'http://localhost:5001' }), { app: 'lmstudio', url: 'http://localhost:1234', model: '' });

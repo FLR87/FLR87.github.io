@@ -2085,3 +2085,9 @@ I18N.add('ru', {
 // 0.15.2: her skills, one system
 I18N.add('ru', {"Her skills": "Её навыки", "Drones {#a} · Tech {#b}": "Дроны {a} · Техника {b}"});
 I18N.add('ru', {"{name} got better: Drones {#n}.": "{name} стала искуснее: Дроны {n}.", "{name} got better: Tech {#n}.": "{name} стала искуснее: Техника {n}."});
+// 0.15.2: your PC — a reply that never comes
+I18N.add('ru', {
+ "{x} did not answer in {#n} minutes. The model may be too slow for this PC, or its context too short: load it with a context length of {#c} or more.": "{x} не ответил за {n} мин. Модель может быть слишком медленной для этого ПК или иметь слишком короткий контекст: загрузи её с длиной контекста {c} или больше.",
+ "{x} — the model's context is too short: load it with a context length of {#c} or more.": "{x} — у модели слишком короткий контекст: загрузи её с длиной контекста {c} или больше.",
+ "Load the model with a context length of {#c} or more: the game sends about 4000 tokens to her each time. With less, or on a slow PC, she does not answer (after {#n} minutes the game gives up and says why).": "Загружай модель с длиной контекста {c} или больше: игра каждый раз шлёт ей около 4000 токенов. С меньшим контекстом или на медленном ПК она не ответит (через {n} мин игра сдастся и скажет почему)."
+});

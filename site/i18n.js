@@ -2270,6 +2270,12 @@ I18N.add('ru', {
 // 0.15.2: her skills, one system
 I18N.add('ru', {"Her skills": "Её навыки", "Drones {#a} · Tech {#b}": "Дроны {a} · Техника {b}"});
 I18N.add('ru', {"{name} got better: Drones {#n}.": "{name} стала искуснее: Дроны {n}.", "{name} got better: Tech {#n}.": "{name} стала искуснее: Техника {n}."});
+// 0.15.2: your PC — a reply that never comes
+I18N.add('ru', {
+ "{x} did not answer in {#n} minutes. The model may be too slow for this PC, or its context too short: load it with a context length of {#c} or more.": "{x} не ответил за {n} мин. Модель может быть слишком медленной для этого ПК или иметь слишком короткий контекст: загрузи её с длиной контекста {c} или больше.",
+ "{x} — the model's context is too short: load it with a context length of {#c} or more.": "{x} — у модели слишком короткий контекст: загрузи её с длиной контекста {c} или больше.",
+ "Load the model with a context length of {#c} or more: the game sends about 4000 tokens to her each time. With less, or on a slow PC, she does not answer (after {#n} minutes the game gives up and says why).": "Загружай модель с длиной контекста {c} или больше: игра каждый раз шлёт ей около 4000 токенов. С меньшим контекстом или на медленном ПК она не ответит (через {n} мин игра сдастся и скажет почему)."
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4357,3 +4363,9 @@ I18N.add('uk', {
 // 0.15.2: her skills, one system
 I18N.add('uk', {"Her skills": "Її навички", "Drones {#a} · Tech {#b}": "Дрони {a} · Техніка {b}"});
 I18N.add('uk', {"{name} got better: Drones {#n}.": "{name} стала вправнішою: Дрони {n}.", "{name} got better: Tech {#n}.": "{name} стала вправнішою: Техніка {n}."});
+// 0.15.2: your PC — a reply that never comes
+I18N.add('uk', {
+ "{x} did not answer in {#n} minutes. The model may be too slow for this PC, or its context too short: load it with a context length of {#c} or more.": "{x} не відповів за {n} хв. Модель може бути надто повільною для цього ПК або мати закороткий контекст: завантаж її з довжиною контексту {c} або більше.",
+ "{x} — the model's context is too short: load it with a context length of {#c} or more.": "{x} — у моделі закороткий контекст: завантаж її з довжиною контексту {c} або більше.",
+ "Load the model with a context length of {#c} or more: the game sends about 4000 tokens to her each time. With less, or on a slow PC, she does not answer (after {#n} minutes the game gives up and says why).": "Завантажуй модель із довжиною контексту {c} або більше: гра щоразу шле їй близько 4000 токенів. З меншим контекстом чи на повільному ПК вона не відповість (за {n} хв гра здасться й скаже чому)."
+});

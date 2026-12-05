@@ -1239,6 +1239,8 @@
   // 0.15.1: the companion's AI on the player's own PC — any server that speaks the OpenAI chat format.
   // `cors` says what the app needs before a page from the web may talk to it (the usual cause of «not reachable»).
   const LOCAL = {
+    timeout: 180000,   // a reply that has not come in 3 minutes is given up (a slow PC or a model that does not fit)
+    context: 8192,     // the context the game needs: its prompt is ~4k tokens, plus the reply
     apps: {
       kobold:   { name: 'KoboldCpp', url: 'http://localhost:5001', model: 'koboldcpp', cors: 'KoboldCpp lets the page in on its own.' },
       lmstudio: { name: 'LM Studio', url: 'http://localhost:1234', cors: 'In LM Studio: Developer → Start server, and turn on «Enable CORS» in the server settings.' },
@@ -1250,11 +1252,22 @@
   const localHeaders = (token, json) => Object.assign(json ? { 'Content-Type': 'application/json' } : {}, token ? { Authorization: 'Bearer ' + token } : {});
   async function localFetch(app, url, token, path, body) {
     const A = localApp(app), base = localBase(app, url);
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, mins = Math.round(LOCAL.timeout / 60000);
+    const timer = ctl && body ? setTimeout(() => ctl.abort(), LOCAL.timeout) : null;   // 0.15.2: never «typing…» for ever
     let r;
-    try { r = await fetch(base + path, body ? { method: 'POST', headers: localHeaders(token, true), body: JSON.stringify(body) } : { headers: localHeaders(token) }); }
-    catch (e) { throw new Error(`${A.name} is not reachable at ${base}. Is its server running? ${A.cors}`); }
+    try { r = await fetch(base + path, Object.assign(body ? { method: 'POST', headers: localHeaders(token, true), body: JSON.stringify(body) } : { headers: localHeaders(token) }, ctl ? { signal: ctl.signal } : {})); }
+    catch (e) {
+      clearTimeout(timer);
+      if (e && e.name === 'AbortError') throw new Error(`${A.name} did not answer in ${mins} minutes. The model may be too slow for this PC, or its context too short: load it with a context length of ${LOCAL.context} or more.`);
+      throw new Error(`${A.name} is not reachable at ${base}. Is its server running? ${A.cors}`);
+    }
+    clearTimeout(timer);
     if (r.status === 401 || r.status === 403) throw new Error(`${A.name} asks for an API token: ${token ? 'this one is not accepted' : 'enter the one from its server settings'}.`);
-    if (!r.ok) throw await readError(r, A.name);
+    if (!r.ok) {
+      const err = await readError(r, A.name);
+      if (/context|n_ctx|too long|tokens to keep/i.test(err.message)) err.message += ` — the model's context is too short: load it with a context length of ${LOCAL.context} or more.`;
+      throw err;
+    }
     return r.json();
   }
   // the models the server offers (LM Studio: downloaded ones, loaded on demand; Ollama: pulled ones; KoboldCpp: the loaded one)

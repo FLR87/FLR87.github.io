@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.2.219** · the big shake-up, step 3: her skills, one system · 2026-12-05
+Build: **0.15.2.220** · her skills, one system; a PC AI that never answers is given up after 3 minutes · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -148,6 +148,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.2 (build 220) — fix after a friend's LM Studio test
+- The friend's screenshot: the first «Привет» got a stub line (LM Studio was not set yet), the second stayed on «is typing…» for good. The game had no time limit for a PC server, and LM Studio loads a model with a 4096-token context by default while the game sends ~4k tokens and asks for up to 1500 back. Now `LOCAL.timeout` (3 min, `AbortController`) gives up with the reason, a context error from the server adds what to set (`LOCAL.context` 8192), and the settings say to load the model with a context of 8192 or more. Test: companion 108 (+1).
 
 ## 0.15.2 — her skills, one system (the big shake-up, step 3)
 - logic: `HER_SKILL` (step, max, `use` / `fix` practice), `herDroneLevel` reads `herProg` Drones, `herLearn` (her practice outside a fight → news `herSkillUp`), `herSkillUse` (probe, scout) and the drones activity practise Drones; `herPace` / `paceUp` (`together.pace`) for Speed; `herProg` folds a save's `together.skills` (drones → Drones, speed → pace) and deletes it; `herSkills` is gone. UI: the Crew card «Her skills», the journal line of her new level. Sim (`docs/sim-0.15.2.txt`): Drones 28.3 (was 24 + the counter at 12.3 ≈ level 4; the drone level is still ≈ 4), Tech 25.8; the same broke run as in 0.15.1 (bot).
