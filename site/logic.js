@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.10.214';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.0.215';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2139,8 +2139,10 @@
     return state.loc.kind === 'station' ? 'galley' : 'bridge';
   }
   // a thing aboard that fits (by tags), not hers unless only needed (a record she owns can be played)
+  // 0.15.0 (audit bug): what an activity uses up is a material or something to eat, never a thing (worn or not), a gift or a crate
+  const USE_KINDS = ['material', 'consumable'];
   function findFor(state, tags, consume) {
-    return items(state).find(x => (consume ? x.owner !== 'her' : true) && !(ITEM_DEFS[x.def] || {}).ore && itemTagsOf(x).some(t => tags.includes(t)));
+    return items(state).find(x => (consume ? x.owner !== 'her' && USE_KINDS.includes((ITEM_DEFS[x.def] || {}).kind) : true) && !(ITEM_DEFS[x.def] || {}).ore && itemTagsOf(x).some(t => tags.includes(t)));
   }
   const anywhereOpen = state => !!state.companion && (cabin(state).shared || CHECK.stages.indexOf(state.companion.stage || relStage(state.companion.rel)) >= CHECK.stages.indexOf(ANYWHERE.from));
   // 0.13.21 (owner 05.12: she invited him in, a craft at the workbench finished, the watch changed and she put him out; the dice

@@ -4699,6 +4699,27 @@ test('0.13.20 photoScene: only the game\'s facts — the place, the clock, her c
   assert.deepStrictEqual(after.wardrobe, b.wardrobe, 'the wardrobe is untouched');
 });
 
+test('0.15.0 (audit bug): an activity uses up a material or food, never a thing — worn, crafted, a gift or a crate', () => {
+  for (let sd = 1; sd < 60; sd++) {
+    const s = benchAt(sd); s.time = 5000;
+    s.items = SD.items(s).filter(x => !/^(mat|gift|craft)\./.test(x.def));
+    const ring = craftThing(s, 'ring', { tags: ['jewellery', 'ring', 'metal', 'handmade'] });
+    SD.wearItem(s, ring.id);
+    craftThing(s, 'tool', { tags: ['tool', 'work', 'metal', 'tech', 'handmade'] });
+    SD.addItem(s, 'gift.modkit', 1, { origin: 'bought', owner: 'captain' });
+    const v = SD.activitiesView(s).list.find(a => a.key === 'drones');
+    assert.ok(/to use up/.test(v.reason || ''), 'things do not count as something to use up: ' + v.reason);
+    SD.addItem(s, 'mat.scrap', 2, { origin: 'found', q: 2, cond: 80 });
+    assert.strictEqual(SD.activitiesView(s).list.find(a => a.key === 'drones').reason, null);
+    const r = SD.startActivity(s, 'drones');
+    if (r.events[0].type !== 'togetherStart') continue;
+    assert.strictEqual(SD.countItem(s, 'mat.scrap', 'ship'), 1, 'one scrap used');
+    assert.ok(SD.items(s).some(x => x.id === ring.id) && SD.countItem(s, 'craft.tool', 'captain') === 1 && SD.countItem(s, 'gift.modkit', 'captain') === 1, 'the ring, the tool and the gift stay');
+    return;
+  }
+  throw new Error('no yes');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }
