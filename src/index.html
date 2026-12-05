@@ -452,6 +452,7 @@ function handle(events) {
       case 'skillUp': sys(e.tier ? (e.perk ? `Skill up: ${e.name} ${e.lv}: a new knack to choose (Ship → Skills).` : `Skill up: ${e.name} ${e.lv}: a new tier.`) : `Skill up: ${e.name} ${e.lv}.`); if (view === 'ship') renderShip(); break;
       case 'perkTaken': sys(`New knack: ${e.name} (${e.skillName}): ${e.desc}.`); if (view === 'ship') setTimeout(renderShip); break;
       case 'cleanCut': sys('A clean cut: one unit more.'); break;
+      case 'herSkillUp': sys(`${cs().character ? cs().character.name : 'She'} got better: ${e.name} ${e.lv}.`); break;   // 0.15.2
       case 'sortieStart': sys(e.lair ? `Into the pirate lair ${e.name}: ${e.rooms} rooms.` : `Into the wreck ${e.name}: ${e.rooms} rooms.`); sortieDone = null; break;   // 0.12.4
       case 'sortieEnd': sortieDone = { how: e.how, name: e.name, lair: !!e.lair, lines: e.lines, log: e.log || [] }; sortieKey = ''; for (const l of e.lines) sys(l); break;
       case 'lairToll': sys(`Toll paid to ${e.boss}: −${e.price} cr. Their crews let you pass for ${e.days} game days.`); break;   // 0.12.5
@@ -1410,7 +1411,7 @@ function crewCard() {
       <tr><td>Stress</td><td class="n">${Math.round(k.stress)}%</td></tr>
       <tr><td>Help in the field</td><td class="n">${ce.help}%</td></tr>
       <tr><td>Hazard damage risk</td><td class="n">−${ce.hazardCut}%</td></tr>
-      <tr><td>Her drone skill</td><td class="n">${SD.herDroneLevel(state)}/${SD.HER_SKILL.max}</td></tr>
+      <tr><td>Her skills</td><td class="n">Drones ${SD.herProg(state).lv.drones} · Tech ${SD.herProg(state).lv.tech}</td></tr>
       <tr><td>Extra ore from drones</td><td class="n">${ce.bonusChance ? ce.bonusChance + '% per drill' : 'needs 60% help'}</td></tr></table>
       <p style="margin-top:8px">Her help grows with trust and energy and drops with stress. Rest and gifts help; hazards and tows hurt.</p></div>`;
 }

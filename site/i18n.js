@@ -2267,6 +2267,9 @@ I18N.add('ru', {
  "{x} asks for an API token: this one is not accepted.": "{x} просит API-токен: этот не принимает.",
  "{x} has no model: download or load one.": "{x} не имеет модели: скачай или загрузи одну."
 });
+// 0.15.2: her skills, one system
+I18N.add('ru', {"Her skills": "Её навыки", "Drones {#a} · Tech {#b}": "Дроны {a} · Техника {b}"});
+I18N.add('ru', {"{name} got better: Drones {#n}.": "{name} стала искуснее: Дроны {n}.", "{name} got better: Tech {#n}.": "{name} стала искуснее: Техника {n}."});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4351,3 +4354,6 @@ I18N.add('uk', {
  "{x} asks for an API token: this one is not accepted.": "{x} просить API-токен: цей не приймає.",
  "{x} has no model: download or load one.": "{x} не має моделі: завантаж або підвантаж одну."
 });
+// 0.15.2: her skills, one system
+I18N.add('uk', {"Her skills": "Її навички", "Drones {#a} · Tech {#b}": "Дрони {a} · Техніка {b}"});
+I18N.add('uk', {"{name} got better: Drones {#n}.": "{name} стала вправнішою: Дрони {n}.", "{name} got better: Tech {#n}.": "{name} стала вправнішою: Техніка {n}."});

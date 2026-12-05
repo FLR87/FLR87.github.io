@@ -2081,3 +2081,6 @@ I18N.add('uk', {
  "{x} asks for an API token: this one is not accepted.": "{x} просить API-токен: цей не приймає.",
  "{x} has no model: download or load one.": "{x} не має моделі: завантаж або підвантаж одну."
 });
+// 0.15.2: her skills, one system
+I18N.add('uk', {"Her skills": "Її навички", "Drones {#a} · Tech {#b}": "Дрони {a} · Техніка {b}"});
+I18N.add('uk', {"{name} got better: Drones {#n}.": "{name} стала вправнішою: Дрони {n}.", "{name} got better: Tech {#n}.": "{name} стала вправнішою: Техніка {n}."});

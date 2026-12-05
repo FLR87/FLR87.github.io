@@ -217,7 +217,7 @@ function play(seed) {
     if (!mine()) { if (process.env.TR) console.error("no mine");  home(); if (S.docked(s)) { T('jump', () => S.startJump(s, s.sector > 0 && (Math.floor(s.time) % 10) < 3 ? -1 : 1)); run(30); } }
   }
   // final state
-  const P = S.prog(s), HP = S.herProg(s), hs = S.herSkills(s);
+  const P = S.prog(s), HP = S.herProg(s), hs = { pace: (s.together || {}).pace || 0 };
   const gearCap = S.gearStats(s, 'captain'), gearHer = S.gearStats(s, 'her');
   return { R, H, s: { time: Math.round(s.time / 60), credits: s.credits, sector: s.sector, up: s.ship.up, rooms: s.ship.rooms, stage: s.companion.stage, rel: s.companion.rel,
     skills: Object.fromEntries(S.SKILL.list.map(k => [k, S.skillLv(s, k)])), her: HP && HP.lv, herSkills: hs, gearCap, gearHer, worn: S.wardrobe(s), items: S.items(s).length } };
@@ -232,7 +232,7 @@ const merge = f => { const m = {}; for (const o of out) for (const [k, v] of Obj
 const r1 = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 10) / 10]).sort((a, b) => b[1] - a[1]));
 console.log('minutes', avg(o => o.s.time), 'credits', Math.round(avg(o => o.s.credits)), 'sector', avg(o => o.s.sector), 'stuck', avg(o => o.R.stuck));
 console.log('skills', r1(merge(o => o.s.skills)));
-console.log('her prog', r1(merge(o => o.s.her)), 'herSkills', r1(merge(o => o.s.herSkills)));
+console.log('her prog', r1(merge(o => o.s.her)), 'card pace', r1(merge(o => o.s.herSkills)));
 console.log('checks', r1(merge(o => o.H.chk)));
 console.log('ship actions', r1(merge(o => o.H.ship)), 'her', r1(merge(o => o.H.shipHer)));
 console.log('enc', r1(merge(o => o.R.enc)));

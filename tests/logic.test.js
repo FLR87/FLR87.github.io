@@ -2145,7 +2145,7 @@ test('0.9.1: Speed result — score, her skill, the effects; a game left in the 
   const r = SD.finishSpeed(s, { won: true, youLeft: 0, herLeft: 2 });
   assert.ok(r.ok && r.events[0].speed.won && r.events[0].speed.close);
   assert.deepStrictEqual([s.together.speed.captain, s.together.speed.her], [1, 0]);
-  assert.ok(s.companion.rel.affinity > a0 && SD.herSkills(s).speed > 0);
+  assert.ok(s.companion.rel.affinity > a0 && s.together.pace > 0);
   assert.ok(!SD.finishSpeed(s, { won: true }).ok, 'no game to finish twice');
   // left in the middle: on load it is her win
   let t = null;
@@ -3903,9 +3903,11 @@ test('0.12.3 ship fight: a new captain fights as before; skill and her trust mak
 });
 test('0.12.3 her skills: Drones and Tech 1-100, from her old drone practice; they grow in fights, a few levels a day', () => {
   const s = SD.newGame(4);
-  SD.herSkills(s).drones = 9;   // 3 levels of the old drone practice
+  s.together = Object.assign(s.together || {}, { skills: { drones: 9, speed: 3 } });   // a save from before 0.15.2: 3 levels of the old drone counter
   const P = SD.herProg(s);
   assert.deepStrictEqual(P.lv, { drones: 10 + 3 * SD.SHIPCHK.fromDrone, tech: 10 });
+  assert.ok(!s.together.skills && s.together.pace === 3, 'the counter is folded in; the card pace stays');
+  assert.strictEqual(SD.herDroneLevel(s), 3, 'the same drone level as before');
   let ups = 0;
   for (let i = 0; i < 40; i++) if (SD.herPractice(s, 'tech', 0.3, 'success')) ups++;
   assert.strictEqual(ups, SD.SHIPCHK.dayCap, 'capped per game day');
@@ -4786,6 +4788,26 @@ test('0.15.1 a fight on foot: Demand surrender — a Speechcraft roll against th
   assert.ok(f.foes.some((e, i) => e.morale !== m0[i]) || /laugh|listen/.test(JSON.stringify(r)), 'their nerve moved');
   const lead = { foes: [{ state: 'up', leader: true }] }, none = { foes: [{ state: 'up' }] };
   assert.ok(SD.demandDc(lead) > SD.demandDc(none));
+});
+
+// ---------- 0.15.2: her skills, one system ----------
+test('0.15.2 her skills are one system: the drone level reads Drones 1-100; fixing drones together and her drone work teach Drones, with news', () => {
+  const s = benchAt(82); s.time = 5000; s.companion.cond = { energy: 80, stress: 15 };
+  assert.strictEqual(SD.herDroneLevel(s), 0);
+  SD.herProg(s).lv.drones = 22; assert.strictEqual(SD.herDroneLevel(s), 3, 'a level per 4 Drones past the start');
+  SD.herProg(s).lv.drones = 90; assert.strictEqual(SD.herDroneLevel(s), SD.HER_SKILL.max, 'capped');
+  SD.herProg(s).lv.drones = 10;
+  const h0 = SD.crewEffects(s).help;
+  SD.herProg(s).lv.drones = 30; assert.ok(SD.crewEffects(s).help > h0, 'Drones lift her help');
+  SD.herProg(s).lv.drones = 10;
+  mat(s, 'scrap', 1); s.time += SD.REL.gameDay;
+  let r; for (let i = 0; i < 12; i++) { r = SD.startActivity(s, 'drones'); if (r.events[0].type === 'togetherStart') break; s.time += 1; }
+  let all = []; for (let i = 0; i < 2000 && s.act; i++) all = all.concat(SD.tick(s, 0.1));
+  all = all.concat(SD.tick(s, 0));
+  assert.strictEqual(SD.herProg(s).lv.drones, 11, 'a session teaches about a level');
+  const news = all.filter(e => e.type === 'herSkillUp');
+  assert.deepStrictEqual(news.map(e => [e.name, e.lv]), [['Drones', 11]]);
+  assert.ok(!s.together.skills, 'no second counter');
 });
 
 for (const [name, fn] of tests) {
