@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.0';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.1';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -986,6 +986,18 @@
       amulet:     { name: 'amulet',         kind: 'accessory', slot: 'neck',      dc: 12, time: 60,  need: [{ tags: ['crystal', 'gem', 'metal'], n: 1 }], tags: ['jewellery', 'amulet'], base: { perception: 2 }, takes: ['crit', 'perception', 'trade', 'piloting'] },
       tool:       { name: 'tool',           kind: 'gadget',    slot: 'tool',      dc: 12, time: 80,  need: [{ tags: ['metal'], n: 1 }, { tags: ['tech'], n: 1 }], tags: ['tool', 'work'], base: { mining: 3, tech: 3 }, takes: ['mining', 'tech', 'craft', 'power'] },
       belt:       { name: 'belt',           kind: 'armor',     slot: 'belt',      dc: 10, time: 50,  need: [{ tags: ['leather', 'fabric'], n: 1 }], tags: ['belt', 'work'], base: {}, takes: ['dodge', 'mining', 'tech'], pockets: 3 },
+      // 0.14.1 (owner 05.12): one category per slot, as in life; a dress always takes top and bottom
+      bra:        { name: 'bra',            kind: 'clothing',  slot: 'bra',       dc: 12, time: 60, need: [{ tags: ['fabric', 'soft'], n: 1 }], tags: ['clothing', 'underwear'] },
+      panties:    { name: 'panties',        kind: 'clothing',  slot: 'panties',   dc: 11, time: 50, need: [{ tags: ['fabric', 'soft'], n: 1 }], tags: ['clothing', 'underwear'] },
+      legwear:    { name: 'stockings or tights', kind: 'clothing', slot: 'legs',  dc: 11, time: 50, need: [{ tags: ['fabric', 'soft'], n: 1 }], tags: ['clothing', 'legwear'] },
+      dress:      { name: 'dress',          kind: 'clothing',  slot: 'top', slots: ['top', 'bottom'], dc: 12, time: 90, need: [{ tags: ['fabric', 'soft', 'leather'], n: 2 }], tags: ['clothing', 'dress'] },
+      outerwear:  { name: 'jacket or coat', kind: 'clothing',  slot: 'outer',     dc: 12, time: 90, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing', 'outer'], base: {}, takes: ['armor', 'air'] },
+      headwear:   { name: 'headwear',       kind: 'clothing',  slot: 'head',      dc: 10, time: 50, need: [{ tags: ['fabric', 'leather', 'metal', 'crystal'], n: 1 }], tags: ['clothing', 'headwear'], base: {}, takes: ['perception'] },
+      earrings:   { name: 'earrings',       kind: 'accessory', slot: 'ears',      dc: 12, time: 50, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery', 'earrings'], base: {}, takes: ['crit', 'perception', 'trade'] },
+      bracelet:   { name: 'bracelet',       kind: 'accessory', slot: 'wrist',     dc: 11, time: 50, need: [{ tags: ['crystal', 'metal', 'gem', 'leather'], n: 1 }], tags: ['jewellery', 'bracelet'], base: {}, takes: ['crit', 'aim', 'trade'] },
+      piercing:   { name: 'piercing',       kind: 'accessory', slot: 'piercing',  dc: 12, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing'], base: {}, takes: ['crit', 'perception'] },
+      nipplepierce:   { name: 'nipple piercing', kind: 'accessory', slot: 'nipples', dc: 12, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing', 'explicit', 'intimate'], adult: true },
+      intimatepierce: { name: 'intimate piercing', kind: 'accessory', slot: 'intimate', dc: 13, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing', 'explicit', 'intimate'], adult: true },
       // 0.8.1, 18+ only
       nightwear:  { name: 'nightwear',      kind: 'clothing',  slot: 'top',       dc: 12, time: 70, need: [{ tags: ['fabric', 'soft'], mode: 'all', n: 2 }], tags: ['clothing', 'nightwear', 'romantic', 'explicit'], adult: true },
       toy:        { name: 'intimate toy',   kind: 'toy',                          dc: 12, time: 60, need: [{ tags: ['soft', 'flexible'], n: 1 }], alt: [{ tags: ['leather'], n: 1 }], tags: ['toy', 'explicit', 'intimate'], adult: true },
@@ -1531,6 +1543,7 @@
     if (!x) return [];
     const D = ITEM_DEFS[x.def] || {}, base = D.craft ? CRAFT.cats[D.craft].slot || null : D.slot || null;
     if (!base) return [];
+    if (D.craft && CRAFT.cats[D.craft].slots) return CRAFT.cats[D.craft].slots.slice();   // 0.14.1: a dress is a dress
     if (!D.craft || !x.unique) return [base];
     const t = thingText(x);
     if (base === 'underwear') {
@@ -5051,7 +5064,8 @@
       cats: { decor: { w: 3, tags: ['crystal', 'metal', 'plant', 'cute'] }, sculpture: { w: 3, tags: ['crystal', 'metal', 'elegant'] }, jewelry: { w: 3, tags: ['crystal', 'elegant'] },
         treat: { w: 2, tags: [] }, planter: { w: 2, tags: ['crystal'] }, top: { w: 2, tags: ['leather', 'silk', 'warm'] }, bottom: { w: 1, tags: ['leather'] },
         shoes: { w: 1, tags: ['leather'] }, armor: { w: 1, tags: ['leather'] }, musicbox: { w: 1, tags: ['conductive'] }, droneparts: { w: 1, tags: ['conductive'] },
-        lamp: { w: 1, tags: [], extra: 150 } },
+        lamp: { w: 1, tags: [], extra: 150 }, earrings: { w: 2, tags: ['crystal', 'elegant'] }, bracelet: { w: 1, tags: ['metal'] }, dress: { w: 1, tags: ['silk', 'elegant'] },
+        outerwear: { w: 1, tags: ['leather', 'warm'] }, headwear: { w: 1, tags: ['warm'] } },
       tagP: 0.35, bonusPerQ: 0.15, bonusRare: 0.1, attPerQ: 3,
     },
   };

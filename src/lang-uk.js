@@ -2011,3 +2011,5 @@ I18N.add('uk', {"She said no a moment ago.": "Вона щойно сказала
 // 0.14.0
 I18N.add('uk', {"face": "обличчя", "ears": "вуха", "piercing": "пірсинг", "outer layer": "верхній шар", "bra": "бра", "nipple piercing": "пірсинг сосків", "panties": "трусики", "intimate piercing": "інтимний пірсинг", "legs": "ноги", "wrist": "зап’ястя", "her bra": "її бра", "her panties": "її трусики"});
 I18N.add('uk', { '{a} + {b}': '{a} + {b}' });
+// 0.14.1
+I18N.add('uk', {"bra": "бра", "panties": "трусики", "stockings or tights": "панчохи чи колготки", "dress": "сукня", "jacket or coat": "куртка чи пальто", "headwear": "головний убір", "earrings": "сережки", "bracelet": "браслет", "piercing": "пірсинг", "nipple piercing": "пірсинг сосків", "intimate piercing": "інтимний пірсинг", "underwear": "білизна", "legwear": "панчішне", "outer": "верхнє", "intimate": "інтимне"});

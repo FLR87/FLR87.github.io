@@ -1380,6 +1380,14 @@ test('0.13.24 a success is played now: no «but first», no «later»; a partial
   assert.ok(!/happens now/.test(words) && /It lands/.test(words));
   assert.ok(/happens now/.test(C.checkPrompt({ type: 'persuade', size: 2, goal: 'general', outcome: 'success', reasons: [] })));
 });
+test('0.14.1 the workbench idea finds the most specific category (offline too); intimate piercings need 18+', () => {
+  const SD = require('../src/logic.js'), all = Object.keys(SD.CRAFT.cats), safe = all.filter(k => !SD.CRAFT.cats[k].adult);
+  const m = (t, k) => C.stubCraftMap(t, k || all).cat;
+  assert.deepStrictEqual(['мереживний бюстгальтер', 'мереживні трусики', 'чорні панчохи', 'шовкова сукня', 'шкіряна куртка', 'шапка з вушками', 'сережки-зірочки', 'мідний браслет', 'пірсинг пупка', 'кільця в соски', 'пірсинг клітора', 'lace bra with nipple cutouts', 'a crystal pendant'].map(t => m(t)),
+    ['bra', 'panties', 'legwear', 'dress', 'outerwear', 'headwear', 'earrings', 'bracelet', 'piercing', 'nipplepierce', 'intimatepierce', 'bra', 'amulet']);
+  assert.ok(C.stubCraftMap('кільця в соски', safe).impossible, 'no 18+: not made');
+  assert.ok(/most specific category/.test(C.craftMapPrompt('a bra', [], [{ key: 'bra', name: 'bra' }], 'English')[0].content));
+});
 test('0.14.0 layers with the new slots: a bra and panties under a dress, a jacket open over it, stockings under the dress; a nipple piercing under the bra', () => {
   const c = C.defaultCharacter();
   const p = C.lookPrompt(c, { kind: 'worn', explicit: true, parts: [{ slot: 'top', slots: ['top', 'bottom'] }, { slot: 'bra' }, { slot: 'panties' }, { slot: 'legs', legs: true }, { slot: 'outer' }, { slot: 'neck' }, { slot: 'nipples' }],

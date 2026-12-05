@@ -2540,6 +2540,8 @@ I18N.add('ru', {"She said no a moment ago.": "Она только что ска�
 // 0.14.0
 I18N.add('ru', {"face": "лицо", "ears": "уши", "piercing": "пирсинг", "outer layer": "верхний слой", "bra": "бра", "nipple piercing": "пирсинг сосков", "panties": "трусики", "intimate piercing": "интимный пирсинг", "legs": "ноги", "wrist": "запястье", "her bra": "её бра", "her panties": "её трусики"});
 I18N.add('ru', { '{a} + {b}': '{a} + {b}' });
+// 0.14.1
+I18N.add('ru', {"bra": "бра", "panties": "трусики", "stockings or tights": "чулки или колготки", "dress": "платье", "jacket or coat": "куртка или пальто", "headwear": "головной убор", "earrings": "серьги", "bracelet": "браслет", "piercing": "пирсинг", "nipple piercing": "пирсинг сосков", "intimate piercing": "интимный пирсинг", "underwear": "бельё", "legwear": "чулочное", "outer": "верхнее", "intimate": "интимное"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4554,6 +4556,8 @@ I18N.add('uk', {"She said no a moment ago.": "Вона щойно сказала
 // 0.14.0
 I18N.add('uk', {"face": "обличчя", "ears": "вуха", "piercing": "пірсинг", "outer layer": "верхній шар", "bra": "бра", "nipple piercing": "пірсинг сосків", "panties": "трусики", "intimate piercing": "інтимний пірсинг", "legs": "ноги", "wrist": "зап’ястя", "her bra": "її бра", "her panties": "її трусики"});
 I18N.add('uk', { '{a} + {b}': '{a} + {b}' });
+// 0.14.1
+I18N.add('uk', {"bra": "бра", "panties": "трусики", "stockings or tights": "панчохи чи колготки", "dress": "сукня", "jacket or coat": "куртка чи пальто", "headwear": "головний убір", "earrings": "сережки", "bracelet": "браслет", "piercing": "пірсинг", "nipple piercing": "пірсинг сосків", "intimate piercing": "інтимний пірсинг", "underwear": "білизна", "legwear": "панчішне", "outer": "верхнє", "intimate": "інтимне"});
 
 </script>
 <script>
@@ -4562,7 +4566,7 @@ I18N.add('uk', { '{a} + {b}': '{a} + {b}' });
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.0.202';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.1.203';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -5545,6 +5549,18 @@ I18N.add('uk', { '{a} + {b}': '{a} + {b}' });
       amulet:     { name: 'amulet',         kind: 'accessory', slot: 'neck',      dc: 12, time: 60,  need: [{ tags: ['crystal', 'gem', 'metal'], n: 1 }], tags: ['jewellery', 'amulet'], base: { perception: 2 }, takes: ['crit', 'perception', 'trade', 'piloting'] },
       tool:       { name: 'tool',           kind: 'gadget',    slot: 'tool',      dc: 12, time: 80,  need: [{ tags: ['metal'], n: 1 }, { tags: ['tech'], n: 1 }], tags: ['tool', 'work'], base: { mining: 3, tech: 3 }, takes: ['mining', 'tech', 'craft', 'power'] },
       belt:       { name: 'belt',           kind: 'armor',     slot: 'belt',      dc: 10, time: 50,  need: [{ tags: ['leather', 'fabric'], n: 1 }], tags: ['belt', 'work'], base: {}, takes: ['dodge', 'mining', 'tech'], pockets: 3 },
+      // 0.14.1 (owner 05.12): one category per slot, as in life; a dress always takes top and bottom
+      bra:        { name: 'bra',            kind: 'clothing',  slot: 'bra',       dc: 12, time: 60, need: [{ tags: ['fabric', 'soft'], n: 1 }], tags: ['clothing', 'underwear'] },
+      panties:    { name: 'panties',        kind: 'clothing',  slot: 'panties',   dc: 11, time: 50, need: [{ tags: ['fabric', 'soft'], n: 1 }], tags: ['clothing', 'underwear'] },
+      legwear:    { name: 'stockings or tights', kind: 'clothing', slot: 'legs',  dc: 11, time: 50, need: [{ tags: ['fabric', 'soft'], n: 1 }], tags: ['clothing', 'legwear'] },
+      dress:      { name: 'dress',          kind: 'clothing',  slot: 'top', slots: ['top', 'bottom'], dc: 12, time: 90, need: [{ tags: ['fabric', 'soft', 'leather'], n: 2 }], tags: ['clothing', 'dress'] },
+      outerwear:  { name: 'jacket or coat', kind: 'clothing',  slot: 'outer',     dc: 12, time: 90, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing', 'outer'], base: {}, takes: ['armor', 'air'] },
+      headwear:   { name: 'headwear',       kind: 'clothing',  slot: 'head',      dc: 10, time: 50, need: [{ tags: ['fabric', 'leather', 'metal', 'crystal'], n: 1 }], tags: ['clothing', 'headwear'], base: {}, takes: ['perception'] },
+      earrings:   { name: 'earrings',       kind: 'accessory', slot: 'ears',      dc: 12, time: 50, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery', 'earrings'], base: {}, takes: ['crit', 'perception', 'trade'] },
+      bracelet:   { name: 'bracelet',       kind: 'accessory', slot: 'wrist',     dc: 11, time: 50, need: [{ tags: ['crystal', 'metal', 'gem', 'leather'], n: 1 }], tags: ['jewellery', 'bracelet'], base: {}, takes: ['crit', 'aim', 'trade'] },
+      piercing:   { name: 'piercing',       kind: 'accessory', slot: 'piercing',  dc: 12, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing'], base: {}, takes: ['crit', 'perception'] },
+      nipplepierce:   { name: 'nipple piercing', kind: 'accessory', slot: 'nipples', dc: 12, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing', 'explicit', 'intimate'], adult: true },
+      intimatepierce: { name: 'intimate piercing', kind: 'accessory', slot: 'intimate', dc: 13, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing', 'explicit', 'intimate'], adult: true },
       // 0.8.1, 18+ only
       nightwear:  { name: 'nightwear',      kind: 'clothing',  slot: 'top',       dc: 12, time: 70, need: [{ tags: ['fabric', 'soft'], mode: 'all', n: 2 }], tags: ['clothing', 'nightwear', 'romantic', 'explicit'], adult: true },
       toy:        { name: 'intimate toy',   kind: 'toy',                          dc: 12, time: 60, need: [{ tags: ['soft', 'flexible'], n: 1 }], alt: [{ tags: ['leather'], n: 1 }], tags: ['toy', 'explicit', 'intimate'], adult: true },
@@ -6090,6 +6106,7 @@ I18N.add('uk', { '{a} + {b}': '{a} + {b}' });
     if (!x) return [];
     const D = ITEM_DEFS[x.def] || {}, base = D.craft ? CRAFT.cats[D.craft].slot || null : D.slot || null;
     if (!base) return [];
+    if (D.craft && CRAFT.cats[D.craft].slots) return CRAFT.cats[D.craft].slots.slice();   // 0.14.1: a dress is a dress
     if (!D.craft || !x.unique) return [base];
     const t = thingText(x);
     if (base === 'underwear') {
@@ -9610,7 +9627,8 @@ I18N.add('uk', { '{a} + {b}': '{a} + {b}' });
       cats: { decor: { w: 3, tags: ['crystal', 'metal', 'plant', 'cute'] }, sculpture: { w: 3, tags: ['crystal', 'metal', 'elegant'] }, jewelry: { w: 3, tags: ['crystal', 'elegant'] },
         treat: { w: 2, tags: [] }, planter: { w: 2, tags: ['crystal'] }, top: { w: 2, tags: ['leather', 'silk', 'warm'] }, bottom: { w: 1, tags: ['leather'] },
         shoes: { w: 1, tags: ['leather'] }, armor: { w: 1, tags: ['leather'] }, musicbox: { w: 1, tags: ['conductive'] }, droneparts: { w: 1, tags: ['conductive'] },
-        lamp: { w: 1, tags: [], extra: 150 } },
+        lamp: { w: 1, tags: [], extra: 150 }, earrings: { w: 2, tags: ['crystal', 'elegant'] }, bracelet: { w: 1, tags: ['metal'] }, dress: { w: 1, tags: ['silk', 'elegant'] },
+        outerwear: { w: 1, tags: ['leather', 'warm'] }, headwear: { w: 1, tags: ['warm'] } },
       tagP: 0.35, bonusPerQ: 0.15, bonusRare: 0.1, attPerQ: 3,
     },
   };
@@ -11513,6 +11531,7 @@ I18N.add('uk', { '{a} + {b}': '{a} + {b}' });
       { role: 'system', content: `[TASK:CRAFTMAP] A space miner wants to make something at the ship's workbench. Map the idea onto ONE category from this list: ` +
         cats.map(k => k.key + ' (' + k.name + ')').join(', ') + `. ` +
         `Hand weapons, armour pieces, tools, packs and jewellery are fine to make. ` +
+        `Pick the most specific category: a bra, panties, stockings, a dress, a jacket, headwear, earrings, a bracelet or a piercing each have their own when listed; lingerie is a matching set or a bodysuit. ` +
         `If the idea is impossible with handwork and these materials (a living being, a ship engine, explosives, food from metal, anything not a handmade thing a person can carry) answer {"impossible":true,"why":"<one short sentence, at most 15 words, in ${lang || 'English'}>"}. ` +
         `Answer with JSON only: {"cat":"<key>","tags":["<up to 3 words for its style or use, e.g. romantic, warm, glowing, cute, elegant, sturdy>"]}` },
       { role: 'user', content: `Idea: ${String(idea || '').slice(0, 300)}\nMaterials on the bench: ${materials.join(', ') || 'none'}` },
@@ -11582,6 +11601,18 @@ I18N.add('uk', { '{a} + {b}': '{a} + {b}' });
   }
   // Offline (test stub) mapping by keywords, in English, Ukrainian and Russian.
   const CRAFT_WORDS = [
+    // 0.14.1: piercings first (a «nipple ring» is not a ring), then the new clothes before the general ones
+    ['nipplepierce', 'nipple[- ]?(?:piercing|ring|bar|stud|jewel)|(?:пірсинг|пирсинг|кільц\\S*|кольц\\S*|штанг\\S*|сережк\\S*)\\s+(?:для\\s+|в\\s+|на\\s+)?сос[кі]'],
+    ['intimatepierce', 'clit|labia|genital|intimate piercing|hood piercing|клітор|клитор|інтимн\\S* пірсинг|интимн\\S* пирсинг|статев'],
+    ['piercing', 'piercing|navel|septum|nose ring|nose stud|labret|пірсинг|пирсинг|пупк|пупок|септум'],
+    ['earrings', 'earring|ear cuff|сережк|серьг'],
+    ['bracelet', 'bracelet|bangle|wristband|браслет|напульсник'],
+    ['legwear', 'stocking|tights|pantyhose|socks?\\b|knee-high|thigh-high|панчох|колгот|шкарпет|гетр|чулк|носк'],
+    ['bra', 'bra\\b|bralette|ліфчик|бюстгальтер|лифчик'],
+    ['panties', 'panties|thong|knickers|briefs|трусик|стрінг|стринг|трусы'],
+    ['dress', 'dress|gown|sundress|сукн|плаття|сарафан|платье'],
+    ['outerwear', 'jacket|coat|cardigan|parka|cloak|куртк|пальто|кардиган|плащ|накидк'],
+    ['headwear', '\\bhat\\b|beanie|\\bcap\\b|headband|tiara|hairpin|шапк|кепк|капелюх|обруч|діадем|заколк|шляп|диадем'],
     // 0.12.1: gear
     ['gun', 'gun|pistol|rifle|blaster|shotgun|sawn-off|revolver|пістолет|рушниц|гвинтівк|бластер|обріз|револьвер|пистолет|ружь|винтовк|обрез'],
     ['melee', 'knife|blade|sword|machete|club|\\bbat\\b|\\baxe\\b|(?:^|\\s)ніж(?:[^н]|$)|клинок|(?:^|\\s)меч(?:[^т]|$)|мачете|кийок|(?:^|\\s)бит[аиу](?:\\s|$)|сокир|(?:^|\\s)нож(?:[^нк]|$)|ножик|дубин|топор'],
@@ -11615,7 +11646,7 @@ I18N.add('uk', { '{a} + {b}': '{a} + {b}' });
     for (const [cat, re] of CRAFT_WORDS) {
       if (!new RegExp(re).test(t)) continue;
       if (catKeys.includes(cat)) return { cat, tags: /romant|романт/.test(t) ? ['romantic'] : [] };
-      if (['toy', 'nightwear', 'lingerie'].includes(cat)) return { impossible: true, why: 'that needs adult content (18+) switched on' };   // adult-only, and 18+ is off
+      if (['toy', 'nightwear', 'lingerie', 'nipplepierce', 'intimatepierce'].includes(cat)) return { impossible: true, why: 'that needs adult content (18+) switched on' };   // adult-only, and 18+ is off
     }
     return { cat: catKeys.includes('sculpture') ? 'sculpture' : catKeys[0], tags: [] };
   }

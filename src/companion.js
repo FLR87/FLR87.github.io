@@ -373,6 +373,7 @@
       { role: 'system', content: `[TASK:CRAFTMAP] A space miner wants to make something at the ship's workbench. Map the idea onto ONE category from this list: ` +
         cats.map(k => k.key + ' (' + k.name + ')').join(', ') + `. ` +
         `Hand weapons, armour pieces, tools, packs and jewellery are fine to make. ` +
+        `Pick the most specific category: a bra, panties, stockings, a dress, a jacket, headwear, earrings, a bracelet or a piercing each have their own when listed; lingerie is a matching set or a bodysuit. ` +
         `If the idea is impossible with handwork and these materials (a living being, a ship engine, explosives, food from metal, anything not a handmade thing a person can carry) answer {"impossible":true,"why":"<one short sentence, at most 15 words, in ${lang || 'English'}>"}. ` +
         `Answer with JSON only: {"cat":"<key>","tags":["<up to 3 words for its style or use, e.g. romantic, warm, glowing, cute, elegant, sturdy>"]}` },
       { role: 'user', content: `Idea: ${String(idea || '').slice(0, 300)}\nMaterials on the bench: ${materials.join(', ') || 'none'}` },
@@ -442,6 +443,18 @@
   }
   // Offline (test stub) mapping by keywords, in English, Ukrainian and Russian.
   const CRAFT_WORDS = [
+    // 0.14.1: piercings first (a «nipple ring» is not a ring), then the new clothes before the general ones
+    ['nipplepierce', 'nipple[- ]?(?:piercing|ring|bar|stud|jewel)|(?:пірсинг|пирсинг|кільц\\S*|кольц\\S*|штанг\\S*|сережк\\S*)\\s+(?:для\\s+|в\\s+|на\\s+)?сос[кі]'],
+    ['intimatepierce', 'clit|labia|genital|intimate piercing|hood piercing|клітор|клитор|інтимн\\S* пірсинг|интимн\\S* пирсинг|статев'],
+    ['piercing', 'piercing|navel|septum|nose ring|nose stud|labret|пірсинг|пирсинг|пупк|пупок|септум'],
+    ['earrings', 'earring|ear cuff|сережк|серьг'],
+    ['bracelet', 'bracelet|bangle|wristband|браслет|напульсник'],
+    ['legwear', 'stocking|tights|pantyhose|socks?\\b|knee-high|thigh-high|панчох|колгот|шкарпет|гетр|чулк|носк'],
+    ['bra', 'bra\\b|bralette|ліфчик|бюстгальтер|лифчик'],
+    ['panties', 'panties|thong|knickers|briefs|трусик|стрінг|стринг|трусы'],
+    ['dress', 'dress|gown|sundress|сукн|плаття|сарафан|платье'],
+    ['outerwear', 'jacket|coat|cardigan|parka|cloak|куртк|пальто|кардиган|плащ|накидк'],
+    ['headwear', '\\bhat\\b|beanie|\\bcap\\b|headband|tiara|hairpin|шапк|кепк|капелюх|обруч|діадем|заколк|шляп|диадем'],
     // 0.12.1: gear
     ['gun', 'gun|pistol|rifle|blaster|shotgun|sawn-off|revolver|пістолет|рушниц|гвинтівк|бластер|обріз|револьвер|пистолет|ружь|винтовк|обрез'],
     ['melee', 'knife|blade|sword|machete|club|\\bbat\\b|\\baxe\\b|(?:^|\\s)ніж(?:[^н]|$)|клинок|(?:^|\\s)меч(?:[^т]|$)|мачете|кийок|(?:^|\\s)бит[аиу](?:\\s|$)|сокир|(?:^|\\s)нож(?:[^нк]|$)|ножик|дубин|топор'],
@@ -475,7 +488,7 @@
     for (const [cat, re] of CRAFT_WORDS) {
       if (!new RegExp(re).test(t)) continue;
       if (catKeys.includes(cat)) return { cat, tags: /romant|романт/.test(t) ? ['romantic'] : [] };
-      if (['toy', 'nightwear', 'lingerie'].includes(cat)) return { impossible: true, why: 'that needs adult content (18+) switched on' };   // adult-only, and 18+ is off
+      if (['toy', 'nightwear', 'lingerie', 'nipplepierce', 'intimatepierce'].includes(cat)) return { impossible: true, why: 'that needs adult content (18+) switched on' };   // adult-only, and 18+ is off
     }
     return { cat: catKeys.includes('sculpture') ? 'sculpture' : catKeys[0], tags: [] };
   }

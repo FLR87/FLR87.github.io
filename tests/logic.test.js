@@ -3674,6 +3674,30 @@ test('0.14.0 (owner 05.12): more slots as in life — a bra and panties together
   assert.ok(!BW.underwear && BW.bra === os.id && BW.panties === os.id && BW.legs === ost.id && !BW.feet && BW.top === od.id && BW.bottom === od.id, JSON.stringify(BW));
 });
 
+test('0.14.1 (owner 05.12): a category per slot at the workbench — bra, panties, stockings, dress, jacket, headwear, earrings, bracelet, piercing; nipple and intimate piercings only with 18+', () => {
+  const s = benchAt(7); const cloth = mat(s, 'synthcloth', 4), lea = mat(s, 'leather', 2), met = mat(s, 'scrap', 1);
+  const keys = () => SD.craftView(s).cats.map(c => c.key);
+  for (const k of ['bra', 'panties', 'legwear', 'dress', 'outerwear', 'headwear', 'earrings', 'bracelet', 'piercing']) assert.ok(keys().includes(k), k);
+  assert.ok(!keys().includes('nipplepierce') && !keys().includes('intimatepierce'), 'intimate piercings: 18+ only');
+  assert.ok(SD.craftPlanView(s, { cat: 'bra', stackIds: [cloth.id] }).ok && SD.craftPlanView(s, { cat: 'dress', stackIds: [cloth.id] }).ok && SD.craftPlanView(s, { cat: 'outerwear', stackIds: [cloth.id, lea.id] }).ok);
+  assert.ok(!SD.craftPlanView(s, { cat: 'nipplepierce', stackIds: [met.id] }).ok);
+  s.companion.settings.adult = true;
+  assert.ok(keys().includes('nipplepierce') && keys().includes('intimatepierce'));
+  // each takes its own slot; a dress takes top and bottom whatever it is called; a bra and panties are worn together
+  const t = (cat, name) => { const x = craftThing(s, cat, { name, owner: 'her' }); return x; };
+  const bra = t('bra', 'Cotton thing'), pan = t('panties', 'Soft thing'), leg = t('legwear', 'Warm ones'), dr = t('dress', 'Blue evening'), out = t('outerwear', 'Grey one');
+  const hat = t('headwear', 'Beanie'), ear = t('earrings', 'Stars'), br = t('bracelet', 'Copper'), pi = t('piercing', 'Navel bar'), np = t('nipplepierce', 'Rings'), ip = t('intimatepierce', 'Hood');
+  assert.deepStrictEqual([bra, pan, leg, dr, out, hat, ear, br, pi, np, ip].map(x => SD.slotsOf(x).join('+')),
+    ['bra', 'panties', 'legs', 'top+bottom', 'outer', 'head', 'ears', 'wrist', 'piercing', 'nipples', 'intimate']);
+  const W = SD.wardrobe(s).her;
+  for (const x of [bra, pan, leg, dr, out, hat, ear, br, pi, np, ip]) SD.putOn(W, x);
+  assert.strictEqual(SD.wornIds(W).length, 11, 'all at once');
+  assert.ok(SD.itemTagsOf(np).includes('explicit') && !SD.itemTagsOf(bra).includes('explicit'), 'a plain bra is not explicit');
+  // gear: a jacket can give armour or air from its materials, earrings what jewellery gives
+  assert.deepStrictEqual(SD.CRAFT.cats.outerwear.takes, ['armor', 'air']);
+  assert.ok(SD.CRAFT.cats.earrings.takes.includes('crit'));
+});
+
 test('0.13.22 the English record of a thing: pictures read it, the screen keeps its own words; older things are listed for one batch; stockings are on her legs', () => {
   const s = SD.newGame(5);
   const st = SD.addItem(s, 'craft.shoes', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Панчохи з кришталем', looks: 'Напівпрозорі, мʼякі, з кришталиками по краю', tags: SD.CRAFT.cats.shoes.tags.concat(['handmade']), named: true });

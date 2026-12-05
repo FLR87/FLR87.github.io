@@ -2197,6 +2197,8 @@ I18N.add('ru', {"She said no a moment ago.": "Она только что ска�
 // 0.14.0
 I18N.add('ru', {"face": "лицо", "ears": "уши", "piercing": "пирсинг", "outer layer": "верхний слой", "bra": "бра", "nipple piercing": "пирсинг сосков", "panties": "трусики", "intimate piercing": "интимный пирсинг", "legs": "ноги", "wrist": "запястье", "her bra": "её бра", "her panties": "её трусики"});
 I18N.add('ru', { '{a} + {b}': '{a} + {b}' });
+// 0.14.1
+I18N.add('ru', {"bra": "бра", "panties": "трусики", "stockings or tights": "чулки или колготки", "dress": "платье", "jacket or coat": "куртка или пальто", "headwear": "головной убор", "earrings": "серьги", "bracelet": "браслет", "piercing": "пирсинг", "nipple piercing": "пирсинг сосков", "intimate piercing": "интимный пирсинг", "underwear": "бельё", "legwear": "чулочное", "outer": "верхнее", "intimate": "интимное"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4211,3 +4213,5 @@ I18N.add('uk', {"She said no a moment ago.": "Вона щойно сказала
 // 0.14.0
 I18N.add('uk', {"face": "обличчя", "ears": "вуха", "piercing": "пірсинг", "outer layer": "верхній шар", "bra": "бра", "nipple piercing": "пірсинг сосків", "panties": "трусики", "intimate piercing": "інтимний пірсинг", "legs": "ноги", "wrist": "зап’ястя", "her bra": "її бра", "her panties": "її трусики"});
 I18N.add('uk', { '{a} + {b}': '{a} + {b}' });
+// 0.14.1
+I18N.add('uk', {"bra": "бра", "panties": "трусики", "stockings or tights": "панчохи чи колготки", "dress": "сукня", "jacket or coat": "куртка чи пальто", "headwear": "головний убір", "earrings": "сережки", "bracelet": "браслет", "piercing": "пірсинг", "nipple piercing": "пірсинг сосків", "intimate piercing": "інтимний пірсинг", "underwear": "білизна", "legwear": "панчішне", "outer": "верхнє", "intimate": "інтимне"});

@@ -2012,3 +2012,5 @@ I18N.add('ru', {"She said no a moment ago.": "Она только что ска�
 // 0.14.0
 I18N.add('ru', {"face": "лицо", "ears": "уши", "piercing": "пирсинг", "outer layer": "верхний слой", "bra": "бра", "nipple piercing": "пирсинг сосков", "panties": "трусики", "intimate piercing": "интимный пирсинг", "legs": "ноги", "wrist": "запястье", "her bra": "её бра", "her panties": "её трусики"});
 I18N.add('ru', { '{a} + {b}': '{a} + {b}' });
+// 0.14.1
+I18N.add('ru', {"bra": "бра", "panties": "трусики", "stockings or tights": "чулки или колготки", "dress": "платье", "jacket or coat": "куртка или пальто", "headwear": "головной убор", "earrings": "серьги", "bracelet": "браслет", "piercing": "пирсинг", "nipple piercing": "пирсинг сосков", "intimate piercing": "интимный пирсинг", "underwear": "бельё", "legwear": "чулочное", "outer": "верхнее", "intimate": "интимное"});
