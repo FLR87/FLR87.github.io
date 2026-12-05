@@ -79,13 +79,18 @@ try {
 # Files are looked up on HuggingFace when you install (by a name pattern), so a renamed file is still found.
 $QWEN_TE  = @{ repos = @('Comfy-Org/Qwen-Image'); pat = 'qwen_2\.5_vl_7b_fp8_scaled\.safetensors$'; dir = 'text_encoders' }
 $QWEN_VAE = @{ repos = @('Comfy-Org/Qwen-Image'); pat = 'qwen_image_vae\.safetensors$'; dir = 'vae' }
-$QWEN_LORA = @{ repos = @('lightx2v/Qwen-Image-Lightning'); pat = 'Qwen-Image-Edit-2509-Lightning-8steps-V[\d.]+-bf16\.safetensors$'; dir = 'loras' }
-function QwenUnet($q) { @{ repos = @('QuantStack/Qwen-Image-Edit-2509-GGUF'); pat = "Qwen-Image-Edit-2509-$q\.gguf$"; dir = 'unet' } }
+# Qwen Image Edit 2511 (since 0.13.11: keeps her face better, and the 18+ LoRAs are made for it)
+$QWEN_LORA = @{ repos = @('lightx2v/Qwen-Image-Edit-2511-Lightning'); pat = 'Qwen-Image-Edit-2511-Lightning-8steps-V[\d.]+-bf16\.safetensors$'; dir = 'loras' }
+function QwenUnet($q) { @{ repos = @('unsloth/Qwen-Image-Edit-2511-GGUF'); pat = "qwen-image-edit-2511-$q\.gguf$"; dir = 'unet' } }
+# Optional 18+ LoRAs (third-party, HuggingFace): used by the game only for explicit pictures with 18+ on
+$LORAS18 = @(
+  @{ repos = @('ScottzillaSystems/qwen-image-edit-plus-nsfw-lora'); pat = 'qwen-image-edit-plus-nsfw-lora\.safetensors$'; dir = 'loras' },
+  @{ repos = @('Baraje/SexGod_NSFW_Female_Nudes_QWEN_Image_Edit_2511'); pat = 'SEXGOD_FemaleNudity_QwenEdit_2511.*\.safetensors$'; dir = 'loras' })
 $PACKS = @(
-  @{ key = 'qwen-q8'; name = 'Qwen Image Edit Q8_0 + Lightning (best, 24 GB+ video memory)';  min = 22; files = @((QwenUnet 'Q8_0'),  $QWEN_TE, $QWEN_VAE, $QWEN_LORA) },
-  @{ key = 'qwen-q6'; name = 'Qwen Image Edit Q6_K + Lightning (16-23 GB)';                     min = 15; files = @((QwenUnet 'Q6_K'),  $QWEN_TE, $QWEN_VAE, $QWEN_LORA) },
-  @{ key = 'qwen-q4'; name = 'Qwen Image Edit Q4_K_M + Lightning (12-15 GB)';                   min = 11; files = @((QwenUnet 'Q4_K_M'), $QWEN_TE, $QWEN_VAE, $QWEN_LORA) },
-  @{ key = 'qwen-q3'; name = 'Qwen Image Edit Q3_K_M + Lightning (8-11 GB, slower)';            min = 8;  files = @((QwenUnet 'Q3_K_M'), $QWEN_TE, $QWEN_VAE, $QWEN_LORA) },
+  @{ key = 'qwen-q8'; name = 'Qwen Image Edit 2511 Q8_0 + Lightning (best, 24 GB+ video memory)';  min = 23; files = @((QwenUnet 'Q8_0'),  $QWEN_TE, $QWEN_VAE, $QWEN_LORA) },
+  @{ key = 'qwen-q6'; name = 'Qwen Image Edit 2511 Q6_K + Lightning (16-23 GB)';                     min = 15; files = @((QwenUnet 'Q6_K'),  $QWEN_TE, $QWEN_VAE, $QWEN_LORA) },
+  @{ key = 'qwen-q4'; name = 'Qwen Image Edit 2511 Q4_K_M + Lightning (12-15 GB)';                   min = 11; files = @((QwenUnet 'Q4_K_M'), $QWEN_TE, $QWEN_VAE, $QWEN_LORA) },
+  @{ key = 'qwen-q3'; name = 'Qwen Image Edit 2511 Q3_K_M + Lightning (8-11 GB, slower)';            min = 8;  files = @((QwenUnet 'Q3_K_M'), $QWEN_TE, $QWEN_VAE, $QWEN_LORA) },
   @{ key = 'kontext'; name = 'Flux Kontext Q4_K_S (6-8 GB; filtered: poor at nudity)';          min = 6;  files = @(
       @{ repos = @('QuantStack/FLUX.1-Kontext-dev-GGUF'); pat = 'Q4_K_S\.gguf$'; dir = 'unet' },
       @{ repos = @('comfyanonymous/flux_text_encoders'); pat = '(^|/)clip_l\.safetensors$'; dir = 'text_encoders' },
@@ -212,15 +217,33 @@ try {
   }
 
   if ($pack.key -like 'qwen*') {
-    Head '18+ anatomy LoRA (optional)'
-    Say 'Qwen draws nudity like a mannequin. This community LoRA (made for Qwen Image Edit 2511, about 0.6 GB) adds real anatomy;'
-    Say 'the game uses it only for explicit pictures with 18+ on. It is a third-party file from HuggingFace.' DarkYellow
-    if ((Ask 'Add the 18+ anatomy LoRA? (y/n)' 'n') -match '^[yY]') {
-      $a = Find-Hf @{ repos = @('ScottzillaSystems/qwen-image-edit-plus-nsfw-lora'); pat = 'qwen-image-edit-plus-nsfw-lora\.safetensors$'; dir = 'loras' }
+    # models of the older Qwen Image Edit 2509 (installed before 0.13.11): no longer used by the game
+    $old = @()
+    foreach ($d in @('unet', 'loras')) {
+      $dd = Join-Path $cu ('ComfyUI\models\' + $d)
+      if (Test-Path $dd) { $old += @(Get-ChildItem -LiteralPath $dd -File | Where-Object { $_.Name -match '2509' }) }
+    }
+    if ($old.Count) {
+      $sz = 0; foreach ($o in $old) { $sz += $o.Length }
+      Head 'Old model'
+      foreach ($o in $old) { Say "  $($o.Name)  $(GB $o.Length) GB" }
+      if ((Ask ("Remove the old Qwen Image Edit 2509 files ({0} GB)? The game now uses 2511. (y/n)" -f (GB $sz)) 'y') -match '^[yY]') {
+        foreach ($o in $old) { Remove-Item -LiteralPath $o.FullName -Force }
+        Say '  removed.' Green
+      }
+    }
+
+    Head '18+ LoRAs (optional)'
+    Say 'Qwen draws nudity like a mannequin. Two community LoRAs for Qwen Image Edit 2511 (about 3 GB together) add real anatomy;'
+    Say 'the game uses them only for explicit pictures with 18+ on. They are third-party files from HuggingFace.' DarkYellow
+    if ((Ask 'Add the 18+ LoRAs? (y/n)' 'n') -match '^[yY]') {
       $ld = Join-Path $cu 'ComfyUI\models\loras'; New-Item -ItemType Directory -Force -Path $ld | Out-Null
-      $out = Join-Path $ld $a.name
-      if ((Test-Path $out) -and ((Get-Item $out).Length -eq $a.size)) { Say "  $($a.name): already there" } else { Say "  $($a.name) ($(GB $a.size) GB)" White; Get-File $a.url $out }
-      Say '  Restart ComfyUI, then "Check ComfyUI" in the game should say "+ 18+ LoRA".' Green
+      foreach ($l in $LORAS18) {
+        $a = Find-Hf $l
+        $out = Join-Path $ld $a.name
+        if ((Test-Path $out) -and ((Get-Item $out).Length -eq $a.size)) { Say "  $($a.name): already there" } else { Say "  $($a.name) ($(GB $a.size) GB)" White; Get-File $a.url $out }
+      }
+      Say '  Restart ComfyUI, then "Check ComfyUI" in the game should say "+ 18+ LoRA x2".' Green
     }
   }
 

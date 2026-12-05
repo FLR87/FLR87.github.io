@@ -1988,3 +1988,7 @@ I18N.add('uk', {
   "Tap it to see it big. It is not kept: leaving the screen drops it.": "Торкнись, щоб побачити більше. Не зберігається: якщо підеш з екрана, зникне.",
   "Her card needs an adult age.": "У її картці має бути дорослий вік.",
 });
+// 0.13.11: Qwen Image Edit 2511
+I18N.add('uk', {
+  "This ComfyUI is too old for Qwen Image Edit 2511 (no FluxKontextMultiReferenceLatentMethod): update it.": "Цей ComfyUI застарий для Qwen Image Edit 2511 (немає FluxKontextMultiReferenceLatentMethod): онови його.",
+});

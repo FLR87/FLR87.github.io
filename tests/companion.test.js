@@ -1208,7 +1208,7 @@ test('0.13.6: nothing on her feet in a worn look = barefoot; her usual clothes k
   assert.ok(/Shoes that suit/.test(C.lookPrompt(c, { kind: 'usual', parts: [], words: [] }).prompt));
 });
 
-test('0.13.7: comfyFill gives every required input the workflow leaves out its /object_info default; the installer picks the 2509 Lightning LoRA', () => {
+test('0.13.7: comfyFill gives every required input the workflow leaves out its /object_info default; the installer picks the right Lightning LoRA', () => {
   const g = C.comfyWorkflow({ kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'l', cfgnorm: true }, { prompt: 'P', seed: 1 });
   C.comfyFill(g, {
     CFGNorm: { input: { required: { model: ['MODEL'], strength: ['FLOAT', { default: 1 }], per_cond: ['BOOLEAN', { default: false }] } } },
@@ -1224,7 +1224,8 @@ test('0.13.7: comfyFill gives every required input the workflow leaves out its /
   const names = ['Qwen-Image-Edit-Lightning-8steps-V1.0.safetensors', 'Qwen-Image-Edit-Lightning-8steps-V1.0-bf16.safetensors',
     'Qwen-Image-Edit-2509/Qwen-Image-Edit-2509-Lightning-4steps-V1.0-bf16.safetensors', 'Qwen-Image-Edit-2509/Qwen-Image-Edit-2509-Lightning-8steps-V1.0-fp32.safetensors',
     'Qwen-Image-Edit-2509/Qwen-Image-Edit-2509-Lightning-8steps-V1.0-bf16.safetensors', 'Qwen-Image-Lightning-8steps-V2.0-bf16.safetensors'];
-  assert.deepStrictEqual(names.filter(n => pat.test(n)), ['Qwen-Image-Edit-2509/Qwen-Image-Edit-2509-Lightning-8steps-V1.0-bf16.safetensors']);
+  names.push('Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors', 'Qwen-Image-Edit-2511-Lightning-8steps-V1.0-fp32.safetensors', 'Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors');
+  assert.deepStrictEqual(names.filter(n => pat.test(n)), ['Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors'], '0.13.11: the 2511 one');
   assert.ok(!/Qwen-Image_ComfyUI|Lumina_Image_2\.0_Repackaged/.test(t), 'renamed HuggingFace repos');
 });
 
@@ -1254,12 +1255,48 @@ test('0.13.9: the nude test prompt: her reference, an adult age, fixed words', (
 test('0.13.10: the 18+ anatomy LoRA joins only an explicit picture (nude + anatomy), with its trigger word', () => {
   const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'light', cfgnorm: true, anatomy: 'qwen-image-edit-plus-nsfw-lora.safetensors' };
   const x = C.comfyWorkflow(d, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true });
-  assert.ok(x.lora18 && x.lora18.inputs.model[0] === 'lora' && x.shift.inputs.model[0] === 'lora18' && /^nsfw\. P/.test(x.pos.inputs.prompt));
+  assert.ok(x.lora18 && x.lora18.inputs.model[0] === 'lora' && x.shift.inputs.model[0] === 'lora18' && /^nsfw, Nude\. P/.test(x.pos.inputs.prompt));
   for (const o of [{ nude: true }, { anatomy: true }, {}]) assert.ok(!C.comfyWorkflow(d, Object.assign({ prompt: 'P', seed: 1 }, o)).lora18, JSON.stringify(o));
   assert.ok(!C.comfyWorkflow(Object.assign({}, d, { anatomy: '' }), { prompt: 'P', nude: true, anatomy: true }).lora18);
   assert.ok(/\+ 18\+ LoRA/.test(C.comfyName(d)));
   const t = require('fs').readFileSync(require('path').join(__dirname, '../tools/SpaceDream-ComfyUI-Setup.bat'), 'latin1');
-  assert.ok(/Add the 18\+ anatomy LoRA\? \(y\/n\)' 'n'/.test(t), 'off unless asked');
+  assert.ok(/Add the 18\+ LoRAs\? \(y\/n\)' 'n'/.test(t), 'off unless asked');
+});
+
+test('0.13.11: Qwen Image Edit 2511 is taken first, with its own Lightning, the reference method, both 18+ LoRAs', async () => {
+  const old = global.fetch;
+  try {
+    global.fetch = fakeComfy({
+      UnetLoaderGGUF: { unet_name: ['Qwen-Image-Edit-2509-Q4_K_M.gguf', 'qwen-image-edit-2511-Q4_K_M.gguf'] }, VAELoader: { vae_name: ['qwen_image_vae.safetensors'] },
+      CLIPLoader: { clip_name: ['qwen_2.5_vl_7b_fp8_scaled.safetensors'] }, TextEncodeQwenImageEditPlus: { prompt: 'STRING' }, CFGNorm: { strength: 'FLOAT' },
+      LoraLoaderModelOnly: { lora_name: ['Qwen-Image-Edit-2509-Lightning-8steps-V1.0-bf16.safetensors', 'Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors', 'qwen-image-edit-plus-nsfw-lora.safetensors', 'SEXGOD_FemaleNudity_QwenEdit_2511_v2.safetensors'] },
+      FluxKontextMultiReferenceLatentMethod: { reference_latents_method: ['offset', 'index', 'uxo/uno', 'index_timestep_zero'] },
+    });
+    const d = await C.comfyDetect('http://pc:8188', true);
+    assert.ok(d.v2511 && d.unet === 'qwen-image-edit-2511-Q4_K_M.gguf' && /2511-Lightning/.test(d.lora) && d.anatomy.length === 2);
+    assert.deepStrictEqual(d.refMethod, { name: 'reference_latents_method', value: 'index_timestep_zero' });
+    assert.ok(/Qwen Image Edit 2511 \+ Lightning \+ 18\+ LoRA x2/.test(C.comfyName(d)));
+    let g = C.comfyWorkflow(d, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true });
+    assert.ok(g.lora18 && g.lora18_1 && g.lora18.inputs.strength_model === 0.8 && g.shift.inputs.shift === 3.1 && g.shift.inputs.model[0] === 'lora18_1');
+    assert.ok(g.ks.inputs.positive[0] === 'posm' && g.ks.inputs.negative[0] === 'negm' && g.posm.inputs.reference_latents_method === 'index_timestep_zero');
+    for (const [id, n] of Object.entries(g)) for (const v of Object.values(n.inputs)) if (Array.isArray(v)) assert.ok(g[v[0]], `${id} links to a missing node ${v[0]}`);
+    g = C.comfyWorkflow(Object.assign({}, d, { lora: '' }), { prompt: 'P' });
+    assert.ok(g.ks.inputs.steps === 40 && g.ks.inputs.cfg === 3 && !g.lora18);
+    // a 2509 alone keeps the 2509 Lightning, never the 2511 one
+    global.fetch = fakeComfy({
+      UnetLoaderGGUF: { unet_name: ['Qwen-Image-Edit-2509-Q4_K_M.gguf'] }, VAELoader: { vae_name: ['qwen_image_vae.safetensors'] },
+      CLIPLoader: { clip_name: ['qwen_2.5_vl_7b_fp8_scaled.safetensors'] }, TextEncodeQwenImageEditPlus: { prompt: 'STRING' },
+      LoraLoaderModelOnly: { lora_name: ['Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors', 'Qwen-Image-Edit-2509-Lightning-8steps-V1.0-bf16.safetensors'] },
+    });
+    const e = await C.comfyDetect('http://pc:8188', true);
+    assert.ok(!e.v2511 && /2509-Lightning/.test(e.lora) && !e.refMethod && !C.comfyWorkflow(e, { prompt: 'P' }).posm);
+    // too old a ComfyUI for 2511 is said plainly
+    global.fetch = fakeComfy({
+      UnetLoaderGGUF: { unet_name: ['qwen-image-edit-2511-Q4_K_M.gguf'] }, VAELoader: { vae_name: ['qwen_image_vae.safetensors'] },
+      CLIPLoader: { clip_name: ['qwen_2.5_vl_7b_fp8_scaled.safetensors'] }, TextEncodeQwenImageEditPlus: { prompt: 'STRING' },
+    });
+    await assert.rejects(C.comfyDetect('http://pc:8188', true), /too old for Qwen Image Edit 2511/);
+  } finally { global.fetch = old; }
 });
 
 for (const [name, fn] of tests) {

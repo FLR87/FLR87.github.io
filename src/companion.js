@@ -776,7 +776,7 @@
     w: 640, h: 960, poll: 1500, timeout: 15 * 60 * 1000,
     negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
     dressed: 'nudity, nsfw, naked, topless, nipples',
-    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1,
+    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8,
   };
   function cbase(url) { return String(url || 'http://127.0.0.1:8188').trim().replace(/\/+$/, ''); }
   async function cget(url, path) {
@@ -802,16 +802,28 @@
     if (unets === null) throw new Error('ComfyUI has no GGUF loader (ComfyUI-GGUF). Use the SpaceDream installer or add that custom node.');
     const vaes = await cchoices(url, 'VAELoader', 'vae_name') || [];
     let d = null;
-    const qwen = pick(unets, /qwen.*image.*edit/i), kontext = pick(unets, /kontext/i);
+    // 0.13.11: Qwen Image Edit 2511 first (the 18+ LoRAs are made for it), then any other Qwen Image Edit
+    const qwen = pick(unets, /qwen.*image.*edit.*2511/i) || pick(unets, /qwen.*image.*edit/i), kontext = pick(unets, /kontext/i);
     if (qwen) {
       if ((await cchoices(url, 'TextEncodeQwenImageEditPlus', 'prompt')) === null) throw new Error('This ComfyUI is too old for Qwen Image Edit (no TextEncodeQwenImageEditPlus): update it.');
       const clip = pick(await cchoices(url, 'CLIPLoader', 'clip_name'), /qwen.?2\.5.?vl/i), vae = pick(vaes, /qwen.*vae/i);
-      const lora = pick(await cchoices(url, 'LoraLoaderModelOnly', 'lora_name'), /edit.*lightning|lightning.*edit/i);
+      const v2511 = /2511/.test(qwen), loras = await cchoices(url, 'LoraLoaderModelOnly', 'lora_name') || [];
+      // the Lightning LoRA of the same version (a 2509 one does not fit 2511 and back)
+      const lora = v2511 ? pick(loras, /2511.*lightning|lightning.*2511/i) : pick(loras.filter(x => !/2511/.test(x)), /edit.*lightning|lightning.*edit/i);
       const cfgnorm = (await cchoices(url, 'CFGNorm', 'strength')) !== null;
-      // 0.13.10: an optional 18+ anatomy LoRA (the installer's «18+ anatomy LoRA»), used only for explicit pictures
-      const anatomy = pick(await cchoices(url, 'LoraLoaderModelOnly', 'lora_name'), /nsfw|nud(e|ity)/i);
+      // 0.13.10-0.13.11: optional 18+ LoRAs (the installer's «18+ LoRAs»), used only for explicit pictures
+      const anatomy = loras.filter(x => /nsfw|nud(e|ity)|sexgod/i.test(x) && !/lightning/i.test(x));
+      // 2511 reads its reference through FluxKontextMultiReferenceLatentMethod (the official template: index_timestep_zero)
+      let refMethod = null;
+      if (v2511) {
+        const j = await cget(url, '/object_info/FluxKontextMultiReferenceLatentMethod'), nd = j && j.FluxKontextMultiReferenceLatentMethod;
+        const req = nd && nd.input && Object.assign({}, nd.input.required, nd.input.optional);
+        const name = req && Object.keys(req).find(n => [].concat(req[n][0], (req[n][1] || {}).options || []).includes('index_timestep_zero'));
+        if (!name) throw new Error('This ComfyUI is too old for Qwen Image Edit 2511 (no FluxKontextMultiReferenceLatentMethod): update it.');
+        refMethod = { name, value: 'index_timestep_zero' };
+      }
       if (!clip || !vae) throw new Error('Qwen Image Edit is there, but its text encoder (qwen_2.5_vl) or VAE (qwen_image_vae) is missing.');
-      d = { kind: 'qwen', unet: qwen, clip, vae, lora, cfgnorm, anatomy };
+      d = { kind: 'qwen', unet: qwen, clip, vae, lora, cfgnorm, anatomy, v2511, refMethod };
     } else if (kontext) {
       const clips = await cchoices(url, 'DualCLIPLoader', 'clip_name1') || [];
       const clip1 = pick(clips, /clip_l/i), clip2 = pick(clips, /t5xxl/i), vae = pick(vaes, /^ae\.|flux.*vae|(^|[\\/])ae\.safetensors/i);
@@ -821,7 +833,8 @@
     comfyFound[k] = d;
     return d;
   }
-  function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.lora ? ' + Lightning' : '') + (d.anatomy ? ' + 18+ LoRA' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
+  const lorasOf = d => [].concat(d && d.anatomy || []).filter(Boolean);
+  function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
   // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
   // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
   function comfyWorkflow(d, { prompt, seed, image, nude, anatomy }) {
@@ -835,14 +848,22 @@
     if (d.kind === 'qwen') {
       g.clip = { class_type: 'CLIPLoader', inputs: { clip_name: d.clip, type: 'qwen_image', device: 'default' } };
       if (d.lora) { g.lora = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: d.lora, strength_model: 1 } }; model = ['lora', 0]; }
-      if (nude && anatomy && d.anatomy) { g.lora18 = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: d.anatomy, strength_model: COMFY.anatomy } }; model = ['lora18', 0]; prompt = 'nsfw. ' + prompt; }
-      g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: 3 } }; model = ['shift', 0];
+      const l18 = nude && anatomy ? lorasOf(d) : [];   // two LoRAs together each get a little less
+      l18.forEach((name, i) => { const id = i ? 'lora18_' + i : 'lora18'; g[id] = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: name, strength_model: l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy } }; model = [id, 0]; });
+      if (l18.length) prompt = 'nsfw, Nude. ' + prompt;   // their trigger words
+      g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: d.v2511 ? 3.1 : 3 } }; model = ['shift', 0];
       if (d.cfgnorm) { g.norm = { class_type: 'CFGNorm', inputs: { model, strength: 1 } }; model = ['norm', 0]; }
       const enc = text => Object.assign({ clip: ['clip', 0], prompt: text, vae: ['vae', 0] }, image ? { image1: ['img', 0] } : {});
       g.pos = { class_type: 'TextEncodeQwenImageEditPlus', inputs: enc(prompt) };
       g.neg = { class_type: 'TextEncodeQwenImageEditPlus', inputs: enc(neg) };
       pos = ['pos', 0]; negc = ['neg', 0];
-      steps = d.lora ? 8 : 20; cfg = d.lora ? 1 : 2.5;
+      if (d.refMethod) {
+        g.posm = { class_type: 'FluxKontextMultiReferenceLatentMethod', inputs: { conditioning: pos, [d.refMethod.name]: d.refMethod.value } };
+        g.negm = { class_type: 'FluxKontextMultiReferenceLatentMethod', inputs: { conditioning: negc, [d.refMethod.name]: d.refMethod.value } };
+        pos = ['posm', 0]; negc = ['negm', 0];
+      }
+      // the official templates: 2509 20 steps / cfg 2.5, 2511 40 / 3; with the 8-step Lightning LoRA 8 / 1
+      steps = d.lora ? 8 : d.v2511 ? 40 : 20; cfg = d.lora ? 1 : d.v2511 ? 3 : 2.5;
     } else {
       g.clip = { class_type: 'DualCLIPLoader', inputs: { clip_name1: d.clip1, clip_name2: d.clip2, type: 'flux', device: 'default' } };
       g.txt = { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: prompt } };

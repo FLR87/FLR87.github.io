@@ -2174,6 +2174,10 @@ I18N.add('ru', {
   "Tap it to see it big. It is not kept: leaving the screen drops it.": "Нажми, чтобы увидеть крупно. Не сохраняется: уйдёшь с экрана — пропадёт.",
   "Her card needs an adult age.": "В её карточке должен быть взрослый возраст.",
 });
+// 0.13.11: Qwen Image Edit 2511
+I18N.add('ru', {
+  "This ComfyUI is too old for Qwen Image Edit 2511 (no FluxKontextMultiReferenceLatentMethod): update it.": "Этот ComfyUI слишком старый для Qwen Image Edit 2511 (нет FluxKontextMultiReferenceLatentMethod): обнови его.",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4164,4 +4168,8 @@ I18N.add('uk', {
   "Drawing on your PC…": "Малюю на твоєму ПК…",
   "Tap it to see it big. It is not kept: leaving the screen drops it.": "Торкнись, щоб побачити більше. Не зберігається: якщо підеш з екрана, зникне.",
   "Her card needs an adult age.": "У її картці має бути дорослий вік.",
+});
+// 0.13.11: Qwen Image Edit 2511
+I18N.add('uk', {
+  "This ComfyUI is too old for Qwen Image Edit 2511 (no FluxKontextMultiReferenceLatentMethod): update it.": "Цей ComfyUI застарий для Qwen Image Edit 2511 (немає FluxKontextMultiReferenceLatentMethod): онови його.",
 });

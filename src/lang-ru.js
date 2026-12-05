@@ -1989,3 +1989,7 @@ I18N.add('ru', {
   "Tap it to see it big. It is not kept: leaving the screen drops it.": "Нажми, чтобы увидеть крупно. Не сохраняется: уйдёшь с экрана — пропадёт.",
   "Her card needs an adult age.": "В её карточке должен быть взрослый возраст.",
 });
+// 0.13.11: Qwen Image Edit 2511
+I18N.add('ru', {
+  "This ComfyUI is too old for Qwen Image Edit 2511 (no FluxKontextMultiReferenceLatentMethod): update it.": "Этот ComfyUI слишком старый для Qwen Image Edit 2511 (нет FluxKontextMultiReferenceLatentMethod): обнови его.",
+});
