@@ -2079,9 +2079,10 @@
     const intimate = !!(A && A.intimate && c.settings && c.settings.adult && a.outcome !== 'refused') || yes;
     const yesBare = yes && (bareMoment(state) || (G.goals || []).some(k => PHOTO.bareGoal.test(k)));
     // what she wears: her wardrobe, less what strip Speed took off (the wardrobe is only borrowed for the reading)
-    const W = wardrobe(state), keep = Object.assign({}, W.her), S = T.strip, offSlots = S && !S.over ? S.off.her.slice() : [];
+    const W = wardrobe(state), keep = Object.assign({}, W.her), S = T.strip, offSlots = S && !S.over ? S.off.her.slice() : [], offIds = yesBare && !A ? bareOff(state) : [];
     let look;
-    try { W.her = Object.assign({}, keep); for (const sl of offSlots) if (W.her[sl]) offId(W.her, W.her[sl]); look = outfitLook(state, { explicit: allow }); } finally { W.her = keep; }
+    try { W.her = Object.assign({}, keep); for (const sl of offSlots) if (W.her[sl]) offId(W.her, W.her[sl]); for (const id of offIds) offId(W.her, id); look = outfitLook(state, { explicit: allow }); } finally { W.her = keep; }
+    if (offIds.length || (yesBare && !A)) look = Object.assign({}, look, { kept: look.kind === 'worn' });   // 0.15.3 fix: what stays on in a bare moment
     const stripOff = S && !S.over ? stripView(state).her.off : [];
     const bare = offSlots.filter(sl => PHOTO.off.includes(sl));
     const nude = !!(S && !S.over && !stripLeft(state, 'her').some(p => PHOTO.off.includes(p.slot))) || intimate && !!A && (A.room === 'hers' || A.room === 'shower') || yesBare;
@@ -2341,6 +2342,26 @@
   function bareMoment(state) {
     const c = state.companion, G = c && c.checks && c.checks.granted;
     return !!(G && G.size >= 3 && c.settings && c.settings.adult && grantedLive(state, G));
+  }
+  // 0.15.3 fix (owner 05.12, an exception to the freeze): in a bare moment what does not get in the way stays on — stockings,
+  // shoes, jewellery, piercings, glasses — and so does a thing made with open access (crotchless, open-cup: said in its words)
+  const BARE = { keep: ['legs', 'feet', 'ears', 'piercing', 'nipples', 'intimate', 'neck', 'accessory', 'wrist', 'ring', 'ring2', 'face', 'head'],
+    open: /crotchless|cupless|open[- ]?(crotch|cup|front|access)|peek-?a-?boo|відкрит\w* (доступ|ласт|чаш|груд)|без ластовиц|открыт\w* (доступ|ласт|чаш|груд)|без ластовиц/i };
+  function bareStays(state, id) {
+    const it = items(state).find(i => i.id === id); if (!it) return false;
+    const en = it.en || {}, text = [itemName(it), it.desc, it.looks, en.name, en.desc, en.looks].filter(Boolean).join(' ');
+    return slotsOf(it).every(sl => BARE.keep.includes(sl)) || itemTagsOf(it).includes('open') || BARE.open.test(text);
+  }
+  // her worn things that come off in a bare moment (the wardrobe is not changed; readers borrow it)
+  function bareOff(state) { return bareMoment(state) ? wornIds(wardrobe(state).her).filter(id => !bareStays(state, id)) : []; }
+  // her look in a bare moment: what stays on, on a bare body ({ kind: 'bare' } when nothing stays)
+  function bareLook(state, opt) {
+    if (!bareMoment(state)) return null;
+    const W = wardrobe(state), keep = Object.assign({}, W.her);
+    let lk;
+    try { W.her = Object.assign({}, keep); for (const id of bareOff(state)) offId(W.her, id); lk = outfitLook(state, opt); } finally { W.her = keep; }
+    if (lk.kind !== 'worn') return { kind: 'bare', parts: [], words: [], hidden: 0, key: '@bare', bare: true, explicit: true };
+    return Object.assign(lk, { bare: true, explicit: true, key: lk.key + '|bare' });
   }
   function closeNow(state) { const a = state.act; return !!(a && a.type === 'together' && isClose(a.key)); }
   // ---------- 0.9.2: ship watches — the phase of the game day ----------
@@ -5859,6 +5880,7 @@
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
       bareMoment: bareMoment(state),   // 0.15.3 fix
+      bareKeep: bareMoment(state) ? wornIds(wardrobe(state).her).filter(id => bareStays(state, id)).map(id => { const it = items(state).find(i => i.id === id); return it ? itemName(it) : ''; }).filter(Boolean) : [],
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
       contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
         route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
@@ -6912,7 +6934,7 @@
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
-    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, isClose, closeNow, intimateNow, bareMoment, ritualsView, ritualsTick, herPace, herDroneLevel,
+    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, isClose, closeNow, intimateNow, bareMoment, bareLook, bareOff, BARE, ritualsView, ritualsTick, herPace, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,

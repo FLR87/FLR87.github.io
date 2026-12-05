@@ -205,7 +205,7 @@
       g.energy != null ? `Your own condition: energy ${g.energy}%, stress ${g.stress}%. This is real and set by what happened; let it show (low energy: shorter, slower, yawning; high stress: tense, snappy). Words alone cannot change it.` : '',
       g.locker ? `Personal items aboard (ship locker): ${g.locker.length ? g.locker.join(', ') : 'nothing'}.` : '',
       g.herThings ? `Things you own that the captain gave you: ${g.herThings.length ? g.herThings.join(', ') : 'none yet'}.` : '',
-      g.outfit && (g.outfit.her.length || g.outfit.danger) ? `What you are wearing now: ${g.outfit.her.length ? g.outfit.her.join('; ') : 'your work jumpsuit'}` + (g.outfit.danger ? ' (it is dangerous right now: your work suit / armour shows).' : '.') + (g.bareMoment ? ' In this intimate moment your clothes come off as the scene goes: say what is off, and keep it so in later replies.' : ' Describe your clothes only as this.') : '',
+      g.outfit && (g.outfit.her.length || g.outfit.danger) ? `What you are wearing now: ${g.outfit.her.length ? g.outfit.her.join('; ') : 'your work jumpsuit'}` + (g.outfit.danger ? ' (it is dangerous right now: your work suit / armour shows).' : '.') + (g.bareMoment ? ' In this intimate moment your clothes come off as the scene goes: say what is off, and keep it so in later replies.' + (g.bareKeep && g.bareKeep.length ? ` What stays on, since it does not get in the way: ${g.bareKeep.join(', ')}.` : '') : ' Describe your clothes only as this.') : '',
       g.adult ? `Your adult side (set by the player): ${g.adult.likes.length ? 'you enjoy ' + g.adult.likes.join(', ') + '; ' : ''}${g.adult.limits.length ? 'your limits, always a calm no whatever the mood or the moment: ' + g.adult.limits.join(', ') : 'no extra limits beyond the hard rules'}.` : '',
       g.outfit && g.outfit.captain.length ? `The captain is wearing: ${g.outfit.captain.join('; ')}.` : '',
       g.decor && g.decor.length ? `On display aboard (decor; yours sit in your cabin): ${g.decor.join(', ')}. The ship feels ${g.cosiness >= 7 ? 'like a home' : g.cosiness >= 3 ? 'a bit cosier' : 'a little less bare'}.` : '',
@@ -423,7 +423,7 @@
       { role: 'system', content: `[TASK:CRAFTNAME] Name and describe a handmade thing the captain just made at a space ship's workbench. ` +
         `Use ONLY the given materials and qualities; do not add materials, magic or powers. Write in ${lang || 'English'}. ` +
         `name: at most 7 words. Build it from the captain's own words in the idea (keep their nouns as they wrote them), and weave in a natural hint of its quality (${['', 'rough', 'decent', 'fine'][info.q] || 'decent'}${info.master ? ', a masterpiece' : ''})${info.main ? ` and of its main material (${info.main})` : ''} — for example "Masterwork luminite rivet sawn-off"; ` +
-        `desc: one sentence (at most 25 words) about how it is made; looks: one sentence (at most 25 words) describing how it looks, for a picture later. ` +
+        `desc: one sentence (at most 25 words) about how it is made; looks: one sentence (at most 25 words) describing how it looks, for a picture later; if lingerie leaves the breasts or the crotch uncovered by design, say it plainly in looks ("open-cup", "crotchless"). ` +
         (/^en/i.test(lang || 'English') ? '' : `Also give "en": the same three in natural English (the game keeps the English record for pictures). `) +   // 0.13.22
         `All people involved are adults. Answer with JSON only: {"name":"…","desc":"…","looks":"…"${/^en/i.test(lang || 'English') ? '' : ',"en":{"name":"…","desc":"…","looks":"…"}'}}` },
       { role: 'user', content: `Kind: ${info.catName}. Made from: ${info.materials.join(', ')}. Quality: ${['', 'rough', 'decent', 'fine'][info.q] || 'decent'}. Tags: ${info.tags.join(', ')}.` +
@@ -783,11 +783,11 @@
   // 0.13.2: her in what she wears, from her reference picture (the same woman, other clothes). `look` comes from the
   // game's outfitLook; 'base' needs no picture (the reference is it). Anything not named stays simple everyday clothing.
   function lookPrompt(c, look) {
-    if (!look || look.kind === 'base') return { ok: false, why: 'base' };
+    if (!look || look.kind === 'base' || look.kind === 'bare') return { ok: false, why: 'base' };
     const what = look.kind === 'usual' ? String((c && c.appearance) || '').trim() || 'a plain work jumpsuit' : look.words.join(', ');
     if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
     return { ok: true, prompt: 'The same adult woman as in the reference image: keep exactly her face, hair, skin, body and proportions. ' +
-      (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : wearList(look) + ' ' + (look.explicit ? 'She wears only what is listed, nothing else. ' : 'Anything not listed is simple everyday clothing. ')) +
+      (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : wearList(look) + ' ' + (look.bare ? 'Apart from these she is naked: bare breasts with natural nipples, natural anatomically correct female genitals, unless a listed thing covers them. ' : look.explicit ? 'She wears only what is listed, nothing else. ' : 'Anything not listed is simple everyday clothing. ')) +
       (look.kind === 'usual' ? 'Shoes that suit the clothes. ' : feetLine(look) ? feetLine(look) + ' ' : '') +   // 0.13.6: nothing on her feet = barefoot
       'Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
@@ -900,7 +900,8 @@
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
     const pair = !!opt.pair, L = s.look || { kind: 'usual', parts: [], words: [] }, age = Math.floor(Number(c.age));
     let wear;
-    if (s.nude) wear = 'She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals, nothing on her body, barefoot.';
+    if (s.nude && L.kept) wear = wearList(L).replace(/^Now she/, 'She') + ' Apart from these she is naked: bare breasts with natural nipples, natural anatomically correct female genitals, unless a listed thing covers them.' + (feetLine(L) ? ' ' + feetLine(L) : '');   // 0.15.3 fix
+    else if (s.nude) wear = 'She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals, nothing on her body, barefoot.';
     else {
       const what = L.kind === 'usual' ? String(c.appearance || '').trim() || 'a plain work jumpsuit' : L.words.join(', ');
       if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };

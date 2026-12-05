@@ -1758,7 +1758,7 @@ function avStatus(hl) {
   return '';
 }
 function avWear() {
-  if (SD.bareMoment(state)) return 'Nothing: an intimate moment';   // 0.15.3 fix (owner): her explicit yes is a bare moment
+  if (SD.bareMoment(state)) { const k = SD.getState(state).bareKeep; return k.length ? `Only ${k.join(', ')}: an intimate moment` : 'Nothing: an intimate moment'; }   // 0.15.3 fix (owner): her explicit yes is a bare moment
   const o = SD.outfitView(state), list = o.shown.length ? o.shown : o.her;
   return list.length ? list.map(x => x.name).join(', ') : 'Everyday clothes';
 }

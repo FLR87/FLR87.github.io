@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.233** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
+Build: **0.15.3.234** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.3 (build 234) — in a bare moment what does not get in the way stays on (owner 05.12, an exception to the freeze)
+- `BARE.keep` slots (legs, feet, ears, piercing, nipples, intimate, neck, accessory, wrist, rings, face, head) stay on; a thing made with open access stays too (tag `open` or its words: crotchless, open-cup… in uk / ru as well, `BARE.open`); the rest comes off (`bareOff`). `bareLook` is her look then (kind `bare` when nothing stays). The wardrobe is never changed.
+- Photo: the kept things on a bare body; her window: the kept look drawn from the face's nude base (or the nude base when nothing stays), «Wearing: Only …: an intimate moment»; her prompt lists what stays on (`getState.bareKeep`). The workbench naming asks to say «open-cup» / «crotchless» plainly in looks.
+- Tests: 258 logic + 112 companion + 14 i18n (+1); browser `ui.avatar`, `ui.outfit`, `ui.photo`, `ui.faces` pass.
 
 ## 0.15.3 (build 233) — her window follows a bare moment (owner's screenshot)
 - In a bare moment (`bareMoment`) the avatar's «Wearing» says «Nothing: an intimate moment», and with 18+ pictures on the player's PC her window shows the face's 18+ base (`refs.nude`) instead of her outfit look (UI `herLook`, key `#bare`); nothing is drawn or saved for it. Without a nude base or off the PC the picture stays as it was.

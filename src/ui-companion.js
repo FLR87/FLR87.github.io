@@ -667,7 +667,7 @@ function lookNow() {
 function herLook() {
   const k = lookNow(); if (!k) return null;
   // 0.15.3 fix (owner): in a bare moment (her live explicit yes) the window shows the face's 18+ base, on the player's PC only
-  if (picAdult() && k.pic.nude && SD.bareMoment(state)) return { src: k.pic.nude, key: k.key + '#bare' };
+  if (k.look.kind === 'bare') return { src: picAdult() && k.pic.nude ? k.pic.nude : k.pic.src, key: k.key };
   if (k.look.kind === 'base') return { src: k.pic.src, key: k.key };
   if (lookCache[k.key]) return { src: lookCache[k.key].src, key: k.key, drawn: true };
   if (k.pic.builtin && k.look.kind === 'usual' && cs().character.appearance === DEFAULT_APPEARANCE && AVATAR_LYRA.usual) return { src: AVATAR_LYRA.usual, key: k.key, builtin: true };
@@ -690,11 +690,11 @@ function picModelName() { const st = cs().settings, pv = picProv(); return pv ==
 function picLocal() { const pv = picProv(); return pv === 'kobold' || pv === 'comfy'; }
 // 0.13.5: with 18+ on and pictures drawn on the player's own PC, explicit things are drawn too (never through OpenRouter)
 function picAdult() { return picLocal() && !!cs().settings.adult; }
-function herOutfitLook() { return SD.outfitLook(state, { explicit: picAdult() }); }
+function herOutfitLook() { return (picAdult() && SD.bareLook(state, { explicit: true })) || SD.outfitLook(state, { explicit: picAdult() }); }   // 0.15.3 fix: a bare moment
 // outfits need a model that keeps her from the reference
 function lookCan() { const pv = picProv(); return pv === 'kobold' ? !!picPreset().ref : pv === 'comfy' ? true : pv === 'openrouter' && !!getKey() && picCanPay(); }
 async function lookDraw(force) {
-  const k = lookNow(); if (!picReady || !k || k.look.kind === 'base' || lookBusy) return;
+  const k = lookNow(); if (!picReady || !k || k.look.kind === 'base' || k.look.kind === 'bare' || lookBusy) return;
   if (!force && (lookCache[k.key] || lookFail[k.key] || !herLook().missing)) return;
   if (!lookCan()) return;
   return drawLook(k);

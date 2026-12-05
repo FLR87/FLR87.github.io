@@ -4907,6 +4907,30 @@ test('0.15.3 fix (owner: a photo mid intimate chat came out dressed, tea in the 
   assert.ok(!SD.photoScene(s, { explicit: true }).intimate, 'a yes that is over is over');
 });
 
+test('0.15.3 fix (owner: what does not get in the way stays on): in a bare moment stockings, shoes, jewellery and open-access things stay; the rest comes off; the wardrobe is untouched', () => {
+  const s = SD.newGame(4);
+  s.companion.settings = Object.assign({}, s.companion.settings, { adult: true });
+  const cat = { legs: 'legwear', feet: 'shoes', top: 'top', panties: 'panties', bra: 'bra' };
+  const mk = (name, slot, looks) => SD.addItem(s, 'craft.' + cat[slot], 1, { owner: 'her', unique: true, name, looks });
+  const W = SD.wardrobe ? SD.wardrobe(s) : s.wardrobe;
+  const ids = [['Lace stockings', 'legs', 'sheer black lace stockings'], ['Red heels', 'feet', 'red high heels'], ['Work shirt', 'top', 'a grey shirt'], ['Crotchless panties', 'panties', 'red crotchless lace panties'], ['Lace bra', 'bra', 'a black lace bra']]
+    .map(([n, sl, l]) => { const it = mk(n, sl, l); return it && it.id; });
+  assert.ok(ids.every(Boolean), 'items made');
+  ids.forEach((id, i) => { const sl = ['legs', 'feet', 'top', 'panties', 'bra'][i]; W.her[sl] = id; });
+  const before = JSON.stringify(W.her);
+  s.companion.checks.granted = { size: 3, t: s.time, until: s.time + 999, goals: ['sex'] };
+  const off = SD.bareOff(s);
+  assert.deepStrictEqual(off.sort(), [ids[2], ids[4]].sort(), 'the shirt and the bra come off');
+  const lk = SD.bareLook(s, { explicit: true });
+  assert.ok(lk.bare && lk.kind === 'worn' && lk.parts.length === 3, JSON.stringify(lk.parts));
+  assert.deepStrictEqual(SD.getState(s).bareKeep.sort(), ['Crotchless panties', 'Lace stockings', 'Red heels']);
+  const p = SD.photoScene(s, { explicit: true });
+  assert.ok(p.nude && p.look.kept && p.look.parts.length === 3);
+  assert.strictEqual(JSON.stringify(W.her), before, 'the wardrobe is not changed');
+  s.companion.checks.granted.size = 2;
+  assert.strictEqual(SD.bareLook(s, { explicit: true }), null);
+});
+
 test('0.15.3 Power forces a jammed door and breaks crates open in a wreck; Dodge softens a hazard', () => {
   const s = SD.newGame(3);
   assert.strictEqual(SD.forceMod(s), 0);
