@@ -4888,6 +4888,21 @@ test('0.15.3 kits: a medkit aboard halves a wound (yours or hers, no roll); a st
   assert.ok(done, 'a wreck with a door or a fire next to the airlock');
 });
 
+test('0.15.3 fix (owner: a photo mid intimate chat came out dressed, tea in the galley): her live yes makes the photo intimate; a granted undressing makes it bare', () => {
+  const s = SD.newGame(4);
+  s.companion.settings = Object.assign({}, s.companion.settings, { adult: true });
+  s.companion.checks.granted = { size: 3, t: s.time, until: s.time + 999, goals: ['undress'] };
+  let p = SD.photoScene(s, { explicit: true });
+  assert.ok(p.intimate && p.nude && /intimate moment/.test(p.activity), JSON.stringify({ i: p.intimate, n: p.nude, a: p.activity }));
+  s.companion.checks.granted.goals = ['kiss'];
+  p = SD.photoScene(s, { explicit: true });
+  assert.ok(p.intimate && !p.nude);
+  s.companion.settings.adult = false;
+  assert.ok(!SD.photoScene(s, { explicit: true }).intimate, 'never without 18+');
+  s.companion.settings.adult = true; s.companion.checks.granted.until = s.time - 1;
+  assert.ok(!SD.photoScene(s, { explicit: true }).intimate, 'a yes that is over is over');
+});
+
 test('0.15.3 Power forces a jammed door and breaks crates open in a wreck; Dodge softens a hazard', () => {
   const s = SD.newGame(3);
   assert.strictEqual(SD.forceMod(s), 0);

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.228** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
+Build: **0.15.3.229** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.3 (build 229) — an intimate chat makes an intimate photo; a scene is told its length at the end (owner's screenshot)
+- A photo taken in the middle of an intimate chat (her yes held by the game, no activity) came out «tea in the galley, dressed». `photoScene` now counts her live intimate yes (size ≥ 2, 18+ on) as an intimate moment (`activity` «an intimate moment between them»); a granted size-3 goal about undressing / showing herself (`PHOTO.bareGoal`) makes the photo bare (drawn explicit only on a local model, as before).
+- 18+ scenes still came out at an ordinary length: the prompt ends with a short `## Now` block repeating «full scene, about 250-500 words» (only in a scene).
+- Tests: 257 logic + 112 companion + 14 i18n (+2).
 
 ## 0.15.3 (build 228) — «take us somewhere»: the helm is the captain's, she picks a place (owner's screenshot)
 - On «take us somewhere» she reached for the controls, asked him to choose and threatened to decide herself. Her prompt now says the captain holds the helm, never her; asked to take them somewhere or to choose, she picks one place from her go list herself, says why and marks it `go` (the captain gets the button), or, with nothing listed, teases that the helm is his.

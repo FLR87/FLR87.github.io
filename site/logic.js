@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.228';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.229';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2063,6 +2063,7 @@
       zerog: 'a padded zero-gravity bay, floating weightless', gym: 'a compact ship gym: a rowing machine, grip bars' },
     light: { morning: 'cool soft morning ship lighting', day: 'bright even working light', evening: 'warm dim evening light', night: 'low blue night lighting' },
     off: ['top', 'bottom', 'bra', 'panties'],
+    bareGoal: /undress|strip|naked|nude|topless|show|bare|роздяг|оголи|голою|покаж|раздев|обнаж|голой/i,   // 0.15.3 fix: a granted goal that bares her
   };
   function photoScene(state, opt) {
     opt = opt || {};
@@ -2072,14 +2073,18 @@
     const drunk = ['drunk', 'wasted'].includes(tipsyStage(state, 'her'));
     const allow = !!opt.explicit && !!(c.settings && c.settings.adult) && !drunk;
     const A = a && a.type === 'together' ? ACTIVITIES[a.key] : null;
-    const intimate = !!(A && A.intimate && c.settings && c.settings.adult && a.outcome !== 'refused');
+    // 0.15.3 fix (owner: a photo in the middle of an intimate chat came out «tea in the galley, dressed»): her live yes to an
+    // intimate ask counts as an intimate moment too; an explicit yes about undressing / showing herself is a bare photo
+    const G = c.checks && c.checks.granted, yes = !A && !!(G && G.size >= 2 && grantedLive(state, G) && c.settings && c.settings.adult);
+    const intimate = !!(A && A.intimate && c.settings && c.settings.adult && a.outcome !== 'refused') || yes;
+    const yesBare = yes && G.size >= 3 && (G.goals || []).some(k => PHOTO.bareGoal.test(k));
     // what she wears: her wardrobe, less what strip Speed took off (the wardrobe is only borrowed for the reading)
     const W = wardrobe(state), keep = Object.assign({}, W.her), S = T.strip, offSlots = S && !S.over ? S.off.her.slice() : [];
     let look;
     try { W.her = Object.assign({}, keep); for (const sl of offSlots) if (W.her[sl]) offId(W.her, W.her[sl]); look = outfitLook(state, { explicit: allow }); } finally { W.her = keep; }
     const stripOff = S && !S.over ? stripView(state).her.off : [];
     const bare = offSlots.filter(sl => PHOTO.off.includes(sl));
-    const nude = !!(S && !S.over && !stripLeft(state, 'her').some(p => PHOTO.off.includes(p.slot))) || intimate && (A.room === 'hers' || A.room === 'shower');
+    const nude = !!(S && !S.over && !stripLeft(state, 'her').some(p => PHOTO.off.includes(p.slot))) || intimate && !!A && (A.room === 'hers' || A.room === 'shower') || yesBare;
     const cap = outfitView(state).captain.map(x => { const it = items(state).find(i => i.id === x.id), en = it && it.en; return (en && (en.looks || en.name)) || x.looks || x.name; });
     const room = state.sortie ? null : herRoom(state);
     const nb = state.loc.kind === 'space' && inNebula(state);
@@ -2089,7 +2094,7 @@
     return {
       ok: true, watch: w.watch, day: w.day, clock: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, sector: sec.name, location: st.location,
       room, roomName: room ? ROOMS[room] : '', setting: state.sortie ? `inside the derelict ${st.location.includes('lair') ? 'pirate lair' : 'wreck'}, in space suits with helmet lamps, dark corridors` : PHOTO.room[room] || PHOTO.room.bridge,
-      outside, light: PHOTO.light[w.watch], activity: A ? A.name : '', intimate, mood: c.mood || 'calm', energy: st.energy, stress: st.stress,
+      outside, light: PHOTO.light[w.watch], activity: A ? A.name : yes ? 'an intimate moment between them' : '', intimate, mood: c.mood || 'calm', energy: st.energy, stress: st.stress,
       tipsy: tipsyStage(state, 'her'), drunk, explicit: allow, look, stripOff, bare, nude: nude && allow, covered: !!(nude || bare.length) && !allow,
       captain: cap, sortie: !!state.sortie,
     };

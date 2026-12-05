@@ -731,7 +731,9 @@
     const openBlock = openings.length ? `## Your last openings (start differently this time)\n${openings.map(o => '- ' + o + '…').join('\n')}` : '';
     const system = (lite
       ? [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, task, openBlock, langBlock]
-      : [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, sceneBlock, repeatBlock, briefBlock, langBlock]).filter(Boolean).join('\n\n');
+      : [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, sceneBlock, repeatBlock, briefBlock, langBlock,
+         // 0.15.3 fix (owner: scenes still came out as an ordinary message): the length is said once more at the very end, where a model holds it best
+         sceneBlock ? '## Now\nWrite this reply as the full intimate scene: several paragraphs, about 250-500 words, even if the captain wrote only a word or two.' : '']).filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');

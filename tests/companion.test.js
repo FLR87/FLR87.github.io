@@ -1576,6 +1576,13 @@ test('0.15.3 fix (owner\'s screenshot: she named a made-up next sector and misse
   assert.strictEqual(SD.getState(st).arrived, null);
 });
 
+test('0.15.3 fix (owner: scenes came out as an ordinary message): an 18+ scene says its length once more at the very end', () => {
+  const st = SD.newGame(5), base = { character: C.defaultCharacter(), memory: C.newMemory(), game: SD.getState(st), rel: SD.relView(st), userText: 'так так' };
+  const sys = C.buildPrompt(Object.assign({ settings: { adult: true }, scene: true }, base)).messages[0].content;
+  assert.ok(/## Now\nWrite this reply as the full intimate scene/.test(sys) && sys.trim().endsWith('a word or two.'));
+  assert.ok(!/## Now\n/.test(C.buildPrompt(Object.assign({ settings: { adult: false }, scene: true }, base)).messages[0].content));
+});
+
 test('0.15.1 your PC: an older save keeps KoboldCpp at its address; the 18+ scene model of the PC is its own', async () => {
   assert.deepStrictEqual(C.localOf({ provider: 'kobold', koboldUrl: 'http://192.168.1.5:5001' }), { app: 'kobold', url: 'http://192.168.1.5:5001', model: '', think: false });
   assert.deepStrictEqual(C.localOf({ localApp: 'lmstudio', koboldUrl: 'http://localhost:5001' }), { app: 'lmstudio', url: 'http://localhost:1234', model: '', think: false });
