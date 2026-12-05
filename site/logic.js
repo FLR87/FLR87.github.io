@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.19.190';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.20.194';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1694,6 +1694,51 @@
       }
     } finally { W.her = keep; }
     return out;
+  }
+
+  // 0.13.20: a photo of the moment — only facts the game holds: where, when, what she wears now (strip Speed counts), what
+  // the two of them are doing, her mood. The picture never changes the game. An intimate scene is only the one going on now
+  // (an intimate activity she said yes to, 18+ on); a drunk her is never shown explicitly (the consent line of the game).
+  const PHOTO = {
+    sizes: { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] },
+    room: { bridge: 'the small bridge of a mining ship: glowing consoles, a wide viewport', galley: 'a cramped ship galley: steel counter, warm lamps, mugs',
+      hers: 'her small cosy cabin aboard the ship: a bunk, her own things on the shelves', cabin: "the captain's small cabin aboard the ship: a bunk, a narrow porthole",
+      workshop: "the ship's workshop: a workbench, tools on the wall", dome: 'an observation dome with the starfield all around overhead',
+      greenhouse: 'a small greenhouse aboard: green plants under grow lights', music: 'a music corner aboard: an old record player, cushions',
+      medbay: 'a small clean med bay', bar: 'a tiny ship bar: a drinks machine, dim warm light', shower: 'a ship shower room: steam, wet tiles',
+      zerog: 'a padded zero-gravity bay, floating weightless', gym: 'a compact ship gym: a rowing machine, grip bars' },
+    light: { morning: 'cool soft morning ship lighting', day: 'bright even working light', evening: 'warm dim evening light', night: 'low blue night lighting' },
+    off: ['top', 'bottom', 'underwear'],
+  };
+  function photoScene(state, opt) {
+    opt = opt || {};
+    if (!state.companion) return fail('There is no one to photograph.');
+    if (state.encounter && state.encounter.stage !== 'done') return fail('Not now: the ship is in trouble.');
+    const c = state.companion, T = state.together || {}, a = state.act, w = watchView(state), sec = sectorOf(state), st = getState(state);
+    const drunk = ['drunk', 'wasted'].includes(tipsyStage(state, 'her'));
+    const allow = !!opt.explicit && !!(c.settings && c.settings.adult) && !drunk;
+    const A = a && a.type === 'together' ? ACTIVITIES[a.key] : null;
+    const intimate = !!(A && A.intimate && c.settings && c.settings.adult && a.outcome !== 'refused');
+    // what she wears: her wardrobe, less what strip Speed took off (the wardrobe is only borrowed for the reading)
+    const W = wardrobe(state), keep = Object.assign({}, W.her), S = T.strip, offSlots = S && !S.over ? S.off.her.slice() : [];
+    let look;
+    try { for (const sl of offSlots) delete W.her[sl]; look = outfitLook(state, { explicit: allow }); } finally { W.her = keep; }
+    const stripOff = S && !S.over ? stripView(state).her.off : [];
+    const bare = offSlots.filter(sl => PHOTO.off.includes(sl));
+    const nude = !!(S && !S.over && !stripLeft(state, 'her').some(p => PHOTO.off.includes(p.slot))) || intimate && (A.room === 'hers' || A.room === 'shower');
+    const cap = outfitView(state).captain.map(x => x.looks || x.name);
+    const room = state.sortie ? null : herRoom(state);
+    const nb = state.loc.kind === 'space' && inNebula(state);
+    const outside = state.sortie ? '' : nb ? `the viewport is filled with the glowing gas of the nebula ${nb.name}` : state.loc.kind === 'station' ? 'a space station dock is outside the viewport'
+      : state.loc.kind === 'asteroid' || (a && a.type === 'drill') ? 'a huge grey asteroid fills the viewport' : 'deep space and stars outside the viewport';
+    const hh = (6 + w.progress * 24) % 24, h = Math.floor(hh), m = Math.floor((hh - h) * 6) * 10;   // the morning watch starts at 06:00
+    return {
+      ok: true, watch: w.watch, day: w.day, clock: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, sector: sec.name, location: st.location,
+      room, roomName: room ? ROOMS[room] : '', setting: state.sortie ? `inside the derelict ${st.location.includes('lair') ? 'pirate lair' : 'wreck'}, in space suits with helmet lamps, dark corridors` : PHOTO.room[room] || PHOTO.room.bridge,
+      outside, light: PHOTO.light[w.watch], activity: A ? A.name : '', intimate, mood: c.mood || 'calm', energy: st.energy, stress: st.stress,
+      tipsy: tipsyStage(state, 'her'), drunk, explicit: allow, look, stripOff, bare, nude: nude && allow, covered: !!(nude || bare.length) && !allow,
+      captain: cap, sortie: !!state.sortie,
+    };
   }
 
   // ---------- 0.9.0: the ship interior — rooms and time together ----------
@@ -6370,7 +6415,7 @@
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, modestOf, inDangerNow,
+    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,

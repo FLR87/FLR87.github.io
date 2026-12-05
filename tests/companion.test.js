@@ -1324,6 +1324,34 @@ test('0.13.11: Qwen Image Edit 2511 is taken first, with its own Lightning, the 
   } finally { global.fetch = old; }
 });
 
+test('0.13.20 photo of the moment: the code builds the prompt from the game; a pose never undresses her; captions and poses pass the safety filter', () => {
+  const s = SD.newGame(5); s.companion.character = C.defaultCharacter();
+  const c = Object.assign({}, s.companion.character, { playerLooks: 'Tall, short grey hair.' });
+  const sc = SD.photoScene(s, {});
+  const solo = C.photoPrompt(c, sc, { aspect: '2:3' });
+  assert.ok(solo.ok && !solo.nude && !solo.anatomy && /same adult woman/.test(solo.prompt) && /head to feet/.test(solo.prompt) && /galley/.test(solo.prompt) && !/captain/.test(solo.prompt));
+  const pair = C.photoPrompt(c, sc, { aspect: '3:2', pair: true, pose: 'They sit side by side at the counter.' });
+  assert.ok(/the captain, an adult: Tall, short grey hair/.test(pair.prompt) && /side by side/.test(pair.prompt) && /A wide photo/.test(pair.prompt));
+  assert.ok(!C.photoPrompt(Object.assign({}, c, { age: 17 }), sc, {}).ok, 'an adult age only');
+  assert.ok(!C.photoPrompt(Object.assign({}, c, { playerLooks: 'a 15 year old boy, naked' }), sc, { pair: true }).ok, 'the captain is an adult');
+  // the pose and caption from the model
+  assert.deepStrictEqual(C.parsePhoto('{"pose":"She slowly undresses by the viewport","caption":"Ліра біля ілюмінатора."}', sc), { pose: '', caption: 'Ліра біля ілюмінатора.' });
+  assert.strictEqual(C.parsePhoto('{"pose":"a schoolgirl pose, naked","caption":"x"}', Object.assign({}, sc, { explicit: true })).pose, '');
+  assert.strictEqual(C.parsePhoto('nope', sc), null);
+  const ask = C.photoAskPrompt(c, sc, { pair: true }, 'Captain: smile!', 'Ukrainian');
+  assert.ok(ask[0].content.startsWith('[TASK:PHOTO]') && /in Ukrainian/.test(ask[0].content) && /nothing sexual/.test(ask[0].content) && /day 1, 06:00/.test(ask[1].content) && /Captain: smile!/.test(ask[1].content));
+  // 18+ as the game has it: nude only from the game, with the 18+ LoRA
+  s.companion.settings.adult = true;
+  s.act = { type: 'together', key: 'love', elapsed: 0, duration: 60, outcome: 'success' };
+  const x = C.photoPrompt(c, SD.photoScene(s, { explicit: true }), { pair: true });
+  assert.ok(x.nude && x.anatomy && /completely naked/.test(x.prompt) && /The captain is naked too/.test(x.prompt));
+  const y = C.photoPrompt(c, SD.photoScene(s, {}), { pair: true });
+  assert.ok(!y.nude && !y.anatomy && !/naked/.test(y.prompt) && /blanket/.test(y.prompt), 'the toggle off: covered');
+  // sizes reach the workflow
+  const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v' };
+  assert.deepStrictEqual([C.comfyWorkflow(d, { prompt: 'p', aspect: '3:2' }).lat.inputs.width, C.comfyWorkflow(d, { prompt: 'p', aspect: '1:1' }).lat.inputs.height, C.comfyWorkflow(d, { prompt: 'p' }).lat.inputs.width], [1248, 1024, 832]);
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

@@ -303,7 +303,7 @@ const JOURNAL_KEY = 'spacedream.journal', JOURNAL_MAX = 200;
 let journal = [], jseen = 0, jfromEvents = [], journalOpen = false, unread = { her: 0, other: 0 };
 function journalSave() { try { localStorage.setItem(JOURNAL_KEY, JSON.stringify({ list: journal, seen: jseen, unread, ev: jfromEvents.slice(-20) })); } catch (e) {} }
 function journalLoad() {
-  try { const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null'); if (j && Array.isArray(j.list)) { journal = j.list; jseen = j.seen || 0; unread = j.unread || unread; jfromEvents = j.ev || []; } } catch (e) {}
+  try { const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null'); if (j && Array.isArray(j.list)) { journal = j.list.filter(x => !(x.k === 'photo' && x.wait)); jseen = j.seen || 0; unread = j.unread || unread; jfromEvents = j.ev || []; } } catch (e) {}
   const msgs = cs().memory.messages;
   if (!journal.length && msgs.length) {   // first run with a journal: start from her memory
     for (const m of msgs.slice(-40)) jpush(...jentry(m), true);
@@ -387,6 +387,7 @@ function renderChatLog() {
     if (x.k === 'me') h += `<div class="msg me" data-notr>${fmt(x.text)}</div>`;
     else if (x.k === 'her') h += `<div class="msg her"><b data-notr>${esc(c.name)}</b> <span${x.g ? '' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
     else if (x.k === 'npc') h += `<div class="msg npc"><b data-notr>${esc(x.who || '')}</b> <span${x.g ? '' : ' data-notr'}>${esc(x.text)}</span></div>`;
+    else if (x.k === 'photo') h += photoMsg(x);   // 0.13.20
     else if (x.k === 'report') h += `<div class="report">${esc(x.text)}</div>`;
     else if (x.k === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(x.text)}</div>`; }
     else if (x.k === 'sys') h += `<div class="note sys">${esc(x.text)}</div>`;
@@ -433,14 +434,163 @@ function renderComms() {
 // and a bikini colour; a tap picks one, a second tap shows it big; older references stay in the archive.
 const PICKEY = 'spacedream.avatar.ref';
 let picCur = null, picRefs = [], picPick = { list: [], sel: -1, busy: false, color: 'blue', note: '', zoom: null, archive: false, nudeFirst: false, pair: null };
+// ---------- 0.13.20: a photo of the moment ----------
+// The game gives the facts (SD.photoScene: place, time, what she wears now, what they do, her mood), one short call gives a
+// pose and a caption, the code builds the picture prompt (Companion.photoPrompt) and the face in use draws it. Kept in this
+// browser (store 'photos'), never in the save; the journal entry { k: 'photo', id } shows a preview where it was asked for.
+const PHOTO_SIZES = { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] };
+let photoSet = { aspect: '2:3', pair: false, chat: true, adult: false }, photoCache = {}, photoBusy = '', photoSheetOpen = false, photoOpen = null, photoFrom = '', photoDel = false, photoNote = '';
+try { const j = JSON.parse(localStorage.getItem('spacedream.photo') || '{}'); if (PHOTO_SIZES[j.aspect]) photoSet.aspect = j.aspect; photoSet.pair = !!j.pair; photoSet.chat = j.chat !== false; photoSet.adult = !!j.adult; } catch (e) {}
+function photoKeep() { try { localStorage.setItem('spacedream.photo', JSON.stringify(photoSet)); } catch (e) {} }
+function photoAdult() { return picAdult() && photoSet.adult; }
+function photoWhy() {
+  if (photoBusy) return 'A photo is being taken: wait for it.';
+  if (!picReady) return 'Her pictures are still loading.';
+  if (!herPic()) return 'She has no picture yet: make one first (Comms → Character → Her picture).';
+  const w = picWhyNot(); if (w) return w;
+  if (picProv() === 'kobold' && !picPreset().ref) return 'This KoboldCpp preset cannot keep her face: pick one that takes a reference.';
+  const sc = SD.photoScene(state, { explicit: photoAdult() });
+  return sc.ok ? '' : sc.reason;
+}
+function photoCost() {
+  const pv = picProv();
+  return pv === 'comfy' ? 'Your PC (ComfyUI) · free' : pv === 'kobold' ? 'Your PC (KoboldCpp) · free' : 'OpenRouter · about $0.03 · counts toward today\'s limit';
+}
+function photoSheet(open) {
+  photoSheetOpen = !!open; photoNote = '';
+  const el = $('photosheet'); if (!el) return;
+  el.hidden = !open; if (open) renderPhotoSheet(); else el.innerHTML = '';
+}
+function renderPhotoSheet() {
+  const el = $('photosheet'); if (!el || !photoSheetOpen) return;
+  const P = photoSet, why = photoWhy(), n = photoList().length;
+  const icon = { '1:1': 'width:18px;height:18px', '2:3': 'width:14px;height:21px', '3:2': 'width:21px;height:14px' };
+  let h = `<div class="pdim" data-ph="close"></div><div class="sheet"><h3><span>📷 Photo of the moment</span><button data-ph="close">✕</button></h3>` +
+    `<div class="sub">A picture of what is going on now: the place, the time, her clothes and mood come from the game. The photo changes nothing in the game.</div>` +
+    `<div class="f">Size</div><div class="seg">${Object.keys(PHOTO_SIZES).map(a => `<button data-phs="${a}" class="${P.aspect === a ? 'on' : ''}"><i style="${icon[a]}"></i>${a}<small>${PHOTO_SIZES[a].join('×')}</small></button>`).join('')}</div>` +
+    `<div class="f">Mode</div><div class="seg two"><button data-phm="solo" class="${P.pair ? '' : 'on'}">👤 Solo<small>only her</small></button><button data-phm="pair" class="${P.pair ? 'on' : ''}">👥 Pair<small>her and the captain</small></button></div>`;
+  if (P.pair && !String(cs().character.playerLooks || '').trim()) h += `<p class="picnote">Your appearance is not filled in (Comms → Character): the picture makes the captain up.</p>`;
+  h += `<button class="tog${P.chat ? ' on' : ''}" data-pht="chat"><b>Show in the chat<small>a preview here in the journal, where you asked for it</small></b><span class="sw2"></span></button>`;
+  if (picAdult()) h += `<button class="tog${P.adult ? ' on' : ''}" data-pht="adult"><b>Allow 18+<small>only what the game has now (her clothes, strip Speed, an intimate moment); drawn on your PC only</small></b><span class="sw2"></span></button>`;
+  h += `<button class="primary go${why ? ' off' : ''}" data-ph="take">Take the photo</button><div class="cost">${photoCost()}</div>`;
+  if (why) h += `<p class="picnote">${esc(why)}</p>`;
+  if (photoNote) h += `<p class="picnote">${esc(photoNote)}</p>`;
+  h += `<button class="glink" data-ph="gallery">🖼 Gallery (${n})</button></div>`;
+  el.innerHTML = h;
+}
+// the photos this browser shows: an 18+ one only while 18+ pictures are drawn on this PC
+function photoList() { return Object.values(photoCache).filter(p => !p.explicit || picAdult()).sort((a, b) => b.created - a.created); }
+function photoHidden() { return Object.values(photoCache).length - photoList().length; }
+function photoFallback(sc) { return `A photo from the ${sc.roomName || (sc.sortie ? 'wreck' : 'ship')}, day ${sc.day}, ${sc.clock}.`; }
+function photoEntry(id) { return journal.find(x => x.k === 'photo' && x.id === id); }
+async function photoTake() {
+  const why = photoWhy(); if (why) { photoNote = ''; renderPhotoSheet(); return; }
+  const pic = herPic(), pair = photoSet.pair, aspect = photoSet.aspect, chat = photoSet.chat;
+  const scene = SD.photoScene(state, { explicit: photoAdult() });
+  const id = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  photoBusy = id; photoSheet(false);
+  if (chat) { journal.push({ k: 'photo', id, wait: 1, a: aspect, p: pair ? 1 : 0, text: '' }); journalSave(); if (journalOpen) renderChatLog(); }
+  try {
+    let ask = { pose: '', caption: '' };
+    if (comp && canSpend()) { ask = await comp.photoAsk(scene, { pair }); addSpend(ask.cost, 'picture'); }
+    const pr = Companion.photoPrompt(cs().character, scene, { aspect, pair, pose: ask.pose });
+    if (!pr.ok) throw new Error(pr.why);
+    // an explicit photo starts from the face's nude base (18+ on the player's PC only; never sent anywhere else)
+    const ref = pr.anatomy && picAdult() && pic.nude ? pic.nude : pic.full || pic.src;
+    const r = await picGen({ prompt: pr.prompt, refs: [ref], seed: 1 + Math.floor(Math.random() * 999999), nude: pr.nude, anatomy: pr.anatomy, aspect });
+    addSpend(r.cost, 'picture');
+    if (!r.src) throw new Error('no picture came back');
+    const full = await picFull(r.src), src = await picShrink(r.src);
+    const rec = { id, src, full, created: Date.now(), caption: ask.caption || photoFallback(scene), g: ask.caption ? 0 : 1, day: scene.day, clock: scene.clock,
+      room: scene.roomName || (scene.sortie ? 'wreck' : ''), sector: scene.sector, aspect, pair, explicit: !!pr.anatomy, face: pic.id || 'builtin', model: picModelName() };
+    photoCache[id] = rec;
+    try { await picStore(st => st.put(rec), 'photos'); } catch (e) {}
+    if (comp) { comp.photoTaken(rec.caption, pair); save(); }
+    const en = photoEntry(id);
+    if (en) { delete en.wait; en.text = rec.caption; if (rec.g) en.g = 1; journalSave(); }
+    else jpush('sys', 'The photo is in the gallery.');
+  } catch (e) {
+    const i = journal.findIndex(x => x.k === 'photo' && x.id === id); if (i >= 0) journal.splice(i, 1);
+    jpush('sys', `The photo failed: ${String(e && e.message || e)}`);
+  }
+  photoBusy = '';
+  if (journalOpen) renderChatLog();
+  renderPhotoSheet();
+}
+function photoMeta(r) { return `<span>Day ${r.day}</span> · ${esc(r.clock)}${r.room ? ` · <span>${esc(r.room)}</span>` : ''}`; }
+function photoMsg(x) {
+  const tag = (a, p) => `<span class="tag">📷 ${esc(a)} · <span>${p ? 'Pair' : 'Solo'}</span></span>`;
+  if (x.wait) { const [w, hh] = PHOTO_SIZES[x.a] || PHOTO_SIZES['2:3']; return `<div class="msg photo her wait"><div class="ph" style="aspect-ratio:${w}/${hh}">⏳<span>Taking the photo…</span><small><span>${x.p ? 'Pair' : 'Solo'}</span> · ${esc(x.a || '')}</small></div></div>`; }
+  const r = photoCache[x.id];
+  if (!r) return picReady ? `<div class="note">The photo is deleted.</div>` : '';
+  if (r.explicit && !picAdult()) return `<div class="msg photo her wait"><div class="phnz">18+<small>shown only with 18+ on and pictures on your PC</small></div></div>`;
+  return `<div class="msg photo her" data-phid="${esc(r.id)}"><div class="ph"><img src="${r.src}" alt="">${tag(r.aspect, r.pair)}<span class="ex">⤢</span></div>` +
+    `<p class="cap"${r.g ? '' : ' data-notr'}>${esc(r.caption)}</p><div class="meta">${photoMeta(r)}</div></div>`;
+}
+// the full view (id) or the gallery ('gallery'); null closes
+function photoShow(what, from) { photoOpen = what; photoFrom = from || ''; photoDel = false; renderPhotoView(); }
+function renderPhotoView() {
+  const el = $('photoview'); if (!el) return;
+  if (!photoOpen) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  if (photoOpen === 'gallery') {
+    const list = photoList(), hid = photoHidden();
+    el.innerHTML = `<div class="pview"><div class="top"><span>🖼 <span>Photos</span> (${list.length})</span><button data-pv="close">✕</button></div>` +
+      (list.length ? `<div class="grid">${list.map(r => `<div class="t" data-phid="${esc(r.id)}"><img src="${r.src}" alt=""><small>${photoMeta(r)}</small></div>`).join('')}</div>`
+        : `<div class="empty">No photos yet. Tap 📷 in the journal to take one.</div>`) +
+      (hid ? `<div class="empty">${hid} 18+ photos are hidden: 18+ is off or pictures are not drawn on your PC.</div>` : '') + `</div>`;
+    return;
+  }
+  const r = photoCache[photoOpen];
+  if (!r) { photoOpen = null; renderPhotoView(); return; }
+  el.innerHTML = `<div class="pview" data-pv="bg"><div class="top"><span>📷 ${photoMeta(r)}${r.sector ? ' · ' + esc(r.sector) : ''}</span>` +
+    `<span>${photoFrom === 'gallery' ? '<button data-pv="gallery">‹</button> ' : ''}<button data-pv="close">✕</button></span></div>` +
+    `<div class="img" data-pv="bg"><img src="${r.full || r.src}" alt=""></div><div class="bot"><p${r.g ? '' : ' data-notr'}>${esc(r.caption)}</p>` +
+    `<small>${esc(r.aspect)} · <span>${r.pair ? 'Pair' : 'Solo'}</span> · ${esc(r.model || '')} · <span>tap outside the photo or ✕ to close</span></small>` +
+    `<div class="btns3"><button data-pv="down">⬇ Save to device</button><button data-pv="gallery">🖼 Gallery</button><button data-pv="del">${photoDel ? 'Tap again to delete' : '🗑 Delete'}</button></div></div></div>`;
+}
+async function photoDelete(id) {
+  delete photoCache[id];
+  try { await picStore(st => st.delete(id), 'photos'); } catch (e) {}
+  if (journalOpen) renderChatLog();
+}
+function photoDownload(r) {
+  const a = document.createElement('a'); a.href = r.full || r.src; a.download = `spacedream-photo-day${r.day}-${String(r.clock).replace(':', '')}.jpg`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function photoClick(e) {
+  const t = e.target;
+  if (photoSheetOpen && t.closest('#photosheet')) {
+    const b = t.closest('[data-ph],[data-phs],[data-phm],[data-pht]'); if (!b) return;
+    if (b.dataset.ph === 'close') photoSheet(false);
+    else if (b.dataset.ph === 'take') photoTake();
+    else if (b.dataset.ph === 'gallery') { photoSheet(false); photoShow('gallery'); }
+    else if (b.dataset.phs) { photoSet.aspect = b.dataset.phs; photoKeep(); renderPhotoSheet(); }
+    else if (b.dataset.phm) { photoSet.pair = b.dataset.phm === 'pair'; photoKeep(); renderPhotoSheet(); }
+    else if (b.dataset.pht) { photoSet[b.dataset.pht] = !photoSet[b.dataset.pht]; photoKeep(); renderPhotoSheet(); }
+    return;
+  }
+  if (photoOpen && t.closest('#photoview')) {
+    const ph = t.closest('[data-phid]'); if (ph) { photoShow(ph.dataset.phid, 'gallery'); return; }
+    const b = t.closest('button[data-pv]'), v = b ? b.dataset.pv : t.dataset.pv;
+    const r = photoCache[photoOpen];
+    if (v === 'close' || v === 'bg') photoShow(null);
+    else if (v === 'gallery') photoShow('gallery');
+    else if (v === 'down' && r) photoDownload(r);
+    else if (v === 'del' && r) { if (!photoDel) { photoDel = true; renderPhotoView(); } else { photoDelete(r.id); photoShow(photoFrom === 'gallery' ? 'gallery' : null); } }
+    return;
+  }
+  const m = t.closest('#chatlog [data-phid]'); if (m) photoShow(m.dataset.phid);
+}
+
 // 0.13.14: «Start nude» is remembered in this browser
 try { picPick.nudeFirst = localStorage.getItem('spacedream.avatar.nudefirst') === '1'; } catch (e) {}
 // 0.13.14: a face is one picked reference (her picture in a bikini, and with 18+ on the PC maybe its nude base) and every look drawn from it
 function picDB() {
   return new Promise((ok, no) => {
     try {
-      const r = indexedDB.open('spacedream-pictures', 2);   // 2 (0.13.2): + 'looks', her pictures in what she wears
-      r.onupgradeneeded = () => { for (const n of ['refs', 'looks']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
+      const r = indexedDB.open('spacedream-pictures', 3);   // 2 (0.13.2): + 'looks', her pictures in what she wears; 3 (0.13.20): + 'photos'
+      r.onupgradeneeded = () => { for (const n of ['refs', 'looks', 'photos']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
       r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
     } catch (e) { no(e); }
   });
@@ -452,7 +602,9 @@ async function picLoad() {
   let id = null; try { id = localStorage.getItem(PICKEY); } catch (e) {}
   picCur = picRefs.find(x => x.id === id) || null;
   try { for (const l of (await picStore(st => st.getAll(), 'looks')) || []) lookCache[l.id] = l; } catch (e) {}
+  try { for (const p of (await picStore(st => st.getAll(), 'photos')) || []) photoCache[p.id] = p; } catch (e) {}
   picReady = true; lookShow();
+  if (journalOpen) renderChatLog();
 }
 // ---------- 0.13.2: her picture in what she wears ----------
 // The look of her visible things (SD.outfitLook) + her reference = one picture, drawn once and kept in this browser;
@@ -1140,6 +1292,8 @@ async function loadModels() {
 // ---------- companion input wiring ----------
 document.addEventListener('click', e => {
   if (e.target.id === 'chatsend') sendChat($('chatin').value, $('chatin'));
+  if (e.target.id === 'chatcam') photoSheet(true);
+  photoClick(e);   // 0.13.20
   if (e.target.id === 'ai-keyshow') { const k = $('ai-key'); k.type = k.type === 'password' ? 'text' : 'password'; e.target.textContent = k.type === 'password' ? 'Show' : 'Hide'; }
   const gb = e.target.closest('[data-give]');
   if (gb) giveGift(gb.dataset.give);
@@ -1149,6 +1303,7 @@ document.addEventListener('click', e => {
   if (mb) memAction(mb.dataset.mem, mb.dataset.id);
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && (photoOpen || photoSheetOpen)) { if (photoOpen) photoShow(null); else photoSheet(false); return; }
   if (e.key !== 'Enter' || e.shiftKey) return;
   if (e.target.id === 'chatin') { e.preventDefault(); sendChat(e.target.value, e.target); }
 });

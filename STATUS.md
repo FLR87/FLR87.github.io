@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.13.19.190** · a picture address off this PC goes over https (the phone tunnel) · 2026-12-05
+Build: **0.13.20.194** · a photo of the moment (📷 in the journal) · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.13.19) at a glance
+## The game today (0.13.20) at a glance
+- **A photo of the moment (0.13.20, mockup approved 05.12):** 📷 by «Send» in the journal opens a sheet like the owner's «Auto-selfie» example: size 1:1 / 2:3 / 3:2 (1024², 832×1248, 1248×832), Solo / Pair (with the captain from «Your appearance»), «Show in the chat», «Allow 18+» (only with 18+ on and pictures on the player's PC), the cost line, the gallery. The game gives the facts (`photoScene`: place and room, clock and watch, sector, what she wears now less what strip Speed took off, the activity, her mood; an intimate photo only during an intimate activity she said yes to; never explicit while she is drunk); one short call (`[TASK:PHOTO]`) gives a pose and a 1-2 sentence caption in the chat language (filtered: a pose never undresses her); the code builds the picture prompt (`photoPrompt`) and the face in use draws it. A waiting preview stands in the chat where it was asked for, then the photo with its caption; a tap opens it full screen (save to device, gallery, delete with a second tap), ✕ or a tap outside closes. Kept in the browser (IndexedDB store `photos`, never the save); her memory notes that a photo was taken. Nothing in the game changes.
 - **The phone tunnel address (0.13.19, owner 05.12):** the owner typed the trycloudflare host over the default and kept `http://`; an https page cannot reach plain http, so «not reachable». `fixUrl` (ComfyUI and KoboldCpp addresses): an address off this PC / home network always goes over https, no scheme gets one by the same rule, a trycloudflare host loses a port; local addresses stay as typed.
 - **Draw ahead (0.13.18, preview approved 05.12):** with pictures on the player's PC her card has «Draw ahead (your PC)» (off by default, remembered) and «At most per session» 10 / 30 / 100 / no limit. While the page is open, every 3 s, when nothing else is drawing, the PC draws the next look of the queue for the face in use: what she wears now, each of her things put on over it, each worn thing taken off (`outfitAhead` in logic: never past her limits, explicit things only with 18+ on the PC, the wardrobe left as it was), then a second version of looks that have one. A picture the player asks for goes first (the queue waits); an error stops it and says why; the status line shows done / limit, the queue and the look being drawn. The game does not remember past outfits yet (a later idea).
 - **Export / import of faces (0.13.17, preview approved 05.12):** under the faces list «Export all faces» (one `.spacedream-pics` file, its size shown) and «Import from a file» (adds, never replaces); the face screen has «Export this face». The file is JSON `{ format: 'spacedream-pics', v: 1, made, faces, looks }`: pictures (`src` / `full` / `nude`), seed, model, looks text, name, look labels and the explicit mark; never the save, keys or settings. A warning shows when the pictures include 18+ ones. Import checks every picture is an image data URL; a known face keeps its name (gets a missing nude base / full picture), a known look gets the new versions as older ones (up to 12), the same picture is never stored twice; the note says what was added and what was already here.
@@ -60,6 +61,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
+- Queued (owner 05.12, not started): her cabin invite and the first intimacy were cut off when a workbench craft finished and the watch changed — she put him out; the retry then failed on dice. Check how `tick` clears `together.scene` when the ship works and whether her own invite should hold the yes. Next after 0.13.20.
+- Photos next: 0.13.21 photos in the faces export / import; later maybe she sends a photo herself at a special moment (with a limit), a captain face reference.
 - Faces next (owner 05.12, agreed plan): 0.13.16 ✓ the face screen; 0.13.17 ✓ export / import of a face or of all pictures to one file (`.spacedream-pics`, JSON with the pictures inside; never inside the save; a warning about 18+ pictures; import merges, no duplicates) — the «prefab» for the phone; 0.13.18 ✓ «Draw ahead»: the PC draws likely looks while idle (worn sets, each new item, try-on / 18+ looks, a second version), off by default, with a limit, paused by any picture the player asks for. Maybe a non-18+ pack of the built-in Lyra on the site later; never an 18+ one.
 - Richer intimate scenes (owner 05.12, screenshot of a chat with deepseek-v4-flash): with 18+ on, explicit scenes come out short and dry (215 of 1500 tokens, ended by the model; not the brief mode, which a check already turns off) and the model avoids some words. Ideas: an 18+ scene-style block in `buildPrompt` when the line is intimate (a check of an intimate kind, `closeNow`, an adult activity): sensory detail, her feelings and body reactions, pacing, explicit words allowed, a longer reply; maybe a per-mode model choice (a less reserved model for 18+ scenes) and a check that the hard bans stay in code. Not started.
 - Big screens (owner 05.12): on a 2K monitor the game is a narrow phone column with small text and the avatar window snaps to the phone column's side; a big-screen layout some day (wider column or two panes, larger type). Not urgent.
@@ -121,6 +124,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.13.20 — a photo of the moment (owner 05.12, mockup approved)
+- logic `photoScene` / `PHOTO`; companion `photoFacts`, `photoAskPrompt`, `parsePhoto`, `photoPrompt`, `photoAsk` / `photoTaken`, sizes in `comfyWorkflow` / `koboldImageGen` / `imageGen`; UI `photoSheet`, `photoTake`, `photoMsg` (journal kind `photo`), `renderPhotoView` (full view and gallery), IndexedDB version 3 with `photos`. Tests: logic 233 (+1), companion 97 (+1), i18n 13; browser test `ui.photo` (new).
 
 ## 0.13.19 — https for the tunnel address (owner 05.12)
 - `companion.js` `fixUrl` (used by `cbase` / `kbase`). Tests: companion 96 (+1).

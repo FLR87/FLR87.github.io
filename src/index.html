@@ -113,6 +113,45 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .chatlog{max-height:52vh;min-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px}
 .msg{padding:8px 10px;border-radius:10px;font-size:14px;max-width:88%;white-space:pre-wrap;word-wrap:break-word}
 .msg.me{align-self:flex-end;background:#16413f}
+/* 0.13.20: a photo of the moment: the preview in the journal, the sheet, the full view and the gallery */
+.chatin .cam{flex:none;min-width:46px;font-size:20px;padding:0}
+.msg.photo{padding:6px;max-width:48%;width:48%;align-self:flex-start;background:var(--panel2);cursor:pointer}
+.msg.photo .ph{position:relative;border-radius:8px;overflow:hidden;background:#0b0e17}
+.msg.photo .ph img{display:block;width:100%;height:auto}
+.msg.photo .ph .tag{position:absolute;left:6px;top:6px;background:#0b0e17cc;border-radius:6px;padding:1px 6px;font-size:10.5px;color:var(--dim)}
+.msg.photo .ph .ex{position:absolute;right:6px;bottom:6px;background:#0b0e17cc;border-radius:6px;padding:2px 6px;font-size:12px}
+.msg.photo .cap{font-size:12.5px;margin:6px 2px 0;font-style:italic;color:#d8d2ee;white-space:normal}
+.msg.photo .meta{font-size:10.5px;color:var(--dim);margin:3px 2px 0;white-space:normal}
+.msg.photo.wait{cursor:default}.msg.photo.wait .ph,.phnz{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--dim);font-size:12px;text-align:center;background:repeating-linear-gradient(135deg,#1a2133 0 10px,#151b2b 10px 20px)}
+.phnz{color:#c9a0ff;font-weight:700;aspect-ratio:2/3;border-radius:8px}
+#photosheet .pdim{position:fixed;inset:0;background:#0009;z-index:79}
+.sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;z-index:80;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:12px 14px 18px;box-shadow:0 -10px 30px #000a;max-height:92vh;overflow:auto}
+.sheet h3{margin:0 0 2px;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.sheet h3 button{min-width:40px;padding:4px 8px}
+.sheet .sub{font-size:12px;color:var(--dim);margin-bottom:4px}
+.sheet .f{font-size:12px;color:var(--dim);margin:10px 0 5px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.seg.two{grid-template-columns:1fr 1fr}
+.seg button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font-size:13px}
+.seg button.on{border-color:var(--accent);background:#16413f}
+.seg button i{display:block;border:2px solid currentColor;border-radius:3px;opacity:.8}
+.seg button small{font-size:10.5px;color:var(--dim)}
+.sheet .go{width:100%;margin-top:12px;padding:12px;font-size:15px}
+.sheet .cost{text-align:center;font-size:11.5px;color:var(--dim);margin-top:6px}
+.sheet .glink{width:100%;margin-top:10px;background:none;border:1px solid var(--line)}
+.pview{position:fixed;inset:0;z-index:90;background:#05070c;display:flex;flex-direction:column;max-width:480px;margin:0 auto}
+.pview .top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;font-size:13px;color:var(--dim)}
+.pview .top button{min-width:44px}
+.pview .img{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 8px}
+.pview .img img{max-width:100%;max-height:100%;border-radius:10px}
+.pview .bot{padding:10px 14px 16px}
+.pview .bot p{margin:0 0 4px;font-style:italic;font-size:14px}
+.pview .bot small{color:var(--dim);font-size:11.5px}
+.pview .bot .btns3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
+.pview .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 10px 14px;align-content:start}
+.pview .grid .t{border-radius:8px;overflow:hidden;background:#0b0e17;position:relative;aspect-ratio:2/3;cursor:pointer}
+.pview .grid .t img{width:100%;height:100%;object-fit:cover}
+.pview .grid .t small{position:absolute;left:4px;bottom:4px;background:#0b0e17cc;border-radius:6px;padding:0 5px;font-size:10px;color:var(--dim)}
+.pview .empty{color:var(--dim);font-size:13px;padding:20px;text-align:center}
 .msg.her{align-self:flex-start;background:var(--panel2)}
 .msg.her b{color:#c9b8ff;font-weight:600;margin-right:4px}
 .typing{opacity:.7;font-style:italic}
@@ -287,9 +326,10 @@ td,th{padding:4px 3px}
     <div class="jhead" id="jhead"><div class="ava" id="ava" data-notr>K</div><div style="flex:1;min-width:0"><b id="jname" data-notr></b><div id="jstat" class="jstat"></div><div id="jwear" class="jwear"></div></div><button id="jclose" aria-label="Close">▾</button></div>
     <div id="chatlog" class="chatlog jfeed"></div>
     <div class="hint" id="hint"></div>
-    <div class="chatin"><textarea id="chatin" rows="1" maxlength="2000" placeholder="Reply…"></textarea><button id="chatsend" class="primary">Send</button></div>
+    <div class="chatin"><textarea id="chatin" rows="1" maxlength="2000" placeholder="Reply…"></textarea><button id="chatcam" class="cam" title="Photo of the moment">📷</button><button id="chatsend" class="primary">Send</button></div>
     <div id="chatstatus" class="jstatus"></div>
   </section>
+  <div id="photosheet" hidden></div><div id="photoview" hidden></div>
   <div id="avatar" class="avw" hidden></div>
   <div id="avatarx" class="avx" hidden></div>
   <nav>

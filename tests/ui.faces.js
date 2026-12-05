@@ -31,8 +31,8 @@ const LOOKS = [
     const seed = await ctx.newPage();
     await seed.addInitScript(v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('spacedream.uilang', 'en'); localStorage.setItem('spacedream.save', v); localStorage.setItem('spacedream.avatar.ref', 'pface1'); sessionStorage.setItem('seeded', '1'); } }, SD.serialize(game(adult)));
     await seed.goto(url); await seed.waitForTimeout(500);
-    await seed.evaluate(([f, ls]) => new Promise(ok => { const r = indexedDB.open('spacedream-pictures', 2);
-      r.onupgradeneeded = () => { for (const n of ['refs', 'looks']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
+    await seed.evaluate(([f, ls]) => new Promise(ok => { const r = indexedDB.open('spacedream-pictures', 3);
+      r.onupgradeneeded = () => { for (const n of ['refs', 'looks', 'photos']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
       r.onsuccess = () => { const tx = r.result.transaction(['refs', 'looks'], 'readwrite'); tx.objectStore('refs').put(f); for (const l of ls) tx.objectStore('looks').put(l); tx.oncomplete = () => { r.result.close(); ok(); }; }; }), [FACE, LOOKS]);
     await seed.close();
     const p = await ctx.newPage();
@@ -56,8 +56,8 @@ const LOOKS = [
   const seed = await ctx.newPage();
   await seed.addInitScript(v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('spacedream.uilang', 'en'); localStorage.setItem('spacedream.save', v); localStorage.setItem('spacedream.avatar.ref', 'pface1'); sessionStorage.setItem('seeded', '1'); } }, SD.serialize(game(true)));
   await seed.goto(url); await seed.waitForTimeout(500);
-  await seed.evaluate(([f, ls]) => new Promise(ok => { const r = indexedDB.open('spacedream-pictures', 2);
-    r.onupgradeneeded = () => { for (const n of ['refs', 'looks']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
+  await seed.evaluate(([f, ls]) => new Promise(ok => { const r = indexedDB.open('spacedream-pictures', 3);
+    r.onupgradeneeded = () => { for (const n of ['refs', 'looks', 'photos']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
     r.onsuccess = () => { const tx = r.result.transaction(['refs', 'looks'], 'readwrite'); tx.objectStore('refs').put(f); for (const l of ls) tx.objectStore('looks').put(l); tx.oncomplete = () => { r.result.close(); ok(); }; }; }), [FACE, LOOKS]);
   await seed.close();
   const p = await ctx.newPage();

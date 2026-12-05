@@ -4377,6 +4377,44 @@ test('0.13.6: modestOf — the nearest modest thing of the same kind, in English
   assert.strictEqual(m('lace', 'neck'), null, 'nothing modest left: not drawn');
 });
 
+test('0.13.20 photoScene: only the game\'s facts — the place, the clock, her clothes less what strip Speed took off; 18+ only with the toggle, never drunk; nothing changes', () => {
+  const s = SD.newGame(5);
+  const jacket = SD.addItem(s, 'craft.top', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Teal flight jacket', tags: SD.CRAFT.cats.top.tags.concat(['handmade']), named: true, looks: 'a teal flight jacket' });
+  const lace = SD.addItem(s, 'craft.lingerie', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 40, name: 'Silk Whisper', looks: 'black silk lingerie', tags: SD.CRAFT.cats.lingerie.tags.concat(['handmade']), named: true });
+  SD.wardrobe(s).her.top = jacket.id; SD.wardrobe(s).her.underwear = lace.id;
+  const before = SD.serialize(s);
+  let p = SD.photoScene(s, { explicit: true });
+  assert.ok(p.ok && p.clock === '06:00' && p.watch === 'morning' && p.room === 'galley' && /station/.test(p.outside));
+  assert.ok(!p.explicit && !p.look.explicit && p.look.words.some(w => /teal flight jacket/.test(w)), '18+ off: no explicit photo even when asked');
+  s.companion.settings.adult = true;
+  p = SD.photoScene(s, { explicit: true });
+  assert.ok(p.explicit && p.look.explicit && p.look.words.some(w => /black silk lingerie/.test(w)));
+  assert.ok(!SD.photoScene(s, {}).explicit, 'the toggle off: modest');
+  // strip Speed: her jacket is off, the rest stays
+  SD.together(s).strip = { hand: 2, off: { her: ['top'], you: [] }, over: false };
+  p = SD.photoScene(s, { explicit: true });
+  assert.ok(!p.look.words.some(w => /jacket/.test(w)) && p.bare.includes('top') && !p.nude && p.stripOff.includes('Teal flight jacket'));
+  assert.ok(SD.photoScene(s, {}).covered, 'without 18+ a bare top is covered, not drawn');
+  SD.together(s).strip.off.her = ['top', 'bottom', 'underwear', 'feet'];
+  assert.ok(SD.photoScene(s, { explicit: true }).nude);
+  // drunk: never explicit (the consent line)
+  SD.tipsy(s).her = 70;
+  p = SD.photoScene(s, { explicit: true });
+  assert.ok(p.drunk && !p.explicit && !p.nude && p.covered);
+  SD.tipsy(s).her = 0; delete SD.together(s).strip;
+  // an intimate activity she said yes to is the only intimate photo
+  s.act = { type: 'together', key: 'love', elapsed: 0, duration: 60, outcome: 'success' };
+  p = SD.photoScene(s, { explicit: true });
+  assert.ok(p.intimate && p.nude && p.room === 'hers' && p.activity === 'Make love');
+  s.act = null;
+  assert.ok(!SD.photoScene(s, { explicit: true }).intimate);
+  s.encounter = { stage: 'open' };
+  assert.ok(!SD.photoScene(s, {}).ok, 'not during trouble');
+  s.encounter = null;
+  const after = JSON.parse(SD.serialize(s)), b = JSON.parse(before);
+  assert.deepStrictEqual(after.wardrobe, b.wardrobe, 'the wardrobe is untouched');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

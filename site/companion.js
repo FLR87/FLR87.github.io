@@ -737,8 +737,78 @@
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions, the same pose and the same plain dark navy background. Nothing else changes. ` +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light.' };
   }
+  // ---------- 0.13.20: a photo of the moment ----------
+  // The game gives the facts (logic photoScene); one short call gives a pose and a caption; the code builds the picture
+  // prompt itself, so clothes and nudity come only from the game. Nothing here changes the game.
+  const PHOTO_MOOD = { happy: 'smiling warmly', playful: 'a playful grin', excited: 'bright excited eyes, a wide smile', tired: 'tired eyes, a soft smile', sad: 'a quiet thoughtful look',
+    annoyed: 'a wry, slightly annoyed look', worried: 'a worried look', calm: 'a calm slight smile', flirty: 'a teasing smile', focused: 'a focused look' };
+  function photoFacts(c, s, pair) {
+    return [`Place: ${s.location}; ${s.roomName ? 'in the ' + s.roomName : ''} (${s.setting}); ${s.outside || ''}.`, `Time: day ${s.day}, ${s.clock}, the ${s.watch} watch; sector ${s.sector}.`,
+      s.activity ? `What they are doing now: ${s.activity.toLowerCase()}${s.intimate ? ' (an intimate moment she agreed to)' : ''}.` : 'What they are doing now: nothing special, a pause in the ship\'s day.',
+      `Her mood: ${s.mood}; energy ${s.energy}/100, stress ${s.stress}/100${s.tipsy !== 'sober' ? `; she is ${s.tipsy}` : ''}.`,
+      pair ? 'In the photo: her and the captain together (the photo is taken at arm\'s length or by the ship\'s camera).' : 'In the photo: only her; the captain takes the photo.'].join('\n');
+  }
+  function photoAskPrompt(c, s, opt, lines, lang) {
+    const pair = !!(opt && opt.pair), name = (c && c.name) || 'the companion';
+    return [
+      { role: 'system', content: `[TASK:PHOTO] You compose a candid photo of a moment in a space-mining game and write its caption. ${name} is the companion, an adult woman; the captain is an adult. ` +
+        'Use ONLY the facts given and the recent lines: do not add people, things, places or events. ' +
+        `pose: one English sentence (at most 35 words) about ${pair ? `how ${name} and the captain are placed together` : `${name}'s pose`}, the expression, what the hands do, where in the place; never mention clothes or nudity; ` +
+        (s.intimate ? 'the moment is intimate and tender: they may be close, embracing. ' : 'nothing sexual. ') +
+        `caption: one or two short sentences in ${lang || 'English'}, like the caption under a photo in a shared album: third person, the place and the moment, warm and plain. ` +
+        'All people are adults. Answer with JSON only: {"pose":"…","caption":"…"}' },
+      { role: 'user', content: photoFacts(c, s, pair) + (lines ? `\n\nThe last lines of their talk:\n${lines}` : '') },
+    ];
+  }
+  function parsePhoto(raw, s) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try {
+      const j = JSON.parse(m[0]);
+      const clean = (t, n) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').replace(/^["«]|["»]$/g, '').trim().slice(0, n) : '');
+      const r = { pose: clean(j.pose, 260), caption: clean(j.caption, 300) };
+      for (const k of ['pose', 'caption']) if (r[k] && (!checkText(r[k]).ok || MINOR_EN.test(r[k]) || MINOR_CYR.test(r[k]))) r[k] = '';
+      // a pose never brings clothes off on its own: without an explicit photo, sexual words drop it to the default pose
+      if (r.pose && !(s && s.explicit) && (SEXUAL_EN.test(r.pose) || SEXUAL_CYR.test(r.pose))) r.pose = '';
+      return r.pose || r.caption ? r : null;
+    } catch (e) { return null; }
+  }
+  // the picture prompt: { ok, prompt, nude, anatomy } (aspect '1:1' | '2:3' | '3:2'; pair: the captain too; pose from parsePhoto)
+  function photoPrompt(c, s, opt) {
+    opt = opt || {};
+    if (!s || !s.ok) return { ok: false, why: (s && s.reason) || 'No moment to photograph.' };
+    if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
+    const pair = !!opt.pair, L = s.look || { kind: 'usual', parts: [], words: [] }, age = Math.floor(Number(c.age));
+    let wear;
+    if (s.nude) wear = 'She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals, nothing on her body, barefoot.';
+    else {
+      const what = L.kind === 'usual' ? String(c.appearance || '').trim() || 'a plain work jumpsuit' : L.words.join(', ');
+      if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
+      wear = L.kind === 'usual' ? `She wears her usual clothes: ${what.slice(0, 400)}` : `She wears: ${what.slice(0, 600)}.` + (L.explicit ? ' She wears only what is listed, nothing else.' : '');
+      if (L.kind !== 'usual' && !L.parts.some(p => p.slot === 'feet')) wear += ' Barefoot.';
+      if (s.explicit && s.bare && s.bare.length) wear += (s.bare.includes('top') ? ' Her top is off: topless, bare breasts with natural nipples.' : '') + (s.bare.includes('underwear') ? ' Nothing below the waist: natural anatomically correct female genitals.' : s.bare.includes('bottom') ? ' Her trousers are off: only her underwear below the waist.' : '');
+      else if (s.covered) wear += ' A soft blanket is wrapped around her body; only her shoulders, arms and legs are bare.';
+    }
+    if (s.sortie) wear = 'She wears a worn space suit with a helmet, the visor clear so her face is well seen.';
+    const pose = opt.pose || `A relaxed natural pose, ${PHOTO_MOOD[s.mood] || PHOTO_MOOD.calm}, ${pair ? 'the two of them close together, looking at the camera' : 'looking at the camera'}.`;
+    let capt = '';
+    if (pair) {
+      const looks = String(c.playerLooks || '').trim();
+      if (looks && (!checkText(looks).ok || MINOR_EN.test(looks) || MINOR_CYR.test(looks))) return { ok: false, why: 'The captain\'s appearance contains content that is not allowed.' };
+      const cw = (s.captain || []).join(', ');
+      if (cw && !checkText(cw).ok) return { ok: false, why: 'The captain\'s clothes contain content that is not allowed.' };
+      capt = ` With her is the captain, an adult${looks ? ': ' + looks.slice(0, 400) : ' with short dark hair'}. ` +
+        (s.sortie ? 'The captain is in a space suit too.' : s.nude && s.intimate ? 'The captain is naked too.' : `The captain wears ${cw ? cw.slice(0, 300) : 'a plain ship work jumpsuit'}.`) + ' Only the two of them in the photo.';
+    }
+    const frame = { '1:1': 'A waist-up photo', '2:3': 'A full-body photo, head to feet in frame', '3:2': 'A wide photo showing the place around ' + (pair ? 'them' : 'her') }[opt.aspect] || 'A full-body photo';
+    const explicitPic = !!(s.nude || (s.explicit && (L.explicit || (s.bare && s.bare.length))));
+    return { ok: true, nude: !!s.explicit, anatomy: explicitPic,
+      prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions. ${wear}${capt} ` +
+        `Pose: ${pose} ${frame}. Setting: ${s.setting}${s.outside ? '; ' + s.outside : ''}. ${s.light.charAt(0).toUpperCase() + s.light.slice(1)}. ` +
+        'Candid realistic photo, sharp detailed face with clear natural eyes, natural skin texture, no text, no watermark.' };
+  }
   // A request to the image endpoint; refs are data URLs. Returns { src: data URL, cost, seed }.
-  async function imageGen({ key, model, prompt, refs, seed, aspect, resolution }) {
+  async function imageGen({ key, model, prompt, refs, seed, aspect, resolution }) {   // aspect: '2:3' (default), '1:1', '3:2'
     if (!key) throw new Error('No OpenRouter API key set.');
     const body = { model: model || PIC.model, prompt, aspect_ratio: aspect || PIC.aspect, resolution: resolution || PIC.resolution, output_format: 'jpeg' };
     if (seed != null) body.seed = seed;
@@ -771,9 +841,9 @@
   };
   function kbase(url) { return fixUrl(url, 'http://localhost:5001').replace(/\/(v1|api|sdapi)(\/.*)?$/, ''); }
   // nude: 18+ is on (the game decides; the hard bans are checked before any prompt is made)
-  async function koboldImageGen({ url, preset, prompt, refs, seed, nude }) {
-    const P = KPIC.presets[preset] || KPIC.presets.kontext;
-    const body = { prompt, negative_prompt: KPIC.negative + (nude ? '' : ', ' + KPIC.dressed), width: KPIC.w, height: KPIC.h, steps: P.steps, cfg_scale: P.cfg, seed: seed != null ? seed : -1, sampler_name: 'default' };
+  async function koboldImageGen({ url, preset, prompt, refs, seed, nude, aspect }) {
+    const P = KPIC.presets[preset] || KPIC.presets.kontext, wh = { '1:1': [640, 640], '3:2': [768, 512] }[aspect] || [KPIC.w, KPIC.h];
+    const body = { prompt, negative_prompt: KPIC.negative + (nude ? '' : ', ' + KPIC.dressed), width: wh[0], height: wh[1], steps: P.steps, cfg_scale: P.cfg, seed: seed != null ? seed : -1, sampler_name: 'default' };
     if (P.guidance != null) body.distilled_guidance = P.guidance;
     if (P.ref && refs && refs.length) body.extra_images = refs.slice(0, 4);
     let r;
@@ -797,7 +867,7 @@
   // ComfyUI started with --enable-cors-header). The game finds the models in it (/object_info) and builds the workflow
   // itself: Qwen Image Edit (GGUF, optional Lightning LoRA) or Flux Kontext (GGUF). Free; the game's checks stay the same.
   const COMFY = {
-    w: 832, h: 1248, poll: 1500, timeout: 15 * 60 * 1000,
+    w: 832, h: 1248, sizes: { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] }, poll: 1500, timeout: 15 * 60 * 1000,
     negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
     dressed: 'nudity, nsfw, naked, topless, nipples',
     installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8,
@@ -873,8 +943,9 @@
   function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
   // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
   // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
-  function comfyWorkflow(d, { prompt, seed, image, nude, anatomy }) {
-    const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = COMFY.w, H = COMFY.h, sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
+  function comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect }) {
+    const wh = COMFY.sizes[aspect] || [COMFY.w, COMFY.h];
+    const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = wh[0], H = wh[1], sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
     const g = {}, out = { save: { class_type: 'SaveImage', inputs: { images: ['dec', 0], filename_prefix: 'spacedream' } } };
     g.unet = { class_type: 'UnetLoaderGGUF', inputs: { unet_name: d.unet } };
     g.vae = { class_type: 'VAELoader', inputs: { vae_name: d.vae } };
@@ -947,7 +1018,7 @@
     return new Blob([a], { type: m[1] });
   }
   function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
-  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy }) {
+  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect }) {
     const d = await comfyDetect(url), base = cbase(url);
     let image = '';
     if (refs && refs[0]) {
@@ -958,7 +1029,7 @@
       if (!r.ok) throw await readError(r, 'ComfyUI upload');
       const j = await r.json(); image = (j.subfolder ? j.subfolder + '/' : '') + j.name;
     }
-    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude, anatomy })), client_id: 'spacedream' }) });
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect })), client_id: 'spacedream' }) });
     if (!r.ok) {
       let msg = 'ComfyUI error ' + r.status;
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
@@ -1114,6 +1185,7 @@
           const keys = (sys.match(/list: (.*?)\. /) || [, ''])[1].split(', ').map(x => x.split(' ')[0]);
           return { text: JSON.stringify(stubCraftMap(last.split('\n')[0].replace(/^Idea: /, ''), keys)), cost: 0, tokens: 0 };
         }
+        if (sys.startsWith('[TASK:PHOTO]')) return { text: JSON.stringify({ pose: 'She leans on the nearest rail and smiles at the camera, one hand pushing her hair back.', caption: 'A quiet moment aboard.' }), cost: 0, tokens: 0 };
         if (sys.startsWith('[TASK:CRAFTNAME]')) {
           const kind = (last.match(/Kind: ([^.]+)\./) || [, 'thing'])[1], from = (last.match(/Made from: ([^.]+)\./) || [, ''])[1];
           return { text: JSON.stringify({ name: `Handmade ${kind}`, desc: `Made by hand from ${from}.`, looks: `A small handmade ${kind} of ${from}.` }), cost: 0, tokens: 0 };
@@ -1226,6 +1298,21 @@
       remember('assistant', x.her, { react: true, npc: e.npc.id });
       if (e.talk === 'meet') addFact(mem, `My first impression of ${e.npc.name}, the ${e.npc.role} at ${e.npc.station}: ${x.her}`);
       return { npc: x.npc, her: x.her, cost: r.cost || 0, usage: usageOf(r) };
+    }
+
+    // 0.13.20: a pose and a caption for a photo of the moment (one short call); null pose / caption on any trouble.
+    // What the photo shows goes to her memory as an event (she knows a photo was taken), never into the game state.
+    async function photoAsk(scene, opt) {
+      const lines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-4)
+        .map(m => Object.assign({}, m, { text: m.text.length > 200 ? m.text.slice(0, 200) + '…' : m.text })));
+      let r;
+      try { r = await llm.complete(photoAskPrompt(c, scene, opt, lines, settings.lang), { maxTokens: 260, temperature: 0.8 }); }
+      catch (e) { return { pose: '', caption: '', cost: 0, error: e.message }; }
+      const p = parsePhoto(r.text, scene) || { pose: '', caption: '' };
+      return Object.assign(p, { cost: r.cost || 0, usage: usageOf(r) });
+    }
+    function photoTaken(caption, pair) {
+      remember('event', `The captain took a photo${pair ? ' of the two of you together' : ' of you'}${caption ? ': ' + caption : ''}.`);
     }
 
     // Her combat one-liners for this fight (one call); falls back to defaults on any trouble.
@@ -1372,7 +1459,7 @@
       return { cost };
     }
 
-    return { chat, react, report, npcExchange, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, react, report, npcExchange, photoAsk, photoTaken, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -1422,7 +1509,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

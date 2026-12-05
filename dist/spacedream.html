@@ -113,6 +113,45 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .chatlog{max-height:52vh;min-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px}
 .msg{padding:8px 10px;border-radius:10px;font-size:14px;max-width:88%;white-space:pre-wrap;word-wrap:break-word}
 .msg.me{align-self:flex-end;background:#16413f}
+/* 0.13.20: a photo of the moment: the preview in the journal, the sheet, the full view and the gallery */
+.chatin .cam{flex:none;min-width:46px;font-size:20px;padding:0}
+.msg.photo{padding:6px;max-width:48%;width:48%;align-self:flex-start;background:var(--panel2);cursor:pointer}
+.msg.photo .ph{position:relative;border-radius:8px;overflow:hidden;background:#0b0e17}
+.msg.photo .ph img{display:block;width:100%;height:auto}
+.msg.photo .ph .tag{position:absolute;left:6px;top:6px;background:#0b0e17cc;border-radius:6px;padding:1px 6px;font-size:10.5px;color:var(--dim)}
+.msg.photo .ph .ex{position:absolute;right:6px;bottom:6px;background:#0b0e17cc;border-radius:6px;padding:2px 6px;font-size:12px}
+.msg.photo .cap{font-size:12.5px;margin:6px 2px 0;font-style:italic;color:#d8d2ee;white-space:normal}
+.msg.photo .meta{font-size:10.5px;color:var(--dim);margin:3px 2px 0;white-space:normal}
+.msg.photo.wait{cursor:default}.msg.photo.wait .ph,.phnz{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--dim);font-size:12px;text-align:center;background:repeating-linear-gradient(135deg,#1a2133 0 10px,#151b2b 10px 20px)}
+.phnz{color:#c9a0ff;font-weight:700;aspect-ratio:2/3;border-radius:8px}
+#photosheet .pdim{position:fixed;inset:0;background:#0009;z-index:79}
+.sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;z-index:80;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:12px 14px 18px;box-shadow:0 -10px 30px #000a;max-height:92vh;overflow:auto}
+.sheet h3{margin:0 0 2px;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.sheet h3 button{min-width:40px;padding:4px 8px}
+.sheet .sub{font-size:12px;color:var(--dim);margin-bottom:4px}
+.sheet .f{font-size:12px;color:var(--dim);margin:10px 0 5px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.seg.two{grid-template-columns:1fr 1fr}
+.seg button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font-size:13px}
+.seg button.on{border-color:var(--accent);background:#16413f}
+.seg button i{display:block;border:2px solid currentColor;border-radius:3px;opacity:.8}
+.seg button small{font-size:10.5px;color:var(--dim)}
+.sheet .go{width:100%;margin-top:12px;padding:12px;font-size:15px}
+.sheet .cost{text-align:center;font-size:11.5px;color:var(--dim);margin-top:6px}
+.sheet .glink{width:100%;margin-top:10px;background:none;border:1px solid var(--line)}
+.pview{position:fixed;inset:0;z-index:90;background:#05070c;display:flex;flex-direction:column;max-width:480px;margin:0 auto}
+.pview .top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;font-size:13px;color:var(--dim)}
+.pview .top button{min-width:44px}
+.pview .img{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 8px}
+.pview .img img{max-width:100%;max-height:100%;border-radius:10px}
+.pview .bot{padding:10px 14px 16px}
+.pview .bot p{margin:0 0 4px;font-style:italic;font-size:14px}
+.pview .bot small{color:var(--dim);font-size:11.5px}
+.pview .bot .btns3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
+.pview .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 10px 14px;align-content:start}
+.pview .grid .t{border-radius:8px;overflow:hidden;background:#0b0e17;position:relative;aspect-ratio:2/3;cursor:pointer}
+.pview .grid .t img{width:100%;height:100%;object-fit:cover}
+.pview .grid .t small{position:absolute;left:4px;bottom:4px;background:#0b0e17cc;border-radius:6px;padding:0 5px;font-size:10px;color:var(--dim)}
+.pview .empty{color:var(--dim);font-size:13px;padding:20px;text-align:center}
 .msg.her{align-self:flex-start;background:var(--panel2)}
 .msg.her b{color:#c9b8ff;font-weight:600;margin-right:4px}
 .typing{opacity:.7;font-style:italic}
@@ -287,9 +326,10 @@ td,th{padding:4px 3px}
     <div class="jhead" id="jhead"><div class="ava" id="ava" data-notr>K</div><div style="flex:1;min-width:0"><b id="jname" data-notr></b><div id="jstat" class="jstat"></div><div id="jwear" class="jwear"></div></div><button id="jclose" aria-label="Close">▾</button></div>
     <div id="chatlog" class="chatlog jfeed"></div>
     <div class="hint" id="hint"></div>
-    <div class="chatin"><textarea id="chatin" rows="1" maxlength="2000" placeholder="Reply…"></textarea><button id="chatsend" class="primary">Send</button></div>
+    <div class="chatin"><textarea id="chatin" rows="1" maxlength="2000" placeholder="Reply…"></textarea><button id="chatcam" class="cam" title="Photo of the moment">📷</button><button id="chatsend" class="primary">Send</button></div>
     <div id="chatstatus" class="jstatus"></div>
   </section>
+  <div id="photosheet" hidden></div><div id="photoview" hidden></div>
   <div id="avatar" class="avw" hidden></div>
   <div id="avatarx" class="avx" hidden></div>
   <nav>
@@ -2493,6 +2533,8 @@ I18N.add('ru', {"‹ Back to her look": "‹ Назад к её виду", "Name
 I18N.add('ru', {"Export all faces": "Экспортировать все лица", "one file · about {#n} MB": "один файл · примерно {n} МБ", "There is nothing to export yet.": "Пока нечего экспортировать.", "Import from a file": "Импортировать из файла", "adds, never replaces": "добавляет, ничего не заменяет", "The file holds 18+ pictures (nude bases, explicit looks). Keep it private. The game save never holds pictures.": "Файл содержит 18+ картинки (обнажённые основы, откровенные образы). Храни его у себя. Сейв игры картинок никогда не содержит.", "Reading the file…": "Читаю файл…", "This file is not a SpaceDream pictures file.": "Это не файл картинок SpaceDream.", "Imported: {#n} faces, {#m} looks, {#k} pictures; {#j} were already here.": "Импортировано: лиц {n}, образов {m}, картинок {k}; {j} уже были.", "Export this face": "Экспортировать это лицо", "its pictures and looks · about {#n} MB": "картинки и образы · примерно {n} МБ", "its pictures and looks · about {#n} MB · 18+ inside": "картинки и образы · примерно {n} МБ · внутри 18+"});
 // 0.13.18: draw ahead
 I18N.add('ru', {"Draw ahead (your PC)": "Рисовать наперёд (твой ПК)", "While the game is open, your PC draws the looks she is likely to wear next. Any picture you ask for goes first.": "Пока игра открыта, твой ПК рисует образы, которые она, вероятно, наденет дальше. Любая картинка, которую ты просишь сам, идёт первой.", "At most per session": "Не больше за сессию", "No limit": "Без лимита", "Drawing ahead stopped:": "Рисование наперёд остановлено:", "Drawing ahead: {#n} of {#m} · {#k} in the queue.": "Рисую наперёд: {n} из {m} · в очереди {k}.", "Drawing ahead: {#n} drawn · {#k} in the queue.": "Рисую наперёд: нарисовано {n} · в очереди {k}.", "Now:": "Сейчас:", "The session limit is reached.": "Лимит сессии исчерпан.", "Every likely look is drawn.": "Все вероятные образы нарисованы."});
+// 0.13.20: a photo of the moment
+I18N.add('ru', {"Photo of the moment": "Фото момента", "📷 Photo of the moment": "📷 Фото момента", "A picture of what is going on now: the place, the time, her clothes and mood come from the game. The photo changes nothing in the game.": "Снимок того, что происходит сейчас: место, время, её одежда и настроение берутся из игры. Фото ничего не меняет в игре.", "Size": "Размер", "Mode": "Режим", "👤 Solo": "👤 Соло", "only her": "только она", "👥 Pair": "👥 Пара", "her and the captain": "она и капитан", "Solo": "Соло", "Pair": "Пара", "Your appearance is not filled in (Comms → Character): the picture makes the captain up.": "Твоя внешность не заполнена (Связь → Персонаж): капитана картинка придумает сама.", "Show in the chat": "Показать в чате", "a preview here in the journal, where you asked for it": "превью здесь, в журнале, где ты заказал", "Allow 18+": "Разрешить 18+", "only what the game has now (her clothes, strip Speed, an intimate moment); drawn on your PC only": "только то, что сейчас есть в игре (её одежда, стрип-Спид, интимный момент); рисует только твой ПК", "Take the photo": "Сделать фото", "Your PC (ComfyUI) · free": "Твой ПК (ComfyUI) · бесплатно", "Your PC (KoboldCpp) · free": "Твой ПК (KoboldCpp) · бесплатно", "OpenRouter · about $0.03 · counts toward today's limit": "OpenRouter · примерно $0.03 · считается в дневной лимит", "A photo is being taken: wait for it.": "Фото уже снимается: подожди.", "Her pictures are still loading.": "Её картинки ещё загружаются.", "She has no picture yet: make one first (Comms → Character → Her picture).": "У неё ещё нет картинки: сначала сделай её (Связь → Персонаж → Её картинка).", "This KoboldCpp preset cannot keep her face: pick one that takes a reference.": "Этот пресет KoboldCpp не удержит её лицо: выбери тот, что берёт референс.", "There is no one to photograph.": "Некого фотографировать.", "Not now: the ship is in trouble.": "Не сейчас: корабль в беде.", "🖼 Gallery ({#n})": "🖼 Галерея ({n})", "🖼 Gallery": "🖼 Галерея", "A photo from the {x}, day {#n}, {y}.": "Фото: {x}, день {n}, {y}.", "wreck": "обломок", "ship": "корабль", "The photo is in the gallery.": "Фото в галерее.", "The photo failed: {x}": "Фото не получилось: {x}", "Taking the photo…": "Снимаю…", "The photo is deleted.": "Фото удалено.", "18+": "18+", "shown only with 18+ on and pictures on your PC": "видно только с включённым 18+ и картинками на твоём ПК", "Photos": "Фото", "No photos yet. Tap 📷 in the journal to take one.": "Фото пока нет. Нажми 📷 в журнале, чтобы сделать.", "{#n} 18+ photos are hidden: 18+ is off or pictures are not drawn on your PC.": "Скрыто 18+ фото: {n}. 18+ выключено или картинки рисует не твой ПК.", "tap outside the photo or ✕ to close": "коснись вне фото или ✕, чтобы свернуть", "⬇ Save to device": "⬇ На устройство", "🗑 Delete": "🗑 Удалить", "Tap again to delete": "Нажми ещё раз, чтобы удалить", "The captain's appearance contains content that is not allowed.": "Внешность капитана содержит недопустимое содержимое.", "The captain's clothes contain content that is not allowed.": "Одежда капитана содержит недопустимое содержимое.", "No moment to photograph.": "Нет момента для фото."});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4500,6 +4542,8 @@ I18N.add('uk', {"‹ Back to her look": "‹ Назад до її вигляду
 I18N.add('uk', {"Export all faces": "Експортувати всі обличчя", "one file · about {#n} MB": "один файл · приблизно {n} МБ", "There is nothing to export yet.": "Поки нічого експортувати.", "Import from a file": "Імпортувати з файлу", "adds, never replaces": "додає, нічого не замінює", "The file holds 18+ pictures (nude bases, explicit looks). Keep it private. The game save never holds pictures.": "Файл містить 18+ картинки (оголені основи, відверті образи). Тримай його в себе. Сейв гри картинок ніколи не містить.", "Reading the file…": "Читаю файл…", "This file is not a SpaceDream pictures file.": "Це не файл картинок SpaceDream.", "Imported: {#n} faces, {#m} looks, {#k} pictures; {#j} were already here.": "Імпортовано: облич {n}, образів {m}, картинок {k}; {j} вже були.", "Export this face": "Експортувати це обличчя", "its pictures and looks · about {#n} MB": "картинки й образи · приблизно {n} МБ", "its pictures and looks · about {#n} MB · 18+ inside": "картинки й образи · приблизно {n} МБ · всередині 18+"});
 // 0.13.18: draw ahead
 I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (твій ПК)", "While the game is open, your PC draws the looks she is likely to wear next. Any picture you ask for goes first.": "Поки гра відкрита, твій ПК малює образи, які вона, ймовірно, вдягне далі. Будь-яка картинка, яку ти просиш сам, іде першою.", "At most per session": "Не більше за сесію", "No limit": "Без ліміту", "Drawing ahead stopped:": "Малювання наперед зупинено:", "Drawing ahead: {#n} of {#m} · {#k} in the queue.": "Малюю наперед: {n} з {m} · у черзі {k}.", "Drawing ahead: {#n} drawn · {#k} in the queue.": "Малюю наперед: намальовано {n} · у черзі {k}.", "Now:": "Зараз:", "The session limit is reached.": "Ліміт сесії вичерпано.", "Every likely look is drawn.": "Усі ймовірні образи намальовані."});
+// 0.13.20: a photo of the moment
+I18N.add('uk', {"Photo of the moment": "Фото моменту", "📷 Photo of the moment": "📷 Фото моменту", "A picture of what is going on now: the place, the time, her clothes and mood come from the game. The photo changes nothing in the game.": "Знімок того, що відбувається зараз: місце, час, її одяг і настрій беруться з гри. Фото нічого не змінює в грі.", "Size": "Розмір", "Mode": "Режим", "👤 Solo": "👤 Соло", "only her": "тільки вона", "👥 Pair": "👥 Пара", "her and the captain": "вона й капітан", "Solo": "Соло", "Pair": "Пара", "Your appearance is not filled in (Comms → Character): the picture makes the captain up.": "Твоя зовнішність не заповнена (Зв'язок → Персонаж): капітана картинка вигадає сама.", "Show in the chat": "Показати в чаті", "a preview here in the journal, where you asked for it": "превʼю тут, у журналі, де ти замовив", "Allow 18+": "Дозволити 18+", "only what the game has now (her clothes, strip Speed, an intimate moment); drawn on your PC only": "лише те, що зараз є в грі (її одяг, стрип-Спід, інтимний момент); малює тільки твій ПК", "Take the photo": "Зробити фото", "Your PC (ComfyUI) · free": "Твій ПК (ComfyUI) · безкоштовно", "Your PC (KoboldCpp) · free": "Твій ПК (KoboldCpp) · безкоштовно", "OpenRouter · about $0.03 · counts toward today's limit": "OpenRouter · приблизно $0.03 · рахується в денний ліміт", "A photo is being taken: wait for it.": "Фото вже знімається: зачекай.", "Her pictures are still loading.": "Її картинки ще завантажуються.", "She has no picture yet: make one first (Comms → Character → Her picture).": "У неї ще немає картинки: спершу зроби її (Зв'язок → Персонаж → Її картинка).", "This KoboldCpp preset cannot keep her face: pick one that takes a reference.": "Цей пресет KoboldCpp не втримає її обличчя: обери той, що бере референс.", "There is no one to photograph.": "Немає кого фотографувати.", "Not now: the ship is in trouble.": "Не зараз: корабель у біді.", "🖼 Gallery ({#n})": "🖼 Галерея ({n})", "🖼 Gallery": "🖼 Галерея", "A photo from the {x}, day {#n}, {y}.": "Фото: {x}, день {n}, {y}.", "wreck": "уламок", "ship": "корабель", "The photo is in the gallery.": "Фото в галереї.", "The photo failed: {x}": "Фото не вдалося: {x}", "Taking the photo…": "Знімаю…", "The photo is deleted.": "Фото видалено.", "18+": "18+", "shown only with 18+ on and pictures on your PC": "видно лише з увімкненим 18+ і картинками на твоєму ПК", "Photos": "Фото", "No photos yet. Tap 📷 in the journal to take one.": "Фото поки немає. Натисни 📷 у журналі, щоб зробити.", "{#n} 18+ photos are hidden: 18+ is off or pictures are not drawn on your PC.": "Приховано 18+ фото: {n}. 18+ вимкнено або картинки малює не твій ПК.", "tap outside the photo or ✕ to close": "торкнись поза фото або ✕, щоб згорнути", "⬇ Save to device": "⬇ На пристрій", "🗑 Delete": "🗑 Видалити", "Tap again to delete": "Торкнись ще раз, щоб видалити", "The captain's appearance contains content that is not allowed.": "Зовнішність капітана містить недозволений вміст.", "The captain's clothes contain content that is not allowed.": "Одяг капітана містить недозволений вміст.", "No moment to photograph.": "Немає моменту для фото."});
 
 </script>
 <script>
@@ -4508,7 +4552,7 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.19.190';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.20.194';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -6199,6 +6243,51 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
       }
     } finally { W.her = keep; }
     return out;
+  }
+
+  // 0.13.20: a photo of the moment — only facts the game holds: where, when, what she wears now (strip Speed counts), what
+  // the two of them are doing, her mood. The picture never changes the game. An intimate scene is only the one going on now
+  // (an intimate activity she said yes to, 18+ on); a drunk her is never shown explicitly (the consent line of the game).
+  const PHOTO = {
+    sizes: { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] },
+    room: { bridge: 'the small bridge of a mining ship: glowing consoles, a wide viewport', galley: 'a cramped ship galley: steel counter, warm lamps, mugs',
+      hers: 'her small cosy cabin aboard the ship: a bunk, her own things on the shelves', cabin: "the captain's small cabin aboard the ship: a bunk, a narrow porthole",
+      workshop: "the ship's workshop: a workbench, tools on the wall", dome: 'an observation dome with the starfield all around overhead',
+      greenhouse: 'a small greenhouse aboard: green plants under grow lights', music: 'a music corner aboard: an old record player, cushions',
+      medbay: 'a small clean med bay', bar: 'a tiny ship bar: a drinks machine, dim warm light', shower: 'a ship shower room: steam, wet tiles',
+      zerog: 'a padded zero-gravity bay, floating weightless', gym: 'a compact ship gym: a rowing machine, grip bars' },
+    light: { morning: 'cool soft morning ship lighting', day: 'bright even working light', evening: 'warm dim evening light', night: 'low blue night lighting' },
+    off: ['top', 'bottom', 'underwear'],
+  };
+  function photoScene(state, opt) {
+    opt = opt || {};
+    if (!state.companion) return fail('There is no one to photograph.');
+    if (state.encounter && state.encounter.stage !== 'done') return fail('Not now: the ship is in trouble.');
+    const c = state.companion, T = state.together || {}, a = state.act, w = watchView(state), sec = sectorOf(state), st = getState(state);
+    const drunk = ['drunk', 'wasted'].includes(tipsyStage(state, 'her'));
+    const allow = !!opt.explicit && !!(c.settings && c.settings.adult) && !drunk;
+    const A = a && a.type === 'together' ? ACTIVITIES[a.key] : null;
+    const intimate = !!(A && A.intimate && c.settings && c.settings.adult && a.outcome !== 'refused');
+    // what she wears: her wardrobe, less what strip Speed took off (the wardrobe is only borrowed for the reading)
+    const W = wardrobe(state), keep = Object.assign({}, W.her), S = T.strip, offSlots = S && !S.over ? S.off.her.slice() : [];
+    let look;
+    try { for (const sl of offSlots) delete W.her[sl]; look = outfitLook(state, { explicit: allow }); } finally { W.her = keep; }
+    const stripOff = S && !S.over ? stripView(state).her.off : [];
+    const bare = offSlots.filter(sl => PHOTO.off.includes(sl));
+    const nude = !!(S && !S.over && !stripLeft(state, 'her').some(p => PHOTO.off.includes(p.slot))) || intimate && (A.room === 'hers' || A.room === 'shower');
+    const cap = outfitView(state).captain.map(x => x.looks || x.name);
+    const room = state.sortie ? null : herRoom(state);
+    const nb = state.loc.kind === 'space' && inNebula(state);
+    const outside = state.sortie ? '' : nb ? `the viewport is filled with the glowing gas of the nebula ${nb.name}` : state.loc.kind === 'station' ? 'a space station dock is outside the viewport'
+      : state.loc.kind === 'asteroid' || (a && a.type === 'drill') ? 'a huge grey asteroid fills the viewport' : 'deep space and stars outside the viewport';
+    const hh = (6 + w.progress * 24) % 24, h = Math.floor(hh), m = Math.floor((hh - h) * 6) * 10;   // the morning watch starts at 06:00
+    return {
+      ok: true, watch: w.watch, day: w.day, clock: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, sector: sec.name, location: st.location,
+      room, roomName: room ? ROOMS[room] : '', setting: state.sortie ? `inside the derelict ${st.location.includes('lair') ? 'pirate lair' : 'wreck'}, in space suits with helmet lamps, dark corridors` : PHOTO.room[room] || PHOTO.room.bridge,
+      outside, light: PHOTO.light[w.watch], activity: A ? A.name : '', intimate, mood: c.mood || 'calm', energy: st.energy, stress: st.stress,
+      tipsy: tipsyStage(state, 'her'), drunk, explicit: allow, look, stripOff, bare, nude: nude && allow, covered: !!(nude || bare.length) && !allow,
+      captain: cap, sortie: !!state.sortie,
+    };
   }
 
   // ---------- 0.9.0: the ship interior — rooms and time together ----------
@@ -10875,7 +10964,7 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, modestOf, inDangerNow,
+    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
@@ -11643,8 +11732,78 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions, the same pose and the same plain dark navy background. Nothing else changes. ` +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light.' };
   }
+  // ---------- 0.13.20: a photo of the moment ----------
+  // The game gives the facts (logic photoScene); one short call gives a pose and a caption; the code builds the picture
+  // prompt itself, so clothes and nudity come only from the game. Nothing here changes the game.
+  const PHOTO_MOOD = { happy: 'smiling warmly', playful: 'a playful grin', excited: 'bright excited eyes, a wide smile', tired: 'tired eyes, a soft smile', sad: 'a quiet thoughtful look',
+    annoyed: 'a wry, slightly annoyed look', worried: 'a worried look', calm: 'a calm slight smile', flirty: 'a teasing smile', focused: 'a focused look' };
+  function photoFacts(c, s, pair) {
+    return [`Place: ${s.location}; ${s.roomName ? 'in the ' + s.roomName : ''} (${s.setting}); ${s.outside || ''}.`, `Time: day ${s.day}, ${s.clock}, the ${s.watch} watch; sector ${s.sector}.`,
+      s.activity ? `What they are doing now: ${s.activity.toLowerCase()}${s.intimate ? ' (an intimate moment she agreed to)' : ''}.` : 'What they are doing now: nothing special, a pause in the ship\'s day.',
+      `Her mood: ${s.mood}; energy ${s.energy}/100, stress ${s.stress}/100${s.tipsy !== 'sober' ? `; she is ${s.tipsy}` : ''}.`,
+      pair ? 'In the photo: her and the captain together (the photo is taken at arm\'s length or by the ship\'s camera).' : 'In the photo: only her; the captain takes the photo.'].join('\n');
+  }
+  function photoAskPrompt(c, s, opt, lines, lang) {
+    const pair = !!(opt && opt.pair), name = (c && c.name) || 'the companion';
+    return [
+      { role: 'system', content: `[TASK:PHOTO] You compose a candid photo of a moment in a space-mining game and write its caption. ${name} is the companion, an adult woman; the captain is an adult. ` +
+        'Use ONLY the facts given and the recent lines: do not add people, things, places or events. ' +
+        `pose: one English sentence (at most 35 words) about ${pair ? `how ${name} and the captain are placed together` : `${name}'s pose`}, the expression, what the hands do, where in the place; never mention clothes or nudity; ` +
+        (s.intimate ? 'the moment is intimate and tender: they may be close, embracing. ' : 'nothing sexual. ') +
+        `caption: one or two short sentences in ${lang || 'English'}, like the caption under a photo in a shared album: third person, the place and the moment, warm and plain. ` +
+        'All people are adults. Answer with JSON only: {"pose":"…","caption":"…"}' },
+      { role: 'user', content: photoFacts(c, s, pair) + (lines ? `\n\nThe last lines of their talk:\n${lines}` : '') },
+    ];
+  }
+  function parsePhoto(raw, s) {
+    const m = String(raw || '').match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try {
+      const j = JSON.parse(m[0]);
+      const clean = (t, n) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').replace(/^["«]|["»]$/g, '').trim().slice(0, n) : '');
+      const r = { pose: clean(j.pose, 260), caption: clean(j.caption, 300) };
+      for (const k of ['pose', 'caption']) if (r[k] && (!checkText(r[k]).ok || MINOR_EN.test(r[k]) || MINOR_CYR.test(r[k]))) r[k] = '';
+      // a pose never brings clothes off on its own: without an explicit photo, sexual words drop it to the default pose
+      if (r.pose && !(s && s.explicit) && (SEXUAL_EN.test(r.pose) || SEXUAL_CYR.test(r.pose))) r.pose = '';
+      return r.pose || r.caption ? r : null;
+    } catch (e) { return null; }
+  }
+  // the picture prompt: { ok, prompt, nude, anatomy } (aspect '1:1' | '2:3' | '3:2'; pair: the captain too; pose from parsePhoto)
+  function photoPrompt(c, s, opt) {
+    opt = opt || {};
+    if (!s || !s.ok) return { ok: false, why: (s && s.reason) || 'No moment to photograph.' };
+    if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
+    const pair = !!opt.pair, L = s.look || { kind: 'usual', parts: [], words: [] }, age = Math.floor(Number(c.age));
+    let wear;
+    if (s.nude) wear = 'She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals, nothing on her body, barefoot.';
+    else {
+      const what = L.kind === 'usual' ? String(c.appearance || '').trim() || 'a plain work jumpsuit' : L.words.join(', ');
+      if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
+      wear = L.kind === 'usual' ? `She wears her usual clothes: ${what.slice(0, 400)}` : `She wears: ${what.slice(0, 600)}.` + (L.explicit ? ' She wears only what is listed, nothing else.' : '');
+      if (L.kind !== 'usual' && !L.parts.some(p => p.slot === 'feet')) wear += ' Barefoot.';
+      if (s.explicit && s.bare && s.bare.length) wear += (s.bare.includes('top') ? ' Her top is off: topless, bare breasts with natural nipples.' : '') + (s.bare.includes('underwear') ? ' Nothing below the waist: natural anatomically correct female genitals.' : s.bare.includes('bottom') ? ' Her trousers are off: only her underwear below the waist.' : '');
+      else if (s.covered) wear += ' A soft blanket is wrapped around her body; only her shoulders, arms and legs are bare.';
+    }
+    if (s.sortie) wear = 'She wears a worn space suit with a helmet, the visor clear so her face is well seen.';
+    const pose = opt.pose || `A relaxed natural pose, ${PHOTO_MOOD[s.mood] || PHOTO_MOOD.calm}, ${pair ? 'the two of them close together, looking at the camera' : 'looking at the camera'}.`;
+    let capt = '';
+    if (pair) {
+      const looks = String(c.playerLooks || '').trim();
+      if (looks && (!checkText(looks).ok || MINOR_EN.test(looks) || MINOR_CYR.test(looks))) return { ok: false, why: 'The captain\'s appearance contains content that is not allowed.' };
+      const cw = (s.captain || []).join(', ');
+      if (cw && !checkText(cw).ok) return { ok: false, why: 'The captain\'s clothes contain content that is not allowed.' };
+      capt = ` With her is the captain, an adult${looks ? ': ' + looks.slice(0, 400) : ' with short dark hair'}. ` +
+        (s.sortie ? 'The captain is in a space suit too.' : s.nude && s.intimate ? 'The captain is naked too.' : `The captain wears ${cw ? cw.slice(0, 300) : 'a plain ship work jumpsuit'}.`) + ' Only the two of them in the photo.';
+    }
+    const frame = { '1:1': 'A waist-up photo', '2:3': 'A full-body photo, head to feet in frame', '3:2': 'A wide photo showing the place around ' + (pair ? 'them' : 'her') }[opt.aspect] || 'A full-body photo';
+    const explicitPic = !!(s.nude || (s.explicit && (L.explicit || (s.bare && s.bare.length))));
+    return { ok: true, nude: !!s.explicit, anatomy: explicitPic,
+      prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions. ${wear}${capt} ` +
+        `Pose: ${pose} ${frame}. Setting: ${s.setting}${s.outside ? '; ' + s.outside : ''}. ${s.light.charAt(0).toUpperCase() + s.light.slice(1)}. ` +
+        'Candid realistic photo, sharp detailed face with clear natural eyes, natural skin texture, no text, no watermark.' };
+  }
   // A request to the image endpoint; refs are data URLs. Returns { src: data URL, cost, seed }.
-  async function imageGen({ key, model, prompt, refs, seed, aspect, resolution }) {
+  async function imageGen({ key, model, prompt, refs, seed, aspect, resolution }) {   // aspect: '2:3' (default), '1:1', '3:2'
     if (!key) throw new Error('No OpenRouter API key set.');
     const body = { model: model || PIC.model, prompt, aspect_ratio: aspect || PIC.aspect, resolution: resolution || PIC.resolution, output_format: 'jpeg' };
     if (seed != null) body.seed = seed;
@@ -11677,9 +11836,9 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
   };
   function kbase(url) { return fixUrl(url, 'http://localhost:5001').replace(/\/(v1|api|sdapi)(\/.*)?$/, ''); }
   // nude: 18+ is on (the game decides; the hard bans are checked before any prompt is made)
-  async function koboldImageGen({ url, preset, prompt, refs, seed, nude }) {
-    const P = KPIC.presets[preset] || KPIC.presets.kontext;
-    const body = { prompt, negative_prompt: KPIC.negative + (nude ? '' : ', ' + KPIC.dressed), width: KPIC.w, height: KPIC.h, steps: P.steps, cfg_scale: P.cfg, seed: seed != null ? seed : -1, sampler_name: 'default' };
+  async function koboldImageGen({ url, preset, prompt, refs, seed, nude, aspect }) {
+    const P = KPIC.presets[preset] || KPIC.presets.kontext, wh = { '1:1': [640, 640], '3:2': [768, 512] }[aspect] || [KPIC.w, KPIC.h];
+    const body = { prompt, negative_prompt: KPIC.negative + (nude ? '' : ', ' + KPIC.dressed), width: wh[0], height: wh[1], steps: P.steps, cfg_scale: P.cfg, seed: seed != null ? seed : -1, sampler_name: 'default' };
     if (P.guidance != null) body.distilled_guidance = P.guidance;
     if (P.ref && refs && refs.length) body.extra_images = refs.slice(0, 4);
     let r;
@@ -11703,7 +11862,7 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
   // ComfyUI started with --enable-cors-header). The game finds the models in it (/object_info) and builds the workflow
   // itself: Qwen Image Edit (GGUF, optional Lightning LoRA) or Flux Kontext (GGUF). Free; the game's checks stay the same.
   const COMFY = {
-    w: 832, h: 1248, poll: 1500, timeout: 15 * 60 * 1000,
+    w: 832, h: 1248, sizes: { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] }, poll: 1500, timeout: 15 * 60 * 1000,
     negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
     dressed: 'nudity, nsfw, naked, topless, nipples',
     installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8,
@@ -11779,8 +11938,9 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
   function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
   // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
   // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
-  function comfyWorkflow(d, { prompt, seed, image, nude, anatomy }) {
-    const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = COMFY.w, H = COMFY.h, sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
+  function comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect }) {
+    const wh = COMFY.sizes[aspect] || [COMFY.w, COMFY.h];
+    const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = wh[0], H = wh[1], sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
     const g = {}, out = { save: { class_type: 'SaveImage', inputs: { images: ['dec', 0], filename_prefix: 'spacedream' } } };
     g.unet = { class_type: 'UnetLoaderGGUF', inputs: { unet_name: d.unet } };
     g.vae = { class_type: 'VAELoader', inputs: { vae_name: d.vae } };
@@ -11853,7 +12013,7 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
     return new Blob([a], { type: m[1] });
   }
   function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
-  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy }) {
+  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect }) {
     const d = await comfyDetect(url), base = cbase(url);
     let image = '';
     if (refs && refs[0]) {
@@ -11864,7 +12024,7 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
       if (!r.ok) throw await readError(r, 'ComfyUI upload');
       const j = await r.json(); image = (j.subfolder ? j.subfolder + '/' : '') + j.name;
     }
-    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude, anatomy })), client_id: 'spacedream' }) });
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect })), client_id: 'spacedream' }) });
     if (!r.ok) {
       let msg = 'ComfyUI error ' + r.status;
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
@@ -12020,6 +12180,7 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
           const keys = (sys.match(/list: (.*?)\. /) || [, ''])[1].split(', ').map(x => x.split(' ')[0]);
           return { text: JSON.stringify(stubCraftMap(last.split('\n')[0].replace(/^Idea: /, ''), keys)), cost: 0, tokens: 0 };
         }
+        if (sys.startsWith('[TASK:PHOTO]')) return { text: JSON.stringify({ pose: 'She leans on the nearest rail and smiles at the camera, one hand pushing her hair back.', caption: 'A quiet moment aboard.' }), cost: 0, tokens: 0 };
         if (sys.startsWith('[TASK:CRAFTNAME]')) {
           const kind = (last.match(/Kind: ([^.]+)\./) || [, 'thing'])[1], from = (last.match(/Made from: ([^.]+)\./) || [, ''])[1];
           return { text: JSON.stringify({ name: `Handmade ${kind}`, desc: `Made by hand from ${from}.`, looks: `A small handmade ${kind} of ${from}.` }), cost: 0, tokens: 0 };
@@ -12132,6 +12293,21 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
       remember('assistant', x.her, { react: true, npc: e.npc.id });
       if (e.talk === 'meet') addFact(mem, `My first impression of ${e.npc.name}, the ${e.npc.role} at ${e.npc.station}: ${x.her}`);
       return { npc: x.npc, her: x.her, cost: r.cost || 0, usage: usageOf(r) };
+    }
+
+    // 0.13.20: a pose and a caption for a photo of the moment (one short call); null pose / caption on any trouble.
+    // What the photo shows goes to her memory as an event (she knows a photo was taken), never into the game state.
+    async function photoAsk(scene, opt) {
+      const lines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-4)
+        .map(m => Object.assign({}, m, { text: m.text.length > 200 ? m.text.slice(0, 200) + '…' : m.text })));
+      let r;
+      try { r = await llm.complete(photoAskPrompt(c, scene, opt, lines, settings.lang), { maxTokens: 260, temperature: 0.8 }); }
+      catch (e) { return { pose: '', caption: '', cost: 0, error: e.message }; }
+      const p = parsePhoto(r.text, scene) || { pose: '', caption: '' };
+      return Object.assign(p, { cost: r.cost || 0, usage: usageOf(r) });
+    }
+    function photoTaken(caption, pair) {
+      remember('event', `The captain took a photo${pair ? ' of the two of you together' : ' of you'}${caption ? ': ' + caption : ''}.`);
     }
 
     // Her combat one-liners for this fight (one call); falls back to defaults on any trouble.
@@ -12278,7 +12454,7 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
       return { cost };
     }
 
-    return { chat, react, report, npcExchange, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, react, report, npcExchange, photoAsk, photoTaken, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -12328,7 +12504,7 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
@@ -14039,7 +14215,7 @@ const JOURNAL_KEY = 'spacedream.journal', JOURNAL_MAX = 200;
 let journal = [], jseen = 0, jfromEvents = [], journalOpen = false, unread = { her: 0, other: 0 };
 function journalSave() { try { localStorage.setItem(JOURNAL_KEY, JSON.stringify({ list: journal, seen: jseen, unread, ev: jfromEvents.slice(-20) })); } catch (e) {} }
 function journalLoad() {
-  try { const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null'); if (j && Array.isArray(j.list)) { journal = j.list; jseen = j.seen || 0; unread = j.unread || unread; jfromEvents = j.ev || []; } } catch (e) {}
+  try { const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null'); if (j && Array.isArray(j.list)) { journal = j.list.filter(x => !(x.k === 'photo' && x.wait)); jseen = j.seen || 0; unread = j.unread || unread; jfromEvents = j.ev || []; } } catch (e) {}
   const msgs = cs().memory.messages;
   if (!journal.length && msgs.length) {   // first run with a journal: start from her memory
     for (const m of msgs.slice(-40)) jpush(...jentry(m), true);
@@ -14123,6 +14299,7 @@ function renderChatLog() {
     if (x.k === 'me') h += `<div class="msg me" data-notr>${fmt(x.text)}</div>`;
     else if (x.k === 'her') h += `<div class="msg her"><b data-notr>${esc(c.name)}</b> <span${x.g ? '' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
     else if (x.k === 'npc') h += `<div class="msg npc"><b data-notr>${esc(x.who || '')}</b> <span${x.g ? '' : ' data-notr'}>${esc(x.text)}</span></div>`;
+    else if (x.k === 'photo') h += photoMsg(x);   // 0.13.20
     else if (x.k === 'report') h += `<div class="report">${esc(x.text)}</div>`;
     else if (x.k === 'roll') { if (cs().settings.showRolls !== false) h += `<div class="note roll">${esc(x.text)}</div>`; }
     else if (x.k === 'sys') h += `<div class="note sys">${esc(x.text)}</div>`;
@@ -14169,14 +14346,163 @@ function renderComms() {
 // and a bikini colour; a tap picks one, a second tap shows it big; older references stay in the archive.
 const PICKEY = 'spacedream.avatar.ref';
 let picCur = null, picRefs = [], picPick = { list: [], sel: -1, busy: false, color: 'blue', note: '', zoom: null, archive: false, nudeFirst: false, pair: null };
+// ---------- 0.13.20: a photo of the moment ----------
+// The game gives the facts (SD.photoScene: place, time, what she wears now, what they do, her mood), one short call gives a
+// pose and a caption, the code builds the picture prompt (Companion.photoPrompt) and the face in use draws it. Kept in this
+// browser (store 'photos'), never in the save; the journal entry { k: 'photo', id } shows a preview where it was asked for.
+const PHOTO_SIZES = { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] };
+let photoSet = { aspect: '2:3', pair: false, chat: true, adult: false }, photoCache = {}, photoBusy = '', photoSheetOpen = false, photoOpen = null, photoFrom = '', photoDel = false, photoNote = '';
+try { const j = JSON.parse(localStorage.getItem('spacedream.photo') || '{}'); if (PHOTO_SIZES[j.aspect]) photoSet.aspect = j.aspect; photoSet.pair = !!j.pair; photoSet.chat = j.chat !== false; photoSet.adult = !!j.adult; } catch (e) {}
+function photoKeep() { try { localStorage.setItem('spacedream.photo', JSON.stringify(photoSet)); } catch (e) {} }
+function photoAdult() { return picAdult() && photoSet.adult; }
+function photoWhy() {
+  if (photoBusy) return 'A photo is being taken: wait for it.';
+  if (!picReady) return 'Her pictures are still loading.';
+  if (!herPic()) return 'She has no picture yet: make one first (Comms → Character → Her picture).';
+  const w = picWhyNot(); if (w) return w;
+  if (picProv() === 'kobold' && !picPreset().ref) return 'This KoboldCpp preset cannot keep her face: pick one that takes a reference.';
+  const sc = SD.photoScene(state, { explicit: photoAdult() });
+  return sc.ok ? '' : sc.reason;
+}
+function photoCost() {
+  const pv = picProv();
+  return pv === 'comfy' ? 'Your PC (ComfyUI) · free' : pv === 'kobold' ? 'Your PC (KoboldCpp) · free' : 'OpenRouter · about $0.03 · counts toward today\'s limit';
+}
+function photoSheet(open) {
+  photoSheetOpen = !!open; photoNote = '';
+  const el = $('photosheet'); if (!el) return;
+  el.hidden = !open; if (open) renderPhotoSheet(); else el.innerHTML = '';
+}
+function renderPhotoSheet() {
+  const el = $('photosheet'); if (!el || !photoSheetOpen) return;
+  const P = photoSet, why = photoWhy(), n = photoList().length;
+  const icon = { '1:1': 'width:18px;height:18px', '2:3': 'width:14px;height:21px', '3:2': 'width:21px;height:14px' };
+  let h = `<div class="pdim" data-ph="close"></div><div class="sheet"><h3><span>📷 Photo of the moment</span><button data-ph="close">✕</button></h3>` +
+    `<div class="sub">A picture of what is going on now: the place, the time, her clothes and mood come from the game. The photo changes nothing in the game.</div>` +
+    `<div class="f">Size</div><div class="seg">${Object.keys(PHOTO_SIZES).map(a => `<button data-phs="${a}" class="${P.aspect === a ? 'on' : ''}"><i style="${icon[a]}"></i>${a}<small>${PHOTO_SIZES[a].join('×')}</small></button>`).join('')}</div>` +
+    `<div class="f">Mode</div><div class="seg two"><button data-phm="solo" class="${P.pair ? '' : 'on'}">👤 Solo<small>only her</small></button><button data-phm="pair" class="${P.pair ? 'on' : ''}">👥 Pair<small>her and the captain</small></button></div>`;
+  if (P.pair && !String(cs().character.playerLooks || '').trim()) h += `<p class="picnote">Your appearance is not filled in (Comms → Character): the picture makes the captain up.</p>`;
+  h += `<button class="tog${P.chat ? ' on' : ''}" data-pht="chat"><b>Show in the chat<small>a preview here in the journal, where you asked for it</small></b><span class="sw2"></span></button>`;
+  if (picAdult()) h += `<button class="tog${P.adult ? ' on' : ''}" data-pht="adult"><b>Allow 18+<small>only what the game has now (her clothes, strip Speed, an intimate moment); drawn on your PC only</small></b><span class="sw2"></span></button>`;
+  h += `<button class="primary go${why ? ' off' : ''}" data-ph="take">Take the photo</button><div class="cost">${photoCost()}</div>`;
+  if (why) h += `<p class="picnote">${esc(why)}</p>`;
+  if (photoNote) h += `<p class="picnote">${esc(photoNote)}</p>`;
+  h += `<button class="glink" data-ph="gallery">🖼 Gallery (${n})</button></div>`;
+  el.innerHTML = h;
+}
+// the photos this browser shows: an 18+ one only while 18+ pictures are drawn on this PC
+function photoList() { return Object.values(photoCache).filter(p => !p.explicit || picAdult()).sort((a, b) => b.created - a.created); }
+function photoHidden() { return Object.values(photoCache).length - photoList().length; }
+function photoFallback(sc) { return `A photo from the ${sc.roomName || (sc.sortie ? 'wreck' : 'ship')}, day ${sc.day}, ${sc.clock}.`; }
+function photoEntry(id) { return journal.find(x => x.k === 'photo' && x.id === id); }
+async function photoTake() {
+  const why = photoWhy(); if (why) { photoNote = ''; renderPhotoSheet(); return; }
+  const pic = herPic(), pair = photoSet.pair, aspect = photoSet.aspect, chat = photoSet.chat;
+  const scene = SD.photoScene(state, { explicit: photoAdult() });
+  const id = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  photoBusy = id; photoSheet(false);
+  if (chat) { journal.push({ k: 'photo', id, wait: 1, a: aspect, p: pair ? 1 : 0, text: '' }); journalSave(); if (journalOpen) renderChatLog(); }
+  try {
+    let ask = { pose: '', caption: '' };
+    if (comp && canSpend()) { ask = await comp.photoAsk(scene, { pair }); addSpend(ask.cost, 'picture'); }
+    const pr = Companion.photoPrompt(cs().character, scene, { aspect, pair, pose: ask.pose });
+    if (!pr.ok) throw new Error(pr.why);
+    // an explicit photo starts from the face's nude base (18+ on the player's PC only; never sent anywhere else)
+    const ref = pr.anatomy && picAdult() && pic.nude ? pic.nude : pic.full || pic.src;
+    const r = await picGen({ prompt: pr.prompt, refs: [ref], seed: 1 + Math.floor(Math.random() * 999999), nude: pr.nude, anatomy: pr.anatomy, aspect });
+    addSpend(r.cost, 'picture');
+    if (!r.src) throw new Error('no picture came back');
+    const full = await picFull(r.src), src = await picShrink(r.src);
+    const rec = { id, src, full, created: Date.now(), caption: ask.caption || photoFallback(scene), g: ask.caption ? 0 : 1, day: scene.day, clock: scene.clock,
+      room: scene.roomName || (scene.sortie ? 'wreck' : ''), sector: scene.sector, aspect, pair, explicit: !!pr.anatomy, face: pic.id || 'builtin', model: picModelName() };
+    photoCache[id] = rec;
+    try { await picStore(st => st.put(rec), 'photos'); } catch (e) {}
+    if (comp) { comp.photoTaken(rec.caption, pair); save(); }
+    const en = photoEntry(id);
+    if (en) { delete en.wait; en.text = rec.caption; if (rec.g) en.g = 1; journalSave(); }
+    else jpush('sys', 'The photo is in the gallery.');
+  } catch (e) {
+    const i = journal.findIndex(x => x.k === 'photo' && x.id === id); if (i >= 0) journal.splice(i, 1);
+    jpush('sys', `The photo failed: ${String(e && e.message || e)}`);
+  }
+  photoBusy = '';
+  if (journalOpen) renderChatLog();
+  renderPhotoSheet();
+}
+function photoMeta(r) { return `<span>Day ${r.day}</span> · ${esc(r.clock)}${r.room ? ` · <span>${esc(r.room)}</span>` : ''}`; }
+function photoMsg(x) {
+  const tag = (a, p) => `<span class="tag">📷 ${esc(a)} · <span>${p ? 'Pair' : 'Solo'}</span></span>`;
+  if (x.wait) { const [w, hh] = PHOTO_SIZES[x.a] || PHOTO_SIZES['2:3']; return `<div class="msg photo her wait"><div class="ph" style="aspect-ratio:${w}/${hh}">⏳<span>Taking the photo…</span><small><span>${x.p ? 'Pair' : 'Solo'}</span> · ${esc(x.a || '')}</small></div></div>`; }
+  const r = photoCache[x.id];
+  if (!r) return picReady ? `<div class="note">The photo is deleted.</div>` : '';
+  if (r.explicit && !picAdult()) return `<div class="msg photo her wait"><div class="phnz">18+<small>shown only with 18+ on and pictures on your PC</small></div></div>`;
+  return `<div class="msg photo her" data-phid="${esc(r.id)}"><div class="ph"><img src="${r.src}" alt="">${tag(r.aspect, r.pair)}<span class="ex">⤢</span></div>` +
+    `<p class="cap"${r.g ? '' : ' data-notr'}>${esc(r.caption)}</p><div class="meta">${photoMeta(r)}</div></div>`;
+}
+// the full view (id) or the gallery ('gallery'); null closes
+function photoShow(what, from) { photoOpen = what; photoFrom = from || ''; photoDel = false; renderPhotoView(); }
+function renderPhotoView() {
+  const el = $('photoview'); if (!el) return;
+  if (!photoOpen) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  if (photoOpen === 'gallery') {
+    const list = photoList(), hid = photoHidden();
+    el.innerHTML = `<div class="pview"><div class="top"><span>🖼 <span>Photos</span> (${list.length})</span><button data-pv="close">✕</button></div>` +
+      (list.length ? `<div class="grid">${list.map(r => `<div class="t" data-phid="${esc(r.id)}"><img src="${r.src}" alt=""><small>${photoMeta(r)}</small></div>`).join('')}</div>`
+        : `<div class="empty">No photos yet. Tap 📷 in the journal to take one.</div>`) +
+      (hid ? `<div class="empty">${hid} 18+ photos are hidden: 18+ is off or pictures are not drawn on your PC.</div>` : '') + `</div>`;
+    return;
+  }
+  const r = photoCache[photoOpen];
+  if (!r) { photoOpen = null; renderPhotoView(); return; }
+  el.innerHTML = `<div class="pview" data-pv="bg"><div class="top"><span>📷 ${photoMeta(r)}${r.sector ? ' · ' + esc(r.sector) : ''}</span>` +
+    `<span>${photoFrom === 'gallery' ? '<button data-pv="gallery">‹</button> ' : ''}<button data-pv="close">✕</button></span></div>` +
+    `<div class="img" data-pv="bg"><img src="${r.full || r.src}" alt=""></div><div class="bot"><p${r.g ? '' : ' data-notr'}>${esc(r.caption)}</p>` +
+    `<small>${esc(r.aspect)} · <span>${r.pair ? 'Pair' : 'Solo'}</span> · ${esc(r.model || '')} · <span>tap outside the photo or ✕ to close</span></small>` +
+    `<div class="btns3"><button data-pv="down">⬇ Save to device</button><button data-pv="gallery">🖼 Gallery</button><button data-pv="del">${photoDel ? 'Tap again to delete' : '🗑 Delete'}</button></div></div></div>`;
+}
+async function photoDelete(id) {
+  delete photoCache[id];
+  try { await picStore(st => st.delete(id), 'photos'); } catch (e) {}
+  if (journalOpen) renderChatLog();
+}
+function photoDownload(r) {
+  const a = document.createElement('a'); a.href = r.full || r.src; a.download = `spacedream-photo-day${r.day}-${String(r.clock).replace(':', '')}.jpg`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function photoClick(e) {
+  const t = e.target;
+  if (photoSheetOpen && t.closest('#photosheet')) {
+    const b = t.closest('[data-ph],[data-phs],[data-phm],[data-pht]'); if (!b) return;
+    if (b.dataset.ph === 'close') photoSheet(false);
+    else if (b.dataset.ph === 'take') photoTake();
+    else if (b.dataset.ph === 'gallery') { photoSheet(false); photoShow('gallery'); }
+    else if (b.dataset.phs) { photoSet.aspect = b.dataset.phs; photoKeep(); renderPhotoSheet(); }
+    else if (b.dataset.phm) { photoSet.pair = b.dataset.phm === 'pair'; photoKeep(); renderPhotoSheet(); }
+    else if (b.dataset.pht) { photoSet[b.dataset.pht] = !photoSet[b.dataset.pht]; photoKeep(); renderPhotoSheet(); }
+    return;
+  }
+  if (photoOpen && t.closest('#photoview')) {
+    const ph = t.closest('[data-phid]'); if (ph) { photoShow(ph.dataset.phid, 'gallery'); return; }
+    const b = t.closest('button[data-pv]'), v = b ? b.dataset.pv : t.dataset.pv;
+    const r = photoCache[photoOpen];
+    if (v === 'close' || v === 'bg') photoShow(null);
+    else if (v === 'gallery') photoShow('gallery');
+    else if (v === 'down' && r) photoDownload(r);
+    else if (v === 'del' && r) { if (!photoDel) { photoDel = true; renderPhotoView(); } else { photoDelete(r.id); photoShow(photoFrom === 'gallery' ? 'gallery' : null); } }
+    return;
+  }
+  const m = t.closest('#chatlog [data-phid]'); if (m) photoShow(m.dataset.phid);
+}
+
 // 0.13.14: «Start nude» is remembered in this browser
 try { picPick.nudeFirst = localStorage.getItem('spacedream.avatar.nudefirst') === '1'; } catch (e) {}
 // 0.13.14: a face is one picked reference (her picture in a bikini, and with 18+ on the PC maybe its nude base) and every look drawn from it
 function picDB() {
   return new Promise((ok, no) => {
     try {
-      const r = indexedDB.open('spacedream-pictures', 2);   // 2 (0.13.2): + 'looks', her pictures in what she wears
-      r.onupgradeneeded = () => { for (const n of ['refs', 'looks']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
+      const r = indexedDB.open('spacedream-pictures', 3);   // 2 (0.13.2): + 'looks', her pictures in what she wears; 3 (0.13.20): + 'photos'
+      r.onupgradeneeded = () => { for (const n of ['refs', 'looks', 'photos']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
       r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
     } catch (e) { no(e); }
   });
@@ -14188,7 +14514,9 @@ async function picLoad() {
   let id = null; try { id = localStorage.getItem(PICKEY); } catch (e) {}
   picCur = picRefs.find(x => x.id === id) || null;
   try { for (const l of (await picStore(st => st.getAll(), 'looks')) || []) lookCache[l.id] = l; } catch (e) {}
+  try { for (const p of (await picStore(st => st.getAll(), 'photos')) || []) photoCache[p.id] = p; } catch (e) {}
   picReady = true; lookShow();
+  if (journalOpen) renderChatLog();
 }
 // ---------- 0.13.2: her picture in what she wears ----------
 // The look of her visible things (SD.outfitLook) + her reference = one picture, drawn once and kept in this browser;
@@ -14876,6 +15204,8 @@ async function loadModels() {
 // ---------- companion input wiring ----------
 document.addEventListener('click', e => {
   if (e.target.id === 'chatsend') sendChat($('chatin').value, $('chatin'));
+  if (e.target.id === 'chatcam') photoSheet(true);
+  photoClick(e);   // 0.13.20
   if (e.target.id === 'ai-keyshow') { const k = $('ai-key'); k.type = k.type === 'password' ? 'text' : 'password'; e.target.textContent = k.type === 'password' ? 'Show' : 'Hide'; }
   const gb = e.target.closest('[data-give]');
   if (gb) giveGift(gb.dataset.give);
@@ -14885,6 +15215,7 @@ document.addEventListener('click', e => {
   if (mb) memAction(mb.dataset.mem, mb.dataset.id);
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && (photoOpen || photoSheetOpen)) { if (photoOpen) photoShow(null); else photoSheet(false); return; }
   if (e.key !== 'Enter' || e.shiftKey) return;
   if (e.target.id === 'chatin') { e.preventDefault(); sendChat(e.target.value, e.target); }
 });
