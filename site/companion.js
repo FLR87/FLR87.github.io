@@ -1140,7 +1140,7 @@
     return new Blob([a], { type: m[1] });
   }
   function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
-  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect }) {
+  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, onQueued }) {
     const d = await comfyDetect(url), base = cbase(url);
     let image = '';
     if (refs && refs[0]) {
@@ -1157,7 +1157,13 @@
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
       throw new Error(msg);
     }
-    const id = (await r.json()).prompt_id, t0 = Date.now();
+    const id = (await r.json()).prompt_id;
+    if (onQueued) onQueued(id);   // 0.15.3 fix: the page keeps the id, so a reload can pick the picture up or cancel it
+    return comfyResult(url, id, seed);
+  }
+  // wait for a queued ComfyUI prompt and fetch its picture: { src, cost, seed }
+  async function comfyResult(url, id, seed) {
+    const base = cbase(url), t0 = Date.now();
     for (;;) {
       await new Promise(ok => setTimeout(ok, COMFY.poll));
       const h = (await cget(url, '/history/' + id))[id];
@@ -1174,6 +1180,15 @@
       }
       if (Date.now() - t0 > COMFY.timeout) throw new Error('ComfyUI took too long (over 15 minutes).');
     }
+  }
+  // 0.15.3 fix (owner): stop a picture — out of ComfyUI's queue, or interrupted if it is being drawn now
+  async function comfyCancel(url, id) {
+    const base = cbase(url);
+    let running = false;
+    try { const q = await cget(url, '/queue'); running = (q.queue_running || []).some(x => x[1] === id); } catch (e) {}
+    await fetch(base + '/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delete: [id] }) }).catch(() => {});
+    if (running) await fetch(base + '/interrupt', { method: 'POST' }).catch(() => {});
+    return running;
   }
 
   // ---------- LLM providers ----------
@@ -1720,7 +1735,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

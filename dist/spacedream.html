@@ -126,6 +126,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .msg.photo .ph img{display:block;width:100%;height:auto}
 .msg.photo .ph .tag{position:absolute;left:6px;top:6px;background:#0b0e17cc;border-radius:6px;padding:1px 6px;font-size:10.5px;color:var(--dim)}
 .msg.photo .ph .ex{position:absolute;right:6px;bottom:6px;background:#0b0e17cc;border-radius:6px;padding:2px 6px;font-size:12px}
+.msg.photo .ph .phx{position:absolute;right:6px;top:6px;z-index:1;background:#0b0e17cc;border:1px solid var(--line,#334);color:var(--dim);border-radius:6px;padding:2px 8px;font-size:13px;cursor:pointer}
 .msg.photo .cap{font-size:12.5px;margin:6px 2px 0;font-style:italic;color:#d8d2ee;white-space:normal}
 .msg.photo .meta{font-size:10.5px;color:var(--dim);margin:3px 2px 0;white-space:normal}
 .msg.photo.wait{cursor:default}.msg.photo.wait .ph,.phnz{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--dim);font-size:12px;text-align:center;background:repeating-linear-gradient(135deg,#1a2133 0 10px,#151b2b 10px 20px)}
@@ -2674,6 +2675,7 @@ I18N.add('ru', {
 // 0.15.3 fix: the avatar in a bare moment
 I18N.add('ru', {"Nothing: an intimate moment": "Ничего: интимный момент"});
 I18N.add('ru', {"Only {x}: an intimate moment": "Только {x}: интимный момент"});
+I18N.add('ru', {"In the queue…": "В очереди…", "Cancel": "Отменить"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4803,6 +4805,7 @@ I18N.add('uk', {
 // 0.15.3 fix: the avatar in a bare moment
 I18N.add('uk', {"Nothing: an intimate moment": "Нічого: інтимний момент"});
 I18N.add('uk', {"Only {x}: an intimate moment": "Лише {x}: інтимний момент"});
+I18N.add('uk', {"In the queue…": "У черзі…", "Cancel": "Скасувати"});
 
 </script>
 <script>
@@ -4811,7 +4814,7 @@ I18N.add('uk', {"Only {x}: an intimate moment": "Лише {x}: інтимний 
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.234';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.236';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -12919,7 +12922,7 @@ I18N.add('uk', {"Only {x}: an intimate moment": "Лише {x}: інтимний 
     return new Blob([a], { type: m[1] });
   }
   function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
-  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect }) {
+  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, onQueued }) {
     const d = await comfyDetect(url), base = cbase(url);
     let image = '';
     if (refs && refs[0]) {
@@ -12936,7 +12939,13 @@ I18N.add('uk', {"Only {x}: an intimate moment": "Лише {x}: інтимний 
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
       throw new Error(msg);
     }
-    const id = (await r.json()).prompt_id, t0 = Date.now();
+    const id = (await r.json()).prompt_id;
+    if (onQueued) onQueued(id);   // 0.15.3 fix: the page keeps the id, so a reload can pick the picture up or cancel it
+    return comfyResult(url, id, seed);
+  }
+  // wait for a queued ComfyUI prompt and fetch its picture: { src, cost, seed }
+  async function comfyResult(url, id, seed) {
+    const base = cbase(url), t0 = Date.now();
     for (;;) {
       await new Promise(ok => setTimeout(ok, COMFY.poll));
       const h = (await cget(url, '/history/' + id))[id];
@@ -12953,6 +12962,15 @@ I18N.add('uk', {"Only {x}: an intimate moment": "Лише {x}: інтимний 
       }
       if (Date.now() - t0 > COMFY.timeout) throw new Error('ComfyUI took too long (over 15 minutes).');
     }
+  }
+  // 0.15.3 fix (owner): stop a picture — out of ComfyUI's queue, or interrupted if it is being drawn now
+  async function comfyCancel(url, id) {
+    const base = cbase(url);
+    let running = false;
+    try { const q = await cget(url, '/queue'); running = (q.queue_running || []).some(x => x[1] === id); } catch (e) {}
+    await fetch(base + '/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delete: [id] }) }).catch(() => {});
+    if (running) await fetch(base + '/interrupt', { method: 'POST' }).catch(() => {});
+    return running;
   }
 
   // ---------- LLM providers ----------
@@ -13499,7 +13517,7 @@ I18N.add('uk', {"Only {x}: an intimate moment": "Лише {x}: інтимний 
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
@@ -15311,7 +15329,7 @@ const JOURNAL_KEY = 'spacedream.journal', JOURNAL_MAX = 200;
 let journal = [], jseen = 0, jfromEvents = [], journalOpen = false, unread = { her: 0, other: 0 };
 function journalSave() { try { localStorage.setItem(JOURNAL_KEY, JSON.stringify({ list: journal, seen: jseen, unread, ev: jfromEvents.slice(-20) })); } catch (e) {} }
 function journalLoad() {
-  try { const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null'); if (j && Array.isArray(j.list)) { journal = j.list.filter(x => !(x.k === 'photo' && x.wait)); jseen = j.seen || 0; unread = j.unread || unread; jfromEvents = j.ev || []; } } catch (e) {}
+  try { const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null'); if (j && Array.isArray(j.list)) { const kept = new Set(photoQLoad().map(x => x.id)); journal = j.list.filter(x => !(x.k === 'photo' && x.wait && !kept.has(x.id))); jseen = j.seen || 0; unread = j.unread || unread; jfromEvents = j.ev || []; } } catch (e) {}
   const msgs = cs().memory.messages;
   if (!journal.length && msgs.length) {   // first run with a journal: start from her memory
     for (const m of msgs.slice(-40)) jpush(...jentry(m), true);
@@ -15513,33 +15531,66 @@ function photoList() { return Object.values(photoCache).filter(p => !p.explicit 
 function photoHidden() { return Object.values(photoCache).length - photoList().length; }
 function photoFallback(sc) { return `A photo from the ${sc.roomName || (sc.sortie ? 'wreck' : 'ship')}, day ${sc.day}, ${sc.clock}.`; }
 function photoEntry(id) { return journal.find(x => x.k === 'photo' && x.id === id); }
+// 0.15.3 fix (owner: a reload lost the queued photos while ComfyUI kept drawing them): the queue is kept in the browser with
+// each moment and ComfyUI's prompt id; after a reload it goes on, and a picture ComfyUI already draws is picked up, not lost
+const PHOTOQ_KEY = 'spacedream.photoq';
+let photoNow = null;
+function photoQSave() { try { localStorage.setItem(PHOTOQ_KEY, JSON.stringify((photoNow ? [photoNow] : []).concat(photoQueue))); } catch (e) {} }
+function photoQLoad() { try { const j = JSON.parse(localStorage.getItem(PHOTOQ_KEY) || '[]'); return Array.isArray(j) ? j.filter(x => x && x.id && x.scene) : []; } catch (e) { return []; } }
+function photoResume() {
+  if (photoBusy || photoQueue.length) return;
+  const q = photoQLoad(); if (!q.length) return;
+  photoQueue.push(...q);
+  photoRun();
+}
 function photoTake() {
   const why = photoWhy(); if (why) { photoNote = ''; renderPhotoSheet(); return; }
   // the moment is fixed now: the place, her clothes and the settings of this very tap
-  const job = { pic: herPic(), pair: photoSet.pair, aspect: photoSet.aspect, chat: photoSet.chat, scene: SD.photoScene(state, { explicit: photoAdult() }),
+  const job = { pair: photoSet.pair, aspect: photoSet.aspect, chat: photoSet.chat, scene: SD.photoScene(state, { explicit: photoAdult() }),
     id: 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
   photoSheet(false);
   if (job.chat) { journal.push({ k: 'photo', id: job.id, wait: 1, a: job.aspect, p: job.pair ? 1 : 0, text: '' }); journalSave(); if (journalOpen) renderChatLog(); }
-  photoQueue.push(job);
+  photoQueue.push(job); photoQSave();
   if (!photoBusy) photoRun();
+}
+// ✕ on a waiting photo: out of the queue, or stopped in ComfyUI if it is being drawn
+function photoCancel(id) {
+  const i = photoQueue.findIndex(j => j.id === id);
+  if (i >= 0) photoQueue.splice(i, 1);
+  else if (photoNow && photoNow.id === id) {
+    photoNow.cancel = true;
+    if (photoNow.cid && picProv() === 'comfy') Companion.comfyCancel(cs().settings.comfyUrl, photoNow.cid).catch(() => {});
+  }
+  const k = journal.findIndex(x => x.k === 'photo' && x.id === id); if (k >= 0) journal.splice(k, 1);
+  journalSave(); photoQSave();
+  if (journalOpen) renderChatLog();
+  renderPhotoSheet();
 }
 async function photoRun() {
   while (photoQueue.length) {
-    const { pic, pair, aspect, scene, id } = photoQueue.shift();
-    photoBusy = id;
+    const job = photoNow = photoQueue.shift(), { pair, aspect, scene, id } = job, pic = herPic();
+    photoBusy = id; photoQSave();
+    if (journalOpen) renderChatLog();   // «In the queue…» becomes «Taking the photo…»
     try {
-      let ask = { pose: '', caption: '' };
-      if (comp && canSpend()) { ask = await comp.photoAsk(scene, { pair }); addSpend(ask.cost, 'picture'); }
-      const pr = Companion.photoPrompt(cs().character, scene, { aspect, pair, pose: ask.pose });
-      if (!pr.ok) throw new Error(pr.why);
-      // an explicit photo starts from the face's nude base (18+ on the player's PC only; never sent anywhere else)
-      const ref = pr.anatomy && picAdult() && pic.nude ? pic.nude : pic.full || pic.src;
-      const r = await picGen({ prompt: pr.prompt, refs: [ref], seed: 1 + Math.floor(Math.random() * 999999), nude: pr.nude, anatomy: pr.anatomy, aspect });
+      if (!pic) throw new Error('She has no picture.');
+      let r;
+      if (!job.ask) { job.ask = { pose: '', caption: '' }; if (comp && canSpend()) { job.ask = await comp.photoAsk(scene, { pair }); addSpend(job.ask.cost, 'picture'); } photoQSave(); }
+      if (job.cancel) throw new Error('cancelled');
+      if (job.cid && picProv() === 'comfy') r = await Companion.comfyResult(cs().settings.comfyUrl, job.cid, 0);   // drawn while the page reloaded
+      else {
+        const pr = Companion.photoPrompt(cs().character, scene, { aspect, pair, pose: job.ask.pose });
+        if (!pr.ok) throw new Error(pr.why);
+        job.explicit = !!pr.anatomy;
+        // an explicit photo starts from the face's nude base (18+ on the player's PC only; never sent anywhere else)
+        const ref = pr.anatomy && picAdult() && pic.nude ? pic.nude : pic.full || pic.src;
+        r = await picGen({ prompt: pr.prompt, refs: [ref], seed: 1 + Math.floor(Math.random() * 999999), nude: pr.nude, anatomy: pr.anatomy, aspect, onQueued: cid => { job.cid = cid; photoQSave(); } });
+      }
       addSpend(r.cost, 'picture');
+      if (job.cancel) throw new Error('cancelled');
       if (!r.src) throw new Error('no picture came back');
-      const full = await picFull(r.src), src = await picShrink(r.src);
+      const ask = job.ask, full = await picFull(r.src), src = await picShrink(r.src);
       const rec = { id, src, full, created: Date.now(), caption: ask.caption || photoFallback(scene), g: ask.caption ? 0 : 1, day: scene.day, clock: scene.clock,
-        room: scene.roomName || (scene.sortie ? 'wreck' : ''), sector: scene.sector, aspect, pair, explicit: !!pr.anatomy, face: pic.id || 'builtin', model: picModelName() };
+        room: scene.roomName || (scene.sortie ? 'wreck' : ''), sector: scene.sector, aspect, pair, explicit: !!job.explicit, face: pic.id || 'builtin', model: picModelName() };
       photoCache[id] = rec;
       try { await picStore(st => st.put(rec), 'photos'); } catch (e) {}
       if (comp) { comp.photoTaken(rec.caption, pair); save(); }
@@ -15548,9 +15599,9 @@ async function photoRun() {
       else jpush('sys', 'The photo is in the gallery.');
     } catch (e) {
       const i = journal.findIndex(x => x.k === 'photo' && x.id === id); if (i >= 0) journal.splice(i, 1);
-      jpush('sys', `The photo failed: ${String(e && e.message || e)}`);
+      if (!job.cancel) jpush('sys', `The photo failed: ${String(e && e.message || e)}`); else journalSave();
     }
-    photoBusy = '';
+    photoBusy = ''; photoNow = null; photoQSave();
     if (journalOpen) renderChatLog();
     renderPhotoSheet();
   }
@@ -15558,7 +15609,7 @@ async function photoRun() {
 function photoMeta(r) { return `<span>Day ${r.day}</span> · ${esc(r.clock)}${r.room ? ` · <span>${esc(r.room)}</span>` : ''}`; }
 function photoMsg(x) {
   const tag = (a, p) => `<span class="tag">📷 ${esc(a)} · <span>${p ? 'Pair' : 'Solo'}</span></span>`;
-  if (x.wait) { const [w, hh] = PHOTO_SIZES[x.a] || PHOTO_SIZES['2:3']; return `<div class="msg photo her wait"><div class="ph" style="aspect-ratio:${w}/${hh}">⏳<span>Taking the photo…</span><small><span>${x.p ? 'Pair' : 'Solo'}</span> · ${esc(x.a || '')}</small></div></div>`; }
+  if (x.wait) { const [w, hh] = PHOTO_SIZES[x.a] || PHOTO_SIZES['2:3']; return `<div class="msg photo her wait"><div class="ph" style="aspect-ratio:${w}/${hh}"><button class="phx" data-phx="${esc(x.id)}" title="Cancel">✕</button>⏳<span>${photoBusy === x.id ? 'Taking the photo…' : 'In the queue…'}</span><small><span>${x.p ? 'Pair' : 'Solo'}</span> · ${esc(x.a || '')}</small></div></div>`; }
   const r = photoCache[x.id];
   if (!r) return picReady ? `<div class="note">The photo is deleted.</div>` : '';
   if (r.explicit && !picAdult()) return `<div class="msg photo her wait"><div class="phnz">18+<small>shown only with 18+ on and pictures on your PC</small></div></div>`;
@@ -15642,6 +15693,7 @@ async function picLoad() {
   try { for (const l of (await picStore(st => st.getAll(), 'looks')) || []) lookCache[l.id] = l; } catch (e) {}
   try { for (const p of (await picStore(st => st.getAll(), 'photos')) || []) photoCache[p.id] = p; } catch (e) {}
   picReady = true; lookShow();
+  photoResume();   // 0.15.3 fix: photos that waited when the page reloaded
   if (journalOpen) renderChatLog();
 }
 // ---------- 0.13.2: her picture in what she wears ----------
@@ -16371,6 +16423,7 @@ document.addEventListener('click', e => {
   if (e.target.id === 'chatsend') sendChat($('chatin').value, $('chatin'));
   if (e.target.id === 'chatcam') photoSheet(true);
   photoClick(e);   // 0.13.20
+  { const px = e.target.closest && e.target.closest('[data-phx]'); if (px) photoCancel(px.dataset.phx); }   // 0.15.3 fix
   if (e.target.id === 'ai-keyshow') { const k = $('ai-key'); k.type = k.type === 'password' ? 'text' : 'password'; e.target.textContent = k.type === 'password' ? 'Show' : 'Hide'; }
   const gb = e.target.closest('[data-give]');
   if (gb) giveGift(gb.dataset.give);

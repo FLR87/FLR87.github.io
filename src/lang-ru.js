@@ -2127,3 +2127,4 @@ I18N.add('ru', {
 // 0.15.3 fix: the avatar in a bare moment
 I18N.add('ru', {"Nothing: an intimate moment": "Ничего: интимный момент"});
 I18N.add('ru', {"Only {x}: an intimate moment": "Только {x}: интимный момент"});
+I18N.add('ru', {"In the queue…": "В очереди…", "Cancel": "Отменить"});
