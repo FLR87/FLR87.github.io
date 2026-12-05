@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.20';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.21';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1821,7 +1821,7 @@
     const a = state.act;
     if (a && a.type === 'together') return ACTIVITIES[a.key].room;
     if (a && (a.type === 'travel' || a.type === 'jump' || a.type === 'drill' || a.type === 'scan')) return 'bridge';
-    if (a && a.type === 'craft') return 'workshop';
+    if (a && a.type === 'craft') return sceneHere(state) ? sceneHere(state).room : 'workshop';   // 0.13.21: the bench works on its own
     if (a && a.type === 'rest') return 'hers';
     const sc = state.together && state.together.scene;   // 0.12.6: where she led the captain (until the ship does something)
     if (!a && sc && ROOMS[sc.room]) return sc.room;
@@ -1832,6 +1832,12 @@
     return items(state).find(x => (consume ? x.owner !== 'her' : true) && !(ITEM_DEFS[x.def] || {}).ore && itemTagsOf(x).some(t => tags.includes(t)));
   }
   const anywhereOpen = state => !!state.companion && (cabin(state).shared || CHECK.stages.indexOf(state.companion.stage || relStage(state.companion.rel)) >= CHECK.stages.indexOf(ANYWHERE.from));
+  // 0.13.21 (owner 05.12: she invited him in, a craft at the workbench finished, the watch changed and she put him out; the dice
+  // then said no): the workbench runs on its own, so a craft never ends the scene she led him into, and her yes holds while the two
+  // of them stay in that scene (the ship doing something else ends it, as before)
+  const QUIET_ACTS = ['craft'];
+  const sceneHere = state => { const sc = state.together && state.together.scene; return sc && ROOMS[sc.room] && (!state.act || QUIET_ACTS.includes(state.act.type)) ? sc : null; };
+  const grantedLive = (state, g) => g.until > state.time || !!(sceneHere(state) && sceneHere(state).t <= g.t);
   function activityCheck(state, key) {
     const A = ACTIVITIES[key];
     if (!A) return 'Unknown action.';
@@ -1889,7 +1895,7 @@
   function activitiesView(state) {
     const used = key => together(state).recent.filter(r => r.key === key && Math.floor(r.t / REL.gameDay) === Math.floor(state.time / REL.gameDay)).length;
     const adult = !!(state.companion && state.companion.settings && state.companion.settings.adult);
-    return { her: herRoom(state), you: state.together && state.together.scene && !state.act ? state.together.scene.room : null, rooms: Object.entries(ROOMS).filter(([k]) => !ROOM_UPGRADES[k] || hasRoom(state, k)).map(([k, name]) => ({ key: k, name: k === 'hers' && cabin(state).shared ? 'your shared cabin' : name })), rituals: ritualsView(state),
+    return { her: herRoom(state), you: sceneHere(state) ? sceneHere(state).room : null, rooms: Object.entries(ROOMS).filter(([k]) => !ROOM_UPGRADES[k] || hasRoom(state, k)).map(([k, name]) => ({ key: k, name: k === 'hers' && cabin(state).shared ? 'your shared cabin' : name })), rituals: ritualsView(state),
       upgrades: Object.entries(ROOM_UPGRADES).filter(([, R]) => !R.adult || adult).map(([k, R]) => ({ key: k, name: R.name, price: R.price, what: R.what, have: hasRoom(state, k) })),
       cabin: cabinView(state),
       list: Object.entries(ACTIVITIES).filter(([, A]) => (!A.adult || adult) && (!A.anywhere || (anywhereOpen(state) && (!A.needsRoom || hasRoom(state, A.needsRoom))))).map(([key, A]) => {
@@ -2038,7 +2044,7 @@
   const CABIN = { sharedEase: 2, wishEase: 2, shareFrom: 'close', nightsToShare: 2, offerFrom: 'devoted', offerNights: 3, offerTrust: 70, offerEvery: 3, offerLasts: 600 };
   function cabin(state) { const T = together(state); if (!T.cabin) T.cabin = { until: -1, shared: false, nights: 0, offer: null, lastOffer: -99, asked: 0 }; return T.cabin; }
   const inviteWant = state => !!(state.companion && state.companion.wants && state.companion.wants.active.some(w => w.kind === 'invite'));
-  function cabinOpen(state) { const C = cabin(state); return C.shared || state.time < C.until || inviteWant(state); }
+  function cabinOpen(state) { const C = cabin(state), sc = sceneHere(state); return C.shared || state.time < C.until || inviteWant(state) || !!(sc && sc.room === 'hers'); }   // 0.13.21: open while he is in it with her
   const stageIx = state => CHECK.stages.indexOf(state.companion.stage || relStage(state.companion.rel));
   const dayEnd = state => (Math.floor(state.time / REL.gameDay) + 1) * REL.gameDay;
   function cabinAskCheck(state) {
@@ -2535,7 +2541,7 @@
     }
     // 0.13.12 (owner 05.12): her yes holds for the moment too. Inside it the same or a smaller ask is not rolled again: two people in
     // the middle of it do not stop to decide again at every line. Something bigger is a new question (rolled); trouble aboard ends the moment.
-    if (a.type === 'intimacy' && a.size >= 2 && ck.granted && ck.granted.until > state.time && a.size <= ck.granted.size &&
+    if (a.type === 'intimacy' && a.size >= 2 && ck.granted && grantedLive(state, ck.granted) && a.size <= ck.granted.size &&
         CHECK.stages.indexOf(stage) >= CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1 &&
         !(c.events || []).some(e => (e.type === 'hazard' || e.type === 'towed') && e.time >= ck.granted.t)) {
       setPressure(state, a.goal, 0, false);
@@ -2579,7 +2585,7 @@
       if (outcome === 'refused') { ck.held = { size: a.size, until: Math.floor(state.time) + HOLD_NO }; ck.granted = null; }
       else if (outcome === 'success') {
         ck.held = null;
-        const g = ck.granted && ck.granted.until > state.time ? ck.granted : null;
+        const g = ck.granted && grantedLive(state, ck.granted) ? ck.granted : null;
         ck.granted = { size: Math.max(a.size, g ? g.size : 0), t: Math.floor(state.time), until: Math.floor(state.time) + HOLD_NO };
       }
     }
@@ -5380,7 +5386,7 @@
       herOffer: herOffer(state) && !activityCheck(state, herOffer(state).key) ? ACTIVITIES[herOffer(state).key].name.toLowerCase() : null,
       goKeys: goTargets(state).map(g => `${g.key} = fly ${g.desc}`),   // 0.12.6: where she can suggest flying (checked by the game)
       herGo: herGo(state) ? herGo(state).desc : null,
-      room: state.companion && !state.sortie ? { here: herRoom(state) === 'hers' ? 'your cabin' : 'the ' + ROOMS[herRoom(state)], captain: !!(state.together && state.together.scene && !state.act) } : null,   // 0.12.6
+      room: state.companion && !state.sortie ? { here: herRoom(state) === 'hers' ? 'your cabin' : 'the ' + ROOMS[herRoom(state)], captain: !!sceneHere(state) } : null,   // 0.12.6; 0.13.21: a craft running keeps him there
       inviteKeys: inviteKeys(state).map(k => `${k} = ${k === 'hers' ? 'your cabin' : ROOMS[k]}`),
       herInvite: herInvite(state) ? (herInvite(state).key === 'hers' ? 'your cabin' : 'the ' + ROOMS[herInvite(state).key]) : null,
       cabin: state.together && state.together.cabin ? { shared: state.together.cabin.shared, open: cabinOpen(state), offer: !!(state.together.cabin.offer && state.time < state.together.cabin.offer.until) } : null,
@@ -6075,7 +6081,7 @@
     events.push(...drainSkillNews(state));   // 0.12.0: a new level from anything done since the last tick
     if (!dt || !state.act) return events;
     if (state.encounter) return events;   // an open encounter stops time (Space Rangers rule)
-    if (state.together && state.together.scene) { if (state.act.type !== 'together') state.together.scene = null; else state.together.scene.room = ACTIVITIES[state.act.key].room; }   // 0.12.6: back to work, or on to the next room together
+    if (state.together && state.together.scene) { if (state.act.type === 'together') state.together.scene.room = ACTIVITIES[state.act.key].room; else if (!QUIET_ACTS.includes(state.act.type)) state.together.scene = null; }   // 0.12.6: back to work, or on to the next room together; 0.13.21: a craft runs on its own
     state.time += dt;
     bodyTick(state, dt);   // 0.12.2: the captain heals while time moves
 

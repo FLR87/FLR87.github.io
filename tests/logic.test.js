@@ -3569,6 +3569,27 @@ test('0.13.12 her yes holds for the moment (owner 05.12): after a yes, the same 
   assert.ok(!tr.yes, 'trouble aboard: a roll again');
 });
 
+test('0.13.21 (owner 05.12): a craft at the workbench does not end the scene she led him into; her yes holds there past the watch; the ship working still ends it', () => {
+  const u = SD.newGame(1); u.companion.stage = 'devoted'; u.companion.rel = { trust: 70, affinity: 70, intimacy: 60 };
+  u.companion.checks = { n: 0, goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, granted: { size: 3, t: 0, until: 150 } };
+  SD.together(u).scene = { room: 'hers', t: 0 };
+  u.act = { type: 'craft', elapsed: 0, duration: 9999, job: {} };
+  SD.tick(u, 5);
+  assert.ok(SD.together(u).scene, 'a craft ticking keeps the scene');
+  assert.strictEqual(SD.herRoom(u), 'hers', 'she is in her cabin with him, not at the bench');
+  assert.ok(SD.getState(u).room.captain && SD.cabinOpen(u));
+  u.act = null; u.time = 400;   // the craft is done, the watch has changed
+  const inside = SD.resolveAttempt(u, { attempt: true, type: 'intimacy', size: 3, goal: 'sex' }); SD.commitAttempt(u);
+  assert.ok(inside.yes && inside.d20 == null, 'her yes holds while they stay in the scene: ' + inside.line);
+  // the ship doing something else ends the scene and the yes runs out as before
+  const tr = SD.startTravel(u, { kind: 'point', x: u.pos.x + 60, y: u.pos.y }); assert.ok(tr.ok, tr.reason);
+  SD.tick(u, 1);
+  assert.ok(!SD.together(u).scene, 'travel ends the scene');
+  u.act = null;
+  const later = SD.resolveAttempt(u, { attempt: true, type: 'intimacy', size: 3, goal: 'sex' }); SD.commitAttempt(u);
+  assert.ok(!later.yes, 'out of the scene and past the watch: a new question');
+});
+
 test('0.13.18 outfitAhead: her look now, each of her things put on, each worn thing taken off; her limits and explicit things kept out; the wardrobe untouched', () => {
   const s = SD.newGame(5); s.companion.stage = 'close';
   const mk = (cat, name, looks, extra) => SD.addItem(s, 'craft.' + cat, 1, Object.assign({ unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true }, extra || {}));
