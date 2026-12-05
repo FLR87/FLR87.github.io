@@ -1236,20 +1236,51 @@
       },
     };
   }
-  function koboldLLM({ url }) {
-    const base = String(url || 'http://localhost:5001').replace(/\/+$/, '');
+  // 0.15.1: the companion's AI on the player's own PC — any server that speaks the OpenAI chat format.
+  // `cors` says what the app needs before a page from the web may talk to it (the usual cause of «not reachable»).
+  const LOCAL = {
+    apps: {
+      kobold:   { name: 'KoboldCpp', url: 'http://localhost:5001', model: 'koboldcpp', cors: 'KoboldCpp lets the page in on its own.' },
+      lmstudio: { name: 'LM Studio', url: 'http://localhost:1234', cors: 'In LM Studio: Developer → Start server, and turn on «Enable CORS» in the server settings.' },
+      ollama:   { name: 'Ollama', url: 'http://localhost:11434', cors: 'Ollama: set the environment variable OLLAMA_ORIGINS to * and restart Ollama.' },
+    },
+  };
+  const localApp = app => LOCAL.apps[app] || LOCAL.apps.kobold;
+  const localBase = (app, url) => fixUrl(url, localApp(app).url).replace(/\/v1$/i, '');
+  const localHeaders = (token, json) => Object.assign(json ? { 'Content-Type': 'application/json' } : {}, token ? { Authorization: 'Bearer ' + token } : {});
+  async function localFetch(app, url, token, path, body) {
+    const A = localApp(app), base = localBase(app, url);
+    let r;
+    try { r = await fetch(base + path, body ? { method: 'POST', headers: localHeaders(token, true), body: JSON.stringify(body) } : { headers: localHeaders(token) }); }
+    catch (e) { throw new Error(`${A.name} is not reachable at ${base}. Is its server running? ${A.cors}`); }
+    if (r.status === 401 || r.status === 403) throw new Error(`${A.name} asks for an API token: ${token ? 'this one is not accepted' : 'enter the one from its server settings'}.`);
+    if (!r.ok) throw await readError(r, A.name);
+    return r.json();
+  }
+  // the models the server offers (LM Studio: downloaded ones, loaded on demand; Ollama: pulled ones; KoboldCpp: the loaded one)
+  async function localModels({ app, url, token }) {
+    const j = await localFetch(app, url, token, '/v1/models');
+    return (j.data || j.models || []).map(m => m.id || m.name).filter(id => id && !/embed/i.test(id));
+  }
+  const unthink = t => String(t || '').replace(/<think>[\s\S]*?<\/think>\s*/gi, '').replace(/^[\s\S]*?<\/think>\s*/i, '');   // a reasoning model's thoughts are not her words
+  function localLLM({ app, url, model, token }) {
+    let picked = model || localApp(app).model || '';
     return {
-      name: 'kobold',
+      name: app || 'kobold',
       async complete(messages, opt = {}) {
-        const r = await fetch(base + '/v1/chat/completions', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'koboldcpp', messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85 }),
-        });
-        if (!r.ok) throw await readError(r, 'KoboldCpp');
-        const j = await r.json();
-        return Object.assign({ text: j.choices && j.choices[0] ? j.choices[0].message.content || '' : '', cost: 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 }, usageInfo(j, opt));
+        if (!opt.model && !picked) { const list = await localModels({ app, url, token }); if (!list.length) throw new Error(`${localApp(app).name} has no model: download or load one.`); picked = list[0]; }
+        const j = await localFetch(app, url, token, '/v1/chat/completions',
+          { model: opt.model || picked, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85, stream: false });
+        const ch = j.choices && j.choices[0];
+        return Object.assign({ text: unthink(ch && ch.message ? ch.message.content : ''), cost: 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 }, usageInfo(j, opt));
       },
     };
+  }
+  const koboldLLM = ({ url }) => localLLM({ app: 'kobold', url });
+  // the PC server a save's settings name (older saves: KoboldCpp at koboldUrl); scene: the model for 18+ scenes, if one is set
+  function localOf(settings, scene) {
+    const st = settings || {}, app = LOCAL.apps[st.localApp] ? st.localApp : 'kobold';
+    return { app, url: st.localUrl || (app === 'kobold' ? st.koboldUrl : '') || LOCAL.apps[app].url, model: (scene && st.localSceneModel) || st.localModel || '' };
   }
   async function listOpenRouterModels() {
     const r = await fetch(OPENROUTER + '/models');
@@ -1356,7 +1387,8 @@
       // small things (a repeated gift, routine events) get a short reaction: the cap enforces what the prompt asks
       const small = !scene && mode === 'react' && !(events || []).some(e => e.importance >= 3);
       const maxTokens = scene ? CFG.sceneTokens : small ? CFG.smallReactTokens : CFG.replyTokens;
-      const model = scene && settings.sceneModel ? settings.sceneModel : undefined;   // 0.14.6: an optional model of the player's own for 18+ scenes
+      const sceneModel = settings.provider === 'kobold' ? settings.localSceneModel : settings.sceneModel;   // 0.15.1: the PC has its own
+      const model = scene && sceneModel ? sceneModel : undefined;   // 0.14.6: an optional model of the player's own for 18+ scenes
       const llmOpt = o => Object.assign(o, model ? { model } : {});
       built.stats.scene = scene;
       let res = await llm.complete(built.messages, llmOpt({ maxTokens }));
@@ -1633,7 +1665,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

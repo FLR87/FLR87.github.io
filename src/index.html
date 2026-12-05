@@ -1666,7 +1666,7 @@ function renderSettings() {
      <div class="card"><h3>For testing</h3><p>Sets trust, affinity and intimacy to 100 (devoted), rests her and opens her cabin for today. The save is marked as a test save for good.</p><div class="btns one">${button('Max relationship (test)', testMax, null, { sub: 'tap twice' })}</div><div class="why"></div></div>
      <div class="card"><h3>New game</h3><p>Wipes the current save.</p><div class="btns one">${button('Start new game', newGame)}</div></div>
      <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD}${state.test ? ' · test save' : ''}</p>`;
-  applyFold($('view-settings'), { Language: { sum: I18N.NAMES[I18N.lang] || I18N.lang }, 'Companion AI': { sum: cs().settings.provider === 'openrouter' ? 'OpenRouter' : cs().settings.provider === 'kobold' ? 'KoboldCpp' : 'test stub' } });
+  applyFold($('view-settings'), { Language: { sum: I18N.NAMES[I18N.lang] || I18N.lang }, 'Companion AI': { sum: cs().settings.provider === 'openrouter' ? 'OpenRouter' : cs().settings.provider === 'kobold' ? Companion.LOCAL.apps[Companion.localOf(cs().settings).app].name : 'test stub' } });
 }
 function importText(text) {
   try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }

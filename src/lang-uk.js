@@ -2059,3 +2059,25 @@ I18N.add('uk', {
  "your hands": "твої руки",
  "Emergency patch (+{#n} hull).": "Аварійна латка (+{n} корпусу)."
 });
+// 0.15.1: the companion's AI on the player's PC
+I18N.add('uk', {
+ "Your PC (KoboldCpp, LM Studio, Ollama)": "Твій ПК (KoboldCpp, LM Studio, Ollama)",
+ "Program": "Програма",
+ "Address": "Адреса",
+ "KoboldCpp lets the page in on its own.": "KoboldCpp пускає сторінку сам.",
+ "In LM Studio: Developer → Start server, and turn on «Enable CORS» in the server settings.": "У LM Studio: Developer → запустити сервер і ввімкнути «Enable CORS» у налаштуваннях сервера.",
+ "Ollama: set the environment variable OLLAMA_ORIGINS to * and restart Ollama.": "Ollama: задай змінну середовища OLLAMA_ORIGINS = * і перезапусти Ollama.",
+ "API token (only if the server asks for one)": "API-токен (лише якщо сервер його просить)",
+ "empty: none": "порожньо: без токена",
+ "empty: the first the server offers": "порожньо: перша, яку дає сервер",
+ "Free, written by your PC. The game's own limits (adults only, the hard bans) hold here too; whether the model writes 18+ at all depends on the model. A small model writes Ukrainian worse than a big one. From the website on a phone use an https tunnel address to your PC, with a token: a browser does not let an https page reach a plain http address.": "Безкоштовно, пише твій ПК. Власні межі гри (лише дорослі, жорсткі заборони) діють і тут; чи пише модель 18+ взагалі — залежить від моделі. Мала модель пише українською гірше за велику. З сайту на телефоні використовуй https-адресу тунелю до свого ПК, з токеном: браузер не пускає https-сторінку на звичайну http-адресу.",
+ "Check and load models": "Перевірити й завантажити моделі",
+ "Check and reload models ({#n})": "Перевірити й оновити моделі ({n})",
+ "Asking {x}…": "Питаю {x}…",
+ "{x} answers. Models: {y}": "{x} відповідає. Моделі: {y}",
+ "{x} answers, but offers no model: download or load one.": "{x} відповідає, але не має моделі: завантаж або підвантаж одну.",
+ "{x} is not reachable at {y}. Is its server running? {z}": "{x} недоступний за адресою {y}. Чи запущено сервер? {z}",
+ "{x} asks for an API token: enter the one from its server settings.": "{x} просить API-токен: введи той, що в налаштуваннях його сервера.",
+ "{x} asks for an API token: this one is not accepted.": "{x} просить API-токен: цей не приймає.",
+ "{x} has no model: download or load one.": "{x} не має моделі: завантаж або підвантаж одну."
+});

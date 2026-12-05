@@ -1473,6 +1473,55 @@ test('0.14.8: she is told the things she may change herself; a wear key passes t
   assert.strictEqual(r.meta.wear, 'on:3');
 });
 
+// ---------- 0.15.1: the companion's AI on the player's PC (KoboldCpp, LM Studio, Ollama) ----------
+test('0.15.1 your PC: one OpenAI-style client for KoboldCpp, LM Studio and Ollama; the model is picked from the server; a token goes as Bearer; thoughts are dropped', async () => {
+  const saved = global.fetch, calls = [];
+  global.fetch = async (url, o = {}) => {
+    calls.push({ url, o });
+    if (/\/v1\/models$/.test(url)) return { ok: true, status: 200, json: async () => ({ data: [{ id: 'text-embedding-nomic' }, { id: 'mistral-nemo-12b' }, { id: 'mistral-small-24b' }] }) };
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '<think>she should smile</think>*She smiles.* "Ready."' }, finish_reason: 'stop' }], usage: { total_tokens: 40 } }) };
+  };
+  try {
+    assert.deepStrictEqual(await C.localModels({ app: 'lmstudio', url: 'http://localhost:1234/v1' }), ['mistral-nemo-12b', 'mistral-small-24b'], 'embedding models are not offered');
+    const llm = C.localLLM({ app: 'lmstudio', url: '', token: 'tok' });
+    const r = await llm.complete([{ role: 'user', content: 'ping' }], { maxTokens: 9 });
+    assert.strictEqual(r.text, '*She smiles.* "Ready."');
+    assert.strictEqual(r.cost, 0);
+    const post = calls.find(c => /chat\/completions$/.test(c.url));
+    assert.strictEqual(post.url, 'http://localhost:1234/v1/chat/completions');
+    assert.strictEqual(JSON.parse(post.o.body).model, 'mistral-nemo-12b', 'no model set: the first the server offers');
+    assert.strictEqual(post.o.headers.Authorization, 'Bearer tok');
+    calls.length = 0;
+    await C.localLLM({ app: 'ollama', url: '', model: 'llama3' }).complete([{ role: 'user', content: 'x' }], { model: 'scene-model' });
+    assert.strictEqual(calls[0].url, 'http://localhost:11434/v1/chat/completions');
+    assert.strictEqual(JSON.parse(calls[0].o.body).model, 'scene-model', 'a scene model wins');
+    assert.ok(!calls[0].o.headers.Authorization, 'no token, no header');
+    calls.length = 0;
+    await C.koboldLLM({ url: 'http://localhost:5001' }).complete([{ role: 'user', content: 'x' }]);
+    assert.strictEqual(JSON.parse(calls[0].o.body).model, 'koboldcpp', 'KoboldCpp as before');
+    // what goes wrong says why
+    global.fetch = async () => { throw new TypeError('Failed to fetch'); };
+    await assert.rejects(C.localModels({ app: 'lmstudio', url: '' }), /LM Studio is not reachable at http:\/\/localhost:1234.*Enable CORS/);
+    global.fetch = async () => ({ ok: false, status: 401, json: async () => ({}) });
+    await assert.rejects(C.localModels({ app: 'lmstudio', url: '' }), /asks for an API token/);
+  } finally { global.fetch = saved; }
+});
+
+test('0.15.1 your PC: an older save keeps KoboldCpp at its address; the 18+ scene model of the PC is its own', async () => {
+  assert.deepStrictEqual(C.localOf({ provider: 'kobold', koboldUrl: 'http://192.168.1.5:5001' }), { app: 'kobold', url: 'http://192.168.1.5:5001', model: '' });
+  assert.deepStrictEqual(C.localOf({ localApp: 'lmstudio', koboldUrl: 'http://localhost:5001' }), { app: 'lmstudio', url: 'http://localhost:1234', model: '' });
+  assert.strictEqual(C.localOf({ localApp: 'lmstudio', localModel: 'a', localSceneModel: 'b' }, true).model, 'b');
+  assert.strictEqual(C.localOf({ localApp: 'nonsense' }).app, 'kobold');
+  // a scene through the PC uses localSceneModel, never the OpenRouter one
+  const seen = [];
+  const llm = { name: 'kobold', async complete(m, o) { seen.push(o.model); return { text: '*She leans in.*', cost: 0 }; } };
+  const { s, comp } = setup(llm);
+  s.companion.settings.adult = true; s.companion.settings.provider = 'kobold';
+  s.companion.settings.sceneModel = 'openrouter/x'; s.companion.settings.localSceneModel = 'pc-scene';
+  await comp.chat('Come here', {}, [], null, { intimate: true });
+  assert.ok(seen.includes('pc-scene') && !seen.includes('openrouter/x'), JSON.stringify(seen));
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

@@ -17,6 +17,10 @@ function ensureCompanion() {
   else if (/^(eng|англ)/i.test(L)) c.settings.lang = 'English';
 }
 function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
+let localModelList = [];   // what the PC server offered at the last check
+const LTOKEN_KEY = 'spacedream.localtoken';   // 0.15.1: the PC server's API token (LM Studio), on this device only, never in a save
+function getLocalToken() { try { return localStorage.getItem(LTOKEN_KEY) || ''; } catch (e) { return ''; } }
+function setLocalToken(k) { try { if (k) localStorage.setItem(LTOKEN_KEY, k); else localStorage.removeItem(LTOKEN_KEY); } catch (e) {} }
 function setKey(k) { try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) {} }
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 // 0.12.6: her idea (a flight or a light activity) became a button on the panel: redraw it
@@ -39,7 +43,7 @@ function canSpend() { const st = cs().settings; return st.provider !== 'openrout
 function makeLLM() {
   const st = cs().settings;
   if (st.provider === 'openrouter') return Companion.openRouterLLM({ key: getKey(), model: st.model });
-  if (st.provider === 'kobold') return Companion.koboldLLM({ url: st.koboldUrl });
+  if (st.provider === 'kobold') return Companion.localLLM(Object.assign(Companion.localOf(st), { token: getLocalToken() }));
   return Companion.stubLLM(cs().character.name);
 }
 function buildComp() {
@@ -416,11 +420,12 @@ function renderAllChat() {
   renderJBar();
   const qs = $('chatsend'); if (qs) qs.textContent = pending ? '…' : 'Send';
 }
+function localLine(st) { const L = Companion.localOf(st); return `${Companion.LOCAL.apps[L.app].name} · ${L.model ? L.model + ' · ' : ''}${L.url}`; }
 function renderChatStatus() {
   const el = $('chatstatus'); if (!el) return;
   const st = cs().settings;
   const prov = st.provider === 'openrouter' ? `OpenRouter · ${st.model || 'no model set'} · today $${spent().toFixed(3)} of $${Number(st.dailyLimit).toFixed(2)}${usageLine()}`
-    : st.provider === 'kobold' ? `KoboldCpp · ${st.koboldUrl}${usageLine()}` : 'Test stub (free, canned replies). Connect a real AI in Settings.';
+    : st.provider === 'kobold' ? localLine(st) + usageLine() : 'Test stub (free, canned replies). Connect a real AI in Settings.';
   el.textContent = prov;
 }
 
@@ -657,14 +662,14 @@ function herLook() {
   return { src: k.pic.src, key: k.key, missing: true };
 }
 // 0.13.3: where her pictures come from — OpenRouter (paid, in the daily limit), KoboldCpp on the player's PC (free) or off
-function picProv() { const st = cs().settings; return st.picProvider || (st.provider === 'kobold' ? 'kobold' : st.provider === 'openrouter' ? 'openrouter' : 'off'); }
+function picProv() { const st = cs().settings; return st.picProvider || (st.provider === 'kobold' && Companion.localOf(st).app === 'kobold' ? 'kobold' : st.provider === 'openrouter' ? 'openrouter' : 'off'); }
 function picPreset() { return Companion.KPIC.presets[cs().settings.picPreset] || Companion.KPIC.presets.kontext; }
 function picCanPay() { const st = cs().settings; return spent() < (Number(st.dailyLimit) || 0); }
 // one picture from the chosen place: { src, cost, seed }
 function picGen(o) {
   const st = cs().settings;
   o = Object.assign({ nude: picAdult() }, o);
-  if (picProv() === 'kobold') return Companion.koboldImageGen(Object.assign({ url: st.picUrl || st.koboldUrl, preset: st.picPreset || 'kontext' }, o));
+  if (picProv() === 'kobold') return Companion.koboldImageGen(Object.assign({ url: st.picUrl || st.koboldUrl || '', preset: st.picPreset || 'kontext' }, o));
   if (picProv() === 'comfy') return Companion.comfyImageGen(Object.assign({ url: st.comfyUrl }, o));
   return Companion.imageGen(Object.assign({ key: getKey(), model: st.imageModel || Companion.PIC.model }, o));
 }
@@ -1215,11 +1220,11 @@ function memAction(act, id) {
 function aiSettingsHTML() {
   const st = cs().settings;
   const opt = (v, label) => `<option value="${v}" ${st.provider === v ? 'selected' : ''}>${label}</option>`;
-  const m = models.find(x => x.id === st.model);
+  const m = models.find(x => x.id === st.model), lo = Companion.localOf(st);
   const pv = picProv(), popt = (v, label) => `<option value="${v}" ${pv === v ? 'selected' : ''}>${label}</option>`;
   return `<div class="card"><h3>Companion AI</h3>
     <label class="f" for="ai-prov">Provider</label>
-    <select id="ai-prov">${opt('stub', 'Test stub (free, offline, canned)')}${opt('openrouter', 'OpenRouter')}${opt('kobold', 'KoboldCpp (local PC)')}</select>
+    <select id="ai-prov">${opt('stub', 'Test stub (free, offline, canned)')}${opt('openrouter', 'OpenRouter')}${opt('kobold', 'Your PC (KoboldCpp, LM Studio, Ollama)')}</select>
     <div id="ai-keyw" ${st.provider === 'openrouter' || pv === 'openrouter' ? '' : 'hidden'}>
       <label class="f" for="ai-key">OpenRouter API key</label>
       <div class="chatin" style="margin-top:0"><input id="ai-key" data-notr type="password" autocomplete="off" value="${esc(getKey())}" placeholder="sk-or-…"><button id="ai-keyshow" type="button">Show</button></div>
@@ -1238,8 +1243,19 @@ function aiSettingsHTML() {
       <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>${spendByKind() ? `<p style="margin-top:2px;opacity:.75">${spendByKind()}</p>` : ''}
     </div>
     <div id="ai-kb" ${st.provider === 'kobold' ? '' : 'hidden'}>
-      <label class="f" for="ai-url">KoboldCpp address</label><input id="ai-url" value="${esc(st.koboldUrl)}">
-      <p style="margin-top:4px">Works when the game runs on the same PC as KoboldCpp, or on a phone in the same Wi-Fi with the PC's address.</p>
+      <label class="f" for="ai-lapp">Program</label>
+      <select id="ai-lapp">${Object.entries(Companion.LOCAL.apps).map(([k, a]) => `<option value="${k}" ${lo.app === k ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>
+      <label class="f" for="ai-url">Address</label><input id="ai-url" value="${esc(lo.url)}">
+      <p id="ai-lhint" style="margin-top:4px">${esc(Companion.LOCAL.apps[lo.app].cors)}</p>
+      <label class="f" for="ai-ltok">API token (only if the server asks for one)</label>
+      <input id="ai-ltok" data-notr type="password" autocomplete="off" value="${esc(getLocalToken())}" placeholder="empty: none">
+      <label class="f" for="ai-lmodel">Model</label>
+      <input id="ai-lmodel" list="ai-lmodels" value="${esc(st.localModel || '')}" placeholder="empty: the first the server offers">
+      <datalist id="ai-lmodels">${localModelList.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <label class="f" for="ai-lsmodel">Model for 18+ scenes (optional)</label>
+      <input id="ai-lsmodel" list="ai-lmodels" value="${esc(st.localSceneModel || '')}" placeholder="empty: the same model">
+      <p style="margin-top:4px">Free, written by your PC. The game's own limits (adults only, the hard bans) hold here too; whether the model writes 18+ at all depends on the model. A small model writes Ukrainian worse than a big one. From the website on a phone use an https tunnel address to your PC, with a token: a browser does not let an https page reach a plain http address.</p>
+      <div class="btns one">${button(localModelList.length ? `Check and reload models (${localModelList.length})` : 'Check and load models', checkLocal)}</div>
     </div>
     <label class="f" for="ai-pprov">Her pictures</label>
     <select id="ai-pprov">${popt('openrouter', 'OpenRouter (about $0.02 a picture)')}${popt('comfy', 'ComfyUI on your PC (free)')}${popt('kobold', 'KoboldCpp on your PC (free)')}${popt('off', 'Off')}</select>
@@ -1276,7 +1292,7 @@ function aiSettingsHTML() {
 }
 function readAIForm() {
   return {
-    provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), sceneModel: ($('ai-smodel') ? $('ai-smodel').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
+    provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), sceneModel: ($('ai-smodel') ? $('ai-smodel').value.trim() : ''), localApp: $('ai-lapp').value, localUrl: $('ai-url').value.trim(), localModel: $('ai-lmodel').value.trim(), localSceneModel: $('ai-lsmodel').value.trim(),
     lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
     imageModel: ($('ai-imodel') ? $('ai-imodel').value.trim() : '') || Companion.PIC.model,
@@ -1292,15 +1308,16 @@ function saveAISettings() {
     return;
   }
   adultConfirm = false;
+  if (next.localApp === 'kobold' && next.localUrl) next.koboldUrl = next.localUrl;   // KoboldCpp's pictures default to it
   Object.assign(st, next);
-  setKey($('ai-key').value.trim());
+  setKey($('ai-key').value.trim()); setLocalToken($('ai-ltok').value.trim());
   save(); buildComp();
   whyEl().textContent = 'Saved.';
 }
 async function testConnection() {
   const st = cs().settings, tmp = Object.assign({}, st, readAIForm());
   const llm = tmp.provider === 'openrouter' ? Companion.openRouterLLM({ key: $('ai-key').value.trim(), model: tmp.model })
-    : tmp.provider === 'kobold' ? Companion.koboldLLM({ url: tmp.koboldUrl }) : Companion.stubLLM();
+    : tmp.provider === 'kobold' ? Companion.localLLM(Object.assign(Companion.localOf(tmp), { token: $('ai-ltok').value.trim() })) : Companion.stubLLM();
   whyEl().textContent = 'Testing…';
   try {
     const r = await llm.complete([{ role: 'system', content: 'Reply with one word: ready' }, { role: 'user', content: 'ping' }], { maxTokens: 5, temperature: 0 });
@@ -1319,6 +1336,15 @@ async function checkPicModel() {
   try {
     const name = await Companion.koboldImageModel(url);
     whyEl().textContent = name ? 'KoboldCpp has the image model: ' + name : 'KoboldCpp answers, but no image model is loaded (its Image Gen tab).';
+  } catch (e) { whyEl().textContent = 'Failed: ' + e.message; }
+}
+async function checkLocal() {
+  const f = readAIForm(), L = Companion.localOf(f), name = Companion.LOCAL.apps[L.app].name;
+  whyEl().textContent = `Asking ${name}…`;
+  try {
+    localModelList = await Companion.localModels({ app: L.app, url: L.url, token: $('ai-ltok').value.trim() });
+    $('ai-lmodels').innerHTML = localModelList.map(x => `<option value="${esc(x)}">`).join('');
+    whyEl().textContent = localModelList.length ? `${name} answers. Models: ${localModelList.slice(0, 6).join(', ')}${localModelList.length > 6 ? ' …' : ''}` : `${name} answers, but offers no model: download or load one.`;
   } catch (e) { whyEl().textContent = 'Failed: ' + e.message; }
 }
 async function loadModels() {
@@ -1356,6 +1382,11 @@ document.addEventListener('change', e => {
     const tp = $('ai-prov').value, pp = $('ai-pprov').value;
     $('ai-or').hidden = tp !== 'openrouter'; $('ai-kb').hidden = tp !== 'kobold'; $('ai-keyw').hidden = tp !== 'openrouter' && pp !== 'openrouter';
     $('ai-por').hidden = pp !== 'openrouter'; $('ai-pkb').hidden = pp !== 'kobold'; $('ai-pcf').hidden = pp !== 'comfy';
+  }
+  if (e.target.id === 'ai-lapp') {   // a program's own address, unless the player typed another one
+    const A = Companion.LOCAL.apps[e.target.value], u = $('ai-url');
+    if (!u.value.trim() || Object.values(Companion.LOCAL.apps).some(x => x.url === u.value.trim())) u.value = A.url;
+    $('ai-lhint').textContent = A.cors;
   }
   if (e.target.id === 'ai-model') { const m = models.find(x => x.id === e.target.value); $('ai-price').textContent = m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''; }
 });

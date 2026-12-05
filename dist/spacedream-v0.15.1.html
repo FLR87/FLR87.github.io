@@ -2602,6 +2602,28 @@ I18N.add('ru', {
  "your hands": "твои руки",
  "Emergency patch (+{#n} hull).": "Аварийная заплатка (+{n} корпуса)."
 });
+// 0.15.1: the companion's AI on the player's PC
+I18N.add('ru', {
+ "Your PC (KoboldCpp, LM Studio, Ollama)": "Твой ПК (KoboldCpp, LM Studio, Ollama)",
+ "Program": "Программа",
+ "Address": "Адрес",
+ "KoboldCpp lets the page in on its own.": "KoboldCpp пускает страницу сам.",
+ "In LM Studio: Developer → Start server, and turn on «Enable CORS» in the server settings.": "В LM Studio: Developer → запустить сервер и включить «Enable CORS» в настройках сервера.",
+ "Ollama: set the environment variable OLLAMA_ORIGINS to * and restart Ollama.": "Ollama: задай переменную окружения OLLAMA_ORIGINS = * и перезапусти Ollama.",
+ "API token (only if the server asks for one)": "API-токен (только если сервер его просит)",
+ "empty: none": "пусто: без токена",
+ "empty: the first the server offers": "пусто: первая, которую даёт сервер",
+ "Free, written by your PC. The game's own limits (adults only, the hard bans) hold here too; whether the model writes 18+ at all depends on the model. A small model writes Ukrainian worse than a big one. From the website on a phone use an https tunnel address to your PC, with a token: a browser does not let an https page reach a plain http address.": "Бесплатно, пишет твой ПК. Собственные границы игры (только взрослые, жёсткие запреты) действуют и здесь; пишет ли модель 18+ вообще — зависит от модели. Маленькая модель пишет по-украински хуже большой. С сайта на телефоне используй https-адрес туннеля к своему ПК, с токеном: браузер не пускает https-страницу на обычный http-адрес.",
+ "Check and load models": "Проверить и загрузить модели",
+ "Check and reload models ({#n})": "Проверить и обновить модели ({n})",
+ "Asking {x}…": "Спрашиваю {x}…",
+ "{x} answers. Models: {y}": "{x} отвечает. Модели: {y}",
+ "{x} answers, but offers no model: download or load one.": "{x} отвечает, но не имеет модели: скачай или загрузи одну.",
+ "{x} is not reachable at {y}. Is its server running? {z}": "{x} недоступен по адресу {y}. Запущен ли сервер? {z}",
+ "{x} asks for an API token: enter the one from its server settings.": "{x} просит API-токен: введи тот, что в настройках его сервера.",
+ "{x} asks for an API token: this one is not accepted.": "{x} просит API-токен: этот не принимает.",
+ "{x} has no model: download or load one.": "{x} не имеет модели: скачай или загрузи одну."
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4664,6 +4686,28 @@ I18N.add('uk', {
  "your hands": "твої руки",
  "Emergency patch (+{#n} hull).": "Аварійна латка (+{n} корпусу)."
 });
+// 0.15.1: the companion's AI on the player's PC
+I18N.add('uk', {
+ "Your PC (KoboldCpp, LM Studio, Ollama)": "Твій ПК (KoboldCpp, LM Studio, Ollama)",
+ "Program": "Програма",
+ "Address": "Адреса",
+ "KoboldCpp lets the page in on its own.": "KoboldCpp пускає сторінку сам.",
+ "In LM Studio: Developer → Start server, and turn on «Enable CORS» in the server settings.": "У LM Studio: Developer → запустити сервер і ввімкнути «Enable CORS» у налаштуваннях сервера.",
+ "Ollama: set the environment variable OLLAMA_ORIGINS to * and restart Ollama.": "Ollama: задай змінну середовища OLLAMA_ORIGINS = * і перезапусти Ollama.",
+ "API token (only if the server asks for one)": "API-токен (лише якщо сервер його просить)",
+ "empty: none": "порожньо: без токена",
+ "empty: the first the server offers": "порожньо: перша, яку дає сервер",
+ "Free, written by your PC. The game's own limits (adults only, the hard bans) hold here too; whether the model writes 18+ at all depends on the model. A small model writes Ukrainian worse than a big one. From the website on a phone use an https tunnel address to your PC, with a token: a browser does not let an https page reach a plain http address.": "Безкоштовно, пише твій ПК. Власні межі гри (лише дорослі, жорсткі заборони) діють і тут; чи пише модель 18+ взагалі — залежить від моделі. Мала модель пише українською гірше за велику. З сайту на телефоні використовуй https-адресу тунелю до свого ПК, з токеном: браузер не пускає https-сторінку на звичайну http-адресу.",
+ "Check and load models": "Перевірити й завантажити моделі",
+ "Check and reload models ({#n})": "Перевірити й оновити моделі ({n})",
+ "Asking {x}…": "Питаю {x}…",
+ "{x} answers. Models: {y}": "{x} відповідає. Моделі: {y}",
+ "{x} answers, but offers no model: download or load one.": "{x} відповідає, але не має моделі: завантаж або підвантаж одну.",
+ "{x} is not reachable at {y}. Is its server running? {z}": "{x} недоступний за адресою {y}. Чи запущено сервер? {z}",
+ "{x} asks for an API token: enter the one from its server settings.": "{x} просить API-токен: введи той, що в налаштуваннях його сервера.",
+ "{x} asks for an API token: this one is not accepted.": "{x} просить API-токен: цей не приймає.",
+ "{x} has no model: download or load one.": "{x} не має моделі: завантаж або підвантаж одну."
+});
 
 </script>
 <script>
@@ -4672,7 +4716,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.1.216';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.1.218';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -12755,20 +12799,51 @@ I18N.add('uk', {
       },
     };
   }
-  function koboldLLM({ url }) {
-    const base = String(url || 'http://localhost:5001').replace(/\/+$/, '');
+  // 0.15.1: the companion's AI on the player's own PC — any server that speaks the OpenAI chat format.
+  // `cors` says what the app needs before a page from the web may talk to it (the usual cause of «not reachable»).
+  const LOCAL = {
+    apps: {
+      kobold:   { name: 'KoboldCpp', url: 'http://localhost:5001', model: 'koboldcpp', cors: 'KoboldCpp lets the page in on its own.' },
+      lmstudio: { name: 'LM Studio', url: 'http://localhost:1234', cors: 'In LM Studio: Developer → Start server, and turn on «Enable CORS» in the server settings.' },
+      ollama:   { name: 'Ollama', url: 'http://localhost:11434', cors: 'Ollama: set the environment variable OLLAMA_ORIGINS to * and restart Ollama.' },
+    },
+  };
+  const localApp = app => LOCAL.apps[app] || LOCAL.apps.kobold;
+  const localBase = (app, url) => fixUrl(url, localApp(app).url).replace(/\/v1$/i, '');
+  const localHeaders = (token, json) => Object.assign(json ? { 'Content-Type': 'application/json' } : {}, token ? { Authorization: 'Bearer ' + token } : {});
+  async function localFetch(app, url, token, path, body) {
+    const A = localApp(app), base = localBase(app, url);
+    let r;
+    try { r = await fetch(base + path, body ? { method: 'POST', headers: localHeaders(token, true), body: JSON.stringify(body) } : { headers: localHeaders(token) }); }
+    catch (e) { throw new Error(`${A.name} is not reachable at ${base}. Is its server running? ${A.cors}`); }
+    if (r.status === 401 || r.status === 403) throw new Error(`${A.name} asks for an API token: ${token ? 'this one is not accepted' : 'enter the one from its server settings'}.`);
+    if (!r.ok) throw await readError(r, A.name);
+    return r.json();
+  }
+  // the models the server offers (LM Studio: downloaded ones, loaded on demand; Ollama: pulled ones; KoboldCpp: the loaded one)
+  async function localModels({ app, url, token }) {
+    const j = await localFetch(app, url, token, '/v1/models');
+    return (j.data || j.models || []).map(m => m.id || m.name).filter(id => id && !/embed/i.test(id));
+  }
+  const unthink = t => String(t || '').replace(/<think>[\s\S]*?<\/think>\s*/gi, '').replace(/^[\s\S]*?<\/think>\s*/i, '');   // a reasoning model's thoughts are not her words
+  function localLLM({ app, url, model, token }) {
+    let picked = model || localApp(app).model || '';
     return {
-      name: 'kobold',
+      name: app || 'kobold',
       async complete(messages, opt = {}) {
-        const r = await fetch(base + '/v1/chat/completions', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'koboldcpp', messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85 }),
-        });
-        if (!r.ok) throw await readError(r, 'KoboldCpp');
-        const j = await r.json();
-        return Object.assign({ text: j.choices && j.choices[0] ? j.choices[0].message.content || '' : '', cost: 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 }, usageInfo(j, opt));
+        if (!opt.model && !picked) { const list = await localModels({ app, url, token }); if (!list.length) throw new Error(`${localApp(app).name} has no model: download or load one.`); picked = list[0]; }
+        const j = await localFetch(app, url, token, '/v1/chat/completions',
+          { model: opt.model || picked, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85, stream: false });
+        const ch = j.choices && j.choices[0];
+        return Object.assign({ text: unthink(ch && ch.message ? ch.message.content : ''), cost: 0, tokens: Number(j.usage && j.usage.total_tokens) || 0 }, usageInfo(j, opt));
       },
     };
+  }
+  const koboldLLM = ({ url }) => localLLM({ app: 'kobold', url });
+  // the PC server a save's settings name (older saves: KoboldCpp at koboldUrl); scene: the model for 18+ scenes, if one is set
+  function localOf(settings, scene) {
+    const st = settings || {}, app = LOCAL.apps[st.localApp] ? st.localApp : 'kobold';
+    return { app, url: st.localUrl || (app === 'kobold' ? st.koboldUrl : '') || LOCAL.apps[app].url, model: (scene && st.localSceneModel) || st.localModel || '' };
   }
   async function listOpenRouterModels() {
     const r = await fetch(OPENROUTER + '/models');
@@ -12875,7 +12950,8 @@ I18N.add('uk', {
       // small things (a repeated gift, routine events) get a short reaction: the cap enforces what the prompt asks
       const small = !scene && mode === 'react' && !(events || []).some(e => e.importance >= 3);
       const maxTokens = scene ? CFG.sceneTokens : small ? CFG.smallReactTokens : CFG.replyTokens;
-      const model = scene && settings.sceneModel ? settings.sceneModel : undefined;   // 0.14.6: an optional model of the player's own for 18+ scenes
+      const sceneModel = settings.provider === 'kobold' ? settings.localSceneModel : settings.sceneModel;   // 0.15.1: the PC has its own
+      const model = scene && sceneModel ? sceneModel : undefined;   // 0.14.6: an optional model of the player's own for 18+ scenes
       const llmOpt = o => Object.assign(o, model ? { model } : {});
       built.stats.scene = scene;
       let res = await llm.complete(built.messages, llmOpt({ maxTokens }));
@@ -13152,7 +13228,7 @@ I18N.add('uk', {
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
@@ -14467,7 +14543,7 @@ function renderSettings() {
      <div class="card"><h3>For testing</h3><p>Sets trust, affinity and intimacy to 100 (devoted), rests her and opens her cabin for today. The save is marked as a test save for good.</p><div class="btns one">${button('Max relationship (test)', testMax, null, { sub: 'tap twice' })}</div><div class="why"></div></div>
      <div class="card"><h3>New game</h3><p>Wipes the current save.</p><div class="btns one">${button('Start new game', newGame)}</div></div>
      <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD}${state.test ? ' · test save' : ''}</p>`;
-  applyFold($('view-settings'), { Language: { sum: I18N.NAMES[I18N.lang] || I18N.lang }, 'Companion AI': { sum: cs().settings.provider === 'openrouter' ? 'OpenRouter' : cs().settings.provider === 'kobold' ? 'KoboldCpp' : 'test stub' } });
+  applyFold($('view-settings'), { Language: { sum: I18N.NAMES[I18N.lang] || I18N.lang }, 'Companion AI': { sum: cs().settings.provider === 'openrouter' ? 'OpenRouter' : cs().settings.provider === 'kobold' ? Companion.LOCAL.apps[Companion.localOf(cs().settings).app].name : 'test stub' } });
 }
 function importText(text) {
   try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }
@@ -14655,6 +14731,10 @@ function ensureCompanion() {
   else if (/^(eng|англ)/i.test(L)) c.settings.lang = 'English';
 }
 function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
+let localModelList = [];   // what the PC server offered at the last check
+const LTOKEN_KEY = 'spacedream.localtoken';   // 0.15.1: the PC server's API token (LM Studio), on this device only, never in a save
+function getLocalToken() { try { return localStorage.getItem(LTOKEN_KEY) || ''; } catch (e) { return ''; } }
+function setLocalToken(k) { try { if (k) localStorage.setItem(LTOKEN_KEY, k); else localStorage.removeItem(LTOKEN_KEY); } catch (e) {} }
 function setKey(k) { try { if (k) localStorage.setItem(KEY_KEY, k); else localStorage.removeItem(KEY_KEY); } catch (e) {} }
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 // 0.12.6: her idea (a flight or a light activity) became a button on the panel: redraw it
@@ -14677,7 +14757,7 @@ function canSpend() { const st = cs().settings; return st.provider !== 'openrout
 function makeLLM() {
   const st = cs().settings;
   if (st.provider === 'openrouter') return Companion.openRouterLLM({ key: getKey(), model: st.model });
-  if (st.provider === 'kobold') return Companion.koboldLLM({ url: st.koboldUrl });
+  if (st.provider === 'kobold') return Companion.localLLM(Object.assign(Companion.localOf(st), { token: getLocalToken() }));
   return Companion.stubLLM(cs().character.name);
 }
 function buildComp() {
@@ -15054,11 +15134,12 @@ function renderAllChat() {
   renderJBar();
   const qs = $('chatsend'); if (qs) qs.textContent = pending ? '…' : 'Send';
 }
+function localLine(st) { const L = Companion.localOf(st); return `${Companion.LOCAL.apps[L.app].name} · ${L.model ? L.model + ' · ' : ''}${L.url}`; }
 function renderChatStatus() {
   const el = $('chatstatus'); if (!el) return;
   const st = cs().settings;
   const prov = st.provider === 'openrouter' ? `OpenRouter · ${st.model || 'no model set'} · today $${spent().toFixed(3)} of $${Number(st.dailyLimit).toFixed(2)}${usageLine()}`
-    : st.provider === 'kobold' ? `KoboldCpp · ${st.koboldUrl}${usageLine()}` : 'Test stub (free, canned replies). Connect a real AI in Settings.';
+    : st.provider === 'kobold' ? localLine(st) + usageLine() : 'Test stub (free, canned replies). Connect a real AI in Settings.';
   el.textContent = prov;
 }
 
@@ -15295,14 +15376,14 @@ function herLook() {
   return { src: k.pic.src, key: k.key, missing: true };
 }
 // 0.13.3: where her pictures come from — OpenRouter (paid, in the daily limit), KoboldCpp on the player's PC (free) or off
-function picProv() { const st = cs().settings; return st.picProvider || (st.provider === 'kobold' ? 'kobold' : st.provider === 'openrouter' ? 'openrouter' : 'off'); }
+function picProv() { const st = cs().settings; return st.picProvider || (st.provider === 'kobold' && Companion.localOf(st).app === 'kobold' ? 'kobold' : st.provider === 'openrouter' ? 'openrouter' : 'off'); }
 function picPreset() { return Companion.KPIC.presets[cs().settings.picPreset] || Companion.KPIC.presets.kontext; }
 function picCanPay() { const st = cs().settings; return spent() < (Number(st.dailyLimit) || 0); }
 // one picture from the chosen place: { src, cost, seed }
 function picGen(o) {
   const st = cs().settings;
   o = Object.assign({ nude: picAdult() }, o);
-  if (picProv() === 'kobold') return Companion.koboldImageGen(Object.assign({ url: st.picUrl || st.koboldUrl, preset: st.picPreset || 'kontext' }, o));
+  if (picProv() === 'kobold') return Companion.koboldImageGen(Object.assign({ url: st.picUrl || st.koboldUrl || '', preset: st.picPreset || 'kontext' }, o));
   if (picProv() === 'comfy') return Companion.comfyImageGen(Object.assign({ url: st.comfyUrl }, o));
   return Companion.imageGen(Object.assign({ key: getKey(), model: st.imageModel || Companion.PIC.model }, o));
 }
@@ -15853,11 +15934,11 @@ function memAction(act, id) {
 function aiSettingsHTML() {
   const st = cs().settings;
   const opt = (v, label) => `<option value="${v}" ${st.provider === v ? 'selected' : ''}>${label}</option>`;
-  const m = models.find(x => x.id === st.model);
+  const m = models.find(x => x.id === st.model), lo = Companion.localOf(st);
   const pv = picProv(), popt = (v, label) => `<option value="${v}" ${pv === v ? 'selected' : ''}>${label}</option>`;
   return `<div class="card"><h3>Companion AI</h3>
     <label class="f" for="ai-prov">Provider</label>
-    <select id="ai-prov">${opt('stub', 'Test stub (free, offline, canned)')}${opt('openrouter', 'OpenRouter')}${opt('kobold', 'KoboldCpp (local PC)')}</select>
+    <select id="ai-prov">${opt('stub', 'Test stub (free, offline, canned)')}${opt('openrouter', 'OpenRouter')}${opt('kobold', 'Your PC (KoboldCpp, LM Studio, Ollama)')}</select>
     <div id="ai-keyw" ${st.provider === 'openrouter' || pv === 'openrouter' ? '' : 'hidden'}>
       <label class="f" for="ai-key">OpenRouter API key</label>
       <div class="chatin" style="margin-top:0"><input id="ai-key" data-notr type="password" autocomplete="off" value="${esc(getKey())}" placeholder="sk-or-…"><button id="ai-keyshow" type="button">Show</button></div>
@@ -15876,8 +15957,19 @@ function aiSettingsHTML() {
       <p style="margin-top:4px">Spent today: $${spent().toFixed(4)}</p>${spendByKind() ? `<p style="margin-top:2px;opacity:.75">${spendByKind()}</p>` : ''}
     </div>
     <div id="ai-kb" ${st.provider === 'kobold' ? '' : 'hidden'}>
-      <label class="f" for="ai-url">KoboldCpp address</label><input id="ai-url" value="${esc(st.koboldUrl)}">
-      <p style="margin-top:4px">Works when the game runs on the same PC as KoboldCpp, or on a phone in the same Wi-Fi with the PC's address.</p>
+      <label class="f" for="ai-lapp">Program</label>
+      <select id="ai-lapp">${Object.entries(Companion.LOCAL.apps).map(([k, a]) => `<option value="${k}" ${lo.app === k ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>
+      <label class="f" for="ai-url">Address</label><input id="ai-url" value="${esc(lo.url)}">
+      <p id="ai-lhint" style="margin-top:4px">${esc(Companion.LOCAL.apps[lo.app].cors)}</p>
+      <label class="f" for="ai-ltok">API token (only if the server asks for one)</label>
+      <input id="ai-ltok" data-notr type="password" autocomplete="off" value="${esc(getLocalToken())}" placeholder="empty: none">
+      <label class="f" for="ai-lmodel">Model</label>
+      <input id="ai-lmodel" list="ai-lmodels" value="${esc(st.localModel || '')}" placeholder="empty: the first the server offers">
+      <datalist id="ai-lmodels">${localModelList.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <label class="f" for="ai-lsmodel">Model for 18+ scenes (optional)</label>
+      <input id="ai-lsmodel" list="ai-lmodels" value="${esc(st.localSceneModel || '')}" placeholder="empty: the same model">
+      <p style="margin-top:4px">Free, written by your PC. The game's own limits (adults only, the hard bans) hold here too; whether the model writes 18+ at all depends on the model. A small model writes Ukrainian worse than a big one. From the website on a phone use an https tunnel address to your PC, with a token: a browser does not let an https page reach a plain http address.</p>
+      <div class="btns one">${button(localModelList.length ? `Check and reload models (${localModelList.length})` : 'Check and load models', checkLocal)}</div>
     </div>
     <label class="f" for="ai-pprov">Her pictures</label>
     <select id="ai-pprov">${popt('openrouter', 'OpenRouter (about $0.02 a picture)')}${popt('comfy', 'ComfyUI on your PC (free)')}${popt('kobold', 'KoboldCpp on your PC (free)')}${popt('off', 'Off')}</select>
@@ -15914,7 +16006,7 @@ function aiSettingsHTML() {
 }
 function readAIForm() {
   return {
-    provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), sceneModel: ($('ai-smodel') ? $('ai-smodel').value.trim() : ''), koboldUrl: $('ai-url').value.trim() || 'http://localhost:5001',
+    provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), sceneModel: ($('ai-smodel') ? $('ai-smodel').value.trim() : ''), localApp: $('ai-lapp').value, localUrl: $('ai-url').value.trim(), localModel: $('ai-lmodel').value.trim(), localSceneModel: $('ai-lsmodel').value.trim(),
     lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
     imageModel: ($('ai-imodel') ? $('ai-imodel').value.trim() : '') || Companion.PIC.model,
@@ -15930,15 +16022,16 @@ function saveAISettings() {
     return;
   }
   adultConfirm = false;
+  if (next.localApp === 'kobold' && next.localUrl) next.koboldUrl = next.localUrl;   // KoboldCpp's pictures default to it
   Object.assign(st, next);
-  setKey($('ai-key').value.trim());
+  setKey($('ai-key').value.trim()); setLocalToken($('ai-ltok').value.trim());
   save(); buildComp();
   whyEl().textContent = 'Saved.';
 }
 async function testConnection() {
   const st = cs().settings, tmp = Object.assign({}, st, readAIForm());
   const llm = tmp.provider === 'openrouter' ? Companion.openRouterLLM({ key: $('ai-key').value.trim(), model: tmp.model })
-    : tmp.provider === 'kobold' ? Companion.koboldLLM({ url: tmp.koboldUrl }) : Companion.stubLLM();
+    : tmp.provider === 'kobold' ? Companion.localLLM(Object.assign(Companion.localOf(tmp), { token: $('ai-ltok').value.trim() })) : Companion.stubLLM();
   whyEl().textContent = 'Testing…';
   try {
     const r = await llm.complete([{ role: 'system', content: 'Reply with one word: ready' }, { role: 'user', content: 'ping' }], { maxTokens: 5, temperature: 0 });
@@ -15957,6 +16050,15 @@ async function checkPicModel() {
   try {
     const name = await Companion.koboldImageModel(url);
     whyEl().textContent = name ? 'KoboldCpp has the image model: ' + name : 'KoboldCpp answers, but no image model is loaded (its Image Gen tab).';
+  } catch (e) { whyEl().textContent = 'Failed: ' + e.message; }
+}
+async function checkLocal() {
+  const f = readAIForm(), L = Companion.localOf(f), name = Companion.LOCAL.apps[L.app].name;
+  whyEl().textContent = `Asking ${name}…`;
+  try {
+    localModelList = await Companion.localModels({ app: L.app, url: L.url, token: $('ai-ltok').value.trim() });
+    $('ai-lmodels').innerHTML = localModelList.map(x => `<option value="${esc(x)}">`).join('');
+    whyEl().textContent = localModelList.length ? `${name} answers. Models: ${localModelList.slice(0, 6).join(', ')}${localModelList.length > 6 ? ' …' : ''}` : `${name} answers, but offers no model: download or load one.`;
   } catch (e) { whyEl().textContent = 'Failed: ' + e.message; }
 }
 async function loadModels() {
@@ -15994,6 +16096,11 @@ document.addEventListener('change', e => {
     const tp = $('ai-prov').value, pp = $('ai-pprov').value;
     $('ai-or').hidden = tp !== 'openrouter'; $('ai-kb').hidden = tp !== 'kobold'; $('ai-keyw').hidden = tp !== 'openrouter' && pp !== 'openrouter';
     $('ai-por').hidden = pp !== 'openrouter'; $('ai-pkb').hidden = pp !== 'kobold'; $('ai-pcf').hidden = pp !== 'comfy';
+  }
+  if (e.target.id === 'ai-lapp') {   // a program's own address, unless the player typed another one
+    const A = Companion.LOCAL.apps[e.target.value], u = $('ai-url');
+    if (!u.value.trim() || Object.values(Companion.LOCAL.apps).some(x => x.url === u.value.trim())) u.value = A.url;
+    $('ai-lhint').textContent = A.cors;
   }
   if (e.target.id === 'ai-model') { const m = models.find(x => x.id === e.target.value); $('ai-price').textContent = m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''; }
 });
