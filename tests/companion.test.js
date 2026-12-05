@@ -1380,6 +1380,16 @@ test('0.13.24 a success is played now: no «but first», no «later»; a partial
   assert.ok(!/happens now/.test(words) && /It lands/.test(words));
   assert.ok(/happens now/.test(C.checkPrompt({ type: 'persuade', size: 2, goal: 'general', outcome: 'success', reasons: [] })));
 });
+test('0.14.0 layers with the new slots: a bra and panties under a dress, a jacket open over it, stockings under the dress; a nipple piercing under the bra', () => {
+  const c = C.defaultCharacter();
+  const p = C.lookPrompt(c, { kind: 'worn', explicit: true, parts: [{ slot: 'top', slots: ['top', 'bottom'] }, { slot: 'bra' }, { slot: 'panties' }, { slot: 'legs', legs: true }, { slot: 'outer' }, { slot: 'neck' }, { slot: 'nipples' }],
+    words: ['a blue dress (dress)', 'black bra (bra)', 'black panties (panties)', 'stockings (on her legs)', 'a jacket (outer layer)', 'a pendant (around her neck)', 'rings (nipple piercing)'] }).prompt;
+  assert.ok(/1\) rings \(nipple piercing\), worn under the bra and dress and outer layer/.test(p), p);
+  assert.ok(/black bra \(bra\), worn under the dress and outer layer/.test(p) && /black panties \(panties\), worn under the dress:/.test(p), p);
+  assert.ok(/their tops go under the dress/.test(p) && /a jacket \(outer layer\), worn open over the dress/.test(p) && /a pendant \(around her neck\), worn over the dress/.test(p), p);
+  const q = C.lookPrompt(c, { kind: 'worn', parts: [{ slot: 'top' }, { slot: 'bottom' }, { slot: 'panties' }], words: ['a tee (top)', 'jeans (bottom)', 'panties (panties)'] }).prompt;
+  assert.ok(/panties \(panties\), worn under the lower garment:/.test(q), q);
+});
 test('0.13.25 her yes held by the game is played as a yes: no lecture, no turning it into a no; crude words are no reason to refuse', () => {
   const y = C.checkPrompt({ type: 'intimacy', size: 3, goal: 'oral_sex', yes: true, outcome: 'success', reasons: [] });
   assert.ok(/the answer is yes/.test(y) && /Do not turn this yes into a no/.test(y) && /never quote an earlier refusal/.test(y), y);

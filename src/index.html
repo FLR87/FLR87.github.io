@@ -1524,16 +1524,18 @@ function workbenchCard() {
 }
 // ---------- wardrobe (0.8.0): what you wear (your choice) and what she wears (hers) ----------
 const SLOT_LABEL = { head: 'head', top: 'top', bottom: 'bottom', underwear: 'underwear', feet: 'feet', accessory: 'accessory', suit: 'suit / armour',
+  face: 'face', ears: 'ears', piercing: 'piercing', outer: 'outer layer', bra: 'bra', nipples: 'nipple piercing', panties: 'panties', intimate: 'intimate piercing', legs: 'legs', wrist: 'wrist',   // 0.14.0
   helmet: 'helmet', hands: 'hands', neck: 'neck', ring: 'ring', ring2: 'ring', back: 'back', belt: 'belt', weapon: 'weapon', offhand: 'off hand', tool: 'tool' };   // 0.12.1
+const slotLabel = x => (x.slots && x.slots.length > 1 ? x.slots : [x.slot]).map(s => SLOT_LABEL[s] || s).join(' + ');
 const statsSpan = list => list && list.length ? `<div class="t2">${list.map(x => `<span>${esc(x)}</span>`).join(' · ')}</div>` : '';
 const WEAR_LABEL = { wearing: 'wearing it', later: 'for later', kept: 'not her style' };
 function wardrobeCard() {
   const o = SD.outfitView(state), her = esc(cs().character ? cs().character.name : 'Crew');
   if (!o.mine.length && !o.hers.length && !o.captain.length) return `<div class="card"><h3>Wardrobe</h3><p class="t2">Nothing to wear yet: clothes, gear, weapons and jewellery are made at the workbench.</p></div>`;
   let h = `<div class="card"><h3>Wardrobe</h3>`;
-  h += `<p><b>You</b></p>` + (o.gear.captain.length ? `<p class="t2">Gear in all: ${o.gear.captain.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>` : '') + (o.mine.length ? o.mine.map(x => `<div class="item inv"><div class="row"><div><b${x.wearing ? '' : ''} data-notr>${esc(x.name)}</b><div class="t2">${esc(SLOT_LABEL[x.slot])}${x.wearing ? ' · wearing it' : ''}</div>${statsSpan(x.stats)}</div><div class="act">` +
+  h += `<p><b>You</b></p>` + (o.gear.captain.length ? `<p class="t2">Gear in all: ${o.gear.captain.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>` : '') + (o.mine.length ? o.mine.map(x => `<div class="item inv"><div class="row"><div><b${x.wearing ? '' : ''} data-notr>${esc(x.name)}</b><div class="t2">${esc(slotLabel(x))}${x.wearing ? ' · wearing it' : ''}</div>${statsSpan(x.stats)}</div><div class="act">` +
     (x.wearing ? button('Take off', () => invAct('takeOff', 'captain', x.slot)) : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id))) + `</div></div></div>`).join('') : `<p class="t2">Nothing of yours to wear.</p>`);
-  h += `<p style="margin-top:8px"><b>${her}</b>${o.danger ? ' · in danger: her work suit shows' : ''}</p>` + (o.gear.her.length ? `<p class="t2">Gear in all: ${o.gear.her.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>` : '') + (o.hers.length ? o.hers.map(x => `<div class="item inv"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${esc(SLOT_LABEL[x.slot])} · ${esc(WEAR_LABEL[x.wear] || x.wear)}</div>${statsSpan(x.stats)}</div><div class="act">` +
+  h += `<p style="margin-top:8px"><b>${her}</b>${o.danger ? ' · in danger: her work suit shows' : ''}</p>` + (o.gear.her.length ? `<p class="t2">Gear in all: ${o.gear.her.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>` : '') + (o.hers.length ? o.hers.map(x => `<div class="item inv"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${esc(slotLabel(x))} · ${esc(WEAR_LABEL[x.wear] || x.wear)}</div>${statsSpan(x.stats)}</div><div class="act">` +
     (x.wear === 'wearing' ? '' : button('Ask her to wear it', () => { invAct('askToWear', x.id); if (typeof maybeReact === 'function') maybeReact(true); }, why('askToWear', x.id), { sub: x.intimate ? 'an intimate ask: dice' : 'a request: dice' })) + `</div></div></div>`).join('') :
     `<p class="t2">She has nothing to wear from you yet. What you give her, she decides about herself.</p>`);
   return h + `<div class="why"></div></div>`;

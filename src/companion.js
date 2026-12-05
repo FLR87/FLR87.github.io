@@ -745,19 +745,28 @@
   // 0.13.22 (owner 05.12: a pendant and stockings were lost): every thing numbered, each to be clearly visible
   // 0.13.23 (owner 05.12: «so it understands what is hidden under what»): the things go inside out, each with where it sits against
   // the others — underwear under the clothes, stockings over the feet and under shorts and shoes, a pendant over a top
-  const LAYER = { underwear: 0, suit: 3, top: 2, bottom: 2, feet: 4, belt: 5, back: 6, hands: 5, neck: 7, accessory: 7, ring: 8, ring2: 8, head: 9, helmet: 9 };
+  // 0.14.0: bra and panties, an outer layer, ears, wrist, face, piercings; a dress or a lingerie set covers both of its slots
+  const LAYER = { nipples: -1, intimate: -1, underwear: 0, bra: 0, panties: 0, piercing: 1, suit: 3, top: 2, bottom: 2, outer: 3.5, feet: 4, belt: 5, back: 6, hands: 5,
+    neck: 7, accessory: 7, wrist: 7, ears: 8, ring: 8, ring2: 8, face: 9, head: 9, helmet: 9 };
   function layered(look) {
     const ps = (look.parts || []).map((p, i) => ({ p, w: String(look.words[i] || p.desc || '').slice(0, 160), i }));
-    const has = sl => ps.some(x => x.p.slot === sl && !x.p.legs), shoes = has('feet');
+    const has = sl => ps.some(x => (x.p.slots || [x.p.slot]).includes(sl) && !x.p.legs), shoes = has('feet');
+    const dress = ps.some(x => (x.p.slots || []).includes('top') && (x.p.slots || []).includes('bottom'));
+    const under = (p, over) => { const o = [...new Set(over.filter(has).map(nm))]; return o.length ? `worn under the ${o.join(' and ')}: covered where ${o.length > 1 ? 'they cover' : 'it covers'} her, seen only where uncovered` : ''; };
     const z = x => x.p.legs ? 1 : LAYER[x.p.slot] != null ? LAYER[x.p.slot] : 6;
-    const nm = sl => sl === 'bottom' ? 'lower garment' : sl;   // «under the bottom» reads as a body part
+    const nm = sl => dress && (sl === 'top' || sl === 'bottom') ? 'dress' : sl === 'bottom' ? 'lower garment' : sl === 'outer' ? 'outer layer' : sl;   // «under the bottom» reads as a body part
     return ps.sort((a, b) => z(a) - z(b) || a.i - b.i).map(({ p, w }) => {
       const note = [];
-      if (p.legs) { note.push('covering her legs and her feet'); if (has('bottom') || has('suit')) note.push('their tops go under the ' + (has('suit') ? 'suit' : 'lower garment')); if (shoes) note.push('worn under her shoes'); }
-      else if (p.slot === 'underwear') { const over = ['top', 'bottom', 'suit'].filter(has); if (over.length) note.push(`worn under the ${over.map(nm).join(' and ')}: covered where ${over.length > 1 ? 'they cover' : 'it covers'} her, seen only where uncovered`); }
-      else if ((p.slot === 'neck' || p.slot === 'accessory') && (has('top') || has('suit'))) note.push('worn over the ' + (has('suit') ? 'suit' : 'top'));
+      if (p.legs) { note.push('covering her legs and her feet'); if (has('bottom') || has('suit')) note.push('their tops go under the ' + (has('suit') ? 'suit' : nm('bottom'))); if (shoes) note.push('worn under her shoes'); }
+      else if (p.slot === 'underwear') { const u = under(p, ['top', 'bottom', 'suit']); if (u) note.push(u); }
+      else if (p.slot === 'bra') { const u = under(p, ['top', 'outer', 'suit']); if (u) note.push(u); }
+      else if (p.slot === 'panties') { const u = under(p, ['bottom', 'suit']); if (u) note.push(u); }
+      else if (p.slot === 'nipples') { const u = under(p, ['bra', 'top', 'outer', 'suit']); if (u) note.push(u); }
+      else if (p.slot === 'intimate') { const u = under(p, ['panties', 'bottom', 'suit']); if (u) note.push(u); }
+      else if (p.slot === 'outer' && (has('top') || has('suit'))) note.push('worn open over the ' + (has('suit') ? 'suit' : nm('top')));
+      else if ((p.slot === 'neck' || p.slot === 'accessory') && (has('top') || has('suit'))) note.push('worn over the ' + (has('suit') ? 'suit' : nm('top')));
       else if (p.slot === 'feet' && ps.some(x => x.p.legs)) note.push('over the legwear');
-      else if (p.slot === 'belt' && (has('bottom') || has('suit'))) note.push('over the ' + (has('suit') ? 'suit' : 'lower garment'));
+      else if (p.slot === 'belt' && (has('bottom') || has('suit'))) note.push('over the ' + (has('suit') ? 'suit' : nm('bottom')));
       return note.length ? `${w}, ${note.join(', ')}` : w;
     });
   }
@@ -848,7 +857,8 @@
       if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
       wear = L.kind === 'usual' ? `She wears her usual clothes: ${what.slice(0, 400)}` : wearList(L).replace(/^Now she/, 'She') + (L.explicit ? ' She wears only what is listed, nothing else.' : '');
       if (L.kind !== 'usual' && feetLine(L)) wear += ' ' + feetLine(L);
-      if (s.explicit && s.bare && s.bare.length) wear += (s.bare.includes('top') ? ' Her top is off: topless, bare breasts with natural nipples.' : '') + (s.bare.includes('underwear') ? ' Nothing below the waist: natural anatomically correct female genitals.' : s.bare.includes('bottom') ? ' Her trousers are off: only her underwear below the waist.' : '');
+      if (s.explicit && s.bare && s.bare.length) wear += (s.bare.includes('bra') ? ' Her top and bra are off: topless, bare breasts with natural nipples.' : s.bare.includes('top') ? ' Her top is off: only her bra above the waist.' : '') +
+        (s.bare.includes('panties') ? ' Nothing below the waist: natural anatomically correct female genitals.' : s.bare.includes('bottom') ? ' Her trousers are off: only her panties below the waist.' : '');
       else if (s.covered) wear += ' A soft blanket is wrapped around her body; only her shoulders, arms and legs are bare.';
     }
     if (s.sortie) wear = 'She wears a worn space suit with a helmet, the visor clear so her face is well seen.';

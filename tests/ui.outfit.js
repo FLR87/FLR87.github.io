@@ -64,7 +64,7 @@ function game(wear) {
     await p.waitForTimeout(2000);
     if (bodies.length !== 1) errors.push('expected 1 request, got ' + bodies.length);
     const b = bodies[0] || {};
-    if (!/Now she wears: a teal flight jacket \(top\)/.test(b.prompt || '')) errors.push('prompt: ' + (b.prompt || '').slice(0, 300));
+    if (!/Now she wears: a teal flight jacket \(outer layer\)/.test(b.prompt || '')) errors.push('prompt: ' + (b.prompt || '').slice(0, 300));
     if (!(b.input_references && b.input_references.length === 1)) errors.push('no reference sent');
     const n = await imgLen(p);
     if (!(n > 0 && n < 20000)) errors.push('the drawn picture is not shown: ' + n);
@@ -82,7 +82,7 @@ function game(wear) {
     const p = await open(); await p.waitForTimeout(2600);
     const b = bodies[before] || {};
     if (bodies.length !== before + 1) errors.push('the stand-in was not drawn: ' + (bodies.length - before));
-    if (!/Now she wears: a simple bikini \(underwear\)/.test(b.prompt || '') || /Silk/.test(b.prompt || '')) errors.push('stand-in prompt: ' + (b.prompt || '').slice(0, 200));
+    if (!/Now she wears: a simple bikini \(swimwear\)/.test(b.prompt || '') || /Silk/.test(b.prompt || '')) errors.push('stand-in prompt: ' + (b.prompt || '').slice(0, 200));
     if (!/No shoes: barefoot/.test(b.prompt || '')) errors.push('nothing on her feet is not barefoot');
   });
   console.log({ errors, requests: bodies.length });

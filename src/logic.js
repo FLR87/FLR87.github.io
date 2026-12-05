@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.25';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.0';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1307,7 +1307,11 @@
   const stackKey = i => i.unique ? 'u' + i.id : [i.def, i.owner, i.q, i.cond, i.origin].join('|');
   // A crafted thing carries its own name, description, look, tags, rarity and value; a catalog thing takes them from ITEM_DEFS.
   function itemName(x) { return (x && x.name) || (ITEM_DEFS[x.def] || {}).name || x.def; }
-  function itemTagsOf(x) { return (x && x.tags) || (ITEM_DEFS[x.def] || {}).tags || []; }
+  // 0.14.0: a thing worn as an intimate piercing is explicit whatever it was made as
+  function itemTagsOf(x) {
+    const t = (x && x.tags) || (ITEM_DEFS[x.def] || {}).tags || [];
+    return !t.includes('explicit') && slotsOf(x).some(sl => OUTFIT.intimate.includes(sl)) ? t.concat(['explicit', 'intimate']) : t;
+  }
   function itemRarity(x) { return x && x.rarity != null ? x.rarity : (ITEM_DEFS[x.def] || {}).rarity || 0; }
   // Put things where they belong; identical things stack. Her things never stack (each has its own story).
   function addItem(state, def, qty, extra) {
@@ -1492,13 +1496,63 @@
   // be asked to wear something (an attempt with the usual dice and pressure). Realism: in danger the functional outfit
   // (suit / armour) is what shows; the rest of the time, her choice. What both wear goes to the model.
   // 0.12.1: gear slots beside the clothes (layers: a shirt under the armour); two rings
-  const OUTFIT = { slots: ['head', 'top', 'bottom', 'underwear', 'feet', 'accessory', 'suit', 'helmet', 'hands', 'neck', 'ring', 'ring2', 'back', 'belt', 'weapon', 'offhand', 'tool'],
+  // 0.14.0 (owner 05.12: a bra and panties could not be worn together): more slots, as in life — underwear is a bra and panties,
+  // legwear, an outer layer, ears, wrist, face, piercings (body; nipples and intimate ones are explicit). A thing may take two
+  // slots (a dress: top + bottom; a lingerie set or bodysuit: bra + panties); which ones comes from its category and its words.
+  const OUTFIT = { slots: ['head', 'face', 'ears', 'piercing', 'neck', 'outer', 'top', 'bra', 'nipples', 'bottom', 'panties', 'intimate', 'legs', 'feet', 'wrist', 'accessory', 'suit', 'helmet', 'hands', 'ring', 'ring2', 'back', 'belt', 'weapon', 'offhand', 'tool'],
+    intimate: ['nipples', 'intimate'],
     functional: ['suit', 'helmet', 'hands', 'back', 'belt', 'weapon', 'offhand', 'tool'], dc: 10, later: 4, laterBonus: 2,
     taste: { interest: 3, handmade: 2, rare: 1, fine: 1, rough: -1, stage: 1, good: 1, bad: -2 } };
   const WEAR_WORD = { worn: 'put it on', later: 'kept it for later', kept: 'kept it, not her style' };
   function wardrobe(state) { if (!state.wardrobe) state.wardrobe = { captain: {}, her: {} }; return state.wardrobe; }
-  function slotOf(x) { const D = ITEM_DEFS[x.def] || {}; return D.craft ? CRAFT.cats[D.craft].slot || null : D.slot || null; }
-  const fitsSlot = (it, sl) => slotOf(it) === sl || (sl === 'ring2' && slotOf(it) === 'ring');
+  // 0.14.0: the words that tell where a thing goes (English, Ukrainian, Russian stems; a Cyrillic word has no \b, so own edges)
+  const CY = '[а-яіїєґё]', cw = s => new RegExp(`(^|[^а-яіїєґё])(${s})(?=$|[^а-яіїєґё])`, 'i');
+  const SLOT_WORDS = {
+    set: [/\b(bodysuits?|teddy|teddies|lingerie set|matching set|one-piece|swimsuits?|monokini)\b/i, /комплект|боді|боди|купальник/i],
+    bra: [/\b(bras?|bralettes?|brassieres?|bustiers?|corsets?)\b/i, /бюстгальтер|ліфчик|лифчик|корсет|бюстьє|бюстье/i, cw('бра')],
+    panties: [/\b(panties|thongs?|knickers|briefs|g-strings?|boyshorts?)\b/i, /трусик|трусі|трусы|труси|стрінг|стринг/i],
+    dress: [/\b(dress|gown|jumpsuit|overalls|romper|playsuit|negligee|nightie|nightgown|nightdress|chemise|babydoll|sundress|kimono dress)\b/i, /сукн|плаття|платт|плать|сарафан|комбінезон|комбинезон|пеньюар|нічн\S* сорочк|ночн\S* рубашк|нічнушк|ночнушк/i],
+    outer: [/\b(jacket|coat|cardigan|robe|kimono|cloak|cape|parka|blazer|shawl|poncho|windbreaker|bomber)\b/i, /куртк|пальто|кардиган|халат|накидк|плащ|жакет|піджак|пиджак|шаль|пончо|бомбер|кімоно|кимоно/i],
+    legs: [/\b(stockings?|tights|pantyhose|garters?|garter belt|suspenders?|thigh[- ]highs?|knee[- ]highs?|fishnets?|socks?|leg warmers?)\b/i, /панчох|колгот|гетр|шкарпет|чулк|носк|підв.язк|подвязк|гольф/i],
+    ears: [/\b(earrings?|ear cuffs?|studs?)\b/i, /сереж|серьг|сережк/i],
+    wrist: [/\b(bracelets?|bangles?|wristbands?|watch|cuffs?)\b/i, /браслет|годинник|часи|часы|напульсник/i],
+    neck: [/\b(necklaces?|pendants?|chokers?|lockets?|chains?|amulets?|collars?)\b/i, /кулон|намист|ожерел|чокер|ланцюжок|цепочк|медальйон|медальон|підвіск|подвеск/i],
+    head: [/\b(tiara|diadem|hairpins?|hair ?clips?|headbands?|circlet|crown|hair ?ties?|hats?|caps?|beanie|bandana|hairband)\b/i, /діадем|диадем|заколк|обруч|корон|шапк|кепк|капелюх|шляп|бандан|резинк\S* для волосся/i],
+    face: [/\b(glasses|goggles|sunglasses|spectacles|masks?|veil|monocle|visor)\b/i, /окуляр|очки|маск|вуаль|монокл/i],
+    nipples: [/\bnipple\b|\bnipples\b/i, /сосок|соски|сосків|соска|соскiв/i],
+    intimate: [/\b(clit|clitoral|labia|labial|vch|hood piercing|genital|intimate piercing)\b/i, /клітор|клитор|інтимн\S* пірсинг|интимн\S* пирсинг|статев|полов\S* губ/i],
+    piercing: [/\b(piercings?|navel|belly ring|septum|nose ring|nose stud|lip ring|eyebrow|labret|barbell)\b/i, /пірсинг|пирсинг|пупк|пупок|септум|штанг|сережк\S* в нос|кільц\S* в нос/i],
+    ring: [/\b(rings?|signet)\b/i, /каблучк|кольц|кільц|перстен|перстн/i],
+  };
+  const said = (t, k) => SLOT_WORDS[k].some(re => re.test(t));
+  function thingText(x) { const e = x.en || {}; return [x.name, x.looks, x.desc, e.name, e.looks, e.desc].filter(Boolean).join(' . '); }
+  // every slot a thing takes (the first is where it is listed): its category's slot, refined by what it is called
+  function slotsOf(x) {
+    if (!x) return [];
+    const D = ITEM_DEFS[x.def] || {}, base = D.craft ? CRAFT.cats[D.craft].slot || null : D.slot || null;
+    if (!base) return [];
+    if (!D.craft || !x.unique) return [base];
+    const t = thingText(x);
+    if (base === 'underwear') {
+      if (said(t, 'nipples') && /piercing|пірсинг|пирсинг|штанг|кільц|кольц|barbell|ring/i.test(t)) return ['nipples'];
+      if (said(t, 'legs') && !said(t, 'bra') && !said(t, 'panties') && !said(t, 'set')) return ['legs'];
+      if (said(t, 'set')) return ['bra', 'panties'];
+      const b = said(t, 'bra'), p = said(t, 'panties');
+      return b && !p ? ['bra'] : p && !b ? ['panties'] : ['bra', 'panties'];
+    }
+    if (base === 'top') return said(t, 'dress') ? ['top', 'bottom'] : said(t, 'outer') ? ['outer'] : ['top'];
+    if (base === 'bottom') return said(t, 'legs') && !/legging|лосин|легінс|леггинс/i.test(t) ? ['legs'] : ['bottom'];
+    if (base === 'feet') return said(t, 'legs') ? ['legs'] : ['feet'];
+    if (base === 'accessory' || base === 'neck' || base === 'ring') {
+      for (const k of ['intimate', 'nipples']) if (said(t, k) && (k === 'intimate' || /piercing|пірсинг|пирсинг|штанг|barbell|ring|кільц|кольц/i.test(t))) return [k];
+      if (said(t, 'piercing') && !said(t, 'ears')) return ['piercing'];
+      if (base !== 'accessory') return [base];
+      for (const k of ['ears', 'wrist', 'neck', 'face', 'head', 'ring']) if (said(t, k)) return [k];
+    }
+    return [base];
+  }
+  function slotOf(x) { return slotsOf(x)[0] || null; }
+  const fitsSlot = (it, sl) => slotsOf(it).includes(sl) || (sl === 'ring2' && slotOf(it) === 'ring');
   // where a thing goes: a ring takes the free hand (the first one when both are taken)
   function slotFor(W, it) {
     const sl = slotOf(it);
@@ -1506,19 +1560,42 @@
     if (W.ring === it.id || W.ring2 === it.id) return W.ring === it.id ? 'ring' : 'ring2';
     return W.ring && !W.ring2 ? 'ring2' : 'ring';
   }
+  const slotsFor = (W, it) => slotOf(it) === 'ring' ? [slotFor(W, it)] : slotsOf(it);
+  // a thing off: from every slot it takes
+  function offId(W, id) { for (const k of Object.keys(W)) if (W[k] === id) delete W[k]; }
+  // a thing on: whatever sits in any of its slots comes off whole (a dress takes off the trousers and the top)
+  function putOn(W, it) {
+    const sls = slotsFor(W, it);
+    for (const s of sls) if (W[s] && W[s] !== it.id) offId(W, W[s]);
+    offId(W, it.id);
+    for (const s of sls) W[s] = it.id;
+    return sls;
+  }
+  const wornIds = W => [...new Set(Object.values(W || {}))];
   const isWorn = (state, who, it) => Object.values(wardrobe(state)[who] || {}).includes(it.id);
-  // nothing worn that no longer belongs to the one wearing it (given, sold, eaten)
+  // nothing worn that no longer belongs to the one wearing it (given, sold, eaten); a thing in an old or wrong slot
+  // (a 0.13 save's «underwear», stockings in «feet») moves to where it goes now, if that place is free
   function pruneWardrobe(state) {
     const W = wardrobe(state);
-    for (const [who, owner] of [['captain', 'captain'], ['her', 'her']])
-      for (const sl of Object.keys(W[who])) { const it = items(state).find(x => x.id === W[who][sl]); if (!it || it.owner !== owner || !fitsSlot(it, sl)) delete W[who][sl]; }
+    for (const [who, owner] of [['captain', 'captain'], ['her', 'her']]) {
+      const move = [];
+      for (const sl of Object.keys(W[who])) {
+        const it = items(state).find(x => x.id === W[who][sl]);
+        if (!it || it.owner !== owner) { delete W[who][sl]; continue; }
+        if (!fitsSlot(it, sl)) { delete W[who][sl]; if (!move.includes(it)) move.push(it); }
+      }
+      for (const id of wornIds(W[who])) {   // a two-slot thing in one of them only: it takes the other too
+        const it = items(state).find(x => x.id === id);
+        if (it && slotOf(it) !== 'ring' && slotsOf(it).some(s => W[who][s] !== id) && !move.includes(it)) move.push(it);
+      }
+      for (const it of move) if (isWorn(state, who, it) || slotsFor(W[who], it).every(s => !W[who][s] || W[who][s] === it.id)) putOn(W[who], it);
+    }
   }
   function wearItem(state, itemId) {
     const it = items(state).find(x => x.id === itemId && x.owner === 'captain');
     if (!it || !slotOf(it)) return fail('That is not something to wear.');
     if (itemTagsOf(it).includes('explicit') && !(state.companion && state.companion.settings.adult)) return fail('That needs adult content (18+) switched on.');
-    const W = wardrobe(state).captain, sl = slotFor(W, it);
-    W[sl] = it.id;
+    const W = wardrobe(state).captain, sl = putOn(W, it)[0];
     return { ok: true, events: [{ type: 'dressed', who: 'captain', name: itemName(it), slot: sl }] };
   }
   function takeOff(state, who, slot) {
@@ -1526,7 +1603,7 @@
     if (!W[who] || !W[who][slot]) return fail('Nothing to take off there.');
     if (who === 'her') return fail('What she wears is her choice.');
     const it = items(state).find(x => x.id === W[who][slot]);
-    delete W[who][slot];
+    offId(W[who], W[who][slot]);
     return { ok: true, events: [{ type: 'undressed', who, name: it ? itemName(it) : '', slot }] };
   }
   // Her taste about a thing to wear: the modifiers of her roll (what she likes, how it is made, her mood, the stage).
@@ -1548,7 +1625,7 @@
     const d20 = 1 + Math.floor(roll(state) * 20), total = d20 + mod;
     const out = d20 === 20 || (d20 !== 1 && total >= OUTFIT.dc) ? 'worn' : total >= OUTFIT.dc - OUTFIT.later ? 'later' : 'kept';
     it.wear = out;
-    if (out === 'worn') { const W = wardrobe(state).her; W[slotFor(W, it)] = it.id; }
+    if (out === 'worn') putOn(wardrobe(state).her, it);
     return { out, d20, mods, total };
   }
   // The captain asks her to wear one of her things: an attempt like any other (request; intimate things: intimacy).
@@ -1562,7 +1639,7 @@
     const ck = resolveAttempt(state, { attempt: true, type: intimate ? 'intimacy' : 'request', size: intimate ? 2 : 1, goal: 'wear_' + slotOf(it) });
     commitAttempt(state);
     const yes = ck.outcome === 'success';
-    if (yes) { const W = wardrobe(state).her; W[slotFor(W, it)] = it.id; it.wear = 'worn'; }
+    if (yes) { putOn(wardrobe(state).her, it); it.wear = 'worn'; }
     return { ok: true, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: ck.outcome, line: ck.line, yes }] };
   }
   // 0.8.1: what the gear does (small, capped): armour on her — a shorter injury and less fight stress; work clothes on her —
@@ -1608,7 +1685,7 @@
   // the captain's skill as it works: what he has learnt plus what his gear gives
   function skillEff(state, k) { return Math.min(SKILL.max + 20, skillLv(state, k) + (gearStats(state, 'captain')[k] || 0)); }
   const armorMul = (state, who) => Math.max(0.6, 1 - 0.04 * (gearStats(state, who).armor || 0));
-  function wornTags(state, who) { const W = wardrobe(state)[who] || {}; return Object.values(W).map(id => items(state).find(x => x.id === id)).filter(Boolean).flatMap(itemTagsOf); }
+  function wornTags(state, who) { const W = wardrobe(state)[who] || {}; return wornIds(W).map(id => items(state).find(x => x.id === id)).filter(Boolean).flatMap(itemTagsOf); }
   const wears = (state, who, tag) => wornTags(state, who).includes(tag);
   // 0.8.1: she dresses for the moment herself — work when you head out, something cosy to rest, something special for a date.
   // Only from what she accepted (worn or for later); never past her limits; revealing things only with 18+ and at "close".
@@ -1617,11 +1694,12 @@
     const c = state.companion; if (!c) return [];
     const W = wardrobe(state).her, want = DRESS[ctx], adultOk = c.settings && c.settings.adult && CHECK.stages.indexOf(c.stage || relStage(c.rel)) >= 3;
     const score = x => itemTagsOf(x).filter(t => want.includes(t)).length + (hitsLike(state, x) ? 1 : 0);
-    const changed = [];
+    const changed = [], done = new Set();
     for (const sl of OUTFIT.slots) {
+      if (done.has(sl)) continue;   // a dress just put on holds the bottom too
       const pool = items(state).filter(x => x.owner === 'her' && slotOf(x) === sl && !(sl === 'ring' && W.ring2 === x.id) && (x.wear === 'worn' || x.wear === 'later') && !hitsLimit(state, x) && (adultOk || !itemTagsOf(x).includes('explicit')));
       const best = pool.filter(x => score(x) > 0).sort((a, b) => score(b) - score(a))[0];
-      if (best && W[sl] !== best.id) { W[sl] = best.id; best.wear = 'worn'; changed.push(itemName(best)); }
+      if (best && W[sl] !== best.id) { for (const s of putOn(W, best)) done.add(s); best.wear = 'worn'; changed.push(itemName(best)); }
     }
     return changed;
   }
@@ -1634,12 +1712,13 @@
   }
   function outfitView(state) {
     pruneWardrobe(state);
-    const W = wardrobe(state), list = who => OUTFIT.slots.filter(sl => W[who][sl]).map(sl => { const it = items(state).find(x => x.id === W[who][sl]); return { slot: sl, id: it.id, name: itemName(it), looks: it.looks || null }; });
+    const W = wardrobe(state), list = who => { const seen = new Set(); return OUTFIT.slots.filter(sl => W[who][sl] && !seen.has(W[who][sl]) && seen.add(W[who][sl])).map(sl => { const it = items(state).find(x => x.id === W[who][sl]);
+      return { slot: sl, slots: OUTFIT.slots.filter(s => W[who][s] === it.id), id: it.id, name: itemName(it), looks: it.looks || null }; }); };
     const her = list('her'), danger = inDangerNow(state);
     const shown = danger ? her.filter(x => OUTFIT.functional.includes(x.slot)) : her.filter(x => !OUTFIT.functional.includes(x.slot) || !her.some(y => y.slot === 'top'));
-    const hers = items(state).filter(x => x.owner === 'her' && slotOf(x)).map(x => ({ id: x.id, name: itemName(x), slot: slotOf(x), wear: isWorn(state, 'her', x) ? 'wearing' : x.wear || 'kept', stats: statsText(itemStats(x)), intimate: itemTagsOf(x).some(t => t === 'explicit' || t === 'lingerie') }));
+    const hers = items(state).filter(x => x.owner === 'her' && slotOf(x)).map(x => ({ id: x.id, name: itemName(x), slot: slotOf(x), slots: slotsOf(x), wear: isWorn(state, 'her', x) ? 'wearing' : x.wear || 'kept', stats: statsText(itemStats(x)), intimate: itemTagsOf(x).some(t => t === 'explicit' || t === 'lingerie') }));
     const mine = items(state).filter(x => x.owner === 'captain' && slotOf(x)).map(x => { const sl = Object.keys(W.captain).find(k => W.captain[k] === x.id);
-      return { id: x.id, name: itemName(x), slot: sl || slotOf(x), wearing: !!sl, stats: statsText(itemStats(x)) }; });
+      return { id: x.id, name: itemName(x), slot: sl || slotOf(x), slots: slotsOf(x), wearing: !!sl, stats: statsText(itemStats(x)) }; });
     return { captain: list('captain'), her, shown, danger, hers, mine,
       gear: { captain: statsText(gearStats(state, 'captain')), her: statsText(gearStats(state, 'her')) } };
   }
@@ -1651,6 +1730,8 @@
   // 0.13.22: stockings and the like sit on her legs whatever slot they take (owner 05.12: drawn as «on her feet», she came out barefoot)
   const LEGWEAR = /\b(stockings?|tights|pantyhose|leggings|garters?|suspenders?|thigh[- ]highs?|knee[- ]highs?|fishnets?|socks?)\b|панчох|колгот|гетр|шкарпет|чулк|носк/i;
   const LOOK_SLOT = { head: 'on her head', top: 'top', bottom: 'bottom', underwear: 'underwear', feet: 'on her feet', accessory: 'jewellery or accessory', suit: 'suit',
+    face: 'on her face', ears: 'in her ears', piercing: 'body piercing', outer: 'outer layer', bra: 'bra', nipples: 'nipple piercing', panties: 'panties',
+    intimate: 'intimate piercing', legs: 'on her legs', wrist: 'on her wrist',
     helmet: 'helmet', hands: 'on her hands', neck: 'around her neck', ring: 'ring', ring2: 'ring', back: 'on her back', belt: 'belt', weapon: 'weapon', offhand: 'in her other hand', tool: 'tool' };
   // 0.13.6: an explicit thing that is not drawn as it is shows as the nearest modest thing of the same kind in the same
   // place (a bra -> a bikini top, lace leather shorts -> leather shorts, plain lingerie -> a simple bikini).
@@ -1663,14 +1744,17 @@
     [/\b(stockings?|garters?|suspenders?)\b|панчох\S*|чулк\S*|підв.язк\S*|подвязк\S*/gi, ''],
   ];
   const MODEST_DROP = /\b(lace|lacy|sheer|see-through|transparent|mesh|fishnet|crotchless|open-cup|cupless|revealing|sexy|erotic|intimate|lingerie|naughty)\b|мереж\S*|кружев\S*|прозор\S*|відверт\S*|откровен\S*|сексуальн\S*|сексі\S*|секси\S*|еротичн\S*|эротичн\S*|інтимн\S*|интимн\S*|сітчаст\S*|сетчат\S*|білизн\S*|бель[её]\S*/gi;
-  const MODEST_SLOT = { underwear: 'a simple bikini', top: 'a simple fitted tank top', bottom: 'simple short shorts' };
+  const MODEST_SLOT = { underwear: 'a simple bikini', top: 'a simple fitted tank top', bottom: 'simple short shorts', bra: 'a simple bikini top', panties: 'simple bikini bottoms' };
+  // 0.14.0: what a thing is called in her picture: a two-slot thing by what it covers; a modest stand-in of underwear is swimwear
+  const lookWord = p => p.legs ? 'on her legs' : p.modest && /^(bra|panties|underwear)$/.test(p.slot) ? 'swimwear'
+    : p.slots && p.slots.length > 1 ? (p.slots.includes('bra') ? 'lingerie set: bra and panties' : 'dress or one-piece: covers top and bottom') : LOOK_SLOT[p.slot] || p.slot;
   function modestOf(desc, slot, tags) {
     let d = String(desc || ''), swapped = false;
     for (const [re, to] of MODEST_SWAP) d = d.replace(re, () => { swapped = true; return to; });
     d = d.replace(MODEST_DROP, '').replace(/\s*,\s*(,\s*)+/g, ', ').replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
     if (swapped && d) return d;
     if (slot === 'top' && (tags || []).includes('nightwear')) return 'a knee-length satin slip dress';
-    if (MODEST_SLOT[slot] && (slot === 'underwear' || !d)) return MODEST_SLOT[slot];
+    if (MODEST_SLOT[slot] && (/^(underwear|bra|panties)$/.test(slot) || !d)) return MODEST_SLOT[slot];
     return d || null;
   }
   // 0.13.5: opt.explicit (18+ on and her pictures drawn on the player's own PC) lets explicit things into the picture too.
@@ -1682,18 +1766,19 @@
       if (!it) { hidden++; continue; }
       const en = it.en || null;   // 0.13.22: the English record, when there is one
       const desc = String((en && (en.looks || en.name)) || x.looks || x.name).replace(/\s+/g, ' ').trim().slice(0, 120);
-      const legs = LEGWEAR.test(desc) || LEGWEAR.test(String(x.name || ''));
-      if (ex && !allow) {   // drawn as its modest stand-in, or not at all
+      const sls = x.slots || [x.slot], two = sls.length > 1;
+      const legs = x.slot === 'legs' || (!two && LEGWEAR.test(desc)) || (!two && LEGWEAR.test(String(x.name || '')));
+      if (ex && !allow) {   // drawn as its modest stand-in, or not at all (an intimate piercing never)
         hidden++;
-        const m = modestOf(desc, x.slot, itemTagsOf(it));
-        if (m) parts.push({ slot: x.slot, desc: m.slice(0, 120), modest: true, legs: legs && LEGWEAR.test(m) });
+        const m = OUTFIT.intimate.includes(x.slot) ? null : modestOf(desc, two && sls.includes('bra') ? 'underwear' : x.slot, itemTagsOf(it));
+        if (m) parts.push({ slot: two && sls.includes('bra') ? 'underwear' : x.slot, slots: sls, desc: m.slice(0, 120), modest: true, legs: legs && LEGWEAR.test(m) });
         continue;
       }
-      parts.push({ slot: x.slot, desc, explicit: ex, legs });
+      parts.push({ slot: x.slot, slots: sls, desc, explicit: ex, legs });
     }
     const kind = parts.length ? 'worn' : hidden ? 'base' : 'usual';
     const key = kind === 'worn' ? parts.map(p => p.slot + ':' + p.desc.toLowerCase()).sort().join('|') : '@' + kind;
-    return { kind, parts, words: parts.map(p => `${p.desc} (${p.legs ? 'on her legs' : LOOK_SLOT[p.slot] || p.slot})`), hidden, key, danger: o.danger, explicit: parts.some(p => p.explicit) };
+    return { kind, parts, words: parts.map(p => `${p.desc} (${lookWord(p)})`), hidden, key, danger: o.danger, explicit: parts.some(p => p.explicit) };
   }
 
   // 0.13.18: the looks she is likely to show next, for drawing them ahead: what she wears now, then each of her other things
@@ -1707,11 +1792,11 @@
       push('now', '');
       for (const it of items(state).filter(x => x.owner === 'her' && slotOf(x) && !Object.values(keep).includes(x.id))) {
         if (hitsLimit(state, it) || (itemTagsOf(it).includes('explicit') && !allow)) continue;
-        W.her = Object.assign({}, keep); W.her[slotFor(W.her, it)] = it.id; push('on', itemName(it));
+        W.her = Object.assign({}, keep); putOn(W.her, it); push('on', itemName(it));
       }
-      for (const sl of Object.keys(keep)) {
-        W.her = Object.assign({}, keep); delete W.her[sl];
-        const it = items(state).find(x => x.id === keep[sl]); push('off', it ? itemName(it) : sl);
+      for (const id of wornIds(keep)) {
+        W.her = Object.assign({}, keep); offId(W.her, id);
+        const it = items(state).find(x => x.id === id); push('off', it ? itemName(it) : '');
       }
     } finally { W.her = keep; }
     return out;
@@ -1729,7 +1814,7 @@
       medbay: 'a small clean med bay', bar: 'a tiny ship bar: a drinks machine, dim warm light', shower: 'a ship shower room: steam, wet tiles',
       zerog: 'a padded zero-gravity bay, floating weightless', gym: 'a compact ship gym: a rowing machine, grip bars' },
     light: { morning: 'cool soft morning ship lighting', day: 'bright even working light', evening: 'warm dim evening light', night: 'low blue night lighting' },
-    off: ['top', 'bottom', 'underwear'],
+    off: ['top', 'bottom', 'bra', 'panties'],
   };
   function photoScene(state, opt) {
     opt = opt || {};
@@ -1743,7 +1828,7 @@
     // what she wears: her wardrobe, less what strip Speed took off (the wardrobe is only borrowed for the reading)
     const W = wardrobe(state), keep = Object.assign({}, W.her), S = T.strip, offSlots = S && !S.over ? S.off.her.slice() : [];
     let look;
-    try { for (const sl of offSlots) delete W.her[sl]; look = outfitLook(state, { explicit: allow }); } finally { W.her = keep; }
+    try { W.her = Object.assign({}, keep); for (const sl of offSlots) if (W.her[sl]) offId(W.her, W.her[sl]); look = outfitLook(state, { explicit: allow }); } finally { W.her = keep; }
     const stripOff = S && !S.over ? stripView(state).her.off : [];
     const bare = offSlots.filter(sl => PHOTO.off.includes(sl));
     const nude = !!(S && !S.over && !stripLeft(state, 'her').some(p => PHOTO.off.includes(p.slot))) || intimate && (A.room === 'hers' || A.room === 'shower');
@@ -1970,7 +2055,7 @@
     if (A.reads) { const it = readPick(state); read = { key: readKey(it), name: itemName(it), verb: readVerb(it), fresh: !((together(state).read || []).includes(readKey(it))) }; }
     if (A.tryon) {   // she shows a few; on a full yes she keeps the first on (the code picks: what she likes, then the finest)
       const list = tryonItems(state).slice(0, TRYON.show); tried = list.map(itemName);
-      if (ck.outcome === 'success' && list.length) { const it = list[0], W = wardrobe(state).her; if (!isWorn(state, 'her', it)) { W[slotFor(W, it)] = it.id; it.wear = 'worn'; } wore = itemName(it); }
+      if (ck.outcome === 'success' && list.length) { const it = list[0], W = wardrobe(state).her; if (!isWorn(state, 'her', it)) { putOn(W, it); it.wear = 'worn'; } wore = itemName(it); }
     }
     if (A.project) for (const tags of PROJECTS[A.project].uses) { const it = findFor(state, tags, true); used = (used ? used + ', ' : '') + itemName(it); it.qty -= 1; state.items = items(state).filter(x => x.qty > 0); }
     if (A.minigame) {   // the card game is played on screen; its result comes back through finishSpeed
@@ -2280,11 +2365,15 @@
   // and both dress again when it ends. The loser of a hand takes off the next piece. Her last piece is her own call
   // (an intimacy roll, size 3: a no ends the game with a laugh); his last piece she may forgive (from the seed, fixed).
   const STRIP_WHY = { enough: 'the captain called it a night', left: 'the captain walked away from the table', stop: 'you stopped it', bare: 'someone had nothing left on' };
-  const STRIP = { order: ['accessory', 'neck', 'ring', 'ring2', 'head', 'feet', 'top', 'bottom', 'underwear'], basic: { feet: 'boots', top: 'top', bottom: 'trousers', underwear: 'underwear' }, forgive: 0.5, likeEase: 2 };
+  // 0.14.0: more pieces, as in life: jewellery, shoes, the outer layer, top, bottom, legwear, then her bra and panties
+  // (piercings stay on); a dress comes off as one piece
+  const STRIP = { order: ['accessory', 'ears', 'wrist', 'neck', 'ring', 'ring2', 'head', 'face', 'feet', 'outer', 'top', 'bottom', 'legs', 'bra', 'panties'],
+    basic: { you: { feet: 'boots', top: 'top', bottom: 'trousers', panties: 'underwear' }, her: { feet: 'boots', top: 'top', bottom: 'trousers', bra: 'bra', panties: 'panties' } }, forgive: 0.5, likeEase: 2 };
   function stripPieces(state, who) {
-    const W = wardrobe(state)[who === 'you' ? 'captain' : 'her'];
+    const W = wardrobe(state)[who === 'you' ? 'captain' : 'her'], seen = new Set(), B = STRIP.basic[who === 'you' ? 'you' : 'her'];
     return STRIP.order.map(sl => { const it = W[sl] && items(state).find(x => x.id === W[sl]);
-      return it ? { slot: sl, name: itemName(it) } : STRIP.basic[sl] ? { slot: sl, name: (who === 'you' ? 'your ' : 'her ') + STRIP.basic[sl] } : null; }).filter(Boolean);
+      if (it) { if (seen.has(it.id)) return null; seen.add(it.id); return { slot: sl, name: itemName(it) }; }
+      return B[sl] && !W[sl] ? { slot: sl, name: (who === 'you' ? 'your ' : 'her ') + B[sl] } : null; }).filter(Boolean);
   }
   function stripLeft(state, who) { const S = state.together && state.together.strip; return stripPieces(state, who).filter(p => !S || !S.off[who].includes(p.slot)); }
   function stripView(state) {
@@ -5867,7 +5956,7 @@
     if (it.owner === 'her') return fail('That is hers. It cannot be sold.');
     if (it.def === 'cargo.crate') return fail('A contract crate is not yours to sell.');
     it.placed = false;
-    if (wardrobe(state).captain[slotOf(it)] === it.id) delete wardrobe(state).captain[slotOf(it)];
+    offId(wardrobe(state).captain, it.id);
     qty = Math.min(it.qty, Math.max(1, Math.floor(qty || it.qty)));
     let earned = 0;
     for (let i = 0; i < qty; i++) earned += itemPrice(state, it, i);
@@ -6407,6 +6496,7 @@
     prog(state);   // 0.12.0: the captain's skills start from the save's history
     body(state);
     wardrobe(state);
+    pruneWardrobe(state);   // 0.14.0: things from old slots (underwear, stockings in feet) move to the new ones
     together(state);
     if (!state.ship.rooms) state.ship.rooms = {};
     if (state.together.speed && state.together.speed.live && state.companion) {   // 0.9.1: a card game left in the middle is a loss
@@ -6460,7 +6550,7 @@
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, slotOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
+    OUTFIT, wardrobe, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,

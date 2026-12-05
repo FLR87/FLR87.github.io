@@ -1974,7 +1974,7 @@ test('0.8.0: asking her to wear something is an attempt with dice (intimate thin
   assert.ok(yes && no, 'both answers happen');
   const s = benchAt(30); s.time = 5000; s.companion.settings.adult = true; SD.setStartStage(s, 'close');
   const l = craftThing(s, 'lingerie', { tags: ['clothing', 'lingerie', 'explicit', 'handmade'] }); SD.giveThing(s, l.id);
-  if (SD.wardrobe(s).her.underwear !== l.id) assert.ok(/^🎲 Intimacy/.test(SD.askToWear(s, l.id).events[0].line), 'an intimate ask');
+  if (!Object.values(SD.wardrobe(s).her).includes(l.id)) assert.ok(/^🎲 Intimacy/.test(SD.askToWear(s, l.id).events[0].line), 'an intimate ask');
   // what shows, and the model hears it
   const g = benchAt(31); g.time = 5000;
   const top = craftThing(g, 'top', { looks: 'a soft grey sweater with a crooked collar' }), suit = craftThing(g, 'armor', { looks: 'a scuffed armour vest' });
@@ -3626,6 +3626,54 @@ test('0.13.25 (owner 05.12): her yes remembers what it was to; a new step of the
   assert.ok(!v.chance && /said no a moment ago|^[A-Z]/.test(v.reason || ''), 'her no holds: ' + JSON.stringify(v));
 });
 
+test('0.14.0 (owner 05.12): more slots as in life — a bra and panties together, legwear, an outer layer, ears, wrist, piercings; a dress takes top and bottom; old slots move', () => {
+  const s = SD.newGame(5); s.companion.stage = 'close';
+  const mk = (cat, name, looks, owner) => SD.addItem(s, 'craft.' + cat, 1, { unique: true, origin: 'crafted', owner: owner || 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true });
+  const bra = mk('lingerie', 'Мереживний бюстгальтер', 'чорний, з кристалами'), pan = mk('lingerie', 'Lace panties', 'black lace'), set = mk('lingerie', 'Silk Whisper', 'black silk lingerie');
+  const body = mk('lingerie', 'Night bodysuit', 'a sheer black bodysuit'), st = mk('shoes', 'Панчохи з кришталем', 'напівпрозорі'), boots = mk('shoes', 'Dock Boots', 'grey work boots');
+  const dress = mk('top', 'Evening gown', 'a long blue evening dress'), jacket = mk('top', 'Flight jacket', 'a teal flight jacket'), tee = mk('top', 'Band tee', 'a faded band t-shirt');
+  const shorts = mk('bottom', 'Denim shorts', 'short denim shorts'), ear = mk('jewelry', 'Сережки-зірочки', 'маленькі срібні зірочки'), brace = mk('jewelry', 'Copper bracelet', 'a twisted copper bracelet');
+  const pend = mk('jewelry', 'Crystal pendant', 'a crystal on a chain'), navel = mk('jewelry', 'Navel piercing', 'a small silver navel barbell');
+  const nip = mk('jewelry', 'Nipple rings', 'two thin silver nipple piercing rings'), clit = mk('jewelry', 'Hood piercing', 'a tiny gold clit hood piercing');
+  const sl = x => SD.slotsOf(x).join('+');
+  assert.deepStrictEqual([bra, pan, set, body, st, boots, dress, jacket, tee, shorts, ear, brace, pend, navel, nip, clit].map(sl),
+    ['bra', 'panties', 'bra+panties', 'bra+panties', 'legs', 'feet', 'top+bottom', 'outer', 'top', 'bottom', 'ears', 'wrist', 'neck', 'piercing', 'nipples', 'intimate']);
+  assert.ok(SD.itemTagsOf(nip).includes('explicit') && SD.itemTagsOf(clit).includes('explicit') && !SD.itemTagsOf(navel).includes('explicit'), 'an intimate piercing is explicit');
+  // a bra and panties together, with stockings, boots, a tee under a jacket, shorts, earrings, a bracelet
+  const W = SD.wardrobe(s).her;
+  for (const x of [bra, pan, st, boots, tee, jacket, shorts, ear, brace, pend, navel]) SD.putOn(W, x);
+  assert.strictEqual(SD.wornIds(W).length, 11, 'everything at once: ' + JSON.stringify(W));
+  // a dress takes the top and the shorts off; a set takes the bra and the panties off
+  SD.putOn(W, dress);
+  assert.ok(W.top === dress.id && W.bottom === dress.id && !SD.wornIds(W).includes(tee.id) && !SD.wornIds(W).includes(shorts.id));
+  SD.putOn(W, set);
+  assert.ok(W.bra === set.id && W.panties === set.id && !SD.wornIds(W).includes(bra.id) && !SD.wornIds(W).includes(pan.id));
+  const v = SD.outfitView(s);
+  assert.deepStrictEqual(v.her.find(x => x.id === dress.id).slots, ['top', 'bottom'], 'listed once, with both slots');
+  assert.strictEqual(v.her.filter(x => x.id === dress.id).length, 1);
+  // her picture: the dress covers top and bottom, the set is under it, stockings on her legs; the intimate piercing only with { explicit }
+  SD.putOn(W, nip);
+  let l = SD.outfitLook(s);
+  assert.ok(l.words.includes('a long blue evening dress (dress or one-piece: covers top and bottom)') && l.words.includes('a simple bikini (swimwear)') && l.words.includes('напівпрозорі (on her legs)'), JSON.stringify(l.words));
+  assert.ok(!l.words.some(w => /nipple/.test(w)), 'an intimate piercing is never drawn as a stand-in');
+  l = SD.outfitLook(s, { explicit: true });
+  assert.ok(l.words.some(w => /nipple piercing/.test(w)) && l.words.includes('black silk lingerie (lingerie set: bra and panties)'));
+  // strip Speed: the dress is one piece, then her own legwear and set
+  assert.deepStrictEqual(SD.stripPieces(s, 'her').map(p => p.name), ['Сережки-зірочки', 'Copper bracelet', 'Crystal pendant', 'Dock Boots', 'Flight jacket', 'Evening gown', 'Панчохи з кришталем', 'Silk Whisper']);
+  assert.deepStrictEqual(SD.stripPieces(s, 'you').map(p => p.slot), ['feet', 'top', 'bottom', 'panties'], 'his basics: no bra');
+  // the captain: an intimate piercing needs 18+
+  const cap = mk('jewelry', 'Nipple bar', 'a steel nipple piercing barbell', 'captain');
+  assert.ok(!SD.wearItem(s, cap.id).ok);
+  s.companion.settings.adult = true; assert.ok(SD.wearItem(s, cap.id).ok && SD.wardrobe(s).captain.nipples === cap.id);
+  // an old save: the set in «underwear», stockings in «feet», a dress in «top» over shorts — moved on load
+  const o = SD.newGame(6); o.companion.stage = 'close';
+  const mo = (cat, name, looks) => SD.addItem(o, 'craft.' + cat, 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true });
+  const os = mo('lingerie', 'Silk Whisper', 'black silk lingerie'), ost = mo('shoes', 'Silk stockings', 'sheer stockings'), od = mo('top', 'Sundress', 'a light sundress'), osh = mo('bottom', 'Shorts', 'shorts');
+  Object.assign(SD.wardrobe(o).her, { underwear: os.id, feet: ost.id, top: od.id, bottom: osh.id });
+  const back = SD.deserialize(SD.serialize(o)), BW = SD.wardrobe(back).her;
+  assert.ok(!BW.underwear && BW.bra === os.id && BW.panties === os.id && BW.legs === ost.id && !BW.feet && BW.top === od.id && BW.bottom === od.id, JSON.stringify(BW));
+});
+
 test('0.13.22 the English record of a thing: pictures read it, the screen keeps its own words; older things are listed for one batch; stockings are on her legs', () => {
   const s = SD.newGame(5);
   const st = SD.addItem(s, 'craft.shoes', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Панчохи з кришталем', looks: 'Напівпрозорі, мʼякі, з кришталиками по краю', tags: SD.CRAFT.cats.shoes.tags.concat(['handmade']), named: true });
@@ -3633,7 +3681,7 @@ test('0.13.22 the English record of a thing: pictures read it, the screen keeps 
   SD.wardrobe(s).her.feet = st.id; SD.wardrobe(s).her.neck = pen.id;
   assert.deepStrictEqual(SD.itemsNeedEn(s).map(x => x.id), [st.id], 'only a thing not in English waits for its record');
   let l = SD.outfitLook(s);
-  assert.ok(l.parts.find(p => p.slot === 'feet').legs && l.words.some(w => /Напівпрозорі.*\(on her legs\)/.test(w)), 'stockings are on her legs: ' + l.words);
+  assert.ok(l.parts.find(p => p.slot === 'legs').legs && l.words.some(w => /Напівпрозорі.*\(on her legs\)/.test(w)), 'stockings are on her legs: ' + l.words);
   assert.ok(SD.setItemEn(s, st.id, { name: 'Crystal stockings', desc: 'Sewn by hand.', looks: 'sheer soft stockings with tiny crystals along the edge' }).ok);
   l = SD.outfitLook(s);
   assert.ok(l.words.includes('sheer soft stockings with tiny crystals along the edge (on her legs)') && l.words.includes('a rough crystal in a bent metal frame (around her neck)'));
@@ -3650,7 +3698,7 @@ test('0.13.18 outfitAhead: her look now, each of her things put on, each worn th
   const s = SD.newGame(5); s.companion.stage = 'close';
   const mk = (cat, name, looks, extra) => SD.addItem(s, 'craft.' + cat, 1, Object.assign({ unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true }, extra || {}));
   const jacket = mk('top', 'Teal jacket', 'a teal flight jacket'), lace = mk('lingerie', 'Silk Whisper', 'black silk lingerie');
-  s.wardrobe.her.top = jacket.id;
+  SD.putOn(s.wardrobe.her, jacket);
   const before = JSON.stringify(s.wardrobe);
   const a = SD.outfitAhead(s, {});
   assert.strictEqual(JSON.stringify(s.wardrobe), before, 'the wardrobe is left as it was');
@@ -4308,9 +4356,9 @@ test('0.12.8: she tries things on for the captain — 18+, her cabin, only what 
     if (e.type === 'togetherNo' && !no) no = { s, it, e };
   }
   assert.ok(yes && no, 'both outcomes happen');
-  assert.ok(yes.e.tried.includes(yes.it.name || 'Handmade lingerie') && yes.e.wore && SD.wardrobe(yes.s).her.underwear === yes.it.id);
+  assert.ok(yes.e.tried.includes(yes.it.name || 'Handmade lingerie') && yes.e.wore && SD.wardrobe(yes.s).her.bra === yes.it.id && SD.wardrobe(yes.s).her.panties === yes.it.id);
   assert.ok(/You tried on .* and kept .* on\./.test(SD.eventInfo(yes.e)[1]));
-  assert.strictEqual(SD.wardrobe(no.s).her.underwear || null, null, 'a no: nothing worn');
+  assert.ok(!Object.values(SD.wardrobe(no.s).her).includes(no.it.id), 'a no: nothing worn');
   assert.ok(SD.isClose('tryon'));
 });
 
@@ -4328,13 +4376,13 @@ test('0.12.9: strip Speed — 18+, from close, her roll to play; each lost hand 
   assert.ok(/limits/.test(SD.activityCheck(lim, 'strip')), 'her limit: always a no');
   const early = prep(1); SD.setStartStage(early, 'friends'); assert.ok(/closer|close/.test(SD.activityCheck(early, 'strip') || ''));
   // the pieces: the everyday basics, plus what is really worn (outermost first)
-  assert.deepStrictEqual(SD.stripPieces(s0, 'her').map(p => p.slot), ['feet', 'top', 'bottom', 'underwear']);
+  assert.deepStrictEqual(SD.stripPieces(s0, 'her').map(p => p.slot), ['feet', 'top', 'bottom', 'bra', 'panties']);
   const ring = craftThing(s0, 'ring'); ring.owner = 'her'; SD.wardrobe(s0).her.ring = ring.id;
   assert.strictEqual(SD.stripPieces(s0, 'her')[0].name, ring.name, 'a real thing she wears comes off first');
   // play a series until it ends; the captain always wins
   let s = null, start = null;
   for (let sd = 1; sd < 200 && !s; sd++) { const t = prep(sd); const r = SD.startActivity(t, 'strip', false); if (r.events[0].type === 'togetherStart') { s = t; start = r.events[0]; } }
-  assert.ok(start.speed && start.strip && start.strip.her.on.length === 4);
+  assert.ok(start.speed && start.strip && start.strip.her.on.length === 5);
   const rng0 = JSON.stringify(s.rng), wd0 = JSON.stringify(SD.wardrobe(s));
   let r = SD.finishSpeed(s, { won: true });
   assert.ok(r.events[0].type === 'stripHand' && r.events[0].off === 'her boots' && r.events[0].loser === 'her');
@@ -4344,7 +4392,9 @@ test('0.12.9: strip Speed — 18+, from close, her roll to play; each lost hand 
   r = SD.finishSpeed(s, { won: false });   // she wins: the captain's boots
   assert.strictEqual(r.events[0].off, 'your boots');
   for (let i = 0; i < 2; i++) { assert.ok(SD.stripNext(s).ok); r = SD.finishSpeed(s, { won: true }); }
-  assert.deepStrictEqual(SD.stripView(s).her.on, ['her underwear']);
+  assert.deepStrictEqual(SD.stripView(s).her.on, ['her bra', 'her panties']);
+  assert.ok(SD.stripNext(s).ok); r = SD.finishSpeed(s, { won: true });
+  assert.deepStrictEqual(SD.stripView(s).her.on, ['her panties'], '0.14.0: her bra and panties are two pieces');
   // her last piece: her roll (size 3); either she goes on (the game ends: nothing left) or stops it
   assert.ok(SD.stripNext(s).ok); r = SD.finishSpeed(s, { won: true });
   const last = r.events[0];
@@ -4419,15 +4469,15 @@ test('0.13.2: outfitLook — her visible things in words for her picture; explic
   SD.wardrobe(s).her.top = top.id; SD.wardrobe(s).her.feet = boots.id;
   l = SD.outfitLook(s);
   assert.strictEqual(l.kind, 'worn');
-  assert.ok(l.words.includes('a short dark-green flight jacket with star patches (top)') && l.words.includes('Dock Boots (on her feet)'), JSON.stringify(l.words));
+  assert.ok(l.words.includes('a short dark-green flight jacket with star patches (outer layer)') && l.words.includes('Dock Boots (on her feet)'), JSON.stringify(l.words));
   const k1 = l.key;
   SD.wardrobe(s).her.feet = null; SD.wardrobe(s).her.feet = boots.id;
   assert.strictEqual(SD.outfitLook(s).key, k1, 'the same things, the same key');
   const lace = SD.addItem(s, 'craft.lingerie', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 40, name: 'Silk Whisper', tags: SD.CRAFT.cats.lingerie.tags.concat(['handmade']), named: true });
   SD.wardrobe(s).her.underwear = lace.id;
   l = SD.outfitLook(s);
-  assert.ok(l.key !== k1 && l.hidden === 1 && !l.words.some(w => /Silk/.test(w)) && l.words.includes('a simple bikini (underwear)'), 'an explicit thing shows as its modest stand-in (0.13.6)');
-  SD.wardrobe(s).her.top = null; SD.wardrobe(s).her.feet = null;
+  assert.ok(l.key !== k1 && l.hidden === 1 && !l.words.some(w => /Silk/.test(w)) && l.words.includes('a simple bikini (swimwear)'), 'an explicit thing shows as its modest stand-in (0.13.6)');
+  SD.wardrobe(s).her.top = null; SD.wardrobe(s).her.outer = null; SD.wardrobe(s).her.feet = null;
   l = SD.outfitLook(s);
   assert.ok(l.kind === 'worn' && l.parts[0].modest && !l.explicit, 'only explicit things on: drawn in their modest stand-ins');
 });
@@ -4436,9 +4486,9 @@ test('0.13.5: outfitLook({ explicit }) lets explicit things into her picture (18
   const s = SD.newGame(5);
   const lace = SD.addItem(s, 'craft.lingerie', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 40, name: 'Silk Whisper', looks: 'black silk lingerie', tags: SD.CRAFT.cats.lingerie.tags.concat(['handmade']), named: true });
   SD.wardrobe(s).her.underwear = lace.id;
-  assert.ok(!SD.outfitLook(s).explicit && SD.outfitLook(s).words[0] === 'a simple bikini (underwear)', 'by default an explicit thing is drawn only as its modest stand-in');
+  assert.ok(!SD.outfitLook(s).explicit && SD.outfitLook(s).words[0] === 'a simple bikini (swimwear)', 'by default an explicit thing is drawn only as its modest stand-in');
   const l = SD.outfitLook(s, { explicit: true });
-  assert.ok(l.kind === 'worn' && l.explicit && l.words[0] === 'black silk lingerie (underwear)' && l.hidden === 0);
+  assert.ok(l.kind === 'worn' && l.explicit && l.words[0] === 'black silk lingerie (lingerie set: bra and panties)' && l.hidden === 0);
   assert.notStrictEqual(l.key, SD.outfitLook(s).key);
 });
 
@@ -4456,13 +4506,13 @@ test('0.13.6: modestOf — the nearest modest thing of the same kind, in English
 
 test('0.13.20 photoScene: only the game\'s facts — the place, the clock, her clothes less what strip Speed took off; 18+ only with the toggle, never drunk; nothing changes', () => {
   const s = SD.newGame(5);
-  const jacket = SD.addItem(s, 'craft.top', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Teal flight jacket', tags: SD.CRAFT.cats.top.tags.concat(['handmade']), named: true, looks: 'a teal flight jacket' });
+  const jacket = SD.addItem(s, 'craft.top', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 30, name: 'Teal flight top', tags: SD.CRAFT.cats.top.tags.concat(['handmade']), named: true, looks: 'a teal flight top' });
   const lace = SD.addItem(s, 'craft.lingerie', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, cond: 100, rarity: 1, value: 40, name: 'Silk Whisper', looks: 'black silk lingerie', tags: SD.CRAFT.cats.lingerie.tags.concat(['handmade']), named: true });
-  SD.wardrobe(s).her.top = jacket.id; SD.wardrobe(s).her.underwear = lace.id;
+  SD.putOn(SD.wardrobe(s).her, jacket); SD.putOn(SD.wardrobe(s).her, lace);
   const before = SD.serialize(s);
   let p = SD.photoScene(s, { explicit: true });
   assert.ok(p.ok && p.clock === '06:00' && p.watch === 'morning' && p.room === 'galley' && /station/.test(p.outside));
-  assert.ok(!p.explicit && !p.look.explicit && p.look.words.some(w => /teal flight jacket/.test(w)), '18+ off: no explicit photo even when asked');
+  assert.ok(!p.explicit && !p.look.explicit && p.look.words.some(w => /teal flight top/.test(w)), '18+ off: no explicit photo even when asked');
   s.companion.settings.adult = true;
   p = SD.photoScene(s, { explicit: true });
   assert.ok(p.explicit && p.look.explicit && p.look.words.some(w => /black silk lingerie/.test(w)));
@@ -4470,9 +4520,9 @@ test('0.13.20 photoScene: only the game\'s facts — the place, the clock, her c
   // strip Speed: her jacket is off, the rest stays
   SD.together(s).strip = { hand: 2, off: { her: ['top'], you: [] }, over: false };
   p = SD.photoScene(s, { explicit: true });
-  assert.ok(!p.look.words.some(w => /jacket/.test(w)) && p.bare.includes('top') && !p.nude && p.stripOff.includes('Teal flight jacket'));
+  assert.ok(!p.look.words.some(w => /teal flight top/.test(w)) && p.bare.includes('top') && !p.nude && p.stripOff.includes('Teal flight top'));
   assert.ok(SD.photoScene(s, {}).covered, 'without 18+ a bare top is covered, not drawn');
-  SD.together(s).strip.off.her = ['top', 'bottom', 'underwear', 'feet'];
+  SD.together(s).strip.off.her = ['top', 'bottom', 'bra', 'feet'];
   assert.ok(SD.photoScene(s, { explicit: true }).nude);
   // drunk: never explicit (the consent line)
   SD.tipsy(s).her = 70;
