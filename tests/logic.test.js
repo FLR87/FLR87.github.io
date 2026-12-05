@@ -4895,9 +4895,12 @@ test('0.15.3 fix (owner: a photo mid intimate chat came out dressed, tea in the 
   s.companion.checks.granted = { size: 3, t: s.time, until: s.time + 999, goals: ['undress'] };
   let p = SD.photoScene(s, { explicit: true });
   assert.ok(p.intimate && p.nude && /intimate moment/.test(p.activity), JSON.stringify({ i: p.intimate, n: p.nude, a: p.activity }));
-  s.companion.checks.granted.goals = ['kiss'];
+  s.companion.checks.granted.goals = ['kiss']; s.companion.checks.granted.size = 2;
   p = SD.photoScene(s, { explicit: true });
-  assert.ok(p.intimate && !p.nude);
+  assert.ok(p.intimate && !p.nude && !SD.bareMoment(s), 'a size-2 yes (a kiss) keeps her dressed');
+  s.companion.checks.granted.size = 3;
+  assert.ok(SD.photoScene(s, { explicit: true }).nude && SD.bareMoment(s) && SD.getState(s).bareMoment, 'an explicit yes is a bare moment, whatever the goal');
+  assert.ok(SD.photoScene(s, { explicit: false }).covered, 'not drawn explicit off the PC: covered');
   s.companion.settings.adult = false;
   assert.ok(!SD.photoScene(s, { explicit: true }).intimate, 'never without 18+');
   s.companion.settings.adult = true; s.companion.checks.granted.until = s.time - 1;

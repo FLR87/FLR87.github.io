@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.231';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.232';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2077,7 +2077,7 @@
     // intimate ask counts as an intimate moment too; an explicit yes about undressing / showing herself is a bare photo
     const G = c.checks && c.checks.granted, yes = !A && !!(G && G.size >= 2 && grantedLive(state, G) && c.settings && c.settings.adult);
     const intimate = !!(A && A.intimate && c.settings && c.settings.adult && a.outcome !== 'refused') || yes;
-    const yesBare = yes && G.size >= 3 && (G.goals || []).some(k => PHOTO.bareGoal.test(k));
+    const yesBare = yes && (bareMoment(state) || (G.goals || []).some(k => PHOTO.bareGoal.test(k)));
     // what she wears: her wardrobe, less what strip Speed took off (the wardrobe is only borrowed for the reading)
     const W = wardrobe(state), keep = Object.assign({}, W.her), S = T.strip, offSlots = S && !S.over ? S.off.her.slice() : [];
     let look;
@@ -2335,6 +2335,12 @@
     if (a && a.type === 'together' && ACTIVITIES[a.key] && ACTIVITIES[a.key].intimate) return true;
     const g = state.companion && checks(state).granted;
     return !!(g && g.size >= 2 && grantedLive(state, g));
+  }
+  // 0.15.3 fix (owner: an explicit scene in the chat while the photo and her prompt kept her dressed): her live explicit yes
+  // (size 3, 18+ on) is a moment where her clothes come off; the wardrobe itself is never changed
+  function bareMoment(state) {
+    const c = state.companion, G = c && c.checks && c.checks.granted;
+    return !!(G && G.size >= 3 && c.settings && c.settings.adult && grantedLive(state, G));
   }
   function closeNow(state) { const a = state.act; return !!(a && a.type === 'together' && isClose(a.key)); }
   // ---------- 0.9.2: ship watches — the phase of the game day ----------
@@ -5852,6 +5858,7 @@
       cabin: state.together && state.together.cabin ? { shared: state.together.cabin.shared, open: cabinOpen(state), offer: !!(state.together.cabin.offer && state.time < state.together.cabin.offer.until) } : null,
       tipsy: state.together ? { stage: tipsyStage(state, 'her'), voice: TIPSY_VOICE[tipsyStage(state, 'her')] || null, captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') } : null,
       adult: herLimits(state).length || herLikes(state).length ? { likes: herLikes(state), limits: herLimits(state) } : null,
+      bareMoment: bareMoment(state),   // 0.15.3 fix
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
       contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
         route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
@@ -6905,7 +6912,7 @@
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
-    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, isClose, closeNow, intimateNow, ritualsView, ritualsTick, herPace, herDroneLevel,
+    ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, isClose, closeNow, intimateNow, bareMoment, ritualsView, ritualsTick, herPace, herDroneLevel,
     speedPace, newSpeed, speedFits, speedCan, speedPlay, speedFlip, speedHerTurn, speedDelay, speedLeft, finishSpeed,
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
