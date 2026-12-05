@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.239** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
+Build: **0.15.3.240** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.3 (build 240) — the viewport shows space, not a harbour (owner's photos)
+- Docked photos showed a sea with ships behind the window. `photoScene.outside` now says the station's docking ring against black space «in space: no water, no sea, no sky, no boats»; open space and an asteroid say black space too.
+- Known: the explicit pair photo gets the pose and both bodies right, but the picture model (and the LoRAs, each trained on one body) cannot draw them joined; that would need a LoRA trained on couples.
+- Tests: 258 logic + 114 companion + 14 i18n; browser `ui.photo` passes.
 
 ## 0.15.3 (build 239) — an explicit pair photo shows the act; the female-only LoRA stays out with a man (owner's screenshots)
 - The photo of a sex scene showed them standing and posing, and the man came out with blended anatomy. An explicit photo's pose (`photoAskPrompt`, `s.intimate && s.explicit && s.nude`) now shows plainly what they are doing in the recent lines, as a frozen moment. With the male LoRA, a female-only LoRA (`female|sexgod`) is left out and the general one runs at `COMFY.withMale` 0.5, the male one at `COMFY.male` 0.9.

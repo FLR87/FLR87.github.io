@@ -2089,8 +2089,8 @@
     const cap = outfitView(state).captain.map(x => { const it = items(state).find(i => i.id === x.id), en = it && it.en; return (en && (en.looks || en.name)) || x.looks || x.name; });
     const room = state.sortie ? null : herRoom(state);
     const nb = state.loc.kind === 'space' && inNebula(state);
-    const outside = state.sortie ? '' : nb ? `the viewport is filled with the glowing gas of the nebula ${nb.name}` : state.loc.kind === 'station' ? 'a space station dock is outside the viewport'
-      : state.loc.kind === 'asteroid' || (a && a.type === 'drill') ? 'a huge grey asteroid fills the viewport' : 'deep space and stars outside the viewport';
+    const outside = state.sortie ? '' : nb ? `the viewport is filled with the glowing gas of the nebula ${nb.name}` : state.loc.kind === 'station' ? 'outside the viewport: the metal docking ring of a space station against black space with stars (in space: no water, no sea, no sky, no boats)'
+      : state.loc.kind === 'asteroid' || (a && a.type === 'drill') ? 'a huge grey asteroid fills the viewport against black space' : 'black deep space and stars outside the viewport (no water, no sky)';
     const hh = (6 + w.progress * 24) % 24, h = Math.floor(hh), m = Math.floor((hh - h) * 6) * 10;   // the morning watch starts at 06:00
     return {
       ok: true, watch: w.watch, day: w.day, clock: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, sector: sec.name, location: st.location,
