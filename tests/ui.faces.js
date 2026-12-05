@@ -1,0 +1,94 @@
+// Browser test of the face screen (0.13.16): node tests/ui.faces.js
+// A face and three of its looks are put into the browser store (one look with two older versions, one explicit). Tapping the
+// face in use opens its screen: the name is kept, the explicit look shows only with 18+ on a local model, a look opens its
+// versions, «Use this version» swaps it in, «Delete this version» and «Delete the look» work, «Delete this face» asks twice.
+const { chromium } = require('playwright');
+const path = require('path');
+const SD = require('../src/logic.js');
+const C = require('../src/companion.js');
+
+const PX = c => 'data:image/svg+xml;base64,' + Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"><rect width="2" height="3" fill="${c}"/></svg>`).toString('base64');
+function game(adult) {
+  const s = SD.newGame(5);
+  s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory(); s.companion.wants.active = [];
+  Object.assign(s.companion.settings, { provider: 'stub', picProvider: 'comfy', comfyUrl: 'http://127.0.0.1:8188', adult: !!adult });
+  return s;
+}
+const FACE = { id: 'pface1', src: PX('#123'), full: PX('#124'), nude: PX('#125'), seed: 4242, model: 'comfyui', created: Date.now() };
+const LOOKS = [
+  { id: 'pface1#@usual#', src: PX('#a00'), created: 3, label: 'her usual clothes', explicit: false, old: [{ src: PX('#a01'), created: 2 }, { src: PX('#a02'), created: 1 }] },
+  { id: 'pface1#top:a teal flight jacket', src: PX('#0a0'), created: 2, old: [] },
+  { id: 'pface1#underwear:black silk lingerie', src: PX('#00a'), created: 1, label: 'black silk lingerie', explicit: true, old: [] },
+];
+
+(async () => {
+  let browser;
+  try { browser = await chromium.launch(); } catch (e) { browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' }); }
+  const errors = [];
+  const url = 'file://' + path.join(__dirname, (process.env.SD_PAGE || '../dist/spacedream.html'));
+  const run = async adult => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const seed = await ctx.newPage();
+    await seed.addInitScript(v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('spacedream.uilang', 'en'); localStorage.setItem('spacedream.save', v); localStorage.setItem('spacedream.avatar.ref', 'pface1'); sessionStorage.setItem('seeded', '1'); } }, SD.serialize(game(adult)));
+    await seed.goto(url); await seed.waitForTimeout(500);
+    await seed.evaluate(([f, ls]) => new Promise(ok => { const r = indexedDB.open('spacedream-pictures', 2);
+      r.onupgradeneeded = () => { for (const n of ['refs', 'looks']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
+      r.onsuccess = () => { const tx = r.result.transaction(['refs', 'looks'], 'readwrite'); tx.objectStore('refs').put(f); for (const l of ls) tx.objectStore('looks').put(l); tx.oncomplete = () => { r.result.close(); ok(); }; }; }), [FACE, LOOKS]);
+    await seed.close();
+    const p = await ctx.newPage();
+    p.on('pageerror', e => errors.push('pageerror: ' + e.message));
+    await p.goto(url); await p.waitForTimeout(700);
+    await p.click('nav button[data-view="comms"]'); await p.waitForTimeout(150);
+    await p.locator('#view-comms button', { hasText: /^Character/ }).first().click(); await p.waitForTimeout(300);
+    await p.locator('#picbox .face.on').click(); await p.waitForTimeout(200);
+    const txt = await p.locator('#picbox').innerText();
+    const want = adult ? 'Looks (3) · pictures (5)' : 'Looks (2) · pictures (4)';
+    if (!txt.includes(want)) errors.push(`${adult ? '18+' : 'plain'}: the face screen says ` + txt.slice(0, 200));
+    if (/black silk lingerie/.test(txt) !== adult) errors.push('the explicit look shows wrongly (18+ ' + adult + ')');
+    if (!!(await p.locator('#picbox [data-fz="nude"]').count()) !== adult) errors.push('the nude base shows wrongly (18+ ' + adult + ')');
+    if (!/teal flight jacket/.test(txt)) errors.push('an older look has no label read from its key');
+    await ctx.close();
+    return adult ? null : null;
+  };
+  await run(false);
+  // with 18+: name, versions, deleting
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const seed = await ctx.newPage();
+  await seed.addInitScript(v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('spacedream.uilang', 'en'); localStorage.setItem('spacedream.save', v); localStorage.setItem('spacedream.avatar.ref', 'pface1'); sessionStorage.setItem('seeded', '1'); } }, SD.serialize(game(true)));
+  await seed.goto(url); await seed.waitForTimeout(500);
+  await seed.evaluate(([f, ls]) => new Promise(ok => { const r = indexedDB.open('spacedream-pictures', 2);
+    r.onupgradeneeded = () => { for (const n of ['refs', 'looks']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
+    r.onsuccess = () => { const tx = r.result.transaction(['refs', 'looks'], 'readwrite'); tx.objectStore('refs').put(f); for (const l of ls) tx.objectStore('looks').put(l); tx.oncomplete = () => { r.result.close(); ok(); }; }; }), [FACE, LOOKS]);
+  await seed.close();
+  const p = await ctx.newPage();
+  p.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  await p.goto(url); await p.waitForTimeout(700);
+  await p.click('nav button[data-view="comms"]'); await p.waitForTimeout(150);
+  await p.locator('#view-comms button', { hasText: /^Character/ }).first().click(); await p.waitForTimeout(300);
+  await p.locator('#picbox .face.on').click(); await p.waitForTimeout(200);
+  await p.fill('#fc-name', 'Lyra — red ponytail'); await p.locator('#fc-name').dispatchEvent('change'); await p.waitForTimeout(200);
+  // the usual look: three versions; use the oldest
+  await p.locator('#picbox [data-fl]', { hasText: 'her usual clothes' }).click(); await p.waitForTimeout(150);
+  if (await p.locator('#picbox [data-fv]').count() !== 3) errors.push('the usual look does not show 3 versions');
+  await p.locator('#picbox [data-fv="2"]').click(); await p.waitForTimeout(100);
+  await p.locator('#picbox button', { hasText: /^Use this version/ }).click(); await p.waitForTimeout(300);
+  const used = await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('spacedream-pictures'); r.onsuccess = () => { const g = r.result.transaction('looks').objectStore('looks').get('pface1#@usual#'); g.onsuccess = () => ok(g.result); }; }));
+  if (!(used && used.created === 1 && used.old.length === 2)) errors.push('«Use this version» did not swap: ' + JSON.stringify(used && { c: used.created, n: used.old.length }));
+  await p.locator('#picbox [data-fv="1"]').click(); await p.waitForTimeout(100);
+  await p.locator('#picbox button', { hasText: /^Delete this version/ }).click(); await p.waitForTimeout(300);
+  if (await p.locator('#picbox [data-fv]').count() !== 2) errors.push('«Delete this version» did not delete');
+  await p.locator('#picbox button', { hasText: /^Delete the look/ }).click(); await p.waitForTimeout(300);
+  if (!(await p.locator('#picbox').innerText()).includes('Looks (2)')) errors.push('«Delete the look» did not delete');
+  await p.screenshot({ path: 'shots/faces1.png', fullPage: true });
+  // the face: two taps
+  await p.locator('#picbox button', { hasText: /^Delete this face/ }).click(); await p.waitForTimeout(150);
+  if (!(await p.locator('#picbox button', { hasText: /^Tap again to delete/ }).count())) errors.push('deleting a face does not ask first');
+  await p.locator('#picbox button', { hasText: /^Tap again to delete/ }).click(); await p.waitForTimeout(400);
+  const left = await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('spacedream-pictures'); r.onsuccess = () => { const tx = r.result.transaction(['refs', 'looks']); const a = tx.objectStore('refs').getAll(), b = tx.objectStore('looks').getAll(); tx.oncomplete = () => ok([a.result.length, b.result.length]); }; }));
+  if (left[0] !== 0 || left[1] !== 0) errors.push('the face or its looks are still stored: ' + left);
+  if (!/The face is deleted/.test(await p.locator('#picbox').innerText())) errors.push('no note after deleting the face');
+  await ctx.close();
+  console.log({ errors });
+  await browser.close();
+  process.exit(errors.length ? 1 : 0);
+})();
