@@ -694,7 +694,7 @@
     const col = PIC.colors[color] || PIC.colors.black;
     return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old. Looks: ${looks.slice(0, LIMITS.looks)} ` +
       `She wears a simple ${col} bikini. Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. ` +
-      'Head to feet in frame, realistic photo, soft even light, plain dark navy background.' };
+      'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // 0.13.2: her in what she wears, from her reference picture (the same woman, other clothes). `look` comes from the
   // game's outfitLook; 'base' needs no picture (the reference is it). Anything not named stays simple everyday clothing.
@@ -705,7 +705,7 @@
     return { ok: true, prompt: 'The same adult woman as in the reference image: keep exactly her face, hair, skin, body and proportions. ' +
       (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : `Now she wears: ${what.slice(0, 600)}. ` + (look.explicit ? 'She wears only what is listed, nothing else. ' : 'Anything not listed is simple everyday clothing. ')) +
       (look.kind === 'usual' ? 'Shoes that suit the clothes. ' : look.parts.some(p => p.slot === 'feet') ? '' : 'Barefoot. ') +   // 0.13.6: nothing on her feet = barefoot
-      'Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, realistic photo, soft even light, plain dark navy background.' };
+      'Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // 0.13.9: the owner's test of what a local model draws: her, nude, from her reference. Only through picAdult() (18+ on and
   // the player's own PC); the card's age must be 18+, the words are fixed (nothing from the player or the model).
@@ -714,7 +714,7 @@
     // an edit model follows an order ("remove …") far better than a description; her reference always shows her in a bikini
     return { ok: true, prompt: 'Remove all of her clothing: take off her bikini top and her bikini bottoms. She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions. ` +
-      'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, realistic photo, soft even light, plain dark navy background.' };
+      'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // 0.13.13 (owner 05.12): nude variants drawn from her looks text, like the bikini variants (an edit of her reference came out
   // flat). Only through picAdult() (18+ on and the player's own PC, never OpenRouter); the same checks as picPrompt, fixed words.
@@ -726,7 +726,7 @@
     return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old. Looks: ${looks} ` +
       'She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
       'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. ' +
-      'Head to feet in frame, realistic photo, detailed natural skin texture, soft even light, plain dark navy background.' };
+      'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, detailed natural skin texture, soft even light, plain dark navy background.' };
   }
   // 0.13.14 (owner 05.12): a face starts nude and is then dressed: an edit model adds clothes far better than it takes them off.
   // The picked nude variant is the reference; the bikini picture becomes her usual picture (the nude one stays a hidden 18+ base).
@@ -735,7 +735,7 @@
     const col = PIC.colors[color] || PIC.colors.black;
     return { ok: true, prompt: `Dress her in a simple ${col} bikini: a ${col} bikini top and ${col} bikini bottoms. ` +
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions, the same pose and the same plain dark navy background. Nothing else changes. ` +
-      'Head to feet in frame, realistic photo, soft even light.' };
+      'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light.' };
   }
   // A request to the image endpoint; refs are data URLs. Returns { src: data URL, cost, seed }.
   async function imageGen({ key, model, prompt, refs, seed, aspect, resolution }) {
@@ -797,7 +797,7 @@
   // ComfyUI started with --enable-cors-header). The game finds the models in it (/object_info) and builds the workflow
   // itself: Qwen Image Edit (GGUF, optional Lightning LoRA) or Flux Kontext (GGUF). Free; the game's checks stay the same.
   const COMFY = {
-    w: 640, h: 960, poll: 1500, timeout: 15 * 60 * 1000,
+    w: 832, h: 1248, poll: 1500, timeout: 15 * 60 * 1000,
     negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
     dressed: 'nudity, nsfw, naked, topless, nipples',
     installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8,

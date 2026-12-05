@@ -1259,6 +1259,13 @@ test('0.13.13: nude variants come from her looks text with the same checks as th
   assert.strictEqual(C.nudePicPrompt(Object.assign({}, c, { looks: '' })).ok, false);
   assert.strictEqual(C.nudePicPrompt(Object.assign({}, c, { looks: 'a schoolgirl with freckles' })).ok, false);
 });
+test('0.13.15: ComfyUI draws at about 1 MP (832×1248) and every picture prompt asks for clear eyes', () => {
+  const g = C.comfyWorkflow({ kind: 'qwen', unet: 'u', clip: 'c', vae: 'v' }, { prompt: 'P', seed: 1 });
+  assert.ok(g.lat.inputs.width === 832 && g.lat.inputs.height === 1248);
+  const c = C.defaultCharacter();
+  for (const r of [C.picPrompt(c, 'black'), C.nudePicPrompt(c), C.dressPrompt(c, 'white'), C.nudePrompt(c), C.lookPrompt(c, { kind: 'worn', words: ['a jacket (top)'], parts: [{ slot: 'top' }] })])
+    assert.ok(r.ok && /sharp detailed face with clear natural eyes/.test(r.prompt), r.prompt);
+});
 test('0.13.10: the 18+ anatomy LoRA joins only an explicit picture (nude + anatomy), with its trigger word', () => {
   const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'light', cfgnorm: true, anatomy: 'qwen-image-edit-plus-nsfw-lora.safetensors' };
   const x = C.comfyWorkflow(d, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true });

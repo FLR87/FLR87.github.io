@@ -504,11 +504,11 @@ async function lookDraw(force) {
   lookBusy = k.key; delete lookFail[k.key]; lookShow();
   try {
     // 0.13.14: an explicit look starts from the face's nude base (18+ on the player's PC only; never sent anywhere else)
-    const ref = k.look.explicit && picAdult() && k.pic.nude ? k.pic.nude : k.pic.src;
+    const ref = k.look.explicit && picAdult() && k.pic.nude ? k.pic.nude : k.pic.full || k.pic.src;
     const r = await picGen({ prompt: pr.prompt, refs: [ref], seed: 1 + Math.floor(Math.random() * 999999), anatomy: !!k.look.explicit });
     addSpend(r.cost, 'picture');
     const prev = lookCache[k.key];   // 0.13.14: a redraw keeps the older versions of the look (the newest first, up to LOOK_KEEP)
-    const rec = { id: k.key, src: await picShrink(r.src), created: Date.now(), old: prev ? [{ src: prev.src, created: prev.created }].concat(prev.old || []).slice(0, LOOK_KEEP) : [] };
+    const rec = { id: k.key, src: await picShrink(r.src), full: await picFull(r.src), created: Date.now(), old: prev ? [{ src: prev.src, full: prev.full, created: prev.created }].concat(prev.old || []).slice(0, LOOK_KEEP) : [] };
     lookCache[k.key] = rec;
     try { await picStore(st => st.put(rec), 'looks'); } catch (e) {}
   } catch (e) { lookFail[k.key] = String(e && e.message || e); }
@@ -539,6 +539,14 @@ function picUse(ref) {
   avKey = '';
 }
 // a generated picture, made smaller for the browser store (512 wide keeps the face sharp in the window)
+// 0.13.15: the full-size picture (JPEG) for the big view and as the reference of later edits; the small one is for the window
+function picFull(src) {
+  return new Promise(ok => {
+    const im = new Image();
+    im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext('2d').drawImage(im, 0, 0); ok(cv.toDataURL('image/jpeg', 0.92)); };
+    im.onerror = () => ok(src); im.src = src;
+  });
+}
 function picShrink(src) {
   return new Promise(ok => {
     const im = new Image();
@@ -576,7 +584,7 @@ async function picGenerate() {
   } else res = await Promise.allSettled(seeds.map(gen));
   let cost = 0, errs = [];
   for (const r of res) {
-    if (r.status === 'fulfilled') { cost += r.value.cost; picPick.list.push({ src: await picShrink(r.value.src), seed: r.value.seed }); }
+    if (r.status === 'fulfilled') { cost += r.value.cost; picPick.list.push({ src: await picShrink(r.value.src), full: await picFull(r.value.src), seed: r.value.seed }); }
     else errs.push(String(r.reason && r.reason.message || r.reason));
   }
   addSpend(cost, 'picture');
@@ -606,8 +614,8 @@ async function picNudeTest() {
 }
 async function picChoose() {
   const v = picPick.list[picPick.sel]; if (!v) return;
-  if (picPick.nudeList) { picPick.pair = { nude: v.src, seed: v.seed, looks: picPick.looks || '', color: picPick.color, dressed: '' }; picDress(); return; }
-  await picKeep({ src: v.src, seed: v.seed, color: picPick.color, looks: picPick.looks || '' });
+  if (picPick.nudeList) { picPick.pair = { nude: v.full || v.src, seed: v.seed, looks: picPick.looks || '', color: picPick.color, dressed: '' }; picDress(); return; }
+  await picKeep({ src: v.src, full: v.full, seed: v.seed, color: picPick.color, looks: picPick.looks || '' });
 }
 async function picKeep(o) {
   const ref = Object.assign({ id: 'p' + Date.now().toString(36), model: picModelName(), created: Date.now() }, o);
@@ -622,11 +630,11 @@ async function picDress() {
   const d = Companion.dressPrompt({ age: cs().character.age }, pr.color);
   if (!d.ok) { P.note = d.why; renderPicBox(); return; }
   P.dressing = true; pr.dressed = ''; P.err = ''; P.note = 'Dressing her in the bikini on your PC…'; renderPicBox();
-  try { pr.dressed = await picShrink((await picGen({ prompt: d.prompt, refs: [pr.nude], seed: 1 + Math.floor(Math.random() * 999999), nude: false, anatomy: false })).src); P.note = 'Is it the same woman? Use this face, or dress her again.'; }
+  try { const raw = (await picGen({ prompt: d.prompt, refs: [pr.nude], seed: 1 + Math.floor(Math.random() * 999999), nude: false, anatomy: false })).src; pr.dressed = await picShrink(raw); pr.dressedFull = await picFull(raw); P.note = 'Is it the same woman? Use this face, or dress her again.'; }
   catch (e) { P.note = ''; P.err = String(e && e.message || e); }
   P.dressing = false; renderPicBox();
 }
-function picPairUse() { const pr = picPick.pair; if (pr && pr.dressed) picKeep({ src: pr.dressed, nude: pr.nude, seed: pr.seed, color: pr.color, looks: pr.looks }); }
+function picPairUse() { const pr = picPick.pair; if (pr && pr.dressed) picKeep({ src: pr.dressed, full: pr.dressedFull, nude: pr.nude, seed: pr.seed, color: pr.color, looks: pr.looks }); }
 const PIC_COLORS = [['black', 'Black', '#111'], ['white', 'White', '#eee'], ['red', 'Red', '#c0392b'], ['blue', 'Blue', '#6cb6e8']];
 function picCard(c, ta) {
   return `<div class="card"><h3>Her look</h3>${ta('looks', 'Looks: her body and face (for her pictures, and she knows it)', c.looks, Companion.LIMITS.looks, 4)}<div id="picbox"></div></div>`;
@@ -669,12 +677,12 @@ function renderPicBox() {
   el.onclick = e => {
     const c = e.target.closest('[data-pc]'); if (c) { P.color = c.dataset.pc; if (P.pair && !P.dressing) P.pair.color = P.color; renderPicBox(); return; }
     if (e.target.closest('[data-pnf]')) { P.nudeFirst = !P.nudeFirst; try { localStorage.setItem('spacedream.avatar.nudefirst', P.nudeFirst ? '1' : '0'); } catch (er) {} renderPicBox(); return; }
-    const pz = e.target.closest('[data-pz]'); if (pz && P.pair) { picZoom(pz.dataset.pz === 'n' ? P.pair.nude : P.pair.dressed); return; }
+    const pz = e.target.closest('[data-pz]'); if (pz && P.pair) { picZoom(pz.dataset.pz === 'n' ? P.pair.nude : P.pair.dressedFull || P.pair.dressed); return; }
     const pn = e.target.closest('[data-pn]'); if (pn) { picZoom(P.nudes[+pn.dataset.pn]); return; }
     const v = e.target.closest('[data-pv]');
-    if (v) { const i = +v.dataset.pv; if (P.sel === i) picZoom(P.list[i].src); else { P.sel = i; renderPicBox(); } return; }
+    if (v) { const i = +v.dataset.pv; if (P.sel === i) picZoom(P.list[i].full || P.list[i].src); else { P.sel = i; renderPicBox(); } return; }
     const a = e.target.closest('[data-pa]');
-    if (a) { const r = arch[+a.dataset.pa]; if (r === herPic()) picZoom(r.src); else { picUse(r); P.note = 'This picture is hers again.'; renderPicBox(); if (typeof render === 'function') render(); } }
+    if (a) { const r = arch[+a.dataset.pa]; if (r === herPic()) picZoom(r.full || r.src); else { picUse(r); P.note = 'This picture is hers again.'; renderPicBox(); if (typeof render === 'function') render(); } }
   };
 }
 function picZoom(src) {
