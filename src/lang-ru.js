@@ -289,7 +289,7 @@ I18N.add('ru', {
   'we fought our way out together': 'мы вместе пробились', 'we helped someone together': 'мы вместе кому-то помогли',
   '{name} wanted: {opt}': '{name} хотела: {opt}',
   'intimacy: {w}': 'близость: {w}', 'comfort: {w}': 'утешение: {w}', 'persuade: {w}': 'убеждение: {w}', 'request: {w}': 'просьба: {w}', 'risk: {w}': 'риск: {w}',
-  'success': 'успех', 'critical success': 'критический успех', 'critical fail': 'критический провал', 'not now': 'не сейчас',
+  'success': 'успех', 'critical success': 'критический успех', 'critical fail': 'критический провал', 'not now': 'не сейчас', 'partly': 'частично',
   'refused': 'отказ', 'refused (too early)': 'отказ (рано)',
   'strangers': 'незнакомцы', 'stage|strangers': 'незнакомцы',
   '{name} and you: {a@stage} → {b@stage}': '{name} и ты: {a} → {b}',

@@ -1586,7 +1586,9 @@
       // 0.12.4: a short everyday line gets a short answer; an attempt, closeness, a long message or a big event keeps the full reply
       const brief = !check && !(cls && cls.activity) && !opt.full && text.length < CFG.shortChat && !(events || []).some(e => e.importance >= 3 || e.close);
       // 0.14.6: the scene is intimate when the game says so: her yes to an intimate ask of size 2+, or the moment it holds
-      const scene = !!(check && check.type === 'intimacy' && check.size >= 2 && (check.outcome === 'success' || check.yes)) || !!opt.intimate || (events || []).some(e => e.intimate);
+      // 0.15.3 fix (owner: «undress fully», the roll fell short, yet an older yes made it a full scene): this very ask decides
+      const failedNow = !!(check && check.type === 'intimacy' && !(check.outcome === 'success' || check.yes));
+      const scene = !failedNow && (!!(check && check.type === 'intimacy' && check.size >= 2) || !!opt.intimate || (events || []).some(e => e.intimate));
       const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check, '', brief, scene);
       const cost = (res.cost || 0) + extraCost;
       const classified = cls ? { attempt: cls.attempt, tokens: cls.tokens, cost: cls.cost } : null;

@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.230';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.231';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -3006,7 +3006,7 @@
     const reasons = mods.filter(m => outcome === 'success' ? m.v > 0 : outcome === 'refused' ? m.v < 0 : true)
       .sort((x, y) => Math.abs(y.v) - Math.abs(x.v)).slice(0, 4).map(m => m.why);
     if (gated) reasons.unshift(`it is far too early in your relationship (${stage}) for this; it could come once you are ${CHECK.stages[CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1]}`);
-    const word = gated ? 'refused (too early)' : crit === 'success' ? 'critical success' : crit === 'fail' ? 'critical fail' : outcome === 'partial' ? 'not now' : outcome;
+    const word = gated ? 'refused (too early)' : crit === 'success' ? 'critical success' : crit === 'fail' ? 'critical fail' : outcome === 'partial' ? 'partly' : outcome;   // 0.15.3 fix (owner): «not now» read as a no while she did a smaller version
     const sign = v => (v < 0 ? ' − ' : ' + ') + Math.abs(v);
     const what = `${cap(a.type)} (${a.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')})`;   // shows how the classifier read the message
     const line = gated

@@ -528,6 +528,7 @@ test('a successful attempt grows the relationship: words +1, acts +2, natural 20
   assert.strictEqual(p.s.companion.rel.trust, p.r0.trust + 2, 'persuasion grows trust');
   const n = seedFor(flirt, 'close', c => c.outcome === 'partial');
   assert.deepStrictEqual(n.s.companion.rel, Object.assign({}, n.r0, { day: n.s.companion.rel.day, gained: n.s.companion.rel.gained }), '"not now" changes nothing');
+  assert.ok(/ — partly$/.test(n.c.line), 'a partial reads «partly», not a «not now» that looks like a no (0.15.3 fix): ' + n.c.line);
 });
 
 test('success growth respects the daily cap (no farming in a frozen-time chat)', () => {

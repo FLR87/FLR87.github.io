@@ -288,7 +288,7 @@ I18N.add('uk', {
   'we fought our way out together': 'ми разом пробились', 'we helped someone together': 'ми разом комусь допомогли',
   '{name} wanted: {opt}': '{name} хотіла: {opt}',
   'intimacy: {w}': 'близькість: {w}', 'comfort: {w}': 'втіха: {w}', 'persuade: {w}': 'переконання: {w}', 'request: {w}': 'прохання: {w}', 'risk: {w}': 'ризик: {w}',
-  'success': 'успіх', 'critical success': 'критичний успіх', 'critical fail': 'критичний провал', 'not now': 'не зараз',
+  'success': 'успіх', 'critical success': 'критичний успіх', 'critical fail': 'критичний провал', 'not now': 'не зараз', 'partly': 'частково',
   'refused': 'відмова', 'refused (too early)': 'відмова (зарано)',
   'strangers': 'незнайомці', 'stage|strangers': 'незнайомці',
   '{name} and you: {a@stage} → {b@stage}': '{name} і ти: {a} → {b}',
