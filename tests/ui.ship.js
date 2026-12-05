@@ -42,10 +42,10 @@ function fightGame() {
       await scr.locator('.btns.g button', { hasText: /^Fire/ }).click(); await p.waitForTimeout(200);
       const after = await scr.innerText();
       if (!/Order to Lyra/.test(after)) errors.push('en: no request roll after an order: ' + after.slice(0, 500));
-      if (!/🎲 Shooting \d+/.test(after)) errors.push('en: no Shooting roll in the last turn');
+      if (!/🎲 Combat \d+/.test(after)) errors.push('en: no Combat roll in the last turn');
     } else {
       const txt = (await scr.innerText()).replace(/Lyra/g, '');
-      const left = txt.match(/\b(Your|Fire|order|Next|Drones|Tech|trust|Together|Pincer|Piloting|Shooting|adjust|this turn|Last turn)\b/g) || [];
+      const left = txt.match(/\b(Your|Fire|order|Next|Drones|Tech|trust|Together|Pincer|Piloting|Combat|adjust|this turn|Last turn)\b/g) || [];
       if (left.length) errors.push('uk: English left: ' + [...new Set(left)].join(', '));
     }
     await p.screenshot({ path: `shots/ship-${lang}.png`, fullPage: true });

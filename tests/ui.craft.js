@@ -34,7 +34,7 @@ const C = require('../src/companion.js');
   const saved = () => page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('spacedream.save')).data));
   await page.click('nav button[data-view="ship"]'); await page.waitForTimeout(150);
   const bench = () => page.locator('#view-ship .card[data-fold="Workbench"]');
-  if (!(await bench().textContent()).includes('Craftsmanship 5 (+0 to the roll)')) errors.push('no workbench card');
+  if (!(await bench().textContent()).includes('Engineering 5 (+0 to the roll)')) errors.push('no workbench card');
 
   // plan: pick both materials, write the idea
   await bench().locator('button.chip', { hasText: 'Electronics' }).click(); await page.waitForTimeout(100);
@@ -93,7 +93,7 @@ const C = require('../src/companion.js');
   await pageUk.goto(url); await pageUk.waitForTimeout(400);
   await pageUk.click('nav button[data-view="ship"]'); await pageUk.waitForTimeout(150);
   const uk = await pageUk.textContent('#view-ship');
-  for (const x of ['Верстак', 'Майстерність 5', 'Спланувати']) if (!uk.includes(x)) errors.push('Ukrainian workbench lacks: ' + x);
+  for (const x of ['Верстак', 'Інженерія 5', 'Спланувати']) if (!uk.includes(x)) errors.push('Ukrainian workbench lacks: ' + x);
   const misses = await pageUk.evaluate(() => [...I18N.misses]);
   if (misses.filter(m => m !== 'Lyra').length) console.log('Still in English:', misses);
 

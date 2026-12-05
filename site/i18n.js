@@ -2217,6 +2217,34 @@ I18N.add('ru', {"{x} put on {y}.": "{x} надела: {y}.", "{x} took off {y}."
 I18N.add('ru', {"Imported: {#n} faces, {#m} looks, {#a} photos, {#k} pictures; {#j} were already here.": "Импортировано: лиц {n}, образов {m}, фото {a}, картинок {k}; {j} уже были.", "The file holds 18+ pictures (nude bases, explicit looks or photos). Keep it private. The game save never holds pictures.": "Файл содержит 18+ картинки (обнажённые основы, откровенные образы или фото). Храни его у себя. Сейв игры картинок никогда не содержит."});
 // 0.14.10
 I18N.add('ru', {"Taken from a pirate ship.": "Снято с пиратского корабля.", "Given by the crew you helped.": "Подарок экипажа, которому ты помог.", "Found in a wreck.": "Найдено в обломках."});
+// 0.15.1: five skills
+I18N.add('ru', {
+ "Combat": "Бой",
+ "Engineering": "Инженерия",
+ "Survey": "Разведка",
+ "Speechcraft": "Красноречие",
+ "Combat {#n}": "Бой {n}",
+ "Engineering {#n}": "Инженерия {n}",
+ "Survey {#n}": "Разведка {n}",
+ "Speechcraft {#n}": "Красноречие {n}",
+ "Engineering {#n} (+{#b} to the roll)": "Инженерия {n} (+{b} к броску)",
+ "flying, fuel, a nebula or debris, maneuvers and escapes in a ship fight, footwork in a fight on foot": "полёт, топливо, туманность или обломки, манёвры и бегство в бою кораблей, подвижность в бою пешком",
+ "the ship's guns, guns and blades on foot, forcing doors": "орудия корабля, оружие и клинки пешком, выламывание дверей",
+ "the workbench, repairs (cheaper at a station, the patch and her repairs in a ship fight), wrecks, consoles, medkits and grenades": "верстак, ремонт (дешевле на станции, заплатка и её ремонт в бою кораблей), обломки, пульты, аптечки и гранаты",
+ "sensors, scans and signatures, reading the rock while drilling, weak spots in a fight (more criticals)": "сенсоры, сканы и сигнатуры, чтение породы при бурении, слабые места в бою (больше критических)",
+ "prices and contracts, talking pirates down, a lair toll, demanding surrender on foot": "цены и контракты, уговоры пиратов, пошлина логова, требование сдаться в бою пешком",
+ "stations pay 5% more for what you sell, and things cost you 8% less": "станции платят на 5% больше за то, что вы продаёте, а вещи стоят вам на 8% меньше",
+ "contracts pay 10% more, and fines for failed ones are halved": "контракты платят на 10% больше, а штрафы за проваленные — вдвое меньше",
+ "Killer instinct": "Инстинкт убийцы",
+ "your shots and strikes do 2 more damage": "ваши выстрелы и удары наносят на 2 урона больше",
+ "Demand surrender": "Потребовать сдаться",
+ "{#a}% · their nerve −{#b}": "{a}% · их стойкость −{b}",
+ "You tell them it is over. Their nerve wavers (−{#n}).": "Ты говоришь им, что всё кончено. Их стойкость колеблется (−{n}).",
+ "They laugh at you, and it steadies them.": "Они смеются над тобой, и это их ободряет.",
+ "They do not listen.": "Они не слушают.",
+ "your hands": "твои руки",
+ "Emergency patch (+{#n} hull).": "Аварийная заплатка (+{n} корпуса)."
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4251,3 +4279,31 @@ I18N.add('uk', {"{x} put on {y}.": "{x} вдягла: {y}.", "{x} took off {y}."
 I18N.add('uk', {"Imported: {#n} faces, {#m} looks, {#a} photos, {#k} pictures; {#j} were already here.": "Імпортовано: облич {n}, образів {m}, фото {a}, картинок {k}; {j} вже були.", "The file holds 18+ pictures (nude bases, explicit looks or photos). Keep it private. The game save never holds pictures.": "Файл містить 18+ картинки (оголені основи, відверті образи чи фото). Тримай його в себе. Сейв гри картинок ніколи не містить."});
 // 0.14.10
 I18N.add('uk', {"Taken from a pirate ship.": "Знято з піратського корабля.", "Given by the crew you helped.": "Подарунок екіпажу, якому ти допоміг.", "Found in a wreck.": "Знайдено в уламках."});
+// 0.15.1: five skills
+I18N.add('uk', {
+ "Combat": "Бій",
+ "Engineering": "Інженерія",
+ "Survey": "Розвідка",
+ "Speechcraft": "Красномовство",
+ "Combat {#n}": "Бій {n}",
+ "Engineering {#n}": "Інженерія {n}",
+ "Survey {#n}": "Розвідка {n}",
+ "Speechcraft {#n}": "Красномовство {n}",
+ "Engineering {#n} (+{#b} to the roll)": "Інженерія {n} (+{b} до кидка)",
+ "flying, fuel, a nebula or debris, maneuvers and escapes in a ship fight, footwork in a fight on foot": "політ, пальне, туманність чи уламки, маневри й утеча в бою кораблів, рухливість у бою пішки",
+ "the ship's guns, guns and blades on foot, forcing doors": "гармати корабля, зброя й клинки пішки, виламування дверей",
+ "the workbench, repairs (cheaper at a station, the patch and her repairs in a ship fight), wrecks, consoles, medkits and grenades": "верстак, ремонт (дешевший на станції, латка і її ремонт у бою кораблів), уламки, пульти, аптечки й гранати",
+ "sensors, scans and signatures, reading the rock while drilling, weak spots in a fight (more criticals)": "сенсори, скани й сигнатури, читання породи під час буріння, слабкі місця в бою (більше критичних)",
+ "prices and contracts, talking pirates down, a lair toll, demanding surrender on foot": "ціни й контракти, умовляння піратів, мито лігва, вимога здатися в бою пішки",
+ "stations pay 5% more for what you sell, and things cost you 8% less": "станції платять на 5% більше за те, що ви продаєте, а речі коштують вам на 8% менше",
+ "contracts pay 10% more, and fines for failed ones are halved": "контракти платять на 10% більше, а штрафи за провалені — вдвічі менші",
+ "Killer instinct": "Інстинкт убивці",
+ "your shots and strikes do 2 more damage": "ваші постріли й удари завдають на 2 шкоди більше",
+ "Demand surrender": "Вимагати здатися",
+ "{#a}% · their nerve −{#b}": "{a}% · їхня витримка −{b}",
+ "You tell them it is over. Their nerve wavers (−{#n}).": "Ти кажеш їм, що все скінчено. Їхня витримка хитається (−{n}).",
+ "They laugh at you, and it steadies them.": "Вони сміються з тебе, і це їх підбадьорює.",
+ "They do not listen.": "Вони не слухають.",
+ "your hands": "твої руки",
+ "Emergency patch (+{#n} hull).": "Аварійна латка (+{n} корпусу)."
+});

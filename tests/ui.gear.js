@@ -47,11 +47,11 @@ const C = require('../src/companion.js');
   if (W.weapon !== gun.id || W.tool !== tool.id || W.ring !== r1.id || W.ring2 !== r2.id) errors.push('slots: ' + JSON.stringify(W));
   const txt = await card().textContent();
   if (!/Спорядження разом:/.test(txt)) errors.push('no gear in all');
-  if (!/Видобуток \+\d+/.test(txt) || !/Сила \+\d+ \(кінетика\)/.test(txt)) errors.push('stats not shown: ' + txt.slice(0, 600));
+  if (!/Розвідка \+\d+/.test(txt) || !/Сила \+\d+ \(кінетика\)/.test(txt)) errors.push('stats not shown: ' + txt.slice(0, 600));
   if (!/зброя/.test(txt) || !/перстень/.test(txt)) errors.push('slot names not shown');
   await card().screenshot({ path: 'shots/gear-wardrobe.png' });
   const sk = await p.locator('#skills').textContent();
-  if (!/Видобуток 5 · спорядження \+\d+/.test(sk)) errors.push('the skills card lacks the gear bonus: ' + sk.slice(0, 300));
+  if (!/Розвідка 5 · спорядження \+\d+/.test(sk)) errors.push('the skills card lacks the gear bonus: ' + sk.slice(0, 300));
   await p.locator('#skills').screenshot({ path: 'shots/gear-skills.png' });
 
   console.log({ errors });

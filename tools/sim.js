@@ -70,7 +70,7 @@ function play(seed) {
       if (a.id.startsWith('kit')) R.kitsUsed++;
       const herO = (S.footHerOpts ? S.footHerOpts(s) : []).find(x => x.idea && !x.reason);
       const r = T('foot', () => S.footAct(s, a.id, a.targets ? a.targets[0].id : null, herO ? herO.id : undefined));
-      if (!r.ok && !r.end) { R.stuck++; break; }
+      if (!r.ok && !r.end) { R.stuck++; if (process.env.SIMDBG) console.error('stuck foot', a.id, r.reason); break; }
     }
     if (s.encounter && (!s.encounter.foot || s.encounter.foot.over) && !s.sortie) T('encounter', () => S.closeEncounter(s));
   }
@@ -84,7 +84,7 @@ function play(seed) {
       const herO = S.sortieHerOpts(s).find(x => x.idea && !x.reason);
       sum(R.sortieAct, a.id.split(':')[0]);
       const r = T('sortie', () => S.sortieAct(s, a.id, herO ? herO.id : undefined));
-      if (!r.ok && !s.encounter) { R.stuck++; break; }
+      if (!r.ok && !s.encounter) { R.stuck++; if (process.env.SIMDBG) console.error('stuck sortie', a.id, r.reason); break; }
       run(60);
     }
   }
@@ -198,7 +198,7 @@ function play(seed) {
 
   let guard = 0, lastT = -1, same = 0;
   while (s.time < END && guard++ < 20000) {
-    if (s.time === lastT) { if (++same > 40) { R.stuck++; s.encounter = null; s.act = null; s.sortie = null; same = 0; } } else { same = 0; lastT = s.time; }
+    if (s.time === lastT) { if (++same > 40) { R.stuck++; if (process.env.SIMDBG) console.error('stuck time', JSON.stringify({ enc: s.encounter && s.encounter.stage, act: s.act && s.act.type, sortie: !!s.sortie, loc: s.loc, cr: s.credits, hull: Math.round(s.ship.hull), hmax: S.hullMax(s), fuel: Math.round(s.ship.fuel), o2: s.ship.o2, cargo: S.cargoUsed(s), cmax: s.ship.cargoMax })); s.encounter = null; s.act = null; s.sortie = null; same = 0; } } else { same = 0; lastT = s.time; }
     if (s.encounter) { encounter(); continue; }
     if (s.sortie) { sortie(); if (s.sortie) { T('sortie', () => S.sortieAct(s, 'back')); } continue; }
     if (s.act) { settle(run(300)); continue; }
@@ -211,7 +211,7 @@ function play(seed) {
       const up = s.ship.up || {}, want = Math.min(4, Math.floor(((up.weapon || 0) + (up.shields || 0) + (up.armor || 0)) / 2));
       if (s.sector < want && s.ship.fuel >= 60) { T('jump', () => S.startJump(s, 1)); settle(run(30)); if (s.encounter) continue; R.jumps = (R.jumps || 0) + 1; continue; }
     }
-    if (S.cargoUsed(s) >= s.ship.cargoMax * 0.8 || s.ship.fuel < 30 || s.ship.o2 < 40 || s.ship.hull < S.hullMax(s) * 0.5) { home(); continue; }
+    if (!S.docked(s) && (S.cargoUsed(s) >= s.ship.cargoMax * 0.8 || s.ship.fuel < 30 || s.ship.o2 < 40 || s.ship.hull < S.hullMax(s) * 0.5)) { home(); continue; }   // broke at a station (what it could buy is bought): go out and mine anyway
     if (pois()) continue;
     if (process.env.TR) console.error("t", Math.round(s.time), "sec", s.sector, "cr", s.credits, "fuel", Math.round(s.ship.fuel), "cargo", S.cargoUsed(s), "loc", s.loc.kind, "hull", Math.round(s.ship.hull));
     if (!mine()) { if (process.env.TR) console.error("no mine");  home(); if (S.docked(s)) { T('jump', () => S.startJump(s, s.sector > 0 && (Math.floor(s.time) % 10) < 3 ? -1 : 1)); run(30); } }

@@ -3190,39 +3190,39 @@ test('0.12.0 the one roll: five grades (natural 20 / success / partial short by 
   assert.strictEqual(SD.grade(10, 8, 12, 20), 'fail');
   assert.strictEqual(SD.grade(19, 0, 30, 19), 'crit', 'Keen: a 19 is a critical');
   const s = SD.newGame(4), copy = JSON.parse(JSON.stringify(s));
-  const a = SD.check(s, 'mining', 12), b = SD.check(copy, 'mining', 12);
+  const a = SD.check(s, 'survey', 12), b = SD.check(copy, 'survey', 12);
   assert.deepStrictEqual([a.d20, a.outcome, a.line], [b.d20, b.outcome, b.line], 'the same save rolls the same');
-  assert.ok(/^🎲 Mining 5: \d+ = \d+ vs 12 — /.test(a.line), a.line);
-  const c = SD.checkChance(s, 'mining', 12);
+  assert.ok(/^🎲 Survey 5: \d+ = \d+ vs 12 — /.test(a.line), a.line);
+  const c = SD.checkChance(s, 'survey', 12);
   assert.strictEqual(c.ok, 9 / 20); assert.strictEqual(c.partial, 3 / 20);
-  s.prog.lv.mining = 47;
-  assert.strictEqual(SD.checkChance(s, 'mining', 12).mod, 4, '+1 per 10 skill');
+  s.prog.lv.survey = 47;
+  assert.strictEqual(SD.checkChance(s, 'survey', 12).mod, 4, '+1 per 10 skill');
   assert.strictEqual(SD.dcFor(0.25), 6, 'a 25% chance of trouble at +0 is a difficulty 6 (5 faces of 20 miss)');
 });
 
-test('0.12.0 skills: a new captain starts at 5; an older save starts from its history (at most 40); the craft level reads Craftsmanship', () => {
+test('0.12.0 skills: a new captain starts at 5; an older save starts from its history (at most 40); the craft level reads Engineering', () => {
   const s = SD.newGame(9);
   for (const k of SD.SKILL.list) assert.strictEqual(s.prog.lv[k], 5, k);
   const old = SD.newGame(9);
   delete old.prog; old.stats.mined = 400; old.stats.trips = 9; old.stats.earned = 100000; old.skills.craft.xp = 900;
   const P = SD.prog(old);
-  assert.strictEqual(P.lv.mining, 35); assert.strictEqual(P.lv.piloting, 14); assert.strictEqual(P.lv.trade, 40, 'capped');
-  assert.strictEqual(P.lv.craft, 40); assert.strictEqual(SD.craftLevel(old), 4);
+  assert.strictEqual(P.lv.survey, 35); assert.strictEqual(P.lv.piloting, 14); assert.strictEqual(P.lv.speechcraft, 40, 'capped');
+  assert.strictEqual(P.lv.engineering, 40); assert.strictEqual(SD.craftLevel(old), 4);
   // and a save without it gets it when loaded
   const t = SD.newGame(9); delete t.prog; t.stats.mined = 100;
   const back = SD.deserialize(SD.serialize(t));
-  assert.strictEqual(back.prog.lv.mining, 20);
+  assert.strictEqual(back.prog.lv.survey, 20);
 });
 
 test('0.12.0 practice: only what can go wrong teaches; harder teaches more; three levels a skill a game day; a new level shows in the next tick', () => {
   const s = SD.newGame(2), P = s.prog;
-  SD.check(s, 'tech', 2);   // 95%: a sure thing
-  assert.strictEqual(P.xp.tech, 0, 'a sure thing teaches nothing');
-  SD.check(s, 'tech', 10); const easy = P.xp.tech;
-  SD.check(s, 'mining', 18); const hard = P.xp.mining;
+  SD.check(s, 'engineering', 2);   // 95%: a sure thing
+  assert.strictEqual(P.xp.engineering, 0, 'a sure thing teaches nothing');
+  SD.check(s, 'engineering', 10); const easy = P.xp.engineering;
+  SD.check(s, 'survey', 18); const hard = P.xp.survey;
   assert.ok(easy > 0 && hard > 0);
-  const s2 = SD.newGame(2); SD.check(s2, 'tech', 18);
-  assert.ok(s2.prog.xp.tech >= easy * 0.5 * 1.2 || s2.prog.xp.tech > 0, 'a hard one teaches');
+  const s2 = SD.newGame(2); SD.check(s2, 'engineering', 18);
+  assert.ok(s2.prog.xp.engineering >= easy * 0.5 * 1.2 || s2.prog.xp.engineering > 0, 'a hard one teaches');
   for (let i = 0; i < 200; i++) SD.check(s, 'piloting', 16);
   assert.strictEqual(P.lv.piloting, 8, 'three levels in a game day at most');
   assert.ok(P.xp.piloting < SD.SKILL.need(8));
@@ -3233,55 +3233,55 @@ test('0.12.0 practice: only what can go wrong teaches; harder teaches more; thre
   s.time += 600;   // the next game day
   for (let i = 0; i < 50; i++) SD.check(s, 'piloting', 16);
   assert.strictEqual(P.lv.piloting, 11);
-  // trade grows from selling (no roll)
-  SD.practice(s, 'trade', 15);
-  assert.strictEqual(P.lv.trade, 6);
+  // speechcraft grows from selling (no roll)
+  SD.practice(s, 'speechcraft', 15);
+  assert.strictEqual(P.lv.speechcraft, 6);
 });
 
 test('0.12.0 perks: at 25 / 50 / 75 / 100 a choice of two (from the seed, the same after a reload); Focus, Keen, Steady, Second wind work on the roll', () => {
   const s = SD.newGame(6), P = s.prog;
-  assert.deepStrictEqual(SD.perkOffer(s, 'mining'), []);
-  P.lv.mining = 24; P.xp.mining = SD.SKILL.need(24) - 1;
-  SD.practice(s, 'mining', 2);
+  assert.deepStrictEqual(SD.perkOffer(s, 'survey'), []);
+  P.lv.survey = 24; P.xp.survey = SD.SKILL.need(24) - 1;
+  SD.practice(s, 'survey', 2);
   const up = SD.tick(s, 0).find(e => e.type === 'skillUp');
   assert.ok(up && up.lv === 25 && up.tier && up.perk);
-  const offer = SD.perkOffer(s, 'mining');
+  const offer = SD.perkOffer(s, 'survey');
   assert.strictEqual(offer.length, 2);
-  assert.deepStrictEqual(SD.perkOffer(JSON.parse(JSON.stringify(s)), 'mining'), offer);
-  assert.ok(!SD.takePerk(s, 'mining', SD.PERK_POOL.mining.find(x => !offer.includes(x))).ok, 'only what is offered');
-  assert.ok(SD.takePerk(s, 'mining', offer[0]).ok);
-  assert.deepStrictEqual(SD.perkOffer(s, 'mining'), [], 'one per tier');
+  assert.deepStrictEqual(SD.perkOffer(JSON.parse(JSON.stringify(s)), 'survey'), offer);
+  assert.ok(!SD.takePerk(s, 'survey', SD.PERK_POOL.survey.find(x => !offer.includes(x))).ok, 'only what is offered');
+  assert.ok(SD.takePerk(s, 'survey', offer[0]).ok);
+  assert.deepStrictEqual(SD.perkOffer(s, 'survey'), [], 'one per tier');
   // the rules a perk changes
   const t = SD.newGame(6);
-  t.prog.perks.tech = ['focus'];
-  assert.strictEqual(SD.checkChance(t, 'tech', 12).mod, 2);
-  t.prog.perks.tech = ['keen'];
-  assert.strictEqual(SD.checkChance(t, 'tech', 40).ok, 2 / 20, 'a 19 and a 20');
-  t.prog.perks.tech = ['steady'];
-  let fumbles = 0; for (let i = 0; i < 300; i++) if (SD.check(t, 'tech', 15, [], { noXp: true }).outcome === 'fumble') fumbles++;
+  t.prog.perks.engineering = ['focus'];
+  assert.strictEqual(SD.checkChance(t, 'engineering', 12).mod, 2);
+  t.prog.perks.engineering = ['keen'];
+  assert.strictEqual(SD.checkChance(t, 'engineering', 40).ok, 2 / 20, 'a 19 and a 20');
+  t.prog.perks.engineering = ['steady'];
+  let fumbles = 0; for (let i = 0; i < 300; i++) if (SD.check(t, 'engineering', 15, [], { noXp: true }).outcome === 'fumble') fumbles++;
   assert.strictEqual(fumbles, 0, 'Steady: no disasters');
-  t.prog.perks.tech = ['second'];
-  let rerolls = 0; for (let i = 0; i < 40; i++) if (SD.check(t, 'tech', 30, [], { noXp: true }).first != null) rerolls++;
+  t.prog.perks.engineering = ['second'];
+  let rerolls = 0; for (let i = 0; i < 40; i++) if (SD.check(t, 'engineering', 30, [], { noXp: true }).first != null) rerolls++;
   assert.strictEqual(rerolls, 1, 'Second wind: once a game day');
 });
 
-test('0.12.0 what the skills do: Trade (prices, never a loop), Piloting (fuel), Perception (sensors), Mining (fewer bursts)', () => {
+test('0.12.0 what the skills do: Speechcraft (prices, never a loop), Piloting (fuel), Survey (sensors and fewer bursts)', () => {
   const s = SD.newGame(5); s.loc = { kind: 'station' };
   const def = 'mat.powercell', sell0 = SD.sellPrice(s, def, 2, 100), buy0 = SD.buyPrice(s, def), ore0 = SD.price(s, 'ferrite');
-  s.prog.lv.trade = 100; s.prog.perks.trade = ['haggler', 'bargain'];
+  s.prog.lv.speechcraft = 100; s.prog.perks.speechcraft = ['haggler'];
   assert.ok(SD.sellPrice(s, def, 2, 100) > sell0 && SD.price(s, 'ferrite') > ore0, 'sells dearer');
   assert.ok(SD.buyPrice(s, def) <= buy0 && SD.buyPrice(s, def) > SD.sellPrice(s, def, 2, 100), 'buys cheaper, but never cheaper than it sells back');
   const far = { kind: 'point', x: s.pos.x + 400, y: s.pos.y };
   const f0 = SD.travelCost(s, far).fuel; s.prog.lv.piloting = 100; s.prog.perks.piloting = ['thrifty'];
   assert.ok(SD.travelCost(s, far).fuel < f0);
-  const r0 = SD.senseRadius(s); s.prog.lv.perception = 100;
+  const r0 = SD.senseRadius(s); s.prog.lv.survey = 100;
   assert.ok(SD.senseRadius(s) > r0 * 1.15);
   // mining: the same unstable rock, a beginner and an expert
   const bursts = lv => { let n = 0;
     for (let sd = 1; sd < 60; sd++) {
       const g = SD.newGame(sd); g.sector = 2;
       const a = SD.sectorOf(g).asteroids.find(x => (x.stability || 0) >= 2); if (!a) continue;
-      g.prog.lv.mining = lv; g.loc = { kind: 'asteroid', id: a.id }; g.pos = { x: a.x, y: a.y };
+      g.prog.lv.survey = lv; g.loc = { kind: 'asteroid', id: a.id }; g.pos = { x: a.x, y: a.y };
       for (let k = 0; k < 4; k++) { g.ship.fuel = 100; g.ship.hull = 100; setHold(g, {}); if (!SD.startDrill(g, 'fast').ok) break; n += run(g, 6).filter(e => e.type === 'hazard' && !e.partial).length; }
     } return n; };
   const b5 = bursts(5), b60 = bursts(60);
@@ -3297,7 +3297,7 @@ test('0.12.1 stats: the code computes them from the kind, the materials and the 
   const gun = gearItem(s, 'gun', ['metal', 'tech', 'conductive']);
   const st = SD.itemStats(gun);
   assert.ok(st.power >= 5 && st.aim >= 2 && st.dmg === 'energy', JSON.stringify(st));
-  assert.ok(!st.armor && !st.tech, 'a gun takes no armour and no Tech points');
+  assert.ok(!st.armor && !st.engineering, 'a gun takes no armour and no Engineering points');
   const kin = SD.itemStats(gearItem(s, 'gun', ['metal', 'tech']));
   assert.strictEqual(kin.dmg, 'kinetic');
   const rough = SD.itemStats(gearItem(s, 'melee', ['metal', 'leather'], 1)), fine = SD.itemStats(gearItem(s, 'melee', ['metal', 'leather'], 3)), master = SD.itemStats(gearItem(s, 'melee', ['metal', 'leather'], 3, { master: true }));
@@ -3308,7 +3308,7 @@ test('0.12.1 stats: the code computes them from the kind, the materials and the 
   // a 0.8 armour patch, made before stats existed
   const old = SD.addItem(s, 'craft.armor', 1, { unique: true, origin: 'crafted', owner: 'captain', q: 2, rarity: 1, tags: ['metal', 'flexible', 'armour', 'work', 'handmade'], name: 'Old patch' });
   assert.ok(SD.itemStats(old).armor >= 3);
-  assert.deepStrictEqual(SD.statsText({ power: 5, dmg: 'blade', mining: 4 }), ['Power +5 (blade)', 'Mining +4']);
+  assert.deepStrictEqual(SD.statsText({ power: 5, dmg: 'blade', survey: 4 }), ['Power +5 (blade)', 'Survey +4']);
   assert.deepStrictEqual(SD.itemStats(SD.addItem(s, 'craft.decor', 1, { unique: true, owner: 'captain', tags: ['decor'] })), {}, 'decor has no stats');
 });
 
@@ -3334,13 +3334,13 @@ test('0.12.1 slots: weapon, off hand, helmet, hands, neck, two rings, back, belt
 
 test('0.12.1 gear works now: a tool and gloves add skill points to every roll; armour softens a burst; a helmet keeps air', () => {
   const s = SD.newGame(3);
-  const before = SD.checkChance(s, 'mining', 12).mod;
+  const before = SD.checkChance(s, 'survey', 12).mod;
   const tool = gearItem(s, 'tool', ['metal', 'tech'], 3), gloves = gearItem(s, 'gloves', ['leather', 'flexible'], 3);
   SD.wearItem(s, tool.id); SD.wearItem(s, gloves.id);
-  assert.ok(SD.skillEff(s, 'mining') >= 5 + 6, 'Mining ' + SD.skillEff(s, 'mining'));
-  assert.ok(SD.checkChance(s, 'mining', 12).mod > before);
-  assert.strictEqual(s.prog.lv.mining, 5, 'what is learnt stays what it was');
-  assert.ok(SD.skillsView(s).find(k => k.key === 'mining').gear >= 6);
+  assert.ok(SD.skillEff(s, 'survey') >= 5 + 6, 'Survey ' + SD.skillEff(s, 'survey'));
+  assert.ok(SD.checkChance(s, 'survey', 12).mod > before);
+  assert.strictEqual(s.prog.lv.survey, 5, 'what is learnt stays what it was');
+  assert.ok(SD.skillsView(s).find(k => k.key === 'survey').gear >= 6);
   const g = SD.newGame(3), helm = gearItem(g, 'helmet', ['metal', 'flexible'], 3);
   SD.wearItem(g, helm.id);
   assert.ok(SD.gearStats(g, 'captain').air >= 6 && SD.gearStats(g, 'captain').armor >= 2);
@@ -3395,13 +3395,13 @@ test('0.12.2 body: the captain has health; it comes back while time moves (twice
   assert.strictEqual(Math.round(back.body.hp), Math.round(s.body.hp), 'the body is in the save');
   assert.ok(SD.getState(s).health, 'the companion knows his health');
 });
-test('0.12.2 belt: medkits, grenades and stims are bought at any station into the locker; new skills Shooting and Melee start at 5', () => {
+test('0.12.2 belt: medkits, grenades and stims are bought at any station into the locker; the Combat skill starts at 5 (0.15.1: Shooting and Melee are one)', () => {
   const s = SD.newGame(5); s.credits = 500;
   assert.ok(SD.buyKit(s, 'medkit').ok && SD.buyKit(s, 'grenade').ok);
   assert.strictEqual(SD.countItem(s, 'kit.medkit', 'captain'), 1);
   assert.ok(!SD.buyKit(s, 'nuke').ok);
-  assert.strictEqual(SD.skillLv(s, 'shooting'), 5); assert.strictEqual(SD.skillLv(s, 'melee'), 5);
-  assert.ok(SD.PERK_POOL.shooting.includes('marksman') && SD.PERK_POOL.melee.includes('brawler'));
+  assert.strictEqual(SD.skillLv(s, 'combat'), 5);
+  assert.ok(SD.PERK_POOL.combat.includes('killer'));
 });
 test('0.12.2 boarding: a won ship fight offers to board; the crew is in two rows with intents shown a turn ahead; no boarding after a loss', () => {
   const s = wonPirates();
@@ -3419,7 +3419,7 @@ test('0.12.2 boarding: a won ship fight offers to board; the crew is in two rows
   assert.ok(!SD.closeEncounter(s).ok, 'no closing mid-fight');
   assert.ok(!SD.canBoard(s), 'not twice');
 });
-test('0.12.2 the fight: every attack is a check of Shooting or Melee; melee reaches only the front row; the turn plays out; it ends', () => {
+test('0.12.2 the fight: every attack is a check of Combat; melee reaches only the front row; the turn plays out; it ends', () => {
   const s = wonPirates(); s.credits = 1000;
   const gun = gearItem(s, 'gun', ['metal', 'tech', 'conductive']); SD.wearItem(s, gun.id);
   SD.addItem(s, 'kit.grenade', 2, { origin: 'bought', owner: 'captain' });
@@ -3431,10 +3431,10 @@ test('0.12.2 the fight: every attack is a check of Shooting or Melee; melee reac
   assert.ok(strike.targets.every(t => v.foes.find(f => f.id === t.id).row === 0), 'melee only the front row');
   const back = shoot.targets.find(t => v.foes.find(f => f.id === t.id).row === 1), front = shoot.targets.find(t => v.foes.find(f => f.id === t.id).row === 0);
   if (back && front) assert.ok(back.dc > front.dc, 'the back row is harder to hit');
-  const xp0 = (SD.prog(s).sum || {}).shooting || 0;
+  const xp0 = (SD.prog(s).sum || {}).combat || 0;
   const r = SD.footAct(s, 'shoot', shoot.targets[0].id);
-  assert.ok(r.ok && r.checks[0].startsWith('🎲 Shooting'), r.checks && r.checks[0]);
-  assert.ok(((SD.prog(s).sum || {}).shooting || 0) > xp0, 'shooting under fire teaches');
+  assert.ok(r.ok && r.checks[0].startsWith('🎲 Combat'), r.checks && r.checks[0]);
+  assert.ok(((SD.prog(s).sum || {}).combat || 0) > xp0, 'shooting under fire teaches');
   assert.ok(SD.footView(s).log.length > 2);
   // the belt: a belt-less captain has one pocket
   v = SD.footView(s);
@@ -3878,14 +3878,14 @@ function fightGame(seed, trust) {
   SD.chooseEncounter(s, 'fight');
   return s;
 }
-test('0.12.3 ship fight: your shots roll Shooting and your maneuvers Piloting; the roll is in the log and teaches the skill', () => {
+test('0.12.3 ship fight: your shots roll Combat and your maneuvers Piloting; the roll is in the log and teaches the skill', () => {
   const s = fightGame(5);
   assert.strictEqual(s.encounter.stage, 'fight');
-  const xp0 = SD.prog(s).xp.shooting, sum0 = (SD.prog(s).sum || {}).shooting || 0;
+  const xp0 = SD.prog(s).xp.combat, sum0 = (SD.prog(s).sum || {}).combat || 0;
   SD.combatAct(s, 'attack', null);
   const cb = s.encounter.combat || null, log = (cb ? cb.log : s.encounter.result.log).join('\n');
-  assert.ok(/🎲 Shooting \d+: \d+/.test(log), 'a Shooting roll: ' + log);
-  assert.ok(((SD.prog(s).sum || {}).shooting || 0) > sum0 || SD.prog(s).xp.shooting !== xp0, 'practice counted');
+  assert.ok(/🎲 Combat \d+: \d+/.test(log), 'a Combat roll: ' + log);
+  assert.ok(((SD.prog(s).sum || {}).combat || 0) > sum0 || SD.prog(s).xp.combat !== xp0, 'practice counted');
   if (s.encounter.stage === 'fight') {
     const v = SD.combatView(s);
     assert.ok(/^🎲 Piloting \d+%$/.test(v.actions.find(a => a.id === 'closer').sub), v.actions.find(a => a.id === 'closer').sub);
@@ -3895,7 +3895,7 @@ test('0.12.3 ship fight: your shots roll Shooting and your maneuvers Piloting; t
 test('0.12.3 ship fight: a new captain fights as before; skill and her trust make it easier', () => {
   const odds = st => [2, 3].map(d => SD.fightOdds(st, SD.pirate(d), 1, 'b' + d).win);
   const a = SD.newGame(3), sk = SD.newGame(3), tr = SD.newGame(3);
-  SD.prog(sk).lv.shooting = 60; SD.prog(sk).lv.piloting = 60; tr.companion.rel.trust = 80;
+  SD.prog(sk).lv.combat = 60; SD.prog(sk).lv.piloting = 60; tr.companion.rel.trust = 80;
   const o = odds(a), k = odds(sk), t = odds(tr);
   assert.ok(o[0] > 0.35 && o[0] < 0.8, 'depth 2 stays a real fight: ' + o);
   assert.ok(k[1] > o[1] + 0.1, 'skill helps: ' + o + ' / ' + k);
@@ -4594,19 +4594,19 @@ test('0.12.10: read or watch together — needs a book, film or log chip; a new 
   assert.ok(t3 && !/something we share/.test(t3.fact || ''));
 });
 
-test('0.12.11: the gym — a room bought at a station; training together tires now, rests better after, and teaches the captain melee', () => {
+test('0.12.11: the gym — a room bought at a station; training together tires now, rests better after, and teaches the captain Combat', () => {
   const s = benchAt(3); s.time = 5000; s.companion.wants.active = []; s.credits = 1000; s.companion.cond = { energy: 80, stress: 40 };
   assert.ok(/Needs the gym/.test(SD.activityCheck(s, 'train')));
   assert.ok(SD.buyRoom(s, 'gym').ok && s.credits === 700);
   assert.ok(SD.inviteKeys(s).includes('gym'), 'she can invite the captain there too');
-  const xp0 = JSON.stringify(SD.prog(s).xp.melee) + SD.prog(s).lv.melee;
+  const xp0 = JSON.stringify(SD.prog(s).xp.combat) + SD.prog(s).lv.combat;
   let r; for (let i = 0; i < 30; i++) { r = SD.startActivity(s, 'train', false); if (r.events[0].type === 'togetherStart') break; s.time += 3000; }
   assert.strictEqual(r.events[0].type, 'togetherStart');
   const e0 = (s).companion.cond.energy, st0 = (s).companion.cond.stress;
   let end = []; for (let i = 0; i < 200 && s.act; i++) end = end.concat(SD.tick(s, 1));
   const t = end.find(e => e.type === 'together');
   assert.ok(t && t.fit && (s).companion.cond.energy < e0 && (s).companion.cond.stress < st0, JSON.stringify(t));
-  assert.notStrictEqual(JSON.stringify(SD.prog(s).xp.melee) + SD.prog(s).lv.melee, xp0, 'melee learnt');
+  assert.notStrictEqual(JSON.stringify(SD.prog(s).xp.combat) + SD.prog(s).lv.combat, xp0, 'combat learnt');
   assert.ok(/pleasantly worn out/.test(SD.eventInfo(t)[1]));
   // the next rest restores more, once
   const twin = SD.deserialize(SD.serialize(s)); twin.together.fit = null;
@@ -4718,6 +4718,74 @@ test('0.15.0 (audit bug): an activity uses up a material or food, never a thing 
     return;
   }
   throw new Error('no yes');
+});
+
+
+// ---------- 0.15.1: five skills ----------
+test('0.15.1 an older save: eight skills merge into five — the higher plus a quarter of the lower; knacks move; nothing learnt is lost', () => {
+  const s = SD.newGame(3);
+  s.prog = { lv: { mining: 30, perception: 13, piloting: 12, trade: 20, craft: 9, tech: 41, shooting: 25, melee: 5 },
+    xp: { mining: 7, tech: 3, shooting: 1 }, day: 2, today: { tech: 2 }, second: {}, news: [],
+    perks: { mining: ['rich'], perception: ['farsight'], trade: ['bargain'], shooting: ['marksman', 'focus'], melee: ['brawler'], tech: [] },
+    sum: { mining: 100, perception: 20, shooting: 40, melee: 10 } };
+  const P = SD.prog(SD.deserialize(SD.serialize(s)));
+  assert.deepStrictEqual(SD.SKILL.list.map(k => P.lv[k]), [12, 25, 42, 32, 20], JSON.stringify(P.lv));   // combat 25+0, engineering 41+1, survey 30+2
+  assert.deepStrictEqual(Object.keys(P.lv).sort(), SD.SKILL.list.slice().sort(), 'the old keys are gone');
+  assert.deepStrictEqual(P.perks.survey, ['rich', 'farsight']);
+  assert.deepStrictEqual(P.perks.speechcraft, ['haggler'], 'Bargain hunter is part of Haggler now');
+  assert.deepStrictEqual(P.perks.combat, ['killer', 'focus'], 'Marksman and Brawler are one knack');
+  assert.strictEqual(P.sum.survey, 120); assert.strictEqual(P.sum.combat, 50);
+  assert.strictEqual(P.xp.survey, 7); assert.strictEqual(P.xp.engineering, 3);
+  assert.ok(P.v15);
+  // once only
+  P.lv.survey = 33; assert.strictEqual(SD.prog({ prog: P }).lv.survey, 33);
+});
+
+test('0.15.1 Survey reads a steady rock while drilling: it teaches a little and now and then finds a seam', () => {
+  let sum = 0, cuts = 0;
+  for (let sd = 1; sd < 30; sd++) {
+    const g = SD.newGame(sd); g.sector = 1;
+    const a = SD.sectorOf(g).asteroids.find(x => !(x.stability >= 2)); if (!a) continue;
+    g.loc = { kind: 'asteroid', id: a.id }; g.pos = { x: a.x, y: a.y }; g.prog.lv.survey = 60;
+    for (let k = 0; k < 3; k++) { g.ship.fuel = 100; setHold(g, {}); if (!SD.startDrill(g, 'normal').ok) break; cuts += run(g, 6).filter(e => e.type === 'cleanCut').length; }
+    sum += (g.prog.sum || {}).survey || 0;
+  }
+  assert.ok(sum > 0, 'reading the rock teaches Survey');
+  assert.ok(cuts > 0, 'a seam now and then');
+});
+
+test('0.15.1 every skill outside its home: Survey sharpens Combat criticals, Piloting is footwork, Engineering helps repairs, Speechcraft talks', () => {
+  const s = SD.newGame(4);
+  assert.strictEqual(SD.critAtOf(s, 'combat'), 20);
+  s.prog.lv.survey = 80;
+  assert.strictEqual(SD.critAtOf(s, 'combat'), 18, 'two numbers earlier at 80 Survey');
+  assert.strictEqual(SD.critAtOf(s, 'piloting'), 20, 'only Combat');
+  assert.ok(SD.checkChance(s, 'combat', 40).ok === 3 / 20);
+  assert.strictEqual(SD.footwork(s), 0); s.prog.lv.piloting = 50; assert.strictEqual(SD.footwork(s), 2);
+  assert.strictEqual(SD.engHands(s), 0); s.prog.lv.engineering = 60; assert.strictEqual(SD.engHands(s), 3);
+  assert.ok(SD.repairPrice(s) < SD.CFG.repairPrice);
+  const enc = { depth: 2 }, t0 = SD.talkChance(SD.newGame(4), enc); s.prog.lv.speechcraft = 55;
+  assert.ok(SD.talkChance(s, enc) > t0, 'talking pirates down');
+  // a fight on foot: footwork shows as dodge
+  const w = wonPirates(), w0 = SD.deserialize(SD.serialize(w)); SD.prog(w).lv.piloting = 50; SD.boardShip(w); SD.boardShip(w0);
+  assert.strictEqual(w.encounter.foot.us[0].dodge, w0.encounter.foot.us[0].dodge + 2);
+});
+
+test('0.15.1 a fight on foot: Demand surrender — a Speechcraft roll against their nerve, harder while a leader stands, then a cooldown', () => {
+  const s = wonPirates(); SD.boardShip(s);
+  const v = SD.footView(s), d = v.actions.find(a => a.id === 'demand');
+  assert.ok(d && /their nerve −20/.test(d.sub), d && d.sub);
+  const f = s.encounter.foot, m0 = f.foes.map(e => e.morale);
+  SD.prog(s).lv.speechcraft = 100; SD.prog(s).perks.speechcraft = ['focus'];
+  const r = SD.footAct(s, 'demand');
+  assert.ok(r.ok && /^🎲 Speechcraft/.test(r.checks[0]), r.checks && r.checks[0]);
+  if (s.encounter.foot && s.encounter.stage === 'board') {
+    const after = SD.footView(s).actions.find(a => a.id === 'demand');
+    assert.ok(after.why || after.disabled || /Ready in/.test(JSON.stringify(after)), 'a cooldown');
+  }
+  assert.ok(f.foes.some((e, i) => e.morale !== m0[i]) || /laugh|listen/.test(JSON.stringify(r)), 'their nerve moved');
+  const lead = { foes: [{ state: 'up', leader: true }] }, none = { foes: [{ state: 'up' }] };
+  assert.ok(SD.demandDc(lead) > SD.demandDc(none));
 });
 
 for (const [name, fn] of tests) {

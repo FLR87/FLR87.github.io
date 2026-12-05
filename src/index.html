@@ -1246,7 +1246,7 @@ function renderPanel() {
     h += `<div class="card"><h3>Station · ${esc(sec.name)}</h3><p class="sttype">${esc(mv.typeName[0].toUpperCase() + mv.typeName.slice(1))}${mv.needs.length ? ` · pays more for: ${esc(mv.needs.join(', '))}` : ' · fair prices, small margin'}</p><p>Docked. Oxygen refilled. Tap an asteroid on the map to head out.</p><div class="btns">` +
       button('Sell cargo', () => act('sellAll'), why('sellAll'), { primary: true, sub: (preview ? `+${preview} cr` : SD.keptView(state).length ? 'all kept' : 'hold empty') + keptSub() }) +
       button('Refuel', () => act('refuel'), why('refuel'), { sub: fuelNeed ? `${fuelNeed * SD.CFG.fuelPrice} cr` : 'full' }) +
-      button('Repair hull', () => act('repair'), why('repair'), { sub: hullNeed ? `${hullNeed * SD.CFG.repairPrice} cr` : 'intact' }) +
+      button('Repair hull', () => act('repair'), why('repair'), { sub: hullNeed ? `${Math.round(hullNeed * SD.repairPrice(state))} cr` : 'intact' }) +
       button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
       button('Contracts', () => { conMenu = !conMenu; shopMenu = false; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: conSub() }) +
       button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: 'goods and gifts' }) +
@@ -1512,7 +1512,7 @@ function skillsCard() {
 }
 function workbenchCard() {
   const cv = SD.craftView(state);
-  let h = `<div class="card"><h3>Workbench</h3><p class="t2">Craftsmanship ${cv.skill} (+${cv.level} to the roll)</p>`;
+  let h = `<div class="card"><h3>Workbench</h3><p class="t2">Engineering ${cv.skill} (+${cv.level} to the roll)</p>`;
   if (cv.busy) return h + `<p>Making: ${esc(cv.busy.catName)} · ~${cv.busy.left}s left</p><div class="btns one">${button('⏩ Skip to the end', () => skipAct('craft'), null, { sub: 'the game time passes at once' })}</div></div>`;
   bench.sel = bench.sel.filter(id => cv.bench.some(b => b.id === id));
   h += `<p>Put 1-4 things on the bench, then say what you want to make.</p><div style="margin:6px 0">` + cv.bench.map(b => {

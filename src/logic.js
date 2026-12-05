@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.0';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.1';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -178,7 +178,7 @@
 
   // ---------- 0.11.0: the fog — what you have seen of a sector stays seen (kept in the save) ----------
   function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * up(state, 'scanner')) * (state.pos && inNebula(state) ? NEB.senseMul : 1)
-    * (1 + 0.002 * skillEff(state, 'perception')) * (hasPerk(state, 'perception', 'farsight') ? 1.15 : 1); }   // 0.12.0: Perception   // 0.11.6: nearly blind in a nebula
+    * (1 + 0.002 * skillEff(state, 'survey')) * (hasPerk(state, 'survey', 'farsight') ? 1.15 : 1); }   // 0.12.0: Perception   // 0.11.6: nearly blind in a nebula
   function fogOf(state, sectorId) {
     if (!state.fog) state.fog = {};
     const k = sectorId == null ? state.sector : sectorId;
@@ -256,7 +256,7 @@
     for (const p of poisOf(state)) {
       if (poiKnown(state, p) || !seen(state, p.x, p.y, p.kind === 'debris' ? -p.rad * 0.4 : p.kind === 'nebula' ? p.rad : p.kind === 'outpost' ? 120 : 0)) continue;   // 0.11.6: a nebula glows, an outpost has a beacon
       poiMem(state, p).found = state.time;
-      if (!how) practice(state, 'perception', 3);   // 0.12.0: spotting it yourself teaches
+      if (!how) practice(state, 'survey', 3);   // 0.12.0: spotting it yourself teaches
       ev.push(poiFoundEvent(p, how || 'sensors'));
     }
     return ev;
@@ -336,7 +336,7 @@
     if (!p || !poiSignal(state, p)) return fail('No signature there.');
     if (state.ship.fuel < POI.probe.fuel) return fail(`Not enough fuel (${POI.probe.fuel} needed).`);
     state.ship.fuel -= POI.probe.fuel;
-    const ck = check(state, 'perception', POI.probe.dc, [{ v: probeBonus(state), label: 'her drone' }]);   // 0.12.0: the captain reads what her drone sends
+    const ck = check(state, 'survey', POI.probe.dc, [{ v: probeBonus(state), label: 'her drone' }]);   // 0.12.0: the captain reads what her drone sends
     // a partial: it is identified, but the drone flew long and burned a unit more
     if (ck.outcome === 'partial' || ck.outcome === 'fumble') state.ship.fuel = Math.max(0, state.ship.fuel - 1);
     state.act = { type: 'probe', poiId: id, elapsed: 0, duration: POI.probe.time, d20: ck.d20, line: ck.line, outcome: ck.outcome, ok: ck.outcome !== 'fail' && ck.outcome !== 'fumble' };
@@ -396,7 +396,7 @@
     if (S.o2 && state.ship.o2 < S.o2 + 10) return fail('Not enough oxygen to open the bridge.');
     const events = [];
     if (k === 'reactor' && state.companion && refusalActive(state)) events.push(overrule(state));
-    const risk = sectionRisk(state, p, k, m.scouted), ck = check(state, 'tech', dcFor(risk));   // 0.12.0: a Tech roll, fixed now
+    const risk = sectionRisk(state, p, k, m.scouted), ck = check(state, 'engineering', dcFor(risk));   // 0.12.0: a Tech roll, fixed now
     state.act = { type: 'salvage', poiId: p.id, section: k, elapsed: 0, duration: S.time, bad: !passed(ck), grade: ck.outcome, mul: techDmg(state, ck), line: ck.line };
     return { ok: true, events };
   }
@@ -430,7 +430,7 @@
     const more = ev.charted ? spotPois(state, 'charts') : [];
     return [ev].concat(more);
   }
-  function techDmg(state, ck) { return gradeDmg(ck) * (hasPerk(state, 'tech', 'careful') ? 0.5 : 1); }   // 0.12.0
+  function techDmg(state, ck) { return gradeDmg(ck) * (hasPerk(state, 'engineering', 'careful') ? 0.5 : 1); }   // 0.12.0
   function finishScout(state, act) {
     const p = poiById(state, act.poiId);
     poiMem(state, p).scouted = true;
@@ -449,7 +449,7 @@
     if (m.picks >= POI.debris.pick.perDay) return fail('Picked clean for now: the drift brings more in a game day.');
     state.ship.fuel -= POI.debris.pick.fuel;
     m.picks++;
-    const ck = check(state, 'tech', dcFor(POI.debris.pick.hit));   // 0.12.0
+    const ck = check(state, 'engineering', dcFor(POI.debris.pick.hit));   // 0.12.0
     state.act = { type: 'pick', poiId: p.id, elapsed: 0, duration: POI.debris.pick.time, bad: !passed(ck), mul: techDmg(state, ck), line: ck.line };
     return { ok: true, events: [] };
   }
@@ -639,8 +639,8 @@
     state.map = 2; state.fog = {};                 // 0.11.0: the open sector
     state.pos = stationPos(state);
     revealHome(state);
+    prog(state);   // 0.12.0: every skill at 5 (0.15.1: before the first places are spotted, so they do not count as history)
     state.pois = {}; spotPois(state);   // 0.11.4
-    prog(state);   // 0.12.0: every skill at 5
     body(state);   // 0.12.2: the captain's health
     return state;
   }
@@ -1028,7 +1028,7 @@
   const CRAFT = {
     max: 4, nameMax: 40, descMax: 160, looksMax: 160,
     cats: {
-      jewelry:    { name: 'jewellery',      kind: 'accessory', slot: 'accessory', dc: 12, time: 60, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery'], base: {}, takes: ['crit', 'perception', 'trade'] },
+      jewelry:    { name: 'jewellery',      kind: 'accessory', slot: 'accessory', dc: 12, time: 60, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery'], base: {}, takes: ['crit', 'survey', 'speechcraft'] },
       top:        { name: 'top',            kind: 'clothing',  slot: 'top',       dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
       bottom:     { name: 'trousers or skirt', kind: 'clothing', slot: 'bottom',  dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
       lingerie:   { name: 'lingerie',       kind: 'clothing',  slot: 'underwear', dc: 13, time: 70, need: [{ tags: ['fabric', 'soft'], mode: 'all', n: 1 }], tags: ['clothing', 'lingerie', 'explicit'], adult: true },
@@ -1045,23 +1045,23 @@
       melee:      { name: 'melee weapon',   kind: 'weapon',    slot: 'weapon',    dc: 13, time: 90,  need: [{ tags: ['metal'], n: 1 }, { tags: ['leather', 'flexible', 'fabric'], n: 1 }], tags: ['weapon', 'melee'], base: { power: 3 }, takes: ['power', 'crit', 'aim'] },
       gun:        { name: 'gun',            kind: 'weapon',    slot: 'weapon',    dc: 15, time: 120, need: [{ tags: ['metal'], n: 1 }, { tags: ['tech'], n: 1 }], tags: ['weapon', 'gun'], base: { power: 3, aim: 1 }, takes: ['power', 'aim', 'crit'] },
       shield:     { name: 'shield',         kind: 'armor',     slot: 'offhand',   dc: 12, time: 80,  need: [{ tags: ['metal'], n: 2 }], tags: ['shield', 'sturdy'], base: { armor: 3 }, takes: ['armor', 'dodge'] },
-      helmet:     { name: 'helmet',         kind: 'armor',     slot: 'helmet',    dc: 12, time: 70,  need: [{ tags: ['metal'], n: 1 }, { tags: ['flexible', 'fabric'], n: 1 }], tags: ['helmet', 'work'], base: { armor: 1, air: 5 }, takes: ['armor', 'air', 'perception'] },
-      gloves:     { name: 'gloves',         kind: 'armor',     slot: 'hands',     dc: 11, time: 60,  need: [{ tags: ['leather', 'fabric', 'flexible'], n: 1 }], tags: ['gloves', 'work'], base: {}, takes: ['dodge', 'armor', 'mining', 'tech', 'craft'] },
+      helmet:     { name: 'helmet',         kind: 'armor',     slot: 'helmet',    dc: 12, time: 70,  need: [{ tags: ['metal'], n: 1 }, { tags: ['flexible', 'fabric'], n: 1 }], tags: ['helmet', 'work'], base: { armor: 1, air: 5 }, takes: ['armor', 'air', 'survey'] },
+      gloves:     { name: 'gloves',         kind: 'armor',     slot: 'hands',     dc: 11, time: 60,  need: [{ tags: ['leather', 'fabric', 'flexible'], n: 1 }], tags: ['gloves', 'work'], base: {}, takes: ['dodge', 'armor', 'survey', 'engineering'] },
       pack:       { name: 'pack',           kind: 'armor',     slot: 'back',      dc: 12, time: 80,  need: [{ tags: ['fabric', 'leather', 'flexible'], n: 2 }], tags: ['pack', 'work'], base: { air: 5 }, takes: ['air', 'armor', 'piloting'] },
-      ring:       { name: 'ring or implant', kind: 'accessory', slot: 'ring',   dc: 13, time: 60,  need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'ring'], base: { aim: 1 }, takes: ['crit', 'aim', 'perception', 'piloting', 'trade', 'tech'] },
-      amulet:     { name: 'amulet',         kind: 'accessory', slot: 'neck',      dc: 12, time: 60,  need: [{ tags: ['crystal', 'gem', 'metal'], n: 1 }], tags: ['jewellery', 'amulet'], base: { perception: 2 }, takes: ['crit', 'perception', 'trade', 'piloting'] },
-      tool:       { name: 'tool',           kind: 'gadget',    slot: 'tool',      dc: 12, time: 80,  need: [{ tags: ['metal'], n: 1 }, { tags: ['tech'], n: 1 }], tags: ['tool', 'work'], base: { mining: 3, tech: 3 }, takes: ['mining', 'tech', 'craft', 'power'] },
-      belt:       { name: 'belt',           kind: 'armor',     slot: 'belt',      dc: 10, time: 50,  need: [{ tags: ['leather', 'fabric'], n: 1 }], tags: ['belt', 'work'], base: {}, takes: ['dodge', 'mining', 'tech'], pockets: 3 },
+      ring:       { name: 'ring or implant', kind: 'accessory', slot: 'ring',   dc: 13, time: 60,  need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'ring'], base: { aim: 1 }, takes: ['crit', 'aim', 'survey', 'piloting', 'speechcraft', 'engineering'] },
+      amulet:     { name: 'amulet',         kind: 'accessory', slot: 'neck',      dc: 12, time: 60,  need: [{ tags: ['crystal', 'gem', 'metal'], n: 1 }], tags: ['jewellery', 'amulet'], base: { survey: 2 }, takes: ['crit', 'survey', 'speechcraft', 'piloting'] },
+      tool:       { name: 'tool',           kind: 'gadget',    slot: 'tool',      dc: 12, time: 80,  need: [{ tags: ['metal'], n: 1 }, { tags: ['tech'], n: 1 }], tags: ['tool', 'work'], base: { survey: 3, engineering: 3 }, takes: ['survey', 'engineering', 'power'] },
+      belt:       { name: 'belt',           kind: 'armor',     slot: 'belt',      dc: 10, time: 50,  need: [{ tags: ['leather', 'fabric'], n: 1 }], tags: ['belt', 'work'], base: {}, takes: ['dodge', 'survey', 'engineering'], pockets: 3 },
       // 0.14.1 (owner 05.12): one category per slot, as in life; a dress always takes top and bottom
       bra:        { name: 'bra',            kind: 'clothing',  slot: 'bra',       dc: 12, time: 60, need: [{ tags: ['fabric', 'soft'], n: 1 }], tags: ['clothing', 'underwear'] },
       panties:    { name: 'panties',        kind: 'clothing',  slot: 'panties',   dc: 11, time: 50, need: [{ tags: ['fabric', 'soft'], n: 1 }], tags: ['clothing', 'underwear'] },
       legwear:    { name: 'stockings or tights', kind: 'clothing', slot: 'legs',  dc: 11, time: 50, need: [{ tags: ['fabric', 'soft'], n: 1 }], tags: ['clothing', 'legwear'] },
       dress:      { name: 'dress',          kind: 'clothing',  slot: 'top', slots: ['top', 'bottom'], dc: 12, time: 90, need: [{ tags: ['fabric', 'soft', 'leather'], n: 2 }], tags: ['clothing', 'dress'] },
       outerwear:  { name: 'jacket or coat', kind: 'clothing',  slot: 'outer',     dc: 12, time: 90, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing', 'outer'], base: {}, takes: ['armor', 'air'] },
-      headwear:   { name: 'headwear',       kind: 'clothing',  slot: 'head',      dc: 10, time: 50, need: [{ tags: ['fabric', 'leather', 'metal', 'crystal'], n: 1 }], tags: ['clothing', 'headwear'], base: {}, takes: ['perception'] },
-      earrings:   { name: 'earrings',       kind: 'accessory', slot: 'ears',      dc: 12, time: 50, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery', 'earrings'], base: {}, takes: ['crit', 'perception', 'trade'] },
-      bracelet:   { name: 'bracelet',       kind: 'accessory', slot: 'wrist',     dc: 11, time: 50, need: [{ tags: ['crystal', 'metal', 'gem', 'leather'], n: 1 }], tags: ['jewellery', 'bracelet'], base: {}, takes: ['crit', 'aim', 'trade'] },
-      piercing:   { name: 'piercing',       kind: 'accessory', slot: 'piercing',  dc: 12, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing'], base: {}, takes: ['crit', 'perception'] },
+      headwear:   { name: 'headwear',       kind: 'clothing',  slot: 'head',      dc: 10, time: 50, need: [{ tags: ['fabric', 'leather', 'metal', 'crystal'], n: 1 }], tags: ['clothing', 'headwear'], base: {}, takes: ['survey'] },
+      earrings:   { name: 'earrings',       kind: 'accessory', slot: 'ears',      dc: 12, time: 50, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery', 'earrings'], base: {}, takes: ['crit', 'survey', 'speechcraft'] },
+      bracelet:   { name: 'bracelet',       kind: 'accessory', slot: 'wrist',     dc: 11, time: 50, need: [{ tags: ['crystal', 'metal', 'gem', 'leather'], n: 1 }], tags: ['jewellery', 'bracelet'], base: {}, takes: ['crit', 'aim', 'speechcraft'] },
+      piercing:   { name: 'piercing',       kind: 'accessory', slot: 'piercing',  dc: 12, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing'], base: {}, takes: ['crit', 'survey'] },
       nipplepierce:   { name: 'nipple piercing', kind: 'accessory', slot: 'nipples', dc: 12, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing', 'explicit', 'intimate'], adult: true },
       intimatepierce: { name: 'intimate piercing', kind: 'accessory', slot: 'intimate', dc: 13, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing', 'explicit', 'intimate'], adult: true },
       // 0.8.1, 18+ only
@@ -1078,17 +1078,26 @@
   // d20 + skill/10 + gear + circumstances vs a difficulty; five grades: crit (a natural 20), success, partial (short by 1-3:
   // it works, at a price), fail, fumble (a natural 1: it fails and something goes worse). A skill grows by use under risk
   // (a sure thing teaches nothing; the harder it was, the more it teaches), with a cap per game day; perks at 25/50/75/100.
+  // 0.15.1 (the big shake-up): eight skills became five, each counting in the ship fight, on foot and outside fights
   const SKILL = {
-    list: ['mining', 'piloting', 'trade', 'craft', 'tech', 'perception', 'shooting', 'melee'],
-    names: { mining: 'Mining', piloting: 'Piloting', trade: 'Trade', craft: 'Craftsmanship', tech: 'Tech', perception: 'Perception', shooting: 'Shooting', melee: 'Melee' },
-    what: { mining: 'drilling, bursts of unstable rock', piloting: 'flying through a nebula or debris, fuel, maneuvers and escapes in a ship fight', trade: 'prices, contracts',
-      craft: 'the workbench', tech: 'wrecks, picking through debris, medkits and grenades', perception: 'sensor range, reading a signature, reading a room in a fight',
-      shooting: "guns on foot and the ship's guns", melee: 'blades, clubs and fists in a fight on foot' },
+    list: ['piloting', 'combat', 'engineering', 'survey', 'speechcraft'],
+    names: { piloting: 'Piloting', combat: 'Combat', engineering: 'Engineering', survey: 'Survey', speechcraft: 'Speechcraft' },
+    what: { piloting: 'flying, fuel, a nebula or debris, maneuvers and escapes in a ship fight, footwork in a fight on foot',
+      combat: "the ship's guns, guns and blades on foot, forcing doors",
+      engineering: 'the workbench, repairs (cheaper at a station, the patch and her repairs in a ship fight), wrecks, consoles, medkits and grenades',
+      survey: 'sensors, scans and signatures, reading the rock while drilling, weak spots in a fight (more criticals)',
+      speechcraft: 'prices and contracts, talking pirates down, a lair toll, demanding surrender on foot' },
     start: 5, max: 100, per: 10, fromPast: 40,   // a new captain starts at 5; an older save starts from its history, at most 40
     partial: 3, dayCap: 3,                       // levels per skill per game day
     need: v => 10 + v,                           // practice points for the next level
     sure: 0.95,                                  // a check this likely teaches nothing
     tiers: [25, 50, 75, 100],
+    // a save from before 0.15.1: which old skills make a new one (the higher, plus a quarter of what the lower learnt)
+    merged: { piloting: ['piloting'], combat: ['shooting', 'melee'], engineering: ['craft', 'tech'], survey: ['mining', 'perception'], speechcraft: ['trade'] },
+    oldPerk: { marksman: 'killer', brawler: 'killer', bargain: 'haggler', ledger: 'broker' },
+    critEdge: 40,                                // Combat crits one number earlier per this much Survey (reading where they are open)
+    footwork: 25,                                // +1 dodge on foot per this much Piloting
+    hands: 20,                                   // +1 to her repairs per this much Engineering; the patch and overcharge grow too
   };
   const PERK = {
     focus:    { name: 'Focus', desc: '+2 to every roll of this skill' },
@@ -1097,21 +1106,17 @@
     second:   { name: 'Second wind', desc: 'once a game day, a failed roll of this skill is rolled again' },
     rich:     { name: 'Rich cuts', desc: 'now and then a drill cycle gives one more unit (1 in 4)' },
     thrifty:  { name: 'Light hand', desc: 'flights burn 10% less fuel' },
-    haggler:  { name: 'Haggler', desc: 'stations pay 5% more for what you sell' },
-    bargain:  { name: 'Bargain hunter', desc: 'things at stations cost you 8% less' },
-    broker:   { name: 'Broker', desc: 'contracts pay 10% more' },
-    ledger:   { name: 'Fine print', desc: 'fines for failed contracts are halved' },
+    haggler:  { name: 'Haggler', desc: 'stations pay 5% more for what you sell, and things cost you 8% less' },
+    broker:   { name: 'Broker', desc: 'contracts pay 10% more, and fines for failed ones are halved' },
     quick:    { name: 'Quick hands', desc: 'the workbench takes a quarter less time' },
     careful:  { name: 'Careful', desc: 'damage from wrecks and debris picking is halved' },
     farsight: { name: 'Far sight', desc: 'sensors see 15% farther' },
-    marksman: { name: 'Marksman', desc: 'your shots do 2 more damage' },
-    brawler:  { name: 'Brawler', desc: 'your strikes do 2 more damage' },
+    killer:   { name: 'Killer instinct', desc: 'your shots and strikes do 2 more damage' },
   };
   const PERK_POOL = {
-    mining: ['focus', 'keen', 'steady', 'second', 'rich'], piloting: ['focus', 'keen', 'steady', 'second', 'thrifty'],
-    trade: ['haggler', 'bargain', 'broker', 'ledger'], craft: ['focus', 'keen', 'steady', 'second', 'quick'],
-    tech: ['focus', 'keen', 'steady', 'second', 'careful'], perception: ['focus', 'keen', 'steady', 'second', 'farsight'],
-    shooting: ['focus', 'keen', 'steady', 'second', 'marksman'], melee: ['focus', 'keen', 'steady', 'second', 'brawler'],
+    piloting: ['focus', 'keen', 'steady', 'second', 'thrifty'], combat: ['focus', 'keen', 'steady', 'second', 'killer'],
+    engineering: ['focus', 'keen', 'steady', 'second', 'quick', 'careful'], survey: ['focus', 'keen', 'steady', 'second', 'rich', 'farsight'],
+    speechcraft: ['focus', 'keen', 'steady', 'second', 'haggler', 'broker'],
   };
   const OUTCOME_WORD = { crit: 'critical success', success: 'success', partial: 'partial success', fail: 'failure', fumble: 'critical failure' };
   function prog(state) {
@@ -1120,17 +1125,42 @@
       const mem = Object.values(state.pois || {});
       const from = n => Math.max(SKILL.start, Math.min(SKILL.fromPast, SKILL.start + Math.floor(n)));
       state.prog = { lv: {
-        mining: from(Math.sqrt(st.mined || 0) * 1.5), piloting: from(Math.sqrt(st.trips || 0) * 3), trade: from(Math.sqrt((st.earned || 0) / 50)),
-        craft: from(Math.sqrt(old) * 1.5), tech: from(mem.reduce((t, m) => t + Object.keys(m.taken || {}).length, 0) * 4),
-        perception: from(mem.filter(m => m.found != null).length * 2),
-      }, xp: {}, day: -1, today: {}, perks: {}, second: {}, news: [] };
+        survey: from(Math.max(Math.sqrt(st.mined || 0) * 1.5, mem.filter(m => m.found != null).length * 2)), piloting: from(Math.sqrt(st.trips || 0) * 3), speechcraft: from(Math.sqrt((st.earned || 0) / 50)),
+        engineering: from(Math.max(Math.sqrt(old) * 1.5, mem.reduce((t, m) => t + Object.keys(m.taken || {}).length, 0) * 4)),
+      }, xp: {}, day: -1, today: {}, perks: {}, second: {}, news: [], v15: true };
     }
     const P = state.prog;
+    if (!P.v15) mergeSkills(P);
     for (const k of SKILL.list) { if (!P.lv[k]) P.lv[k] = SKILL.start; if (P.xp[k] == null) P.xp[k] = 0; if (!P.perks[k]) P.perks[k] = []; }
     if (!P.news) P.news = [];
     return P;
   }
+  // 0.15.1: a save with the eight old skills — each new one takes the higher of its old ones plus a quarter of what the lower had
+  // learnt past the start; knacks move with them (a merged knack once); nothing learnt is lost
+  function mergeSkills(P) {
+    const old = P.lv || {};
+    if (SKILL.list.every(k => old[k] != null) && !Object.keys(old).some(k => !SKILL.list.includes(k))) { P.v15 = true; return; }
+    const lv = {}, xp = {}, perks = {}, sum = {};
+    for (const [k, from] of Object.entries(SKILL.merged)) {
+      const lvs = from.map(o => old[o] != null ? old[o] : SKILL.start).sort((a, b) => b - a);
+      lv[k] = Math.min(SKILL.max, lvs[0] + (lvs[1] != null ? Math.floor(Math.max(0, lvs[1] - SKILL.start) / 4) : 0));
+      if (old[k] != null && !from.includes(k)) lv[k] = Math.max(lv[k], old[k]);
+      const top = from.find(o => (old[o] != null ? old[o] : SKILL.start) === lvs[0]);
+      xp[k] = Math.min((P.xp || {})[top] || 0, SKILL.need(lv[k]) - 1);
+      perks[k] = [];
+      for (const o of from) for (const x of ((P.perks || {})[o] || [])) { const y = SKILL.oldPerk[x] || x; if (PERK[y] && !perks[k].includes(y)) perks[k].push(y); }
+      sum[k] = from.reduce((t, o) => t + (((P.sum || {})[o]) || 0), 0);
+    }
+    P.lv = lv; P.xp = xp; P.perks = perks; P.sum = sum; P.today = {}; P.second = {}; P.v15 = true;
+  }
   const skillLv = (state, k) => prog(state).lv[k];
+  // 0.15.1: what the merged skills lend to other places
+  const critAtOf = (state, k) => (hasPerk(state, k, 'keen') ? 19 : 20) - (k === 'combat' ? Math.min(2, Math.floor(skillEff(state, 'survey') / SKILL.critEdge)) : 0);
+  const engHands = state => Math.floor(skillEff(state, 'engineering') / SKILL.hands);
+  const footwork = state => Math.floor(skillEff(state, 'piloting') / SKILL.footwork);
+  const speechMod = state => Math.floor((Math.min(SKILL.max, skillEff(state, 'speechcraft')) - SKILL.start) / SKILL.per);
+  const haggleMul = state => 1 - 0.003 * (Math.min(SKILL.max, skillEff(state, 'speechcraft')) - SKILL.start);   // a toll: up to −28%
+  const repairPrice = state => CFG.repairPrice * (1 - 0.003 * (Math.min(SKILL.max, skillEff(state, 'engineering')) - SKILL.start));   // up to −28%
   const hasPerk = (state, k, perk) => prog(state).perks[k].includes(perk);
   // the bonus a skill gives a roll: +1 per 10, and Focus
   function skillMods(state, k) {
@@ -1143,7 +1173,7 @@
   }
   // the odds, for the screen: success or better, and a partial
   function checkChance(state, k, dc, mods) {
-    const all = skillMods(state, k).concat(mods || []), mod = all.reduce((t, m) => t + m.v, 0), critAt = hasPerk(state, k, 'keen') ? 19 : 20;
+    const all = skillMods(state, k).concat(mods || []), mod = all.reduce((t, m) => t + m.v, 0), critAt = critAtOf(state, k);
     let ok = 0, part = 0;
     for (let d = 1; d <= 20; d++) { const g = grade(d, d + mod, dc, critAt); if (g === 'crit' || g === 'success') ok++; else if (g === 'partial') part++; }
     return { ok: ok / 20, partial: part / 20, mod };
@@ -1174,7 +1204,7 @@
   function check(state, k, dc, mods, o) {
     o = o || {};
     const all = skillMods(state, k).concat((mods || []).filter(m => m && m.v)), mod = all.reduce((t, m) => t + m.v, 0);
-    const critAt = hasPerk(state, k, 'keen') ? 19 : 20, P = skillDay(state);
+    const critAt = critAtOf(state, k), P = skillDay(state);
     const chance = checkChance(state, k, dc, mods).ok;
     let d20 = 1 + Math.floor(roll(state) * 20), outcome = grade(d20, d20 + mod, dc, critAt), first = null;
     if ((outcome === 'fail' || outcome === 'fumble') && hasPerk(state, k, 'second') && !P.second[k]) {
@@ -1228,7 +1258,7 @@
   }
   function drainSkillNews(state) { const P = prog(state), out = P.news; P.news = []; return out; }
   function skills(state) { if (!state.skills) state.skills = { craft: { xp: 0, recent: [] } }; return state.skills; }
-  function craftLevel(state) { return Math.floor(skillEff(state, 'craft') / SKILL.per); }   // 0.12.0: from Craftsmanship
+  function craftLevel(state) { return Math.floor(skillEff(state, 'engineering') / SKILL.per); }   // 0.12.0: from Craftsmanship
   const fitsNeed = (x, need) => !need.tags || (need.mode === 'all' ? need.tags.every(t => itemTagsOf(x).includes(t)) : need.tags.some(t => itemTagsOf(x).includes(t)));
   // Which units of the chosen stacks meet the category's needs. Every chosen stack not needed adds one unit as an accent.
   function matchCraft(state, catKey, stackIds) {
@@ -1269,10 +1299,10 @@
     const matValue = used.reduce((t, u) => t + (u.x.unique ? (u.x.value || 1) : unitValue(u.x.def, u.x.q, u.x.cond)) * u.qty, 0);
     const lvl = craftLevel(state), help = state.companion ? crewHelp(state) : 0;
     const extra = [{ v: help >= 0.6 ? 2 : help >= 0.3 ? 1 : 0, label: 'her help' }].filter(x => x.v);   // 0.12.0: the skill comes from Craftsmanship
-    const mods = skillMods(state, 'craft').concat(extra).filter(x => x.v);
+    const mods = skillMods(state, 'engineering').concat(extra).filter(x => x.v);
     const dc = C.dc + 2 * Math.max(0, maxR - 1);
-    const p = checkChance(state, 'craft', dc, extra).ok * 20;
-    const time = Math.round(C.time * (1 - 0.004 * Math.min(SKILL.max, skillEff(state, 'craft'))) * (hasPerk(state, 'craft', 'quick') ? 0.75 : 1));
+    const p = checkChance(state, 'engineering', dc, extra).ok * 20;
+    const time = Math.round(C.time * (1 - 0.004 * Math.min(SKILL.max, skillEff(state, 'engineering'))) * (hasPerk(state, 'engineering', 'quick') ? 0.75 : 1));
     const adultOn = !!(state.companion && state.companion.settings && state.companion.settings.adult);
     const style = (plan.tags || []).filter(t => CRAFT.styles.includes(t) || (adultOn && C.kind === 'clothing' && CRAFT.adultStyles.includes(t))).slice(0, 3);
     if (style.some(t => CRAFT.adultStyles.includes(t))) style.push('revealing', 'explicit');
@@ -1290,7 +1320,7 @@
     if (!v.ok) return fail(v.reason);
     // 0.12.0: the one roll (Craftsmanship); the same category again soon teaches less
     const same = skills(state).craft.recent.filter(k => k === v.cat).length;
-    const ck = check(state, 'craft', v.dc, v.extra, { xpMul: Math.pow(0.5, same) });
+    const ck = check(state, 'engineering', v.dc, v.extra, { xpMul: Math.pow(0.5, same) });
     const d20 = ck.d20, total = ck.total;
     const outcome = ck.outcome === 'fumble' ? 'fail' : ck.outcome;
     const q = Math.max(1, Math.min(3, v.q + (outcome === 'crit' ? 1 : outcome === 'partial' ? -1 : 0)));
@@ -1365,7 +1395,7 @@
   }
   function craftView(state) {
     const a = state.act && state.act.type === 'craft' ? state.act : null;
-    return { level: craftLevel(state), skill: skillLv(state, 'craft'), xp: Math.round(((prog(state).sum || {}).craft || 0) * 100) / 100, cats: Object.entries(CRAFT.cats).filter(([, C]) => !C.adult || (state.companion && state.companion.settings.adult)).map(([k, C]) => ({ key: k, name: C.name, kind: C.kind, need: C.need, alt: C.alt || null, dc: C.dc })),
+    return { level: craftLevel(state), skill: skillLv(state, 'engineering'), xp: Math.round(((prog(state).sum || {}).engineering || 0) * 100) / 100, cats: Object.entries(CRAFT.cats).filter(([, C]) => !C.adult || (state.companion && state.companion.settings.adult)).map(([k, C]) => ({ key: k, name: C.name, kind: C.kind, need: C.need, alt: C.alt || null, dc: C.dc })),
       busy: a ? { cat: a.job.cat, catName: CRAFT.cats[a.job.cat].name, left: Math.ceil(a.duration - a.elapsed) } : null,
       bench: items(state).filter(x => x.owner !== 'her').map(x => ({ id: x.id, name: itemName(x), qty: x.qty, tags: itemTagsOf(x), rarity: itemRarity(x), owner: x.owner })) };
   }
@@ -1832,9 +1862,9 @@
   // quality (rough 0.75, decent 1, fine 1.25, a masterpiece +0.25) and rarity (+10% a step) scale it. Skills are points.
   const STAT = { armor: 'Armour', aim: 'Aim', power: 'Power', crit: 'Crit', dodge: 'Dodge', air: 'Air' };
   const TAG_STAT = {
-    metal: { armor: 1, power: 1 }, conductive: { power: 1, tech: 2 }, energy: { power: 2 }, crystal: { crit: 1, aim: 1 }, gem: { crit: 1, trade: 3 },
-    glowing: { perception: 3 }, tech: { tech: 3, aim: 1 }, data: { perception: 2, piloting: 2 }, leather: { armor: 1, dodge: 1 }, fabric: { dodge: 1 },
-    flexible: { dodge: 1, mining: 2 }, silk: { dodge: 1 }, water: { air: 3 }, sturdy: { armor: 1 },
+    metal: { armor: 1, power: 1 }, conductive: { power: 1, engineering: 2 }, energy: { power: 2 }, crystal: { crit: 1, aim: 1 }, gem: { crit: 1, speechcraft: 3 },
+    glowing: { survey: 3 }, tech: { engineering: 3, aim: 1 }, data: { survey: 2, piloting: 2 }, leather: { armor: 1, dodge: 1 }, fabric: { dodge: 1 },
+    flexible: { dodge: 1, survey: 2 }, silk: { dodge: 1 }, water: { air: 3 }, sturdy: { armor: 1 },
   };
   const Q_MUL = [0, 0.75, 1, 1.25];
   function itemStats(x) {
@@ -2693,7 +2723,7 @@
     // 0.12.10: a new book or film is a shared topic: a fact for her memory (once per thing)
     const rd = act.read && act.read.fresh && act.outcome !== 'refused' ? act.read : null;
     let fit = null;   // 0.12.11: after the gym, the next rest restores more; the captain's melee learns (its daily cap holds)
-    if (act.key === 'train') { T.fit = Math.floor(state.time) + REL.gameDay; fit = { melee: practice(state, 'melee', GYM.melee * mult) }; }
+    if (act.key === 'train') { T.fit = Math.floor(state.time) + REL.gameDay; fit = { combat: practice(state, 'combat', GYM.melee * mult) }; }
     if (rd) T.read = (T.read || []).concat(rd.key).slice(-40);
     return [{ type: 'together', key: act.key, name: A.name, outcome: act.outcome, loves, again, healed: healed ? healed.energy : undefined, scene: act.sceneStart ? !!te || !!(projectStep && projectStep.done) : act.scene || !!mo || !!te, played: !!act.sceneStart, used: act.used, ritual, nowRitual, variety, speed: act.speed || null, strip: act.strip || null, fit, harvest: A.harvest ? ITEM_DEFS[A.harvest].name : null,
       watch: watchBoost ? watchOf(state) : null, toast: cel, tipsy: act.key === 'drink' ? tipsyStage(state, 'her') : null, tipsyEvent: te ? te.text : null, project: projectStep, moment: mo ? mo.text : null,
@@ -3474,8 +3504,8 @@
     return { name: companionName(state), lv: Object.assign({}, P.lv), trust: r.trust, req, help: crewHelp(state) };
   }
   function capSkill(state, k) {
-    return { who: 'cap', k, name: SKILL.names[k], lv: skillLv(state, k), mod: skillMods(state, k), critAt: hasPerk(state, k, 'keen') ? 19 : 20,
-      steady: hasPerk(state, k, 'steady'), extra: k === 'shooting' && hasPerk(state, k, 'marksman') ? 2 : 0 };
+    return { who: 'cap', k, name: SKILL.names[k], lv: skillLv(state, k), mod: skillMods(state, k), critAt: critAtOf(state, k),
+      steady: hasPerk(state, k, 'steady'), extra: k === 'combat' && hasPerk(state, k, 'killer') ? 2 : 0 };
   }
   const sumMods = m => m.reduce((t, x) => t + x.v, 0);
   // the d20 for a fighting ship (its dice are the fight's rnd, so the odds can be played out without the save)
@@ -3496,7 +3526,8 @@
   const obeyOdds = cb => cb.her ? d20Odds(sumMods(cb.her.req), SHIPCHK.req) : { ok: 1, partial: 0 };
   function herMods(cb, act, grumble) {
     const H = cb.her, k = HER_ACT_SKILL[act];
-    return [{ v: Math.floor(H.lv[k] / SKILL.per), label: 'skill' }, { v: Math.round(H.help * SHIPCHK.helpMod), label: 'trust and energy' }].concat(grumble ? [{ v: -SHIPCHK.grumble, label: 'grudging' }] : []);
+    return [{ v: Math.floor(H.lv[k] / SKILL.per), label: 'skill' }, { v: Math.round(H.help * SHIPCHK.helpMod), label: 'trust and energy' }].concat(grumble ? [{ v: -SHIPCHK.grumble, label: 'grudging' }] : [])
+      .concat(act === 'repair' && cb.eng ? [{ v: cb.eng, label: 'your hands' }] : []);   // 0.15.1: Engineering — the captain lends a hand
   }
   function pincerState(cb) {
     if (!cb.her) return { ok: false, reason: 'Nobody aboard.' };
@@ -3514,7 +3545,7 @@
       turn: 0, log: [], over: null, scanNext: false, deepScan: false, analyze: false, cd: {}, used: {}, heat: 0, heatNext: false, intent: null,
       trust: state.companion ? state.companion.rel.trust : null, auto: false, power: Object.assign({}, POWER.std) };
     cb.intent = nextIntent(cb);
-    cb.sk = { shooting: capSkill(state, 'shooting'), piloting: capSkill(state, 'piloting') };
+    cb.sk = { combat: capSkill(state, 'combat'), piloting: capSkill(state, 'piloting') }; cb.eng = engHands(state);
     cb.her = herCrew(state);
     cb.pend = [];
     return cb;
@@ -3579,8 +3610,8 @@
     };
     const fire = (mul, acc, label, extra, plus) => {
       if (!pw(cb).weapons) { L.push('No power to weapons: the gun stays silent.'); return; }
-      const o = capRoll('shooting', shotDc(cb, acc), (scanMod ? [{ v: scanMod, label: 'her scan' }] : []).concat(extra || []));
-      const g = GRADE_MUL[o], marks = cb.sk && cb.sk.shooting.extra || 0;
+      const o = capRoll('combat', shotDc(cb, acc), (scanMod ? [{ v: scanMod, label: 'her scan' }] : []).concat(extra || []));
+      const g = GRADE_MUL[o], marks = cb.sk && cb.sk.combat.extra || 0;
       const dmg = g ? Math.max(1, Math.round(w.dmg * mul * weak * POWER.weapons[pw(cb).weapons] * g + marks + (plus || 0))) : 0;
       if (dmg) { hit(foe, dmg); dealt += dmg; }
       L.push(`${label}: ${o === 'crit' ? `critical hit (${dmg})` : o === 'partial' ? `graze (${dmg})` : dmg ? `hit (${dmg})` : 'miss'}.`);
@@ -3616,9 +3647,9 @@
       }
       case 'evade': evade = true; L.push('You evade.'); break;
       case 'shields': you.shields = Math.min(you.shieldMax + 6, you.shields + 6); L.push('You push power to the shields (+6).'); break;
-      case 'overcharge': use('overcharge'); you.shields = Math.min(you.shieldMax + 10, you.shields + 10); L.push('Shields overcharged (+10).'); break;
+      case 'overcharge': { use('overcharge'); const v = 10 + 2 * (cb.eng || 0); you.shields = Math.min(you.shieldMax + v, you.shields + v); L.push(`Shields overcharged (+${v}).`); break; }
       case 'brace': use('brace'); brace = true; L.push('You brace for impact.'); break;
-      case 'patch': use('patch'); you.hull = Math.min(you.hullMax, you.hull + 15); L.push('Emergency patch (+15 hull).'); break;
+      case 'patch': { use('patch'); const v = 15 + 3 * (cb.eng || 0); you.hull = Math.min(you.hullMax, you.hull + v); L.push(`Emergency patch (+${v} hull).`); break; }
       case 'ram': use('ram'); hit(foe, 20); dealt += 20; you.hull = Math.max(0, you.hull - 5); L.push('You ram them with the drill (20); it shakes you too (5).'); break;
       case 'analyze': use('analyze'); cb.analyze = true; L.push('You run a deep analysis of their hull.'); break;
       case 'flee': {
@@ -3760,7 +3791,7 @@
   }
   function talkChance(state, enc) {
     const r = state.companion ? state.companion.rel : { trust: 50 };
-    const mod = Math.round((r.trust - 50) / 10) + (state.companion && crewHelp(state) >= 0.6 ? 2 : 0) - enc.depth;
+    const mod = Math.round((r.trust - 50) / 10) + (state.companion && crewHelp(state) >= 0.6 ? 2 : 0) - enc.depth + speechMod(state);   // 0.15.1: Speechcraft
     return Math.min(0.95, Math.max(0.05, (21 - (12 - mod)) / 20 - (enc.grudge ? LAIR.grudge.talk : 0)));
   }
   function payCost(state, enc) {
@@ -3882,7 +3913,7 @@
     const enc = state.encounter;
     if (!enc || enc.stage !== 'fight') return fail('No fight.');
     const cb = enc.combat;
-    if (!cb.sk) { cb.sk = { shooting: capSkill(state, 'shooting'), piloting: capSkill(state, 'piloting') }; cb.her = herCrew(state); }   // a fight saved before 0.12.3
+    if (!cb.sk || !cb.sk.combat) { cb.sk = { combat: capSkill(state, 'combat'), piloting: capSkill(state, 'piloting') }; cb.eng = engHands(state); cb.her = herCrew(state); }   // a fight saved before 0.12.3
     if (ABILITIES[action]) { const st = abilityState(cb, action); if (!st.ok) return fail(st.reason); }
     else if (action === 'pincer') { const st = pincerState(cb); if (!st.ok) return fail(st.reason); }
     else if (!YOU_ACTIONS.includes(action)) return fail('Unknown action.');
@@ -3898,7 +3929,7 @@
     if (!enc || enc.stage !== 'fight') return fail('No fight.');
     const cb = enc.combat;
     cb.auto = true;
-    if (!cb.sk) { cb.sk = { shooting: capSkill(state, 'shooting'), piloting: capSkill(state, 'piloting') }; cb.her = herCrew(state); }
+    if (!cb.sk || !cb.sk.combat) { cb.sk = { combat: capSkill(state, 'combat'), piloting: capSkill(state, 'piloting') }; cb.eng = engHands(state); cb.her = herCrew(state); }
     autoFight(cb, () => roll(state), state.companion ? crewHelp(state) : 0, state.companion ? companionName(state) : null);
     drainPractice(state, cb);
     return endFight(state);
@@ -3907,9 +3938,9 @@
     const enc = state.encounter;
     if (!enc || enc.stage !== 'fight') return null;
     const cb = enc.combat, help = state.companion ? crewHelp(state) : 0, w = cb.you.weapon, pct = x => Math.round(x * 100) + '%';
-    if (!cb.sk) { cb.sk = { shooting: capSkill(state, 'shooting'), piloting: capSkill(state, 'piloting') }; cb.her = herCrew(state); }
+    if (!cb.sk || !cb.sk.combat) { cb.sk = { combat: capSkill(state, 'combat'), piloting: capSkill(state, 'piloting') }; cb.eng = engHands(state); cb.her = herCrew(state); }
     const sq = cb.scanNext ? (cb.deepScan ? 3 : cb.scanQ || 2) : 0, scanX = sq ? [{ v: SHIPCHK.scanMod[sq], label: 'her scan' }] : [];
-    const shot = acc => pct(capRollOdds(cb, 'shooting', shotDc(cb, acc), scanX).ok), dmgOf = mul => Math.round(w.dmg * mul * SHIPCHK.scanMul[sq] * POWER.weapons[pw(cb).weapons] + (cb.sk.shooting.extra || 0));
+    const shot = acc => pct(capRollOdds(cb, 'combat', shotDc(cb, acc), scanX).ok), dmgOf = mul => Math.round(w.dmg * mul * SHIPCHK.scanMul[sq] * POWER.weapons[pw(cb).weapons] + (cb.sk.combat.extra || 0));
     const pil = p => '🎲 Piloting ' + pct(capRollOdds(cb, 'piloting', moveDc(p)).ok);
     const base = [
       { id: 'attack', label: 'Fire', sub: cb.heat ? 'gun cooling' : !pw(cb).weapons ? 'no power' : `🎲 ${shot(1)} · ${dmgOf(1)} dmg`, reason: cb.heat ? 'The gun is cooling.' : !pw(cb).weapons ? 'No power to weapons.' : null },
@@ -3937,7 +3968,7 @@
     ].map(o => Object.assign(o, { suggested: o.id === sugg, sub: o.id === sugg ? `her idea · ${herOdds(o.id)}` : `order · 🎲 ${obey}`, works: herOdds(o.id) })) : [];
     const ps = pincerState(cb);
     const pincer = H ? { id: 'pincer', label: '✦ Together: Pincer', reason: ps.ok ? null : ps.reason,
-      sub: ps.ok ? `🎲 ${pct(capRollOdds(cb, 'shooting', shotDc(cb, 1), scanX.concat([{ v: SHIPCHK.pincer.mod, label: 'together' }, { v: Math.floor(H.lv.drones / 20), label: 'her drones' }])).ok)} · ${dmgOf(SHIPCHK.pincer.mul) + SHIPCHK.pincer.drones} dmg · your shot and her drones on one spot · once a fight` : H.trust < SHIPCHK.pincer.trust ? `trust ${SHIPCHK.pincer.trust}+ · your shot and her drones on one spot · once a fight` : `${ps.reason} · your shot and her drones on one spot` } : null;
+      sub: ps.ok ? `🎲 ${pct(capRollOdds(cb, 'combat', shotDc(cb, 1), scanX.concat([{ v: SHIPCHK.pincer.mod, label: 'together' }, { v: Math.floor(H.lv.drones / 20), label: 'her drones' }])).ok)} · ${dmgOf(SHIPCHK.pincer.mul) + SHIPCHK.pincer.drones} dmg · your shot and her drones on one spot · once a fight` : H.trust < SHIPCHK.pincer.trust ? `trust ${SHIPCHK.pincer.trust}+ · your shot and her drones on one spot · once a fight` : `${ps.reason} · your shot and her drones on one spot` } : null;
     return {
       band: cb.band, bandName: BANDS[cb.band], turn: cb.turn, maxTurns: ENC.maxTurns,
       you: { hull: Math.round(cb.you.hull), hullMax: cb.you.hullMax, shields: Math.round(cb.you.shields), shieldMax: cb.you.shieldMax, weapon: w.name, best: BANDS[w.band] },
@@ -3995,7 +4026,7 @@
   const FOOT = {
     maxTurns: 12, dc: 12, back: 2, cover: 3, crates: 2, wild: 3,
     unarmed: 2, melee: 6, gun: 4, butt: 3,
-    cd: { aimed: 3, scan: 2, rally: 3 }, aimedMul: 1.6, aimedMod: 2, scanDc: 12, kitDc: { medkit: 8, grenade: 12 },
+    cd: { aimed: 3, scan: 2, rally: 3, demand: 3 }, demand: { dc: 12, leader: 2, hit: 20 }, aimedMul: 1.6, aimedMod: 2, scanDc: 12, kitDc: { medkit: 8, grenade: 12 },
     morale: { allyDown: 30, leaderDown: 50, hurt: 20, rally: 25 },
     her: { hp: 26, mod: 2, dmg: 4 },
     heavy: 1.8,
@@ -4010,9 +4041,9 @@
   const CREWS = [['thug'], ['thug', 'gunman'], ['brute', 'gunman'], ['boss', 'brute', 'gunman'], ['boss', 'brute', 'thug']];
   const ROOM_FX = {
     crates:  { name: 'Cargo crates', desc: 'cover: +2 more when you take cover', fx: 'better cover' },
-    console: { name: 'Door console', skill: 'tech', dc: 13, desc: 'seal a blast door on their back row: they lose a turn', fx: 'their back row loses a turn' },
-    pipe:    { name: 'Steam pipe', skill: 'tech', dc: 12, desc: 'vent steam on their front row: 5 damage each', fx: '5 dmg to their front row' },
-    lights:  { name: 'Light panel', skill: 'tech', dc: 11, desc: 'kill the lights: their hits −3 for two turns', fx: 'their hits −3, two turns' },
+    console: { name: 'Door console', skill: 'engineering', dc: 13, desc: 'seal a blast door on their back row: they lose a turn', fx: 'their back row loses a turn' },
+    pipe:    { name: 'Steam pipe', skill: 'engineering', dc: 12, desc: 'vent steam on their front row: 5 damage each', fx: '5 dmg to their front row' },
+    lights:  { name: 'Light panel', skill: 'engineering', dc: 11, desc: 'kill the lights: their hits −3 for two turns', fx: 'their hits −3, two turns' },
   };
   function newFoe(kind, depth, i) {
     const F = FOES[kind], d = Math.max(0, depth);
@@ -4033,7 +4064,7 @@
     const fx = Object.keys(ROOM_FX), room = [];
     while (room.length < 2) { const k = fx[Math.floor(r() * fx.length)]; if (!room.some(x => x.k === k)) room.push({ k, used: false, hidden: room.length > 0 }); }
     const b = body(state), arms = captainArms(state), us = [{ id: 'cap', side: 'us', who: 'captain', name: 'You', row: 0, hp: Math.max(1, Math.round(b.hp)), max: bodyMax(state),
-      armor: arms.armor, dodge: arms.dodge, state: 'up', cd: {}, cover: 0 }];
+      armor: arms.armor, dodge: arms.dodge + footwork(state), state: 'up', cd: {}, cover: 0 }];   // 0.15.1: Piloting — footwork
     const c = state.companion;
     if (c && !injured(state) && o.her !== 0) {
       const hs = gearStats(state, 'her');
@@ -4105,6 +4136,7 @@
     return got;
   }
   const GRADE_MUL = { crit: 1.5, success: 1, partial: 0.5, fail: 0, fumble: 0 };
+  const demandDc = f => FOOT.demand.dc + (f.foes.some(e => alive(e) && e.leader) ? FOOT.demand.leader : 0);
   // the captain's roll mods in a fight: a wound, a stim, a scanned weak spot
   function footMods(state, f, t) {
     return [{ v: wounded(state) ? -BODY.woundRoll : 0, label: 'wound' }, { v: f.stim ? KIT.stim.bonus : 0, label: 'stim' }, { v: t && f.weak[t.id] ? f.weak[t.id] : 0, label: 'weak spot' }];
@@ -4117,26 +4149,28 @@
     const front = frontOf(f.foes), all = f.foes.filter(alive);
     const tgt = (melee, mods) => (melee ? front : all).map(t => {
       const dc = defenceOf(f, t) + (!melee && t.row === 1 && front.length && !front.includes(t) ? FOOT.back : 0);
-      return { id: t.id, name: t.name, dc, chance: checkChance(state, melee ? 'melee' : 'shooting', dc, footMods(state, f, t).concat(mods)).ok };
+      return { id: t.id, name: t.name, dc, chance: checkChance(state, 'combat', dc, footMods(state, f, t).concat(mods)).ok };
     });
     const inFront = frontOf(f.us).includes(me);
     if (arms.gun) {
-      const dmg = FOOT.gun + arms.power + (hasPerk(state, 'shooting', 'marksman') ? 2 : 0);
-      add('shoot', 'Shoot', `${dmg} dmg`, null, { targets: tgt(false, [{ v: arms.aim, label: 'aim' }]), dmg, skill: 'shooting' });
+      const dmg = FOOT.gun + arms.power + (hasPerk(state, 'combat', 'killer') ? 2 : 0);
+      add('shoot', 'Shoot', `${dmg} dmg`, null, { targets: tgt(false, [{ v: arms.aim, label: 'aim' }]), dmg, skill: 'combat', gun: true });
       add('aimed', 'Aimed shot', `${Math.round(dmg * FOOT.aimedMul)} dmg, +${FOOT.aimedMod}`, f.us[0].cd.aimed ? `Ready in ${f.us[0].cd.aimed} turn${f.us[0].cd.aimed === 1 ? '' : 's'}.` : null,
-        { targets: tgt(false, [{ v: arms.aim + FOOT.aimedMod, label: 'aim' }]), dmg: Math.round(dmg * FOOT.aimedMul), skill: 'shooting', cd: FOOT.cd.aimed });
+        { targets: tgt(false, [{ v: arms.aim + FOOT.aimedMod, label: 'aim' }]), dmg: Math.round(dmg * FOOT.aimedMul), skill: 'combat', gun: true, cd: FOOT.cd.aimed });
     }
-    const sdmg = (arms.melee ? FOOT.melee + arms.power : arms.gun ? FOOT.butt : FOOT.unarmed + Math.floor(arms.power / 2)) + (hasPerk(state, 'melee', 'brawler') ? 2 : 0);
-    add('strike', arms.melee ? 'Strike' : arms.gun ? 'Gun butt' : 'Punch', `${sdmg} dmg`, inFront ? null : 'Only from the front row.', { targets: tgt(true, []), dmg: sdmg, skill: 'melee' });
+    const sdmg = (arms.melee ? FOOT.melee + arms.power : arms.gun ? FOOT.butt : FOOT.unarmed + Math.floor(arms.power / 2)) + (hasPerk(state, 'combat', 'killer') ? 2 : 0);
+    add('strike', arms.melee ? 'Strike' : arms.gun ? 'Gun butt' : 'Punch', `${sdmg} dmg`, inFront ? null : 'Only from the front row.', { targets: tgt(true, []), dmg: sdmg, skill: 'combat' });
     add('cover', 'Take cover', `their hits −${FOOT.cover + (f.room.some(x => x.k === 'crates' && !x.hidden) ? FOOT.crates : 0)}`);
     add('move', me.row === 0 ? 'Step back' : 'Step forward', me.row === 0 ? 'to the back row' : 'to the front row');
-    const sc = checkChance(state, 'perception', FOOT.scanDc, footMods(state, f, null));
+    const dm = checkChance(state, 'speechcraft', demandDc(f), footMods(state, f, null));
+    add('demand', 'Demand surrender', `${pct(dm.ok)} · their nerve −${FOOT.demand.hit}`, me.cd.demand ? `Ready in ${me.cd.demand} turn${me.cd.demand === 1 ? '' : 's'}.` : null, { cd: FOOT.cd.demand });
+    const sc = checkChance(state, 'survey', FOOT.scanDc, footMods(state, f, null));
     add('scan', 'Read the room', `${pct(sc.ok)} · weak spots`, me.cd.scan ? `Ready in ${me.cd.scan} turn${me.cd.scan === 1 ? '' : 's'}.` : null, { cd: FOOT.cd.scan });
     for (const k of Object.keys(KIT)) {
       const n = countItem(state, 'kit.' + k, 'captain'); if (!n) continue;
       const reason = f.used >= f.pockets ? `Your belt is empty (${f.pockets} pocket${f.pockets === 1 ? '' : 's'}).` : null;
-      const sub = k === 'medkit' ? `+${KIT.medkit.heal} health · ${pct(checkChance(state, 'tech', FOOT.kitDc.medkit, footMods(state, f, null)).ok)}`
-        : k === 'grenade' ? `${KIT.grenade.dmg} dmg to a row · ${pct(checkChance(state, 'tech', FOOT.kitDc.grenade, footMods(state, f, null)).ok)}` : `+${KIT.stim.bonus} to rolls, ${KIT.stim.turns} turns`;
+      const sub = k === 'medkit' ? `+${KIT.medkit.heal} health · ${pct(checkChance(state, 'engineering', FOOT.kitDc.medkit, footMods(state, f, null)).ok)}`
+        : k === 'grenade' ? `${KIT.grenade.dmg} dmg to a row · ${pct(checkChance(state, 'engineering', FOOT.kitDc.grenade, footMods(state, f, null)).ok)}` : `+${KIT.stim.bonus} to rolls, ${KIT.stim.turns} turns`;
       add(k, KIT[k].name, `${sub} · ×${n}`, reason || (k === 'stim' && f.stim ? 'Already on a stim.' : null), { kit: true });
     }
     for (const x of f.room) if (!x.hidden && !x.used && ROOM_FX[x.k].skill) {
@@ -4166,14 +4200,21 @@
       checks.push(ck.line);
       const mul = GRADE_MUL[ck.outcome];
       if (mul) { const got = hurt(f, foe, act.dmg * mul, L); L.push(`${ck.outcome === 'crit' ? 'A clean hit' : ck.outcome === 'partial' ? 'A graze' : 'You hit'}: ${foe.name} −${got}.`); }
-      else L.push(ck.outcome === 'fumble' ? (act.skill === 'shooting' ? 'Your gun jams for a moment.' : 'You stumble and open yourself up.') : `You miss ${foe.name}.`);
-      if (ck.outcome === 'fumble' && act.skill === 'shooting') me.cd.aimed = Math.max(me.cd.aimed || 0, 1);
-      if (ck.outcome === 'fumble' && act.skill === 'melee') me.dodge = (me.dodge || 0) - 2, me.exposed = true;
+      else L.push(ck.outcome === 'fumble' ? (act.gun ? 'Your gun jams for a moment.' : 'You stumble and open yourself up.') : `You miss ${foe.name}.`);
+      if (ck.outcome === 'fumble' && act.gun) me.cd.aimed = Math.max(me.cd.aimed || 0, 1);
+      if (ck.outcome === 'fumble' && !act.gun) me.dodge = (me.dodge || 0) - 2, me.exposed = true;
       if (action === 'aimed') me.cd.aimed = FOOT.cd.aimed + 1;
     } else if (action === 'cover') { me.cover = 1; L.push('You get behind cover.'); }
     else if (action === 'move') { me.row = me.row === 0 ? 1 : 0; L.push(me.row === 0 ? 'You step to the front.' : 'You step back.'); }
-    else if (action === 'scan') {
-      const ck = check(state, 'perception', FOOT.scanDc, footMods(state, f, null), { what: 'scan' }); checks.push(ck.line);
+    else if (action === 'demand') {   // 0.15.1: Speechcraft — words as a weapon; a leader standing makes it harder
+      const ck = check(state, 'speechcraft', demandDc(f), footMods(state, f, null), { what: 'demand' }); checks.push(ck.line);
+      me.cd.demand = FOOT.cd.demand + 1;
+      const hit = Math.round(FOOT.demand.hit * (GRADE_MUL[ck.outcome] || 0)), them = f.foes.filter(alive);
+      if (hit) { for (const e of them) e.morale -= hit; L.push(`You tell them it is over. Their nerve wavers (−${hit}).`); }
+      else if (ck.outcome === 'fumble') { for (const e of them) e.morale += 10; L.push('They laugh at you, and it steadies them.'); }
+      else L.push('They do not listen.');
+    } else if (action === 'scan') {
+      const ck = check(state, 'survey', FOOT.scanDc, footMods(state, f, null), { what: 'scan' }); checks.push(ck.line);
       me.cd.scan = FOOT.cd.scan + 1;
       if (ck.outcome !== 'fail' && ck.outcome !== 'fumble') {
         const hid = f.room.filter(x => x.hidden); hid.forEach(x => { x.hidden = false; });
@@ -4185,13 +4226,13 @@
       takeItem(state, 'kit.' + action, 1, 'captain'); f.used++;
       if (action === 'stim') { f.stim = KIT.stim.turns + 1; L.push('You jab the stim: everything sharpens.'); }
       else if (action === 'medkit') {
-        const ck = check(state, 'tech', FOOT.kitDc.medkit, footMods(state, f, null), { what: 'medkit' }); checks.push(ck.line);
+        const ck = check(state, 'engineering', FOOT.kitDc.medkit, footMods(state, f, null), { what: 'medkit' }); checks.push(ck.line);
         const who = me.hp <= me.max / 2 || !f.us[1] || !alive(f.us[1]) || f.us[1].hp / f.us[1].max >= me.hp / me.max ? me : f.us[1];
         const heal = Math.round(KIT.medkit.heal * (GRADE_MUL[ck.outcome] || 0.25)), was = who.hp;
         who.hp = Math.min(who.max, who.hp + heal);
         L.push(`Medkit on ${who === me ? 'yourself' : who.name}: +${who.hp - was} health.`);
       } else {
-        const ck = check(state, 'tech', FOOT.kitDc.grenade, footMods(state, f, null), { what: 'grenade' }); checks.push(ck.line);
+        const ck = check(state, 'engineering', FOOT.kitDc.grenade, footMods(state, f, null), { what: 'grenade' }); checks.push(ck.line);
         const backN = f.foes.filter(e => alive(e) && e.row === 1).length, frontN = f.foes.filter(e => alive(e) && e.row === 0).length;
         const row = targetId === 'back' || (targetId !== 'front' && backN > frontN) ? 1 : 0, mul = GRADE_MUL[ck.outcome];
         if (mul) { const hit = f.foes.filter(e => alive(e) && e.row === row); for (const e of hit) { const got = hurt(f, e, KIT.grenade.dmg * mul, L); L.push(`The grenade catches ${e.name}: −${got}.`); } }
@@ -4430,11 +4471,11 @@
   const LAIR_FILL = ['quarters', 'galley', 'storage', 'corridor', 'engineering', 'storage'];
   const DECK_FILL = ['quarters', 'galley', 'storage', 'medbay', 'engineering', 'lab', 'quarters', 'storage'];
   const HAZARD = {
-    panel:  { name: 'Live panel', skill: 'tech', her: 'tech', dc: 11, verb: 'Cut the panel', hurt: 6, air: 0, desc: 'a panel by the door spits sparks' },
-    deck:   { name: 'Buckled deck', skill: 'perception', her: 'drones', dc: 10, verb: 'Find a safe way', hurt: 5, air: 2, desc: 'the deck plates sag over a drop' },
+    panel:  { name: 'Live panel', skill: 'engineering', her: 'tech', dc: 11, verb: 'Cut the panel', hurt: 6, air: 0, desc: 'a panel by the door spits sparks' },
+    deck:   { name: 'Buckled deck', skill: 'survey', her: 'drones', dc: 10, verb: 'Find a safe way', hurt: 5, air: 2, desc: 'the deck plates sag over a drop' },
     breach: { name: 'Hull breach', skill: 'piloting', her: 'drones', dc: 12, verb: 'Cross the breach', hurt: 0, air: 8, desc: 'a breach sucks at everything loose' },
-    fire:   { name: 'Smouldering fire', skill: 'tech', her: 'tech', dc: 12, verb: 'Smother the fire', hurt: 4, air: 4, desc: 'something burns behind the hatch' },
-    door:   { name: 'Jammed door', skill: 'melee', her: 'tech', dc: 11, verb: 'Force the door', hurt: 3, air: 2, desc: 'the hatch is jammed half open' },
+    fire:   { name: 'Smouldering fire', skill: 'engineering', her: 'tech', dc: 12, verb: 'Smother the fire', hurt: 4, air: 4, desc: 'something burns behind the hatch' },
+    door:   { name: 'Jammed door', skill: 'combat', her: 'tech', dc: 11, verb: 'Force the door', hurt: 3, air: 2, desc: 'the hatch is jammed half open' },
   };
   // The plan: the same for a wreck every time (its own seed stream).
   function wreckPlan(state, p) {
@@ -4601,11 +4642,11 @@
     if (here.i && (DECK[here.kind].loot || DECK[here.kind].section)) {
       const gone = roomGone(state, p, here), done = roomDone(state, p, here);
       add('search', here.kind === 'reactor' ? 'Pull the power cell' : 'Search the room', done ? 'already searched' : gone ? 'stripped by scavengers' :
-        `🎲 ${here.kind === 'reactor' ? 'Tech' : 'Perception'} ${pct(checkChance(state, here.kind === 'reactor' ? 'tech' : 'perception', searchDc(state, here), []).ok)} · ${airOf(s, SORTIE.search)} air`,
+        `🎲 ${here.kind === 'reactor' ? 'Engineering' : 'Survey'} ${pct(checkChance(state, here.kind === 'reactor' ? 'engineering' : 'survey', searchDc(state, here), []).ok)} · ${airOf(s, SORTIE.search)} air`,
         done ? 'Already searched.' : gone ? 'Scavengers stripped it already.' : s.carry ? 'Not while carrying someone.' : down ? 'You cannot.' : null);
     }
     const kits = countItem(state, 'kit.medkit', 'captain');
-    if (kits) add('medkit', 'Medkit', `+${KIT.medkit.heal} health · ${pct(checkChance(state, 'tech', SORTIE.medDc, []).ok)} · ×${kits}`, null);
+    if (kits) add('medkit', 'Medkit', `+${KIT.medkit.heal} health · ${pct(checkChance(state, 'engineering', SORTIE.medDc, []).ok)} · ×${kits}`, null);
     add('back', 'Back to the ship', `${backCost(state)} air · keep what you took`, null);
     return out;
   }
@@ -4736,12 +4777,12 @@
       } else { s.here = j; L.push(`You move into the ${x.name}.`); }
       if (H && H.at === 'with' && !H.up && s.carry) L.push(`You carry ${companionName(state)}.`);
     } else if (action === 'search') {
-      const sk = here.kind === 'reactor' ? 'tech' : 'perception', ck = check(state, sk, searchDc(state, here), [], { what: 'search' }); checks.push(ck.line);
+      const sk = here.kind === 'reactor' ? 'engineering' : 'survey', ck = check(state, sk, searchDc(state, here), [], { what: 'search' }); checks.push(ck.line);
       air = airOf(s, SORTIE.search);
       searchRoom(state, ctx, here, ck.outcome, L, 'You');
     } else if (action === 'medkit') {
       takeItem(state, 'kit.medkit', 1, 'captain');
-      const ck = check(state, 'tech', SORTIE.medDc, [], { what: 'medkit' }); checks.push(ck.line);
+      const ck = check(state, 'engineering', SORTIE.medDc, [], { what: 'medkit' }); checks.push(ck.line);
       const b = body(state), heal = Math.round(KIT.medkit.heal * (GRADE_MUL[ck.outcome] || 0.25));
       const her = H && (!H.up || (H.hp / H.max < b.hp / bodyMax(state) && b.hp > bodyMax(state) / 2)) ? H : null;
       if (her) { const was = her.hp; her.hp = Math.min(her.max, her.hp + heal); if (her.hp > 0 && !her.up) { her.up = true; s.carry = null; L.push(`${companionName(state)} is back on her feet.`); } L.push(`Medkit on ${companionName(state)}: +${her.hp - was} health.`); }
@@ -4908,7 +4949,7 @@
   function lairHere(state) { const p = poisOf(state).find(q => q.kind === 'lair'); return p && !bossOf(state, p).gone ? p : null; }
   const tollActive = (state, p) => bossOf(state, p).toll > state.time;
   const guardUp = (state, p) => !bossOf(state, p).gone && bossOf(state, p).guardDown <= state.time;
-  function tollPrice(state, p) { const b = bossOf(state, p), d = sectorOf(state).depth; return Math.round((LAIR.toll.base + LAIR.toll.perDepth * d) * (b.grudge ? LAIR.grudge.pay : 1)); }
+  function tollPrice(state, p) { const b = bossOf(state, p), d = sectorOf(state).depth; return Math.round((LAIR.toll.base + LAIR.toll.perDepth * d) * (b.grudge ? LAIR.grudge.pay : 1) * haggleMul(state)); }   // 0.15.1: Speechcraft
   function lairGuard(state) {
     const f = pirate(sectorOf(state).depth + 1, 'brute');
     f.name = 'Lair guard ship'; f.desc = 'the guard ship of a pirate lair; heavy, slow, will not run';
@@ -5057,7 +5098,9 @@
           res.lines.push(`You hand over ${pc.cargo} units of cargo. They let you go.`);
         } else { state.credits -= pc.credits; res.lines.push(`You pay ${pc.credits} credits. They let you go.`); }
       } else if (id === 'talk') {
-        if (rnd() < opt.chance) res.lines.push(`You talk them down${c ? `, ${name} backing you up` : ''}. They let you pass.`);
+        const talked = rnd() < opt.chance;
+        learnFrom(state, 'speechcraft', opt.chance, talked ? 'success' : 'fail');   // 0.15.1: talking them down teaches
+        if (talked) res.lines.push(`You talk them down${c ? `, ${name} backing you up` : ''}. They let you pass.`);
         else { res.lines.push('Talks fail. They open fire.'); return startFight(state, enc, 1, res, id); }
       } else if (id === 'fight') return startFight(state, enc, 1, res, id);
     } else if (enc.type === 'distress') {
@@ -5340,7 +5383,7 @@
     return b;
   }
   // The pay a station offers you: your standing with it moves it up to ±25%.
-  function contractPay(state, k) { return Math.round(k.pay * (1 + standing(state, k.from) / 400 + npcOf(state, npcIdFor(k)).att / 500) * (hasPerk(state, 'trade', 'broker') ? 1.1 : 1)); }   // 0.10.1: and the person's attitude
+  function contractPay(state, k) { return Math.round(k.pay * (1 + standing(state, k.from) / 400 + npcOf(state, npcIdFor(k)).att / 500) * (hasPerk(state, 'speechcraft', 'broker') ? 1.1 : 1)); }   // 0.10.1: and the person's attitude
   // 0.10.2: the captain's handmade things that meet an order (the code checks: category, quality, the asked tag), plainest first
   function orderFits(state, k) {
     return items(state).filter(x => x.def === 'craft.' + k.cat && x.unique && x.origin === 'crafted' && x.owner === 'captain' && (x.q || 2) >= k.minQ
@@ -5391,14 +5434,14 @@
     if (crate) state.items = items(state).filter(x => x !== crate);
     if (ok) {
       state.credits += a.pay; state.stats.earned += a.pay; C.done++;
-      practice(state, 'trade', a.pay / 40);   // 0.12.0
+      practice(state, 'speechcraft', a.pay / 40);   // 0.12.0
       const bonus = a.bonus || 0, att = a.bonusAtt || 0;
       if (bonus) { state.credits += bonus; state.stats.earned += bonus; }
       const rep = standingAdd(state, a.from, CONTRACT.rep.done), p = npcAfter(state, npcIdFor(a), 'done', a.type === 'order' ? (bonus || att ? 'praise' : 'made') : null, att);
       return { type: 'contractDone', id: a.id, title: contractTitle(state, a), pay: a.pay + bonus, bonus, gave: a.gave || null, standing: standingName(rep), kind: a.type, npc: npcCard(state, p),
         talk: bonus || att ? 'praise' : 'done', cid: a.id };
     }
-    const fine = Math.min(Math.floor(state.credits), Math.round(a.pay * CONTRACT.fine * (hasPerk(state, 'trade', 'ledger') ? 0.5 : 1)));
+    const fine = Math.min(Math.floor(state.credits), Math.round(a.pay * CONTRACT.fine * (hasPerk(state, 'speechcraft', 'broker') ? 0.5 : 1)));
     state.credits -= fine; C.failed++;
     standingAdd(state, a.from, CONTRACT.rep[why]);
     const p = npcAfter(state, npcIdFor(a), why);
@@ -6095,9 +6138,9 @@
   }
   // 0.12.0: Trade — from the start (5) up to +5% when you sell and −5% when you buy at 100, and its perks;
   // buying stays dearer than selling the same thing back, whatever the skill
-  const tradeK = state => 0.05 * (Math.min(SKILL.max, skillEff(state, 'trade')) - SKILL.start) / (SKILL.max - SKILL.start);
-  function sellMul(state) { return (1 + tradeK(state)) * (hasPerk(state, 'trade', 'haggler') ? 1.05 : 1); }
-  function buyMul(state) { return (1 - tradeK(state)) * (hasPerk(state, 'trade', 'bargain') ? 0.92 : 1); }
+  const tradeK = state => 0.05 * (Math.min(SKILL.max, skillEff(state, 'speechcraft')) - SKILL.start) / (SKILL.max - SKILL.start);
+  function sellMul(state) { return (1 + tradeK(state)) * (hasPerk(state, 'speechcraft', 'haggler') ? 1.05 : 1); }
+  function buyMul(state) { return (1 - tradeK(state)) * (hasPerk(state, 'speechcraft', 'haggler') ? 0.92 : 1); }
   // ---------- 0.6.1: the station market for any item ----------
   // saturation in both directions: selling pushes the price down, buying pushes it up; it drifts back with game time.
   const marketKey = def => (ITEM_DEFS[def] && ITEM_DEFS[def].ore) || def;
@@ -6188,7 +6231,7 @@
     state.items = items(state).filter(x => x.qty > 0);
     state.credits += earned;
     state.stats.earned += earned;
-    practice(state, 'trade', earned / 40);   // 0.12.0
+    practice(state, 'speechcraft', earned / 40);   // 0.12.0
     if (state.companion && earned >= 200) stressAdd(state, -5);
     return { ok: true, events: [{ type: 'sold', units: qty, earned, def: it.def }] };
   }
@@ -6331,7 +6374,7 @@
     if (!units) return fail(kept.length ? 'Nothing to sell: what is left is kept for the workbench.' : 'Nothing to sell.');
     state.credits += earned;
     state.stats.earned += earned;
-    practice(state, 'trade', earned / 40);   // 0.12.0
+    practice(state, 'speechcraft', earned / 40);   // 0.12.0
     if (state.companion && earned >= 200) stressAdd(state, -5);
     return { ok: true, events: [{ type: 'sold', units, earned, kept }] };
   }
@@ -6347,7 +6390,7 @@
     takeItem(state, 'ore.' + ore, Infinity, 'ship');
     state.credits += earned;
     state.stats.earned += earned;
-    practice(state, 'trade', earned / 40);   // 0.12.0
+    practice(state, 'speechcraft', earned / 40);   // 0.12.0
     if (state.companion && earned >= 200) stressAdd(state, -5);
     return { ok: true, events: [{ type: 'sold', units, earned }] };
   }
@@ -6386,10 +6429,10 @@
     if (!docked(state)) return fail('Dock at a station to repair.');
     const need = Math.ceil(hullMax(state) - state.ship.hull - 1e-9);
     if (need <= 0) return fail('Hull is intact.');
-    const pts = Math.min(need, Math.floor(state.credits / CFG.repairPrice));
+    const each = repairPrice(state), pts = Math.min(need, Math.floor(state.credits / each));
     if (pts <= 0) return fail('Not enough credits.');
     state.ship.hull = Math.min(hullMax(state), state.ship.hull + pts);
-    state.credits -= pts * CFG.repairPrice;
+    state.credits -= Math.round(pts * each);
     return { ok: true, events: [{ type: 'repair', pts }] };
   }
 
@@ -6566,6 +6609,7 @@
 
   // ---------- 0.5.2: drilling depth — scan, rock stability, careful / fast, veins ----------
   const DRILL = {
+    read: { dc: 14, seam: 0.25, xp: 0.1 },   // 0.15.1: reading a steady rock (Survey): a success finds a seam 1 in 4, a critical always
     risk: [0, 0.08, 0.25, 0.4],          // chance per cycle that the rock bursts, by stability 0-3 (before her help)
     stabBonus: [0, 0, 1, 2],             // unstable rock gives more ore per cycle
     names: ['stable', 'slightly unstable', 'unstable', 'very unstable'],
@@ -6622,7 +6666,7 @@
     const sec = sectorOf(state), a = sec.asteroids[astId];
     if (!state.scanned) state.scanned = {};
     state.scanned[rockKey(sec, a)] = true;
-    practice(state, 'perception', 1);   // 0.12.0
+    practice(state, 'survey', 1);   // 0.12.0
     return [{ type: 'scanned', ore: a.ore, stability: a.stability || 0, rich: !!a.rich, left: asteroidLeft(state, sec, a) }, ...contractsOnScan(state)];
   }
 
@@ -6640,7 +6684,9 @@
     const risky = (a.stability || 0) > 0;
     const base = DRILL.risk[a.stability || 0] * DRILL.modes[mode].risk * tipsyDrill(state);   // 0.9.2: drilling tipsy
     // 0.12.0: a Mining roll against the burst; her drones make it easier (the difficulty with and without her help)
-    const dc = dcFor(base * (1 - 0.6 * help)), ck = risky ? check(state, 'mining', dc) : null;
+    const dc = dcFor(base * (1 - 0.6 * help)), ck = risky ? check(state, 'survey', dc) : null;
+    // 0.15.1: on a steady rock the captain reads the seam (Survey): a find now and then, a critical cuts clean; it teaches, slowly
+    const read = risky ? null : check(state, 'survey', DRILL.read.dc, [], { what: 'read', xpMul: DRILL.read.xp });
     if (ck && passed(ck) && ck.total < dcFor(base) && ck.d20 < 20) events.push({ type: 'assistAvoid' });
     if (ck && !passed(ck)) {
       const part = ck.outcome === 'partial';
@@ -6655,9 +6701,10 @@
     }
     // a clean cut (a critical), or Rich cuts now and then: one unit more
     if (got > 0 && asteroidLeft(state, sec, a) - got > 0 && cargoUsed(state) + got < state.ship.cargoMax
-      && ((ck && ck.outcome === 'crit') || (hasPerk(state, 'mining', 'rich') && roll(state) < 0.25))) {
+      && ((ck && ck.outcome === 'crit') || (read && (read.outcome === 'crit' || (read.outcome === 'success' && roll(state) < DRILL.read.seam))) || (hasPerk(state, 'survey', 'rich') && roll(state) < 0.25))) {
       got += 1;
-      events.push({ type: 'cleanCut', check: ck && ck.outcome === 'crit' ? ck.line : null });
+      const ckc = ck && ck.outcome === 'crit' ? ck : read && passed(read) ? read : null;
+      events.push({ type: 'cleanCut', check: ckc ? ckc.line : null });
     }
     if (help >= 0.6 && got > 0 && roll(state) < 0.25 && asteroidLeft(state, sec, a) - got > 0 && cargoUsed(state) + got < state.ship.cargoMax) {
       got += 1;
@@ -6762,7 +6809,7 @@
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     STAT, TAG_STAT, itemStats, gearStats, statsText, skillEff, slotFor,
     BODY, KIT, FOOT, FOES, ROOM_FX, body, bodyView, wounded, buyKit, canBoard, boardShip, footAct, footActions, footView, newFoot, captainArms,
-    SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
+    SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,

@@ -2031,3 +2031,31 @@ I18N.add('uk', {"{x} put on {y}.": "{x} вдягла: {y}.", "{x} took off {y}."
 I18N.add('uk', {"Imported: {#n} faces, {#m} looks, {#a} photos, {#k} pictures; {#j} were already here.": "Імпортовано: облич {n}, образів {m}, фото {a}, картинок {k}; {j} вже були.", "The file holds 18+ pictures (nude bases, explicit looks or photos). Keep it private. The game save never holds pictures.": "Файл містить 18+ картинки (оголені основи, відверті образи чи фото). Тримай його в себе. Сейв гри картинок ніколи не містить."});
 // 0.14.10
 I18N.add('uk', {"Taken from a pirate ship.": "Знято з піратського корабля.", "Given by the crew you helped.": "Подарунок екіпажу, якому ти допоміг.", "Found in a wreck.": "Знайдено в уламках."});
+// 0.15.1: five skills
+I18N.add('uk', {
+ "Combat": "Бій",
+ "Engineering": "Інженерія",
+ "Survey": "Розвідка",
+ "Speechcraft": "Красномовство",
+ "Combat {#n}": "Бій {n}",
+ "Engineering {#n}": "Інженерія {n}",
+ "Survey {#n}": "Розвідка {n}",
+ "Speechcraft {#n}": "Красномовство {n}",
+ "Engineering {#n} (+{#b} to the roll)": "Інженерія {n} (+{b} до кидка)",
+ "flying, fuel, a nebula or debris, maneuvers and escapes in a ship fight, footwork in a fight on foot": "політ, пальне, туманність чи уламки, маневри й утеча в бою кораблів, рухливість у бою пішки",
+ "the ship's guns, guns and blades on foot, forcing doors": "гармати корабля, зброя й клинки пішки, виламування дверей",
+ "the workbench, repairs (cheaper at a station, the patch and her repairs in a ship fight), wrecks, consoles, medkits and grenades": "верстак, ремонт (дешевший на станції, латка і її ремонт у бою кораблів), уламки, пульти, аптечки й гранати",
+ "sensors, scans and signatures, reading the rock while drilling, weak spots in a fight (more criticals)": "сенсори, скани й сигнатури, читання породи під час буріння, слабкі місця в бою (більше критичних)",
+ "prices and contracts, talking pirates down, a lair toll, demanding surrender on foot": "ціни й контракти, умовляння піратів, мито лігва, вимога здатися в бою пішки",
+ "stations pay 5% more for what you sell, and things cost you 8% less": "станції платять на 5% більше за те, що ви продаєте, а речі коштують вам на 8% менше",
+ "contracts pay 10% more, and fines for failed ones are halved": "контракти платять на 10% більше, а штрафи за провалені — вдвічі менші",
+ "Killer instinct": "Інстинкт убивці",
+ "your shots and strikes do 2 more damage": "ваші постріли й удари завдають на 2 шкоди більше",
+ "Demand surrender": "Вимагати здатися",
+ "{#a}% · their nerve −{#b}": "{a}% · їхня витримка −{b}",
+ "You tell them it is over. Their nerve wavers (−{#n}).": "Ти кажеш їм, що все скінчено. Їхня витримка хитається (−{n}).",
+ "They laugh at you, and it steadies them.": "Вони сміються з тебе, і це їх підбадьорює.",
+ "They do not listen.": "Вони не слухають.",
+ "your hands": "твої руки",
+ "Emergency patch (+{#n} hull).": "Аварійна латка (+{n} корпусу)."
+});
