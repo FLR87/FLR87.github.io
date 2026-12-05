@@ -4508,7 +4508,7 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.18.189';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.19.190';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -11675,7 +11675,7 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
       plain: { name: 'A plain model (SDXL, SD 1.5…): no reference', steps: 25, cfg: 6, ref: false },
     },
   };
-  function kbase(url) { return String(url || 'http://localhost:5001').trim().replace(/\/+$/, '').replace(/\/(v1|api|sdapi)(\/.*)?$/, ''); }
+  function kbase(url) { return fixUrl(url, 'http://localhost:5001').replace(/\/(v1|api|sdapi)(\/.*)?$/, ''); }
   // nude: 18+ is on (the game decides; the hard bans are checked before any prompt is made)
   async function koboldImageGen({ url, preset, prompt, refs, seed, nude }) {
     const P = KPIC.presets[preset] || KPIC.presets.kontext;
@@ -11708,7 +11708,19 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
     dressed: 'nudity, nsfw, naked, topless, nipples',
     installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8,
   };
-  function cbase(url) { return String(url || 'http://127.0.0.1:8188').trim().replace(/\/+$/, ''); }
+  // 0.13.19 (owner 05.12: «http://….trycloudflare.com» was typed over the default): an address that is not on this PC or
+  // home network goes over https (a tunnel has no plain http, and an https page cannot reach one); no scheme = the same rule;
+  // a tunnel needs no port
+  const LOCALHOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?|[^.:/]+\.local\b|[^.:/]+(:\d+)?$)/i;
+  function fixUrl(url, dflt) {
+    let u = String(url || dflt).trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(u)) u = (LOCALHOST.test(u) ? 'http://' : 'https://') + u;
+    const m = u.match(/^(https?):\/\/([^/]+)(.*)$/i); if (!m) return u;
+    let [, sch, host, rest] = m;
+    if (!LOCALHOST.test(host)) { sch = 'https'; if (/\.trycloudflare\.com:\d+$/i.test(host)) host = host.replace(/:\d+$/, ''); }
+    return sch.toLowerCase() + '://' + host + rest;
+  }
+  function cbase(url) { return fixUrl(url, 'http://127.0.0.1:8188'); }
   async function cget(url, path) {
     let r;
     try { r = await fetch(cbase(url) + path); } catch (e) { throw new Error('ComfyUI is not reachable at ' + cbase(url) + '. Is it running (with --enable-cors-header)?'); }
@@ -12316,7 +12328,7 @@ I18N.add('uk', {"Draw ahead (your PC)": "Малювати наперед (тві
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

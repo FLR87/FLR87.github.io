@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.13.18.189** · «Draw ahead»: the PC draws her likely next looks while the game is open · 2026-12-05
+Build: **0.13.19.190** · a picture address off this PC goes over https (the phone tunnel) · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.13.18) at a glance
+## The game today (0.13.19) at a glance
+- **The phone tunnel address (0.13.19, owner 05.12):** the owner typed the trycloudflare host over the default and kept `http://`; an https page cannot reach plain http, so «not reachable». `fixUrl` (ComfyUI and KoboldCpp addresses): an address off this PC / home network always goes over https, no scheme gets one by the same rule, a trycloudflare host loses a port; local addresses stay as typed.
 - **Draw ahead (0.13.18, preview approved 05.12):** with pictures on the player's PC her card has «Draw ahead (your PC)» (off by default, remembered) and «At most per session» 10 / 30 / 100 / no limit. While the page is open, every 3 s, when nothing else is drawing, the PC draws the next look of the queue for the face in use: what she wears now, each of her things put on over it, each worn thing taken off (`outfitAhead` in logic: never past her limits, explicit things only with 18+ on the PC, the wardrobe left as it was), then a second version of looks that have one. A picture the player asks for goes first (the queue waits); an error stops it and says why; the status line shows done / limit, the queue and the look being drawn. The game does not remember past outfits yet (a later idea).
 - **Export / import of faces (0.13.17, preview approved 05.12):** under the faces list «Export all faces» (one `.spacedream-pics` file, its size shown) and «Import from a file» (adds, never replaces); the face screen has «Export this face». The file is JSON `{ format: 'spacedream-pics', v: 1, made, faces, looks }`: pictures (`src` / `full` / `nude`), seed, model, looks text, name, look labels and the explicit mark; never the save, keys or settings. A warning shows when the pictures include 18+ ones. Import checks every picture is an image data URL; a known face keeps its name (gets a missing nude base / full picture), a known look gets the new versions as older ones (up to 12), the same picture is never stored twice; the note says what was added and what was already here.
 - **The face screen (0.13.16, preview approved 05.12):** a tap on the face in use (Comms → Character → Faces) opens it: her picture and, with 18+ on the PC, its nude base (tap = big view); a name (kept in the browser); «Looks (n) · pictures (m)» as a 3-column grid (the version in use, «N versions», a label; explicit looks only with 18+ on a local model); a tap opens a look's versions: «Use this version», «Big view», «Delete this version» (not the last one), «Delete the look»; «Delete this face» asks with a second tap (the built-in Lyra cannot be deleted; deleting the face in use falls back to the built-in one or the silhouette).
@@ -85,7 +86,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 ## How to build and test
 ```
 node tests/logic.test.js      # logic tests (232)
-node tests/companion.test.js  # companion + contract tests (95)
+node tests/companion.test.js  # companion + contract tests (96)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
 node build.js                 # -> dist/spacedream-v<BUILD>.html, dist/spacedream.html, site/
@@ -120,6 +121,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.13.19 — https for the tunnel address (owner 05.12)
+- `companion.js` `fixUrl` (used by `cbase` / `kbase`). Tests: companion 96 (+1).
 
 ## 0.13.18 — Draw ahead (owner 05.12)
 - `logic.js` `outfitAhead(state, { explicit })`. `ui-companion.js`: `drawLook` (shared with `lookDraw`), `ahead` (localStorage `spacedream.avatar.ahead`), `AHEAD_LIMITS`, `aheadQueue`, `aheadIdle`, `aheadTick` (every 3 s), `aheadHtml`; `lookKeyOf`. i18n uk / ru.

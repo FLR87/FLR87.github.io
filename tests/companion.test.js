@@ -1266,6 +1266,17 @@ test('0.13.15: ComfyUI draws at about 1 MP (832×1248) and every picture prompt 
   for (const r of [C.picPrompt(c, 'black'), C.nudePicPrompt(c), C.dressPrompt(c, 'white'), C.nudePrompt(c), C.lookPrompt(c, { kind: 'worn', words: ['a jacket (top)'], parts: [{ slot: 'top' }] })])
     assert.ok(r.ok && /sharp detailed face with clear natural eyes/.test(r.prompt), r.prompt);
 });
+test('0.13.19: a picture address off this PC goes over https; a tunnel loses its port; local ones stay as typed', () => {
+  const f = u => C.fixUrl(u, 'http://127.0.0.1:8188');
+  assert.strictEqual(f('http://block-onion.trycloudflare.com'), 'https://block-onion.trycloudflare.com');
+  assert.strictEqual(f('http://block-onion.trycloudflare.com:8188/'), 'https://block-onion.trycloudflare.com');
+  assert.strictEqual(f('block-onion.trycloudflare.com'), 'https://block-onion.trycloudflare.com');
+  assert.strictEqual(f('https://pc.example.org:8443'), 'https://pc.example.org:8443');
+  assert.strictEqual(f('http://127.0.0.1:8188'), 'http://127.0.0.1:8188');
+  assert.strictEqual(f('192.168.0.226:8188'), 'http://192.168.0.226:8188');
+  assert.strictEqual(f('http://mypc.local:8188'), 'http://mypc.local:8188');
+  assert.strictEqual(f(''), 'http://127.0.0.1:8188');
+});
 test('0.13.10: the 18+ anatomy LoRA joins only an explicit picture (nude + anatomy), with its trigger word', () => {
   const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'light', cfgnorm: true, anatomy: 'qwen-image-edit-plus-nsfw-lora.safetensors' };
   const x = C.comfyWorkflow(d, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true });
