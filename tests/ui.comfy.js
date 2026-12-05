@@ -11,7 +11,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const NODES = {
   UnetLoaderGGUF: { unet_name: ['Qwen-Image-Edit-2509-Q4_K_M.gguf'] }, VAELoader: { vae_name: ['qwen_image_vae.safetensors'] },
   CLIPLoader: { clip_name: ['qwen_2.5_vl_7b_fp8_scaled.safetensors'] }, TextEncodeQwenImageEditPlus: { prompt: 'STRING' },
-  LoraLoaderModelOnly: { lora_name: ['Qwen-Image-Edit-2509-Lightning-8steps-V1.0-bf16.safetensors'] }, CFGNorm: { strength: 'FLOAT' },
+  LoraLoaderModelOnly: { lora_name: ['Qwen-Image-Edit-2509-Lightning-8steps-V1.0-bf16.safetensors', 'qwen-image-edit-plus-nsfw-lora.safetensors'] }, CFGNorm: { strength: 'FLOAT' },
 };
 function game(jacket, lace) {
   const s = SD.newGame(5);
@@ -66,7 +66,7 @@ function game(jacket, lace) {
   if (!(await p.locator('#ai-pcf').isVisible()) || await p.locator('#ai-pkb').isVisible()) errors.push('wrong picture fields for ComfyUI');
   if (!(await p.locator('#ai-pcf button', { hasText: /^Get the installer/ }).count())) errors.push('no installer button');
   await p.locator('#ai-pcf button', { hasText: /^Check ComfyUI/ }).click(); await p.waitForTimeout(400);
-  if (!/ComfyUI is ready: Qwen Image Edit \+ Lightning/.test(await p.locator('#view-settings').innerText())) errors.push('the check did not name the pack');
+  if (!/ComfyUI is ready: Qwen Image Edit \+ Lightning \+ 18\+ LoRA/.test(await p.locator('#view-settings').innerText())) errors.push('the check did not name the pack');
   await p.locator('#ai-pcf').scrollIntoViewIfNeeded();
   await p.screenshot({ path: 'shots/comfy1.png' });
   await p.click('nav button[data-view="comms"]'); await p.waitForTimeout(150);
@@ -77,6 +77,7 @@ function game(jacket, lace) {
   if (prompts.length !== 4) errors.push('expected 4 prompts, got ' + prompts.length);
   if (uploads.length) errors.push('the variants uploaded a reference');
   const g = prompts[0] || {};
+  if (g.lora18) errors.push('the anatomy LoRA joined the bikini variants');
   if (!(g.ks && g.ks.inputs.steps === 8 && g.unet.inputs.unet_name === 'Qwen-Image-Edit-2509-Q4_K_M.gguf')) errors.push('workflow: ' + JSON.stringify(g).slice(0, 200));
   if (!/adult woman, 29 years old/.test(g.pos ? g.pos.inputs.prompt : '')) errors.push('the prompt is not hers');
   const spend = await p.evaluate(() => JSON.parse(localStorage.getItem('spacedream.spend') || '{}'));
@@ -99,6 +100,7 @@ function game(jacket, lace) {
   const x = prompts[n1] || {};
   if (!(x.pos && /black silk lingerie/.test(x.pos.inputs.prompt) && /only what is listed/.test(x.pos.inputs.prompt))) errors.push('18+: the explicit thing is not drawn: ' + JSON.stringify(x.pos || {}).slice(0, 200));
   if (x.neg && /nudity/.test(x.neg.inputs.prompt)) errors.push('18+: the negative prompt still forbids nudity');
+  if (!x.lora18) errors.push('18+: the anatomy LoRA did not join an explicit look');
   // 0.13.9: the nude test in her card (18+ and ComfyUI only)
   await p.click('nav button[data-view="comms"]'); await p.waitForTimeout(150);
   await p.locator('#view-comms button', { hasText: /^Character/ }).first().click(); await p.waitForTimeout(300);
@@ -106,7 +108,7 @@ function game(jacket, lace) {
   await p.locator('#picbox button', { hasText: /^Nude test/ }).click();
   await p.waitForSelector('#picbox [data-pn] img', { timeout: 20000 }).catch(() => errors.push('the nude test showed nothing'));
   const z = prompts[n2] || {};
-  if (!(z.pos && /completely naked/.test(z.pos.inputs.prompt) && z.img && z.neg && !/nudity/.test(z.neg.inputs.prompt))) errors.push('nude test workflow: ' + JSON.stringify(z.pos || {}).slice(0, 200));
+  if (!(z.pos && /completely naked/.test(z.pos.inputs.prompt) && z.img && z.neg && !/nudity/.test(z.neg.inputs.prompt) && z.lora18)) errors.push('nude test workflow: ' + JSON.stringify(z.pos || {}).slice(0, 200));
   await ctx.close();
 
   console.log({ errors, prompts: prompts.length });

@@ -4471,7 +4471,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.9.179';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.10.180';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -11542,7 +11542,7 @@ I18N.add('uk', {
   function nudePrompt(c) {
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
     // an edit model follows an order ("remove …") far better than a description; her reference always shows her in a bikini
-    return { ok: true, prompt: 'Remove all of her clothing: take off her bikini top and her bikini bottoms. She is completely naked, bare breasts with visible nipples, bare hips, nothing on her body, barefoot. ' +
+    return { ok: true, prompt: 'Remove all of her clothing: take off her bikini top and her bikini bottoms. She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions. ` +
       'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, realistic photo, soft even light, plain dark navy background.' };
   }
@@ -11609,7 +11609,7 @@ I18N.add('uk', {
     w: 640, h: 960, poll: 1500, timeout: 15 * 60 * 1000,
     negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
     dressed: 'nudity, nsfw, naked, topless, nipples',
-    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat',
+    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1,
   };
   function cbase(url) { return String(url || 'http://127.0.0.1:8188').trim().replace(/\/+$/, ''); }
   async function cget(url, path) {
@@ -11641,8 +11641,10 @@ I18N.add('uk', {
       const clip = pick(await cchoices(url, 'CLIPLoader', 'clip_name'), /qwen.?2\.5.?vl/i), vae = pick(vaes, /qwen.*vae/i);
       const lora = pick(await cchoices(url, 'LoraLoaderModelOnly', 'lora_name'), /edit.*lightning|lightning.*edit/i);
       const cfgnorm = (await cchoices(url, 'CFGNorm', 'strength')) !== null;
+      // 0.13.10: an optional 18+ anatomy LoRA (the installer's «18+ anatomy LoRA»), used only for explicit pictures
+      const anatomy = pick(await cchoices(url, 'LoraLoaderModelOnly', 'lora_name'), /nsfw|nud(e|ity)/i);
       if (!clip || !vae) throw new Error('Qwen Image Edit is there, but its text encoder (qwen_2.5_vl) or VAE (qwen_image_vae) is missing.');
-      d = { kind: 'qwen', unet: qwen, clip, vae, lora, cfgnorm };
+      d = { kind: 'qwen', unet: qwen, clip, vae, lora, cfgnorm, anatomy };
     } else if (kontext) {
       const clips = await cchoices(url, 'DualCLIPLoader', 'clip_name1') || [];
       const clip1 = pick(clips, /clip_l/i), clip2 = pick(clips, /t5xxl/i), vae = pick(vaes, /^ae\.|flux.*vae|(^|[\\/])ae\.safetensors/i);
@@ -11652,9 +11654,10 @@ I18N.add('uk', {
     comfyFound[k] = d;
     return d;
   }
-  function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.lora ? ' + Lightning' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
+  function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.lora ? ' + Lightning' : '') + (d.anatomy ? ' + 18+ LoRA' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
   // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
-  function comfyWorkflow(d, { prompt, seed, image, nude }) {
+  // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
+  function comfyWorkflow(d, { prompt, seed, image, nude, anatomy }) {
     const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = COMFY.w, H = COMFY.h, sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
     const g = {}, out = { save: { class_type: 'SaveImage', inputs: { images: ['dec', 0], filename_prefix: 'spacedream' } } };
     g.unet = { class_type: 'UnetLoaderGGUF', inputs: { unet_name: d.unet } };
@@ -11665,6 +11668,7 @@ I18N.add('uk', {
     if (d.kind === 'qwen') {
       g.clip = { class_type: 'CLIPLoader', inputs: { clip_name: d.clip, type: 'qwen_image', device: 'default' } };
       if (d.lora) { g.lora = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: d.lora, strength_model: 1 } }; model = ['lora', 0]; }
+      if (nude && anatomy && d.anatomy) { g.lora18 = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: d.anatomy, strength_model: COMFY.anatomy } }; model = ['lora18', 0]; prompt = 'nsfw. ' + prompt; }
       g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: 3 } }; model = ['shift', 0];
       if (d.cfgnorm) { g.norm = { class_type: 'CFGNorm', inputs: { model, strength: 1 } }; model = ['norm', 0]; }
       const enc = text => Object.assign({ clip: ['clip', 0], prompt: text, vae: ['vae', 0] }, image ? { image1: ['img', 0] } : {});
@@ -11719,7 +11723,7 @@ I18N.add('uk', {
     return new Blob([a], { type: m[1] });
   }
   function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
-  async function comfyImageGen({ url, prompt, refs, seed, nude }) {
+  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy }) {
     const d = await comfyDetect(url), base = cbase(url);
     let image = '';
     if (refs && refs[0]) {
@@ -11730,7 +11734,7 @@ I18N.add('uk', {
       if (!r.ok) throw await readError(r, 'ComfyUI upload');
       const j = await r.json(); image = (j.subfolder ? j.subfolder + '/' : '') + j.name;
     }
-    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude })), client_id: 'spacedream' }) });
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude, anatomy })), client_id: 'spacedream' }) });
     if (!r.ok) {
       let msg = 'ComfyUI error ' + r.status;
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
@@ -14102,7 +14106,7 @@ async function lookDraw(force) {
   if (!pr.ok) { lookFail[k.key] = pr.why; lookShow(); return; }
   lookBusy = k.key; delete lookFail[k.key]; lookShow();
   try {
-    const r = await picGen({ prompt: pr.prompt, refs: [k.pic.src], seed: 1 + Math.floor(Math.random() * 999999) });
+    const r = await picGen({ prompt: pr.prompt, refs: [k.pic.src], seed: 1 + Math.floor(Math.random() * 999999), anatomy: !!k.look.explicit });
     addSpend(r.cost, 'picture');
     const rec = { id: k.key, src: await picShrink(r.src), created: Date.now() };
     lookCache[k.key] = rec;
@@ -14179,7 +14183,7 @@ async function picNudeTest() {
   const pr = Companion.nudePrompt(cs().character);
   if (!pr.ok) { P.note = pr.why; renderPicBox(); return; }
   P.nudeBusy = true; P.nude = ''; P.err = ''; P.note = 'Drawing on your PC…'; renderPicBox();
-  try { P.nude = (await picGen({ prompt: pr.prompt, refs: [cur.src], seed: 1 + Math.floor(Math.random() * 999999), nude: true })).src; P.note = 'Tap it to see it big. It is not kept: leaving the screen drops it.'; }
+  try { P.nude = (await picGen({ prompt: pr.prompt, refs: [cur.src], seed: 1 + Math.floor(Math.random() * 999999), nude: true, anatomy: true })).src; P.note = 'Tap it to see it big. It is not kept: leaving the screen drops it.'; }
   catch (e) { P.note = ''; P.err = String(e && e.message || e); }
   P.nudeBusy = false; renderPicBox();
 }

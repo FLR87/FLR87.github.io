@@ -500,7 +500,7 @@ async function lookDraw(force) {
   if (!pr.ok) { lookFail[k.key] = pr.why; lookShow(); return; }
   lookBusy = k.key; delete lookFail[k.key]; lookShow();
   try {
-    const r = await picGen({ prompt: pr.prompt, refs: [k.pic.src], seed: 1 + Math.floor(Math.random() * 999999) });
+    const r = await picGen({ prompt: pr.prompt, refs: [k.pic.src], seed: 1 + Math.floor(Math.random() * 999999), anatomy: !!k.look.explicit });
     addSpend(r.cost, 'picture');
     const rec = { id: k.key, src: await picShrink(r.src), created: Date.now() };
     lookCache[k.key] = rec;
@@ -577,7 +577,7 @@ async function picNudeTest() {
   const pr = Companion.nudePrompt(cs().character);
   if (!pr.ok) { P.note = pr.why; renderPicBox(); return; }
   P.nudeBusy = true; P.nude = ''; P.err = ''; P.note = 'Drawing on your PC…'; renderPicBox();
-  try { P.nude = (await picGen({ prompt: pr.prompt, refs: [cur.src], seed: 1 + Math.floor(Math.random() * 999999), nude: true })).src; P.note = 'Tap it to see it big. It is not kept: leaving the screen drops it.'; }
+  try { P.nude = (await picGen({ prompt: pr.prompt, refs: [cur.src], seed: 1 + Math.floor(Math.random() * 999999), nude: true, anatomy: true })).src; P.note = 'Tap it to see it big. It is not kept: leaving the screen drops it.'; }
   catch (e) { P.note = ''; P.err = String(e && e.message || e); }
   P.nudeBusy = false; renderPicBox();
 }

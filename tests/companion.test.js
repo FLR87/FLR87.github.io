@@ -1251,6 +1251,17 @@ test('0.13.9: the nude test prompt: her reference, an adult age, fixed words', (
   assert.strictEqual(C.nudePrompt(Object.assign({}, c, { age: 17 })).ok, false);
 });
 
+test('0.13.10: the 18+ anatomy LoRA joins only an explicit picture (nude + anatomy), with its trigger word', () => {
+  const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'light', cfgnorm: true, anatomy: 'qwen-image-edit-plus-nsfw-lora.safetensors' };
+  const x = C.comfyWorkflow(d, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true });
+  assert.ok(x.lora18 && x.lora18.inputs.model[0] === 'lora' && x.shift.inputs.model[0] === 'lora18' && /^nsfw\. P/.test(x.pos.inputs.prompt));
+  for (const o of [{ nude: true }, { anatomy: true }, {}]) assert.ok(!C.comfyWorkflow(d, Object.assign({ prompt: 'P', seed: 1 }, o)).lora18, JSON.stringify(o));
+  assert.ok(!C.comfyWorkflow(Object.assign({}, d, { anatomy: '' }), { prompt: 'P', nude: true, anatomy: true }).lora18);
+  assert.ok(/\+ 18\+ LoRA/.test(C.comfyName(d)));
+  const t = require('fs').readFileSync(require('path').join(__dirname, '../tools/SpaceDream-ComfyUI-Setup.bat'), 'latin1');
+  assert.ok(/Add the 18\+ anatomy LoRA\? \(y\/n\)' 'n'/.test(t), 'off unless asked');
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

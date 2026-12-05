@@ -211,6 +211,19 @@ try {
     Get-File $f.url $out
   }
 
+  if ($pack.key -like 'qwen*') {
+    Head '18+ anatomy LoRA (optional)'
+    Say 'Qwen draws nudity like a mannequin. This community LoRA (made for Qwen Image Edit 2511, about 0.6 GB) adds real anatomy;'
+    Say 'the game uses it only for explicit pictures with 18+ on. It is a third-party file from HuggingFace.' DarkYellow
+    if ((Ask 'Add the 18+ anatomy LoRA? (y/n)' 'n') -match '^[yY]') {
+      $a = Find-Hf @{ repos = @('ScottzillaSystems/qwen-image-edit-plus-nsfw-lora'); pat = 'qwen-image-edit-plus-nsfw-lora\.safetensors$'; dir = 'loras' }
+      $ld = Join-Path $cu 'ComfyUI\models\loras'; New-Item -ItemType Directory -Force -Path $ld | Out-Null
+      $out = Join-Path $ld $a.name
+      if ((Test-Path $out) -and ((Get-Item $out).Length -eq $a.size)) { Say "  $($a.name): already there" } else { Say "  $($a.name) ($(GB $a.size) GB)" White; Get-File $a.url $out }
+      Say '  Restart ComfyUI, then "Check ComfyUI" in the game should say "+ 18+ LoRA".' Green
+    }
+  }
+
   Head 'Phone access (optional)'
   Say 'To use these pictures from the website on a phone, ComfyUI needs an https address (a Cloudflare quick tunnel).'
   Say 'Anyone who knows that address can use your ComfyUI while it runs, so start it only when you play.' DarkYellow
