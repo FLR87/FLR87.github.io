@@ -691,6 +691,7 @@ test('0.11.3 course orders: the classifier names a target from the list; the gam
   assert.strictEqual(s.act.type, 'jump', 'docked: the autopilot starts with the jump');
   assert.ok(/At the captain's word you set the autopilot to the contract/.test(seen), seen.slice(-600));
   assert.ok(/Never claim you set, changed or will set a course on your own/.test(seen));
+  assert.ok(/The captain holds the helm, not you/.test(seen) && /do not hand the choice back: pick one place/.test(seen), 'a «take us somewhere» gets her own pick, not the controls (0.15.3 fix)');
   // a refused course: she hears why
   const t = SD.newGame(5); t.companion.character = C.defaultCharacter(); t.companion.memory = C.newMemory(); seen = '';
   const comp2 = C.create({ character: t.companion.character, memory: t.companion.memory, settings: t.companion.settings, llm, now: () => t.time });

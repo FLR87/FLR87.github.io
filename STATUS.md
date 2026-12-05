@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.227** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
+Build: **0.15.3.228** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,10 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.3 (build 228) — «take us somewhere»: the helm is the captain's, she picks a place (owner's screenshot)
+- On «take us somewhere» she reached for the controls, asked him to choose and threatened to decide herself. Her prompt now says the captain holds the helm, never her; asked to take them somewhere or to choose, she picks one place from her go list herself, says why and marks it `go` (the captain gets the button), or, with nothing listed, teases that the helm is his.
+- Tests: 256 logic + 111 companion + 14 i18n.
 
 ## 0.15.3 (build 227) — she notices the arrival and does not name the next sector (owner's screenshot)
 - After her «one sector outward» wish she named a made-up «sector X-77» with an abandoned station, and after the autopilot arrived she planned the same trip again.
