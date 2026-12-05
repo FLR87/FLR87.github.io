@@ -334,7 +334,20 @@ principles):
 
 ---
 
-# Step 2 — the proposal (waiting for the owner)
+# Step 2 — the proposal (approved by the owner 2026-12-05, with these decisions)
+
+- **Combat:** Shooting and Melee merge into one skill, Combat. Yes.
+- **Air:** stays a sortie-only stat (the sortie's clock). Yes.
+- **The calm activities** stay as the relationship's flavour; each gets one clear distinct effect. Yes.
+- **Speechcraft:** the new name of Trade / Talk (uk «Красномовство», ru «Красноречие»).
+- **Never merge two kinds of clothing into one slot.** Jewellery, top, bottom, underwear, legs, feet, head, face and so on
+  are all worn at the same time. Only duplicate categories go.
+- **New item type «Other» (kind `other`).**
+  - It takes everything that fits no category: a workbench idea that fits nothing is made as Other instead of being
+    refused, and small finds of that kind come from loot.
+  - It is never worn. It can be kept, given, sold, thrown away or placed as decor.
+  - It has no stats. What it is made of gives its tags, and her taste reads them as with any gift.
+  - The model only names it.
 
 **Goal:** fewer entities, each working in several places. Every skill and stat counts in the ship fight, on foot and
 outside fights. Every material has several ways to be spent. Slots and categories stay only where they make a
@@ -463,7 +476,7 @@ Air stays the one stat with no fight use: it is the sortie's clock by design. Th
 3. **0.15.2:** her skills, one system.
 4. **0.15.3:** stats 7 → 4 + skill points + `GEAR` folded + cond folded + kits in three places.
 5. **0.15.4:** tags, scrap and ore sinks.
-6. **0.15.5:** categories and slots (jewellery, lingerie, decor, face) with migration.
+6. **0.15.5:** categories and slots (jewellery, lingerie, decor; face stays) with migration, plus the Other type.
 7. **0.15.6:** activities (love, sky) and the dome. Logic out of the UI.
 
 After each step: the pace simulation before / after, `STATUS.md` and `docs/TZ.md`.
@@ -481,7 +494,7 @@ After each step: the pace simulation before / after, `STATUS.md` and `docs/TZ.md
 | Ore that ever reaches the workbench | ~0 | some (bench shows hold ore) |
 | Things eaten by the drones activity | crafted rings / tools / decor | 0 |
 | Kits used per run | ~0 | ≥ 2 |
-| Workbench categories | 38 | 32 |
+| Workbench categories | 38 | 33 (Other included) |
 | Slots | 26 | 25 (only `accessory` goes) |
 | Activities (entries) | 30 | 21 |
 | Tags | 21 | 14 |
