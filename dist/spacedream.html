@@ -2476,6 +2476,8 @@ I18N.add('ru', {
 I18N.add('ru', {
   "This ComfyUI is too old for Qwen Image Edit 2511 (no FluxKontextMultiReferenceLatentMethod): update it.": "Этот ComfyUI слишком старый для Qwen Image Edit 2511 (нет FluxKontextMultiReferenceLatentMethod): обнови его.",
 });
+// 0.13.12: her yes holds for the moment
+I18N.add('ru', { "🎲 {what}: she already said yes — no roll": "🎲 {what}: она уже сказала «да» — без броска" });
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4471,6 +4473,8 @@ I18N.add('uk', {
 I18N.add('uk', {
   "This ComfyUI is too old for Qwen Image Edit 2511 (no FluxKontextMultiReferenceLatentMethod): update it.": "Цей ComfyUI застарий для Qwen Image Edit 2511 (немає FluxKontextMultiReferenceLatentMethod): онови його.",
 });
+// 0.13.12: her yes holds for the moment
+I18N.add('uk', { "🎲 {what}: she already said yes — no roll": "🎲 {what}: вона вже сказала «так» — без кидка" });
 
 </script>
 <script>
@@ -4479,7 +4483,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.11.181';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.12.182';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -6306,7 +6310,7 @@ I18N.add('uk', {
         let chance = null;
         const idea = activityCheck(state, key) ? null : herIdea(state, key);
         if (idea) chance = 1;
-        else if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck && (ck.held || ck.consent || ck.gated) ? 0 : ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
+        else if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck && (ck.held || ck.consent || ck.gated) ? 0 : ck && ck.yes ? 1 : ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
         const pr = A.project ? (projects(state)[A.project] || { n: 0, done: false }) : null;
         return { key, name: A.name, room: A.room, time: A.time, reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance, idea,
           price: A.price || 0, best: A.best ? A.best.includes(watchOf(state)) : false, project: pr ? { n: pr.n, of: PROJECTS[A.project].sessions, done: pr.done, result: PROJECTS[A.project].result } : null };
@@ -6943,6 +6947,17 @@ I18N.add('uk', {
         line: `🎲 ${cap(a.type)} (${a.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')}): she said no a moment ago — no roll` + (chText ? ' · ' + chText : ''), t: Math.floor(state.time) };
       ck.n = check.id; ck.pending = check; return check;
     }
+    // 0.13.12 (owner 05.12): her yes holds for the moment too. Inside it the same or a smaller ask is not rolled again: two people in
+    // the middle of it do not stop to decide again at every line. Something bigger is a new question (rolled); trouble aboard ends the moment.
+    if (a.type === 'intimacy' && a.size >= 2 && ck.granted && ck.granted.until > state.time && a.size <= ck.granted.size &&
+        CHECK.stages.indexOf(stage) >= CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1 &&
+        !(c.events || []).some(e => (e.type === 'hazard' || e.type === 'towed') && e.time >= ck.granted.t)) {
+      setPressure(state, a.goal, 0, false);
+      const check = { id: (ck.n || 0) + 1, type: a.type, size: a.size, goal: a.goal, d20: null, dc: 0, total: null, mods: [], outcome: 'success', crit: null, gated: false, yes: true, noticed: false, hurt: false, changes: {},
+        reasons: ['you already said yes a moment ago and you are in the middle of it'],
+        line: `🎲 ${cap(a.type)} (${a.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')}): she already said yes — no roll`, t: Math.floor(state.time) };
+      ck.n = check.id; ck.pending = check; return check;
+    }
     // 0.9.0: some asks are light by nature (a coffee together); something she loves is easier to say yes to
     if (raw && raw.ease) add(Math.max(-5, Math.min(5, Math.round(raw.ease))), 'light', 'it is a light, pleasant thing to agree to');
     if (raw && raw.loves) add(2, 'loves it', 'it is something you love doing');
@@ -6975,8 +6990,12 @@ I18N.add('uk', {
     let noticed = false, hurt = false;
     // her will has teeth: a refused risk stands for a while; a later yes lifts it
     if (a.type === 'intimacy' && a.size >= 2) {
-      if (outcome === 'refused') ck.held = { size: a.size, until: Math.floor(state.time) + HOLD_NO };
-      else if (outcome === 'success') ck.held = null;
+      if (outcome === 'refused') { ck.held = { size: a.size, until: Math.floor(state.time) + HOLD_NO }; ck.granted = null; }
+      else if (outcome === 'success') {
+        ck.held = null;
+        const g = ck.granted && ck.granted.until > state.time ? ck.granted : null;
+        ck.granted = { size: Math.max(a.size, g ? g.size : 0), t: Math.floor(state.time), until: Math.floor(state.time) + HOLD_NO };
+      }
     }
     if (a.type === 'risk') {
       if (outcome === 'refused') c.refusal = { goal: a.goal, t: Math.floor(state.time), until: Math.floor(state.time) + REFUSAL.lasts, overruled: 0 };
@@ -11083,6 +11102,9 @@ I18N.add('uk', {
     if (ck.held) return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
       'The captain is asking again for something intimate you said no to a moment ago. Your no still stands right now: stay warm or firm as fits you, but nothing more happens. ' +
       'It is not forever: you may hint that another time could be different, but not "yes" now and no conditions that make it a yes. Never mention dice, rolls or the game. Put 0 for all rel values in meta. Adult-mode and safety rules still apply.';
+    if (ck.yes) return '## What the captain is doing right now (decided by the game; you cannot change it)\n' +
+      'You already said yes a moment ago and you are in the middle of it together: this is not a new question. Carry on with it naturally and wholeheartedly, in your own way and style; ' +
+      'no hesitation, no asking again, no sudden stop. Never mention dice, rolls or the game. Adult-mode and safety rules still apply.';
     if (ck.consent) return '## What the captain is trying right now (decided by the game; you cannot change it)\n' +
       'The captain is trying to get closer, intimately. You have had too much to drink for that: the answer is a soft, clear "not like this, not tonight". ' +
       'Not a rejection of the captain: you may be affectionate, ask to just sit together or be helped to bed, but nothing intimate happens. ' +

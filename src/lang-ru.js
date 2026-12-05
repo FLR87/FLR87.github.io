@@ -1993,3 +1993,5 @@ I18N.add('ru', {
 I18N.add('ru', {
   "This ComfyUI is too old for Qwen Image Edit 2511 (no FluxKontextMultiReferenceLatentMethod): update it.": "Этот ComfyUI слишком старый для Qwen Image Edit 2511 (нет FluxKontextMultiReferenceLatentMethod): обнови его.",
 });
+// 0.13.12: her yes holds for the moment
+I18N.add('ru', { "🎲 {what}: she already said yes — no roll": "🎲 {what}: она уже сказала «да» — без броска" });

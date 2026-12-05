@@ -3535,6 +3535,40 @@ test('0.12.2 her no holds for the moment (owner 03.12): after a refused touch, t
   const later = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 2, goal: 'touch_through_clothes' }); SD.commitAttempt(s);
   assert.ok(!later.held && later.d20 != null, 'a new moment: a roll again');
 });
+test('0.13.12 her yes holds for the moment (owner 05.12): after a yes, the same or a smaller ask is not rolled; a bigger one is; a no, trouble or time ends it', () => {
+  let s = null, first = null;
+  for (let sd = 1; sd < 400 && !first; sd++) {
+    const t = SD.newGame(sd); t.companion.stage = 'devoted'; t.companion.rel = { trust: 70, affinity: 70, intimacy: 60 };
+    const ck = SD.resolveAttempt(t, { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' }); SD.commitAttempt(t);
+    if (ck.outcome === 'success' && !ck.gated) { s = t; first = ck; }
+  }
+  assert.ok(first, 'a yes found');
+  const rel0 = JSON.stringify(s.companion.rel);
+  const again = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 2, goal: 'kiss_neck' }); SD.commitAttempt(s);
+  assert.ok(again.yes && again.outcome === 'success' && again.d20 == null, 'no roll: ' + again.line);
+  assert.ok(/she already said yes — no roll/.test(again.line));
+  assert.strictEqual(JSON.stringify(s.companion.rel), rel0, 'a carried-on yes gives no relationship gain');
+  const bigger = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 3, goal: 'sex' }); SD.commitAttempt(s);
+  assert.ok(!bigger.yes && bigger.d20 != null, 'a bigger step is a new question');
+  if (bigger.outcome === 'success') {
+    const go = SD.resolveAttempt(s, { attempt: true, type: 'intimacy', size: 3, goal: 'sex_other_position' }); SD.commitAttempt(s);
+    assert.ok(go.yes && go.d20 == null, 'the bigger yes holds too');
+  } else assert.ok(!s.companion.checks.granted || bigger.outcome !== 'refused', 'a no ends the yes');
+  // time passes: a new moment
+  const u = SD.newGame(1); u.companion.stage = 'devoted'; u.companion.rel = { trust: 70, affinity: 70, intimacy: 60 }; u.companion.checks = { n: 0, goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, granted: { size: 3, t: 0, until: 150 } };
+  u.time = 10;
+  const inside = SD.resolveAttempt(u, { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' }); SD.commitAttempt(u);
+  assert.ok(inside.yes);
+  u.time = 151;
+  const later = SD.resolveAttempt(u, { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' }); SD.commitAttempt(u);
+  assert.ok(!later.yes && later.d20 != null, 'a new moment: a roll again');
+  // trouble aboard ends the moment
+  const w = SD.newGame(1); w.companion.stage = 'devoted'; w.companion.rel = { trust: 70, affinity: 70, intimacy: 60 }; w.companion.checks = { n: 0, goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, granted: { size: 3, t: 5, until: 200 } };
+  w.time = 20; w.companion.events = [{ type: 'hazard', time: 10 }];
+  const tr = SD.resolveAttempt(w, { attempt: true, type: 'intimacy', size: 2, goal: 'kiss' }); SD.commitAttempt(w);
+  assert.ok(!tr.yes, 'trouble aboard: a roll again');
+});
+
 // ---------- 0.12.3: the ship fight on the d20 rule; she is a crewmate with skills and orders ----------
 function fightGame(seed, trust) {
   const s = SD.newGame(seed); s.stats.trips = 5;

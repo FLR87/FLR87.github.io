@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.13.11.181** · Qwen Image Edit 2511 in the installer and the game, two optional 18+ LoRAs (the 2509 + one LoRA test was still weak) · 2026-12-05
+Build: **0.13.12.182** · her yes holds for the moment: no dice at every line once she said yes · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -12,7 +12,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - Dice decide attempts to persuade / ask / flirt / order into risk; the model only plays out the result.
 - Game state is changed only by code; the safety filter is code; all characters 18+; the API key never goes into a save.
 
-## The game today (0.13.11) at a glance
+## The game today (0.13.12) at a glance
+- **Her yes holds for the moment (0.13.12, owner 05.12):** like her no (0.12.2), a yes to a touch or more holds for a watch of game time: the same or a smaller intimate ask is carried on with no roll («she already said yes — no roll»), no pressure and no relationship gain; something bigger is a new question and is rolled. A no, trouble aboard (hazard, towed), a stage that no longer fits or a watch passing ends the moment; drunk consent still says no first. The model is told it is in the middle of it and carries on.
 - **Qwen Image Edit 2511 (0.13.11):** owner's test 05.12: the 2511 LoRA on 2509 gave only weak anatomy. The installer's Qwen packs are now 2511 (`unsloth/Qwen-Image-Edit-2511-GGUF` Q8_0 / Q6_K / Q4_K_M / Q3_K_M + `lightx2v/Qwen-Image-Edit-2511-Lightning` 8-step bf16; the same text encoder and VAE), it offers to remove the old 2509 files, and «18+ LoRAs» (default no) brings two: MCNL v1 (`ScottzillaSystems/qwen-image-edit-plus-nsfw-lora`, 0.6 GB) and `Baraje/SexGod_NSFW_Female_Nudes_QWEN_Image_Edit_2511` (2.4 GB). The game takes 2511 first, the Lightning LoRA of the same version, the template's `FluxKontextMultiReferenceLatentMethod` = index_timestep_zero on both conditionings (the input name read from /object_info), shift 3.1, 40 steps / cfg 3 without Lightning; explicit pictures chain every 18+ LoRA (0.8 each when two) with «nsfw, Nude.». «Check ComfyUI»: «Qwen Image Edit 2511 + Lightning + 18+ LoRA x2». A 2509 alone still works as before.
 - **18+ anatomy LoRA (0.13.10):** the nude test worked after the edit-order prompt, but Qwen draws a mannequin (no anatomy). The installer now offers (default no) a community LoRA, `ScottzillaSystems/qwen-image-edit-plus-nsfw-lora` (MCNL v1, ~0.6 GB, made for Qwen Image Edit 2511; no 2509 one worth taking exists, the architecture is the same); re-running the installer keeps ComfyUI and the models and only adds it. `comfyDetect` finds it (`d.anatomy`, a LoRA named nsfw / nude), «Check ComfyUI» says «+ 18+ LoRA», and the workflow chains it after Lightning with its trigger «nsfw.» only when `nude && anatomy`: the nude test and her explicit looks (`k.look.explicit`), never ordinary clothes or the bikini variants. If it is weak on 2509, the next step is the 2511 stack.
 - **Running on the owner's PC (05.12):** the installer worked on Windows (after the 5.1 fix), «Check ComfyUI» found Qwen Image Edit + Lightning, the first outfit picture took 63 s (8 steps × 5.75 s; the model is partly offloaded on 12 GB). Faster options if wanted: the 4-step Lightning LoRA or the Q3_K_M pack.
@@ -76,7 +77,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 
 ## How to build and test
 ```
-node tests/logic.test.js      # logic tests (230)
+node tests/logic.test.js      # logic tests (231)
 node tests/companion.test.js  # companion + contract tests (93)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
@@ -112,6 +113,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.13.12 — her yes holds for the moment (owner 05.12)
+- `logic.js`: `checks.granted` (size, t, until = `HOLD_NO`), set by an intimate success, cleared by a refusal; `resolveAttempt` returns `yes: true` (success, no roll) for the same or a smaller ask inside it; activity chance 1 with `yes`.
+- `companion.js` `checkPrompt`: a `ck.yes` block (carry on, not a new question). i18n uk / ru for the line.
+- Tests: logic 231 (+1).
 
 ## 0.13.11 — Qwen Image Edit 2511 and two 18+ LoRAs (owner 05.12)
 - `companion.js`: `comfyDetect` (`v2511`, `refMethod`, `anatomy` as a list, version-matched Lightning), `comfyWorkflow` (`posm` / `negm`, `lora18`, `lora18_1`, shift 3.1, 40 / 3), `comfyName` («2511», «x2»), `COMFY.anatomy2`.

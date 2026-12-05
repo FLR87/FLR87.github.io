@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.13.11';      // game build, shown in-game and in the file name
+  const BUILD = '0.13.12';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1830,7 +1830,7 @@
         let chance = null;
         const idea = activityCheck(state, key) ? null : herIdea(state, key);
         if (idea) chance = 1;
-        else if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck && (ck.held || ck.consent || ck.gated) ? 0 : ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
+        else if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck && (ck.held || ck.consent || ck.gated) ? 0 : ck && ck.yes ? 1 : ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
         const pr = A.project ? (projects(state)[A.project] || { n: 0, done: false }) : null;
         return { key, name: A.name, room: A.room, time: A.time, reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance, idea,
           price: A.price || 0, best: A.best ? A.best.includes(watchOf(state)) : false, project: pr ? { n: pr.n, of: PROJECTS[A.project].sessions, done: pr.done, result: PROJECTS[A.project].result } : null };
@@ -2467,6 +2467,17 @@
         line: `🎲 ${cap(a.type)} (${a.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')}): she said no a moment ago — no roll` + (chText ? ' · ' + chText : ''), t: Math.floor(state.time) };
       ck.n = check.id; ck.pending = check; return check;
     }
+    // 0.13.12 (owner 05.12): her yes holds for the moment too. Inside it the same or a smaller ask is not rolled again: two people in
+    // the middle of it do not stop to decide again at every line. Something bigger is a new question (rolled); trouble aboard ends the moment.
+    if (a.type === 'intimacy' && a.size >= 2 && ck.granted && ck.granted.until > state.time && a.size <= ck.granted.size &&
+        CHECK.stages.indexOf(stage) >= CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1 &&
+        !(c.events || []).some(e => (e.type === 'hazard' || e.type === 'towed') && e.time >= ck.granted.t)) {
+      setPressure(state, a.goal, 0, false);
+      const check = { id: (ck.n || 0) + 1, type: a.type, size: a.size, goal: a.goal, d20: null, dc: 0, total: null, mods: [], outcome: 'success', crit: null, gated: false, yes: true, noticed: false, hurt: false, changes: {},
+        reasons: ['you already said yes a moment ago and you are in the middle of it'],
+        line: `🎲 ${cap(a.type)} (${a.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')}): she already said yes — no roll`, t: Math.floor(state.time) };
+      ck.n = check.id; ck.pending = check; return check;
+    }
     // 0.9.0: some asks are light by nature (a coffee together); something she loves is easier to say yes to
     if (raw && raw.ease) add(Math.max(-5, Math.min(5, Math.round(raw.ease))), 'light', 'it is a light, pleasant thing to agree to');
     if (raw && raw.loves) add(2, 'loves it', 'it is something you love doing');
@@ -2499,8 +2510,12 @@
     let noticed = false, hurt = false;
     // her will has teeth: a refused risk stands for a while; a later yes lifts it
     if (a.type === 'intimacy' && a.size >= 2) {
-      if (outcome === 'refused') ck.held = { size: a.size, until: Math.floor(state.time) + HOLD_NO };
-      else if (outcome === 'success') ck.held = null;
+      if (outcome === 'refused') { ck.held = { size: a.size, until: Math.floor(state.time) + HOLD_NO }; ck.granted = null; }
+      else if (outcome === 'success') {
+        ck.held = null;
+        const g = ck.granted && ck.granted.until > state.time ? ck.granted : null;
+        ck.granted = { size: Math.max(a.size, g ? g.size : 0), t: Math.floor(state.time), until: Math.floor(state.time) + HOLD_NO };
+      }
     }
     if (a.type === 'risk') {
       if (outcome === 'refused') c.refusal = { goal: a.goal, t: Math.floor(state.time), until: Math.floor(state.time) + REFUSAL.lasts, overruled: 0 };
