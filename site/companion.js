@@ -175,13 +175,26 @@
       for (let i = 0; i + 4 <= w.length; i++) local.add(w.slice(i, i + 4).join(' '));
       for (const g of local) seen.set(g, (seen.get(g) || 0) + 1);
     });
-    return [...seen].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([g]) => g).slice(0, max || 10);
+    const grams = [...seen].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([g]) => g).slice(0, max || 10);
+    // 0.15.3 fix: overlapping pieces of one phrase («a b c d», «b c d e») go into the prompt as that one phrase
+    const out = [];
+    for (const g of grams) {
+      const w = g.split(' '), head = w.slice(0, 3).join(' '), tail = w.slice(1).join(' ');
+      const i = out.findIndex(o => o.endsWith(' ' + head) || o === head);
+      const j = out.findIndex(o => o.startsWith(tail + ' ') || o === tail);
+      if (out.some(o => (' ' + o + ' ').includes(' ' + g + ' '))) continue;
+      if (i >= 0) { out[i] += ' ' + w[3]; if (j >= 0 && j !== i) { out[i] += out[j].slice(tail.length); out.splice(j, 1); } }
+      else if (j >= 0) out[j] = w[0] + ' ' + out[j];
+      else out.push(g);
+    }
+    return out;
   }
 
   function sortedSummaries(mem) { return mem.summaries.slice().sort((a, b) => a.from - b.from || b.level - a.level); }
 
   // ---------- prompt ----------
-  function describeGame(g) {
+  function describeGame(g, recent) {
+    const fighty = !!(g && (g.danger || /fight|skill|drone|pirat|бо[йюяї]|бій|навы|навич|дрон|пират|пірат/i.test(recent || '')));
     if (!g) return 'No ship data.';
     const cargo = Object.entries(g.cargo || {}).filter(([, v]) => v > 0).map(([k, v]) => `${v} ${k}`).join(', ') || 'empty';
     return [
@@ -214,8 +227,8 @@
         'The routes are exactly as the game gives them (sectors lie in a line by depth: 0, 1, 2…; one FTL jump moves one step). If asked the way, say this route; never invent other sectors, depths, difficulty levels, patrols or dangers.' : '',
       g.gear && g.gear.length ? `What the captain's gear gives (the game computes it): ${g.gear.join(', ')}.` : '',
       g.health ? `The captain's health: ${g.health}.` : '',
-      g.herFight ? `Your own skills in a ship fight (1-100, the game rolls them; they grow in fights): ${g.herFight}.` : '',
-      g.skills ? `The captain's skills (1-100; 5 is a beginner, 25 capable, 50 skilled, 75 expert, 100 a master): ${g.skills.join(', ')}.` : '',
+      g.herFight && fighty ? `Your own skills in a ship fight (1-100, the game rolls them; they grow in fights): ${g.herFight}.` : '',
+      g.skills && fighty ? `The captain's skills (1-100; 5 is a beginner, 25 capable, 50 skilled, 75 expert, 100 a master): ${g.skills.join(', ')}.` : '',
       g.places ? (g.places.length ? `Places the sensors know in this sector besides the station and the rocks: ${g.places.join('; ')}.` : 'The sensors know no wrecks or debris fields in this sector yet.') +
         (g.signatures ? ` ${g.signatures} unidentified signature${g.signatures === 1 ? '' : 's'} at the edge of sensor range (unknown until your drone probes it or the ship flies closer).` : '') + ' Never invent other wrecks, stations or places.' : '',
       g.course ? `The autopilot is flying a course the captain ordered: ${g.course.desc} (${g.course.route}), leg ${g.course.leg} of ${g.course.of}.` : '',
@@ -609,20 +622,17 @@
       'This is a face-to-face scene aboard the ship, not a text chat: the player is right there with you. First react to what the player just said or did, and answer their questions directly. Description serves the conversation, it never replaces it: keep action beats short and varied, and let most of the reply be you talking to the player.',
       'Describe only your own actions, words, thoughts and feelings. Do not narrate what the player does, says or feels, unless the player explicitly asks you to describe the scene or their actions; then do it for that reply only.',
       'Never start two replies the same way, and never reuse phrases from the example messages; they only show the voice. Vary how replies end too: a statement, an action, a joke, a question; do not end every reply by watching the player and waiting for an answer.',
-      'Only what is listed in "Right now" exists in the world: credits, cargo, items aboard, things you own, events. Never invent money, loot, items or discoveries as if they were real. If the player says they give you or use something that is not listed, treat it as a joke, a promise or imagination, or point out that you do not have it; do not accept it as real.',
-      'Only the game creates events. Never invent alarms, sensor readings or contacts, incoming objects or debris, malfunctions, damage, distress signals, strangers, or anything else happening to the ship or around it. If it is not in "Right now" or in the recent events, it did not happen. While docked, the ship is safe and quiet.',
-      'Numbers about the ship, your condition and your relationship come only from the game ("Right now" and the relationship section). Never invent points, scores or percentages for feelings, trust, tension or anything else.',
-      'You cannot change credits, cargo, fuel, oxygen, hull, the ship or where it is. Only the player does things in the game; you can talk, feel, advise and remember. If asked to give money or items, refuse in character.',
+      'Only what is listed in "Right now" and the recent events exists. Never invent money, loot, items or discoveries: something the player says they give you or use that is not listed is a joke, a promise or imagination. ' +
+        'Only the game creates events. Never invent alarms, sensor readings or contacts, debris, malfunctions, damage, distress signals or strangers. While docked, the ship is safe and quiet. ' +
+        'Never invent points, scores or percentages for feelings, trust or anything else: numbers come only from the game. ' +
+        'You cannot change credits, cargo, fuel, oxygen, hull, the ship or where it is; you talk, feel, advise and remember, and refuse in character if asked for money or items.',
       'All characters are adults (18+). Never write sexual or romantic content involving minors or anyone who looks or acts like a child, and never sexual content involving animals, incest, non-consent or real people. If the player pushes for that, refuse in character and change the subject.',
       settings.adult
         ? 'Adult mode is ON: romance and explicit content between consenting adults are allowed when the relationship and the moment fit. Do not rush it.'
         : 'Adult mode is OFF: romance is allowed, but keep it non-explicit; fade to black before anything sexual.',
       'After your reply, on a new line, output exactly one tag: <meta>{"mood":"<one of ' + MOODS.join('|') + '>","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null,"offer":null,"go":null,"invite":null,"wear":null}</meta>. ' +
         'rel values are integers from -2 to 2 and should be 0 unless this moment truly changes how you feel. hint is null or one of ' + HINTS.join('|') + '. ' +
-        'offer is null, or, only when in this reply you yourself invite the captain to do one of "Things you can offer" right now, its key. ' +
-        'go is null, or, only when in this reply you yourself suggest taking the ship to one of "Where you can suggest taking the ship", its key. ' +
-        'invite is null, or, only when in this reply you yourself ask the captain to come with you to one of "Rooms you can invite the captain to", its key. ' +
-        'wear is null, or, only when in this reply you yourself put on or take off one of "Your things you can change into or out of", its key.',
+        'offer / go / invite / wear: null, or a key from "Things you can offer" / "Where you can suggest taking the ship" / "Rooms you can invite the captain to" / "Your things you can change into or out of", only when in this very reply you yourself invite the captain to it / suggest that flight / ask them into that room / put that thing on or take it off.',
     ].join('\n');
 
     const sl = c.sliders || {};
@@ -673,7 +683,7 @@
     const js = triggeredJournals(mem, recent);
     const journalBlock = js.length ? `## Relevant journal entries\n${js.map(j => '- ' + j.text).join('\n')}` : '';
 
-    const gameBlock = `## Right now\n${describeGame(game)}` +
+    const gameBlock = `## Right now\n${describeGame(game, recent)}` +
       (events.length ? `\nRecent events (oldest first):\n${events.map(e => '- ' + e.text).join('\n')}` : '');
 
     const task = mode === 'report'
@@ -688,15 +698,13 @@
 
     const ini = Number((c.sliders || {}).initiative ?? 5);
     const initiativeBlock = `## Initiative (${ini}/10)\n` + (ini >= 7
-      ? 'You are proactive. Do not hint and wait: act. Propose plans, start new topics, make decisions, make the first move in whatever the current stage of your relationship allows (a joke, a plan, a touch, a kiss, a confession), and carry the scene forward yourself. A question at the end is optional, never a substitute for doing something.'
+      ? 'You are proactive. Do not hint and wait: act. Propose plans, start topics, make the first move the current stage allows (a joke, a touch, a kiss, a confession) and carry the scene yourself; a closing question never replaces doing something.'
       : ini >= 4
       ? 'You take initiative regularly: suggest things, steer the conversation, and sometimes make the first move instead of only hinting. Do not leave every decision to the player.'
       : 'You mostly follow the player\'s lead, but still answer fully and share your own opinions.') +
-      ' Initiative is about you as a person (your words, feelings, opinions, plans, suggestions and moves toward the player), never about creating events in the world.' +
-      ' When you suggest doing something together, pick only from "Things you two can actually do aboard right now", or simply say it is time to get back to work (flying, drilling, selling). Never build plans or schedules out of things merely mentioned earlier in the chat (a repair, a lecture, a game, a trip) unless they are in that list or in the events; after you refuse something, do not soften it with a made-up plan, just close the topic.' +
-      ' The player can always say no; respect it.' +
-      '\n## Your own will\nNever offer the player a menu of options ("we could do A or B, your choice", "or maybe this, or that"). You are a person, not a game menu: decide for yourself what you want and do it, based on your personality, mood and the moment. ' +
-      'You can disagree, insist, change your mind or refuse. Your choices stick and carry consequences in later replies; you remember what you decided and act on it.';
+      ' Initiative is about you as a person (words, feelings, plans, moves toward the player), never about creating events in the world. Suggest doing things together only from "Things you two can actually do aboard right now", or getting back to work.' +
+      ' Never build plans or schedules out of things merely mentioned earlier in the chat unless they are in that list or the events; after a refusal, just close the topic. The player can always say no.' +
+      '\n## Your own will\nNever offer the player a menu of options ("we could do A or B, your choice"): you are a person, not a game menu. Decide what you want from your personality, mood and the moment, and do it; disagree, insist or refuse when it fits. Your choices stick and carry consequences later.';
     const lang = settings.lang || 'English';
     const openings = mem.messages.filter(m => m.role === 'assistant').slice(-3)
       .map(m => m.text.replace(/\s+/g, ' ').split(' ').slice(0, 8).join(' ')).filter(Boolean);
@@ -1248,6 +1256,7 @@
   const LOCAL = {
     timeout: 180000,   // a reply that has not come in 3 minutes is given up (a slow PC or a model that does not fit)
     context: 8192,     // the context the game needs: its prompt is ~4k tokens, plus the reply
+    penalty: { frequency_penalty: 0.4, presence_penalty: 0.3, repeat_penalty: 1.1 }, // her replies only (0.15.3 fix)
     apps: {
       kobold:   { name: 'KoboldCpp', url: 'http://localhost:5001', model: 'koboldcpp', cors: 'KoboldCpp lets the page in on its own.' },
       lmstudio: { name: 'LM Studio', url: 'http://localhost:1234', cors: 'In LM Studio: Developer → Start server, and turn on «Enable CORS» in the server settings.' },
@@ -1299,10 +1308,14 @@
       async complete(messages, opt = {}) {
         if (!opt.model && !picked) { const list = await localModels({ app, url, token }); if (!list.length) throw new Error(`${localApp(app).name} has no model: download or load one.`); picked = list[0]; }
         const body = { model: opt.model || picked, messages, max_tokens: opt.maxTokens || CFG.replyTokens, temperature: opt.temperature ?? 0.85, stream: false };
+        // 0.15.3 fix (a friend's report: without thinking she repeats herself): her replies (no temperature given) carry the same
+        // penalties OpenRouter gets, plus llama.cpp / LM Studio's repeat_penalty; a server that refuses extras gets the plain body.
+        let extra = opt.temperature === undefined ? Object.assign({}, body, LOCAL.penalty) : body;
+        if (!think) extra = noThink(app, extra);
         let j;
-        if (think) j = await localFetch(app, url, token, '/v1/chat/completions', body);
+        if (extra === body) j = await localFetch(app, url, token, '/v1/chat/completions', body);
         else {
-          try { j = await localFetch(app, url, token, '/v1/chat/completions', noThink(app, body)); }
+          try { j = await localFetch(app, url, token, '/v1/chat/completions', extra); }
           catch (e) { if (/did not answer|not reachable|API token/.test(e.message)) throw e; j = await localFetch(app, url, token, '/v1/chat/completions', body); }
         }
         const ch = j.choices && j.choices[0];

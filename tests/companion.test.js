@@ -250,7 +250,8 @@ test('overused phrases are detected and banned in the prompt', () => {
   for (const t of ["Lyra's fingers glide over the keyboard, eyes on data.", 'Hmm. Lyra\'s fingers glide over the keyboard again.', 'Something new entirely.'])
     mem.messages.push({ id: mem.nextId++, role: 'assistant', text: t, t: 0 });
   const o = C.overusedPhrases(mem);
-  assert.ok(o.includes('lyra fingers glide over') || o.includes('fingers glide over the'), JSON.stringify(o));
+  assert.ok(o.some(x => x.includes('fingers glide over the')), JSON.stringify(o));
+  assert.strictEqual(o.length, 1, 'overlapping pieces of one phrase go in as that phrase (0.15.3 fix)');
 });
 
 test('a reply that repeats a recent opening is regenerated once', async () => {
@@ -1542,6 +1543,24 @@ test('0.15.3 (a friend\'s LM Studio test: the model thought for 1207 tokens): un
     global.fetch = async (url, o) => { const j = JSON.parse(o.body); calls.push(j); return j.chat_template_kwargs ? { ok: false, status: 400, json: async () => ({ error: { message: 'unknown field' } }) } : ok; };
     const r = await C.localLLM(C.localOf({ localApp: 'lmstudio', localModel: 'qwen3' })).complete(msgs);
     assert.strictEqual(r.text, 'Hi.'); assert.strictEqual(calls.length, 2);
+  } finally { global.fetch = saved; }
+});
+
+test('0.15.3 fix (a friend: without thinking she repeats herself): her replies on a PC carry repetition penalties, service calls do not, a refusing server gets the plain body', async () => {
+  const saved = global.fetch, calls = [];
+  const ok = { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'Hi.' }, finish_reason: 'stop' }], usage: { total_tokens: 5 } }) };
+  global.fetch = async (url, o) => { calls.push(JSON.parse(o.body)); return ok; };
+  try {
+    const msgs = [{ role: 'user', content: 'x' }];
+    await C.localLLM(C.localOf({ localApp: 'lmstudio', localModel: 'm', localThink: true })).complete(msgs);
+    assert.ok(calls[0].frequency_penalty > 0 && calls[0].presence_penalty > 0 && calls[0].repeat_penalty > 1, JSON.stringify(calls[0]));
+    calls.length = 0;
+    await C.localLLM(C.localOf({ localApp: 'lmstudio', localModel: 'm', localThink: true })).complete(msgs, { temperature: 0, maxTokens: 120 });
+    assert.ok(!('frequency_penalty' in calls[0]) && !('repeat_penalty' in calls[0]), 'the classifier is left alone');
+    calls.length = 0;
+    global.fetch = async (url, o) => { const j = JSON.parse(o.body); calls.push(j); return j.repeat_penalty ? { ok: false, status: 400, json: async () => ({ error: { message: 'unknown field' } }) } : ok; };
+    const r = await C.localLLM(C.localOf({ localApp: 'lmstudio', localModel: 'm', localThink: true })).complete(msgs);
+    assert.strictEqual(r.text, 'Hi.'); assert.strictEqual(calls.length, 2); assert.ok(!('repeat_penalty' in calls[1]));
   } finally { global.fetch = saved; }
 });
 

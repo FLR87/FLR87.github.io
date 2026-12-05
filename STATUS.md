@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.225** · four stats, kits in three places; a too-early no is light and says what opens it · 2026-12-05
+Build: **0.15.3.226** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.3 (build 226) — her prompt is leaner and she sees more of the chat (owner: better replies without more tokens)
+- Measured a mid-game chat prompt first: ~3430 tokens of system prompt, and only 7 chat lines fit the context budget.
+- The four «nothing is invented» rules are one paragraph, the meta keys one sentence, Initiative / Own will shorter (the key phrases kept); overlapping overused 4-word pieces go in as one phrase; the fight skills (hers and the captain's) show only in danger or when the talk is about a fight, skills or drones.
+- Result: system ~3050 tokens, and the freed budget lets her see ~15 recent lines instead of 7, with a smaller request overall.
+- A PC model's replies (not the classifier or service calls) carry `frequency_penalty` 0.4, `presence_penalty` 0.3, `repeat_penalty` 1.1 (`LOCAL.penalty`); a server that refuses the extras gets the plain body (a friend: without thinking she repeated herself).
+- Tests: 256 logic + 110 companion + 14 i18n (+1).
 
 ## 0.15.3 (build 225) — a too-early no is light and says what opens it (a friend's test)
 - At «acquaintances» she wanted a rematch at Speed; the player offered a stake («if you lose, you show me your breasts»). The game refuses an intimate ask two stages early with no roll (by design), but the model played it as a hard, firm no and the friend read it as a soft-lock. Now the roll line says what opens it («too early for this (acquaintances; from close)»), the reason she gets says the same, and `checkPrompt` has its own block for `gated`: a light no with humour, no lecture, not offended, the game or talk goes on, a counter-offer that fits the stage is welcome; nothing of the ask happens, not even as a stake.
