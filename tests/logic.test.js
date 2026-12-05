@@ -3698,6 +3698,21 @@ test('0.14.1 (owner 05.12): a category per slot at the workbench — bra, pantie
   assert.ok(SD.CRAFT.cats.earrings.takes.includes('crit'));
 });
 
+test('0.14.3 the wardrobe by zone: worn things once under their zone, spares where they belong, empty head / feet', () => {
+  const s = SD.newGame(5);
+  const mk = (cat, owner, name, extra) => SD.addItem(s, 'craft.' + cat, 1, Object.assign({ unique: true, origin: 'crafted', owner, q: 2, cond: 100, rarity: 1, value: 30, name, looks: name, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true }, extra || {}));
+  const dr = mk('dress', 'her', 'Green dress'), br = mk('bra', 'her', 'Lace bra'), sh = mk('bottom', 'her', 'Shorts'), ear = mk('earrings', 'her', 'Silver earrings');
+  SD.putOn(SD.wardrobe(s).her, dr); SD.putOn(SD.wardrobe(s).her, ear);
+  const z = Object.fromEntries(SD.wardrobeZones(s, 'her').map(x => [x.key, x]));
+  assert.deepStrictEqual(Object.keys(z), ['head', 'body', 'under', 'legs', 'jewel', 'gear']);
+  assert.ok(z.body.on === 1 && z.body.worn[0].slots.length === 2, 'the dress once, two slots');
+  assert.ok(z.body.spare.some(x => x.id === sh.id) && z.under.spare.some(x => x.id === br.id), 'spares by their own slot');
+  assert.ok(z.head.on === 1 && z.head.empty.length === 0 && z.legs.empty.includes('feet'), 'earrings fill the head zone; feet bare');
+  assert.ok(!z.body.spare.some(x => x.id === dr.id), 'a worn thing is not a spare');
+  const c = Object.fromEntries(SD.wardrobeZones(s, 'captain').map(x => [x.key, x]));
+  assert.ok(c.body.on === 0 && c.body.more === 0 && c.head.empty.includes('head'), 'the captain has a side of their own');
+});
+
 test('0.14.2 (owner 05.12): a thing to wear can be thrown away — gone, not sold; never while worn', () => {
   const s = SD.newGame(5);
   const mk = (owner, name) => SD.addItem(s, 'craft.bottom', 1, { unique: true, origin: 'crafted', owner, q: 2, cond: 100, rarity: 1, value: 30, name, looks: 'black shorts', tags: SD.CRAFT.cats.bottom.tags.concat(['handmade']), named: true });

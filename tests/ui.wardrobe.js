@@ -28,7 +28,7 @@ const C = require('../src/companion.js');
   // the captain dresses
   await card().locator('.item.inv', { hasText: 'Grey work shirt' }).locator('button', { hasText: /^Wear/ }).click(); await page.waitForTimeout(150);
   if ((await saved()).wardrobe.captain.top == null) errors.push('the captain did not put it on');
-  if (!(await card().textContent()).includes('wearing it')) errors.push('no "wearing it"');
+  if (!(await card().locator('.zh[data-zone="body"]').count())) errors.push('no Body zone');   // 0.14.3: grouped by zone
   await card().locator('.item.inv', { hasText: 'Grey work shirt' }).locator('button', { hasText: /^Take off/ }).click(); await page.waitForTimeout(150);
   if ((await saved()).wardrobe.captain.top != null) errors.push('take off did not work');
 
@@ -37,6 +37,7 @@ const C = require('../src/companion.js');
   await page.locator('#view-ship .item.inv', { hasText: 'Blue sweater' }).locator('button', { hasText: /^Give/ }).click(); await page.waitForTimeout(300);
   const g = await saved(), sw = g.items.find(x => x.name === 'Blue sweater');
   if (!sw || sw.owner !== 'her' || !['worn', 'later', 'kept'].includes(sw.wear)) errors.push('no decision about the sweater: ' + JSON.stringify(sw));
+  await card().locator('.btns button').nth(1).click(); await page.waitForTimeout(150);   // 0.14.3: her side
   const hersText = await card().textContent();
   if (!/wearing it|for later|not her style/.test(hersText)) errors.push('her decision is not shown');
   if (sw && sw.wear !== 'worn') {

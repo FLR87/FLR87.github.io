@@ -38,6 +38,7 @@ const C = require('../src/companion.js');
 
   // the wardrobe: wear them
   const card = () => p.locator('#view-ship .card:has(h3:text-is("Гардероб"))');
+  await card().locator('.zh[data-zone="gear"] button').click(); await p.waitForTimeout(100);   // 0.14.3: Gear is folded while nothing there is on
   for (const name of ['Обріз клепальника', 'Бур-різак', 'Кристальний перстень', 'Залізний перстень']) {
     await card().locator('.item.inv', { hasText: name }).locator('button', { hasText: /^Вдягнути/ }).click().catch(() => errors.push('no wear button for ' + name));
     await p.waitForTimeout(150);

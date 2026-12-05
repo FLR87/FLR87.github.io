@@ -262,6 +262,14 @@ input[type=range]{padding:0}
 .item.inv .t2{font-size:12px;color:var(--dim)}
 .item.inv .act{display:flex;flex-direction:column;gap:6px}
 .item.inv .act button{min-width:96px}
+.ward .zh button.zbtn{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:8px;font-weight:600}
+.ward .zc{color:var(--dim);font-weight:400;font-size:12px}
+.ward .item.inv.two{border-left:3px solid var(--accent)}
+.ward .item.inv.empty{opacity:.7;padding-top:6px;padding-bottom:6px}
+.ward .more{margin-left:8px}
+.ward .item.inv .act{flex-direction:row;align-items:center}
+.ward .item.inv .act button{min-width:0;padding-left:10px;padding-right:10px}
+.ward .item.inv .act button.ghost{min-width:40px}
 .sttype{font-size:12px;color:var(--accent);margin:-4px 0 6px}
 .plan{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
 .adultrow{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;font-size:13px;margin:2px 0}
@@ -340,10 +348,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.14.2.204"></script>
-<script src="logic.js?v=0.14.2.204"></script>
-<script src="companion.js?v=0.14.2.204"></script>
-<script src="avatar.js?v=0.14.2.204"></script>
+<script src="i18n.js?v=0.14.3.206"></script>
+<script src="logic.js?v=0.14.3.206"></script>
+<script src="companion.js?v=0.14.3.206"></script>
+<script src="avatar.js?v=0.14.3.206"></script>
 <script>
 (function () {
 'use strict';
@@ -1529,15 +1537,39 @@ function discardBtn(x) {
   const armed = discardArm && discardArm.id === x.id && Date.now() - discardArm.t < 5000;
   return button(armed ? 'Tap again to throw away' : '🗑', () => { if (armed) { discardArm = null; invAct('discardThing', x.id); } else { discardArm = { id: x.id, t: Date.now() }; renderShip(); } }, null, { cls: armed ? 'danger' : 'ghost' });
 }
+// 0.14.3: the wardrobe grouped by body zone, one side at a time (you / her); zones fold on a tap, spares show 3 then «more»
+let wardSide = 'captain';
+const wardFold = {}, wardAll = {};
 function wardrobeCard() {
   const o = SD.outfitView(state), her = esc(cs().character ? cs().character.name : 'Crew');
-  if (!o.mine.length && !o.hers.length && !o.captain.length) return `<div class="card"><h3>Wardrobe</h3><p class="t2">Nothing to wear yet: clothes, gear, weapons and jewellery are made at the workbench.</p></div>`;
-  let h = `<div class="card"><h3>Wardrobe</h3>`;
-  h += `<p><b>You</b></p>` + (o.gear.captain.length ? `<p class="t2">Gear in all: ${o.gear.captain.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>` : '') + (o.mine.length ? o.mine.map(x => `<div class="item inv"><div class="row"><div><b${x.wearing ? '' : ''} data-notr>${esc(x.name)}</b><div class="t2">${esc(slotLabel(x))}${x.wearing ? ' · wearing it' : ''}</div>${statsSpan(x.stats)}</div><div class="act">` +
-    (x.wearing ? button('Take off', () => invAct('takeOff', 'captain', x.slot)) : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id))) + discardBtn(x) + `</div></div></div>`).join('') : `<p class="t2">Nothing of yours to wear.</p>`);
-  h += `<p style="margin-top:8px"><b>${her}</b>${o.danger ? ' · in danger: her work suit shows' : ''}</p>` + (o.gear.her.length ? `<p class="t2">Gear in all: ${o.gear.her.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>` : '') + (o.hers.length ? o.hers.map(x => `<div class="item inv"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${esc(slotLabel(x))} · ${esc(WEAR_LABEL[x.wear] || x.wear)}</div>${statsSpan(x.stats)}</div><div class="act">` +
-    (x.wear === 'wearing' ? '' : button('Ask her to wear it', () => { invAct('askToWear', x.id); if (typeof maybeReact === 'function') maybeReact(true); }, why('askToWear', x.id), { sub: x.intimate ? 'an intimate ask: dice' : 'a request: dice' })) + discardBtn(x) + `</div></div></div>`).join('') :
-    `<p class="t2">She has nothing to wear from you yet. What you give her, she decides about herself.</p>`);
+  if (!o.mine.length && !o.hers.length && !o.captain.length && !o.her.length) return `<div class="card"><h3>Wardrobe</h3><p class="t2">Nothing to wear yet: clothes, gear, weapons and jewellery are made at the workbench.</p></div>`;
+  const side = wardSide, isHer = side === 'her', zones = SD.wardrobeZones(state, side), gear = o.gear[side];
+  let h = `<div class="card ward"><h3>Wardrobe</h3><div class="btns">` +
+    button('You', () => { wardSide = 'captain'; renderShip(); }, null, { primary: !isHer }) +
+    button(`<span data-notr>${her}</span>`, () => { wardSide = 'her'; renderShip(); }, null, { primary: isHer }) + `</div>`;
+  if (isHer && o.danger) h += `<p class="t2">In danger: her work suit shows.</p>`;
+  if (gear.length) h += `<p class="t2">Gear in all: ${gear.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>`;
+  const row = (x, sub, acts) => `<div class="item inv${x.slots && x.slots.length > 1 ? ' two' : ''}"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${sub}</div>${statsSpan(x.stats)}</div><div class="act">${acts}</div></div></div>`;
+  let any = false;
+  for (const z of zones) {
+    if (!z.on && !z.more && !z.empty.length) continue;
+    any = true;
+    const k = side + ':' + z.key, open = wardFold[k] != null ? wardFold[k] : !(z.key === 'gear' && !z.on);
+    const count = z.on && z.more ? `${z.on} on · ${z.more} more` : z.on ? `${z.on} on` : z.more ? `${z.more} more` : 'nothing on';
+    h += `<div class="zh" data-zone="${z.key}">` + button(`${esc(z.name)} <span class="zc">${count}</span> <span class="zc">${open ? '▾' : '▸'}</span>`, () => { wardFold[k] = !open; renderShip(); }, null, { cls: 'zbtn' }) + `</div>`;
+    if (!open) continue;
+    for (const x of z.worn) h += row(x, esc(slotLabel(x)) + (isHer ? ' · wearing it' : ''),
+      isHer ? '' : button('Take off', () => invAct('takeOff', 'captain', x.slot)));
+    for (const sl of z.empty) h += `<div class="item inv empty"><div class="t2">${esc(SLOT_LABEL[sl] || sl)} ${sl === 'feet' ? '— barefoot' : '— nothing'}</div></div>`;
+    const sp = wardAll[k] ? z.spare : z.spare.slice(0, 3);
+    if (z.spare.length) h += `<div class="more">`;
+    for (const x of sp) h += row(x, esc(slotLabel(x)) + (isHer ? ' · ' + esc(WEAR_LABEL[x.wear] || x.wear) : ''),
+      (isHer ? button('Ask her to wear it', () => { invAct('askToWear', x.id); if (typeof maybeReact === 'function') maybeReact(true); }, why('askToWear', x.id), { sub: x.intimate ? 'an intimate ask: dice' : 'a request: dice' })
+        : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id))) + discardBtn(x));
+    if (z.spare.length > 3) h += button(wardAll[k] ? 'Show less ▴' : `+${z.spare.length - 3} more ▾`, () => { wardAll[k] = !wardAll[k]; renderShip(); }, null, { cls: 'ghost' });
+    if (z.spare.length) h += `</div>`;
+  }
+  if (!any) h += `<p class="t2">${isHer ? 'She has nothing to wear from you yet. What you give her, she decides about herself.' : 'Nothing of yours to wear.'}</p>`;
   return h + `<div class="why"></div></div>`;
 }
 function renderShip() {

@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.14.2';      // game build, shown in-game and in the file name
+  const BUILD = '0.14.3';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1745,6 +1745,29 @@
       return { id: x.id, name: itemName(x), slot: sl || slotOf(x), slots: slotsOf(x), wearing: !!sl, stats: statsText(itemStats(x)) }; });
     return { captain: list('captain'), her, shown, danger, hers, mine,
       gear: { captain: statsText(gearStats(state, 'captain')), her: statsText(gearStats(state, 'her')) } };
+  }
+
+  // 0.14.3: the wardrobe screen grouped by body zone. Each zone: what is worn there (a two-slot thing once, under its
+  // first slot), the empty slot worth showing (head, feet) when nothing there is worn, and the spare things whose own slot sits in the zone.
+  const WARD_ZONES = [
+    { key: 'head', name: 'Head & face', slots: ['head', 'face', 'ears', 'piercing'], empty: ['head'] },
+    { key: 'body', name: 'Body', slots: ['outer', 'top', 'bottom'] },
+    { key: 'under', name: 'Underwear', slots: ['bra', 'panties', 'nipples', 'intimate'] },
+    { key: 'legs', name: 'Legs & feet', slots: ['legs', 'feet'], empty: ['feet'] },
+    { key: 'jewel', name: 'Jewellery', slots: ['neck', 'wrist', 'ring', 'ring2', 'accessory'] },
+    { key: 'gear', name: 'Gear', slots: ['suit', 'helmet', 'hands', 'back', 'belt', 'weapon', 'offhand', 'tool'] },
+  ];
+  const zoneOf = sl => (WARD_ZONES.find(z => z.slots.includes(sl)) || WARD_ZONES[WARD_ZONES.length - 1]).key;
+  function wardrobeZones(state, who) {
+    const o = outfitView(state), her = who === 'her', own = her ? o.hers : o.mine, byId = new Map(own.map(x => [x.id, x]));
+    const worn = (her ? o.her : o.captain).map(x => { const m = byId.get(x.id) || {};
+      return { id: x.id, name: x.name, slot: x.slot, slots: x.slots, stats: m.stats || statsText(itemStats(items(state).find(i => i.id === x.id) || {})), intimate: !!m.intimate, mine: byId.has(x.id) }; });
+    const spare = own.filter(x => her ? x.wear !== 'wearing' : !x.wearing);
+    const used = new Set(); worn.forEach(x => x.slots.forEach(s => used.add(s)));
+    return WARD_ZONES.map(z => {
+      const w = worn.filter(x => zoneOf(x.slot) === z.key), sp = spare.filter(x => zoneOf(x.slot) === z.key);
+      return { key: z.key, name: z.name, slots: z.slots.slice(), worn: w, empty: w.length ? [] : (z.empty || []).filter(s => !used.has(s)), spare: sp, on: w.length, more: sp.length };
+    });
   }
 
   // ---------- 0.13.2: what her picture shows — the look of what she wears ----------
@@ -6576,7 +6599,7 @@
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
-    OUTFIT, wardrobe, discardThing, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
+    OUTFIT, wardrobe, discardThing, wardrobeZones, WARD_ZONES, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
