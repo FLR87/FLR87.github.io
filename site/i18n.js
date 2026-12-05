@@ -2213,6 +2213,8 @@ I18N.add('ru', {"Model for 18+ scenes (optional)": "Модель для 18+ сц
 I18N.add('ru', {"hold {#a}/{#b} · mine {#c} · hers {#d}": "трюм {a}/{b} · моё {c} · её {d}", "making: {x}": "делается: {x}", "free": "свободен", "you {#a} on · her {#b} on": "на тебе {a} · на ней {b}", "health {#a}/{#b} · best: {x} {#n}": "здоровье {a}/{b} · лучший: {x} {n}", "health {#a}/{#b}": "здоровье {a}/{b}", "hold {#a} · hull {#b}": "трюм {a} · корпус {b}", "energy {#a}% · stress {#b}%": "энергия {a}% · стресс {b}%", "{#a} min · {#b} trips": "{a} мин · {b} рейсов", "test stub": "тестовая заглушка"});
 // 0.14.8
 I18N.add('ru', {"{x} put on {y}.": "{x} надела: {y}.", "{x} took off {y}.": "{x} сняла: {y}."});
+// 0.14.9
+I18N.add('ru', {"Imported: {#n} faces, {#m} looks, {#a} photos, {#k} pictures; {#j} were already here.": "Импортировано: лиц {n}, образов {m}, фото {a}, картинок {k}; {j} уже были.", "The file holds 18+ pictures (nude bases, explicit looks or photos). Keep it private. The game save never holds pictures.": "Файл содержит 18+ картинки (обнажённые основы, откровенные образы или фото). Храни его у себя. Сейв игры картинок никогда не содержит."});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4243,3 +4245,5 @@ I18N.add('uk', {"Model for 18+ scenes (optional)": "Модель для 18+ сц
 I18N.add('uk', {"hold {#a}/{#b} · mine {#c} · hers {#d}": "трюм {a}/{b} · моє {c} · її {d}", "making: {x}": "робиться: {x}", "free": "вільний", "you {#a} on · her {#b} on": "на тобі {a} · на ній {b}", "health {#a}/{#b} · best: {x} {#n}": "здоров'я {a}/{b} · найвища: {x} {n}", "health {#a}/{#b}": "здоров'я {a}/{b}", "hold {#a} · hull {#b}": "трюм {a} · корпус {b}", "energy {#a}% · stress {#b}%": "енергія {a}% · стрес {b}%", "{#a} min · {#b} trips": "{a} хв · {b} рейсів", "test stub": "тестова заглушка"});
 // 0.14.8
 I18N.add('uk', {"{x} put on {y}.": "{x} вдягла: {y}.", "{x} took off {y}.": "{x} зняла: {y}."});
+// 0.14.9
+I18N.add('uk', {"Imported: {#n} faces, {#m} looks, {#a} photos, {#k} pictures; {#j} were already here.": "Імпортовано: облич {n}, образів {m}, фото {a}, картинок {k}; {j} вже були.", "The file holds 18+ pictures (nude bases, explicit looks or photos). Keep it private. The game save never holds pictures.": "Файл містить 18+ картинки (оголені основи, відверті образи чи фото). Тримай його в себе. Сейв гри картинок ніколи не містить."});
