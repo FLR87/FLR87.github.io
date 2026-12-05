@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.2';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -418,7 +418,7 @@
       if (act.bad) { ev.dmg = rng(S.dmg); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); }
     } else if (act.section === 'bridge') {
       if (act.bad) { ev.o2 = Math.max(1, Math.round(S.o2 * mul * (1 - Math.min(0.5, (gearStats(state, 'captain').air || 0) / 40)))); state.ship.o2 = Math.max(0, state.ship.o2 - ev.o2); }   // 0.12.1: a helmet or a pack keeps some air
-      addItem(state, 'mat.datalog', 1, { origin: 'found', q: 2, cond: 80 });
+      addItem(state, 'mat.datalog', 1, { origin: 'found', q: 2 });
       ev.found = [{ def: 'mat.datalog', qty: 1 }];
       ev.log = { cause: p.cause, crew: p.crew };
       ev.fact = `We salvaged the bridge of the wreck ${p.name}, a ${p.cls}. The log says it was lost to ${p.cause}; its captain was ${p.crew}.`;
@@ -430,9 +430,9 @@
     else if (act.bad && act.grade !== 'partial') { ev.dmg = rng(S.dmg); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); ev.lostCell = true; if (state.companion) stressAdd(state, 10); }
     else if (act.bad) {   // 0.12.0: a partial — the reactor flared, but the cell came out
       ev.dmg = rng(S.dmg); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg);
-      const room = state.ship.cargoMax - cargoUsed(state); if (room >= 1) { addItem(state, 'mat.powercell', 1, { origin: 'found', q: 2, cond: 50 }); ev.found = [{ def: 'mat.powercell', qty: 1 }]; } else ev.left = [{ def: 'mat.powercell', qty: 1 }];
+      const room = state.ship.cargoMax - cargoUsed(state); if (room >= 1) { addItem(state, 'mat.powercell', 1, { origin: 'found', q: 1 }); ev.found = [{ def: 'mat.powercell', qty: 1 }]; } else ev.left = [{ def: 'mat.powercell', qty: 1 }];
     }
-    else { const room = state.ship.cargoMax - cargoUsed(state); if (room >= 1) { addItem(state, 'mat.powercell', 1, { origin: 'found', q: 2, cond: 70 }); ev.found = [{ def: 'mat.powercell', qty: 1 }]; } else ev.left = [{ def: 'mat.powercell', qty: 1 }]; }
+    else { const room = state.ship.cargoMax - cargoUsed(state); if (room >= 1) { addItem(state, 'mat.powercell', 1, { origin: 'found', q: 2 }); ev.found = [{ def: 'mat.powercell', qty: 1 }]; } else ev.left = [{ def: 'mat.powercell', qty: 1 }]; }
     const more = ev.charted ? spotPois(state, 'charts') : [];
     return [ev].concat(more);
   }
@@ -506,7 +506,7 @@
     const p = poiById(state, act.poiId), ev = { type: 'skimmed', name: p ? p.name : '', found: [], check: act.line || null };
     if (act.find) {
       const deep = sectorOf(state).depth >= 2 && roll(state) < 0.15, def = deep ? 'mat.fogpearl' : 'mat.luminite';
-      if (lockerUsed(state) < STORE.captainMax) { addItem(state, def, 1, { origin: 'found', q: 2, cond: 100 }); ev.found.push({ def, qty: 1 }); }
+      if (lockerUsed(state) < STORE.captainMax) { addItem(state, def, 1, { origin: 'found', q: 2 }); ev.found.push({ def, qty: 1 }); }
     }
     if (act.bad) { const d = NEB.skim.dmg; ev.dmg = Math.max(1, Math.round((d[0] + Math.floor(roll(state) * (d[1] - d[0] + 1))) * (act.mul == null ? 1 : act.mul))); state.ship.hull = Math.max(0, state.ship.hull - ev.dmg); }
     return [ev];
@@ -847,7 +847,7 @@
   const GIFT_WINDOW = 1800;   // game seconds; repeated gifts of the same kind inside it count for less
 
   // ---------- 0.6.0: one item model — everything material is an item ----------
-  // A catalog of templates (ITEM_DEFS) and instances in state.items: { id, def, qty, q, cond, origin, owner, t, keepsake? }.
+  // A catalog of templates (ITEM_DEFS) and instances in state.items: { id, def, qty, q, origin, owner, t, keepsake? }.
   // Identical things stack (same template, owner, quality, condition, origin). Owners: the ship's hold, the captain's
   // locker, her things. Where a thing goes is decided by its template (ore → hold, gifts → locker), never by hand.
   // Names, prices and the balance of 0.5 are kept: the ore and gift templates come from ORES and ITEMS.
@@ -896,7 +896,7 @@
   }
 
   // ---------- 0.6.2: loot — what can be found, where; every material has at least two sources (stations count) ----------
-  // n: how many, depth: from what sector depth; q / cond: the quality and condition such a find usually has.
+  // n: how many, depth: from what sector depth; cond: the wear roll — under WORN_Q the find is a step rougher (0.15.3).
   const LOOT = {
     drill:    [{ def: 'mat.iridium', depth: 2, stab: 1, chance: 0.08 }, { def: 'mat.luminite', depth: 3, stab: 2, chance: 0.04 }],   // per drill cycle on unstable rock
     wreck:    { picks: [1, 2], cond: [35, 90], items: [
@@ -964,16 +964,18 @@
     const pool = (adult ? FOUND.adultThings : FOUND.things).filter(t => (!t.from || t.from.includes(source)) && (t.depth || 0) <= depth);
     if (!pool.length) return null;
     const t = pool[Math.floor(rnd() * pool.length)], C = CRAFT.cats[t.cat];
-    const qr = rnd(), q = qr < LOOT_Q[0] ? 1 : qr < LOOT_Q[1] ? 2 : 3;
-    const cond = L.cond[0] + Math.floor(rnd() * (L.cond[1] - L.cond[0] + 1));
+    const qr = rnd(), q = lootQ(qr, L.cond[0] + Math.floor(rnd() * (L.cond[1] - L.cond[0] + 1)));
     const value = Math.max(3, Math.round((FOUND.value[0] + rnd() * (FOUND.value[1] - FOUND.value[0]) + depth * 2) * [0, 0.7, 1, 1.3][q]));
     const def = 'craft.' + t.cat;
     if (full) return { def, qty: 1, name: t.name, left: true };
     const desc = source === 'pirates' ? 'Taken from a pirate ship.' : source === 'distress' ? 'Given by the crew you helped.' : 'Found in a wreck.';
-    addItem(state, def, 1, { unique: true, origin: 'found', owner: 'captain', q, cond, rarity: 0, value, name: t.name, desc, looks: t.looks,
+    addItem(state, def, 1, { unique: true, origin: 'found', owner: 'captain', q, rarity: 0, value, name: t.name, desc, looks: t.looks,
       tags: C.tags.concat(t.tags), named: true, en: { name: t.name, desc, looks: t.looks } });
     return { def, qty: 1, name: t.name };
   }
+  // 0.15.3: condition folded into quality — a find in poor shape (the source's wear roll under WORN_Q) is a step rougher
+  const WORN_Q = 75;
+  const lootQ = (qr, wear) => Math.max(1, (qr < LOOT_Q[0] ? 1 : qr < LOOT_Q[1] ? 2 : 3) - (wear < WORN_Q ? 1 : 0));
   // Roll the finds of one source into the ship (hold / locker by template). What does not fit stays behind, and says so.
   function rollLoot(state, source, depth, picksScale) {
     const L = LOOT[source], rnd = () => roll(state), found = [], left = [];
@@ -984,12 +986,11 @@
       let r = rnd() * total, e = pool[0];
       for (const x of pool) { r -= x.w; if (r < 0) { e = x; break; } }
       const n = e.n[0] + Math.floor(rnd() * (e.n[1] - e.n[0] + 1));
-      const qr = rnd(), q = qr < LOOT_Q[0] ? 1 : qr < LOOT_Q[1] ? 2 : 3;
-      const cond = L.cond[0] + Math.floor(rnd() * (L.cond[1] - L.cond[0] + 1));
+      const qr = rnd(), q = lootQ(qr, L.cond[0] + Math.floor(rnd() * (L.cond[1] - L.cond[0] + 1)));
       const D = ITEM_DEFS[e.def];
       const room = D.store === 'hold' ? (D.mass ? Math.floor((state.ship.cargoMax - cargoUsed(state)) / D.mass) : n) : STORE.captainMax - lockerUsed(state);
       const take = Math.max(0, Math.min(n, room));
-      if (take) addItem(state, e.def, take, { origin: 'found', q, cond });
+      if (take) addItem(state, e.def, take, { origin: 'found', q });
       if (take) found.push({ def: e.def, qty: take });
       if (n - take) left.push({ def: e.def, qty: n - take });
     }
@@ -1014,9 +1015,7 @@
     for (let i = 0; i < stacks && goods.length; i++) {
       const it = goods.splice(Math.floor(roll(state) * goods.length), 1)[0];
       const d = dmg[0] + Math.floor(roll(state) * (dmg[1] - dmg[0] + 1));
-      const before = it.cond;
-      it.cond = Math.max(10, it.cond - d);
-      if (it.cond !== before) hit.push({ def: it.def, cond: it.cond });
+      if (d >= WEAR.knock && (it.q || 2) > 1) { it.q = (it.q || 2) - 1; hit.push({ def: it.def, q: it.q }); }   // 0.15.3: a hard knock makes it a step rougher
     }
     // knocked stacks may now match others: put identical things back together
     const list = items(state), out = [];
@@ -1024,7 +1023,7 @@
     state.items = out;
     return hit;
   }
-  const WEAR = { hazard: { stacks: 1, dmg: [8, 20] }, fight: { per: 15, dmg: [6, 18] } };
+  const WEAR = { hazard: { stacks: 1, dmg: [8, 20] }, fight: { per: 15, dmg: [6, 18] }, knock: 14 };
 
   // ---------- 0.7.0: the workbench — honest craft ----------
   // The player puts 1-4 stacks on the bench and describes an idea in their own words. The model only maps the idea onto
@@ -1034,7 +1033,7 @@
   const CRAFT = {
     max: 4, nameMax: 40, descMax: 160, looksMax: 160,
     cats: {
-      jewelry:    { name: 'jewellery',      kind: 'accessory', slot: 'accessory', dc: 12, time: 60, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery'], base: {}, takes: ['crit', 'survey', 'speechcraft'] },
+      jewelry:    { name: 'jewellery',      kind: 'accessory', slot: 'accessory', dc: 12, time: 60, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery'], base: {}, takes: ['survey', 'speechcraft', 'combat'] },
       top:        { name: 'top',            kind: 'clothing',  slot: 'top',       dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
       bottom:     { name: 'trousers or skirt', kind: 'clothing', slot: 'bottom',  dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
       lingerie:   { name: 'lingerie',       kind: 'clothing',  slot: 'underwear', dc: 13, time: 70, need: [{ tags: ['fabric', 'soft'], mode: 'all', n: 1 }], tags: ['clothing', 'lingerie', 'explicit'], adult: true },
@@ -1048,14 +1047,14 @@
       treat:      { name: 'treat',          kind: 'consumable',                   dc: 8,  time: 40, need: [{ tags: ['food'], n: 1 }], tags: ['food'] },
       sculpture:  { name: 'sculpture',      kind: 'decor',                        dc: 9,  time: 50, need: [{ tags: null, n: 1 }], tags: ['art'] },
       // 0.12.1: gear — what it can give comes from its materials (TAG_STAT), only in the stats its kind takes
-      melee:      { name: 'melee weapon',   kind: 'weapon',    slot: 'weapon',    dc: 13, time: 90,  need: [{ tags: ['metal'], n: 1 }, { tags: ['leather', 'flexible', 'fabric'], n: 1 }], tags: ['weapon', 'melee'], base: { power: 3 }, takes: ['power', 'crit', 'aim'] },
-      gun:        { name: 'gun',            kind: 'weapon',    slot: 'weapon',    dc: 15, time: 120, need: [{ tags: ['metal'], n: 1 }, { tags: ['tech'], n: 1 }], tags: ['weapon', 'gun'], base: { power: 3, aim: 1 }, takes: ['power', 'aim', 'crit'] },
+      melee:      { name: 'melee weapon',   kind: 'weapon',    slot: 'weapon',    dc: 13, time: 90,  need: [{ tags: ['metal'], n: 1 }, { tags: ['leather', 'flexible', 'fabric'], n: 1 }], tags: ['weapon', 'melee'], base: { power: 3 }, takes: ['power', 'combat'] },
+      gun:        { name: 'gun',            kind: 'weapon',    slot: 'weapon',    dc: 15, time: 120, need: [{ tags: ['metal'], n: 1 }, { tags: ['tech'], n: 1 }], tags: ['weapon', 'gun'], base: { power: 3, combat: 5 }, takes: ['power', 'combat'] },
       shield:     { name: 'shield',         kind: 'armor',     slot: 'offhand',   dc: 12, time: 80,  need: [{ tags: ['metal'], n: 2 }], tags: ['shield', 'sturdy'], base: { armor: 3 }, takes: ['armor', 'dodge'] },
       helmet:     { name: 'helmet',         kind: 'armor',     slot: 'helmet',    dc: 12, time: 70,  need: [{ tags: ['metal'], n: 1 }, { tags: ['flexible', 'fabric'], n: 1 }], tags: ['helmet', 'work'], base: { armor: 1, air: 5 }, takes: ['armor', 'air', 'survey'] },
       gloves:     { name: 'gloves',         kind: 'armor',     slot: 'hands',     dc: 11, time: 60,  need: [{ tags: ['leather', 'fabric', 'flexible'], n: 1 }], tags: ['gloves', 'work'], base: {}, takes: ['dodge', 'armor', 'survey', 'engineering'] },
       pack:       { name: 'pack',           kind: 'armor',     slot: 'back',      dc: 12, time: 80,  need: [{ tags: ['fabric', 'leather', 'flexible'], n: 2 }], tags: ['pack', 'work'], base: { air: 5 }, takes: ['air', 'armor', 'piloting'] },
-      ring:       { name: 'ring or implant', kind: 'accessory', slot: 'ring',   dc: 13, time: 60,  need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'ring'], base: { aim: 1 }, takes: ['crit', 'aim', 'survey', 'piloting', 'speechcraft', 'engineering'] },
-      amulet:     { name: 'amulet',         kind: 'accessory', slot: 'neck',      dc: 12, time: 60,  need: [{ tags: ['crystal', 'gem', 'metal'], n: 1 }], tags: ['jewellery', 'amulet'], base: { survey: 2 }, takes: ['crit', 'survey', 'speechcraft', 'piloting'] },
+      ring:       { name: 'ring or implant', kind: 'accessory', slot: 'ring',   dc: 13, time: 60,  need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'ring'], base: { combat: 5 }, takes: ['combat', 'survey', 'piloting', 'speechcraft', 'engineering'] },
+      amulet:     { name: 'amulet',         kind: 'accessory', slot: 'neck',      dc: 12, time: 60,  need: [{ tags: ['crystal', 'gem', 'metal'], n: 1 }], tags: ['jewellery', 'amulet'], base: { survey: 2 }, takes: ['survey', 'speechcraft', 'piloting', 'combat'] },
       tool:       { name: 'tool',           kind: 'gadget',    slot: 'tool',      dc: 12, time: 80,  need: [{ tags: ['metal'], n: 1 }, { tags: ['tech'], n: 1 }], tags: ['tool', 'work'], base: { survey: 3, engineering: 3 }, takes: ['survey', 'engineering', 'power'] },
       belt:       { name: 'belt',           kind: 'armor',     slot: 'belt',      dc: 10, time: 50,  need: [{ tags: ['leather', 'fabric'], n: 1 }], tags: ['belt', 'work'], base: {}, takes: ['dodge', 'survey', 'engineering'], pockets: 3 },
       // 0.14.1 (owner 05.12): one category per slot, as in life; a dress always takes top and bottom
@@ -1065,9 +1064,9 @@
       dress:      { name: 'dress',          kind: 'clothing',  slot: 'top', slots: ['top', 'bottom'], dc: 12, time: 90, need: [{ tags: ['fabric', 'soft', 'leather'], n: 2 }], tags: ['clothing', 'dress'] },
       outerwear:  { name: 'jacket or coat', kind: 'clothing',  slot: 'outer',     dc: 12, time: 90, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing', 'outer'], base: {}, takes: ['armor', 'air'] },
       headwear:   { name: 'headwear',       kind: 'clothing',  slot: 'head',      dc: 10, time: 50, need: [{ tags: ['fabric', 'leather', 'metal', 'crystal'], n: 1 }], tags: ['clothing', 'headwear'], base: {}, takes: ['survey'] },
-      earrings:   { name: 'earrings',       kind: 'accessory', slot: 'ears',      dc: 12, time: 50, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery', 'earrings'], base: {}, takes: ['crit', 'survey', 'speechcraft'] },
-      bracelet:   { name: 'bracelet',       kind: 'accessory', slot: 'wrist',     dc: 11, time: 50, need: [{ tags: ['crystal', 'metal', 'gem', 'leather'], n: 1 }], tags: ['jewellery', 'bracelet'], base: {}, takes: ['crit', 'aim', 'speechcraft'] },
-      piercing:   { name: 'piercing',       kind: 'accessory', slot: 'piercing',  dc: 12, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing'], base: {}, takes: ['crit', 'survey'] },
+      earrings:   { name: 'earrings',       kind: 'accessory', slot: 'ears',      dc: 12, time: 50, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery', 'earrings'], base: {}, takes: ['survey', 'speechcraft', 'combat'] },
+      bracelet:   { name: 'bracelet',       kind: 'accessory', slot: 'wrist',     dc: 11, time: 50, need: [{ tags: ['crystal', 'metal', 'gem', 'leather'], n: 1 }], tags: ['jewellery', 'bracelet'], base: {}, takes: ['combat', 'speechcraft', 'survey'] },
+      piercing:   { name: 'piercing',       kind: 'accessory', slot: 'piercing',  dc: 12, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing'], base: {}, takes: ['survey', 'combat'] },
       nipplepierce:   { name: 'nipple piercing', kind: 'accessory', slot: 'nipples', dc: 12, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing', 'explicit', 'intimate'], adult: true },
       intimatepierce: { name: 'intimate piercing', kind: 'accessory', slot: 'intimate', dc: 13, time: 40, need: [{ tags: ['metal', 'crystal', 'gem'], n: 1 }], tags: ['jewellery', 'piercing', 'explicit', 'intimate'], adult: true },
       // 0.8.1, 18+ only
@@ -1302,7 +1301,7 @@
     const atMax = used.reduce((t, u) => t + (itemRarity(u.x) === maxR ? u.qty : 0), 0);
     const rarity = units && atMax * 2 >= units ? maxR : Math.max(0, maxR - 1);
     const q = units ? Math.max(1, Math.min(3, Math.round(used.reduce((t, u) => t + (u.x.q || 2) * u.qty, 0) / units))) : 2;
-    const matValue = used.reduce((t, u) => t + (u.x.unique ? (u.x.value || 1) : unitValue(u.x.def, u.x.q, u.x.cond)) * u.qty, 0);
+    const matValue = used.reduce((t, u) => t + (u.x.unique ? (u.x.value || 1) : unitValue(u.x.def, u.x.q)) * u.qty, 0);
     const lvl = craftLevel(state), help = state.companion ? crewHelp(state) : 0;
     const extra = [{ v: help >= 0.6 ? 2 : help >= 0.3 ? 1 : 0, label: 'her help' }].filter(x => x.v);   // 0.12.0: the skill comes from Craftsmanship
     const mods = skillMods(state, 'engineering').concat(extra).filter(x => x.v);
@@ -1335,7 +1334,7 @@
     const used = [];
     for (const u of v.use) {
       const x = items(state).find(y => y.id === u.id);
-      used.push({ def: x.def, qty: u.qty, q: x.q, cond: x.cond, origin: x.origin, owner: x.owner, unique: x.unique ? Object.assign({}, x, { qty: 1 }) : null });
+      used.push({ def: x.def, qty: u.qty, q: x.q, origin: x.origin, owner: x.owner, unique: x.unique ? Object.assign({}, x, { qty: 1 }) : null });
       x.qty -= u.qty;
     }
     state.items = items(state).filter(x => x.qty > 0);
@@ -1360,13 +1359,13 @@
       for (const u of job.used) { const k = Math.min(lose, u.qty); lose -= k; if (u.qty - k) back.push(Object.assign({}, u, { qty: u.qty - k })); }
       for (const u of back) {
         if (u.unique) { const it = Object.assign({}, u.unique); it.id = (state.itemSeq = (state.itemSeq || 0) + 1); items(state).push(it); }
-        else addItem(state, u.def, u.qty, { q: u.q, cond: u.cond, origin: u.origin, owner: u.owner });
+        else addItem(state, u.def, u.qty, { q: u.q, origin: u.origin, owner: u.owner });
       }
       events.push({ type: 'crafted', outcome: 'fail', cat: job.cat, line: craftLine(job), returned: back.map(u => ({ def: u.def, qty: u.qty })) });
       return events;
     }
     const main = job.used.slice().sort((a, b) => b.qty - a.qty)[0];
-    const it = addItem(state, 'craft.' + job.cat, 1, { unique: true, origin: 'crafted', owner: 'captain', q: job.q, cond: 100, rarity: job.rarity, tags: job.tags, value: job.value,
+    const it = addItem(state, 'craft.' + job.cat, 1, { unique: true, origin: 'crafted', owner: 'captain', q: job.q, rarity: job.rarity, tags: job.tags, value: job.value,
       name: `Handmade ${C.name}`, desc: `Made at the workbench from ${job.used.map(u => u.unique ? u.unique.name : ITEM_DEFS[u.def].name).join(', ')}.`, looks: null,
       madeBy: 'captain', helped: !!job.help, idea: job.idea, named: false, mainMat: main ? main.def : null, master: job.outcome === 'crit' || undefined });
     events.push({ type: 'crafted', outcome: job.outcome, cat: job.cat, itemId: it.id, line: craftLine(job), q: job.q, help: job.help });
@@ -1406,7 +1405,8 @@
       bench: items(state).filter(x => x.owner !== 'her').map(x => ({ id: x.id, name: itemName(x), qty: x.qty, tags: itemTagsOf(x), rarity: itemRarity(x), owner: x.owner })) };
   }
   const TRADE = { makes: 0.8, needs: 1.25, stock: [3, 8], rareStock: [1, 2], restock: 600, giftSell: 0.5,
-    quality: [0.6, 0.8, 1, 1.3, 1.7], cond: c => 0.3 + 0.7 * Math.max(0, Math.min(100, c)) / 100 };
+    quality: [0.6, 0.8, 1, 1.3, 1.7] };
+  const OLD_COND = c => 0.3 + 0.7 * Math.max(0, Math.min(100, c)) / 100;   // the price of a pre-0.15.3 condition, for migration
   // A station's type comes from the seed: the home sector is always a mining station, so 0.5 runs stay as they were.
   function stationType(state, sectorId) {
     const id = sectorId == null ? state.sector : sectorId;
@@ -1418,7 +1418,7 @@
   const OWNER_OF = { hold: 'ship', captain: 'captain' };
 
   function items(state) { if (!state.items) { state.items = []; state.itemSeq = state.itemSeq || 0; } return state.items; }
-  const stackKey = i => i.unique ? 'u' + i.id : [i.def, i.owner, i.q, i.cond, i.origin].join('|');
+  const stackKey = i => i.unique ? 'u' + i.id : [i.def, i.owner, i.q, i.origin].join('|');
   // A crafted thing carries its own name, description, look, tags, rarity and value; a catalog thing takes them from ITEM_DEFS.
   function itemName(x) { return (x && x.name) || (ITEM_DEFS[x.def] || {}).name || x.def; }
   // 0.14.0: a thing worn as an intimate piercing is explicit whatever it was made as
@@ -1432,7 +1432,7 @@
     const D = ITEM_DEFS[def];
     qty = Math.floor(qty);
     if (!D || !(qty > 0)) return null;
-    const it = Object.assign({ def, q: 2, cond: 100, origin: 'bought', owner: OWNER_OF[D.store] || 'captain' }, extra || {}, { qty });
+    const it = Object.assign({ def, q: 2, origin: 'bought', owner: OWNER_OF[D.store] || 'captain' }, extra || {}, { qty });
     const list = items(state);
     const same = it.owner !== 'her' && !it.unique && list.find(x => !x.unique && stackKey(x) === stackKey(it));
     if (same) { same.qty += qty; return same; }
@@ -1465,7 +1465,7 @@
   function inventoryView(state) {
     const stack = x => {
       const D = ITEM_DEFS[x.def] || {};
-      return { id: x.id, def: x.def, name: itemName(x), desc: x.desc || D.desc || null, looks: x.looks || null, kind: D.kind, qty: x.qty, q: x.q, cond: x.cond, origin: x.origin, tags: itemTagsOf(x),
+      return { id: x.id, def: x.def, name: itemName(x), desc: x.desc || D.desc || null, looks: x.looks || null, kind: D.kind, qty: x.qty, q: x.q, origin: x.origin, tags: itemTagsOf(x),
         rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x),
         value: D.ore ? price(state, D.ore) : itemPrice(state, x, 0), shop: D.shop || null, ore: D.ore || null, keep: D.ore ? keepOf(state, D.ore) : 0 };
     };
@@ -1582,7 +1582,7 @@
     const capped = !ch.length && limitTag(state, ['affinity']);
     if (treat) { if (it.unique) state.items = items(state).filter(x => x !== it); }   // eaten
     else if (it.unique) { it.owner = 'her'; it.keepsake = true; it.placed = false; it.givenAt = Math.floor(state.time); }
-    else addItem(state, it.def, 1, { origin: 'given', owner: 'her', keepsake: true, q: it.q, cond: it.cond });
+    else addItem(state, it.def, 1, { origin: 'given', owner: 'her', keepsake: true, q: it.q });
     pruneWardrobe(state);
     const wear = !treat && it.unique && slotOf(it) ? wearDecision(state, it) : null;   // 0.8.0: does she put it on?
     c.gifts.push({ item: null, t: state.time, tags: meaningful.length ? meaningful : tags });
@@ -1860,16 +1860,17 @@
     const r = w.on ? askToWear(state, x.id) : askTakeOff(state, x.id);
     return r.ok ? r : null;
   }
-  // 0.8.1: what the gear does (small, capped): armour on her — a shorter injury and less fight stress; work clothes on her —
-  // a little more help; armour on the captain — a fracture burst hits a little softer; work clothes on him — a little faster drilling.
-  const GEAR = { injury: 0.5, fightStress: 0.5, herWorkHelp: 0.03, burst: 0.85, drillTime: 0.95 };
+  // 0.8.1: what the gear does by its style: work clothes on her — a little more help; work clothes on him — a little faster
+  // drilling. 0.15.3: what armour did by its tag is now the Armour stat (armorMul); a tool with Power drills faster still.
+  const GEAR = { herWorkHelp: 0.03, drillTime: 0.95, toolPower: 0.01, toolMin: 0.85 };
   // ---------- 0.12.1: what a thing does — stats from its kind, materials and quality ----------
   // The code computes them: a kind gives a base and takes only some stats; each material tag adds what it is good for;
   // quality (rough 0.75, decent 1, fine 1.25, a masterpiece +0.25) and rarity (+10% a step) scale it. Skills are points.
-  const STAT = { armor: 'Armour', aim: 'Aim', power: 'Power', crit: 'Crit', dodge: 'Dodge', air: 'Air' };
+  // 0.15.3: four stats, each with a use in several places; aim and crit are gone — crystal, gem, tech and rings give skill points
+  const STAT = { armor: 'Armour', power: 'Power', dodge: 'Dodge', air: 'Air' };
   const TAG_STAT = {
-    metal: { armor: 1, power: 1 }, conductive: { power: 1, engineering: 2 }, energy: { power: 2 }, crystal: { crit: 1, aim: 1 }, gem: { crit: 1, speechcraft: 3 },
-    glowing: { survey: 3 }, tech: { engineering: 3, aim: 1 }, data: { survey: 2, piloting: 2 }, leather: { armor: 1, dodge: 1 }, fabric: { dodge: 1 },
+    metal: { armor: 1, power: 1 }, conductive: { power: 1, engineering: 2 }, energy: { power: 2 }, crystal: { combat: 3, survey: 2 }, gem: { survey: 2, speechcraft: 3 },
+    glowing: { survey: 3 }, tech: { engineering: 3, combat: 2 }, data: { survey: 2, piloting: 2 }, leather: { armor: 1, dodge: 1 }, fabric: { dodge: 1 },
     flexible: { dodge: 1, survey: 2 }, silk: { dodge: 1 }, water: { air: 3 }, sturdy: { armor: 1 },
   };
   const Q_MUL = [0, 0.75, 1, 1.25];
@@ -1880,7 +1881,6 @@
     for (const t of tags) for (const [k, v] of Object.entries(TAG_STAT[t] || {})) if (C.takes.includes(k)) raw[k] = (raw[k] || 0) + v;
     const mul = (Q_MUL[x.q || 2] + (x.master ? 0.25 : 0)) * (1 + 0.1 * itemRarity(x)), out = {};
     for (const [k, v] of Object.entries(raw)) { const n = Math.round(v * mul); if (n) out[k] = n; }
-    if (C.kind === 'weapon') out.dmg = C.slot === 'weapon' && D.craft === 'gun' ? (tags.includes('energy') || tags.includes('conductive') ? 'energy' : 'kinetic') : (tags.includes('metal') ? 'blade' : 'blunt');
     if (C.pockets) out.pockets = C.pockets;
     return out;
   }
@@ -1888,20 +1888,26 @@
     const W = wardrobe(state)[who] || {}, out = {};
     for (const id of new Set(Object.values(W))) {
       const it = items(state).find(x => x.id === id); if (!it) continue;
-      for (const [k, v] of Object.entries(itemStats(it))) { if (k === 'dmg') out.dmg = v; else out[k] = (out[k] || 0) + v; }
+      for (const [k, v] of Object.entries(itemStats(it))) out[k] = (out[k] || 0) + v;
     }
     return out;
   }
-  // "Armour +3", "Power +5 (blade)", "Mining +6" — one piece per stat, for the screen
+  // "Armour +3", "Power +5", "Survey +6" — one piece per stat, for the screen
   function statsText(st) {
     const out = [];
-    for (const k of Object.keys(STAT)) if (st[k]) out.push(k === 'power' && st.dmg ? `${STAT[k]} +${st[k]} (${st.dmg})` : `${STAT[k]} +${st[k]}`);
+    for (const k of Object.keys(STAT)) if (st[k]) out.push(`${STAT[k]} +${st[k]}`);
     for (const k of SKILL.list) if (st[k]) out.push(`${SKILL.names[k]} +${st[k]}`);
     if (st.pockets) out.push(`${st.pockets} pockets`);
     return out;
   }
   // the captain's skill as it works: what he has learnt plus what his gear gives
   function skillEff(state, k) { return Math.min(SKILL.max + 20, skillLv(state, k) + (gearStats(state, 'captain')[k] || 0)); }
+  // 0.15.3: a tool with Power drills faster (up to −15%)
+  function toolSpeed(state) {
+    const W = wardrobe(state).captain || {}, it = W.tool ? items(state).find(x => x.id === W.tool) : null;
+    return it ? Math.max(GEAR.toolMin, 1 - GEAR.toolPower * (itemStats(it).power || 0)) : 1;
+  }
+  const dodgeMul = (state, who) => Math.max(0.5, 1 - 0.05 * (gearStats(state, who).dodge || 0));   // 0.15.3: a hazard hurts less if you dodge
   const armorMul = (state, who) => Math.max(0.6, 1 - 0.04 * (gearStats(state, who).armor || 0));
   function wornTags(state, who) { const W = wardrobe(state)[who] || {}; return wornIds(W).map(id => items(state).find(x => x.id === id)).filter(Boolean).flatMap(itemTagsOf); }
   const wears = (state, who, tag) => wornTags(state, who).includes(tag);
@@ -2716,7 +2722,7 @@
       pr.n = Math.min(P.sessions, pr.n + (act.outcome === 'partial' ? 0.5 : 1));
       if (pr.n >= P.sessions && !pr.done) {
         pr.done = true;
-        if (A.project === 'player') { const it = addItem(state, 'craft.decor', 1, { unique: true, origin: 'crafted', owner: 'captain', q: 3, cond: 100, rarity: 2, value: 120, name: 'Restored record player', tags: ['decor', 'music', 'cosy', 'handmade'], named: true, looks: 'an old record player, polished and humming again' }); it.placed = items(state).filter(x => x.placed).length < DECOR.slots; }
+        if (A.project === 'player') { const it = addItem(state, 'craft.decor', 1, { unique: true, origin: 'crafted', owner: 'captain', q: 3, rarity: 2, value: 120, name: 'Restored record player', tags: ['decor', 'music', 'cosy', 'handmade'], named: true, looks: 'an old record player, polished and humming again' }); it.placed = items(state).filter(x => x.placed).length < DECOR.slots; }
         celebrate(state, 'a finished project');
       }
       projectStep = { n: pr.n, of: P.sessions, done: pr.done, name: P.name, result: P.result };
@@ -3357,7 +3363,7 @@
     gap: 90,                         // at least this many game seconds between encounters
     weights: { pirates: [2, 5, 5, 5], distress: [1, 2, 2, 2], wreck: [2, 2, 2, 2], meteors: [1, 1, 1, 2] },
     fleeFuel: 6, aroundFuel: 6, scanFuel: 2, searchFuel: 2, helpFuel: 4, helpO2: 10,
-    injury: 900, injuryCap: 50, tendedCap: 70,   // losing a fight injures her: energy capped for ~15 min of play (70 once the wound is tended)
+    injury: 900, injuryCap: 50, tendedCap: 70, boardHurt: 10,   // losing a fight injures her: energy capped for ~15 min of play (70 once the wound is tended)
     maxTurns: 10,
     heavy: 1.6,                      // a charged shot hits this much harder (telegraphed a turn ahead)
     boardAt: 0.2,                    // below 20% hull you are crippled and boarded
@@ -3563,6 +3569,7 @@
       trust: state.companion ? state.companion.rel.trust : null, auto: false, power: Object.assign({}, POWER.std) };
     cb.intent = nextIntent(cb);
     cb.sk = { combat: capSkill(state, 'combat'), piloting: capSkill(state, 'piloting') }; cb.eng = engHands(state);
+    const gs = gearStats(state, 'captain'); cb.gear = { ram: Math.min(10, gs.power || 0), dodge: Math.min(10, gs.dodge || 0) };   // 0.15.3: Power for the drill-ram, Dodge for evading
     cb.her = herCrew(state);
     cb.pend = [];
     return cb;
@@ -3667,7 +3674,7 @@
       case 'overcharge': { use('overcharge'); const v = 10 + 2 * (cb.eng || 0); you.shields = Math.min(you.shieldMax + v, you.shields + v); L.push(`Shields overcharged (+${v}).`); break; }
       case 'brace': use('brace'); brace = true; L.push('You brace for impact.'); break;
       case 'patch': { use('patch'); const v = 15 + 3 * (cb.eng || 0); you.hull = Math.min(you.hullMax, you.hull + v); L.push(`Emergency patch (+${v} hull).`); break; }
-      case 'ram': use('ram'); hit(foe, 20); dealt += 20; you.hull = Math.max(0, you.hull - 5); L.push('You ram them with the drill (20); it shakes you too (5).'); break;
+      case 'ram': { use('ram'); const v = 20 + ((cb.gear || {}).ram || 0); hit(foe, v); dealt += v; you.hull = Math.max(0, you.hull - 5); L.push(`You ram them with the drill (${v}); it shakes you too (5).`); break; }
       case 'analyze': use('analyze'); cb.analyze = true; L.push('You run a deep analysis of their hull.'); break;
       case 'flee': {
         const o = capRoll('piloting', moveDc(fleeChance(cb, help)));
@@ -3690,7 +3697,7 @@
         } else if (it.kind === 'charge') L.push(`They charge their ${foe.weapon.name}.`);
         else {
           const mult = it.kind === 'heavy' ? ENC.heavy : it.kind === 'ram' ? 1.5 : 1;
-          const p = 0.75 * (it.kind === 'ram' ? 1 : bandMul(foe.weapon.band, cb.band)) * (evade ? 0.5 : 1) * jam * (exposed ? SHIPCHK.exposed : 1) * POWER.foeHit[pw(cb).engines];
+          const p = 0.75 * (it.kind === 'ram' ? 1 : bandMul(foe.weapon.band, cb.band)) * (evade ? Math.max(0.3, 0.5 - 0.02 * ((cb.gear || {}).dodge || 0)) : 1) * jam * (exposed ? SHIPCHK.exposed : 1) * POWER.foeHit[pw(cb).engines];
           const s = strike(rnd, foe.weapon.dmg * mult * (brace ? 0.6 : 1), Math.min(0.95, p), 0);
           if (s.dmg) hit(you, s.dmg);
           if (it.kind === 'ram') { hit(foe, 4); L.push(`They ram you: ${shotText(s)}; it costs them too (4).`); }
@@ -3886,7 +3893,7 @@
     state.ship.hull = Math.max(1, cb.you.hull);
     const res = { fight: cb.over, log: cb.log.slice(), lines: [] };
     const c = state.companion;
-    if (c) { stressAdd(state, 8 * (wears(state, 'her', 'armour') ? GEAR.fightStress : 1)); energyAdd(state, -10); }
+    if (c) { stressAdd(state, 8 * armorMul(state, 'her')); energyAdd(state, -10); }
     if (cb.over === 'won' || cb.over === 'foeFled') {
       const loot = Math.round((30 + 25 * enc.depth) * (cb.over === 'won' ? 1 : 0.5));
       state.credits += loot;
@@ -3905,8 +3912,10 @@
       state.credits -= lostCr;
       state.ship.hull = Math.max(state.ship.hull, 10);
       res.lines.push(`Boarded: they took ${lostUnits} units of cargo and ${lostCr} credits.`);
+      const bd = body(state), hit = Math.min(Math.max(0, Math.round(bd.hp) - 1), Math.round(ENC.boardHurt * armorMul(state, 'captain')));   // 0.15.3: Armour softens the blow
+      if (hit > 0) { bd.hp -= hit; res.lines.push(`You were roughed up when they came aboard: −${hit} health.`); }
       if (c) {
-        c.injury = { until: state.time + ENC.injury * (wears(state, 'her', 'armour') ? GEAR.injury : 1) * (hasRoom(state, 'medbay') ? 0.5 : 1) };
+        c.injury = { until: state.time + ENC.injury * armorMul(state, 'her') * (hasRoom(state, 'medbay') ? 0.5 : 1) };
         energyAdd(state, -40);
         stressAdd(state, 20);
         res.lines.push(`${companionName(state)} is hurt: her energy stays low for a while.`);
@@ -4020,9 +4029,9 @@
   // The belt: consumables bought at any station, kept in the locker. A fight lets you use as many as the belt has
   // pockets (one without a belt).
   const KIT = {
-    medkit:  { name: 'Medkit', price: 40, desc: 'Closes a wound in the middle of a fight: up to +12 health.', heal: 12 },
-    grenade: { name: 'Frag grenade', price: 55, desc: 'Hits everyone in one row. Tech decides how well it lands.', dmg: 7 },
-    stim:    { name: 'Combat stim', price: 35, desc: '+2 to every roll for three turns.', bonus: 2, turns: 3 },
+    medkit:  { name: 'Medkit', price: 40, desc: 'Up to +12 health in a fight or a wreck; aboard, it halves the time a wound needs, yours or hers.', heal: 12, cut: 0.5 },
+    grenade: { name: 'Frag grenade', price: 55, desc: 'Hits everyone in one row; in a wreck it blasts a jammed door or a fire. Engineering decides how well it lands.', dmg: 7 },
+    stim:    { name: 'Combat stim', price: 35, desc: '+2 to every roll for three turns, in a fight or a wreck.', bonus: 2, turns: 3 },
   };
   for (const [k, it] of Object.entries(KIT)) ITEM_DEFS['kit.' + k] = { kind: 'consumable', name: it.name, desc: it.desc, tags: ['kit'], rarity: 0, mass: 0, value: it.price, store: 'captain', kit: k };
   function buyKit(state, k) {
@@ -4034,6 +4043,23 @@
     state.credits -= it.price;
     addItem(state, 'kit.' + k, 1, { origin: 'bought', owner: 'captain' });
     return { ok: true, events: [{ type: 'bought', item: 'kit.' + k }] };
+  }
+  // 0.15.3: a medkit aboard — no roll, nothing at stake: it heals and halves what is left of a wound (yours or hers)
+  function useMedkit(state, who) {
+    if (state.encounter || state.sortie) return fail('Use it from the fight screen.');
+    if (!countItem(state, 'kit.medkit', 'captain')) return fail('No medkit in your locker.');
+    if (who === 'her') {
+      if (!state.companion || !injured(state)) return fail('She is not hurt.');
+      const c = state.companion; takeItem(state, 'kit.medkit', 1, 'captain');
+      c.injury.until = state.time + (c.injury.until - state.time) * KIT.medkit.cut; c.injury.tended = true;
+      return { ok: true, events: [{ type: 'medkit', who: 'her', left: Math.ceil((c.injury.until - state.time) / 60) }] };
+    }
+    const b = body(state);
+    if (!wounded(state) && b.hp >= bodyMax(state)) return fail('You are not hurt.');
+    takeItem(state, 'kit.medkit', 1, 'captain');
+    if (wounded(state)) b.wound.until = state.time + (b.wound.until - state.time) * KIT.medkit.cut;
+    const was = b.hp; b.hp = Math.min(bodyMax(state), b.hp + KIT.medkit.heal);
+    return { ok: true, events: [{ type: 'medkit', who: 'captain', heal: Math.round(b.hp - was), left: wounded(state) ? Math.ceil((b.wound.until - state.time) / 60) : 0 }] };
   }
   const pocketsOf = state => Math.max(1, gearStats(state, 'captain').pockets || 0);
 
@@ -4072,8 +4098,8 @@
   function captainArms(state) {
     const W = wardrobe(state).captain || {}, it = W.weapon ? items(state).find(x => x.id === W.weapon) : null;
     const cat = it ? (ITEM_DEFS[it.def] || {}).craft : null, st = gearStats(state, 'captain');
-    return { gun: cat === 'gun', melee: cat === 'melee', name: it ? itemName(it) : null, power: st.power || 0, aim: st.aim || 0, crit: st.crit || 0,
-      armor: st.armor || 0, dodge: st.dodge || 0, dmgType: st.dmg || null };
+    return { gun: cat === 'gun', melee: cat === 'melee', name: it ? itemName(it) : null, power: st.power || 0,
+      armor: st.armor || 0, dodge: st.dodge || 0 };
   }
   function newFoot(state, o) {
     const r = mulberry32(hash32(state.seed, 'foot', o.key));
@@ -4086,7 +4112,7 @@
     if (c && !injured(state) && o.her !== 0) {
       const hs = gearStats(state, 'her');
       us.push({ id: 'her', side: 'us', who: 'her', name: companionName(state), row: 1, hp: o.her || FOOT.her.hp, max: FOOT.her.hp, armor: hs.armor || 0, dodge: hs.dodge || 0,
-        power: hs.power || 0, aim: hs.aim || 0, state: 'up', cd: {}, cover: 0 });
+        power: hs.power || 0, state: 'up', cd: {}, cover: 0 });
     }
     const f = { where: o.where, depth: o.depth, turn: 1, us, foes: crew, room, pockets: pocketsOf(state), used: 0, stim: 0, dark: 0, weak: {}, log: [], over: null, start: Math.round(b.hp) };
     f.log.push(o.intro || (crew.length === 1 ? 'You go in. One of them waits inside.' : `You go in. ${crew.length} of them wait inside.`));
@@ -4171,9 +4197,9 @@
     const inFront = frontOf(f.us).includes(me);
     if (arms.gun) {
       const dmg = FOOT.gun + arms.power + (hasPerk(state, 'combat', 'killer') ? 2 : 0);
-      add('shoot', 'Shoot', `${dmg} dmg`, null, { targets: tgt(false, [{ v: arms.aim, label: 'aim' }]), dmg, skill: 'combat', gun: true });
+      add('shoot', 'Shoot', `${dmg} dmg`, null, { targets: tgt(false, []), dmg, skill: 'combat', gun: true });
       add('aimed', 'Aimed shot', `${Math.round(dmg * FOOT.aimedMul)} dmg, +${FOOT.aimedMod}`, f.us[0].cd.aimed ? `Ready in ${f.us[0].cd.aimed} turn${f.us[0].cd.aimed === 1 ? '' : 's'}.` : null,
-        { targets: tgt(false, [{ v: arms.aim + FOOT.aimedMod, label: 'aim' }]), dmg: Math.round(dmg * FOOT.aimedMul), skill: 'combat', gun: true, cd: FOOT.cd.aimed });
+        { targets: tgt(false, [{ v: FOOT.aimedMod, label: 'aim' }]), dmg: Math.round(dmg * FOOT.aimedMul), skill: 'combat', gun: true, cd: FOOT.cd.aimed });
     }
     const sdmg = (arms.melee ? FOOT.melee + arms.power : arms.gun ? FOOT.butt : FOOT.unarmed + Math.floor(arms.power / 2)) + (hasPerk(state, 'combat', 'killer') ? 2 : 0);
     add('strike', arms.melee ? 'Strike' : arms.gun ? 'Gun butt' : 'Punch', `${sdmg} dmg`, inFront ? null : 'Only from the front row.', { targets: tgt(true, []), dmg: sdmg, skill: 'combat' });
@@ -4205,15 +4231,14 @@
     const act = footActions(state).find(a => a.id === action);
     if (!act) return fail('Not possible now.');
     if (act.reason) return fail(act.reason);
-    const L = [], me = f.us[0], arms = captainArms(state), checks = [];
+    const L = [], me = f.us[0], checks = [];
     me.cover = 0;
     if (act.targets) {
       const t = act.targets.find(x => x.id === targetId) || act.targets[0];
       if (!t) return fail('Nobody to hit.');
       const foe = unit(f, t.id);
-      const mods = footMods(state, f, foe).concat(action === 'strike' ? [] : [{ v: arms.aim + (action === 'aimed' ? FOOT.aimedMod : 0), label: 'aim' }]);
+      const mods = footMods(state, f, foe).concat(action === 'aimed' ? [{ v: FOOT.aimedMod, label: 'aim' }] : []);
       const ck = check(state, act.skill, t.dc, mods, { what: action });
-      if (arms.crit && ck.outcome === 'success' && ck.d20 >= 20 - arms.crit) ck.outcome = 'crit';
       checks.push(ck.line);
       const mul = GRADE_MUL[ck.outcome];
       if (mul) { const got = hurt(f, foe, act.dmg * mul, L); L.push(`${ck.outcome === 'crit' ? 'A clean hit' : ck.outcome === 'partial' ? 'A graze' : 'You hit'}: ${foe.name} −${got}.`); }
@@ -4350,7 +4375,7 @@
     }
     // fire: she shoots whoever threatens the captain most (the old rule, unchanged)
     const dc = defenceOf(f, t) + (t.row === 1 && frontOf(f.foes).length && !frontOf(f.foes).includes(t) ? FOOT.back : 0);
-    const d20 = 1 + Math.floor(roll(state) * 20), out = grade(d20, d20 + FOOT.her.mod + (h.aim || 0) + (f.weak[t.id] || 0) - (grumble ? SHIPCHK.grumble : 0), dc, 20), mul = GRADE_MUL[out];
+    const d20 = 1 + Math.floor(roll(state) * 20), out = grade(d20, d20 + FOOT.her.mod + (f.weak[t.id] || 0) - (grumble ? SHIPCHK.grumble : 0), dc, 20), mul = GRADE_MUL[out];
     if (mul) { const got = hurt(f, t, (FOOT.her.dmg + (h.power || 0)) * mul, L); L.push(`${name}'s drones hit ${t.name}: −${got}.`); }
     else L.push(`${name}'s drones miss ${t.name}.`);
   }
@@ -4412,7 +4437,7 @@
     }
     const h = f.us[1];
     if (c && h && h.hp <= 0) {
-      c.injury = { until: state.time + ENC.injury * (wears(state, 'her', 'armour') ? GEAR.injury : 1) * (hasRoom(state, 'medbay') ? 0.5 : 1) };
+      c.injury = { until: state.time + ENC.injury * armorMul(state, 'her') * (hasRoom(state, 'medbay') ? 0.5 : 1) };
       energyAdd(state, -30); stressAdd(state, 15);
       lines.push(`${companionName(state)} is hurt.`);
     } else if (c && h) { stressAdd(state, 6); energyAdd(state, -8); }
@@ -4464,7 +4489,7 @@
   const SORTIE = { o2: 8, air: 60, move: 2, search: 4, hazard: 3, sec: 4, carry: 2, cols: 5, rows: 4,
     size: { 'ore hauler': [13, 16], 'mining cutter': [10, 12], courier: [8, 10], 'private yacht': [10, 13], 'survey skiff': [8, 10] },
     scav: { free: 14, per: 0.0012, max: 0.06, lock: 0.5 }, strip: [2, 3, 5], out: 8,
-    droneDc: 10, fixDc: 1, searchDc: 11, herSearchDc: 11, medDc: 8, carryTrust: 3 };
+    droneDc: 10, fixDc: 1, searchDc: 11, herSearchDc: 11, medDc: 8, carryTrust: 3, blast: ['door', 'fire'] };
   const DECK = {
     airlock:     { name: 'Airlock', icon: '⇆', desc: 'Your ship is docked on the other side.' },
     corridor:    { name: 'Corridor', icon: '·', desc: 'A dark passage, cables hanging from the ceiling.' },
@@ -4652,21 +4677,35 @@
         add('go:' + j, lead ? `Storm the den: ${bossName(state, p)}` : `Storm: ${x.name}`, `⚔ ${x.guard.length} ${x.guard.length === 1 ? 'pirate' : 'pirates'} · the fight on foot`,
           down ? 'You cannot walk.' : s.carry ? 'Not while carrying someone.' : null, { room: j, guard: true });
       } else if (x.hazard && !R.clear) {
-        const H = HAZARD[x.hazard.k], ch = checkChance(state, H.skill, x.hazard.dc, []).ok;
+        const H = HAZARD[x.hazard.k], ch = checkChance(state, H.skill, x.hazard.dc, hazardMods(state, x.hazard.k)).ok;
         add('go:' + j, `${H.verb}`, `→ ${x.name} · 🎲 ${SKILL.names[H.skill]} ${pct(ch)} · ${cost + SORTIE.hazard} air`, down || s.carry ? (down ? 'You cannot walk.' : 'Not while carrying someone.') : null, { room: j, hazard: x.hazard.k, chance: ch });
       } else add('go:' + j, `Go: ${x.name}`, `${cost} air` + (j === 0 ? ' · the airlock' : roomDone(state, p, x) ? ' · searched' : ''), down ? 'You cannot walk.' : null, { room: j });
     }
     if (here.i && (DECK[here.kind].loot || DECK[here.kind].section)) {
       const gone = roomGone(state, p, here), done = roomDone(state, p, here);
       add('search', here.kind === 'reactor' ? 'Pull the power cell' : 'Search the room', done ? 'already searched' : gone ? 'stripped by scavengers' :
-        `🎲 ${here.kind === 'reactor' ? 'Engineering' : 'Survey'} ${pct(checkChance(state, here.kind === 'reactor' ? 'engineering' : 'survey', searchDc(state, here), []).ok)} · ${airOf(s, SORTIE.search)} air`,
+        `🎲 ${here.kind === 'reactor' ? 'Engineering' : 'Survey'} ${pct(checkChance(state, here.kind === 'reactor' ? 'engineering' : 'survey', searchDc(state, here), searchMods(state, here)).ok)} · ${airOf(s, SORTIE.search)} air`,
         done ? 'Already searched.' : gone ? 'Scavengers stripped it already.' : s.carry ? 'Not while carrying someone.' : down ? 'You cannot.' : null);
     }
     const kits = countItem(state, 'kit.medkit', 'captain');
-    if (kits) add('medkit', 'Medkit', `+${KIT.medkit.heal} health · ${pct(checkChance(state, 'engineering', SORTIE.medDc, []).ok)} · ×${kits}`, null);
+    if (kits) add('medkit', 'Medkit', `+${KIT.medkit.heal} health · ${pct(checkChance(state, 'engineering', SORTIE.medDc, sortieMods(state)).ok)} · ×${kits}`, null);
+    const stims = countItem(state, 'kit.stim', 'captain');   // 0.15.3: a stim and a grenade work in a wreck too
+    if (stims) add('stim', KIT.stim.name, `+${KIT.stim.bonus} to your rolls, ${KIT.stim.turns} turns · ×${stims}`, s.stim ? 'Already on a stim.' : null);
+    const nades = countItem(state, 'kit.grenade', 'captain');
+    if (nades) for (const j of here.links) {
+      const x = P.rooms[j], R = roomMem(D, j);
+      if (!R.seen || !x.hazard || R.clear || !SORTIE.blast.includes(x.hazard.k) || guarded(state, p, x, R)) continue;
+      add('blast:' + j, `Blast: ${HAZARD[x.hazard.k].name}`, `→ ${x.name} · 🎲 Engineering ${pct(checkChance(state, 'engineering', FOOT.kitDc.grenade, sortieMods(state)).ok)} · ×${nades}`,
+        down || s.carry ? 'Not now.' : null, { room: j });
+    }
     add('back', 'Back to the ship', `${backCost(state)} air · keep what you took`, null);
     return out;
   }
+  // 0.15.3: what helps the captain's rolls in a wreck — a stim; Power forces a jammed door and breaks crates open
+  const forceMod = state => Math.min(3, Math.floor((gearStats(state, 'captain').power || 0) / 3));
+  const sortieMods = state => [{ v: state.sortie && state.sortie.stim ? KIT.stim.bonus : 0, label: 'stim' }, { v: wounded(state) ? -BODY.woundRoll : 0, label: 'wound' }];
+  const hazardMods = (state, k) => sortieMods(state).concat(k === 'door' ? [{ v: forceMod(state), label: 'power' }] : []);
+  const searchMods = (state, x) => sortieMods(state).concat(x.kind !== 'reactor' ? [{ v: forceMod(state), label: 'power' }] : []);
   function searchDc(state, x) { return (x.kind === 'reactor' ? 13 : SORTIE.searchDc) + Math.floor(x.dist / 4) + Math.floor(sectorOf(state).depth / 2); }
   function sortieHerOpts(state) {
     const { s, p, P, D, here } = sortieCtx(state);
@@ -4786,26 +4825,37 @@
       } else if (guarded(state, p, x, R)) {
         s.storm = j; L.push(`You storm the ${x.name}.`);
       } else if (x.hazard && !R.clear) {
-        const Hz = HAZARD[x.hazard.k], ck = check(state, Hz.skill, x.hazard.dc, [], { what: x.hazard.k }); checks.push(ck.line);
+        const Hz = HAZARD[x.hazard.k], ck = check(state, Hz.skill, x.hazard.dc, hazardMods(state, x.hazard.k), { what: x.hazard.k }); checks.push(ck.line);
         air += SORTIE.hazard;
         if (ck.outcome === 'crit' || ck.outcome === 'success') { R.clear = true; s.here = j; L.push(`${Hz.name}: you get through. You are in the ${x.name}.`); }
-        else if (ck.outcome === 'partial') { R.clear = true; s.here = j; const got = Hz.hurt ? hurtCap(state, Hz.hurt / 2) : 0; air += Math.ceil(Hz.air / 2); L.push(`${Hz.name}: you get through, barely${got ? `, −${got} health` : ''}. You are in the ${x.name}.`); }
-        else { const k = ck.outcome === 'fumble' ? 1.5 : 1, got = Hz.hurt ? hurtCap(state, Hz.hurt * k) : 0; air += Math.round(Hz.air * k); L.push(`${Hz.name}: no good${got ? `, −${got} health` : ''}${Hz.air ? `, −${Math.round(Hz.air * k)} air` : ''}.`); }
+        else if (ck.outcome === 'partial') { R.clear = true; s.here = j; const got = Hz.hurt ? hurtCap(state, Hz.hurt / 2 * dodgeMul(state, 'captain')) : 0; air += Math.ceil(Hz.air / 2); L.push(`${Hz.name}: you get through, barely${got ? `, −${got} health` : ''}. You are in the ${x.name}.`); }
+        else { const k = ck.outcome === 'fumble' ? 1.5 : 1, got = Hz.hurt ? hurtCap(state, Hz.hurt * k * dodgeMul(state, 'captain')) : 0; air += Math.round(Hz.air * k); L.push(`${Hz.name}: no good${got ? `, −${got} health` : ''}${Hz.air ? `, −${Math.round(Hz.air * k)} air` : ''}.`); }
       } else { s.here = j; L.push(`You move into the ${x.name}.`); }
       if (H && H.at === 'with' && !H.up && s.carry) L.push(`You carry ${companionName(state)}.`);
     } else if (action === 'search') {
-      const sk = here.kind === 'reactor' ? 'engineering' : 'survey', ck = check(state, sk, searchDc(state, here), [], { what: 'search' }); checks.push(ck.line);
+      const sk = here.kind === 'reactor' ? 'engineering' : 'survey', ck = check(state, sk, searchDc(state, here), searchMods(state, here), { what: 'search' }); checks.push(ck.line);
       air = airOf(s, SORTIE.search);
       searchRoom(state, ctx, here, ck.outcome, L, 'You');
     } else if (action === 'medkit') {
       takeItem(state, 'kit.medkit', 1, 'captain');
-      const ck = check(state, 'engineering', SORTIE.medDc, [], { what: 'medkit' }); checks.push(ck.line);
+      const ck = check(state, 'engineering', SORTIE.medDc, sortieMods(state), { what: 'medkit' }); checks.push(ck.line);
       const b = body(state), heal = Math.round(KIT.medkit.heal * (GRADE_MUL[ck.outcome] || 0.25));
       const her = H && (!H.up || (H.hp / H.max < b.hp / bodyMax(state) && b.hp > bodyMax(state) / 2)) ? H : null;
       if (her) { const was = her.hp; her.hp = Math.min(her.max, her.hp + heal); if (her.hp > 0 && !her.up) { her.up = true; s.carry = null; L.push(`${companionName(state)} is back on her feet.`); } L.push(`Medkit on ${companionName(state)}: +${her.hp - was} health.`); }
       else { const was = b.hp; b.hp = Math.min(bodyMax(state), b.hp + heal); L.push(`Medkit on yourself: +${Math.round(b.hp - was)} health.`); }
       air = 1;
+    } else if (action === 'stim') {
+      takeItem(state, 'kit.stim', 1, 'captain'); s.stim = KIT.stim.turns; L.push('You jab the stim: everything sharpens.');
+    } else if (action.startsWith('blast:')) {   // 0.15.3: a grenade on a jammed door or a fire
+      const j = +action.slice(6), x = P.rooms[j], R = roomMem(D, j), Hz = HAZARD[x.hazard.k];
+      takeItem(state, 'kit.grenade', 1, 'captain');
+      const ck = check(state, 'engineering', FOOT.kitDc.grenade, sortieMods(state), { what: 'grenade' }); checks.push(ck.line);
+      if (GRADE_MUL[ck.outcome]) { R.clear = true; L.push(`The grenade goes off: ${Hz.name.toLowerCase()} is no more. The way to the ${x.name} is open.`); }
+      else if (ck.outcome === 'fumble') { const got = hurtCap(state, 4); L.push(`The grenade goes off too close: −${got} health.`); }
+      else L.push('The grenade goes off, but the way is still blocked.');
+      air = 1;
     }
+    if (s.stim && action !== 'stim') s.stim--;
     sortieSpend(state, air, events);
     if (s.evq && s.evq.length) { events.push(...s.evq); s.evq = []; }
     s.last = checks.concat(L); s.log.push(...s.last);
@@ -4869,7 +4919,7 @@
     }
     if (c && H) {
       if (!H.up || H.hp <= 0) {
-        c.injury = { until: state.time + ENC.injury * (wears(state, 'her', 'armour') ? GEAR.injury : 1) * (hasRoom(state, 'medbay') ? 0.5 : 1) };
+        c.injury = { until: state.time + ENC.injury * armorMul(state, 'her') * (hasRoom(state, 'medbay') ? 0.5 : 1) };
         energyAdd(state, -25); stressAdd(state, 12); L.push(`${name} is hurt.`);
         if (s.carry === 'her' && how !== 'down') { const t = gainCapped(state, 'trust', SORTIE.carryTrust); if (t) L.push(`trust +${t} (you carried her out)`); s.fact = `The captain carried me out of ${p.kind === 'lair' ? 'the pirate lair' : 'the wreck'} ${p.name} when I went down.`; }
       } else { stressAdd(state, 4); energyAdd(state, -8); }
@@ -5852,6 +5902,7 @@
       case 'perkTaken': return [1, `The captain has a new knack in ${e.skillName.toLowerCase()}: ${e.name} (${e.desc}).`];
       case 'cleanCut': return [0, ''];
       case 'herSkillUp': return [0, ''];
+      case 'medkit': return e.who === 'her' ? [1, `The captain dressed your wound with a medkit: it will heal in about ${e.left} min.`] : [0, ''];   // 0.15.3
       case 'tollPass': return [1, `A ship of ${e.boss}'s crew looked us over, saw the toll we paid at ${e.name}, and let us pass.`];
       case 'lairToll': return [2, `The captain paid ${e.boss} a toll of ${e.price} cr at the pirate lair ${e.name}: their crews leave us alone for ${e.days} game days.` + (e.grudge ? ' They took it, but they still remember us.' : '')];
       case 'lairAssault': return [3, `The captain opened fire on the guard ship of the pirate lair ${e.name} (${e.boss})` + (e.broke ? ', breaking the toll deal' : '') + '.'];
@@ -6170,12 +6221,12 @@
     return 1;
   }
   // quality 2 and condition 100 are the base price (ore from the drill is exactly that)
-  function unitValue(def, q, cond) { return ITEM_DEFS[def].value * TRADE.quality[Math.max(0, Math.min(4, q == null ? 2 : q))] * TRADE.cond(cond == null ? 100 : cond); }
+  function unitValue(def, q) { return ITEM_DEFS[def].value * TRADE.quality[Math.max(0, Math.min(4, q == null ? 2 : q))]; }
   // What the station pays for one unit now (a gift sells for half its shop price: buying to resell never pays).
-  function sellPrice(state, def, q, cond, satShift) {
+  function sellPrice(state, def, q, satShift) {
     const D = ITEM_DEFS[def];
     const sat = (market(state)[marketKey(def)] || 0) + (satShift || 0);
-    const base = D.shop ? D.value * TRADE.giftSell : unitValue(def, q, cond) * demand(state, def);
+    const base = D.shop ? D.value * TRADE.giftSell : unitValue(def, q) * demand(state, def);
     return Math.max(1, Math.round(base * Math.pow(CFG.marketDecay, sat) * sellMul(state)));
   }
   // What the station asks for one unit: the sell price plus the spread; a hub's spread is smaller.
@@ -6183,7 +6234,7 @@
     const D = ITEM_DEFS[def];
     if (D.shop) return D.value;   // shop gifts keep their fixed price
     const sat = (market(state)[marketKey(def)] || 0) + (satShift || 0);
-    return Math.max(2, sellPrice(state, def, 2, 100, satShift) + 1, Math.round(unitValue(def, 2, 100) * demand(state, def) * (1 + STATIONS[stationType(state)].spread) * Math.pow(CFG.marketDecay, sat) * buyMul(state)));
+    return Math.max(2, sellPrice(state, def, 2, satShift) + 1, Math.round(unitValue(def, 2) * demand(state, def) * (1 + STATIONS[stationType(state)].spread) * Math.pow(CFG.marketDecay, sat) * buyMul(state)));
   }
   // The station's stock of trade goods: fixed by seed, sector and delivery (one per game day); buying takes from it.
   function stationStock(state) {
@@ -6208,7 +6259,7 @@
     const type = stationType(state), st = stationStock(state), adult = !!(state.companion && state.companion.settings && state.companion.settings.adult);
     const goods = Object.entries(st.left).filter(([def]) => adult || !ITEM_DEFS[def].adult).map(([def, left]) => {
       const D = ITEM_DEFS[def];
-      return { def, name: D.name, desc: D.desc, rarity: D.rarity, rarityName: RARITY[D.rarity], tags: D.tags, left, buy: buyPrice(state, def), sell: sellPrice(state, def, 2, 100) };
+      return { def, name: D.name, desc: D.desc, rarity: D.rarity, rarityName: RARITY[D.rarity], tags: D.tags, left, buy: buyPrice(state, def), sell: sellPrice(state, def, 2) };
     });
     return { type, typeName: STATIONS[type].name, spread: STATIONS[type].spread, needs: STATIONS[type].needs, goods, gifts: STATIONS[type].gifts.slice(), nextDelivery: (st.delivery + 1) * TRADE.restock - state.time };
   }
@@ -6256,9 +6307,9 @@
   // What the station pays for one unit of this very thing. A crafted thing has its own value (capped at the
   // materials' worth + 15% when it was made), and no station attitude: its worth is in what it means, not in trade.
   function itemPrice(state, it, satShift) {
-    if (!it.unique) return sellPrice(state, it.def, it.q, it.cond, satShift);
+    if (!it.unique) return sellPrice(state, it.def, it.q, satShift);
     const sat = (market(state)[marketKey(it.def)] || 0) + (satShift || 0);
-    return Math.max(1, Math.round((it.value || 1) * TRADE.cond(it.cond) * Math.pow(CFG.marketDecay, sat)));
+    return Math.max(1, Math.round((it.value || 1) * Math.pow(CFG.marketDecay, sat)));
   }
   function sellItemPreview(state, itemId, qty) {
     const it = items(state).find(x => x.id === itemId);
@@ -6348,7 +6399,7 @@
     if (cargoUsed(state) >= state.ship.cargoMax) return fail('Cargo hold is full.');
     if (state.ship.fuel < M.fuel) return fail(`Not enough fuel to run the drill (${M.fuel} needed).`);
     state.ship.fuel -= M.fuel;
-    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * (1 - 0.12 * up(state, 'drill')) * (wears(state, 'captain', 'work') ? GEAR.drillTime : 1) };
+    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * (1 - 0.12 * up(state, 'drill')) * (wears(state, 'captain', 'work') ? GEAR.drillTime : 1) * toolSpeed(state) };
     const events = [];
     if (a.hazard && state.companion && refusalActive(state)) { state.act.overruled = true; events.push(overrule(state)); }
     return { ok: true, events };
@@ -6708,7 +6759,7 @@
     if (ck && passed(ck) && ck.total < dcFor(base) && ck.d20 < 20) events.push({ type: 'assistAvoid' });
     if (ck && !passed(ck)) {
       const part = ck.outcome === 'partial';
-      const dmg = Math.max(1, Math.round((DRILL.hitDmg[0] + Math.floor(roll(state) * DRILL.hitDmg[1]) + ((a.stability || 0) >= 3 ? DRILL.hitDmgVery : 0)) * (wears(state, 'captain', 'armour') ? Math.min(GEAR.burst, armorMul(state, 'captain')) : armorMul(state, 'captain')) * gradeDmg(ck)));
+      const dmg = Math.max(1, Math.round((DRILL.hitDmg[0] + Math.floor(roll(state) * DRILL.hitDmg[1]) + ((a.stability || 0) >= 3 ? DRILL.hitDmgVery : 0)) * armorMul(state, 'captain') * gradeDmg(ck)));
       state.ship.hull = Math.max(0, state.ship.hull - dmg);
       if (refused && !part) events.push({ type: 'overruledHit', trust: lose(state, 'trust', REFUSAL.hitTrust) });
       const lostUnit = got > 0 && !part ? 1 : 0;   // a partial: a knock, the ore stays
@@ -6769,6 +6820,20 @@
     if (c) delete c.owned;
     state.v = 3;
   }
+  // 0.15.3: item condition is gone — a unique thing keeps its price in its value; a worn stack (under WORN_Q) is a step
+  // rougher; then equal stacks go back together
+  function foldCond(state) {
+    if (!state.items.some(x => x.cond != null)) return;
+    for (const x of state.items) {
+      if (x.cond == null) continue;
+      if (x.unique) { if (x.cond < 100) x.value = Math.max(1, Math.round((x.value || 1) * OLD_COND(x.cond))); }
+      else if (x.cond < WORN_Q) x.q = Math.max(1, (x.q || 2) - 1);
+      delete x.cond;
+    }
+    const out = [];
+    for (const it of state.items) { const same = it.owner !== 'her' && !it.unique && out.find(x => !x.unique && stackKey(x) === stackKey(it)); if (same) same.qty += it.qty; else out.push(it); }
+    state.items = out;
+  }
   function migrate(state) {
     if (state.v === 1) {               // 0.1.x saves: add the companion container
       state.companion = newCompanionState();
@@ -6779,6 +6844,7 @@
     if (state.v === 2) migrateItems(state);   // 0.6.0: cargo, locker and her keepsakes become items
     if (state.v !== VERSION) throw new Error('version');
     items(state);
+    foldCond(state);   // 0.15.3
     skills(state);
     prog(state);   // 0.12.0: the captain's skills start from the save's history
     body(state);
@@ -6836,7 +6902,7 @@
     NPC, npcs, npcOf, npcTalkMemory, npcIdFor, npcTemplate, npcHerView, contactsView, attName, NPC_SAY, HER_SAY,
     CONTRACT, contracts, board, genOffer, takeContract, handOver, dropContract, contractsView, contractsTick, contractTitle, standing, standingName, orderFits, orderBonus, ORDER_Q,
     ROOMS, ACTIVITIES, herRoom, activitiesView, activityCheck, startActivity, finishActivity, together, OFFER, herOffer, setOffer, herIdea, offerKeys, GO, goTargets, setGo, herGo, followGo, dropIdea, ideasView, INVITE, inviteKeys, setInvite, herInvite, followInvite, pendingIdea, followIdea,
-    ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears,
+    ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears, fightResult, useMedkit, toolSpeed, dodgeMul, forceMod, armorMul, foldCond,
     OUTFIT, wardrobe, discardThing, wardrobeZones, WARD_ZONES, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, askTakeOff, wearKeys, herChange, HER_CHANGE, offSize, wearChoices, askWearChat, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
     CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,

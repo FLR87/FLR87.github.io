@@ -452,6 +452,7 @@ function handle(events) {
       case 'skillUp': sys(e.tier ? (e.perk ? `Skill up: ${e.name} ${e.lv}: a new knack to choose (Ship → Skills).` : `Skill up: ${e.name} ${e.lv}: a new tier.`) : `Skill up: ${e.name} ${e.lv}.`); if (view === 'ship') renderShip(); break;
       case 'perkTaken': sys(`New knack: ${e.name} (${e.skillName}): ${e.desc}.`); if (view === 'ship') setTimeout(renderShip); break;
       case 'cleanCut': sys('A clean cut: one unit more.'); break;
+      case 'medkit': sys(e.who === 'her' ? `Medkit: her wound is dressed, about ${e.left} min to heal.` : `Medkit: +${e.heal} health${e.left ? `, the wound needs about ${e.left} min more` : ''}.`); break;   // 0.15.3
       case 'herSkillUp': sys(`${cs().character ? cs().character.name : 'She'} got better: ${e.name} ${e.lv}.`); break;   // 0.15.2
       case 'sortieStart': sys(e.lair ? `Into the pirate lair ${e.name}: ${e.rooms} rooms.` : `Into the wreck ${e.name}: ${e.rooms} rooms.`); sortieDone = null; break;   // 0.12.4
       case 'sortieEnd': sortieDone = { how: e.how, name: e.name, lair: !!e.lair, lines: e.lines, log: e.log || [] }; sortieKey = ''; for (const l of e.lines) sys(l); break;
@@ -1437,7 +1438,7 @@ function inventoryCard() {
     `<button class="chip${invKind === k ? ' on' : ''}" data-h="${(() => { const id = 'k' + Math.random().toString(36).slice(2, 8); handlers[id] = pick(invTab, k); return id; })()}">${esc(k === 'all' ? 'All' : KIND_LABEL[k] || k)}</button>`).join('') + `</div>`;
   if (!shown.length) h += `<p style="margin-top:8px">${invTab === 'hold' ? 'The hold is empty.' : invTab === 'mine' ? 'Your locker is empty. Station → Shop.' : 'Nothing of hers yet. Gifts she keeps show up here.'}</p>`;
   for (const x of shown) {
-    const info = [x.rarityName].concat(x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.cond < 100 ? [`condition ${x.cond}%`] : [], x.origin === 'found' ? ['found'] : [], x.crafted ? ['handmade'] : [], x.placed ? ['on display'] : [],
+    const info = [x.rarityName].concat(x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.origin === 'found' ? ['found'] : [], x.crafted ? ['handmade'] : [], x.placed ? ['on display'] : [],
       x.keepsake ? ['keepsake'] : docked ? [`${x.value} cr/unit here`] : []).join(' · ');
     let btn = '';
     if (x.contract) { h += `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">under contract · Station → Contracts</div><div class="t2">${esc(x.desc || '')}</div></div></div></div>`; continue; }   // 0.10.0: someone else's crate
@@ -1499,10 +1500,16 @@ async function nameCraft(id) {
   } catch (e) {}
 }
 // 0.12.0: the captain's skills 1-100 (they grow by use under risk) and the knacks (perks) at 25 / 50 / 75 / 100
+// 0.15.3: a medkit aboard (shown only with one in the locker and someone hurt)
+function medkitBtns() {
+  const n = SD.countItem(state, 'kit.medkit', 'captain'); if (!n || state.sortie || state.encounter) return '';
+  const b = [['captain', 'Medkit on yourself'], ['her', 'Medkit on her']].filter(([w]) => !why('useMedkit', w));
+  return b.length ? `<div class="btns">` + b.map(([w, l]) => button(esc(l), () => act('useMedkit', w), null, { sub: `×${n}` })).join('') + `</div>` : '';
+}
 function skillsCard() {
   const list = SD.skillsView(state), offer = list.filter(k => k.offer.length);
   const bv = SD.bodyView(state);
-  let h = `<div class="card" id="skills"><h3>Skills</h3><p id="health">Health ${bv.hp}/${bv.max}${bv.wound ? ` · wounded, ~${bv.wound} min to heal` : ''}</p><p class="t2">They grow by doing what can go wrong; a sure thing teaches nothing. Each 10 points is +1 to the roll.</p>`;
+  let h = `<div class="card" id="skills"><h3>Skills</h3><p id="health">Health ${bv.hp}/${bv.max}${bv.wound ? ` · wounded, ~${bv.wound} min to heal` : ''}</p>${medkitBtns()}<p class="t2">They grow by doing what can go wrong; a sure thing teaches nothing. Each 10 points is +1 to the roll.</p>`;
   for (const k of offer) {
     h += `<p style="margin-top:8px">Choose a knack: ${esc(k.name)} ${k.lv}</p><div class="btns">` +
       k.offer.map(o => button(esc(o.name), () => act('takePerk', k.key, o.key), null, { sub: esc(o.desc) })).join('') + `</div>`;

@@ -33,7 +33,7 @@ const C = require('../src/companion.js');
   await p.waitForFunction(() => /Дасть:/.test(document.querySelector('#view-ship').innerText), null, { timeout: 5000 }).catch(() => errors.push('no stats in the plan'));
   const plan = await bench().textContent();
   if (!/вогнепальна зброя/.test(plan)) errors.push('not planned as a gun: ' + plan.slice(0, 300));
-  if (!/Сила \+\d+ \(енергія\)/.test(plan)) errors.push('the plan does not show the power: ' + plan.slice(0, 500));
+  if (!/Сила \+\d+ · Бій \+\d+/.test(plan)) errors.push('the plan does not show the power: ' + plan.slice(0, 500));
   await bench().screenshot({ path: 'shots/gear-plan.png' });
 
   // the wardrobe: wear them
@@ -47,7 +47,7 @@ const C = require('../src/companion.js');
   if (W.weapon !== gun.id || W.tool !== tool.id || W.ring !== r1.id || W.ring2 !== r2.id) errors.push('slots: ' + JSON.stringify(W));
   const txt = await card().textContent();
   if (!/Спорядження разом:/.test(txt)) errors.push('no gear in all');
-  if (!/Розвідка \+\d+/.test(txt) || !/Сила \+\d+ \(кінетика\)/.test(txt)) errors.push('stats not shown: ' + txt.slice(0, 600));
+  if (!/Розвідка \+\d+/.test(txt) || !/Сила \+\d+ · Бій \+\d+/.test(txt)) errors.push('stats not shown: ' + txt.slice(0, 600));
   if (!/зброя/.test(txt) || !/перстень/.test(txt)) errors.push('slot names not shown');
   await card().screenshot({ path: 'shots/gear-wardrobe.png' });
   const sk = await p.locator('#skills').textContent();

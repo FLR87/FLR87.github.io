@@ -1418,7 +1418,7 @@ test('0.6.0: a 0.5 save opens with everything as items: ore in the hold, gifts i
   assert.strictEqual(SD.countItem(old, 'gift.vinyl', 'captain'), 1);
   const hers = old.items.filter(x => x.owner === 'her');
   assert.deepStrictEqual(hers.map(x => [x.def, x.keepsake, x.t]), [['gift.vinyl', true, 120], ['gift.modkit', true, 300]]);
-  for (const x of old.items.filter(x => x.def.startsWith('ore.'))) assert.deepStrictEqual([x.q, x.cond, x.origin], [2, 100, 'mined']);
+  for (const x of old.items.filter(x => x.def.startsWith('ore.'))) assert.deepStrictEqual([x.q, x.cond, x.origin], [2, undefined, 'mined']);
   // same value as in 0.5: each unit sold lowers the price a little (market saturation)
   const unit = (ore, i) => Math.max(1, Math.round(SD.ORES[ore].base * Math.pow(SD.CFG.marketDecay, i)));
   let expect = 0;
@@ -1608,7 +1608,7 @@ test('0.6.2: searching a wreck finds things (and half the old credits); a full h
   assert.ok(s.encounter.result.lines.some(l => /^Found: /.test(l)), s.encounter.result.lines.join(' | '));
   for (const f of s.encounter.result.loot) assert.ok(s.items.some(x => x.def === f.def && x.origin === 'found'), f.def);
   const found = s.items.filter(x => x.origin === 'found');
-  assert.ok(found.every(x => x.q >= 1 && x.q <= 3 && x.cond >= 35 && x.cond <= 90), 'wreck finds are worn and of varied quality');
+  assert.ok(found.every(x => x.q >= 1 && x.q <= 3 && x.cond == null), 'wreck finds are of varied quality (0.15.3: no separate condition)');
   SD.chooseEncounter(copy, 'search');
   assert.deepStrictEqual(copy.encounter.result.loot, s.encounter.result.loot, 'a reload finds the same');
   // a full hold: things stay behind
@@ -1637,17 +1637,18 @@ test('0.6.2: beating pirates gives trophies; a deep hard fight knocks crates abo
   assert.ok(won);
   const res = won.encounter.result;
   assert.ok(res.lines.some(l => /^Found: /.test(l)) && res.loot.length, 'trophies');
-  assert.ok(won.items.filter(x => x.def.startsWith('ore.')).every(x => x.cond === 100), 'ore does not wear');
-  assert.ok(won.items.filter(x => x.owner === 'captain').every(x => x.cond === 100), 'the locker does not wear');
-  // wear directly: a knocked stack is worth less
+  assert.ok(won.items.filter(x => x.def.startsWith('ore.')).every(x => x.q === 2), 'ore does not wear');
+  assert.ok(won.items.filter(x => x.owner === 'captain' && x.origin === 'bought').every(x => x.q === 2), 'the locker does not wear');
+  // wear directly (0.15.3): a hard knock makes a stack a step rougher, so it is worth less; a light one does nothing
   const s = SD.newGame(3); setHold(s, {});
   SD.addItem(s, 'mat.silk', 2, { origin: 'bought', owner: 'ship' });
-  const it = s.items.find(x => x.def === 'mat.silk'), before = SD.sellPrice(s, 'mat.silk', it.q, it.cond);
+  const it = s.items.find(x => x.def === 'mat.silk'), before = SD.sellPrice(s, 'mat.silk', it.q);
+  assert.deepStrictEqual(SD.wearHold(s, 1, [5, 5]), [], 'a light knock');
   const hit = SD.wearHold(s, 1, [30, 30]);
-  assert.deepStrictEqual(hit.map(h => [h.def, h.cond]), [['mat.silk', 70]]);
-  assert.ok(SD.sellPrice(s, 'mat.silk', 2, 70) < before);
-  SD.addItem(s, 'mat.silk', 1, { origin: 'bought', owner: 'ship', cond: 70 });
-  assert.strictEqual(s.items.filter(x => x.def === 'mat.silk').length, 1, 'equal wear stacks again');
+  assert.deepStrictEqual(hit.map(h => [h.def, h.q]), [['mat.silk', 1]]);
+  assert.ok(SD.sellPrice(s, 'mat.silk', 1) < before);
+  SD.addItem(s, 'mat.silk', 1, { origin: 'bought', owner: 'ship', q: 1 });
+  assert.strictEqual(s.items.filter(x => x.def === 'mat.silk').length, 1, 'equal quality stacks again');
 });
 
 test('0.6.2: deep unstable rock sometimes holds iridium (depth 2+) and luminite (depth 3+); a burst knocks a crate', () => {
@@ -1669,7 +1670,7 @@ test('0.6.2: deep unstable rock sometimes holds iridium (depth 2+) and luminite 
   }
   assert.ok(finds.iridium > 0 && finds.luminite > 0, JSON.stringify(finds));
   assert.ok(finds.luminite < finds.iridium, 'luminite is rarer');
-  assert.ok(bursts > 0 && worn === bursts, `every burst knocks a crate when there is one: ${worn}/${bursts}`);
+  assert.ok(bursts > 0 && worn > 0 && worn <= bursts, `a hard burst knocks a crate a step rougher: ${worn}/${bursts}`);
   // shallow rock never gives them
   const t = SD.newGame(4); t.sector = 0;
   const b = SD.sectorOf(t).asteroids.find(x => (x.stability || 0) >= 1) || SD.sectorOf(t).asteroids[0];
@@ -3296,19 +3297,18 @@ test('0.12.1 stats: the code computes them from the kind, the materials and the 
   const s = SD.newGame(3);
   const gun = gearItem(s, 'gun', ['metal', 'tech', 'conductive']);
   const st = SD.itemStats(gun);
-  assert.ok(st.power >= 5 && st.aim >= 2 && st.dmg === 'energy', JSON.stringify(st));
+  assert.ok(st.power >= 5 && st.combat >= 6 && !st.dmg && !st.aim, JSON.stringify(st));   // 0.15.3: no aim, no damage type; Combat points
   assert.ok(!st.armor && !st.engineering, 'a gun takes no armour and no Engineering points');
-  const kin = SD.itemStats(gearItem(s, 'gun', ['metal', 'tech']));
-  assert.strictEqual(kin.dmg, 'kinetic');
   const rough = SD.itemStats(gearItem(s, 'melee', ['metal', 'leather'], 1)), fine = SD.itemStats(gearItem(s, 'melee', ['metal', 'leather'], 3)), master = SD.itemStats(gearItem(s, 'melee', ['metal', 'leather'], 3, { master: true }));
   assert.ok(rough.power < fine.power && fine.power <= master.power, [rough.power, fine.power, master.power].join());
-  assert.strictEqual(fine.dmg, 'blade');
+  assert.ok(!fine.dmg);
   const ring = SD.itemStats(gearItem(s, 'ring', ['crystal', 'metal']));
-  assert.ok(ring.crit && !ring.armor && !ring.power, JSON.stringify(ring));
+  assert.ok(ring.combat && ring.survey && !ring.crit && !ring.armor && !ring.power, JSON.stringify(ring));
+  assert.deepStrictEqual(Object.keys(SD.STAT), ['armor', 'power', 'dodge', 'air'], '0.15.3: four stats');
   // a 0.8 armour patch, made before stats existed
   const old = SD.addItem(s, 'craft.armor', 1, { unique: true, origin: 'crafted', owner: 'captain', q: 2, rarity: 1, tags: ['metal', 'flexible', 'armour', 'work', 'handmade'], name: 'Old patch' });
   assert.ok(SD.itemStats(old).armor >= 3);
-  assert.deepStrictEqual(SD.statsText({ power: 5, dmg: 'blade', survey: 4 }), ['Power +5 (blade)', 'Survey +4']);
+  assert.deepStrictEqual(SD.statsText({ power: 5, survey: 4 }), ['Power +5', 'Survey +4']);
   assert.deepStrictEqual(SD.itemStats(SD.addItem(s, 'craft.decor', 1, { unique: true, owner: 'captain', tags: ['decor'] })), {}, 'decor has no stats');
 });
 
@@ -3325,7 +3325,7 @@ test('0.12.1 slots: weapon, off hand, helmet, hands, neck, two rings, back, belt
   const o = SD.outfitView(s);
   assert.ok(o.mine.find(x => x.id === r2.id).wearing && o.mine.find(x => x.id === r2.id).slot === 'ring2');
   assert.ok(!o.mine.find(x => x.id === r1.id).wearing);
-  assert.ok(o.gear.captain.some(x => /^Power \+\d+ \(kinetic\)$/.test(x)) && o.gear.captain.includes('3 pockets'), o.gear.captain.join());
+  assert.ok(o.gear.captain.some(x => /^Power \+\d+$/.test(x)) && o.gear.captain.includes('3 pockets'), o.gear.captain.join());
   // given away: it comes off
   r2.owner = 'her';
   SD.outfitView(s);
@@ -3352,7 +3352,7 @@ test('0.12.1 the workbench: weapons and gear from materials by tags; the plan sh
   const a = SD.addItem(s, 'mat.scrap', 2, { origin: 'bought', owner: 'captain' }), b = SD.addItem(s, 'mat.electronics', 1, { origin: 'bought', owner: 'captain' });
   const v = SD.craftPlanView(s, { cat: 'gun', stackIds: [a.id, b.id], idea: 'a rivet sawn-off' });
   assert.ok(v.ok, v.reason);
-  assert.ok(v.stats.some(x => /^Power \+\d+ \(energy\)$/.test(x)), v.stats.join());
+  assert.ok(v.stats.some(x => /^Power \+\d+$/.test(x)) && v.stats.some(x => /^Combat \+\d+$/.test(x)), v.stats.join());
   const noTech = SD.craftPlanView(s, { cat: 'gun', stackIds: [a.id] });
   assert.ok(!noTech.ok && noTech.missing.length, 'a gun needs something tech');
   let master = null;
@@ -3695,7 +3695,7 @@ test('0.14.1 (owner 05.12): a category per slot at the workbench — bra, pantie
   assert.ok(SD.itemTagsOf(np).includes('explicit') && !SD.itemTagsOf(bra).includes('explicit'), 'a plain bra is not explicit');
   // gear: a jacket can give armour or air from its materials, earrings what jewellery gives
   assert.deepStrictEqual(SD.CRAFT.cats.outerwear.takes, ['armor', 'air']);
-  assert.ok(SD.CRAFT.cats.earrings.takes.includes('crit'));
+  assert.ok(SD.CRAFT.cats.earrings.takes.includes('combat') && !SD.CRAFT.cats.earrings.takes.includes('crit'));
 });
 
 test('0.14.10 (owner 05.12): now and then a ready-made thing among the finds — cheap, fitted to the source, 18+ things only with 18+', () => {
@@ -4808,6 +4808,94 @@ test('0.15.2 her skills are one system: the drone level reads Drones 1-100; fixi
   const news = all.filter(e => e.type === 'herSkillUp');
   assert.deepStrictEqual(news.map(e => [e.name, e.lv]), [['Drones', 11]]);
   assert.ok(!s.together.skills, 'no second counter');
+});
+
+// ---------- 0.15.3: four stats, condition folded into quality, kits in three places ----------
+test('0.15.3 an older save: condition folds into quality — a worn stack is a step rougher, a worn unique thing keeps its price in its value', () => {
+  const s = SD.newGame(5); setHold(s, {});
+  SD.addItem(s, 'mat.silk', 2, { origin: 'found', owner: 'ship', q: 2 });
+  s.items.push({ id: 900, def: 'mat.silk', qty: 3, q: 2, cond: 40, origin: 'found', owner: 'ship', t: 0 });
+  s.items.push({ id: 901, def: 'mat.silk', qty: 1, q: 2, cond: 90, origin: 'found', owner: 'ship', t: 0 });
+  const u = SD.addItem(s, 'craft.ring', 1, { unique: true, origin: 'found', owner: 'captain', q: 2, rarity: 0, value: 100, name: 'Old ring', tags: ['jewellery', 'ring', 'metal'] });
+  u.cond = 50; s.itemSeq = 1000;
+  const old = SD.deserialize(SD.serialize(s));
+  assert.ok(old.items.every(x => x.cond == null), 'no condition left');
+  const silk = old.items.filter(x => x.def === 'mat.silk').map(x => [x.q, x.qty]).sort();
+  assert.deepStrictEqual(silk, [[1, 3], [2, 3]], 'the badly worn stack is rough; the lightly worn one joins the good stack');
+  assert.strictEqual(old.items.find(x => x.name === 'Old ring').value, 65, 'the price it had with its condition');
+});
+
+test('0.15.3 Armour: her armour shortens her injury and the fight stress; being boarded roughs you up, less in armour', () => {
+  const lose = (seed, armour) => {
+    const s = benchAt(seed); s.time = 5000; s.credits = 100;
+    if (armour) { const a = craftThing(s, 'armor', { tags: ['armour', 'work', 'metal', 'leather', 'handmade'], q: 3 }); a.owner = 'her'; SD.wardrobe(s).her.suit = a.id;
+      const b = craftThing(s, 'armor', { tags: ['armour', 'metal', 'leather', 'handmade'], q: 3 }); SD.wearItem(s, b.id); }
+    const enc = { type: 'pirates', depth: 1 }, cb = SD.newCombat(s, SD.pirate(1), 1); cb.over = 'lost';
+    const st0 = s.companion.cond.stress, res = SD.fightResult(s, enc, cb);
+    return { s, res, inj: s.companion.injury.until - s.time, stress: s.companion.cond.stress - st0, hp: SD.body(s).hp };
+  };
+  const bare = lose(61, false), arm = lose(61, true);
+  assert.ok(SD.armorMul(arm.s, 'her') < 1 && arm.inj < bare.inj, 'a shorter injury');
+  assert.ok(arm.stress < bare.stress, 'less stress');
+  assert.ok(bare.res.lines.some(l => /roughed up/.test(l)) && arm.hp > bare.hp, 'armour softens the blow');
+  assert.ok(!('injury' in SD.GEAR) && !('burst' in SD.GEAR), 'the old armour-tag lines are gone');
+});
+
+test('0.15.3 Power and Dodge outside the fight on foot: a tool with Power drills faster; the drill-ram hits harder; Dodge makes evading better', () => {
+  const t = benchAt(53), a = SD.sectorOf(t).asteroids[0]; t.loc = { kind: 'asteroid', id: a.id }; t.pos = { x: a.x, y: a.y };
+  SD.startDrill(t, 'careful'); const d0 = t.act.duration; t.act = null;
+  const tool = craftThing(t, 'tool', { tags: ['tool', 'metal', 'energy', 'handmade'], q: 3 }); SD.wearItem(t, tool.id);
+  assert.ok(SD.itemStats(tool).power > 0 && SD.toolSpeed(t) < 1);
+  SD.startDrill(t, 'careful'); assert.ok(t.act.duration < d0);
+  const s = SD.newGame(3), cb0 = SD.newCombat(s, SD.pirate(1), 2);
+  const gun = craftThing(s, 'gun', { tags: ['weapon', 'gun', 'metal', 'energy', 'tech', 'handmade'], q: 3 }); SD.wearItem(s, gun.id);
+  const shoes = craftThing(s, 'shoes', { tags: ['clothing', 'leather', 'flexible', 'handmade'], q: 3 }); SD.wearItem(s, shoes.id);
+  const cb1 = SD.newCombat(s, SD.pirate(1), 2);
+  assert.ok(cb1.gear.ram > cb0.gear.ram && cb1.gear.dodge > 0, JSON.stringify(cb1.gear));
+  SD.combatStep(cb1, 'ram', 'jam', SD.mulberry32(5), 0.5, 'Mira');
+  assert.ok(cb1.log.some(l => /drill \((\d+)\)/.test(l) && +l.match(/drill \((\d+)\)/)[1] > 20), cb1.log.join(' | '));
+});
+
+test('0.15.3 kits: a medkit aboard halves a wound (yours or hers, no roll); a stim and a grenade work in a wreck', () => {
+  const s = benchAt(62); s.time = 5000;
+  assert.ok(!SD.useMedkit(s, 'captain').ok, 'no medkit');
+  SD.addItem(s, 'kit.medkit', 2, { origin: 'bought', owner: 'captain' });
+  assert.ok(!SD.useMedkit(s, 'captain').ok && !SD.useMedkit(s, 'her').ok, 'nobody is hurt');
+  const b = SD.body(s); b.hp = 10; b.wound = { until: s.time + 1000 };
+  let r = SD.useMedkit(s, 'captain'); assert.ok(r.ok, r.reason);
+  assert.strictEqual(b.wound.until - s.time, 500); assert.ok(b.hp > 10 && b.hp <= SD.bodyView(s).max);
+  s.companion.injury = { until: s.time + 800 };
+  r = SD.useMedkit(s, 'her'); assert.ok(r.ok && s.companion.injury.tended && s.companion.injury.until - s.time === 400);
+  assert.strictEqual(SD.countItem(s, 'kit.medkit', 'captain'), 0);
+  assert.ok(SD.eventInfo(r.events[0])[1].length > 0, 'she knows he dressed her wound');
+  // the wreck: a stim, then a grenade on a jammed door or a fire
+  let done = false;
+  for (let seed = 1; seed < 600 && !done; seed++) {
+    const g = atWreckGame(seed); if (!g) continue; const { s: w, w: p } = g;
+    if (!SD.startSortie(w).ok) continue;
+    const P = SD.wreckPlan(w, p), j = P.rooms[0].links.find(k => P.rooms[k].hazard && SD.SORTIE.blast.includes(P.rooms[k].hazard.k) && !P.rooms[k].guard);
+    if (j == null) continue;
+    SD.addItem(w, 'kit.stim', 1, { origin: 'bought', owner: 'captain' }); SD.addItem(w, 'kit.grenade', 3, { origin: 'bought', owner: 'captain' });
+    assert.ok(SD.sortieActions(w).some(a => a.id === 'stim'));
+    SD.sortieAct(w, 'go:' + j, 'carry');   // see the hazard
+    const c0 = SD.sortieActions(w).find(a => a.id === 'blast:' + j); assert.ok(c0, 'a grenade can blast it');
+    assert.ok(SD.sortieAct(w, 'stim', 'carry').ok && w.sortie.stim === SD.KIT.stim.turns);
+    const r2 = SD.sortieAct(w, 'blast:' + j, 'carry'); assert.ok(r2.ok, r2.reason);
+    assert.ok(r2.lines.some(l => /\(stim\)/.test(l)), 'the stim is in the roll: ' + r2.lines.join(' | '));
+    assert.strictEqual(w.sortie.stim, SD.KIT.stim.turns - 1);
+    done = true;
+  }
+  assert.ok(done, 'a wreck with a door or a fire next to the airlock');
+});
+
+test('0.15.3 Power forces a jammed door and breaks crates open in a wreck; Dodge softens a hazard', () => {
+  const s = SD.newGame(3);
+  assert.strictEqual(SD.forceMod(s), 0);
+  const m = craftThing(s, 'melee', { tags: ['weapon', 'melee', 'metal', 'energy', 'handmade'], q: 3 }); SD.wearItem(s, m.id);
+  assert.ok(SD.forceMod(s) >= 1, 'Power ' + SD.gearStats(s, 'captain').power);
+  assert.strictEqual(SD.dodgeMul(s, 'captain'), 1);
+  const sh = craftThing(s, 'shoes', { tags: ['clothing', 'leather', 'flexible', 'handmade'], q: 3 }); SD.wearItem(s, sh.id);
+  assert.ok(SD.dodgeMul(s, 'captain') < 1);
 });
 
 for (const [name, fn] of tests) {

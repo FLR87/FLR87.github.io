@@ -2091,3 +2091,26 @@ I18N.add('ru', {
  "{x} — the model's context is too short: load it with a context length of {#c} or more.": "{x} — у модели слишком короткий контекст: загрузи её с длиной контекста {c} или больше.",
  "Load the model with a context length of {#c} or more: the game sends about 4000 tokens to her each time. With less, or on a slow PC, she does not answer (after {#n} minutes the game gives up and says why).": "Загружай модель с длиной контекста {c} или больше: игра каждый раз шлёт ей около 4000 токенов. С меньшим контекстом или на медленном ПК она не ответит (через {n} мин игра сдастся и скажет почему)."
 });
+// 0.15.3: four stats, kits in three places
+I18N.add('ru', {
+ "You were roughed up when they came aboard: −{#n} health.": "Тебя побили, когда они ворвались на борт: −{n} здоровья.",
+ "Up to +12 health in a fight or a wreck; aboard, it halves the time a wound needs, yours or hers.": "До +12 здоровья в бою или на обломке; на борту вдвое сокращает время, нужное ране, твоей или её.",
+ "Hits everyone in one row; in a wreck it blasts a jammed door or a fire. Engineering decides how well it lands.": "Бьёт всех в одном ряду; на обломке выбивает заклинившую дверь или гасит пожар. Инженерия решает, как метко ляжет.",
+ "+2 to every roll for three turns, in a fight or a wreck.": "+2 к каждому броску на три хода, в бою или на обломке.",
+ "+{#a} to your rolls, {#b} turns · ×{#c}": "+{a} к твоим броскам, ходов: {b} · ×{c}",
+ "Blast: {x}": "Взорвать: {x}",
+ "→ {x} · 🎲 Engineering {#a}% · ×{#b}": "→ {x} · 🎲 Инженерия {a}% · ×{b}",
+ "The grenade goes off: {x} is no more. The way to the {x} is open.": "Граната взрывается: {x} больше нет. Путь в помещение «{x}» открыт.",
+ "The grenade goes off too close: −{#n} health.": "Граната взрывается слишком близко: −{n} здоровья.",
+ "The grenade goes off, but the way is still blocked.": "Граната взрывается, но путь всё ещё закрыт.",
+ "Use it from the fight screen.": "Используй её с экрана боя.",
+ "No medkit in your locker.": "В шкафчике нет аптечки.",
+ "She is not hurt.": "Она не ранена.",
+ "You are not hurt.": "Ты не ранен.",
+ "Medkit on yourself": "Аптечка себе",
+ "Medkit on her": "Аптечка ей",
+ "Medkit: her wound is dressed, about {#n} min to heal.": "Аптечка: её рана перевязана, заживёт примерно за {n} мин.",
+ "Medkit: +{#a} health, the wound needs about {#b} min more.": "Аптечка: +{a} здоровья, ране нужно ещё примерно {b} мин.",
+ "Medkit: +{#n} health.": "Аптечка: +{n} здоровья.",
+ "@@(power)": "(сила)"
+});
