@@ -45,6 +45,10 @@ Rules behind the numbers:
 - **Her:** the stages spread over the 20 hours (now «devoted» comes by ~15 game hours even without any chat, and a real chat makes it faster); the early stages stay quick; after the top there is still something to do with her (projects, her skills, new activities and moments). Step 0.17.5.
 - **The quota** follows the hull class (or the threat where you work), not the week number.
 - **Retirement:** a separate account the company does not touch; a normal player can retire around 18-20 live hours (the bands are built so that 15 hours already feel like a whole story); the game goes on after it for those who want.
+- **Tiers T1-T5 on everything** (owner 06.12): hull class, upgrades, modules, weapons, armour, gear, kits, enemies, ore and materials, workbench output (the tier of the materials), finds (the sector's tier, a small chance of one above). Tier is power; rarity is how many random properties. Check in 0.17.0 whether the item quality `q` can become the tier, so no third look-alike value appears.
+- **Prices by tier** from one multiplier table (e.g. ×1 / ×2 / ×4 / ×7 / ×12, set by the sim): buying, selling, upkeep (repair and fuel of a bigger hull), the quota. T1 base prices stay as today until the final balance.
+- **Room and module slots by hull class** (owner 06.12): rooms 1 / 2 / 4 / 5 / 7 slots for classes I-V; more rooms than slots (2-3 new late rooms), so it is a real choice; a room can be taken down to free a slot (part of the price back); a new hull is a trade-in, rooms, things and levels move with you. Old saves keep their rooms (above the cap until a bigger hull).
+- **Role-agnostic** (owner 06.12): rooms and everything new are universal in function or read the companion's role — no room or item bound to one companion's specialty (no «drone bay»; at most a «specialist bay» that helps whatever her role is).
 - **Old sectors stay as they were:** coming back strong is the power feeling.
 
 ## How each step is checked
