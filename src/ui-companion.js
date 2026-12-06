@@ -90,19 +90,17 @@ async function sendChat(text, inputEl) {
   let failed = false, courseEvents = null, actEvents = null, seen0 = null;   // 0.11.3: course lines go to the journal after the captain's words and her answer
   try {
     // dice: the companion module asks whether this is an attempt; the game rolls and saves before she answers
-    const decide = cls => { const check = SD.resolveAttempt(state, cls); save(); return { check, rel: SD.relView(state) }; };
-    const onDecline = id => { SD.declineWant(state, id); save(); };
-    const onPromise = pr => { SD.makePromise(state, pr); save(); };
+    // 0.15.6: what each answer does lives in the logic (SD.chatHooks); here it is only saved and drawn
+    const Hk = SD.chatHooks(state), saved = f => (...a) => { const v = f(...a); save(); return v; };
+    const decide = saved(Hk.decide), onDecline = saved(Hk.onDecline), onPromise = saved(Hk.onPromise), onAppreciate = saved(Hk.onAppreciate);
     // 0.11.3: a course order — the game checks and sets the autopilot; what happened goes to her before she answers
-    const onCourse = to => { const r = to === 'her' ? SD.followIdea(state) : SD.orderCourse(state, to); if (r.events.some(e => e.type === 'inviteGo') && typeof openInterior === 'function') setTimeout(openInterior, 0);   // 0.12.6: "yes" to her idea of a flight
-    SD.recordEvents(state, r.events); courseEvents = r.events; save(); if (typeof render === 'function') { panelKey = ''; render(); } return SD.drainEvents(state); };
+    const onCourse = to => { const v = Hk.onCourse(to); courseEvents = Hk.out.course; if (courseEvents.some(e => e.type === 'inviteGo') && typeof openInterior === 'function') setTimeout(openInterior, 0);   // 0.12.6: "yes" to her idea of a flight
+      save(); if (typeof render === 'function') { panelKey = ''; render(); } return v; };
     // 0.11.5: "let's play" — the game starts the real thing (its own roll, or none when it was her idea)
-    const onActivity = key => { if (!SD.offerKeys(state).includes(key)) return null; const r = SD.startActivity(state, key); if (!r.ok) return null; r.events.forEach(e => { e.chat = true; });
-      SD.recordEvents(state, r.events); actEvents = r.events; save(); return SD.drainEvents(state); };
+    const onActivity = key => { const v = Hk.onActivity(key); if (v) { actEvents = Hk.out.act; save(); } return v; };
     // 0.14.5: «put it on / take it off» — the game's own ask about her own thing (dice, her limits); the result goes to her
-    const wearList = SD.wearChoices(state);
-    const onWear = w => { const r = SD.askWearChat(state, w); if (!r) return null; r.events.forEach(e => { e.chat = true; }); SD.recordEvents(state, r.events); actEvents = (actEvents || []).concat(r.events); save(); return { check: r.check || null, events: SD.drainEvents(state), rel: SD.relView(state) }; };
-    const onAppreciate = a => { const r = SD.appreciate(state, a.tookAdvice); save(); return r && r.changes.length ? r : null; };
+    const wearList = Hk.wearList;
+    const onWear = w => { const v = Hk.onWear(w); if (v) { actEvents = Hk.out.act; save(); } return v; };
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),

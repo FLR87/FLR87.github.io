@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.5';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.6';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -178,8 +178,9 @@
   function stationPos(state) { const s = sectorOf(state).station; return { x: s.x, y: s.y }; }
 
   // ---------- 0.11.0: the fog — what you have seen of a sector stays seen (kept in the save) ----------
+  const DOME_SENSE = 1.1;
   function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * up(state, 'scanner')) * (state.pos && inNebula(state) ? NEB.senseMul : 1)
-    * (1 + 0.002 * skillEff(state, 'survey')) * (hasPerk(state, 'survey', 'farsight') ? 1.15 : 1); }   // 0.12.0: Perception   // 0.11.6: nearly blind in a nebula
+    * (1 + 0.002 * skillEff(state, 'survey')) * (hasPerk(state, 'survey', 'farsight') ? 1.15 : 1) * (hasRoom(state, 'dome') ? DOME_SENSE : 1); }   // 0.15.6: the dome's second use   // 0.12.0: Perception   // 0.11.6: nearly blind in a nebula
   function fogOf(state, sectorId) {
     if (!state.fog) state.fog = {};
     const k = sectorId == null ? state.sector : sectorId;
@@ -2126,12 +2127,12 @@
     return { ok: true, events: [{ type: 'roomBuilt', room: k, name: R.name }] };
   }
   const ACTIVITIES = {
-    coffee: { name: 'Coffee and a talk', room: 'galley', time: 30, ease: 3, tags: ['food'], fx: { stress: -6, affinity: 1 }, wants: ['attention', 'calm', 'together'] },
+    coffee: { name: 'Coffee and a talk', room: 'galley', time: 30, ease: 3, tags: ['food'], fx: { energy: 5, stress: -6, affinity: 1 }, wants: ['attention', 'calm', 'together'] },
     cook:   { name: 'Cook together', room: 'galley', time: 60, ease: 2, tags: ['food'], uses: ['food'], fx: { energy: 10, stress: -4, affinity: 2 }, wants: ['attention', 'together', 'date'] },
     music:  { name: 'Listen to music', room: 'cabin', time: 45, ease: 1, tags: ['music'], needs: ['music'], fx: { stress: -10, affinity: 1, intimacyFrom: 'friends' }, wants: ['calm', 'together', 'date'] },
     drones: { name: 'Fix her drones together', room: 'workshop', time: 60, ease: 1, tags: ['tech'], uses: ['metal', 'tech'], fx: { trust: 2, stress: -2 }, wants: ['attention', 'together'] },
-    nebula: { name: 'Watch the nebula from the bridge', room: 'bridge', time: 45, tags: ['stars'], from: 'friends', nearNebula: true, fx: { stress: -8, affinity: 1, intimacy: 1 }, wants: ['calm', 'together', 'date'], best: ['evening', 'night'] },   // 0.11.6
-    stars:  { name: 'Watch the stars from the bridge', room: 'bridge', time: 45, tags: ['stars'], from: 'friends', notDocked: true, fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['calm', 'together', 'date'] },
+    stars:  { name: 'Watch the sky from the bridge', room: 'bridge', time: 45, tags: ['stars'], from: 'friends', notDocked: true, sky: true,   // 0.15.6: the stars and the nebula are one act; a nebula or the dome makes it stronger
+            fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['calm', 'together', 'date'] },
     // 0.9.1
     cards:  { name: 'Play Speed', room: 'galley', time: 0, ease: 3, tags: ['game', 'playful'], minigame: true, fx: { stress: -8, affinity: 1 }, wants: ['attention', 'together'] },
     garden: { name: 'Tend the greenhouse together', room: 'greenhouse', time: 60, ease: 2, tags: ['plant'], needsRoom: 'greenhouse', uses: ['plant'], usesOre: 'ice', fx: { stress: -8, affinity: 1 }, harvest: 'mat.spices', wants: ['calm', 'together'] },
@@ -2165,10 +2166,13 @@
   const ANYWHERE = { from: 'devoted' };
   for (const room of ['cabin', 'bridge', 'galley', 'workshop', 'dome', 'greenhouse', 'music', 'medbay', 'bar'])
     ACTIVITIES['love_' + room] = Object.assign({}, ACTIVITIES.love, { name: 'Make love here', room, invite: false, anywhere: true, wants: ['date'] }, ['dome', 'greenhouse', 'music', 'medbay', 'bar'].includes(room) ? { needsRoom: room } : {});
+  // 0.15.6 (shake-up): each calm act says its one clear effect on its card
+  const ACT_EFFECT = { coffee: 'her energy, best in the morning', music: 'eases her stress the most', read: 'a story she keeps in memory', stars: 'closeness and calm; stronger by a nebula or with the dome',
+    drink: 'tipsy together', dance: 'closeness', cards: 'her pace at cards', cook: 'her energy', drones: 'her trust and her Drones', garden: 'spices from the greenhouse', tend: 'heals her', train: 'Combat, and the next rest restores more' };
   ACTIVITIES.coffee.best = ['morning']; ACTIVITIES.stars.best = ['evening', 'night']; ACTIVITIES.music.best = ['evening', 'night']; ACTIVITIES.dance.best = ['evening', 'night'];
   // 0.9.1: rooms bought at a station; some open activities, some make others stronger
   const ROOM_UPGRADES = {
-    dome:       { name: 'Observation dome', price: 400, what: 'the stars from anywhere, and a little more from them' },
+    dome:       { name: 'Observation dome', price: 400, what: 'the sky from anywhere, a little more from it, and the sensors see a little farther' },
     greenhouse: { name: 'Greenhouse', price: 300, what: 'grow things together (seeds + ice): a harvest of spices' },
     music:      { name: 'Music corner', price: 250, what: 'music means more; from "friends": dance' },
     medbay:     { name: 'Med bay', price: 350, what: 'her injury heals twice as fast; tend her wound' },
@@ -2213,7 +2217,7 @@
     if (state.encounter) return 'Finish the encounter first.';
     if (A.from && CHECK.stages.indexOf(state.companion.stage || relStage(state.companion.rel)) < CHECK.stages.indexOf(A.from)) return 'Not yet: this comes when you are closer.';
     if (A.needsRoom && !hasRoom(state, A.needsRoom)) return `Needs the ${ROOMS[A.needsRoom]} (a station upgrade).`;
-    if (A.notDocked && state.loc.kind === 'station' && !hasRoom(state, 'dome')) return 'Docked: the station blocks the view. Out in space.';
+    if (A.notDocked && state.loc.kind === 'station' && !hasRoom(state, 'dome') && !(A.sky && nearNebula(state))) return 'Docked: the station blocks the view. Out in space.';
     if (A.injured && !injured(state)) return 'She is not hurt.';
     if (A.nearNebula && !nearNebula(state)) return 'Only inside or beside a nebula.';
     // 0.9.3: closeness — her space, the hour, her state, her limits (a limit is always a no, no roll)
@@ -2271,7 +2275,7 @@
         if (idea) chance = 1;
         else if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck && (ck.held || ck.consent || ck.gated) ? 0 : ck && ck.yes ? 1 : ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
         const pr = A.project ? (projects(state)[A.project] || { n: 0, done: false }) : null;
-        return { key, name: A.name, room: A.room, time: A.time, reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance, idea,
+        return { key, name: A.name, room: A.room, time: A.time, effect: ACT_EFFECT[key] || null, reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance, idea,
           price: A.price || 0, best: A.best ? A.best.includes(watchOf(state)) : false, project: pr ? { n: pr.n, of: PROJECTS[A.project].sessions, done: pr.done, result: PROJECTS[A.project].result } : null };
       }), watch: watchView(state), moments: (together(state).moments || []).slice(),
       tipsy: { her: tipsyStage(state, 'her'), captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') || hungover(state, 'captain') },
@@ -2726,7 +2730,7 @@
     const mult = Math.pow(TOGETHER.again, again) * (act.outcome === 'partial' ? TOGETHER.partial : 1);
     const fx = A.fx, ch = [];
     const ritual = isRitual(state, act.key);
-    const roomBoost = (act.key === 'stars' && hasRoom(state, 'dome')) || (act.key === 'music' && hasRoom(state, 'music')) ? 1 : 0;
+    const roomBoost = (act.key === 'stars' && (hasRoom(state, 'dome') || nearNebula(state))) || (act.key === 'music' && hasRoom(state, 'music')) ? 1 : 0;
     const watchBoost = A.best && A.best.includes(watchOf(state)) ? 1 : 0;   // 0.9.2: the right time of the day
     const cel = act.key === 'drink' && T.celebrate && state.time - T.celebrate.t < REL.gameDay ? T.celebrate.what : null;   // a toast
     if (act.key === 'drink') { const tp = tipsy(state); tp.her = Math.min(100, tp.her + TIPSY.perDrink); tp.captain = Math.min(100, tp.captain + TIPSY.perDrink); if (cel) T.celebrate = null; }
@@ -6557,6 +6561,25 @@
     state.ship.hull = Math.min(hullMax(state), state.ship.hull + pts);
     return { ok: true, events: [{ type: 'scrapRepair', pts, scrap: n }] };
   }
+  // 0.15.6: what a station service costs now, for the panel (the UI shows it, the logic counts it)
+  // 0.15.6: the game side of a chat turn — what each answer of the classifier does, in logic (the UI only saves and redraws)
+  function chatHooks(state) {
+    const out = { course: null, act: null };
+    return { out, wearList: wearChoices(state),
+      decide: cls => ({ check: resolveAttempt(state, cls), rel: relView(state) }),
+      onDecline: id => declineWant(state, id),
+      onPromise: pr => makePromise(state, pr),
+      onCourse: to => { const r = to === 'her' ? followIdea(state) : orderCourse(state, to); recordEvents(state, r.events); out.course = r.events; return drainEvents(state); },
+      onActivity: key => { if (!offerKeys(state).includes(key)) return null; const r = startActivity(state, key); if (!r.ok) return null; r.events.forEach(e => { e.chat = true; });
+        recordEvents(state, r.events); out.act = r.events; return drainEvents(state); },
+      onWear: w => { const r = askWearChat(state, w); if (!r) return null; r.events.forEach(e => { e.chat = true; }); recordEvents(state, r.events); out.act = (out.act || []).concat(r.events);
+        return { check: r.check || null, events: drainEvents(state), rel: relView(state) }; },
+      onAppreciate: a => { const r = appreciate(state, a.tookAdvice); return r && r.changes.length ? r : null; } };
+  }
+  function serviceView(state) {
+    const fuelNeed = Math.max(0, Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9)), hullNeed = Math.max(0, Math.ceil(hullMax(state) - state.ship.hull - 1e-9));
+    return { fuelNeed, fuelCost: fuelNeed * CFG.fuelPrice, hullNeed, hullCost: Math.round(hullNeed * repairPrice(state)) };
+  }
   function repair(state) {
     if (!docked(state)) return fail('Dock at a station to repair.');
     const need = Math.ceil(hullMax(state) - state.ship.hull - 1e-9);
@@ -6928,6 +6951,12 @@
     foldCond(state);   // 0.15.3
     for (const it of (state.items || [])) if (it.tags && it.tags.some(t => t in TAG_FOLD)) it.tags = foldTags(it.tags);   // 0.15.4
     foldCats(state);   // 0.15.5
+    if (state.together) {   // 0.15.6: «watch the nebula» became the one «watch the sky» (key stars)
+      const T = state.together, nb = k => k === 'nebula' ? 'stars' : k;
+      for (const r of T.recent || []) r.key = nb(r.key);
+      if (T.offer) T.offer.key = nb(T.offer.key);
+    }
+    if (state.act && state.act.type === 'together' && state.act.key === 'nebula') state.act.key = 'stars';
     skills(state);
     prog(state);   // 0.12.0: the captain's skills start from the save's history
     body(state);
@@ -6976,7 +7005,7 @@
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     STAT, TAG_STAT, itemStats, gearStats, statsText, skillEff, slotFor,
     BODY, KIT, FOOT, FOES, ROOM_FX, body, bodyView, wounded, buyKit, canBoard, boardShip, footAct, footActions, footView, newFoot, captainArms,
-    SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, scrapRepair, scrapRepairView, SCRAP, CAT_FOLD, foldCats, foldTags, TAG_FOLD, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
+    SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, scrapRepair, scrapRepairView, SCRAP, serviceView, chatHooks, ACT_EFFECT, DOME_SENSE, CAT_FOLD, foldCats, foldTags, TAG_FOLD, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,

@@ -355,10 +355,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.15.5.247"></script>
-<script src="logic.js?v=0.15.5.247"></script>
-<script src="companion.js?v=0.15.5.247"></script>
-<script src="avatar.js?v=0.15.5.247"></script>
+<script src="i18n.js?v=0.15.6.248"></script>
+<script src="logic.js?v=0.15.6.248"></script>
+<script src="companion.js?v=0.15.6.248"></script>
+<script src="avatar.js?v=0.15.6.248"></script>
 <script>
 (function () {
 'use strict';
@@ -909,7 +909,7 @@ function renderInterior() {
     return `<div class="room${v.her === r.key ? ' here' : ''}"><h4>${esc(r.name[0].toUpperCase() + r.name.slice(1))}</h4>` + (v.her === r.key ? `<div class="who"><span data-notr>${esc(her)}</span> is here${v.you === r.key ? ' · <span>you too</span>' : ''}</div>` : '') +
       (acts.length ? `<div class="btns">` + acts.map(x => {
         if (pendingAct === x.key) return button('Play it as a scene', () => doActivity(x.key, true), null, { primary: true, sub: 'the AI plays the moment' }) + button('Just do it', () => doActivity(x.key, false), null, { sub: 'a short note, no AI call' });
-        const sub = [`~${x.time}s`, x.price ? `${x.price} cr` : '', x.idea === 'offer' ? 'her idea: she joins' : x.idea === 'wish' ? 'what she wants: she joins' : x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.best ? 'a good time for it' : '',
+        const sub = [x.effect || '', `~${x.time}s`, x.price ? `${x.price} cr` : '', x.idea === 'offer' ? 'her idea: she joins' : x.idea === 'wish' ? 'what she wants: she joins' : x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.best ? 'a good time for it' : '',
           x.project ? (x.project.done ? 'finished' : `project ${x.project.n}/${x.project.of} → ${x.project.result}`) : '', x.today ? `done today ×${x.today}` : ''].filter(Boolean).join(' · ');
         return button(esc(x.name), () => { if (mode === 'ask' && live()) { pendingAct = x.key; interiorKey = ''; render(); } else doActivity(x.key, mode !== 'short'); }, x.reason, { sub: esc(sub) });
       }).join('') + `</div>` : r.key === 'hers' ? `<p class="t2">Her space: only when she invites you.</p>` : '') + (r.key === 'hers' ? cabinBlock(v.cabin) : '') + `</div>`;
@@ -1237,12 +1237,12 @@ function renderPanel() {
       `</div><div class="why"></div></div>`;
   } else if (state.loc.kind === 'station') {
     const preview = SD.sellPreview(state);
-    const fuelNeed = Math.ceil(SD.CFG.fuelMax - state.ship.fuel - 1e-9), hullNeed = Math.ceil(SD.hullMax(state) - state.ship.hull - 1e-9);
+    const sv = SD.serviceView(state);   // 0.15.6: the costs come from the logic
     const mv = SD.marketView(state);
     h += `<div class="card"><h3>Station · ${esc(sec.name)}</h3><p class="sttype">${esc(mv.typeName[0].toUpperCase() + mv.typeName.slice(1))}${mv.needs.length ? ` · pays more for: ${esc(mv.needs.join(', '))}` : ' · fair prices, small margin'}</p><p>Docked. Oxygen refilled. Tap an asteroid on the map to head out.</p><div class="btns">` +
       button('Sell cargo', () => act('sellAll'), why('sellAll'), { primary: true, sub: (preview ? `+${preview} cr` : SD.keptView(state).length ? 'all kept' : 'hold empty') + keptSub() }) +
-      button('Refuel', () => act('refuel'), why('refuel'), { sub: fuelNeed ? `${fuelNeed * SD.CFG.fuelPrice} cr` : 'full' }) +
-      button('Repair hull', () => act('repair'), why('repair'), { sub: hullNeed ? `${Math.round(hullNeed * SD.repairPrice(state))} cr` : 'intact' }) +
+      button('Refuel', () => act('refuel'), why('refuel'), { sub: sv.fuelNeed ? `${sv.fuelCost} cr` : 'full' }) +
+      button('Repair hull', () => act('repair'), why('repair'), { sub: sv.hullNeed ? `${sv.hullCost} cr` : 'intact' }) +
       (SD.scrapRepairView(state).have ? scrapBtn(act) : '') +
       button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
       button('Contracts', () => { conMenu = !conMenu; shopMenu = false; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: conSub() }) +
@@ -1934,19 +1934,17 @@ async function sendChat(text, inputEl) {
   let failed = false, courseEvents = null, actEvents = null, seen0 = null;   // 0.11.3: course lines go to the journal after the captain's words and her answer
   try {
     // dice: the companion module asks whether this is an attempt; the game rolls and saves before she answers
-    const decide = cls => { const check = SD.resolveAttempt(state, cls); save(); return { check, rel: SD.relView(state) }; };
-    const onDecline = id => { SD.declineWant(state, id); save(); };
-    const onPromise = pr => { SD.makePromise(state, pr); save(); };
+    // 0.15.6: what each answer does lives in the logic (SD.chatHooks); here it is only saved and drawn
+    const Hk = SD.chatHooks(state), saved = f => (...a) => { const v = f(...a); save(); return v; };
+    const decide = saved(Hk.decide), onDecline = saved(Hk.onDecline), onPromise = saved(Hk.onPromise), onAppreciate = saved(Hk.onAppreciate);
     // 0.11.3: a course order — the game checks and sets the autopilot; what happened goes to her before she answers
-    const onCourse = to => { const r = to === 'her' ? SD.followIdea(state) : SD.orderCourse(state, to); if (r.events.some(e => e.type === 'inviteGo') && typeof openInterior === 'function') setTimeout(openInterior, 0);   // 0.12.6: "yes" to her idea of a flight
-    SD.recordEvents(state, r.events); courseEvents = r.events; save(); if (typeof render === 'function') { panelKey = ''; render(); } return SD.drainEvents(state); };
+    const onCourse = to => { const v = Hk.onCourse(to); courseEvents = Hk.out.course; if (courseEvents.some(e => e.type === 'inviteGo') && typeof openInterior === 'function') setTimeout(openInterior, 0);   // 0.12.6: "yes" to her idea of a flight
+      save(); if (typeof render === 'function') { panelKey = ''; render(); } return v; };
     // 0.11.5: "let's play" — the game starts the real thing (its own roll, or none when it was her idea)
-    const onActivity = key => { if (!SD.offerKeys(state).includes(key)) return null; const r = SD.startActivity(state, key); if (!r.ok) return null; r.events.forEach(e => { e.chat = true; });
-      SD.recordEvents(state, r.events); actEvents = r.events; save(); return SD.drainEvents(state); };
+    const onActivity = key => { const v = Hk.onActivity(key); if (v) { actEvents = Hk.out.act; save(); } return v; };
     // 0.14.5: «put it on / take it off» — the game's own ask about her own thing (dice, her limits); the result goes to her
-    const wearList = SD.wearChoices(state);
-    const onWear = w => { const r = SD.askWearChat(state, w); if (!r) return null; r.events.forEach(e => { e.chat = true; }); SD.recordEvents(state, r.events); actEvents = (actEvents || []).concat(r.events); save(); return { check: r.check || null, events: SD.drainEvents(state), rel: SD.relView(state) }; };
-    const onAppreciate = a => { const r = SD.appreciate(state, a.tookAdvice); save(); return r && r.changes.length ? r : null; };
+    const wearList = Hk.wearList;
+    const onWear = w => { const v = Hk.onWear(w); if (v) { actEvents = Hk.out.act; save(); } return v; };
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),

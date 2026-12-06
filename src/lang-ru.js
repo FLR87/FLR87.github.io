@@ -2146,3 +2146,20 @@ I18N.add('ru', {
  "other thing": "другая вещь",
  "cosy": "уют"
 });
+// 0.15.6 activities
+I18N.add('ru', {
+ "Watch the sky from the bridge": "Смотреть на небо с мостика",
+ "her energy, best in the morning": "её энергия, лучше всего утром",
+ "eases her stress the most": "сильнее всего снимает её стресс",
+ "a story she keeps in memory": "история, которую она запомнит",
+ "closeness and calm; stronger by a nebula or with the dome": "близость и покой; сильнее у туманности или с куполом",
+ "tipsy together": "вместе навеселе",
+ "closeness": "близость",
+ "her pace at cards": "её темп в картах",
+ "her energy": "её энергия",
+ "her trust and her Drones": "её доверие и Дроны",
+ "spices from the greenhouse": "специи из оранжереи",
+ "heals her": "лечит её",
+ "Combat, and the next rest restores more": "Бой, и следующий отдых восстанавливает больше",
+ "the sky from anywhere, a little more from it, and the sensors see a little farther": "небо отовсюду, чуть больше от него, и сенсоры видят чуть дальше"
+});

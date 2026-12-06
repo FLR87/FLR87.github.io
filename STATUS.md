@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.5.247** · categories and slots: one decoration, jewellery by its slot, the Other kind · 2026-12-06
+Build: **0.15.6.248** · the shake-up is done: one «watch the sky», effects on the activity cards, the dome sees farther, chat and service rules in logic · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -83,7 +83,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-- **The big shake-up (approved plan in `docs/AUDIT.md`):** 0.15.0 ✓ the drones bug, the rule «UI only shows and calls», the simulation; 0.15.1 ✓ skills 8 → 5 (Combat = shooting + melee, Engineering = craft + tech, Survey = mining + perception, Speechcraft = trade) with knacks and migration, mining that teaches; 0.15.2 ✓ her skills one system; 0.15.3 ✓ stats 7 → 4, kits in three places; 0.15.4 ✓ tags, scrap and ore sinks; 0.15.5 ✓ categories and slots + the «Other» kind; 0.15.6 activities, the dome, logic out of the UI. Feature freeze meanwhile; the not-urgent list (big screens, English names on screen, bulk delete of looks, realistic pictures, her own photo) waits. Far later (owner 05.12): a harsher balance — fights much more often, prices.
+- **The big shake-up (approved plan in `docs/AUDIT.md`):** 0.15.0 ✓ the drones bug, the rule «UI only shows and calls», the simulation; 0.15.1 ✓ skills 8 → 5 (Combat = shooting + melee, Engineering = craft + tech, Survey = mining + perception, Speechcraft = trade) with knacks and migration, mining that teaches; 0.15.2 ✓ her skills one system; 0.15.3 ✓ stats 7 → 4, kits in three places; 0.15.4 ✓ tags, scrap and ore sinks; 0.15.5 ✓ categories and slots + the «Other» kind; 0.15.6 ✓ activities, the dome, logic out of the UI. **The shake-up is done (06.12)**; what comes next is the owner's pick. Feature freeze meanwhile; the not-urgent list (big screens, English names on screen, bulk delete of looks, realistic pictures, her own photo) waits. Far later (owner 05.12): a harsher balance — fights much more often, prices.
 - Owner's queue 05.12, in this order: **0.14.0** ✓ new slots; **0.14.1** ✓ new workbench categories; **0.14.2** ✓ throw things away; **0.14.3** ✓ the wardrobe screen grouped; **0.14.4** ✓ throw away what she wears; **0.14.5** ✓ she puts on / takes off at the captain's ask (wardrobe and chat); **0.14.7** ✓ folding cards; **0.14.8** ✓ she changes on her own; **0.14.9** ✓ photos in the faces export / import; **0.14.10** ✓ things to wear among the finds. The owner's queue of 05.12 is done; next only what the owner picks (see the not-urgent items below). Done earlier: **she dresses / undresses / changes from her own things** when the captain asks (a request roll, intimacy-sized for undressing, her limits a no, the consent line) or the situation calls for it (a code-checked, capped meta proposal) — the code changes the wardrobe, the picture follows; then photos in the faces export / import.
 - Photos next: photos in the faces export / import (after the 0.14 steps); maybe show the English record on screen when the interface language differs from the one a thing was made in; later maybe she sends a photo herself at a special moment (with a limit), a captain face reference.
 - Faces next (owner 05.12, agreed plan): 0.13.16 ✓ the face screen; 0.13.17 ✓ export / import of a face or of all pictures to one file (`.spacedream-pics`, JSON with the pictures inside; never inside the save; a warning about 18+ pictures; import merges, no duplicates) — the «prefab» for the phone; 0.13.18 ✓ «Draw ahead»: the PC draws likely looks while idle (worn sets, each new item, try-on / 18+ looks, a second version), off by default, with a limit, paused by any picture the player asks for. Maybe a non-18+ pack of the built-in Lyra on the site later; never an 18+ one.
@@ -150,6 +150,14 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.6 (build 248) — the shake-up, step 0.15.6 (the last): activities, the dome, logic out of the UI
+- **One «Watch the sky from the bridge»** (key `stars`): the nebula activity folded in; by a nebula it works even docked and counts stronger, as with the dome. Old saves move `nebula` keys to `stars`.
+- **Each calm act says its effect on its card** (`ACT_EFFECT`, `activitiesView().list[].effect`): coffee her energy (coffee now gives +5 energy, best in the morning), music the most stress eased, reading a story she keeps, the sky closeness and calm, a drink tipsy, a dance closeness, cards her pace; cook, drones, garden, tend, train too.
+- **The dome's second use:** the sensors see 10 % farther (`DOME_SENSE`).
+- **Logic out of the UI:** `serviceView` (refuel / repair costs for the station panel), `chatHooks(state)` (what each classifier answer does: a roll, a course, an activity, a wear ask, a promise; the UI only saves and redraws).
+- Kept against the plan: the nine «Make love here» entries stay — they are one definition generated per room, and the interior screen is by room, so merging would only change a count. The foe «nerve» pips stay a UI rounding.
+- Sim: `docs/sim-0.15.6.txt`. Tests: 262 logic + 114 companion + 14 i18n; browser `ui.smoke`, `ui.companion`, `ui.meaning`, `ui.interior`, `ui.nebula`, `ui.idea`, `ui.go` pass.
 
 ## 0.15.5 (build 247) — the shake-up, step 0.15.5: categories and slots, the Other kind
 - **Workbench categories 38 → 33 (the plan's target):** lamp, planter and sculpture are one «decoration» (the material decides: glowing, plant…); the generic «jewellery» goes (rings, pendants, earrings, bracelets and piercings each have their own). The bench model and the offline keywords map a lamp / planter / figurine to decoration.

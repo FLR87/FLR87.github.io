@@ -3113,9 +3113,8 @@ test('0.11.6 the nebula: found from afar, blind inside, pirates lose you, she st
   assert.strictEqual(SD.countItem(s, 'mat.luminite', 'captain') + SD.countItem(s, 'mat.fogpearl', 'captain'), found);
   // watching it together: only inside or beside it, from friends
   SD.setStartStage(s, 'friends');
-  assert.strictEqual(SD.activityCheck(s, 'nebula'), null);
-  s.pos = SD.stationPos(s); s.loc = { kind: 'station' };
-  assert.ok(/nebula/.test(SD.activityCheck(s, 'nebula')));
+  assert.ok(!SD.ACTIVITIES.nebula, '0.15.6: one «watch the sky»');
+  assert.strictEqual(SD.activityCheck(s, 'stars'), null);
 });
 
 test('0.11.6 the outpost: fuel at triple price, air, charts once, a rumour of the next sector that is real, a small need that pays and earns a free rumour', () => {
@@ -5000,6 +4999,21 @@ test('0.15.5 categories: lamp / planter / sculpture are decorations, generic jew
   // a cosy ship: +1 to her comfort / request rolls
   for (let i = 0; i < 4; i++) SD.placeDecor(s, SD.addItem(s, 'craft.decor', 1, { unique: true, origin: 'crafted', owner: 'captain', q: 2, rarity: 1, value: 30, name: 'D' + i, tags: ['decor', 'cosy', 'handmade'] }).id);
   assert.ok(SD.cosiness(s) >= SD.DECOR.cosyRoll);
+});
+
+test('0.15.6: one «watch the sky» (stronger by a nebula or the dome), effects on the cards, the dome sees farther, services and chat hooks in logic', () => {
+  const s = SD.newGame(61); SD.setStartStage(s, 'friends');
+  const v = SD.activitiesView(s);
+  assert.ok(v.list.find(x => x.key === 'coffee').effect && v.list.find(x => x.key === 'stars').effect);
+  const r0 = SD.senseRadius(s); s.ship.rooms = { dome: true }; assert.ok(SD.senseRadius(s) > r0);
+  s.ship.fuel = SD.CFG.fuelMax - 10; s.ship.hull = SD.hullMax(s) - 5;
+  const sv = SD.serviceView(s); assert.strictEqual(sv.fuelNeed, 10); assert.strictEqual(sv.fuelCost, 10 * SD.CFG.fuelPrice); assert.strictEqual(sv.hullNeed, 5);
+  const H = SD.chatHooks(s);
+  assert.ok(H.decide && H.onCourse && H.onActivity && H.onWear && Array.isArray(H.wearList));
+  assert.strictEqual(H.onActivity('nosuch'), null);
+  // an old save with the nebula activity
+  s.together = s.together || {}; s.together.recent = [{ key: 'nebula', t: 0 }];
+  const b = SD.deserialize(SD.serialize(s)); assert.strictEqual(b.together.recent[0].key, 'stars');
 });
 
 for (const [name, fn] of tests) {

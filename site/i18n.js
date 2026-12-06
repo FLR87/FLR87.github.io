@@ -2336,6 +2336,23 @@ I18N.add('ru', {
  "other thing": "другая вещь",
  "cosy": "уют"
 });
+// 0.15.6 activities
+I18N.add('ru', {
+ "Watch the sky from the bridge": "Смотреть на небо с мостика",
+ "her energy, best in the morning": "её энергия, лучше всего утром",
+ "eases her stress the most": "сильнее всего снимает её стресс",
+ "a story she keeps in memory": "история, которую она запомнит",
+ "closeness and calm; stronger by a nebula or with the dome": "близость и покой; сильнее у туманности или с куполом",
+ "tipsy together": "вместе навеселе",
+ "closeness": "близость",
+ "her pace at cards": "её темп в картах",
+ "her energy": "её энергия",
+ "her trust and her Drones": "её доверие и Дроны",
+ "spices from the greenhouse": "специи из оранжереи",
+ "heals her": "лечит её",
+ "Combat, and the next rest restores more": "Бой, и следующий отдых восстанавливает больше",
+ "the sky from anywhere, a little more from it, and the sensors see a little farther": "небо отовсюду, чуть больше от него, и сенсоры видят чуть дальше"
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4483,4 +4500,21 @@ I18N.add('uk', {
  "Other": "Інше",
  "other thing": "інша річ",
  "cosy": "затишок"
+});
+// 0.15.6 activities
+I18N.add('uk', {
+ "Watch the sky from the bridge": "Дивитися на небо з містка",
+ "her energy, best in the morning": "її енергія, найкраще зранку",
+ "eases her stress the most": "найбільше знімає її стрес",
+ "a story she keeps in memory": "історія, яку вона запам'ятає",
+ "closeness and calm; stronger by a nebula or with the dome": "близькість і спокій; сильніше біля туманності або з куполом",
+ "tipsy together": "разом напідпитку",
+ "closeness": "близькість",
+ "her pace at cards": "її темп у картах",
+ "her energy": "її енергія",
+ "her trust and her Drones": "її довіра і Дрони",
+ "spices from the greenhouse": "спеції з оранжереї",
+ "heals her": "лікує її",
+ "Combat, and the next rest restores more": "Бій, і наступний відпочинок відновлює більше",
+ "the sky from anywhere, a little more from it, and the sensors see a little farther": "небо звідусіль, трохи більше від нього, і сенсори бачать трохи далі"
 });
