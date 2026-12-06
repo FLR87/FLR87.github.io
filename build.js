@@ -6,7 +6,7 @@ const logic = fs.readFileSync(path.join(__dirname, 'src/logic.js'), 'utf8');
 if (!html.includes('/*LOGIC*/')) throw new Error('placeholder missing');
 const companion = fs.readFileSync(path.join(__dirname, 'src/companion.js'), 'utf8');
 const uiCompanion = fs.readFileSync(path.join(__dirname, 'src/ui-companion.js'), 'utf8');
-const avatar = fs.readFileSync(path.join(__dirname, 'src/avatar-lyra.js'), 'utf8');   // 0.13.1: the default Lyra's picture
+const avatar = fs.readFileSync(path.join(__dirname, 'src/avatar-lyra.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'src/avatar-presets.js'), 'utf8');   // 0.13.1: the default Lyra's picture; 0.17.7: the ready companions' pictures
 for (const ph of ['/*COMPANION*/', '/*UI_COMPANION*/', '/*AVATAR*/']) if (!html.includes(ph)) throw new Error('placeholder missing ' + ph);
 // i18n: the engine and every dictionary (src/lang-*.js), one script
 const i18n = [fs.readFileSync(path.join(__dirname, 'src/i18n.js'), 'utf8')].concat(

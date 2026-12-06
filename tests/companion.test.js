@@ -1675,6 +1675,9 @@ test('0.17.7: ready companions — each valid, adult, within limits, with known 
   assert.strictEqual(z.age, 18); assert.ok(/adult woman of 18/.test(z.looks) && /adult/.test(z.backstory));
   z.name = 'X'; assert.strictEqual(C.presetCharacter('zoya').name, 'Zoya', 'a fresh copy each time');
   assert.strictEqual(C.presetCharacter('lyra').name, 'Lyra');
+  // every ready companion but Lyra (she has her own file) brings a built-in face and her usual clothes
+  const AP = new Function(require('fs').readFileSync(require('path').join(__dirname, '../src/avatar-presets.js'), 'utf8') + '; return AVATAR_PRESETS;')();
+  for (const k of keys.filter(k => k !== 'lyra')) assert.ok(AP[k] && /^data:image\/jpeg;base64,/.test(AP[k].src) && AP[k].full && AP[k].usual, k);
 });
 
 for (const [name, fn] of tests) {

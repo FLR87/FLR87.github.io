@@ -358,10 +358,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.17.7.278"></script>
-<script src="logic.js?v=0.17.7.278"></script>
-<script src="companion.js?v=0.17.7.278"></script>
-<script src="avatar.js?v=0.17.7.278"></script>
+<script src="i18n.js?v=0.17.7.279"></script>
+<script src="logic.js?v=0.17.7.279"></script>
+<script src="companion.js?v=0.17.7.279"></script>
+<script src="avatar.js?v=0.17.7.279"></script>
 <script>
 (function () {
 'use strict';
@@ -3115,12 +3115,36 @@ function renderCharacter(v) {
 function ceCount(el) { const n = el && document.getElementById(el.id + '-n'); if (n) n.textContent = el.value.length; }   // the live character count of a form field
 window.ceCount = ceCount;
 // 0.17.7: a ready companion into the form (nothing changes until Save).
+let presetKey = '';   // the ready companion last loaded into the form (her picture comes with her on Save)
 function loadPreset() {
-  const c = Companion.presetCharacter($('ce-preset').value);
+  presetKey = $('ce-preset').value;
+  const c = Companion.presetCharacter(presetKey);
   fillForm(c); $('ce-stage').value = c.startStage || 'acquaintances';
-  whyEl().textContent = c.name === 'Lyra' ? `${c.name} loaded into the form. Tap Save to keep her.` : `${c.name} loaded into the form. Tap Save to keep her. Her picture: draw a new face below. For a fresh start, clear the memory after saving.`;
+  whyEl().textContent = c.name === 'Lyra' ? `${c.name} loaded into the form. Tap Save to keep her.` : presetFaceOf(presetKey) ? `${c.name} loaded into the form. Tap Save to keep her: her picture comes with her. For a fresh start, clear the memory after saving.` : `${c.name} loaded into the form. Tap Save to keep her. Her picture: draw a new face below. For a fresh start, clear the memory after saving.`;
 }
 window.loadPreset = loadPreset;
+function presetFaceOf(key) { return typeof AVATAR_PRESETS !== 'undefined' && AVATAR_PRESETS[key] || null; }
+// Her built-in face goes into the archive as an ordinary face (with her usual clothes as its first look) and is put to use.
+// Only when her looks were kept as the preset has them: a changed face needs a picture of its own.
+async function presetFace(key) {
+  const a = presetFaceOf(key), c = cs().character;
+  if (!a || c.looks !== Companion.presetCharacter(key).looks) return false;
+  const id = 'preset-' + key;
+  let ref = picRefs.find(r => r.id === id);
+  if (!ref) {
+    ref = { id, src: a.src, full: a.full, seed: a.seed, color: a.color, looks: c.looks, model: 'built in', name: c.name, created: Date.now() };
+    try { await picStore(st => st.put(ref)); } catch (e) {}
+    picRefs.unshift(ref);
+  }
+  const lk = id + '#@usual#' + (c.appearance || '');
+  if (a.usual && c.appearance === Companion.presetCharacter(key).appearance && !lookCache[lk]) {
+    const rec = { id: lk, src: a.usual, created: Date.now(), label: 'her usual clothes', explicit: false, old: [] };
+    lookCache[lk] = rec;
+    try { await picStore(st => st.put(rec), 'looks'); } catch (e) {}
+  }
+  picUse(ref);
+  return true;
+}
 function fillForm(o) {
   for (const k of ['name', 'age', 'role', 'appearance', 'looks', 'backstory', 'keyMemories', 'directive', 'example', 'player', 'playerLooks']) {
     if (o[k] != null && $('ce-' + k)) { $('ce-' + k).value = o[k]; ceCount($('ce-' + k)); }
@@ -3159,7 +3183,11 @@ function saveCharacter() {
   if (stageChanged) SD.setStartStage(state, next.startStage);
   save(); buildComp();
   whyEl().textContent = 'Saved.';
-  avKey = '';   // the avatar window and the journal portrait follow the new name and picture
+  avKey = '';
+  if (presetKey && next.name === Companion.presetCharacter(presetKey).name) {   // 0.17.7: a ready companion brings her picture
+    const k = presetKey; presetKey = '';
+    picLoad().then(() => presetFace(k)).then(ok => { if (ok) { whyEl().textContent = 'Saved. Her picture is in use.'; if (typeof render === 'function') render(); } }).catch(() => {});
+  }   // the avatar window and the journal portrait follow the new name and picture
 }
 
 // ---------- memory screen ----------
