@@ -1,0 +1,453 @@
+# sim 0.17.3, 13 game h x 3 seeds
+## cn2
+style careful fights/h 13.8 lost % 5 results { won: 97.7, foeFled: 36.7, fled: 21.3, disengaged: 14, lost: 9.7 }
+ambush/h 3.62 hunter meets 6.0 hunters beaten 1.0
+news 58.0 last new at min 668 longest gap min 173 max sector 6.0
+hourly [{"h":1,"cr":173,"earned":4295,"sector":2,"cls":1,"levels":8,"rooms":0,"fights":10},{"h":2,"cr":589,"earned":10668,"sector":3,"cls":1.3,"levels":12,"rooms":1,"fights":24},{"h":3,"cr":641,"earned":19692,"sector":3,"cls":1.7,"levels":16,"rooms":1,"fights":40},{"h":4,"cr":474,"earned":31628,"sector":4,"cls":2.3,"levels":22,"rooms":2,"fights":58},{"h":5,"cr":720,"earned":44127,"sector":4,"cls":2.3,"levels":27,"rooms":3,"fights":75},{"h":6,"cr":347,"earned":54752,"sector":4,"cls":2.7,"levels":30,"rooms":3,"fights":88},{"h":7,"cr":1495,"earned":66832,"sector":4,"cls":2.7,"levels":31,"rooms":3,"fights":104},{"h":8,"cr":536,"earned":80333,"sector":4,"cls":3,"levels":33,"rooms":4,"fights":120},{"h":9,"cr":339,"earned":87329,"sector":4,"cls":3,"levels":34,"rooms":4,"fights":130},{"h":10,"cr":2226,"earned":98299,"sector":4,"cls":3,"levels":34,"rooms":4,"fights":145},{"h":11,"cr":1275,"earned":117552,"sector":5,"cls":3,"levels":35,"rooms":4,"fights":158},{"h":12,"cr":1000,"earned":130665,"sector":5,"cls":3,"levels":35,"rooms":4,"fights":170},{"h":13,"cr":741,"earned":141502,"sector":6,"cls":3,"levels":35,"rooms":4,"fights":179}]
+minutes 780.3333333333334 credits 741 sector 5.666666666666667 stuck 0.3333333333333333
+skills {
+  speechcraft: 64.7,
+  combat: 62.7,
+  survey: 44.7,
+  engineering: 22,
+  piloting: 18.3
+}
+her prog { drones: 70, tech: 65.7 } card pace { pace: 0 }
+checks {
+  survey: 4015,
+  combat: 1267,
+  'her.tech': 697.7,
+  'her.drones': 531,
+  piloting: 290.7,
+  engineering: 97.7
+}
+ship actions {
+  attack: 300.7,
+  aimed: 272.3,
+  overload: 220.3,
+  shields: 198.7,
+  pincer: 148,
+  flee: 26,
+  patch: 25.7,
+  brace: 20.3,
+  overcharge: 1.3,
+  ram: 1
+} her { scan: 651.7, drones: 285.7, jam: 156, repair: 121 }
+enc {
+  pirates: 226.3,
+  'pirates:fight': 142.7,
+  'pirates:talk': 70,
+  distress: 56,
+  'distress:scan': 56,
+  wreck: 48,
+  'wreck:search': 48,
+  meteors: 46,
+  'distress:help': 42,
+  'distress:leave': 27,
+  'meteors:around': 23.3,
+  'meteors:through': 22.7,
+  'pirates:flee': 13.3
+}
+foot fights 68.33333333333333 foot acts {
+  strike: 325.3,
+  'room:pipe': 19,
+  'room:lights': 18.3,
+  'room:console': 13.7
+} sorties 3 { go: 35, search: 7.7, back: 3 }
+acts {
+  coffee: 197.3,
+  music: 136.3,
+  dance: 81.7,
+  read: 60.3,
+  drones: 59.7,
+  cook: 57.3,
+  love_cabin: 32.3,
+  drink: 27.3,
+  train: 24.3,
+  love_bridge: 10.7,
+  'poi:wreck': 8.7,
+  'poi:outpost': 3.7,
+  tend: 3,
+  love_galley: 0.7,
+  love_workshop: 0.3,
+  love_music: 0.3,
+  love_bar: 0.3
+}
+craft {
+  decor: 6.7,
+  gloves: 4.3,
+  tool: 3.7,
+  ring: 3.3,
+  top: 1.3,
+  gun: 1.3,
+  amulet: 1,
+  earrings: 1,
+  belt: 0.7,
+  dress: 0.7,
+  lingerie: 0.7,
+  melee: 0.7,
+  treat: 0.7,
+  musicbox: 0.3,
+  pack: 0.3,
+  shoes: 0.3,
+  armor: 0.3,
+  helmet: 0.3,
+  bracelet: 0.3
+}
+contracts {
+  'took:delivery': 25.3,
+  'took:survey': 17,
+  'took:cargo': 13,
+  'took:order': 12.3,
+  'done:cargo': 3.3,
+  'done:order': 1.3
+}
+earn {
+  sellOre: 50699.7,
+  sellMat: 43913.7,
+  shipFight: 33438,
+  foot: 7049,
+  'encounter:distress': 3166.7,
+  'encounter:wreck': 1872,
+  contract: 1053,
+  fly: 291.7,
+  outpost: 18.7
+}
+spend {
+  upgrade: 47293.3,
+  repair: 35665.7,
+  fuel: 24566.7,
+  quota: 19723.7,
+  hull: 7500,
+  rest: 1773.3,
+  room: 983.3,
+  shipFight: 730.7,
+  fly: 607,
+  gift: 410,
+  'activity:drink': 324,
+  tow: 283,
+  drill: 242.3,
+  'activity:read': 166.7,
+  'activity:drones': 130.7,
+  kits: 71.7,
+  craft: 69.3,
+  'activity:music': 44.7,
+  salvage: 42,
+  'activity:coffee': 31,
+  'activity:cook': 26,
+  'activity:dance': 23,
+  sortie: 16.7,
+  'activity:train': 4
+}
+gear cap {
+  engineering: 9.3,
+  combat: 8,
+  survey: 7.3,
+  power: 7,
+  air: 3.3,
+  armor: 2.3,
+  dodge: 2,
+  pockets: 2
+} her { combat: 1.3, survey: 0.7 }
+upgrades shields6m weapon10m hold14m drill16m armor16m engine19m scanner19m weapon74m scanner76m shields78m hold80m drill82m armor90m engine96m HULL2@164m hold166m weapon170m armor188m shields193m hold201m drill203m scanner208m engine229m scanner232m | weapon6m shields9m shields11m hold13m drill13m armor20m hold25m scanner194m weapon200m engine204m scanner205m drill210m armor212m engine215m HULL2@237m scanner237m hold251m weapon254m shields260m weapon264m drill267m armor270m hold277m shields280m engine284m scanner288m armor295m drill301m engine329m HULL3@357m scanner364m hold408m shields420m drill427m armor431m weapon435m engine449m | weapon2m hold7m shields10m shields17m drill19m armor30m scanner42m engine45m scanner59m weapon66m hold78m drill84m armor87m engine90m HULL2@97m shields98m scanner117m hold123m weapon131m hold138m weapon143m drill143m armor146m shields150m drill160m engine162m scanner189m armor203m engine210m HULL3@235m scanner240m hold265m weapon276m armor287m shields307m drill323m hold332m engine339m scanner345m shields359m drill373m armor391m weapon405m engine421m HULL4@475m hold486m scanner496m armor517m weapon564m shields582m drill603m engine621m scanner630m shields644m hold654m drill687m armor700m engine763m
+rooms music@99m bar@226m | music@220m bar@292m gym@381m medbay@381m | music@90m bar@192m gym@237m medbay@255m greenhouse@475m
+perks combat:steady speechcraft:second survey:focus speechcraft:haggler | combat:second survey:farsight speechcraft:haggler combat:killer piloting:steady speechcraft:focus | combat:killer speechcraft:broker survey:focus combat:second speechcraft:focus combat:focus engineering:keen speechcraft:keen
+MATERIAL FLOW (per run): def | got from | used by
+cargo.crate | {"contract":13} | {"contract":3.3,"tow":2.7,"drill":2,"fly":1,"activity:read":1,"activity:coffee":0.7,"activity:drones":0.7,"activity:music":0.3}
+craft.amulet | {"shipFight":0.3,"craft":0.3} | {}
+craft.armor | {"craft":0.3} | {}
+craft.belt | {"craft":0.7} | {}
+craft.decor | {"craft":5.7} | {"contract":1.3}
+craft.dress | {"craft":0.3} | {"giveThing":0.3}
+craft.earrings | {"craft":1} | {"giveThing":1}
+craft.gloves | {"craft":2.3} | {}
+craft.gun | {"craft":0.3} | {}
+craft.helmet | {"craft":0.3} | {}
+craft.legwear | {"encounter:distress":0.3} | {}
+craft.lingerie | {"craft":0.7,"shipFight":0.7} | {}
+craft.melee | {"craft":0.3} | {}
+craft.musicbox | {"craft":0.3} | {"giveThing":0.3}
+craft.other | {"foot":0.3} | {}
+craft.pack | {"craft":0.3} | {}
+craft.panties | {"shipFight":0.3,"foot":0.3} | {}
+craft.ring | {"craft":0.7} | {}
+craft.shoes | {"shipFight":0.3} | {}
+craft.tool | {"craft":1.7} | {}
+craft.top | {"craft":0.3} | {"giveThing":0.3}
+craft.treat | {"craft":0.7} | {"giveThing":0.7}
+gift.modkit | {"gift":3.7} | {"gift":3.7}
+gift.scifi | {"encounter:wreck":0.3} | {}
+gift.vinyl | {"gift":0.7,"encounter:wreck":0.3} | {"gift":0.7}
+kit.grenade | {"foot":1.3,"kits":0.3} | {}
+kit.medkit | {"kits":1.3,"sortie":0.3,"shipFight":0.3} | {}
+kit.stim | {"foot":0.7} | {}
+mat.datalog | {"salvage":6,"encounter:wreck":4.3,"sortie":1.3,"craft":0.3} | {"activity:drones":5.3,"tow":3,"craft":1.7,"sellMat":1.7}
+mat.electronics | {"shipFight":74.3,"foot":70.3,"encounter:wreck":21.7,"salvage":3.3,"sortie":2,"craft":1.7} | {"sellMat":142.3,"activity:drones":13,"tow":9,"craft":6.3,"outpost":0.7}
+mat.fogpearl | {"shipFight":2.7,"foot":2,"encounter:wreck":0.3,"salvage":0.3} | {"sellMat":3,"tow":0.7,"craft":0.7}
+mat.iridium | {"drill":238,"shipFight":24,"foot":13} | {"sellMat":247.7,"tow":14,"activity:drones":7,"craft":5}
+mat.leather | {"shipFight":79.3,"foot":52.7,"craft":1} | {"sellMat":121.3,"tow":5.3,"craft":5}
+mat.luminite | {"drill":75,"encounter:wreck":1.3,"salvage":0.3} | {"sellMat":67.7,"tow":7.3,"craft":0.3}
+mat.polymer | {"encounter:wreck":18.3,"sortie":5.3,"salvage":4,"craft":0.3} | {"sellMat":12,"tow":10.3,"craft":4}
+mat.powercell | {"shipFight":13,"foot":8,"salvage":4,"craft":0.3} | {"activity:drones":14.3,"sellMat":7.7,"tow":1.7,"craft":1}
+mat.scrap | {"shipFight":300,"foot":225,"encounter:wreck":69,"salvage":11.7,"sortie":6.7} | {"scrapRepair":570.3,"sellMat":31.7,"shipFight":6,"tow":3.7,"craft":0.7}
+mat.seeds | {"encounter:distress":35.3,"craft":2} | {"sellMat":22,"tow":8,"craft":5.3,"drill":1}
+mat.servo | {"shipFight":77.7,"foot":51,"craft":0.7} | {"sellMat":104.3,"activity:drones":12.3,"craft":8.3,"tow":3}
+mat.silk | {"encounter:distress":7.3,"encounter:wreck":4.7,"salvage":1.3,"craft":0.3,"sortie":0.3} | {"tow":7,"craft":2.7,"sellMat":2,"drill":0.3}
+mat.spices | {"encounter:distress":36,"encounter:wreck":12,"craft":1,"salvage":1,"sortie":0.7} | {"activity:cook":31,"tow":10,"sellMat":6,"craft":3,"drill":0.7}
+mat.synthcloth | {"encounter:distress":19.7,"encounter:wreck":17,"salvage":2.3,"sortie":0.3} | {"sellMat":23,"tow":12,"craft":2,"drill":0.3}
+ore.cobalt | {"drill":2931,"encounter:meteors":5.3} | {"sellOre":2845,"tow":80.3,"shipFight":5.3}
+ore.crystal | {"drill":3683.7,"encounter:meteors":3.3} | {"sellOre":3659.3,"tow":22,"shipFight":4}
+ore.ferrite | {"drill":3603,"encounter:meteors":4.7} | {"sellOre":3460.3,"tow":125,"shipFight":19.7,"drill":0.7}
+ore.ice | {"drill":400,"encounter:meteors":1} | {"sellOre":392,"tow":6.3,"shipFight":2.7}
+fn hits {
+  craftPlanView: 1054789,
+  droneBonus: 1031425.3,
+  crewHelp: 1031425.3,
+  cosiness: 191167.3,
+  spotPois: 77438,
+  travelCost: 9451.3,
+  finishDrill: 4006,
+  captainArms: 1197.7,
+  finishActivity: 313.3,
+  steerRoll: 207.7,
+  closeContract: 66,
+  tipsyEvent: 27,
+  salvage: 17,
+  outpostGive: 3.7,
+  armorMul: 0,
+  suitAir: 0,
+  pocketsOf: 0,
+  skimNebula: 0,
+  probeSignature: 0,
+  pickDebris: 0,
+  finishScan: 0,
+  senseRadius: 0,
+  sellOre: 0,
+  speedPace: 0,
+  herChange: 0
+}
+## xn2
+style careless fights/h 14.2 lost % 6 results { won: 110.3, foeFled: 34.3, fled: 18.3, disengaged: 11.3, lost: 10.3 }
+ambush/h 2.97 hunter meets 2.3 hunters beaten 1.0
+news 64.0 last new at min 587 longest gap min 207 max sector 6.0
+hourly [{"h":1,"cr":233,"earned":4583,"sector":2,"cls":1,"levels":8,"rooms":0,"fights":12},{"h":2,"cr":480,"earned":10112,"sector":3,"cls":1.3,"levels":12,"rooms":1,"fights":24},{"h":3,"cr":1352,"earned":18450,"sector":3,"cls":1.7,"levels":17,"rooms":1,"fights":39},{"h":4,"cr":408,"earned":30576,"sector":3,"cls":2,"levels":21,"rooms":2,"fights":55},{"h":5,"cr":310,"earned":43971,"sector":3,"cls":2.3,"levels":23,"rooms":3,"fights":75},{"h":6,"cr":605,"earned":54044,"sector":4,"cls":2.3,"levels":28,"rooms":3,"fights":87},{"h":7,"cr":2959,"earned":64522,"sector":4,"cls":2.7,"levels":30,"rooms":3,"fights":101},{"h":8,"cr":524,"earned":74911,"sector":4,"cls":3,"levels":33,"rooms":4,"fights":113},{"h":9,"cr":987,"earned":86201,"sector":4,"cls":3.3,"levels":34,"rooms":4,"fights":125},{"h":10,"cr":1985,"earned":101248,"sector":4,"cls":3.3,"levels":36,"rooms":4,"fights":142},{"h":11,"cr":243,"earned":118720,"sector":5,"cls":3.3,"levels":40,"rooms":4,"fights":158},{"h":12,"cr":2188,"earned":136132,"sector":6,"cls":3.3,"levels":41,"rooms":4,"fights":171},{"h":13,"cr":7738,"earned":155229,"sector":6,"cls":3.3,"levels":41,"rooms":4,"fights":185}]
+minutes 780 credits 7738 sector 5.666666666666667 stuck 1.3333333333333333
+skills {
+  combat: 69.7,
+  speechcraft: 64,
+  survey: 44.7,
+  engineering: 25,
+  piloting: 23.3
+}
+her prog { drones: 68, tech: 65.7 } card pace { pace: 0 }
+checks {
+  survey: 4048.3,
+  combat: 1449.3,
+  'her.tech': 688,
+  'her.drones': 570,
+  piloting: 355.7,
+  engineering: 105.3
+}
+ship actions {
+  attack: 302.7,
+  aimed: 277.3,
+  overload: 227.7,
+  shields: 199,
+  pincer: 147.3,
+  flee: 26.7,
+  patch: 22,
+  brace: 13.7,
+  overcharge: 1.7,
+  ram: 1.3
+} her { scan: 670, drones: 293, jam: 142.7, repair: 113.7 }
+enc {
+  pirates: 218,
+  'pirates:fight': 166.3,
+  'distress:help': 76.7,
+  distress: 48,
+  'distress:scan': 48,
+  wreck: 46.7,
+  'wreck:search': 46.7,
+  meteors: 45.7,
+  'meteors:through': 29,
+  'pirates:flee': 27,
+  'distress:leave': 23.3,
+  'pirates:talk': 21.3,
+  'meteors:around': 16.7,
+  'pirates:pay': 3.3
+}
+foot fights 80.66666666666667 foot acts {
+  strike: 494,
+  'room:pipe': 24.7,
+  'room:lights': 19.3,
+  'room:console': 18.7
+} sorties 6 { go: 69, search: 15.7, back: 6 }
+acts {
+  coffee: 206,
+  music: 201,
+  dance: 92.3,
+  read: 71.7,
+  drones: 63.7,
+  cook: 40.3,
+  drink: 29.3,
+  train: 23,
+  love_cabin: 15.3,
+  'poi:wreck': 8.3,
+  tend: 5.3,
+  'poi:outpost': 3.3
+}
+craft {
+  decor: 7.3,
+  gloves: 5.7,
+  earrings: 3.7,
+  melee: 3.7,
+  musicbox: 1.7,
+  bracelet: 1.3,
+  gun: 1,
+  belt: 0.7,
+  tool: 0.7,
+  top: 0.7,
+  shield: 0.7,
+  treat: 0.7,
+  ring: 0.7,
+  shoes: 0.7,
+  dress: 0.3,
+  lingerie: 0.3,
+  amulet: 0.3,
+  droneparts: 0.3,
+  armor: 0.3,
+  helmet: 0.3,
+  bottom: 0.3
+}
+contracts {
+  'took:delivery': 25.7,
+  'took:survey': 18.7,
+  'took:cargo': 12.3,
+  'took:order': 12,
+  'done:cargo': 3.7,
+  'done:order': 1.7
+}
+earn {
+  sellOre: 52546.3,
+  sellMat: 50656.7,
+  shipFight: 36080.7,
+  foot: 10353.7,
+  'encounter:distress': 2533.3,
+  'encounter:wreck': 1695,
+  contract: 1017.7,
+  fly: 246.7,
+  outpost: 56,
+  sortie: 43.3
+}
+spend {
+  upgrade: 58310,
+  repair: 31818.3,
+  fuel: 22747,
+  quota: 19029,
+  hull: 8916.7,
+  rest: 1953.3,
+  room: 1483.3,
+  drill: 502,
+  shipFight: 488.7,
+  gift: 470,
+  'activity:drink': 370.7,
+  fly: 364.7,
+  tow: 323.7,
+  craft: 145.3,
+  'activity:drones': 128.3,
+  'activity:coffee': 112,
+  'activity:read': 100,
+  'activity:music': 83.3,
+  sortie: 63.3,
+  kits: 58.3,
+  'activity:cook': 10.7,
+  'encounter:pirates': 1.3,
+  'activity:train': 1
+}
+gear cap {
+  armor: 5.7,
+  power: 5.7,
+  combat: 5.3,
+  engineering: 2.3,
+  dodge: 2,
+  air: 1.3,
+  pockets: 1
+} her { survey: 1.7, speechcraft: 1, dodge: 0.3 }
+upgrades shields6m weapon10m hold14m drill16m armor16m engine19m scanner19m shields72m weapon78m hold78m scanner81m drill95m armor96m engine101m HULL2@144m hold146m weapon153m scanner153m armor158m shields162m drill165m hold168m engine179m scanner185m shields194m weapon216m drill227m armor233m engine260m HULL3@289m weapon298m | weapon6m shields9m shields11m hold13m drill13m armor23m scanner31m hold72m engine342m weapon346m shields348m drill349m armor350m engine350m scanner352m HULL2@400m hold409m scanner411m shields413m armor420m weapon431m shields433m drill436m hold440m drill447m engine450m scanner460m weapon473m armor485m engine490m HULL3@537m shields557m hold563m weapon573m scanner579m drill583m armor606m engine612m hold624m scanner631m weapon644m armor649m shields657m drill686m engine709m | weapon2m hold7m shields10m shields17m drill19m armor27m weapon31m scanner31m hold51m engine59m drill62m scanner62m armor75m engine75m HULL2@114m hold125m scanner133m weapon148m shields158m hold163m drill170m weapon181m armor183m shields188m drill193m engine199m armor202m scanner203m engine211m HULL3@232m hold240m armor264m scanner271m weapon275m shields288m hold298m drill306m engine319m scanner326m armor334m shields344m weapon359m drill371m engine388m HULL4@443m scanner480m hold490m weapon512m shields545m drill562m armor582m hold600m engine609m scanner623m armor641m weapon657m shields683m drill695m engine711m
+rooms music@116m bar@187m gym@292m medbay@292m | music@357m bar@458m gym@547m greenhouse@547m | music@89m bar@209m gym@234m medbay@237m refinery@445m
+perks combat:steady speechcraft:second combat:focus survey:focus | piloting:steady survey:farsight combat:second speechcraft:haggler combat:killer speechcraft:focus survey:second | combat:killer speechcraft:broker survey:focus combat:second speechcraft:focus engineering:keen combat:focus speechcraft:keen
+MATERIAL FLOW (per run): def | got from | used by
+cargo.crate | {"contract":12.3} | {"contract":3.7,"tow":3.7,"drill":1,"fly":0.7,"activity:music":0.7,"activity:read":0.7,"activity:drink":0.3,"activity:drones":0.3}
+craft.armor | {"craft":0.3} | {}
+craft.belt | {"craft":0.3} | {}
+craft.bottom | {"foot":0.3,"craft":0.3} | {"giveThing":0.3}
+craft.bracelet | {"craft":1} | {"giveThing":1}
+craft.decor | {"craft":6.7} | {"contract":1.7}
+craft.droneparts | {"craft":0.3} | {"giveThing":0.3}
+craft.earrings | {"craft":2} | {"giveThing":2}
+craft.gloves | {"craft":3} | {}
+craft.gun | {"foot":0.3,"craft":0.3} | {}
+craft.headwear | {"foot":0.3} | {}
+craft.helmet | {"craft":0.3} | {}
+craft.lingerie | {"craft":0.3} | {}
+craft.melee | {"craft":1.7} | {}
+craft.musicbox | {"craft":1} | {"giveThing":1}
+craft.nightwear | {"shipFight":0.3} | {}
+craft.other | {"sortie":0.3,"shipFight":0.3} | {}
+craft.outerwear | {"shipFight":0.3} | {}
+craft.ring | {"craft":0.7} | {}
+craft.shield | {"craft":0.3} | {}
+craft.shoes | {"craft":0.3} | {"giveThing":0.3}
+craft.top | {"craft":0.3} | {"giveThing":0.3}
+craft.treat | {"craft":0.7} | {"giveThing":0.7}
+gift.modkit | {"gift":4.3} | {"gift":4.3}
+gift.scifi | {"encounter:wreck":0.3} | {}
+gift.vinyl | {"gift":0.7,"sortie":0.3,"salvage":0.3} | {"gift":0.7}
+kit.grenade | {"foot":0.7,"kits":0.3} | {}
+kit.medkit | {"foot":1.7,"kits":1,"sortie":0.3} | {}
+kit.stim | {"foot":0.3} | {}
+mat.datalog | {"sortie":4,"encounter:wreck":4,"salvage":2.7} | {"activity:drones":6.7,"sellMat":1.7,"craft":1,"tow":0.3}
+mat.electronics | {"shipFight":98.3,"foot":83.3,"encounter:wreck":19.7,"sortie":2.3,"salvage":1.7} | {"sellMat":184.7,"tow":6.3,"activity:drones":4.7,"craft":3.3,"outpost":1.3}
+mat.fogpearl | {"foot":4.7,"shipFight":3.3,"sortie":0.3} | {"sellMat":5.3,"tow":0.3,"craft":0.3}
+mat.iridium | {"drill":251,"foot":23.3,"shipFight":22.3} | {"sellMat":259,"tow":17.3,"activity:drones":8.3,"craft":7,"drill":0.3}
+mat.leather | {"foot":79,"shipFight":68.3,"craft":2.3} | {"sellMat":136.7,"craft":7.7,"tow":1.3}
+mat.luminite | {"drill":83.3,"encounter:wreck":1.3,"sortie":0.3} | {"sellMat":79.3,"tow":1.7}
+mat.polymer | {"encounter:wreck":24,"sortie":4.7,"salvage":0.7} | {"sellMat":11.3,"tow":9.7,"craft":4.3}
+mat.powercell | {"shipFight":16.3,"foot":15,"craft":1.3,"salvage":1,"sortie":1} | {"activity:drones":15.3,"sellMat":14.3,"craft":2.7,"tow":1.3}
+mat.scrap | {"shipFight":321.3,"foot":295,"encounter:wreck":72.7,"sortie":15,"salvage":7.7} | {"scrapRepair":652,"sellMat":42.3,"shipFight":10,"tow":7.3}
+mat.seeds | {"encounter:distress":35.7,"craft":0.3} | {"sellMat":17.3,"tow":10.7,"craft":2.7,"drill":0.7,"fly":0.3}
+mat.servo | {"shipFight":87.7,"foot":72,"craft":1} | {"sellMat":136,"craft":10,"activity:drones":9,"tow":1,"outpost":0.7}
+mat.silk | {"encounter:distress":6,"encounter:wreck":3.7,"craft":1,"salvage":0.7} | {"craft":4.3,"tow":3,"sellMat":1.3}
+mat.spices | {"encounter:distress":30,"encounter:wreck":9,"sortie":3.7,"craft":0.3} | {"activity:cook":25,"tow":7.3,"sellMat":6.7,"craft":3}
+mat.synthcloth | {"encounter:wreck":9.3,"encounter:distress":9.3,"sortie":2,"salvage":0.7} | {"sellMat":8.3,"tow":5,"craft":2.7,"drill":0.7}
+ore.cobalt | {"drill":2851.3,"encounter:meteors":4.3} | {"sellOre":2801.7,"tow":38.7,"shipFight":4.7,"encounter:pirates":2}
+ore.crystal | {"drill":3221.7,"encounter:meteors":3} | {"sellOre":3204.3,"shipFight":4.3}
+ore.ferrite | {"drill":3968.7,"encounter:meteors":3.7} | {"sellOre":3780.7,"tow":172.7,"shipFight":8.7,"fly":2.7,"encounter:pirates":1.3}
+ore.ice | {"drill":409,"encounter:meteors":1.3} | {"sellOre":407,"tow":2.3,"shipFight":1}
+fn hits {
+  craftPlanView: 926758.3,
+  droneBonus: 925936,
+  crewHelp: 925936,
+  cosiness: 190529,
+  spotPois: 75564,
+  travelCost: 9640.3,
+  finishDrill: 4031,
+  captainArms: 1751.3,
+  finishActivity: 305.7,
+  steerRoll: 279.7,
+  closeContract: 66.7,
+  tipsyEvent: 28,
+  salvage: 7,
+  outpostGive: 3.3,
+  armorMul: 0,
+  suitAir: 0,
+  pocketsOf: 0,
+  skimNebula: 0,
+  probeSignature: 0,
+  pickDebris: 0,
+  finishScan: 0,
+  senseRadius: 0,
+  sellOre: 0,
+  speedPace: 0,
+  herChange: 0
+}

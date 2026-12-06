@@ -2472,6 +2472,7 @@ I18N.add('ru', {
 "{x} will be back for more.": "{x} ещё вернётся.",
 "{x}'s ship": "корабль {x}"
 });
+I18N.add('ru', {"The hunter {x} lost your trail.": "Охотник {x} потерял твой след."});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4756,3 +4757,4 @@ I18N.add('uk', {
 "{x} will be back for more.": "{x} ще повернеться.",
 "{x}'s ship": "корабель {x}"
 });
+I18N.add('uk', {"The hunter {x} lost your trail.": "Мисливець {x} загубив твій слід."});

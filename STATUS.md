@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.2.265** · the companion role record, the specialist bay, the ore refinery, the armoury (beta) · 2026-12-06
+Build: **0.17.3.267** · an ambush while drilling, a named pirate hunter (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.3 — more fights: the ambush and the hunter (beta; owner 06.12, power plan step 4)
+- An ambush while drilling: drill cycles on one rock in a row make noise, a hold 70 % full tempts them; each cycle may draw pirates (3 % + 2.5 % a cycle of noise + 5 % full, at most 25 %; never at home, never closer than `ENC.gap`; the noise stays behind when you fly off). Its own random stream: the drill's rolls are unchanged.
+- A named pirate hunter: after 6 won fights at depth 2+ a hunter (a generated name) puts a price on the ship; a quarter of the pirate meetings at depth 2+ are them, ×1.15 and +5 % for each time you got away, hardly ever running. Beating them pays a bounty (150 + 80 × depth) and she remembers it; after 5 meetings they lose the trail. Then a new one may come.
+- Packs (several ships at once) need a new fight engine: left for later.
+- Sim (`docs/sim-0.17.3.txt`): ~3 ambushes per game hour, 5-6 % of fights lost, one hunter beaten per run; the class pace as before.
+- Tests: logic 267 (a real fight with the hunter), companion 115, i18n 14. The burst test resets the noise between its 300 drills.
 
 ## 0.17.2 — the role record and three late rooms (beta; owner 06.12, power plan step 3, was «0.17.0a»)
 - The companion's role (`ROLES`, `herRole`): «container» content reads it, never one companion's tastes. One role today, Technician (her Drones and Tech, as before); later roles must each bring play no other has.
