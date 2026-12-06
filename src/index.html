@@ -19,7 +19,7 @@ main{flex:1}
 #map{width:100%;height:300px;display:block;background:#070a12;border:1px solid var(--line);border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none}
 .mapwrap{position:relative}.mapctl{position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:6px}.mapctl button{width:36px;height:36px;min-height:0;padding:0;border-radius:10px;background:#141a2acc;border:1px solid var(--line);color:var(--text);font-size:17px;line-height:1}.sigpulse{animation:sigp 1.8s ease-in-out infinite}@keyframes sigp{50%{opacity:.35}}
 .navarrow{position:absolute;width:30px;height:30px;border-radius:50%;background:#2b230fcc;border:1px solid #f0b44c;color:#f0b44c;display:flex;align-items:center;justify-content:center;font-size:14px;pointer-events:none}.navarrow svg{display:block}
-.zoomlbl{position:absolute;left:8px;top:6px;font-size:11px;color:var(--dim);background:#141a2acc;border:1px solid var(--line);border-radius:8px;padding:2px 7px;pointer-events:none}
+.zoomlbl{position:absolute;left:8px;top:6px;font-size:11px;color:var(--dim);background:#141a2acc;border:1px solid var(--line);border-radius:8px;padding:2px 7px}
 .bars{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:10px 2px}
 .bar{font-size:12px;color:var(--dim)}
 .bar .row{display:flex;justify-content:space-between}
@@ -1026,7 +1026,7 @@ function renderMap() {
       `<pattern id="fogp" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="scale(${k.toFixed(3)}) rotate(35)"><rect width="14" height="14" fill="#151b2b"/><path d="M0 0H14" stroke="#1d2538" stroke-width="3"/></pattern><mask id="fogm"><rect x="-400" y="-400" width="${W + 800}" height="${H + 800}" fill="#fff"/>` +
       [[mv.station.x, mv.station.y, SD.CFG.homeSense]].concat(mv.fog).map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="url(#fogc)"/>`).join('') + `</mask></defs>`;
     for (let i = 0; i < 260; i++) h += `<circle cx="${(r() * W).toFixed(0)}" cy="${(r() * H).toFixed(0)}" r="${((r() * 1.1 + .3) * k).toFixed(2)}" fill="#fff" opacity="${(r() * .5 + .15).toFixed(2)}"/>`;
-    h += `<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#2a3550" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    h += `<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#3a4a70" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
     h += `<line id="route" stroke="#4fd1c5" stroke-dasharray="4 4" opacity=".6" vector-effect="non-scaling-stroke" x1="0" y1="0" x2="0" y2="0"/>`;
     const st = sec.station, stSel = sel && sel.kind === 'station';
     h += `<g data-kind="station" style="cursor:pointer" transform="translate(${st.x},${st.y}) scale(${k.toFixed(3)})"><rect x="-26" y="-16" width="52" height="32" fill="transparent"/><rect x="-22" y="-12" width="44" height="24" rx="5" fill="#1d3557" stroke="${stSel ? '#4fd1c5' : '#3d5a80'}" stroke-width="${stSel ? 2 : 1}"/><text x="0" y="4" fill="#cfe3ff" font-size="10" text-anchor="middle">STATION</text></g>`;
@@ -1126,7 +1126,8 @@ function mapTap(target, cx, cy) {
   const g = target && target.closest && target.closest('g[data-kind]');
   let t;
   if (g) t = g.dataset.kind === 'station' ? { kind: 'station' } : g.dataset.kind === 'poi' ? { kind: 'poi', id: g.dataset.id } : g.dataset.kind === 'sig' ? { kind: 'sig', id: g.dataset.id } : { kind: 'asteroid', id: +g.dataset.id };
-  else { const w = toWorld(cx, cy); t = { kind: 'point', x: Math.round(Math.max(10, Math.min(SD.CFG.mapW - 10, w.x))), y: Math.round(Math.max(10, Math.min(SD.CFG.mapH - 10, w.y))) }; }
+  else { const w = toWorld(cx, cy); if (w.x < 0 || w.y < 0 || w.x > SD.CFG.mapW || w.y > SD.CFG.mapH) return;   // 0.16.2: outside the sector (the bands on a wide screen): no course to its edge
+    t = { kind: 'point', x: Math.round(Math.max(10, Math.min(SD.CFG.mapW - 10, w.x))), y: Math.round(Math.max(10, Math.min(SD.CFG.mapH - 10, w.y))) }; }
   const here = !state.act && t.kind !== 'point' && state.loc.kind === t.kind && state.loc.id === t.id;
   const same = sel && sel.kind === t.kind && (t.kind === 'point' ? Math.hypot(sel.x - t.x, sel.y - t.y) < 20 / cam.z : sel.id === t.id);
   sel = here || same ? null : t;
