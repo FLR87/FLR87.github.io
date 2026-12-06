@@ -106,6 +106,8 @@ function play(seed) {
     // knacks
     for (const k of S.SKILL.list) { const o = S.perkOffer(s, k); if (o && o.length) { T('perk', () => S.takePerk(s, k, o[0].key || o[0])); R.perks.push(k + ':' + (o[0].key || o[0])); news('perk:' + k); } }
     // upgrades and rooms
+    // 0.17.0: a bigger hull once every system is at this hull's cap (or the rooms are full and money is there)
+    if (S.hullView) { const hv = S.hullView(s), capped = S.upgradeView(s).every(u => u.level >= u.max); if (hv.next && (capped || hv.rooms.used >= hv.rooms.slots) && s.credits > hv.next.cost + 300 + reserve) { const r = T('hull', () => S.buyHull(s)); if (r.ok) { R.upgrades.push('HULL' + hv.next.cls + '@' + Math.round(s.time / 60) + 'm'); news('hull:' + hv.next.cls); } } }
     const order = ['weapon', 'shields', 'hold', 'drill', 'armor', 'engine', 'scanner'];
     for (const k of order) { const u = S.upgradeView(s).find(x => x.key === k); if (u && u.next && u.level < u.max && s.credits > u.next + 120 + reserve) { const r = T('upgrade', () => S.buyUpgrade(s, k)); if (r.ok) { R.upgrades.push(k + Math.round(s.time / 60) + 'm'); news('up:' + k); } } }
     for (const k of ['music', 'bar', 'gym', 'medbay', 'greenhouse', 'dome', 'shower']) if (!S.hasRoom(s, k) && s.credits > S.ROOM_UPGRADES[k].price + 600 + reserve) { const r = T('room', () => S.buyRoom(s, k)); if (r.ok) { R.rooms.push(k + '@' + Math.round(s.time / 60) + 'm'); news('room:' + k); } }
@@ -207,7 +209,7 @@ function play(seed) {
   let guard = 0, lastT = -1, same = 0;
   while (s.time < END && guard++ < 20000) {
     if (s.time === lastT) { if (++same > 40) { R.stuck++; if (process.env.SIMDBG) console.error('stuck time', JSON.stringify({ enc: s.encounter && s.encounter.stage, act: s.act && s.act.type, sortie: !!s.sortie, loc: s.loc, cr: s.credits, hull: Math.round(s.ship.hull), hmax: S.hullMax(s), fuel: Math.round(s.ship.fuel), o2: s.ship.o2, cargo: S.cargoUsed(s), cmax: s.ship.cargoMax })); s.encounter = null; s.act = null; s.sortie = null; same = 0; } } else { same = 0; lastT = s.time; }
-    if (s.time >= (R.hourly.length + 1) * 3600) { const e = Object.values(R.earn).reduce((t, x) => t + x, 0); R.hourly.push({ h: R.hourly.length + 1, cr: s.credits, earned: Math.round(e), sector: s.sector, levels: Object.values(s.ship.up || {}).reduce((t, x) => t + x, 0), rooms: Object.keys(s.ship.rooms || {}).length, fights: R.shipFights || 0 }); }
+    if (s.time >= (R.hourly.length + 1) * 3600) { const e = Object.values(R.earn).reduce((t, x) => t + x, 0); R.hourly.push({ h: R.hourly.length + 1, cr: s.credits, earned: Math.round(e), sector: s.sector, cls: s.ship.cls || 1, levels: Object.values(s.ship.up || {}).reduce((t, x) => t + x, 0), rooms: Object.keys(s.ship.rooms || {}).length, fights: R.shipFights || 0 }); }
     if (s.sector > (R.maxSector || 0)) { R.maxSector = s.sector; news('sector:' + s.sector); }
     { const nf = S.items(s).filter(x => x.origin === 'found' && /^(wear|craft|gear)/.test(x.def || '') || (x.origin === 'found' && x.en)).length; if (nf > (R.finds || 0)) { R.finds = nf; news('find'); } }
     if (s.encounter) { encounter(); continue; }
@@ -229,7 +231,7 @@ function play(seed) {
     if (process.env.TR) console.error("t", Math.round(s.time), "sec", s.sector, "cr", s.credits, "fuel", Math.round(s.ship.fuel), "cargo", S.cargoUsed(s), "loc", s.loc.kind, "hull", Math.round(s.ship.hull));
     if (!mine()) { if (process.env.TR) console.error("no mine");  home(); if (S.docked(s)) { T('jump', () => S.startJump(s, s.sector > 0 && (Math.floor(s.time) % 10) < 3 ? -1 : 1)); run(30); } }
   }
-  { const e = Object.values(R.earn).reduce((t, x) => t + x, 0); while (R.hourly.length < Math.floor(HOURS)) R.hourly.push({ h: R.hourly.length + 1, cr: s.credits, earned: Math.round(e), sector: s.sector, levels: Object.values(s.ship.up || {}).reduce((t, x) => t + x, 0), rooms: Object.keys(s.ship.rooms || {}).length, fights: R.shipFights || 0 }); }
+  { const e = Object.values(R.earn).reduce((t, x) => t + x, 0); while (R.hourly.length < Math.floor(HOURS)) R.hourly.push({ h: R.hourly.length + 1, cr: s.credits, earned: Math.round(e), sector: s.sector, cls: s.ship.cls || 1, levels: Object.values(s.ship.up || {}).reduce((t, x) => t + x, 0), rooms: Object.keys(s.ship.rooms || {}).length, fights: R.shipFights || 0 }); }
   // final state
   const P = S.prog(s), HP = S.herProg(s), hs = { pace: (s.together || {}).pace || 0 };
   const gearCap = S.gearStats(s, 'captain'), gearHer = S.gearStats(s, 'her');
@@ -249,7 +251,7 @@ const lastNew = o => o.R.news.length ? o.R.news[o.R.news.length - 1][0] : 0;
 const fr = merge(o => o.R.fightRes), frN = Object.values(fr).reduce((t, x) => t + x, 0) || 1;
 console.log('style', STYLE, 'fights/h', (avg(o => o.R.shipFights || 0) / HOURS).toFixed(1), 'lost %', Math.round(100 * (fr.lost || 0) / frN), 'results', r1(fr));
 console.log('news', avg(o => o.R.news.length).toFixed(1), 'last new at min', Math.round(avg(lastNew)), 'longest gap min', Math.round(avg(gaps)), 'max sector', avg(o => o.R.maxSector || 0).toFixed(1));
-console.log('hourly', JSON.stringify([...Array(Math.floor(HOURS)).keys()].map(i => { const a = out.map(o => o.R.hourly[i]).filter(Boolean); const m = k => a.length ? Math.round(a.reduce((t, x) => t + x[k], 0) / a.length) : 0; return { h: i + 1, cr: m('cr'), earned: m('earned'), sector: m('sector'), levels: m('levels'), rooms: m('rooms'), fights: m('fights') }; })));
+console.log('hourly', JSON.stringify([...Array(Math.floor(HOURS)).keys()].map(i => { const a = out.map(o => o.R.hourly[i]).filter(Boolean); const m = k => a.length ? Math.round(a.reduce((t, x) => t + x[k], 0) / a.length) : 0; return { h: i + 1, cr: m('cr'), earned: m('earned'), sector: m('sector'), cls: a.length ? +(a.reduce((t, x) => t + x.cls, 0) / a.length).toFixed(1) : 0, levels: m('levels'), rooms: m('rooms'), fights: m('fights') }; })));
 console.log('minutes', avg(o => o.s.time), 'credits', Math.round(avg(o => o.s.credits)), 'sector', avg(o => o.s.sector), 'stuck', avg(o => o.R.stuck));
 console.log('skills', r1(merge(o => o.s.skills)));
 console.log('her prog', r1(merge(o => o.s.her)), 'card pace', r1(merge(o => o.s.herSkills)));

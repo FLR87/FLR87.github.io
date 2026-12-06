@@ -1243,8 +1243,9 @@ test('upgrades: bought at a station for credits, 3 levels, the price rises; she 
   const r = SD.buyUpgrade(s, 'engine');
   assert.ok(r.ok && r.events[0].type === 'upgrade' && r.events[0].level === 1);
   assert.strictEqual(s.credits, 5000 - SD.UPGRADES.engine.price[0]);
-  SD.buyUpgrade(s, 'engine'); SD.buyUpgrade(s, 'engine');
-  assert.strictEqual(SD.buyUpgrade(s, 'engine').ok, false, 'max level');
+  SD.buyUpgrade(s, 'engine');
+  assert.ok(/bigger hull/.test(SD.buyUpgrade(s, 'engine').reason), 'the Scout takes 2 levels (0.17.0)');
+  s.ship.cls = 2; SD.buyUpgrade(s, 'engine');
   assert.strictEqual(s.credits, 5000 - SD.UPGRADES.engine.price.reduce((a, b) => a + b, 0));
   const poor = SD.newGame(2); poor.credits = 10;
   assert.ok(/Not enough credits/.test(SD.buyUpgrade(poor, 'hold').reason));
@@ -1268,6 +1269,7 @@ test('upgrades change the real numbers: travel, hold, hull, drill, scanner, comb
   const odds0 = SD.fightOdds(SD.newGame(3), SD.pirate(3), 1, 'u').win;
   SD.buyUpgrade(s, 'weapon'); SD.buyUpgrade(s, 'shields');
   assert.ok(SD.fightOdds(s, SD.pirate(3), 1, 'u').win > odds0);
+  s.ship.cls = 2;   // 0.17.0: three levels need the Prospector
   for (let i = 0; i < 3; i++) SD.buyUpgrade(s, 'scanner');
   for (let i = 0; i < 3; i++) assert.ok(SD.buyUpgrade(s, 'drill').ok, 'fitted at the station');
   assert.strictEqual(SD.scanFuel(s), 0);
@@ -2171,7 +2173,7 @@ test('0.9.1: rituals — three days of the same activity make it yours; a bonus;
 });
 
 test('0.9.1: rooms — bought at a station; the greenhouse gives a harvest; the med bay heals; the dome shows the stars from the dock; drones build her skill', () => {
-  const s = benchAt(81); s.time = 5000; s.credits = 5000;
+  const s = benchAt(81); s.time = 5000; s.credits = 5000; s.ship.cls = 5;   // 0.17.0: room for several rooms
   assert.ok(/greenhouse/.test(SD.activityCheck(s, 'garden')));
   assert.ok(SD.buyRoom(s, 'greenhouse').ok && !SD.buyRoom(s, 'greenhouse').ok && SD.hasRoom(s, 'greenhouse'));
   assert.ok(SD.activitiesView(s).rooms.some(r => r.key === 'greenhouse') && !SD.activitiesView(s).rooms.some(r => r.key === 'dome'), 'only rooms you have');
@@ -2359,7 +2361,7 @@ test('0.9.3: her limits are always a no without a roll; her likes make it easier
   assert.ok(!SD.activitiesView(s).upgrades.some(u => u.key === 'shower') && !SD.activitiesView(s).list.some(x => x.key === 'shower'), 'hidden without 18+');
   assert.ok(!SD.buyRoom(s, 'shower').ok);
   s.companion.settings.adult = true;
-  assert.ok(SD.buyRoom(s, 'shower').ok && SD.buyRoom(s, 'zerog').ok);
+  s.ship.cls = 5; assert.ok(SD.buyRoom(s, 'shower').ok && SD.buyRoom(s, 'zerog').ok);
   assert.ok(/ice/.test(SD.activityCheck(s, 'shower')), 'hot water from your own ice');
   SD.addItem(s, 'ore.ice', 1, { origin: 'mined', owner: 'ship' });
   assert.strictEqual(SD.activityCheck(s, 'shower'), null);
@@ -5047,6 +5049,37 @@ test('0.16.0 the company quota: drawn each week (leaving a tank of fuel), paid e
   const u = SD.newGame(73); u.loc = { kind: 'station' }; u.credits = 0; u.ship.fuel = 5; u.charityDay = Math.floor(u.time / 600);
   const r = SD.refuel(u); assert.ok(r.ok && r.events[0].type === 'fuelAdvance' && SD.quotaView(u).debt > 0);
   assert.ok(SD.getState(u).quota && 'left' in SD.getState(u).quota);
+});
+
+test('0.17.0: hull classes cap upgrades and rooms, trade-in, take-down, migration', () => {
+  const s = SD.newGame(81); s.loc = { kind: 'station' }; s.credits = 100000;
+  assert.strictEqual(SD.hullView(s).name, 'Scout'); assert.strictEqual(SD.upCap(s), 2);
+  assert.ok(SD.buyUpgrade(s, 'engine').ok && SD.buyUpgrade(s, 'engine').ok);
+  assert.ok(/bigger hull/.test(SD.buyUpgrade(s, 'engine').reason));
+  // the price ladder grows past level 3 and stays round
+  assert.ok(SD.upPrice('engine', 4) > SD.upPrice('engine', 3) && SD.upPrice('engine', 9) % 10 === 0);
+  // one room slot on a Scout
+  const rooms = Object.keys(SD.ROOM_UPGRADES).filter(k => !SD.ROOM_UPGRADES[k].adult);
+  assert.ok(SD.buyRoom(s, rooms[0]).ok); assert.ok(/No free room/.test(SD.buyRoom(s, rooms[1]).reason));
+  // trade-in: the old hull counts half, the hold and the hull grow, the levels stay
+  const v = SD.hullView(s), cr = s.credits, cargo = s.ship.cargoMax, hm = SD.hullMax(s);
+  const r = SD.buyHull(s); assert.ok(r.ok && r.events[0].type === 'hullBought');
+  assert.strictEqual(s.credits, cr - v.next.cost); assert.strictEqual(s.ship.cargoMax, cargo + v.next.cargo);
+  assert.strictEqual(SD.hullMax(s), hm + v.next.hull); assert.strictEqual(s.ship.up.engine, 2);
+  assert.ok(SD.buyUpgrade(s, 'engine').ok); assert.ok(SD.buyRoom(s, rooms[1]).ok);
+  // upkeep: fuel and repairs cost more on a bigger hull
+  assert.ok(SD.fuelPriceOf(s) > SD.CFG.fuelPrice);
+  // a room taken down returns half its price and frees the slot; only at a station
+  const cr2 = s.credits; const rr = SD.removeRoom(s, rooms[0]);
+  assert.ok(rr.ok && s.credits === cr2 + Math.round(SD.ROOM_UPGRADES[rooms[0]].price / 2) && !SD.hasRoom(s, rooms[0]));
+  s.loc = { kind: 'space', x: 10, y: 10 }; assert.ok(!SD.removeRoom(s, rooms[1]).ok && !SD.buyHull(s).ok);
+  // an old save: the class follows its highest level, rooms above the cap stay
+  const o = SD.newGame(82); delete o.ship.cls; o.ship.up = { weapon: 3 }; o.ship.rooms = { [rooms[0]]: true, [rooms[1]]: true, [rooms[2]]: true };
+  const c0 = o.ship.cargoMax; const m = SD.deserialize(SD.serialize(o));
+  assert.strictEqual(m.ship.cls, 2); assert.strictEqual(m.ship.cargoMax, c0 + SD.HULL.classes[1].cargo); assert.strictEqual(Object.keys(m.ship.rooms).length, 3);
+  // the live clock: capped per call
+  assert.strictEqual(SD.realTime(s, 15), 15); assert.strictEqual(SD.realTime(s, 999), 75);
+  assert.ok(/Prospector/.test(SD.getState(s).hullClass));
 });
 
 for (const [name, fn] of tests) {

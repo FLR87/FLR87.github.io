@@ -2186,3 +2186,49 @@ I18N.add('uk', {
 
 // 0.16.3: her outfit picture at full size
 I18N.add('uk', { "tap outside the picture or ✕ to close": "торкнись поза картинкою або ✕, щоб закрити" });
+
+// 0.17.0: hull classes, room slots, live time
+I18N.add('uk', {
+"New hull: {x} ({x}). Systems up to level {#n}, room for {#n} fitted rooms; your rooms, things and levels moved aboard.": "Новий корпус: {x} ({x}). Системи до рівня {n}, місце для {n} кімнат; кімнати, речі й рівні переїхали з тобою.",
+"Taken down: {x}, {#n} cr back.": "Демонтовано: {x}, повернуто {n} кр.",
+"Hull: {x} ({x}) · systems up to level {#n} · rooms {#n}/{#n}": "Корпус: {x} ({x}) · системи до рівня {n} · кімнати {n}/{n}",
+"Buy a {x} hull ({x})": "Купити корпус {x} ({x})",
+"{#n} cr (old hull counts {#n}) · levels up to {#n} · {#n} rooms · hull +{#n} · hold +{#n}": "{n} кр (старий корпус зараховано за {n}) · рівні до {n} · кімнат: {n} · корпус +{n} · трюм +{n}",
+"Fitted here, paid in credits.": "Встановлюють тут, за кредити.",
+"a bigger hull is needed": "потрібен більший корпус",
+"slots {#n}/{#n} on the {x}": "слоти {n}/{n} на кораблі {x}",
+"Take a room down": "Демонтувати кімнату",
+"(half the price back)": "(повертають половину ціни)",
+"Sure? {x}": "Точно? {x}",
+"tap again to take it down": "торкнись ще раз, щоб демонтувати",
+"{#n} cr back": "повернуть {n} кр",
+"Hull class": "Клас корпусу",
+"Time played (live)": "Зіграно (реальний час)",
+"{#n} h {#n} min": "{n} год {n} хв",
+"Scout": "Розвідник",
+"Prospector": "Старатель",
+"Hauler": "Вантажник",
+"Frigate": "Фрегат",
+"Cruiser": "Крейсер",
+"The {x} takes {#n} levels: a bigger hull is needed for more.": "{x} тримає {n} рівнів: для більшого потрібен більший корпус.",
+"No free room on the {x} ({#n}/{#n}): take a room down or move to a bigger hull.": "На кораблі {x} немає вільного місця ({n}/{n}): демонтуй кімнату або перейди на більший корпус.",
+"You already fly the biggest hull.": "У тебе вже найбільший корпус.",
+"Hulls are sold at a station.": "Корпуси продають на станції.",
+"Rooms are refitted at a station.": "Кімнати переобладнують на станції.",
+"Not while you are using it.": "Не поки ви нею користуєтесь.",
+"That room is not on board.": "Такої кімнати на борту немає."
+});
+I18N.add('uk', {
+"next gun: {x}, {#n} damage": "наступна гармата: {x}, шкода {n}",
+"faster drilling each level; +1 ore per cycle from level 3, +2 from level 7": "швидше буріння з кожним рівнем; +1 руди за цикл з рівня 3, +2 з рівня 7",
+"{#n} cr · levels up to {#n} · {#n} rooms · hull +{#n} · hold +{#n}": "{n} кр · рівні до {n} · кімнат: {n} · корпус +{n} · трюм +{n}"
+});
+I18N.add('uk', {
+"twin plasma lance": "подвійний плазмовий спис",
+"rail driver": "рейкотрон",
+"heavy rail driver": "важкий рейкотрон",
+"ion cannon": "іонна гармата",
+"heavy ion cannon": "важка іонна гармата",
+"fusion lance": "термоядерний спис",
+"nova lance": "спис «Нова»"
+});

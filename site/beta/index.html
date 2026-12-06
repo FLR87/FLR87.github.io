@@ -357,10 +357,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.16.3.256"></script>
-<script src="logic.js?v=0.16.3.256"></script>
-<script src="companion.js?v=0.16.3.256"></script>
-<script src="avatar.js?v=0.16.3.256"></script>
+<script src="i18n.js?v=0.17.0.258"></script>
+<script src="logic.js?v=0.17.0.258"></script>
+<script src="companion.js?v=0.17.0.258"></script>
+<script src="avatar.js?v=0.17.0.258"></script>
 <script>
 (function () {
 'use strict';
@@ -524,6 +524,8 @@ function handle(events) {
       case 'askWear': case 'askOff': if (!e.chat || e.limit) sys(e.line); break;   // 0.14.5: in chat the roll line comes with her answer
       case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '') + (e.tried ? ` · she tries on: ${e.tried.join(', ')}` : '') + (e.wore ? ` · she keeps on: ${e.wore}` : '') + (e.read ? ` · ${e.read.name}` : '')); if (e.scene && !e.speed && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;   // 0.11.7: the scene plays as it begins
       case 'roomBuilt': sys(`Fitted: ${e.name}.`); break;
+      case 'hullBought': sys(`New hull: ${e.name} (${e.tier}). Systems up to level ${e.cap}, room for ${e.rooms} fitted rooms; your rooms, things and levels moved aboard.`); break;   // 0.17.0
+      case 'roomRemoved': sys(`Taken down: ${e.name}, ${e.back} cr back.`); break;
       case 'togetherNo': sys(e.line); break;
       case 'stripDeal': break;   // 0.12.9: a new hand (the journal has the hands themselves from her memory)
       case 'cabinAsk': sys(e.line); if (typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
@@ -565,7 +567,7 @@ function mode() {
   if (state && (state.sortie || sortieDone)) return 'sortie';   // 0.12.4: inside a wreck (and its result)
   return interiorOpen ? 'interior' : 'main';
 }
-let interiorOpen = false, interiorKey = '', pendingAct = null;   // 0.9.0: the ship interior (opened by the player, left any time)
+let interiorOpen = false, interiorKey = '', pendingAct = null, roomArm = null;   // 0.9.0: the ship interior (opened by the player, left any time)
 let lastMode = 'main', combatKey = '', barksBusy = false;
 function applyMode() {
   const m = mode();
@@ -924,8 +926,11 @@ function renderInterior() {
   }).join('') + `</div>`;
   if (v.moments.length) h += `<p style="margin-top:10px"><b>Moments you keep</b></p>` + v.moments.map(m => `<p class="t2">✦ Day ${m.day}: ${esc(m.text)}</p>`).join('');
   // rooms to fit at a station
-  const fit = v.upgrades.filter(u => !u.have);
-  if (fit.length) h += `<p style="margin-top:10px"><b>Rooms to fit</b> (at a station)</p><div class="btns">` + fit.map(u => button(esc(u.name), () => { act('buyRoom', u.key); interiorKey = ''; render(); }, why('buyRoom', u.key), { sub: `${u.price} cr · ${esc(u.what)}` })).join('') + `</div>`;
+  const fit = v.upgrades.filter(u => !u.have), had = v.upgrades.filter(u => u.have), hv = SD.hullView(state);
+  if (fit.length) h += `<p style="margin-top:10px"><b>Rooms to fit</b> <span>(at a station)</span> · <span>slots ${hv.rooms.used}/${hv.rooms.slots} on the ${esc(hv.name)}</span></p><div class="btns">` + fit.map(u => button(esc(u.name), () => { act('buyRoom', u.key); interiorKey = ''; render(); }, why('buyRoom', u.key), { sub: `${u.price} cr · ${esc(u.what)}` })).join('') + `</div>`;
+  if (had.length && SD.docked(state)) h += `<p style="margin-top:10px"><b>Take a room down</b> <span>(half the price back)</span></p><div class="btns">` + had.map(u => button(roomArm === u.key ? `Sure? ${esc(u.name)}` : esc(u.name), () => {
+    if (roomArm !== u.key) { roomArm = u.key; interiorKey = ''; render(); return; }
+    roomArm = null; act('removeRoom', u.key); interiorKey = ''; render(); }, why('removeRoom', u.key), { sub: roomArm === u.key ? 'tap again to take it down' : `${Math.round(u.price / 2)} cr back` })).join('') + `</div>`;   // 0.17.0
   h += `<div class="why"></div>`;
   $('screen-interior').innerHTML = h;
 }
@@ -1262,9 +1267,13 @@ function renderPanel() {
       `</div>`;
     if (conMenu) h += contractsMenu();
     if (upMenu) {
-      h += `<p style="margin-top:10px">Fitted here, paid in credits. Each system has 3 levels.</p><div class="btns">` +
-        SD.upgradeView(state).map(u => button(`${esc(u.name)} ${'●'.repeat(u.level)}${'○'.repeat(u.max - u.level)}`, () => act('buyUpgrade', u.key), why('buyUpgrade', u.key),
-          { sub: u.next != null ? `${u.next} cr · ${esc(u.what)}` : 'max level' })).join('') + `</div>`;
+      const hv = SD.hullView(state);   // 0.17.0: the hull class sets how far each system goes
+      h += `<p style="margin-top:10px">Hull: ${esc(hv.name)} (${hv.tier}) · systems up to level ${hv.cap} · rooms ${hv.rooms.used}/${hv.rooms.slots}</p>` +
+        (hv.next ? `<div class="btns one">` + button(`Buy a ${esc(hv.next.name)} hull (${hv.next.tier})`, () => act('buyHull'), why('buyHull'),
+          { sub: `${hv.next.cost} cr (old hull counts ${hv.next.tradeIn}) · levels up to ${hv.next.cap} · ${hv.next.rooms} rooms · hull +${hv.next.hull} · hold +${hv.next.cargo}` }) + `</div>` : '') +
+        `<p style="margin-top:10px">Fitted here, paid in credits.</p><div class="btns">` +
+        SD.upgradeView(state).map(u => button(`<span>${esc(u.name)}</span> ${u.level}/${u.max}`, () => act('buyUpgrade', u.key), why('buyUpgrade', u.key),
+          { sub: u.next != null ? `${u.next} cr · ${esc(u.what)}` : u.top ? 'max level' : 'a bigger hull is needed' })).join('') + `</div>`;
     }
     if (shopMenu) {
       h += `<p style="margin-top:10px">Trade goods: they go to the hold. Next delivery in ~${Math.max(1, Math.ceil(mv.nextDelivery / 60))} min of play.</p>` +
@@ -1654,9 +1663,11 @@ function renderShip() {
     inventoryCard() + workbenchCard() + wardrobeCard() +
     (SD.skillsView(state).some(k => k.offer.length) ? '' : skillsCard()) +
     `<div class="card"><h3>Ship</h3><table>
+      <tr><td>Hull class</td><td class="n"><span>${esc(SD.hullView(state).name)}</span> ${SD.hullView(state).tier}</td></tr>
       <tr><td>Hold capacity</td><td class="n">${state.ship.cargoMax}</td></tr>
       <tr><td>Max hull</td><td class="n">${SD.hullMax(state)}</td></tr>
-      ${SD.upgradeView(state).map(u => `<tr><td>${esc(u.name)}</td><td class="n">${'●'.repeat(u.level)}${'○'.repeat(u.max - u.level)}</td></tr>`).join('')}</table>
+      ${SD.upgradeView(state).map(u => `<tr><td>${esc(u.name)}</td><td class="n">${u.level}/${u.max}</td></tr>`).join('')}
+      <tr><td>Time played (live)</td><td class="n">${Math.floor(((state.stats && state.stats.real) || 0) / 3600)} h ${Math.floor(((state.stats && state.stats.real) || 0) % 3600 / 60)} min</td></tr></table>
       <p style="margin-top:8px">Upgrades are fitted at a station (Upgrades).</p></div>
      ${crewCard()}
      <div class="card"><h3>Log</h3><table>
@@ -3332,6 +3343,7 @@ setInterval(() => {
   render();
 }, 100);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); last = performance.now(); });
+setInterval(() => { if (!document.hidden) SD.realTime(state, 15); }, 15000);   // 0.17.0: live play time, to compare with game time
 renderLegend();
 setView('map');
 })();

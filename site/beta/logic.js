@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.16.3.256';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.0.258';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -179,7 +179,7 @@
 
   // ---------- 0.11.0: the fog — what you have seen of a sector stays seen (kept in the save) ----------
   const DOME_SENSE = 1.1;
-  function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * up(state, 'scanner')) * (state.pos && inNebula(state) ? NEB.senseMul : 1)
+  function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * softLv(up(state, 'scanner'))) * (state.pos && inNebula(state) ? NEB.senseMul : 1)
     * (1 + 0.002 * skillEff(state, 'survey')) * (hasPerk(state, 'survey', 'farsight') ? 1.15 : 1) * (hasRoom(state, 'dome') ? DOME_SENSE : 1); }   // 0.15.6: the dome's second use   // 0.12.0: Perception   // 0.11.6: nearly blind in a nebula
   function fogOf(state, sectorId) {
     if (!state.fog) state.fog = {};
@@ -267,7 +267,7 @@
   function inDebris(state, pos) { pos = pos || state.pos; return poisOf(state).find(p => p.kind === 'debris' && Math.hypot(p.x - pos.x, p.y - pos.y) <= p.rad) || null; }
   // a flight line through a debris field: the chance of a hit grows with the part of the field you cross
   function debrisHitChance(state, p, chord) {
-    const base = POI.debris.hit + POI.debris.perDepth * sectorOf(state).depth - POI.debris.perShield * up(state, 'shields') - POI.debris.perEngine * up(state, 'engine');
+    const base = POI.debris.hit + POI.debris.perDepth * sectorOf(state).depth - POI.debris.perShield * softLv(up(state, 'shields')) - POI.debris.perEngine * softLv(up(state, 'engine'));
     return Math.max(0.05, Math.min(0.8, base)) * Math.min(1, chord / (2 * p.rad) + 0.25);
   }
   function segCross(a, b, p) {   // where the segment a→b passes the circle p: { t (0..1 of the segment, middle of the chord), chord, close } or null
@@ -534,17 +534,17 @@
     if (!p) return null;
     const m = poiMem(state, p), need = Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9);
     return { id: p.id, name: p.name, keeper: p.keeper, trait: p.trait, say: OUTPOST_SAY[p.trait], need: outpostNeed(state, p),
-      fuel: { price: CFG.fuelPrice * OUTPOST.fuelMul, need: Math.max(0, need) }, air: { price: airPrice(state), need: state.ship.o2 < CFG.o2Max - 0.5 },
+      fuel: { price: fuelPriceOf(state) * OUTPOST.fuelMul, need: Math.max(0, need) }, air: { price: airPrice(state), need: state.ship.o2 < CFG.o2Max - 0.5 },
       charts: { price: chartsPrice(state), bought: !!m.charts }, rumour: { price: OUTPOST.rumour, heard: m.rumourP === outPeriod(state) } };
   }
   function outpostFuel(state) {
     if (!atOutpost(state)) return fail('Dock at an outpost first.');
-    const pr = CFG.fuelPrice * OUTPOST.fuelMul, need = Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9);
+    const pr = fuelPriceOf(state) * OUTPOST.fuelMul, need = Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9);
     if (need <= 0) return fail('Tank is already full.');
     const units = Math.min(need, Math.floor(state.credits / pr));
     if (units <= 0) return fail('Not enough credits.');
-    state.ship.fuel = units === need ? CFG.fuelMax : Math.min(CFG.fuelMax, state.ship.fuel + units); state.credits -= units * pr;
-    return { ok: true, events: [{ type: 'outpostFuel', units, cost: units * pr }] };
+    state.ship.fuel = units === need ? CFG.fuelMax : Math.min(CFG.fuelMax, state.ship.fuel + units); const cost = Math.ceil(units * pr); state.credits -= cost;
+    return { ok: true, events: [{ type: 'outpostFuel', units, cost }] };
   }
   function outpostAir(state) {
     if (!atOutpost(state)) return fail('Dock at an outpost first.');
@@ -627,7 +627,7 @@
     const state = {
       v: VERSION, seed, rng: 0, time: 0,
       credits: 100,
-      ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {}, rooms: {} },
+      ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {}, rooms: {}, cls: 1 },
       items: [], itemSeq: 0,              // 0.6.0: everything material (ore, gifts…) — see ITEM_DEFS
       skills: { craft: { xp: 0, recent: [] } },
       wardrobe: { captain: {}, her: {} },   // 0.8.0: slot -> item id, for each of you
@@ -1168,7 +1168,8 @@
   const footwork = state => Math.floor(skillEff(state, 'piloting') / SKILL.footwork);
   const speechMod = state => Math.floor((Math.min(SKILL.max, skillEff(state, 'speechcraft')) - SKILL.start) / SKILL.per);
   const haggleMul = state => 1 - 0.003 * (Math.min(SKILL.max, skillEff(state, 'speechcraft')) - SKILL.start);   // a toll: up to −28%
-  const repairPrice = state => CFG.repairPrice * (1 - 0.003 * (Math.min(SKILL.max, skillEff(state, 'engineering')) - SKILL.start));   // up to −28%
+  const fuelPriceOf = state => CFG.fuelPrice * hullClass(state).upkeep;   // 0.17.0: upkeep by hull class
+  const repairPrice = state => CFG.repairPrice * hullClass(state).upkeep * (1 - 0.003 * (Math.min(SKILL.max, skillEff(state, 'engineering')) - SKILL.start));   // up to −28%
   const hasPerk = (state, k, perk) => prog(state).perks[k].includes(perk);
   // the bonus a skill gives a roll: +1 per 10, and Focus
   function skillMods(state, k) {
@@ -2120,6 +2121,7 @@
     if (R.adult && !(state.companion && state.companion.settings && state.companion.settings.adult)) return fail('Only with 18+ on (Settings).');
     if (!docked(state)) return fail('Upgrades are fitted at a station.');
     if (hasRoom(state, k)) return fail('Already fitted.');
+    { const H = hullClass(state); if (roomsUsed(state) >= H.rooms) return fail(`No free room on the ${H.name} (${roomsUsed(state)}/${H.rooms}): take a room down or move to a bigger hull.`); }   // 0.17.0
     if (state.credits < R.price) return fail(`Not enough credits (${R.price} needed).`);
     state.credits -= R.price;
     if (!state.ship.rooms) state.ship.rooms = {};
@@ -3374,13 +3376,71 @@
     drill:   { name: 'Drill',       price: [120, 300, 650], what: ['−12% drill time; level 3: +1 ore per cycle'] },
     scanner: { name: 'Scanner',     price: [80, 200, 450],  what: ['level 1: −25% scan time; level 2: no fuel; level 3: scans each rock on arrival'] },
   };
-  const WEAPONS = [{ name: 'mining laser', dmg: 8 }, { name: 'pulse laser', dmg: 9 }, { name: 'heavy laser', dmg: 10 }, { name: 'plasma lance', dmg: 12 }];
+  const WEAPONS = [{ name: 'mining laser', dmg: 8 }, { name: 'pulse laser', dmg: 9 }, { name: 'heavy laser', dmg: 10 }, { name: 'plasma lance', dmg: 12 },
+    { name: 'twin plasma lance', dmg: 13 }, { name: 'rail driver', dmg: 14 }, { name: 'heavy rail driver', dmg: 16 }, { name: 'ion cannon', dmg: 17 }, { name: 'heavy ion cannon', dmg: 19 }, { name: 'fusion lance', dmg: 21 }, { name: 'nova lance', dmg: 23 }];   // 0.17.0: ten levels
   function up(state, k) { return (state.ship.up && state.ship.up[k]) || 0; }
-  function hullMax(state) { return CFG.hullMax + 20 * up(state, 'armor'); }
+  function hullMax(state) { return CFG.hullMax + 20 * up(state, 'armor') + hullClass(state).hull; }
+  // ---------- 0.17.0 (owner 06.12): tiers, hull classes and the long ladder ----------
+  // One tier T1-T5 per stage of the game (docs/PROGRESS.md). The hull class is the ship's tier: it sets how far each system can be
+  // upgraded (2 levels a class, 10 at the top), how many rooms fit on board, and what the ship costs to run (fuel, repairs).
+  // A new hull is bought at a station with the old one taken in part-exchange; rooms, things and levels move with you.
+  const TIER = { names: ['T1', 'T2', 'T3', 'T4', 'T5'], priceMul: [1, 2, 4, 7, 12] };
+  const HULL = {
+    classes: [
+      { name: 'Scout',      price: 0,     cap: 2,  rooms: 1, hull: 0,   cargo: 0,  upkeep: 1 },
+      { name: 'Prospector', price: 2500,  cap: 4,  rooms: 2, hull: 20,  cargo: 10, upkeep: 1.3 },
+      { name: 'Hauler',     price: 9000,  cap: 6,  rooms: 4, hull: 40,  cargo: 25, upkeep: 1.7 },
+      { name: 'Frigate',    price: 25000, cap: 8,  rooms: 5, hull: 70,  cargo: 40, upkeep: 2.2 },
+      { name: 'Cruiser',    price: 60000, cap: 10, rooms: 7, hull: 100, cargo: 60, upkeep: 3 },
+    ],
+    tradeIn: 0.5,    // the old hull counts for half its price
+    roomBack: 0.5,   // a room taken down returns half its price
+  };
+  const UP_MAX = 10, UP_GROWTH = 1.6;   // past level 3 each level costs ×1.6 the one before
+  const shipCls = state => Math.max(1, Math.min(HULL.classes.length, (state.ship && state.ship.cls) || 1));
+  function hullClass(state) { return HULL.classes[shipCls(state) - 1]; }
+  function upCap(state) { return hullClass(state).cap; }
+  function upPrice(k, lvl) { const p = UPGRADES[k].price; return lvl < p.length ? p[lvl] : Math.round(p[p.length - 1] * Math.pow(UP_GROWTH, lvl - p.length + 1) / 10) * 10; }
+  // the effect curves: the first three levels as before, then a gentler step each level
+  const engFuelMul = e => e <= 3 ? 1 - 0.1 * e : 0.7 * Math.pow(0.94, e - 3);
+  const drillMul = l => l <= 3 ? 1 - 0.12 * l : 0.64 * Math.pow(0.93, l - 3);
+  const softLv = l => l <= 3 ? l : 3 + 0.5 * (l - 3);   // the scanner's reach, debris risk
+  const fightEngine = e => 2 + (e <= 3 ? e : 3 + Math.floor((e - 3) / 2));
+  const roomsUsed = state => Object.keys(state.ship.rooms || {}).filter(k => state.ship.rooms[k] && ROOM_UPGRADES[k]).length;
+  function hullView(state) {
+    const c = shipCls(state), H = hullClass(state), nx = HULL.classes[c];
+    return { cls: c, tier: TIER.names[c - 1], name: H.name, cap: H.cap, rooms: { used: roomsUsed(state), slots: H.rooms }, upkeep: H.upkeep,
+      next: nx ? { cls: c + 1, tier: TIER.names[c], name: nx.name, price: nx.price, tradeIn: Math.round(H.price * HULL.tradeIn), cost: nx.price - Math.round(H.price * HULL.tradeIn), cap: nx.cap, rooms: nx.rooms, hull: nx.hull - H.hull, cargo: nx.cargo - H.cargo } : null };
+  }
+  function buyHull(state) {
+    const v = hullView(state);
+    if (!v.next) return fail('You already fly the biggest hull.');
+    if (!docked(state)) return fail('Hulls are sold at a station.');
+    if (quotaView(state).locked) return fail('The company froze your licence: clear the quota debt first.');
+    if (state.credits < v.next.cost) return fail(`Not enough credits (${v.next.cost} needed).`);
+    state.credits -= v.next.cost;
+    state.ship.cls = v.next.cls;
+    state.ship.cargoMax += v.next.cargo;
+    state.ship.hull = Math.min(hullMax(state), state.ship.hull + v.next.hull);
+    return { ok: true, events: [{ type: 'hullBought', cls: v.next.cls, tier: v.next.tier, name: v.next.name, cost: v.next.cost, cap: v.next.cap, rooms: v.next.rooms }] };
+  }
+  function removeRoom(state, k) {
+    const R = ROOM_UPGRADES[k];
+    if (!R || !hasRoom(state, k)) return fail('That room is not on board.');
+    if (!docked(state)) return fail('Rooms are refitted at a station.');
+    if (state.act && state.act.type === 'together' && ACTIVITIES[state.act.key] && ACTIVITIES[state.act.key].room === k) return fail('Not while you are using it.');
+    const back = Math.round(R.price * HULL.roomBack);
+    delete state.ship.rooms[k];
+    state.credits += back;
+    return { ok: true, events: [{ type: 'roomRemoved', room: k, name: R.name, back }] };
+  }
+  // 0.17.0: the real time of play, counted by the page while it is open and shown (to compare live hours with game hours)
+  function realTime(state, secs) { const n = Math.max(0, Math.min(60, Number(secs) || 0)); if (!state.stats) state.stats = {}; state.stats.real = (state.stats.real || 0) + n; return state.stats.real; }
   function upgradeView(state) {
+    const cap = upCap(state);
     return Object.entries(UPGRADES).map(([k, u]) => {
-      const lvl = up(state, k), max = u.price.length;
-      return { key: k, name: u.name, level: lvl, max, next: lvl < max ? u.price[lvl] : null, what: u.what[0] };
+      const lvl = up(state, k), max = Math.max(cap, lvl);   // 0.17.0: the hull class caps the levels (an old save may stand above it)
+      return { key: k, name: u.name, level: lvl, max, top: UP_MAX, capped: lvl >= cap && lvl < UP_MAX, next: lvl < max ? upPrice(k, lvl) : null, nextAny: lvl < UP_MAX ? upPrice(k, lvl) : null, what: u.what[0] };
     });
   }
   // ---------- 0.16.0 (owner 06.12): the corporation's weekly quota — the ship works for a company ----------
@@ -3421,9 +3481,9 @@
         q.log.push({ week: q.week, due, ok: false, short });
         events.push({ type: 'quotaMissed', week: q.week, due, short, debt: q.debt, strikes: q.strikes, locked: q.strikes >= QUOTA.lockAt });
         if (q.strikes >= QUOTA.seizeAt) {
-          const k = Object.keys(UPGRADES).filter(x => up(state, x) > 0).sort((a, b) => UPGRADES[b].price[up(state, b) - 1] - UPGRADES[a].price[up(state, a) - 1])[0];
+          const k = Object.keys(UPGRADES).filter(x => up(state, x) > 0).sort((a, b) => upPrice(b, up(state, b) - 1) - upPrice(a, up(state, a) - 1))[0];
           if (k) {
-            const lvl = up(state, k) - 1, back = Math.round(UPGRADES[k].price[lvl] * QUOTA.seizeBack);
+            const lvl = up(state, k) - 1, back = Math.round(upPrice(k, lvl) * QUOTA.seizeBack);
             state.ship.up[k] = lvl;
             if (k === 'hold') state.ship.cargoMax = Math.max(0, state.ship.cargoMax - 10);
             if (k === 'armor') state.ship.hull = Math.min(state.ship.hull, hullMax(state));
@@ -3446,8 +3506,9 @@
     if (!docked(state)) return fail('Upgrades are fitted at a station.');
     if (quotaView(state).locked) return fail('The company froze your licence: clear the quota debt first.');
     const lvl = up(state, k);
-    if (lvl >= u.price.length) return fail(`${u.name} is fully upgraded.`);
-    const price = u.price[lvl];
+    if (lvl >= UP_MAX) return fail(`${u.name} is fully upgraded.`);
+    if (lvl >= upCap(state)) return fail(`The ${hullClass(state).name} takes ${upCap(state)} levels: a bigger hull is needed for more.`);
+    const price = upPrice(k, lvl);
     if (state.credits < price) return fail(`Not enough credits (${price} needed).`);
     state.credits -= price;
     if (!state.ship.up) state.ship.up = {};
@@ -3473,8 +3534,8 @@
   const BANDS = ['far', 'mid', 'close'];
   // The fighting ship: base + upgrades. `gear` decides which abilities exist.
   function shipCombat(state) {
-    const sh = 10 + 5 * up(state, 'shields'), w = WEAPONS[up(state, 'weapon')];
-    return { hull: state.ship.hull, hullMax: hullMax(state), shields: sh, shieldMax: sh, engine: 2 + up(state, 'engine'),
+    const sh = 10 + 5 * up(state, 'shields'), w = WEAPONS[Math.min(WEAPONS.length - 1, up(state, 'weapon'))];
+    return { hull: state.ship.hull, hullMax: hullMax(state), shields: sh, shieldMax: sh, engine: fightEngine(up(state, 'engine')),
       weapon: { name: w.name, dmg: w.dmg, band: 1 },
       gear: { engine: up(state, 'engine'), shields: up(state, 'shields'), weapon: up(state, 'weapon'), armor: up(state, 'armor'), drill: up(state, 'drill'), scanner: up(state, 'scanner'),
         scrap: Math.min(SCRAP.patches, Math.floor(countItem(state, 'mat.scrap', 'ship') / SCRAP.patch)) } };   // 0.15.4
@@ -5971,7 +6032,7 @@
       arrived: state.arrived && state.arrived.sector === state.sector && state.time - state.arrived.at < CFG.arrivedFresh ? (state.arrived.desc || 'the jump') : null,   // 0.15.3 fix
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
       refusal: refusalView(state) ? refusalView(state).what : null,
-      upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`),
+      upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`), hullClass: `${hullClass(state).name} (${TIER.names[shipCls(state) - 1]})`,
       injured: injured(state), tended: injured(state) && !!state.companion.injury.tended,
       gear: statsText(gearStats(state, 'captain')),   // 0.12.1
       herFight: state.companion ? (P => `Drones ${P.lv.drones}, Tech ${P.lv.tech}`)(herProg(state)) : null,   // 0.12.3
@@ -6148,6 +6209,8 @@
         return [2, `The captain and ${e.her ? 'you' : 'nobody else'} go inside the wreck ${e.name} (a ${e.cls}, ${e.rooms} rooms) in suits.`];
       case 'sortieEnd': return [3, `The sortie into ${e.lair ? 'the pirate lair' : 'the wreck'} ${e.name} is over. What happened: ${e.summary}`];
       case 'upgrade': return [2, `The captain had the ship upgraded: ${e.name} level ${e.level}.`];
+      case 'hullBought': return [3, `The captain bought a bigger ship: a ${e.name}-class hull (${e.tier}), with room for ${e.rooms} fitted rooms; the old ship went in part-exchange. Your things and rooms moved aboard with you.`];   // 0.17.0
+      case 'roomRemoved': return [1, `The captain had a room taken down to free the space: ${e.name}.`];
       case 'charity': return [1, 'We were broke with an empty tank; the station gave us a little fuel on credit.'];
       case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
       case 'lowFuel': return [2, 'Fuel dropped below 20%.'];
@@ -6449,7 +6512,7 @@
     const p = targetPos(state, target);
     if (!p) return null;
     const e = up(state, 'engine');
-    const cost = path => { const dist = pathLen(path); return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * (1 - 0.1 * e) * (1 - 0.001 * Math.min(SKILL.max, skillEff(state, 'piloting'))) * (hasPerk(state, 'piloting', 'thrifty') ? 0.9 : 1)), time: dist / (CFG.speed * (1 + 0.15 * e)) }; };
+    const cost = path => { const dist = pathLen(path); return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * engFuelMul(e) * (1 - 0.001 * Math.min(SKILL.max, skillEff(state, 'piloting'))) * (hasPerk(state, 'piloting', 'thrifty') ? 0.9 : 1)), time: dist / (CFG.speed * (1 + 0.15 * e)) }; };
     const from = { x: state.pos.x, y: state.pos.y }, direct = [from, p];
     const debris = debrisOnPath(state, direct);   // 0.11.4: known debris fields on the straight line
     const risk = list => list.length ? 1 - list.reduce((q, d) => q * checkChance(state, 'piloting', dcFor(d.chance)).ok, 1) : 0;   // 0.12.0: a Piloting roll per field
@@ -6514,7 +6577,7 @@
     if (cargoUsed(state) >= state.ship.cargoMax) return fail('Cargo hold is full.');
     if (state.ship.fuel < M.fuel) return fail(`Not enough fuel to run the drill (${M.fuel} needed).`);
     state.ship.fuel -= M.fuel;
-    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * (1 - 0.12 * up(state, 'drill')) * (wears(state, 'captain', 'work') ? GEAR.drillTime : 1) * toolSpeed(state) };
+    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * drillMul(up(state, 'drill')) * (wears(state, 'captain', 'work') ? GEAR.drillTime : 1) * toolSpeed(state) };
     const events = [];
     if (a.hazard && state.companion && refusalActive(state)) { state.act.overruled = true; events.push(overrule(state)); }
     return { ok: true, events };
@@ -6593,7 +6656,7 @@
     // fuel burns in fractions (99.4 is possible): round the need up, or the tank could never be topped up to 100
     const need = Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9);
     if (need <= 0) return fail('Tank is already full.');
-    const units = Math.min(need, Math.floor(state.credits / CFG.fuelPrice));
+    const fp = fuelPriceOf(state), units = Math.min(need, Math.floor(state.credits / fp));   // 0.17.0: a bigger hull drinks dearer fuel
     if (units <= 0) {
       // safety net: broke with an empty tank at a station = no way to earn again; the station helps once per game day
       const day = Math.floor(state.time / REL.gameDay);
@@ -6603,14 +6666,14 @@
         return { ok: true, events: [{ type: 'charity', units: got }] };
       }
       if (state.ship.fuel < CFG.charityFuel) {   // 0.16.0: past that, the company advances the fuel and books it on the quota debt (no strike)
-        const got = Math.ceil(CFG.charityFuel - state.ship.fuel), cost = got * CFG.fuelPrice * 2;
+        const got = Math.ceil(CFG.charityFuel - state.ship.fuel), cost = Math.ceil(got * fp * 2);
         state.ship.fuel = CFG.charityFuel; quota(state).debt += cost;
         return { ok: true, events: [{ type: 'fuelAdvance', units: got, cost }] };
       }
       return fail('Not enough credits.');
     }
     state.ship.fuel = Math.min(CFG.fuelMax, state.ship.fuel + units);
-    state.credits -= units * CFG.fuelPrice;
+    state.credits -= Math.ceil(units * fp);
     return { ok: true, events: [{ type: 'refuel', units }] };
   }
 
@@ -6649,7 +6712,7 @@
   }
   function serviceView(state) {
     const fuelNeed = Math.max(0, Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9)), hullNeed = Math.max(0, Math.ceil(hullMax(state) - state.ship.hull - 1e-9));
-    return { fuelNeed, fuelCost: fuelNeed * CFG.fuelPrice, hullNeed, hullCost: Math.round(hullNeed * repairPrice(state)) };
+    return { fuelNeed, fuelCost: Math.ceil(fuelNeed * fuelPriceOf(state)), hullNeed, hullCost: Math.round(hullNeed * repairPrice(state)) };
   }
   function repair(state) {
     if (!docked(state)) return fail('Dock at a station to repair.');
@@ -6865,7 +6928,7 @@
     return { base, withHelp: base * (1 - 0.6 * help) };
   }
   function drillYield(state, sec, a, mode) {
-    return Math.max(1, CFG.drillYield + veinBonus(state, sec, a) + DRILL.stabBonus[a.stability || 0] + DRILL.modes[mode].bonus + (up(state, 'drill') >= 3 ? 1 : 0));
+    return Math.max(1, CFG.drillYield + veinBonus(state, sec, a) + DRILL.stabBonus[a.stability || 0] + DRILL.modes[mode].bonus + (up(state, 'drill') >= 7 ? 2 : up(state, 'drill') >= 3 ? 1 : 0));
   }
   // What the panel shows: everything after a scan, only the ore type before.
   function rockView(state, sec, a) {
@@ -7044,6 +7107,10 @@
     }
     if (!state.scanned) state.scanned = {};
     if (!state.ship.up) state.ship.up = {};
+    if (!state.ship.cls) {   // 0.17.0: an older save gets the hull class its levels need (and that class's hull and hold); rooms above its slots stay until a bigger hull
+      const top = Math.max(0, ...Object.values(state.ship.up)), c = Math.max(1, Math.min(HULL.classes.length, Math.ceil(top / 2)));
+      state.ship.cls = c; state.ship.cargoMax += HULL.classes[c - 1].cargo;
+    }
     if (state.map !== 2) {   // 0.11.0: the sectors were rebuilt — rocks moved, so what was mined and scanned starts afresh; the ship waits at the station
       state.map = 2; state.mined = {}; state.scanned = {}; state.fog = {};
       if (state.act && ['travel', 'drill', 'scan'].includes(state.act.type)) state.act = null;
@@ -7103,7 +7170,7 @@
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
-    UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel,
+    UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel, TIER, HULL, UP_MAX, upPrice, upCap, hullClass, hullView, buyHull, removeRoom, realTime, fuelPriceOf,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
     FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir,
     SHIPCHK, HER_SKILL_NAMES, herProg, herPractice, herCrew, d20Odds, learnFrom, pincerState, drainPractice,

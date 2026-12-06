@@ -2378,6 +2378,38 @@ I18N.add('ru', {
 // 0.16.3: her outfit picture at full size
 I18N.add('ru', { "tap outside the picture or ✕ to close": "коснись вне картинки или ✕, чтобы закрыть" });
 
+// 0.17.0: hull classes, room slots, live time
+I18N.add('ru', {
+"New hull: {x} ({x}). Systems up to level {#n}, room for {#n} fitted rooms; your rooms, things and levels moved aboard.": "Новый корпус: {x} ({x}). Системы до уровня {n}, место для {n} комнат; комнаты, вещи и уровни переехали с тобой.",
+"Taken down: {x}, {#n} cr back.": "Демонтировано: {x}, возвращено {n} кр.",
+"Hull: {x} ({x}) · systems up to level {#n} · rooms {#n}/{#n}": "Корпус: {x} ({x}) · системы до уровня {n} · комнаты {n}/{n}",
+"Buy a {x} hull ({x})": "Купить корпус {x} ({x})",
+"{#n} cr (old hull counts {#n}) · levels up to {#n} · {#n} rooms · hull +{#n} · hold +{#n}": "{n} кр (старый корпус зачтён за {n}) · уровни до {n} · комнат: {n} · корпус +{n} · трюм +{n}",
+"Fitted here, paid in credits.": "Устанавливают здесь, за кредиты.",
+"a bigger hull is needed": "нужен корпус побольше",
+"slots {#n}/{#n} on the {x}": "слоты {n}/{n} на корабле {x}",
+"Take a room down": "Демонтировать комнату",
+"(half the price back)": "(возвращают половину цены)",
+"Sure? {x}": "Точно? {x}",
+"tap again to take it down": "нажми ещё раз, чтобы демонтировать",
+"{#n} cr back": "вернут {n} кр",
+"Hull class": "Класс корпуса",
+"Time played (live)": "Сыграно (реальное время)",
+"{#n} h {#n} min": "{n} ч {n} мин",
+"Scout": "Разведчик",
+"Prospector": "Старатель",
+"Hauler": "Грузовик",
+"Frigate": "Фрегат",
+"Cruiser": "Крейсер",
+"The {x} takes {#n} levels: a bigger hull is needed for more.": "{x} держит {n} уровней: для большего нужен корпус побольше.",
+"No free room on the {x} ({#n}/{#n}): take a room down or move to a bigger hull.": "На корабле {x} нет свободного места ({n}/{n}): демонтируй комнату или перейди на корпус побольше.",
+"You already fly the biggest hull.": "У тебя уже самый большой корпус.",
+"Hulls are sold at a station.": "Корпуса продают на станции.",
+"Rooms are refitted at a station.": "Комнаты переоборудуют на станции.",
+"Not while you are using it.": "Не пока вы ею пользуетесь.",
+"That room is not on board.": "Такой комнаты на борту нет."
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -4566,3 +4598,35 @@ I18N.add('uk', {
 
 // 0.16.3: her outfit picture at full size
 I18N.add('uk', { "tap outside the picture or ✕ to close": "торкнись поза картинкою або ✕, щоб закрити" });
+
+// 0.17.0: hull classes, room slots, live time
+I18N.add('uk', {
+"New hull: {x} ({x}). Systems up to level {#n}, room for {#n} fitted rooms; your rooms, things and levels moved aboard.": "Новий корпус: {x} ({x}). Системи до рівня {n}, місце для {n} кімнат; кімнати, речі й рівні переїхали з тобою.",
+"Taken down: {x}, {#n} cr back.": "Демонтовано: {x}, повернуто {n} кр.",
+"Hull: {x} ({x}) · systems up to level {#n} · rooms {#n}/{#n}": "Корпус: {x} ({x}) · системи до рівня {n} · кімнати {n}/{n}",
+"Buy a {x} hull ({x})": "Купити корпус {x} ({x})",
+"{#n} cr (old hull counts {#n}) · levels up to {#n} · {#n} rooms · hull +{#n} · hold +{#n}": "{n} кр (старий корпус зараховано за {n}) · рівні до {n} · кімнат: {n} · корпус +{n} · трюм +{n}",
+"Fitted here, paid in credits.": "Встановлюють тут, за кредити.",
+"a bigger hull is needed": "потрібен більший корпус",
+"slots {#n}/{#n} on the {x}": "слоти {n}/{n} на кораблі {x}",
+"Take a room down": "Демонтувати кімнату",
+"(half the price back)": "(повертають половину ціни)",
+"Sure? {x}": "Точно? {x}",
+"tap again to take it down": "торкнись ще раз, щоб демонтувати",
+"{#n} cr back": "повернуть {n} кр",
+"Hull class": "Клас корпусу",
+"Time played (live)": "Зіграно (реальний час)",
+"{#n} h {#n} min": "{n} год {n} хв",
+"Scout": "Розвідник",
+"Prospector": "Старатель",
+"Hauler": "Вантажник",
+"Frigate": "Фрегат",
+"Cruiser": "Крейсер",
+"The {x} takes {#n} levels: a bigger hull is needed for more.": "{x} тримає {n} рівнів: для більшого потрібен більший корпус.",
+"No free room on the {x} ({#n}/{#n}): take a room down or move to a bigger hull.": "На кораблі {x} немає вільного місця ({n}/{n}): демонтуй кімнату або перейди на більший корпус.",
+"You already fly the biggest hull.": "У тебе вже найбільший корпус.",
+"Hulls are sold at a station.": "Корпуси продають на станції.",
+"Rooms are refitted at a station.": "Кімнати переобладнують на станції.",
+"Not while you are using it.": "Не поки ви нею користуєтесь.",
+"That room is not on board.": "Такої кімнати на борту немає."
+});
