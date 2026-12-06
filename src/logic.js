@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.0';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.1';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -3548,7 +3548,33 @@
     brute:  { name: 'Pirate brute',   hull: 1.0, engine: -1, weapon: { name: 'heavy cannon', band: 2, dmg: 0 }, flee: 0.2,  charge: 0.15, ram: true, desc: 'wants to close in and ram' },
     gunner: { name: 'Pirate gunship', hull: 1.0, engine: 0,  weapon: { name: 'missiles',     band: 0, dmg: 0 }, flee: 0.3,  charge: 0.35, desc: 'missiles from afar; charges heavy volleys' },
   };
-  function pirate(depth, kind) {
+  // ---------- 0.17.1 (owner 06.12): sector threat without a cap, three difficulties, the danger warning ----------
+  // Pirates grow with depth for good (a gentle ×1.08 a sector past depth 14); `THREAT.near` / `deep` were fitted with
+  // the auto-fight (tools: docs/sim-0.17.1.txt) so a ship of the class meant for a depth loses ~12% there on normal,
+  // ~5% on easy and about half on hard (a player's own choices in the fight do better than the auto-fight).
+  const THREAT = { near: [1.1, 1.3], deep: 1.75, from: 3, grow: 1.08, past: 14,
+    diff: { easy: 0.85, normal: 1, hard: 1.7 }, names: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
+    warn: [0.15, 0.35, 0.6], words: ['calm', 'risky', 'dangerous', 'deadly'] };
+  const threatMul = depth => depth <= 0 ? 1 : depth < THREAT.from ? THREAT.near[depth - 1] : THREAT.deep * Math.pow(THREAT.grow, Math.max(0, depth - THREAT.past));
+  function difficulty(state) { return THREAT.diff[state.difficulty] ? state.difficulty : 'normal'; }
+  function setDifficulty(state, k) {
+    if (!THREAT.diff[k]) return fail('Unknown difficulty.');
+    if (state.encounter && state.encounter.stage === 'fight') return fail('Not in the middle of a fight.');
+    state.difficulty = k;
+    return { ok: true, events: [{ type: 'difficulty', key: k, name: THREAT.names[k] }] };
+  }
+  function foeMul(state, depth) { return threatMul(depth) * THREAT.diff[difficulty(state)]; }
+  // what a pirate of that depth does to this ship today, averaged over the three kinds (the same auto-fight as the Fight button)
+  function dangerView(state, depth) {
+    let lose = 0;
+    const kinds = Object.keys(PIRATE_KINDS);
+    for (const k of kinds) lose += fightOdds(state, pirate(depth, k, foeMul(state, depth)), 1, 'danger' + depth + k).lose;
+    lose /= kinds.length;
+    const level = THREAT.warn.filter(w => lose >= w).length;
+    return { depth, lose: Math.round(100 * lose), level, word: THREAT.words[level], difficulty: difficulty(state) };
+  }
+  function pirate(depth, kind, mul) {
+    if (mul && mul !== 1) { const p = pirate(depth, kind); p.hull = p.hullMax = Math.round(p.hull * mul); p.shields = p.shieldMax = Math.round(p.shields * mul); p.weapon.dmg = Math.round(p.weapon.dmg * mul); return p; }
     if (depth <= 0) {   // near home: a weak scavenger, a fight a stock ship can take
       const p = pirate(1, kind);
       p.name = 'Scavenger'; p.hull = p.hullMax = Math.round(p.hull * 0.7); p.shields = p.shieldMax = 0;
@@ -3958,7 +3984,7 @@
     if (type === 'pirates' && L && tollActive(state, L)) { state.lastEncounter = state.time; return { type: 'tollPass', name: L.name, boss: bossName(state, L) }; }
     state.lastEncounterSeq = (state.lastEncounterSeq || 0) + 1;
     const enc = { id: state.lastEncounterSeq, type, depth, stage: 'open' };
-    if (type === 'pirates') enc.foe = pirate(depth, Object.keys(PIRATE_KINDS)[Math.floor(roll(state) * 3)]);
+    if (type === 'pirates') enc.foe = pirate(depth, Object.keys(PIRATE_KINDS)[Math.floor(roll(state) * 3)], foeMul(state, depth));
     if (type === 'pirates' && L) { enc.boss = bossName(state, L); enc.lairName = L.name; enc.grudge = bossOf(state, L).grudge; }
     if (type === 'distress') enc.trap = roll(state) < 0.15 + 0.08 * depth;
     state.encounter = enc;
@@ -5185,7 +5211,7 @@
   const guardUp = (state, p) => !bossOf(state, p).gone && bossOf(state, p).guardDown <= state.time;
   function tollPrice(state, p) { const b = bossOf(state, p), d = sectorOf(state).depth; return Math.round((LAIR.toll.base + LAIR.toll.perDepth * d) * (b.grudge ? LAIR.grudge.pay : 1) * haggleMul(state)); }   // 0.15.1: Speechcraft
   function lairGuard(state) {
-    const f = pirate(sectorOf(state).depth + 1, 'brute');
+    const f = pirate(sectorOf(state).depth + 1, 'brute', foeMul(state, sectorOf(state).depth + 1));
     f.name = 'Lair guard ship'; f.desc = 'the guard ship of a pirate lair; heavy, slow, will not run';
     f.flee = 0;
     return f;
@@ -5349,7 +5375,7 @@
         state.ship.fuel = Math.max(0, state.ship.fuel - ENC.helpFuel);
         state.ship.o2 = Math.max(1, state.ship.o2 - ENC.helpO2);
         if (enc.trap) {
-          enc.foe = pirate(enc.depth, 'brute');
+          enc.foe = pirate(enc.depth, 'brute', foeMul(state, enc.depth));
           res.lines.push('It was a trap: pirates jump you at close range.');
           return startFight(state, enc, 2, res, id);
         } else {
@@ -6117,7 +6143,8 @@
       case 'refuel': return [0, 'Refuelled at the station.'];
       case 'repair': return [1, 'Repaired the hull at the station.'];
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
-      case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
+      case 'jumped': return [e.danger >= 2 ? 3 : 2, `FTL jump complete: we arrived in sector ${e.name}.` + (e.danger >= 2 ? ` The pirates out here are ${THREAT.words[e.danger]} for a ship like ours: about ${e.lose}% of fights against them would be lost.` : '')];
+      case 'difficulty': return [0, 'difficulty'];
       case 'contractTaken': return [1, `We took a contract: ${e.title}, for ${e.pay} credits` + (e.npc ? `, from ${e.npc.name} (${e.npc.role}).` : '.')];
       case 'contractDone': return [2, `Contract done: ${e.title}. Paid ${e.pay} credits` + (e.gave ? ` for "${e.gave}", made by hand at the workbench` + (e.bonus ? `, better than they asked (${e.bonus} of it a bonus)` : '') : '') + (e.npc ? `; ${e.npc.name} is ${e.npc.attName} to us now.` : '.')];
       case 'contractFailed': return [2, `Contract failed (${CONTRACT_FAIL[e.why]}): ${e.title}. Fine ${e.fine} credits` + (e.npc ? `; ${e.npc.name} is ${e.npc.attName} to us now.` : '.')];
@@ -6868,7 +6895,8 @@
           revealHome(state);
           dockRefill(state);
           practice(state, 'piloting', 2);   // 0.12.0
-          events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name });
+          const dz = dangerView(state, sectorOf(state).depth);   // 0.17.1: only a warning, never a gate
+          events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name, danger: dz.level, lose: dz.lose });
           state.arrived = { at: state.time, sector: state.sector };   // 0.15.3 fix: she is told they just got here
           spotPois(state);   // what the station's charts cover is known on arrival (quietly)
         }
@@ -7171,7 +7199,7 @@
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
-    UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel, TIER, HULL, UP_MAX, upPrice, upCap, hullClass, hullView, buyHull, removeRoom, realTime, fuelPriceOf,
+    UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel, TIER, HULL, UP_MAX, upPrice, upCap, hullClass, hullView, buyHull, removeRoom, realTime, fuelPriceOf, THREAT, threatMul, difficulty, setDifficulty, foeMul, dangerView,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
     FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir,
     SHIPCHK, HER_SKILL_NAMES, herProg, herPractice, herCrew, d20Odds, learnFrom, pincerState, drainPractice,

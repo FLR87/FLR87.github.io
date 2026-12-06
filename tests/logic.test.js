@@ -4263,7 +4263,7 @@ function atLairGame(seed0) {
   for (let seed = seed0 || 1; seed < 900; seed++) {
     const s = SD.newGame(seed); s.sector = 2;
     const p = (SD.sectorOf(s).pois || []).find(q => q.kind === 'lair'); if (!p) continue;
-    s.pos = { x: p.x, y: p.y }; s.loc = { kind: 'poi', id: p.id }; s.companion.rel.trust = 60; s.credits = 2000;
+    s.pos = { x: p.x, y: p.y }; s.loc = { kind: 'poi', id: p.id }; s.companion.rel.trust = 60; s.credits = 2000; s.ship.cls = 2; s.ship.up = { engine: 3, shields: 3, weapon: 3, armor: 3 }; s.ship.hull = SD.hullMax(s);   // 0.17.1: a ship of the lair's own class
     SD.bossOf(s, p); s.pois[s.sector + ':' + p.id].found = 0;
     return { s, p };
   }
@@ -5080,6 +5080,25 @@ test('0.17.0: hull classes cap upgrades and rooms, trade-in, take-down, migratio
   // the live clock: capped per call
   assert.strictEqual(SD.realTime(s, 15), 15); assert.strictEqual(SD.realTime(s, 999), 75);
   assert.ok(/Prospector/.test(SD.getState(s).hullClass));
+});
+
+test('0.17.1: pirates grow with depth without a cap; difficulty; the danger is a warning, never a gate', () => {
+  const s = SD.newGame(91);
+  assert.ok(SD.threatMul(20) > SD.threatMul(14) && SD.threatMul(14) >= SD.threatMul(3) && SD.threatMul(0) === 1);
+  const n = SD.foeMul(s, 6);
+  assert.ok(SD.setDifficulty(s, 'hard').ok && SD.foeMul(s, 6) > n);
+  assert.ok(SD.setDifficulty(s, 'easy').ok && SD.foeMul(s, 6) < n);
+  assert.ok(!SD.setDifficulty(s, 'god').ok); SD.setDifficulty(s, 'normal');
+  // a stock Scout: home is calm, deep space is deadly; a ship of the depth's class is not
+  assert.strictEqual(SD.dangerView(s, 1).level, 0);
+  const deep = SD.dangerView(s, 8); assert.ok(deep.level >= 2 && deep.lose > 35, JSON.stringify(deep));
+  s.ship.cls = 4; s.ship.up = { engine: 7, shields: 7, weapon: 7, armor: 7 }; s.ship.hull = SD.hullMax(s);
+  assert.ok(SD.dangerView(s, 8).lose < 30);
+  // the jump itself is never refused for danger
+  const t = SD.newGame(92); t.sector = 7; t.loc = { kind: 'station' }; t.ship.fuel = 100;
+  assert.ok(SD.startJump(t, 1).ok);
+  // an old save without a difficulty plays normal
+  assert.strictEqual(SD.difficulty(SD.deserialize(SD.serialize(SD.newGame(93)))), 'normal');
 });
 
 for (const [name, fn] of tests) {

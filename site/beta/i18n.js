@@ -2424,6 +2424,25 @@ I18N.add('ru', {
 "nova lance": "копьё «Нова»"
 });
 
+// 0.17.1: threat, difficulty, the danger warning
+I18N.add('ru', {
+"⚠ {x}: ~{#n}% of fights lost": "⚠ {x}: ~{n}% боёв проиграно",
+"risky": "рискованно",
+"dangerous": "опасно",
+"deadly": "смертельно",
+"⚠ Pirates here are {x} for this ship: about {#n}% of fights lost.": "⚠ Пираты здесь для этого корабля — {x}: примерно {n}% боёв проиграно.",
+"Difficulty": "Сложность",
+"Easy": "Лёгкая",
+"Normal": "Нормальная",
+"Hard": "Тяжёлая",
+"pirates are softer: ~5% of fights lost": "пираты слабее: ~5% боёв проиграно",
+"about 1 fight in 8 lost at your level": "на своём уровне проигрываешь примерно 1 бой из 8",
+"about half lost to the auto-fight; your choices decide": "автобой проигрывает примерно половину; решают твои решения",
+"Only how strong pirates are. Change it any time (not mid-fight).": "Меняет только силу пиратов. Можно менять когда угодно (не посреди боя).",
+"Not in the middle of a fight.": "Не посреди боя.",
+"Unknown difficulty.": "Неизвестная сложность."
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -4657,4 +4676,23 @@ I18N.add('uk', {
 "heavy ion cannon": "важка іонна гармата",
 "fusion lance": "термоядерний спис",
 "nova lance": "спис «Нова»"
+});
+
+// 0.17.1: threat, difficulty, the danger warning
+I18N.add('uk', {
+"⚠ {x}: ~{#n}% of fights lost": "⚠ {x}: ~{n}% боїв програно",
+"risky": "ризиковано",
+"dangerous": "небезпечно",
+"deadly": "смертельно",
+"⚠ Pirates here are {x} for this ship: about {#n}% of fights lost.": "⚠ Пірати тут для цього корабля — {x}: приблизно {n}% боїв програно.",
+"Difficulty": "Складність",
+"Easy": "Легка",
+"Normal": "Нормальна",
+"Hard": "Важка",
+"pirates are softer: ~5% of fights lost": "пірати слабші: ~5% боїв програно",
+"about 1 fight in 8 lost at your level": "на своєму рівні програєш приблизно 1 бій із 8",
+"about half lost to the auto-fight; your choices decide": "автобій програє приблизно половину; вирішують твої рішення",
+"Only how strong pirates are. Change it any time (not mid-fight).": "Змінює лише силу піратів. Можна міняти будь-коли (не посеред бою).",
+"Not in the middle of a fight.": "Не посеред бою.",
+"Unknown difficulty.": "Невідома складність."
 });

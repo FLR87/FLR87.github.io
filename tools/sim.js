@@ -2,6 +2,7 @@
 // node tools/sim.js [hours=2.5] [seeds=6] [logicPath]  (prints a summary; raw runs go to SIM_OUT or the temp dir)
 const fs = require('fs'), vm = require('vm');
 const HOURS = +process.argv[2] || 2.5, SEEDS = +process.argv[3] || 6;
+const DIFF = process.env.SIM_DIFF || 'normal';   // 0.17.1: easy / normal / hard
 const LOGIC = process.argv[4] || require('path').join(__dirname, '..', 'src', 'logic.js');
 // SIM_STYLE: careful (default) | rusher (jumps deep at once) | farmer (stays near home) | careless (takes bad fights, flies on low tanks)
 const STYLE = process.env.SIM_STYLE || 'careful';
@@ -25,7 +26,7 @@ function invCount(S, s) { const m = {}; for (const x of S.items(s)) sum(m, (x.ow
 
 function play(seed) {
   const { S, H } = load();
-  const s = S.newGame(seed);
+  const s = S.newGame(seed); if (S.setDifficulty) S.setDifficulty(s, DIFF);
   s.companion.character = { name: 'Lyra', interests: ['tag:music', 'tag:tech', 'act:drill'] };
   s.companion.settings = Object.assign(s.companion.settings || {}, { adult: true });
   const R = { earn: {}, spend: {}, got: {}, used: {}, enc: {}, acts: {}, craft: {}, foot: 0, footAct: {}, sortie: 0, sortieAct: {}, contracts: {}, gifts: 0, upgrades: [], rooms: [], perks: [], kitsUsed: 0, stuck: 0, fightRes: {}, news: [], hourly: [] };

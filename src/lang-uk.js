@@ -2232,3 +2232,22 @@ I18N.add('uk', {
 "fusion lance": "термоядерний спис",
 "nova lance": "спис «Нова»"
 });
+
+// 0.17.1: threat, difficulty, the danger warning
+I18N.add('uk', {
+"⚠ {x}: ~{#n}% of fights lost": "⚠ {x}: ~{n}% боїв програно",
+"risky": "ризиковано",
+"dangerous": "небезпечно",
+"deadly": "смертельно",
+"⚠ Pirates here are {x} for this ship: about {#n}% of fights lost.": "⚠ Пірати тут для цього корабля — {x}: приблизно {n}% боїв програно.",
+"Difficulty": "Складність",
+"Easy": "Легка",
+"Normal": "Нормальна",
+"Hard": "Важка",
+"pirates are softer: ~5% of fights lost": "пірати слабші: ~5% боїв програно",
+"about 1 fight in 8 lost at your level": "на своєму рівні програєш приблизно 1 бій із 8",
+"about half lost to the auto-fight; your choices decide": "автобій програє приблизно половину; вирішують твої рішення",
+"Only how strong pirates are. Change it any time (not mid-fight).": "Змінює лише силу піратів. Можна міняти будь-коли (не посеред бою).",
+"Not in the middle of a fight.": "Не посеред бою.",
+"Unknown difficulty.": "Невідома складність."
+});

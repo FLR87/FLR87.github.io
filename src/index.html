@@ -560,7 +560,7 @@ function handle(events) {
       case 'assistBonus': sys('+1 ore from the drone assist.'); break;
       case 'restStart': line(LINES.restStart); break;
       case 'rested': line(LINES.rested); sys('Rested. Crew energy restored.'); break;
-      case 'jumped': line(LINES.jumped); sys('Arrived in sector ' + e.name + '.'); sel = null; mapKey = ''; break;
+      case 'jumped': line(LINES.jumped); sys('Arrived in sector ' + e.name + '.'); if (e.danger >= 2) sys(`⚠ Pirates here are ${SD.THREAT.words[e.danger]} for this ship: about ${e.lose}% of fights lost.`); sel = null; mapKey = ''; break;
       case 'towed': line(LINES.towed); sys(`Towed (${e.reason}). Lost ${e.lost} units, fee ${e.fee} cr.`); sel = null; break;
       case 'lowO2': line(LINES.lowO2); sys('Warning: oxygen below 30%.'); break;
       case 'lowFuel': line(LINES.lowFuel); sys('Warning: fuel below 20%.'); break;
@@ -1297,10 +1297,11 @@ function renderPanel() {
     if (jumpMenu) {
       const prev = state.sector > 0 ? SD.genSector(state.seed, state.sector - 1) : null;
       const next = SD.genSector(state.seed, state.sector + 1);
+      const dz = SD.dangerView(state, next.depth), warn = dz.level ? ` · ⚠ ${dz.word}: ~${dz.lose}% of fights lost` : '';   // 0.17.1: a warning, never a gate
       const lead = d => { const n = SD.contracts(state).active.filter(a => Math.sign(a.dest - state.sector) === d).length; return n ? ` · 📋 ${n} contract${n === 1 ? '' : 's'} that way` : ''; };
       h += `<p style="margin-top:10px">Deeper sectors: richer ore, more hazards.</p><div class="btns">` +
         button('◀ Inward', () => { jumpMenu = false; act('startJump', -1); }, why('startJump', -1), { sub: (prev ? prev.name + ` · depth ${prev.depth} · ${SD.STATIONS[SD.stationType(state, prev.id)].name}` : 'home sector') + lead(-1), primary: !!lead(-1) }) +
-        button('Outward ▶', () => { jumpMenu = false; act('startJump', 1); }, why('startJump', 1), { sub: next.name + ` · depth ${next.depth} · ${SD.STATIONS[SD.stationType(state, next.id)].name}` + lead(1), primary: !!lead(1) }) + `</div>`;
+        button('Outward ▶', () => { jumpMenu = false; act('startJump', 1); }, why('startJump', 1), { sub: next.name + ` · depth ${next.depth} · ${SD.STATIONS[SD.stationType(state, next.id)].name}` + warn + lead(1), primary: !!lead(1) }) + `</div>`;
     }
     h += `<div class="why"></div></div>`;
   } else if (state.loc.kind === 'space') {
@@ -1692,6 +1693,9 @@ function renderSettings() {
     `<div class="card"><h3>Language</h3><select id="ui-lang" data-notr>${I18N.langs().map(l => `<option value="${l}" ${l === I18N.lang ? 'selected' : ''}>${esc(I18N.NAMES[l] || l)}</option>`).join('')}</select>
       <p style="margin-top:6px">Interface language. The game is written in English; parts without a translation stay in English.</p></div>` +
     aiSettingsHTML() +
+    `<div class="card"><h3>Difficulty</h3><div class="btns">` + Object.keys(SD.THREAT.diff).map(k => button(SD.THREAT.names[k], () => { const r = SD.setDifficulty(state, k); if (!r.ok) { sys(r.reason); return; } save(); renderSettings(); },
+      null, { primary: SD.difficulty(state) === k, sub: { easy: 'pirates are softer: ~5% of fights lost', normal: 'about 1 fight in 8 lost at your level', hard: 'about half lost to the auto-fight; your choices decide' }[k] })).join('') +
+      `</div><p style="margin-top:6px">Only how strong pirates are. Change it any time (not mid-fight).</p></div>` +
     `     <div class="card"><h3>Save</h3><p>The game autosaves after every action. Export a save file to back it up or move it between PC and phone.</p>
       <div class="btns">${button('Export save file', exportFile, null, { sub: 'downloads .sdsave' })}${button('Import save file', () => $('file').click(), null, { sub: 'pick a .sdsave' })}</div>
       <input type="file" id="file" accept=".sdsave,.json,.txt,text/plain,application/json" hidden>
