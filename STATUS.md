@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.1.262** · her temperament sliders are rules of behaviour; pirates grow with depth, three difficulties, the danger warning (beta) · 2026-12-06
+Build: **0.17.2.265** · the companion role record, the specialist bay, the ore refinery, the armoury (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,15 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.2 — the role record and three late rooms (beta; owner 06.12, power plan step 3, was «0.17.0a»)
+- The companion's role (`ROLES`, `herRole`): «container» content reads it, never one companion's tastes. One role today, Technician (her Drones and Tech, as before); later roles must each bring play no other has.
+- Specialist bay (900 cr): her role skills count +10 in use (`herSkillEff`, the ship fight, her drone help); activity «Work in her bay together» trains them.
+- Ore refinery (1200 cr): every ore sells 15 % higher. Armoury (800 cr): one more kit pocket on foot, kits a fifth cheaper.
+- 11 rooms (9 without 18+) for at most 7 slots: picking rooms is a real choice now. A room without activities shows what it does.
+- Sim (`docs/sim-0.17.2.txt`): the pace as in 0.17.1 (careful 6 % lost, careless 2 %).
+- Renumbered: the plan's next steps are 0.17.3 more fights, 0.17.4 loot, 0.17.5 quota + retirement, 0.17.6 relationship pace.
+- Tests: logic 266, companion 115, i18n 14.
 
 ## 0.17.1 (fix) — the temperament sliders are felt (owner 06.12)
 - Sarcasm, openness and jealousy went to the model as bare numbers and three far-apart settings gave near-identical replies. Each value now becomes a rule of behaviour in five bands (`temperament` in `buildPrompt`: «Jealousy: fierce — any mention of another woman flirting with him hits hard…»), and the rules outweigh the card's directive and example when they clash. Checked with deepseek-v4-flash on one line: the 10/0/10 Lyra now turns cold and asks who the pilot is; the 0/10/0 one is warm and chatty.
