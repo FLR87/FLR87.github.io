@@ -2442,6 +2442,7 @@ I18N.add('ru', {
 "Not in the middle of a fight.": "Не посреди боя.",
 "Unknown difficulty.": "Неизвестная сложность."
 });
+I18N.add('ru', {"company quota {#n} cr a week": "квота компании {n} кр в неделю"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4696,3 +4697,4 @@ I18N.add('uk', {
 "Not in the middle of a fight.": "Не посеред бою.",
 "Unknown difficulty.": "Невідома складність."
 });
+I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n} кр на тиждень"});

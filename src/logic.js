@@ -3564,7 +3564,7 @@
     state.difficulty = k;
     return { ok: true, events: [{ type: 'difficulty', key: k, name: THREAT.names[k] }] };
   }
-  function foeMul(state, depth) { return threatMul(depth) * THREAT.diff[difficulty(state)]; }
+  function foeMul(state, depth) { return depth <= 0 ? 1 : threatMul(depth) * THREAT.diff[difficulty(state)]; }   // home stays home on any difficulty
   // what a pirate of that depth does to this ship today, averaged over the three kinds (the same auto-fight as the Fight button)
   function dangerView(state, depth) {
     let lose = 0;

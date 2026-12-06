@@ -357,10 +357,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.17.1.260"></script>
-<script src="logic.js?v=0.17.1.260"></script>
-<script src="companion.js?v=0.17.1.260"></script>
-<script src="avatar.js?v=0.17.1.260"></script>
+<script src="i18n.js?v=0.17.1.261"></script>
+<script src="logic.js?v=0.17.1.261"></script>
+<script src="companion.js?v=0.17.1.261"></script>
+<script src="avatar.js?v=0.17.1.261"></script>
 <script>
 (function () {
 'use strict';
@@ -1270,7 +1270,7 @@ function renderPanel() {
       const hv = SD.hullView(state);   // 0.17.0: the hull class sets how far each system goes
       h += `<p style="margin-top:10px">Hull: ${esc(hv.name)} (${hv.tier}) · systems up to level ${hv.cap} · rooms ${hv.rooms.used}/${hv.rooms.slots}</p>` +
         (hv.next ? `<div class="btns one">` + button(`Buy a ${esc(hv.next.name)} hull (${hv.next.tier})`, () => act('buyHull'), why('buyHull'),
-          { sub: `${hv.next.cost} cr ${hv.next.tradeIn ? `(old hull counts ${hv.next.tradeIn}) ` : ''}· levels up to ${hv.next.cap} · ${hv.next.rooms} rooms · hull +${hv.next.hull} · hold +${hv.next.cargo}` }) + `</div>` : '') +
+          { sub: `${hv.next.cost} cr ${hv.next.tradeIn ? `(old hull counts ${hv.next.tradeIn}) ` : ''}· levels up to ${hv.next.cap} · ${hv.next.rooms} rooms · hull +${hv.next.hull} · hold +${hv.next.cargo} · company quota ${hv.next.quota} cr a week` }) + `</div>` : '') +
         `<p style="margin-top:10px">Fitted here, paid in credits.</p><div class="btns">` +
         SD.upgradeView(state).map(u => button(`<span>${esc(u.name)}</span> ${u.level}/${u.max}`, () => act('buyUpgrade', u.key), why('buyUpgrade', u.key),
           { sub: u.next != null ? `${u.next} cr · ${esc(u.what)}` : u.top ? 'max level' : 'a bigger hull is needed' })).join('') + `</div>`;

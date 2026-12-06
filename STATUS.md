@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.0.259** · tiers and hull classes: a 10-level upgrade ladder, room slots, trade-in, upkeep, live play time (beta) · 2026-12-06
+Build: **0.17.1.261** · pirates grow with depth without a cap, three difficulties, the danger warning, the quota by hull class (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,15 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.1 — threat, difficulty, the danger warning, the quota by class (beta; owner 06.12, power plan step 2)
+- Pirates grow with depth without a cap: ×1.1 / 1.25 / 1.45 / 1.6 at depth 1-4, ×1.75 from 5, +8 % a sector past 14 (`THREAT`, `foeMul`; the home sector stays as it was). Fitted with the auto-fight so a ship of the depth's class loses ~12 % on normal. Salvage after a won fight grows with the foe.
+- Three difficulties in Settings: easy ×0.85, normal, hard ×1.7 (auto-fight loses about half at its own level; a player's choices do better). Any time, not mid-fight.
+- The danger is only a warning: the jump menu says «⚠ risky / dangerous / deadly: ~N % of fights lost» (`dangerView`, the same auto-fight as the Fight button); arriving in a dangerous sector adds a line and tells her.
+- The quota follows the hull class (800 / 1300 / 2000 / 3200 / 4800 a week), pulled forward from 0.17.4: with a weekly growth the harder fights sank every seed into debt.
+- Sim (`docs/sim-0.17.1.txt`; the bot now reads the warning, «careful» fights only at ≥70 %): careful normal 6 % lost, class II ~2 h, III ~5 h, IV ~8 h (one seed of three lags); easy 0 %, class IV by ~8 h; careless 2 %, gap 60 min; farmer 2 %; rusher (ignores the warning, sector 6 on a Scout) 59 % lost and sinks — depth punishes now.
+- Known: on hard the bot never leaves home and the home sector alone does not pay the quota (to look at in 0.17.4); the bot's auto-fight is not a hard-mode player.
+- Tests: logic 265, companion 114, i18n 14.
 
 ## 0.17.0 — tiers, hull classes, the long ladder, room slots (beta; owner 06.12, power plan step 1)
 - Five hull classes T1-T5 (Scout / Prospector / Hauler / Frigate / Cruiser, 0 / 1500 / 5000 / 12000 / 28000 cr, the old hull counts half): upgrade cap 2/4/6/8/10 levels, room slots 1/2/4/5/7, more hull and hold, upkeep ×1-3 on fuel and repairs. Rooms, things and levels move with you.

@@ -46,7 +46,7 @@ function play(seed) {
   }
   const dzCache = {};
   function dz(sec) { if (!S.dangerView) return 0; const up = s.ship.up || {}; const k = [sec, s.ship.cls, up.weapon, up.shields, up.armor, up.engine, s.difficulty].join(); if (dzCache[k] == null) dzCache[k] = S.dangerView(s, S.genSector(s.seed, sec).depth).level; return dzCache[k]; }
-  const okOut = () => STYLE === 'rusher' || dz(s.sector + 1) <= (STYLE === 'careless' ? 1 : 0);
+  const okOut = () => STYLE === 'rusher' || dz(s.sector + 1) <= (STYLE === 'careless' || DIFF === 'hard' ? 1 : 0);   // on hard a captain accepts «risky»
   function settle(ev) { for (const e of ev || []) if (e.type === 'encounter') sum(R.enc, e.kind); }
 
   function encounter() {
