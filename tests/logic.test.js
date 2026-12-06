@@ -4941,6 +4941,43 @@ test('0.15.3 Power forces a jammed door and breaks crates open in a wreck; Dodge
   assert.ok(SD.dodgeMul(s, 'captain') < 1);
 });
 
+test('0.15.4 scrap: patches the hull (docked, or in space with Engineering) and feeds the emergency patch in a fight', () => {
+  const s = SD.newGame(41);
+  s.ship.hull = SD.hullMax(s) - 10;
+  assert.ok(!SD.scrapRepair(s).ok, 'no scrap');
+  SD.addItem(s, 'mat.scrap', 5);
+  const v = SD.scrapRepairView(s);
+  assert.strictEqual(v.n, 4); assert.strictEqual(v.pts, 10);
+  const r = SD.scrapRepair(s);
+  assert.ok(r.ok, r.reason); assert.strictEqual(SD.countItem(s, 'mat.scrap', 'ship'), 1);
+  assert.ok(Math.ceil(SD.hullMax(s) - s.ship.hull - 1e-9) <= 0);
+  // in space: Engineering decides
+  s.loc = { kind: 'space', x: 100, y: 100 }; s.ship.hull -= 3;
+  s.prog = s.prog || {}; const P = SD.prog(s); P.lv.engineering = 5;
+  assert.ok(/Engineering/.test(SD.scrapRepair(s).reason || ''), 'needs Engineering out in space');
+  P.lv.engineering = SD.SCRAP.eng; assert.ok(SD.scrapRepair(s).ok);
+  // a fight: no armour, 6 scrap → two patches, each takes 3 scrap
+  const f = SD.newGame(42); SD.addItem(f, 'mat.scrap', 7);
+  const cb = SD.newCombat(f, SD.pirate(1), 1);
+  assert.ok(SD.abilitiesOf(cb.you).includes('patch'));
+  assert.strictEqual(SD.ABILITIES.patch.uses(cb.you.gear), 2);
+  cb.used.patch = 2; cb.over = 'fled';
+  const res = SD.fightResult(f, { depth: 1 }, cb);
+  assert.strictEqual(SD.countItem(f, 'mat.scrap', 'ship'), 1);
+  assert.ok(res.lines.some(l => /6 scrap/.test(l)));
+  const g = SD.newGame(43); assert.ok(!SD.abilitiesOf(SD.newCombat(g, SD.pirate(1), 1).you).includes('patch'), 'no armour, no scrap: no patch');
+});
+
+test('0.15.4 tags: organic, ice and energy are gone; old things fold on load', () => {
+  const all = new Set(Object.values(SD.ITEM_DEFS).flatMap(d => d.tags || []));
+  for (const t of ['organic', 'ice', 'energy']) assert.ok(!all.has(t), t);
+  assert.deepStrictEqual(SD.foldTags(['metal', 'energy', 'conductive', 'organic', 'ice']), ['metal', 'conductive']);
+  const s = SD.newGame(44); SD.addItem(s, 'mat.scrap', 1);
+  const it = s.items.find(x => x.def === 'mat.scrap'); it.tags = ['metal', 'energy', 'organic'];
+  const back = SD.deserialize(SD.serialize(s));
+  assert.deepStrictEqual(back.items.find(x => x.def === 'mat.scrap').tags, ['metal', 'conductive']);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.4';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -854,7 +854,7 @@
   // Names, prices and the balance of 0.5 are kept: the ore and gift templates come from ORES and ITEMS.
   const RARITY = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
   const ITEM_DEFS = {};
-  const ORE_META = { ice: { tags: ['ore', 'ice', 'water'], rarity: 0 }, ferrite: { tags: ['ore', 'metal'], rarity: 0 },
+  const ORE_META = { ice: { tags: ['ore', 'water'], rarity: 0 }, ferrite: { tags: ['ore', 'metal'], rarity: 0 },
     cobalt: { tags: ['ore', 'metal'], rarity: 1 }, crystal: { tags: ['ore', 'crystal'], rarity: 2 } };
   for (const k of ORE_KEYS) ITEM_DEFS['ore.' + k] = { kind: 'ore', name: ORES[k].name, desc: null, tags: ORE_META[k].tags, rarity: ORE_META[k].rarity, mass: 1, value: ORES[k].base, store: 'hold', ore: k };
   for (const [k, it] of Object.entries(ITEMS)) ITEM_DEFS['gift.' + k] = { kind: it.kind === 'keepsake' ? 'gift' : 'consumable', name: it.name, desc: it.desc, tags: [it.cat], rarity: it.price >= 100 ? 1 : 0, mass: 0, value: it.price, store: 'captain', shop: k };
@@ -869,13 +869,13 @@
     silk:        { name: 'Silk',             tags: ['fabric', 'silk', 'soft', 'romantic'],      rarity: 2, value: 60, desc: 'Real silk, grown on an orbital farm.' },
     leather:     { name: 'Synth leather',    tags: ['leather'],                                 rarity: 1, value: 25, desc: 'Supple, dark, smells new.' },
     lace:        { name: 'Lace',             tags: ['fabric', 'soft', 'explicit'],              rarity: 1, value: 45, desc: 'Fine lace, made for close company.', adult: true },
-    spices:      { name: 'Spices',           tags: ['food', 'organic'],                         rarity: 0, value: 18, desc: 'Jars of real spice from the farms.' },
-    seeds:       { name: 'Seeds and seedlings', tags: ['plant', 'organic'],                     rarity: 0, value: 14, desc: 'Something green for a ship.' },
+    spices:      { name: 'Spices',           tags: ['food'],                                    rarity: 0, value: 18, desc: 'Jars of real spice from the farms.' },
+    seeds:       { name: 'Seeds and seedlings', tags: ['plant'],                                rarity: 0, value: 14, desc: 'Something green for a ship.' },
     // 0.6.2: rare finds — never sold by a station, only found (drilling deep, wrecks, pirates)
     iridium:     { name: 'Iridium',          tags: ['metal', 'conductive'],                     rarity: 2, value: 70,  desc: 'A dense, silvery metal from deep unstable rock.', found: true },
     luminite:    { name: 'Luminite',         tags: ['crystal', 'glowing'],                      rarity: 3, value: 140, desc: 'A crystal that glows faintly in the dark.', found: true },
     datalog:     { name: 'Ship log chip',    tags: ['tech', 'data'],                            rarity: 1, value: 45,  desc: 'The flight log of a dead ship. Surveyors and families pay for these.', found: true },
-    powercell:   { name: 'Reactor power cell', tags: ['tech', 'conductive', 'energy'],          rarity: 2, value: 160, desc: 'A sealed cell pulled from a dead reactor. Still warm.', found: true },
+    powercell:   { name: 'Reactor power cell', tags: ['tech', 'conductive'],                    rarity: 2, value: 160, desc: 'A sealed cell pulled from a dead reactor. Still warm.', found: true },
     fogpearl:    { name: 'Fog pearl',        tags: ['gem', 'glowing'],                          rarity: 4, value: 320, desc: 'A pearl of frozen mist. Almost nobody has seen one.', found: true },
   };
   for (const [k, g] of Object.entries(GOODS)) ITEM_DEFS['mat.' + k] = { kind: 'material', name: g.name, desc: g.desc, tags: g.tags, rarity: g.rarity, mass: 1, value: g.value, store: 'hold', adult: !!g.adult };
@@ -1423,6 +1423,9 @@
   // A crafted thing carries its own name, description, look, tags, rarity and value; a catalog thing takes them from ITEM_DEFS.
   function itemName(x) { return (x && x.name) || (ITEM_DEFS[x.def] || {}).name || x.def; }
   // 0.14.0: a thing worn as an intimate piercing is explicit whatever it was made as
+  // 0.15.4 (shake-up): tags 21 → 18 — organic (dead) and ice (the ore key is used) go, energy folds into conductive
+  const TAG_FOLD = { organic: null, ice: null, energy: 'conductive' };
+  function foldTags(t) { return [...new Set((t || []).map(k => k in TAG_FOLD ? TAG_FOLD[k] : k).filter(Boolean))]; }
   function itemTagsOf(x) {
     const t = (x && x.tags) || (ITEM_DEFS[x.def] || {}).tags || [];
     return !t.includes('explicit') && slotsOf(x).some(sl => OUTFIT.intimate.includes(sl)) ? t.concat(['explicit', 'intimate']) : t;
@@ -1869,10 +1872,10 @@
   // quality (rough 0.75, decent 1, fine 1.25, a masterpiece +0.25) and rarity (+10% a step) scale it. Skills are points.
   // 0.15.3: four stats, each with a use in several places; aim and crit are gone — crystal, gem, tech and rings give skill points
   const STAT = { armor: 'Armour', power: 'Power', dodge: 'Dodge', air: 'Air' };
-  const TAG_STAT = {
-    metal: { armor: 1, power: 1 }, conductive: { power: 1, engineering: 2 }, energy: { power: 2 }, crystal: { combat: 3, survey: 2 }, gem: { survey: 2, speechcraft: 3 },
+  const TAG_STAT = {   // 0.15.4: energy folded into conductive; silk is a style word (fabric gives Dodge)
+    metal: { armor: 1, power: 1 }, conductive: { power: 2, engineering: 2 }, crystal: { combat: 3, survey: 2 }, gem: { survey: 2, speechcraft: 3 },
     glowing: { survey: 3 }, tech: { engineering: 3, combat: 2 }, data: { survey: 2, piloting: 2 }, leather: { armor: 1, dodge: 1 }, fabric: { dodge: 1 },
-    flexible: { dodge: 1, survey: 2 }, silk: { dodge: 1 }, water: { air: 3 }, sturdy: { armor: 1 },
+    flexible: { dodge: 1, survey: 2 }, water: { air: 3 }, sturdy: { armor: 1 },
   };
   const Q_MUL = [0, 0.75, 1, 1.25];
   function itemStats(x) {
@@ -3407,7 +3410,8 @@
     const sh = 10 + 5 * up(state, 'shields'), w = WEAPONS[up(state, 'weapon')];
     return { hull: state.ship.hull, hullMax: hullMax(state), shields: sh, shieldMax: sh, engine: 2 + up(state, 'engine'),
       weapon: { name: w.name, dmg: w.dmg, band: 1 },
-      gear: { engine: up(state, 'engine'), shields: up(state, 'shields'), weapon: up(state, 'weapon'), armor: up(state, 'armor'), drill: up(state, 'drill'), scanner: up(state, 'scanner') } };
+      gear: { engine: up(state, 'engine'), shields: up(state, 'shields'), weapon: up(state, 'weapon'), armor: up(state, 'armor'), drill: up(state, 'drill'), scanner: up(state, 'scanner'),
+        scrap: Math.min(SCRAP.patches, Math.floor(countItem(state, 'mat.scrap', 'ship') / SCRAP.patch)) } };   // 0.15.4
   }
   const PIRATE = { hull: [50, 5], shields: 3, dmg: [15, 2] };   // tuned 0.5.4 with types, intents and abilities: win ~85 / 65 / 40 / 20% at depth 1-4 (stock ship)
   // Pirate types (picked per encounter): each plays differently.
@@ -3455,7 +3459,7 @@
     overcharge:  { name: 'Overcharge shields', need: ['shields', 1], uses: g => g.shields >= 3 ? 2 : 1, desc: '+10 shield now' },
     aimed:       { name: 'Aimed shot',         need: ['weapon', 1],  cd: 2, desc: '+50% damage, harder to hit' },
     overload:    { name: 'Overload',           need: ['weapon', 3],  cd: 3, desc: 'double damage; the gun cools next turn' },
-    patch:       { name: 'Emergency patch',    need: ['armor', 2],   uses: () => 1, desc: '+15 hull' },
+    patch:       { name: 'Emergency patch',    need: ['armor', 2],   alt: g => g.scrap > 0, uses: g => (g.armor >= 2 ? 1 : 0) + (g.scrap || 0), desc: '+15 hull' },   // 0.15.4: or 3 scrap a patch
     ram:         { name: 'Drill ram',          need: ['drill', 2],   cd: 3, close: true, desc: 'close range: 20 damage, 5 to you' },
     analyze:     { name: 'Analyze',            need: ['scanner', 1], cd: 3, desc: 'her next scan finds a deeper weak spot (×2)' },
   };
@@ -3482,7 +3486,7 @@
     if (it.kind === 'flee') return { weapons: 3, shields: 0, engines: 1 };
     return { weapons: 2, shields: 1, engines: 1 };
   }
-  function abilitiesOf(you) { return Object.keys(ABILITIES).filter(k => { const n = ABILITIES[k].need; return !n || (you.gear && you.gear[n[0]] >= n[1]); }); }
+  function abilitiesOf(you) { return Object.keys(ABILITIES).filter(k => { const n = ABILITIES[k].need; return !n || (you.gear && (you.gear[n[0]] >= n[1] || (ABILITIES[k].alt && ABILITIES[k].alt(you.gear)))); }); }
   function abilityState(cb, k) {
     const A = ABILITIES[k];
     if (!A || !abilitiesOf(cb.you).includes(k)) return { ok: false, reason: 'Not fitted.' };
@@ -3925,6 +3929,8 @@
     const hullLost = Math.max(0, state.ship.hull - cb.you.hull);
     state.ship.hull = Math.max(1, cb.you.hull);
     const res = { fight: cb.over, log: cb.log.slice(), lines: [] };
+    const scrapPatches = Math.max(0, ((cb.used && cb.used.patch) || 0) - (cb.you.gear.armor >= 2 ? 1 : 0));   // 0.15.4: patches beyond the armour's own were scrap
+    if (scrapPatches) { takeItem(state, 'mat.scrap', scrapPatches * SCRAP.patch, 'ship'); res.lines.push(`Emergency patches used ${scrapPatches * SCRAP.patch} scrap.`); }
     const c = state.companion;
     if (c) { stressAdd(state, 8 * armorMul(state, 'her')); energyAdd(state, -10); }
     if (cb.over === 'won' || cb.over === 'foeFled') {
@@ -6530,6 +6536,24 @@
     return { ok: true, events: [{ type: 'refuel', units }] };
   }
 
+  // 0.15.4 (shake-up: scrap was a sell-only dead end): 1 scrap = 3 hull, free; docked, or out in space with Engineering
+  const SCRAP = { hull: 3, patch: 3, patches: 2, eng: 20 };
+  function scrapRepairView(state) {
+    const need = Math.max(0, Math.ceil(hullMax(state) - state.ship.hull - 1e-9)), have = countItem(state, 'mat.scrap', 'ship');
+    const n = Math.min(have, Math.ceil(need / SCRAP.hull));
+    return { have, n, pts: Math.min(need, n * SCRAP.hull) };
+  }
+  function scrapRepair(state) {
+    const need = Math.ceil(hullMax(state) - state.ship.hull - 1e-9), have = countItem(state, 'mat.scrap', 'ship');
+    if (need <= 0) return fail('Hull is intact.');
+    if (!have) return fail('No scrap in the hold.');
+    if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
+    if (!docked(state) && skillEff(state, 'engineering') < SCRAP.eng) return fail(`Out in space this needs Engineering ${SCRAP.eng} (or dock at a station).`);
+    const { n, pts } = scrapRepairView(state);
+    takeItem(state, 'mat.scrap', n, 'ship');
+    state.ship.hull = Math.min(hullMax(state), state.ship.hull + pts);
+    return { ok: true, events: [{ type: 'scrapRepair', pts, scrap: n }] };
+  }
   function repair(state) {
     if (!docked(state)) return fail('Dock at a station to repair.');
     const need = Math.ceil(hullMax(state) - state.ship.hull - 1e-9);
@@ -6882,6 +6906,7 @@
     if (state.v !== VERSION) throw new Error('version');
     items(state);
     foldCond(state);   // 0.15.3
+    for (const it of (state.items || [])) if (it.tags && it.tags.some(t => t in TAG_FOLD)) it.tags = foldTags(it.tags);   // 0.15.4
     skills(state);
     prog(state);   // 0.12.0: the captain's skills start from the save's history
     body(state);
@@ -6930,7 +6955,7 @@
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     STAT, TAG_STAT, itemStats, gearStats, statsText, skillEff, slotFor,
     BODY, KIT, FOOT, FOES, ROOM_FX, body, bodyView, wounded, buyKit, canBoard, boardShip, footAct, footActions, footView, newFoot, captainArms,
-    SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
+    SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, scrapRepair, scrapRepairView, SCRAP, foldTags, TAG_FOLD, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,

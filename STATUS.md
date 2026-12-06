@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.244** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
+Build: **0.15.4.245** · tags, scrap: scrap patches the hull and feeds the emergency patch · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -83,7 +83,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 - **AI:** OpenRouter / KoboldCpp / free test stub; daily spending limit; reasoning off for chat; cut-off guard.
 
 ## Next
-- **The big shake-up (approved plan in `docs/AUDIT.md`):** 0.15.0 ✓ the drones bug, the rule «UI only shows and calls», the simulation; 0.15.1 ✓ skills 8 → 5 (Combat = shooting + melee, Engineering = craft + tech, Survey = mining + perception, Speechcraft = trade) with knacks and migration, mining that teaches; 0.15.2 ✓ her skills one system; 0.15.3 ✓ stats 7 → 4, kits in three places; 0.15.4 tags, scrap and ore sinks; 0.15.5 categories and slots + the «Other» kind; 0.15.6 activities, the dome, logic out of the UI. Feature freeze meanwhile; the not-urgent list (big screens, English names on screen, bulk delete of looks, realistic pictures, her own photo) waits. Far later (owner 05.12): a harsher balance — fights much more often, prices.
+- **The big shake-up (approved plan in `docs/AUDIT.md`):** 0.15.0 ✓ the drones bug, the rule «UI only shows and calls», the simulation; 0.15.1 ✓ skills 8 → 5 (Combat = shooting + melee, Engineering = craft + tech, Survey = mining + perception, Speechcraft = trade) with knacks and migration, mining that teaches; 0.15.2 ✓ her skills one system; 0.15.3 ✓ stats 7 → 4, kits in three places; 0.15.4 ✓ tags, scrap and ore sinks; 0.15.5 categories and slots + the «Other» kind; 0.15.6 activities, the dome, logic out of the UI. Feature freeze meanwhile; the not-urgent list (big screens, English names on screen, bulk delete of looks, realistic pictures, her own photo) waits. Far later (owner 05.12): a harsher balance — fights much more often, prices.
 - Owner's queue 05.12, in this order: **0.14.0** ✓ new slots; **0.14.1** ✓ new workbench categories; **0.14.2** ✓ throw things away; **0.14.3** ✓ the wardrobe screen grouped; **0.14.4** ✓ throw away what she wears; **0.14.5** ✓ she puts on / takes off at the captain's ask (wardrobe and chat); **0.14.7** ✓ folding cards; **0.14.8** ✓ she changes on her own; **0.14.9** ✓ photos in the faces export / import; **0.14.10** ✓ things to wear among the finds. The owner's queue of 05.12 is done; next only what the owner picks (see the not-urgent items below). Done earlier: **she dresses / undresses / changes from her own things** when the captain asks (a request roll, intimacy-sized for undressing, her limits a no, the consent line) or the situation calls for it (a code-checked, capped meta proposal) — the code changes the wardrobe, the picture follows; then photos in the faces export / import.
 - Photos next: photos in the faces export / import (after the 0.14 steps); maybe show the English record on screen when the interface language differs from the one a thing was made in; later maybe she sends a photo herself at a special moment (with a limit), a captain face reference.
 - Faces next (owner 05.12, agreed plan): 0.13.16 ✓ the face screen; 0.13.17 ✓ export / import of a face or of all pictures to one file (`.spacedream-pics`, JSON with the pictures inside; never inside the save; a warning about 18+ pictures; import merges, no duplicates) — the «prefab» for the phone; 0.13.18 ✓ «Draw ahead»: the PC draws likely looks while idle (worn sets, each new item, try-on / 18+ looks, a second version), off by default, with a limit, paused by any picture the player asks for. Maybe a non-18+ pack of the built-in Lyra on the site later; never an 18+ one.
@@ -150,6 +150,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.4 (build 245) — the shake-up, step 0.15.4: tags, scrap, ore
+- **Scrap is no longer a sell-only dead end.** «Patch hull with scrap» (station panel and the Hold tab): 1 scrap = 3 hull, free; docked, or out in space with Engineering 20 (`SCRAP`, `scrapRepair`, `scrapRepairView`). In a ship fight the Emergency patch also works from scrap: 3 scrap a patch, up to two a fight, taken from the hold after the fight; with Armour 2 the first patch stays free (`ABILITIES.patch.alt`, `gear.scrap`).
+- **Tags 21 → 18:** organic (dead) and ice (the ore key is used) are gone, energy folds into conductive (Power 2, Engineering 2); silk keeps its tag (her likes / limits read it) but no longer adds a second Dodge. Old things fold on load (`TAG_FOLD`, `foldTags` in `migrate`). Kept against the plan: data (the only Piloting source) and water (Air from ice).
+- **Ore at the workbench:** the bench already lists every stack in the hold, ore included; nothing to change.
+- Sim (`docs/sim-0.15.4.txt`, 2.5 h × 6 seeds): scrap sold 63.7 → 11.5, used for the hull 90.5 (target «under half sold» met); credits for repairs 2053 → 1877. Scrap at the workbench fell 13 → 3 in the sim (the sim captain patches first).
+- Tests: 260 logic + 114 companion + 14 i18n; browser `ui.smoke`, `ui.inventory`, `ui.ship` pass.
 
 ## 0.15.3 (build 244) — an explicit solo photo is her alone (owner: a solo came out with two men)
 - The photo ask of an explicit solo describes only her body and pose, never another person; the picture prompt of any solo says «Only she is in the photo, alone; no other person…». The sex-position ask is for a pair only.

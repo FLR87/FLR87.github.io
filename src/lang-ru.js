@@ -2130,3 +2130,13 @@ I18N.add('ru', {"Only {x}: an intimate moment": "Только {x}: интимн�
 I18N.add('ru', {"In the queue…": "В очереди…", "Cancel": "Отменить"});
 // 0.15.3 fix: the captain's sex
 I18N.add('ru', {"The captain is": "Капитан —", "a man": "мужчина", "a woman": "женщина"});
+// 0.15.4 scrap
+I18N.add('ru', {
+ "Patch hull with scrap": "Залатать корпус ломом",
+ "+{#a} hull · {#b} scrap": "+{a} корпуса · {b} лома",
+ "hull intact": "корпус цел",
+ "Patched the hull with scrap: +{#a} hull, {#b} scrap used.": "Залатали корпус ломом: +{a} корпуса, потрачено {b} лома.",
+ "Emergency patches used {#n} scrap.": "Аварийные заплатки забрали {n} лома.",
+ "No scrap in the hold.": "В трюме нет лома.",
+ "Out in space this needs Engineering {#n} (or dock at a station).": "В космосе для этого нужна Инженерия {n} (или пристыкуйся к станции)."
+});

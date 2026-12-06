@@ -2320,6 +2320,16 @@ I18N.add('ru', {"Only {x}: an intimate moment": "Только {x}: интимн�
 I18N.add('ru', {"In the queue…": "В очереди…", "Cancel": "Отменить"});
 // 0.15.3 fix: the captain's sex
 I18N.add('ru', {"The captain is": "Капитан —", "a man": "мужчина", "a woman": "женщина"});
+// 0.15.4 scrap
+I18N.add('ru', {
+ "Patch hull with scrap": "Залатать корпус ломом",
+ "+{#a} hull · {#b} scrap": "+{a} корпуса · {b} лома",
+ "hull intact": "корпус цел",
+ "Patched the hull with scrap: +{#a} hull, {#b} scrap used.": "Залатали корпус ломом: +{a} корпуса, потрачено {b} лома.",
+ "Emergency patches used {#n} scrap.": "Аварийные заплатки забрали {n} лома.",
+ "No scrap in the hold.": "В трюме нет лома.",
+ "Out in space this needs Engineering {#n} (or dock at a station).": "В космосе для этого нужна Инженерия {n} (или пристыкуйся к станции)."
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4452,3 +4462,13 @@ I18N.add('uk', {"Only {x}: an intimate moment": "Лише {x}: інтимний 
 I18N.add('uk', {"In the queue…": "У черзі…", "Cancel": "Скасувати"});
 // 0.15.3 fix: the captain's sex
 I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік", "a woman": "жінка"});
+// 0.15.4 scrap
+I18N.add('uk', {
+ "Patch hull with scrap": "Залатати корпус брухтом",
+ "+{#a} hull · {#b} scrap": "+{a} корпусу · {b} брухту",
+ "hull intact": "корпус цілий",
+ "Patched the hull with scrap: +{#a} hull, {#b} scrap used.": "Залатали корпус брухтом: +{a} корпусу, витрачено {b} брухту.",
+ "Emergency patches used {#n} scrap.": "Аварійні латки забрали {n} брухту.",
+ "No scrap in the hold.": "У трюмі немає брухту.",
+ "Out in space this needs Engineering {#n} (or dock at a station).": "У космосі для цього потрібна Інженерія {n} (або пристикуйся до станції)."
+});

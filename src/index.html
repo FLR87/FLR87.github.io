@@ -541,6 +541,7 @@ function handle(events) {
       case 'sold': line(e.earned > 200 ? LINES.sold_big : LINES.sold); sys(`Sold ${e.units} units for ${e.earned} cr.`); if (e.kept && e.kept.length) sys(`Kept for the workbench: ${e.kept.map(k => `${k.name} ×${k.n}`).join(' · ')}`); break;
       case 'refuel': line(LINES.refuel); sys(`Refuelled +${e.units}.`); break;
       case 'repair': line(LINES.repair); sys(`Repaired +${e.pts} hull.`); break;
+      case 'scrapRepair': line(LINES.repair); sys(`Patched the hull with scrap: +${e.pts} hull, ${e.scrap} scrap used.`); break;
       case 'jumpCharge': line(LINES.jumpCharge); break;
       case 'bought': sys(`Bought ${SD.ITEMS[e.item].name}. It is in the ship locker.`); break;
       case 'boughtGoods': sys(`Bought ${e.qty} × ${SD.ITEM_DEFS[e.def].name} for ${e.cost} cr.`); break;
@@ -1250,6 +1251,7 @@ function renderPanel() {
       button('Sell cargo', () => act('sellAll'), why('sellAll'), { primary: true, sub: (preview ? `+${preview} cr` : SD.keptView(state).length ? 'all kept' : 'hold empty') + keptSub() }) +
       button('Refuel', () => act('refuel'), why('refuel'), { sub: fuelNeed ? `${fuelNeed * SD.CFG.fuelPrice} cr` : 'full' }) +
       button('Repair hull', () => act('repair'), why('repair'), { sub: hullNeed ? `${Math.round(hullNeed * SD.repairPrice(state))} cr` : 'intact' }) +
+      (SD.scrapRepairView(state).have ? scrapBtn(act) : '') +
       button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
       button('Contracts', () => { conMenu = !conMenu; shopMenu = false; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: conSub() }) +
       button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: 'goods and gifts' }) +
@@ -1422,6 +1424,7 @@ let invTab = 'hold', invKind = 'all';
 const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
 // 0.11.1: what "sell everything" leaves in the hold
+function scrapBtn(run) { const v = SD.scrapRepairView(state); return button('Patch hull with scrap', () => run('scrapRepair'), why('scrapRepair'), { sub: v.n ? `+${v.pts} hull · ${v.n} scrap` : 'hull intact' }); }   // 0.15.4
 function keptSub() { const k = SD.keptView(state); return k.length ? ' · keeping ' + k.map(x => `${x.name} ×${x.n}`).join(' · ') : ''; }
 const sellQty = {};   // item id -> how many to sell (the stack's row)
 function hbtn(label, fn, cls) { const id = 'q' + Math.random().toString(36).slice(2, 8); handlers[id] = fn; return `<button class="chip${cls ? ' ' + cls : ''}" data-h="${id}">${label}</button>`; }
@@ -1459,6 +1462,7 @@ function inventoryCard() {
     h += `<div class="item inv"><div class="row"><div><b${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">${esc(info)}</div>${x.desc ? `<div class="t2"${x.crafted && x.named ? ' data-notr' : ''}>${esc(x.desc)}</div>` : ''}${x.looks ? `<div class="t2" data-notr><i>${esc(x.looks)}</i></div>` : ''}</div>${btn ? `<div class="act">${btn}</div>` : ''}</div>${qrow}</div>`;
   }
   if (invTab === 'hold') h += `<p style="margin-top:8px">Prices drop when you sell a lot of one ore and recover over time.</p>` +
+    (SD.scrapRepairView(state).have ? `<div class="btns one">${scrapBtn(invAct)}</div>` : '') +
     (shown.some(x => x.ore) ? `<div class="btns one">${button('Sell all ore', () => invAct('sellAll'), why('sellAll'), { sub: (docked ? (SD.sellPreview(state) ? `+${SD.sellPreview(state)} cr` : 'all kept') : '') + keptSub() })}</div>` : '');
   if (invTab === 'mine') h += `<p style="margin-top:8px">Cosiness ${SD.cosiness(state)}/${SD.DECOR.cosyMax} · on display ${state.items.filter(i => i.placed).length}/${SD.DECOR.slots}</p>` +
     `<p style="margin-top:4px">Things find their place by themselves: ore and materials go to the hold, gifts and small things to your locker.</p>`;

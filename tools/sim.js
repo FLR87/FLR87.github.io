@@ -90,9 +90,10 @@ function play(seed) {
   }
   function docked() {
     T('sellOre', () => S.sellAll(s));
-    // sell surplus materials (keep 4 of each for the workbench)
+    if (S.scrapRepair) T('scrapRepair', () => S.scrapRepair(s));   // 0.15.4: scrap first, credits for the rest
+    // sell surplus materials (keep 4 of each for the workbench; 6 scrap for emergency patches)
     for (const x of S.items(s).filter(x => x.owner === 'ship' && /^mat\./.test(x.def))) {
-      const keep = 4, n = S.countItem(s, x.def, 'ship'); if (n > keep && S.sellItem) T('sellMat', () => S.sellItem(s, x.id, Math.min(x.qty, n - keep)));
+      const keep = x.def === 'mat.scrap' ? 6 : 4, n = S.countItem(s, x.def, 'ship'); if (n > keep && S.sellItem) T('sellMat', () => S.sellItem(s, x.id, Math.min(x.qty, n - keep)));
     }
     T('fuel', () => S.refuel(s)); T('repair', () => S.repair(s));
     // knacks
