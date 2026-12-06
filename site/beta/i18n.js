@@ -2444,6 +2444,21 @@ I18N.add('ru', {
 });
 I18N.add('ru', {"company quota {#n} cr a week": "квота компании {n} кр в неделю"});
 
+// 0.17.0a: the specialist bay, the refinery, the armoury
+I18N.add('ru', {
+"Specialist bay": "Бокс специалиста",
+"her own workplace for her trade: her role skills count +10 in use; work there together to train them": "её собственное рабочее место по специальности: навыки её роли в деле +10; работайте там вместе, чтобы их тренировать",
+"Ore refinery": "Переработка руды",
+"ore is cleaned aboard before it is sold: every ore sells 15% higher": "руду очищают на борту перед продажей: любая руда дороже на 15%",
+"Armoury": "Оружейная",
+"racks and a suit locker: one more kit pocket on foot, kits cost a fifth less": "стойки и шкаф для скафандров: ещё один карман для наборов в бою пешком, наборы на пятую часть дешевле",
+"Work in her bay together": "Поработать вместе в её боксе",
+"trains her role skills": "тренирует навыки её роли",
+"specialist bay": "бокс специалиста",
+"ore refinery": "переработка руды",
+"armoury": "оружейная"
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -4698,3 +4713,18 @@ I18N.add('uk', {
 "Unknown difficulty.": "Невідома складність."
 });
 I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n} кр на тиждень"});
+
+// 0.17.0a: the specialist bay, the refinery, the armoury
+I18N.add('uk', {
+"Specialist bay": "Бокс спеціаліста",
+"her own workplace for her trade: her role skills count +10 in use; work there together to train them": "її власне робоче місце за фахом: навички її ролі в ділі +10; працюйте там разом, щоб їх тренувати",
+"Ore refinery": "Переробка руди",
+"ore is cleaned aboard before it is sold: every ore sells 15% higher": "руду очищують на борту перед продажем: будь-яка руда дорожча на 15%",
+"Armoury": "Збройова",
+"racks and a suit locker: one more kit pocket on foot, kits cost a fifth less": "стійки й шафа для скафандрів: ще одна кишеня для наборів у бою пішки, набори на п'яту дешевші",
+"Work in her bay together": "Попрацювати разом у її боксі",
+"trains her role skills": "тренує навички її ролі",
+"specialist bay": "бокс спеціаліста",
+"ore refinery": "переробка руди",
+"armoury": "збройова"
+});

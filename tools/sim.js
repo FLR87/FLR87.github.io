@@ -114,7 +114,7 @@ function play(seed) {
     if (S.hullView) { const hv = S.hullView(s), capped = S.upgradeView(s).every(u => u.level >= u.max); if (hv.next && (capped || hv.rooms.used >= hv.rooms.slots) && s.credits > hv.next.cost + 300 + reserve) { const r = T('hull', () => S.buyHull(s)); if (r.ok) { R.upgrades.push('HULL' + hv.next.cls + '@' + Math.round(s.time / 60) + 'm'); news('hull:' + hv.next.cls); } } }
     const order = ['weapon', 'shields', 'hold', 'drill', 'armor', 'engine', 'scanner'];
     for (const k of order) { const u = S.upgradeView(s).find(x => x.key === k); if (u && u.next && u.level < u.max && s.credits > u.next + 120 + reserve) { const r = T('upgrade', () => S.buyUpgrade(s, k)); if (r.ok) { R.upgrades.push(k + Math.round(s.time / 60) + 'm'); news('up:' + k); } } }
-    for (const k of ['music', 'bar', 'gym', 'medbay', 'greenhouse', 'dome', 'shower']) if (!S.hasRoom(s, k) && s.credits > S.ROOM_UPGRADES[k].price + 600 + reserve) { const r = T('room', () => S.buyRoom(s, k)); if (r.ok) { R.rooms.push(k + '@' + Math.round(s.time / 60) + 'm'); news('room:' + k); } }
+    for (const k of ['refinery', 'music', 'bay', 'bar', 'gym', 'medbay', 'armory', 'greenhouse', 'dome', 'shower']) if (!S.hasRoom(s, k) && s.credits > S.ROOM_UPGRADES[k].price + 600 + reserve) { const r = T('room', () => S.buyRoom(s, k)); if (r.ok) { R.rooms.push(k + '@' + Math.round(s.time / 60) + 'm'); news('room:' + k); } }
     if (s.credits > 250 && S.countItem(s, 'kit.medkit', 'captain') < 2) T('kits', () => S.buyKit(s, 'medkit'));
     if (s.credits > 400 && S.countItem(s, 'kit.grenade', 'captain') < 1) T('kits', () => S.buyKit(s, 'grenade'));
     // a gift a game day: her wish if any, else something she likes

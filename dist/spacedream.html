@@ -2804,6 +2804,21 @@ I18N.add('ru', {
 });
 I18N.add('ru', {"company quota {#n} cr a week": "квота компании {n} кр в неделю"});
 
+// 0.17.0a: the specialist bay, the refinery, the armoury
+I18N.add('ru', {
+"Specialist bay": "Бокс специалиста",
+"her own workplace for her trade: her role skills count +10 in use; work there together to train them": "её собственное рабочее место по специальности: навыки её роли в деле +10; работайте там вместе, чтобы их тренировать",
+"Ore refinery": "Переработка руды",
+"ore is cleaned aboard before it is sold: every ore sells 15% higher": "руду очищают на борту перед продажей: любая руда дороже на 15%",
+"Armoury": "Оружейная",
+"racks and a suit locker: one more kit pocket on foot, kits cost a fifth less": "стойки и шкаф для скафандров: ещё один карман для наборов в бою пешком, наборы на пятую часть дешевле",
+"Work in her bay together": "Поработать вместе в её боксе",
+"trains her role skills": "тренирует навыки её роли",
+"specialist bay": "бокс специалиста",
+"ore refinery": "переработка руды",
+"armoury": "оружейная"
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -5059,6 +5074,21 @@ I18N.add('uk', {
 });
 I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n} кр на тиждень"});
 
+// 0.17.0a: the specialist bay, the refinery, the armoury
+I18N.add('uk', {
+"Specialist bay": "Бокс спеціаліста",
+"her own workplace for her trade: her role skills count +10 in use; work there together to train them": "її власне робоче місце за фахом: навички її ролі в ділі +10; працюйте там разом, щоб їх тренувати",
+"Ore refinery": "Переробка руди",
+"ore is cleaned aboard before it is sold: every ore sells 15% higher": "руду очищують на борту перед продажем: будь-яка руда дорожча на 15%",
+"Armoury": "Збройова",
+"racks and a suit locker: one more kit pocket on foot, kits cost a fifth less": "стійки й шафа для скафандрів: ще одна кишеня для наборів у бою пішки, набори на п'яту дешевші",
+"Work in her bay together": "Попрацювати разом у її боксі",
+"trains her role skills": "тренує навички її ролі",
+"specialist bay": "бокс спеціаліста",
+"ore refinery": "переробка руди",
+"armoury": "збройова"
+});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -5066,7 +5096,7 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.1.262';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.2.264';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -7175,7 +7205,7 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
   // An activity is a proposal: she agrees, joins without much mood, or says no (the usual dice and pressure of a request).
   // It costs game time (an act, like a rest) and sometimes a thing; what it gives is computed by the game, with the daily
   // cap, less for the same activity again within a game day, more when it is something she loves (her interests by tags).
-  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop', dome: 'observation dome', greenhouse: 'greenhouse', music: 'music corner', medbay: 'med bay', bar: 'bar', shower: 'shower room', zerog: 'zero-g bay', gym: 'gym' };
+  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop', dome: 'observation dome', greenhouse: 'greenhouse', music: 'music corner', medbay: 'med bay', bar: 'bar', shower: 'shower room', zerog: 'zero-g bay', gym: 'gym', bay: 'specialist bay', refinery: 'ore refinery', armory: 'armoury' };
   const hasRoom = (state, k) => !!(state.ship.rooms && state.ship.rooms[k]);
   function buyRoom(state, k) {
     const R = ROOM_UPGRADES[k];
@@ -7196,6 +7226,7 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
     coffee: { name: 'Coffee and a talk', room: 'galley', time: 30, ease: 3, tags: ['food'], fx: { energy: 5, stress: -6, affinity: 1 }, wants: ['attention', 'calm', 'together'] },
     cook:   { name: 'Cook together', room: 'galley', time: 60, ease: 2, tags: ['food'], uses: ['food'], fx: { energy: 10, stress: -4, affinity: 2 }, wants: ['attention', 'together', 'date'] },
     music:  { name: 'Listen to music', room: 'cabin', time: 45, ease: 1, tags: ['music'], needs: ['music'], fx: { stress: -10, affinity: 1, intimacyFrom: 'friends' }, wants: ['calm', 'together', 'date'] },
+    bay:    { name: 'Work in her bay together', room: 'bay', time: 60, ease: 1, tags: ['tech'], needsRoom: 'bay', fx: { trust: 2, stress: -1 }, wants: ['attention', 'together'] },   // 0.17.0a: her role's work
     drones: { name: 'Fix her drones together', room: 'workshop', time: 60, ease: 1, tags: ['tech'], uses: ['metal', 'tech'], fx: { trust: 2, stress: -2 }, wants: ['attention', 'together'] },
     stars:  { name: 'Watch the sky from the bridge', room: 'bridge', time: 45, tags: ['stars'], from: 'friends', notDocked: true, sky: true,   // 0.15.6: the stars and the nebula are one act; a nebula or the dome makes it stronger
             fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['calm', 'together', 'date'] },
@@ -7234,7 +7265,7 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
     ACTIVITIES['love_' + room] = Object.assign({}, ACTIVITIES.love, { name: 'Make love here', room, invite: false, anywhere: true, wants: ['date'] }, ['dome', 'greenhouse', 'music', 'medbay', 'bar'].includes(room) ? { needsRoom: room } : {});
   // 0.15.6 (shake-up): each calm act says its one clear effect on its card
   const ACT_EFFECT = { coffee: 'her energy, best in the morning', music: 'eases her stress the most', read: 'a story she keeps in memory', stars: 'closeness and calm; stronger by a nebula or with the dome',
-    drink: 'tipsy together', dance: 'closeness', cards: 'her pace at cards', cook: 'her energy', drones: 'her trust and her Drones', garden: 'spices from the greenhouse', tend: 'heals her', train: 'Combat, and the next rest restores more' };
+    drink: 'tipsy together', dance: 'closeness', cards: 'her pace at cards', cook: 'her energy', drones: 'her trust and her Drones', bay: 'trains her role skills', garden: 'spices from the greenhouse', tend: 'heals her', train: 'Combat, and the next rest restores more' };
   ACTIVITIES.coffee.best = ['morning']; ACTIVITIES.stars.best = ['evening', 'night']; ACTIVITIES.music.best = ['evening', 'night']; ACTIVITIES.dance.best = ['evening', 'night'];
   // 0.9.1: rooms bought at a station; some open activities, some make others stronger
   const ROOM_UPGRADES = {
@@ -7244,6 +7275,10 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
     medbay:     { name: 'Med bay', price: 350, what: 'her injury heals twice as fast; tend her wound' },
     bar:        { name: 'Drinks machine «Abyss Kiss»', price: 200, what: 'have a drink together, celebrate; being tipsy changes things' },
     gym:        { name: 'Gym', price: 300, what: 'train together: stress down; tired now, a better rest after; your melee grows' },   // 0.12.11
+    // 0.17.0a (owner 06.12): late rooms, universal in function; more rooms than slots, so a hull class is a real choice
+    bay:        { name: 'Specialist bay', price: 900, what: 'her own workplace for her trade: her role skills count +10 in use; work there together to train them', role: true },
+    refinery:   { name: 'Ore refinery', price: 1200, what: 'ore is cleaned aboard before it is sold: every ore sells 15% higher' },
+    armory:     { name: 'Armoury', price: 800, what: 'racks and a suit locker: one more kit pocket on foot, kits cost a fifth less' },
     // 0.9.3 (18+)
     shower:     { name: 'Shower room', price: 300, what: 'hot water from your own ice; a shower together (18+, from "close")', adult: true },
     zerog:      { name: 'Zero-g bay', price: 450, what: 'gravity off in a padded bay: something only space can give (18+, from "close")', adult: true },
@@ -7652,7 +7687,7 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
   // 0.15.2: her skills are one system — Drones and Tech 1-100 (`herProg`). What used to be a separate 0-5 drone counter is now
   // read from Drones: a drone level every `step` past the start (at most `max`), for probes, steering and her help.
   const HER_SKILL = { per: 3, max: 5, step: 4, helpPerLevel: 0.01, use: 0.6, fix: 0 };
-  const herDroneLevel = state => { const P = state.companion && herProg(state); return P ? Math.max(0, Math.min(HER_SKILL.max, Math.floor((P.lv.drones - SHIPCHK.start) / HER_SKILL.step))) : 0; };
+  const herDroneLevel = state => { const P = state.companion && herProg(state); return P ? Math.max(0, Math.min(HER_SKILL.max, Math.floor((herSkillEff(state, 'drones') - SHIPCHK.start) / HER_SKILL.step))) : 0; };
   // her pace at the card game: not a skill, the game's hidden setting (0-10), a little quicker with every game
   const herPace = state => together(state).pace || 0;
   const paceUp = state => { const T = together(state); T.pace = Math.min(10, (T.pace || 0) + 0.5); };
@@ -7819,7 +7854,8 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
     if (variety) gain('affinity', 1);
     T.recent = T.recent.concat({ key: act.key, t: Math.floor(state.time), variety: variety || undefined }).slice(-60);
     T.n++;
-    if (act.key === 'drones') for (let i = 0; i < 2; i++) herLearn(state, 'drones', HER_SKILL.fix);   // 0.15.2: fixing them together teaches her Drones (about a level a session)
+    if (act.key === 'drones') for (let i = 0; i < 2; i++) herLearn(state, 'drones', HER_SKILL.fix);
+    if (act.key === 'bay') for (const k of herRole(state).skills) for (let i = 0; i < 2; i++) herLearn(state, k, HER_SKILL.fix);   // 0.17.0a   // 0.15.2: fixing them together teaches her Drones (about a level a session)
     if (A.harvest) addItem(state, A.harvest, 1, { origin: 'crafted', owner: 'ship', q: 2 });
     if (A.heal && state.companion.injury && state.time < state.companion.injury.until) state.companion.injury.until = state.time + (state.companion.injury.until - state.time) * A.heal;
     const nowRitual = !ritual && isRitual(state, act.key);
@@ -8748,6 +8784,16 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
   const SHIPCHK = { shotDc: 3, moveDc: 2, req: 8, herDc: 13, helpMod: 4, grumble: 2, start: 10, fromDrone: 4, dayCap: 2,
     pincer: { trust: 50, mul: 1.6, mod: 2, drones: 4 }, exposed: 1.2, scanMul: [1, 1.25, 1.5, 2], scanMod: [0, 1, 2, 3] };
   const HER_SKILL_NAMES = { drones: 'Drones', tech: 'Tech' };
+  // ---------- 0.17.0a (owner 06.12): the companion's role, read by «container» content ----------
+  // A room, an activity or an event whose function comes from her role, never from one companion's tastes. Today there is one
+  // role (Technician: Lyra's Drones and Tech, as before); later roles must each bring play no other has (docs/PROGRESS.md).
+  const ROLES = {
+    technician: { name: 'Technician', skills: ['drones', 'tech'], work: 'calibrating her drones and tools' },
+  };
+  const BAY = { bonus: 10 };
+  function herRole(state) { const k = state.companion && state.companion.role; return ROLES[k] || ROLES.technician; }
+  // her skill as it works: what she learnt plus her bay (progress and practice read the learnt value)
+  function herSkillEff(state, k) { const P = herProg(state); if (!P) return 0; return P.lv[k] + (hasRoom(state, 'bay') && herRole(state).skills.includes(k) ? BAY.bonus : 0); }
   const HER_ACT_SKILL = { scan: 'tech', repair: 'tech', jam: 'drones', drones: 'drones' };
   function herProg(state) {
     const c = state.companion;
@@ -8779,7 +8825,7 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
     if (!state.companion) return null;
     const P = herProg(state), r = state.companion.rel, k = cond(state);
     const req = [{ v: Math.round((r.trust - 50) / 10), label: 'trust' }, { v: -Math.floor(Math.max(0, k.stress - 40) / 20), label: 'stress' }];
-    return { name: companionName(state), lv: Object.assign({}, P.lv), trust: r.trust, req, help: crewHelp(state) };
+    return { name: companionName(state), lv: { drones: herSkillEff(state, 'drones'), tech: herSkillEff(state, 'tech') }, trust: r.trust, req, help: crewHelp(state) };   // 0.17.0a: the bay counts
   }
   function capSkill(state, k) {
     return { who: 'cap', k, name: SKILL.names[k], lv: skillLv(state, k), mod: skillMods(state, k), critAt: critAtOf(state, k),
@@ -9291,13 +9337,15 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
     stim:    { name: 'Combat stim', price: 35, desc: '+2 to every roll for three turns, in a fight or a wreck.', bonus: 2, turns: 3 },
   };
   for (const [k, it] of Object.entries(KIT)) ITEM_DEFS['kit.' + k] = { kind: 'consumable', name: it.name, desc: it.desc, tags: ['kit'], rarity: 0, mass: 0, value: it.price, store: 'captain', kit: k };
+  const kitPrice = (state, k) => Math.round(KIT[k].price * (hasRoom(state, 'armory') ? 0.8 : 1));   // 0.17.0a: the armoury
   function buyKit(state, k) {
     const it = KIT[k];
     if (!it) return fail('Unknown item.');
     if (!docked(state)) return fail('Dock at a station to shop.');
-    if (state.credits < it.price) return fail(`Not enough credits (${it.price} needed).`);
+    const price = kitPrice(state, k);
+    if (state.credits < price) return fail(`Not enough credits (${price} needed).`);
     if (lockerUsed(state) >= STORE.captainMax) return fail(`Your locker is full (${STORE.captainMax} things).`);
-    state.credits -= it.price;
+    state.credits -= price;
     addItem(state, 'kit.' + k, 1, { origin: 'bought', owner: 'captain' });
     return { ok: true, events: [{ type: 'bought', item: 'kit.' + k }] };
   }
@@ -9318,7 +9366,7 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
     const was = b.hp; b.hp = Math.min(bodyMax(state), b.hp + KIT.medkit.heal);
     return { ok: true, events: [{ type: 'medkit', who: 'captain', heal: Math.round(b.hp - was), left: wounded(state) ? Math.ceil((b.wound.until - state.time) / 60) : 0 }] };
   }
-  const pocketsOf = state => Math.max(1, gearStats(state, 'captain').pockets || 0);
+  const pocketsOf = state => Math.max(1, gearStats(state, 'captain').pockets || 0) + (hasRoom(state, 'armory') ? 1 : 0);   // 0.17.0a: the armoury
 
   // The fight on foot: your side (you, and her if she is aboard and not hurt) against 1-4 of them, in two rows each.
   // Melee reaches only the front row; shots reach either, the back row is harder to hit. Every attack is a d20 check;
@@ -11497,8 +11545,9 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
     const D = ITEM_DEFS[def];
     const sat = (market(state)[marketKey(def)] || 0) + (satShift || 0);
     const base = D.shop ? D.value * TRADE.giftSell : unitValue(def, q) * demand(state, def);
-    return Math.max(1, Math.round(base * Math.pow(CFG.marketDecay, sat) * sellMul(state)));
+    return Math.max(1, Math.round(base * Math.pow(CFG.marketDecay, sat) * sellMul(state) * (D.kind === 'ore' && hasRoom(state, 'refinery') ? REFINERY : 1)));
   }
+  const REFINERY = 1.15;   // 0.17.0a
   // What the station asks for one unit: the sell price plus the spread; a hub's spread is smaller.
   function buyPrice(state, def, satShift) {
     const D = ITEM_DEFS[def];
@@ -12238,7 +12287,7 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     STAT, TAG_STAT, itemStats, gearStats, statsText, skillEff, slotFor,
-    BODY, KIT, FOOT, FOES, ROOM_FX, body, bodyView, wounded, buyKit, canBoard, boardShip, footAct, footActions, footView, newFoot, captainArms,
+    BODY, KIT, kitPrice, ROLES, BAY, herRole, herSkillEff, REFINERY, FOOT, FOES, ROOM_FX, body, bodyView, wounded, buyKit, canBoard, boardShip, footAct, footActions, footView, newFoot, captainArms,
     SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, scrapRepair, scrapRepairView, SCRAP, QUOTA, quota, quotaView, payQuota, quotaTick, quotaDue, serviceView, chatHooks, ACT_EFFECT, DOME_SENSE, CAT_FOLD, foldCats, foldTags, TAG_FOLD, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
@@ -14629,7 +14678,7 @@ function renderInterior() {
         const sub = [x.effect || '', `~${x.time}s`, x.price ? `${x.price} cr` : '', x.idea === 'offer' ? 'her idea: she joins' : x.idea === 'wish' ? 'what she wants: she joins' : x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.best ? 'a good time for it' : '',
           x.project ? (x.project.done ? 'finished' : `project ${x.project.n}/${x.project.of} → ${x.project.result}`) : '', x.today ? `done today ×${x.today}` : ''].filter(Boolean).join(' · ');
         return button(esc(x.name), () => { if (mode === 'ask' && live()) { pendingAct = x.key; interiorKey = ''; render(); } else doActivity(x.key, mode !== 'short'); }, x.reason, { sub: esc(sub) });
-      }).join('') + `</div>` : r.key === 'hers' ? `<p class="t2">Her space: only when she invites you.</p>` : '') + (r.key === 'hers' ? cabinBlock(v.cabin) : '') + `</div>`;
+      }).join('') + `</div>` : r.key === 'hers' ? `<p class="t2">Her space: only when she invites you.</p>` : (v.upgrades.find(u => u.key === r.key) ? `<p class="t2">${esc(v.upgrades.find(u => u.key === r.key).what)}</p>` : '')) + (r.key === 'hers' ? cabinBlock(v.cabin) : '') + `</div>`;
   }).join('') + `</div>`;
   if (v.moments.length) h += `<p style="margin-top:10px"><b>Moments you keep</b></p>` + v.moments.map(m => `<p class="t2">✦ Day ${m.day}: ${esc(m.text)}</p>`).join('');
   // rooms to fit at a station
@@ -14991,7 +15040,7 @@ function renderPanel() {
           { sub: `${it.price} cr · ${esc(it.desc)}${SD.countItem(state, 'gift.' + id, 'captain') ? ' · have ' + SD.countItem(state, 'gift.' + id, 'captain') : ''}` })).join('') + `</div>` +
         `<p style="margin-top:10px">For your belt (a fight on foot uses as many as it has pockets):</p><div class="btns">` +
         Object.entries(SD.KIT).map(([k, it]) => { const n = SD.countItem(state, 'kit.' + k, 'captain'); return button(esc(it.name), () => act('buyKit', k), why('buyKit', k),
-          { sub: `${it.price} cr · ${esc(it.desc)}${n ? ' · have ' + n : ''}` }); }).join('') + `</div>`;
+          { sub: `${SD.kitPrice(state, k)} cr · ${esc(it.desc)}${n ? ' · have ' + n : ''}` }); }).join('') + `</div>`;
     }
     if (jumpMenu) {
       const prev = state.sector > 0 ? SD.genSector(state.seed, state.sector - 1) : null;

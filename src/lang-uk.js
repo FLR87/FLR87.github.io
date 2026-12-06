@@ -2252,3 +2252,18 @@ I18N.add('uk', {
 "Unknown difficulty.": "Невідома складність."
 });
 I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n} кр на тиждень"});
+
+// 0.17.0a: the specialist bay, the refinery, the armoury
+I18N.add('uk', {
+"Specialist bay": "Бокс спеціаліста",
+"her own workplace for her trade: her role skills count +10 in use; work there together to train them": "її власне робоче місце за фахом: навички її ролі в ділі +10; працюйте там разом, щоб їх тренувати",
+"Ore refinery": "Переробка руди",
+"ore is cleaned aboard before it is sold: every ore sells 15% higher": "руду очищують на борту перед продажем: будь-яка руда дорожча на 15%",
+"Armoury": "Збройова",
+"racks and a suit locker: one more kit pocket on foot, kits cost a fifth less": "стійки й шафа для скафандрів: ще одна кишеня для наборів у бою пішки, набори на п'яту дешевші",
+"Work in her bay together": "Попрацювати разом у її боксі",
+"trains her role skills": "тренує навички її ролі",
+"specialist bay": "бокс спеціаліста",
+"ore refinery": "переробка руди",
+"armoury": "збройова"
+});

@@ -5101,6 +5101,23 @@ test('0.17.1: pirates grow with depth without a cap; difficulty; the danger is a
   assert.strictEqual(SD.difficulty(SD.deserialize(SD.serialize(SD.newGame(93)))), 'normal');
 });
 
+test('0.17.0a: the specialist bay follows her role; the refinery and the armoury', () => {
+  const s = SD.newGame(95); s.loc = { kind: 'station' }; s.credits = 20000; s.ship.cls = 5;
+  assert.strictEqual(SD.herRole(s).name, 'Technician');
+  const d0 = SD.herSkillEff(s, 'drones'), t0 = SD.herSkillEff(s, 'tech');
+  assert.ok(SD.buyRoom(s, 'bay').ok);
+  assert.strictEqual(SD.herSkillEff(s, 'drones'), d0 + SD.BAY.bonus); assert.strictEqual(SD.herSkillEff(s, 'tech'), t0 + SD.BAY.bonus);
+  assert.ok(SD.activitiesView(s).list.some(a => a.key === 'bay'));
+  // the refinery: ore sells higher, other things do not
+  const ore = SD.sellPrice(s, 'ore.cobalt', 2), mat = SD.sellPrice(s, 'mat.scrap', 2);
+  assert.ok(SD.buyRoom(s, 'refinery').ok);
+  assert.ok(SD.sellPrice(s, 'ore.cobalt', 2) > ore && SD.sellPrice(s, 'mat.scrap', 2) === mat);
+  // the armoury: kits cheaper
+  const k0 = SD.kitPrice(s, 'medkit'); assert.ok(SD.buyRoom(s, 'armory').ok && SD.kitPrice(s, 'medkit') < k0);
+  // more rooms than the biggest hull has slots: a real choice
+  assert.ok(Object.keys(SD.ROOM_UPGRADES).filter(k => !SD.ROOM_UPGRADES[k].adult).length > SD.HULL.classes[4].rooms);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }
