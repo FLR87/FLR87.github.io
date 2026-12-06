@@ -1188,11 +1188,20 @@ function renderCharacter(v) {
      <select id="ce-stage" data-ctx="stage">${['acquaintances', 'friends', 'close', 'devoted'].map(x => `<option value="${x}" ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
      <div class="why"></div>
      <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back', () => { commsSub = 'chat'; renderComms(); })}</div>
-     <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
+     <label class="f" for="ce-preset">Ready companions (load one into the form, then Save)</label>
+     <select id="ce-preset">${Companion.PRESET_LIST.map(p => `<option value="${p.key}">${esc(p.label)}</option>`).join('')}</select>
+     <div class="btns one" style="margin-top:8px">${button('Load into the form', loadPreset)}</div></div>`;
   renderPicBox();
 }
 function ceCount(el) { const n = el && document.getElementById(el.id + '-n'); if (n) n.textContent = el.value.length; }   // the live character count of a form field
 window.ceCount = ceCount;
+// 0.17.7: a ready companion into the form (nothing changes until Save).
+function loadPreset() {
+  const c = Companion.presetCharacter($('ce-preset').value);
+  fillForm(c); $('ce-stage').value = c.startStage || 'acquaintances';
+  whyEl().textContent = c.name === 'Lyra' ? `${c.name} loaded into the form. Tap Save to keep her.` : `${c.name} loaded into the form. Tap Save to keep her. Her picture: draw a new face below. For a fresh start, clear the memory after saving.`;
+}
+window.loadPreset = loadPreset;
 function fillForm(o) {
   for (const k of ['name', 'age', 'role', 'appearance', 'looks', 'backstory', 'keyMemories', 'directive', 'example', 'player', 'playerLooks']) {
     if (o[k] != null && $('ce-' + k)) { $('ce-' + k).value = o[k]; ceCount($('ce-' + k)); }

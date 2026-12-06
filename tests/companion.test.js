@@ -1656,6 +1656,27 @@ test('0.17.6: ready but still early — the prompt says she wants more time toge
   assert.ok(/become close, but it is still early: .*about 5 h/.test(sys(p)));
 });
 
+test('0.17.7: ready companions — each valid, adult, within limits, with known hooks and a distinct temperament; a load is a copy', () => {
+  const keys = C.PRESET_LIST.map(p => p.key);
+  assert.ok(keys.length >= 5 && keys[0] === 'lyra');
+  const temps = new Set();
+  for (const k of keys) {
+    const c = C.presetCharacter(k);
+    assert.deepStrictEqual(C.validateCharacter(c), [], k);
+    assert.ok(c.age >= 18, k);
+    for (const f of ['backstory', 'keyMemories', 'appearance', 'looks', 'example']) assert.ok(C.checkText(c[f]).ok, k + ' ' + f);
+    for (const f of Object.keys(C.LIMITS)) if (typeof c[f] === 'string') assert.ok(c[f].length <= C.LIMITS[f], k + ' ' + f);
+    assert.ok(c.interests.length && c.interests.every(x => SD.HOOK_KEYS.includes(x.hook)), k);
+    assert.ok(c.keyMemories && c.directive && c.example && c.player.includes(c.name), k);
+    temps.add(JSON.stringify(c.sliders));
+  }
+  assert.strictEqual(temps.size, keys.length, 'no two share a temperament');
+  const z = C.presetCharacter('zoya');
+  assert.strictEqual(z.age, 18); assert.ok(/adult woman of 18/.test(z.looks) && /adult/.test(z.backstory));
+  z.name = 'X'; assert.strictEqual(C.presetCharacter('zoya').name, 'Zoya', 'a fresh copy each time');
+  assert.strictEqual(C.presetCharacter('lyra').name, 'Lyra');
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

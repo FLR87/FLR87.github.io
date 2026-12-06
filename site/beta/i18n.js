@@ -2596,6 +2596,17 @@ I18N.add('ru', {
   'needs ~{n} h more of time together': 'ещё ~{n} ч вместе',
   'needs ~{n} min more of time together': 'ещё ~{n} мин вместе',
 });
+// 0.17.7 companion presets
+I18N.add('ru', {
+  "Ready companions (load one into the form, then Save)": "Готовые компаньоны (загрузи в форму, потом «Сохранить»)",
+  "Load into the form": "Загрузить в форму",
+  "{x} loaded into the form. Tap Save to keep her. Her picture: draw a new face below. For a fresh start, clear the memory after saving.": "{x} — в форме. Нажми «Сохранить», чтобы оставить. Её портрет: нарисуй новое лицо ниже. Для чистого старта после сохранения очисти память.",
+  "Lyra · curious geek": "Лира · любопытная гиковка",
+  "Zoya · chaotic sunshine (18)": "Зоя · хаотичное солнышко (18)",
+  "Vera · stoic ex-soldier": "Вера · сдержанная бывшая военная",
+  "Mira · warm medic": "Мира · тёплая медичка",
+  "Nadia · cynical fixer": "Надя · циничная делячка",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4990,4 +5001,15 @@ I18N.add('uk', {
   'trust {a}/{c}': 'довіра {a}/{c}',
   'needs ~{n} h more of time together': 'ще ~{n} год разом',
   'needs ~{n} min more of time together': 'ще ~{n} хв разом',
+});
+// 0.17.7 companion presets
+I18N.add('uk', {
+  "Ready companions (load one into the form, then Save)": "Готові компаньйони (завантаж у форму, потім «Зберегти»)",
+  "Load into the form": "Завантажити у форму",
+  "{x} loaded into the form. Tap Save to keep her. Her picture: draw a new face below. For a fresh start, clear the memory after saving.": "{x} — у формі. Натисни «Зберегти», щоб залишити. Її портрет: намалюй нове обличчя нижче. Для чистого старту після збереження очисти пам'ять.",
+  "Lyra · curious geek": "Ліра · допитлива ґікиня",
+  "Zoya · chaotic sunshine (18)": "Зоя · хаотичне сонечко (18)",
+  "Vera · stoic ex-soldier": "Віра · стримана колишня військова",
+  "Mira · warm medic": "Міра · тепла медикиня",
+  "Nadia · cynical fixer": "Надя · цинічна ділкиня",
 });

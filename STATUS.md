@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.6.278** · closeness takes time: a stage up needs the scales and time together (devoted after ~20 game hours) (beta) · 2026-12-06
+Build: **0.17.7.279** · ready companions: five different personalities to load into the character editor (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -152,6 +152,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.7 — ready companions (beta; owner 06.12)
+- `PRESETS` / `PRESET_LIST` / `presetCharacter(key)` in companion.js: five full character records with clearly different temperaments (sliders all differ): Lyra (curious geek, the default), Zoya (18, chaotic sunshine junior technician — a friend's request; written as an adult, the youngest legal hire), Vera (34, stoic ex-marine security officer), Mira (26, warm medic, a little possessive), Nadia (31, cynical quartermaster and broker). Same station setting, own key memories, examples, looks (all fair-skinned, adult figures), interests on known hooks.
+- Character editor: «Ready companions» picker + «Load into the form» (`loadPreset`) replaces «Load default character (Lyra)»; nothing changes until Save. Only Lyra has a built-in picture; the others draw a new face. Men presets and saving one's own character into slots are left for later (the game still speaks of «her» everywhere).
+- Tests: companion 117 (every preset valid, 18+, within limits, safe text, known hooks, distinct temperament, a fresh copy).
 
 ## 0.17.6 — closeness takes time (beta; owner 06.12)
 - Before: the scales alone opened a stage, and a warm chat (+2 a reply, cap 8 a stat a game day = 10 min) could reach devoted in two or three hours of play.

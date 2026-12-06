@@ -2392,3 +2392,14 @@ I18N.add('uk', {
   'needs ~{n} h more of time together': 'ще ~{n} год разом',
   'needs ~{n} min more of time together': 'ще ~{n} хв разом',
 });
+// 0.17.7 companion presets
+I18N.add('uk', {
+  "Ready companions (load one into the form, then Save)": "Готові компаньйони (завантаж у форму, потім «Зберегти»)",
+  "Load into the form": "Завантажити у форму",
+  "{x} loaded into the form. Tap Save to keep her. Her picture: draw a new face below. For a fresh start, clear the memory after saving.": "{x} — у формі. Натисни «Зберегти», щоб залишити. Її портрет: намалюй нове обличчя нижче. Для чистого старту після збереження очисти пам'ять.",
+  "Lyra · curious geek": "Ліра · допитлива ґікиня",
+  "Zoya · chaotic sunshine (18)": "Зоя · хаотичне сонечко (18)",
+  "Vera · stoic ex-soldier": "Віра · стримана колишня військова",
+  "Mira · warm medic": "Міра · тепла медикиня",
+  "Nadia · cynical fixer": "Надя · цинічна ділкиня",
+});
