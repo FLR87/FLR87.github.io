@@ -2385,3 +2385,4 @@ I18N.add('ru', {
  "The dream account is full: you can leave the company for your dream whenever you choose (Station → Dream account).": "Счёт на мечту полон: можешь уйти из компании за своей мечтой, когда захочешь (Станция → Счёт на свою мечту).",
  "You left the company for your dream.": "Ты ушёл из компании за своей мечтой."
 });
+I18N.add('ru', {"No credits for repairs: the company patched {#n} hull points and booked {#n} cr on your quota debt.": "Нет кредитов на ремонт: компания залатала {n} ед. корпуса и записала {n} кр в твой долг по квоте."});

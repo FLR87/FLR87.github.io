@@ -2588,6 +2588,7 @@ I18N.add('ru', {
  "The dream account is full: you can leave the company for your dream whenever you choose (Station → Dream account).": "Счёт на мечту полон: можешь уйти из компании за своей мечтой, когда захочешь (Станция → Счёт на свою мечту).",
  "You left the company for your dream.": "Ты ушёл из компании за своей мечтой."
 });
+I18N.add('ru', {"No credits for repairs: the company patched {#n} hull points and booked {#n} cr on your quota debt.": "Нет кредитов на ремонт: компания залатала {n} ед. корпуса и записала {n} кр в твой долг по квоте."});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4975,3 +4976,4 @@ I18N.add('uk', {
  "The dream account is full: you can leave the company for your dream whenever you choose (Station → Dream account).": "Рахунок на мрію повний: можеш піти з компанії за своєю мрією, коли захочеш (Станція → Рахунок на свою мрію).",
  "You left the company for your dream.": "Ти пішов із компанії за своєю мрією."
 });
+I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points and booked {#n} cr on your quota debt.": "Немає кредитів на ремонт: компанія залатала {n} од. корпусу й записала {n} кр у твій борг за квотою."});

@@ -358,10 +358,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.17.5.275"></script>
-<script src="logic.js?v=0.17.5.275"></script>
-<script src="companion.js?v=0.17.5.275"></script>
-<script src="avatar.js?v=0.17.5.275"></script>
+<script src="i18n.js?v=0.17.5.276"></script>
+<script src="logic.js?v=0.17.5.276"></script>
+<script src="companion.js?v=0.17.5.276"></script>
+<script src="avatar.js?v=0.17.5.276"></script>
 <script>
 (function () {
 'use strict';
@@ -513,6 +513,7 @@ function handle(events) {
       case 'quotaMet': sys(`The company drew its weekly quota: ${e.took} cr. Week ${e.week} is covered.`); break;
       case 'quotaMissed': sys(`Quota short by ${e.short} cr: the company booked a debt of ${e.debt} cr with the fine.` + (e.locked ? ' Your licence is frozen: no upgrades or rooms until the debt is paid.' : '')); break;
       case 'quotaSeized': sys(`The company took back one level of your ${e.name} against the debt (${e.back} cr).`); break;
+      case 'repairAdvance': sys(`No credits for repairs: the company patched ${e.pts} hull points and booked ${e.cost} cr on your quota debt.`); break;   // 0.17.5b
       case 'quotaSoon': sys(`Company quota in ${e.days} days: ${e.owed} cr owed, ${e.have} cr to spare in the account.`); break;
       case 'retireSaved': sys(`Put aside ${e.n} cr for your dream: ${e.pct}% of the goal.`); break;   // 0.17.5
       case 'retireTaken': sys(`Took ${e.n} cr back from the dream account: you got ${e.got} cr, the company kept ${e.fee}.`); break;

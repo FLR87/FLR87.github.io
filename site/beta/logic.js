@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.5.275';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.5.276';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1197,7 +1197,7 @@
   const speechMod = state => Math.floor((Math.min(SKILL.max, skillEff(state, 'speechcraft')) - SKILL.start) / SKILL.per);
   const haggleMul = state => 1 - 0.003 * (Math.min(SKILL.max, skillEff(state, 'speechcraft')) - SKILL.start);   // a toll: up to −28%
   const fuelPriceOf = state => CFG.fuelPrice * hullClass(state).upkeep;   // 0.17.0: upkeep by hull class
-  const repairPrice = state => CFG.repairPrice * hullClass(state).upkeep * (1 - 0.003 * (Math.min(SKILL.max, skillEff(state, 'engineering')) - SKILL.start));   // up to −28%
+  const repairPrice = state => CFG.repairPrice * Math.pow(hullClass(state).upkeep, HULL.repairUp) * (1 - 0.003 * (Math.min(SKILL.max, skillEff(state, 'engineering')) - SKILL.start));   // up to −28%
   const hasPerk = (state, k, perk) => prog(state).perks[k].includes(perk);
   // the bonus a skill gives a roll: +1 per 10, and Focus
   function skillMods(state, k) {
@@ -3456,6 +3456,8 @@
     ],
     tradeIn: 0.5,    // the old hull counts for half its price
     roomBack: 0.5,   // a room taken down returns half its price
+    repairUp: 0.5,   // 0.17.5b: repairs follow the upkeep more gently (its square root): late repairs ate half the income
+    advanceTo: 0.6, advanceMul: 1.5,   // 0.17.5b: broke at a station, the company patches the hull to 60 % on the quota debt
   };
   const UP_MAX = 10, UP_GROWTH = 1.6;   // past level 3 each level costs ×1.6 the one before
   const shipCls = state => Math.max(1, Math.min(HULL.classes.length, (state.ship && state.ship.cls) || 1));
@@ -3567,7 +3569,7 @@
   // (owner 06.12: not a pension; what the dream is stays the captain's and hers to talk about, the code only keeps the sum)
   // Credits put aside at any station; taking them back early costs the company's fee. With the goal saved and no quota debt
   // the captain may retire: the game says how it went and goes on (the ship stays yours). Nothing else reads the account.
-  const RETIRE = { goal: 150000, fee: 0.2, steps: [0.25, 0.5, 0.75] };
+  const RETIRE = { goal: 100000, fee: 0.2, steps: [0.25, 0.5, 0.75] };
   function retireAcc(state) { if (!state.retire) state.retire = { saved: 0, done: false, at: null, said: 0 }; return state.retire; }
   function retireView(state) {
     const r = retireAcc(state), q = quotaView(state), spare = Math.max(0, state.credits - QUOTA.keep - q.owed);
@@ -6394,6 +6396,7 @@
       case 'retired': return [3, `The captain left the company for good to go after their own dream. ${e.days} game days, ${e.earned} credits earned along the way.`];
       case 'quotaPaid': return [0, `Paid ${e.pay} credits to the company.`];
       case 'quotaSoon': return [1, `The company draws its quota in ${e.days} game days: ${e.owed} credits, and the account holds only ${e.have} to spare.`];
+      case 'repairAdvance': return [1, `Broke at the station: the company patched ${e.pts} hull and booked ${e.cost} credits on the quota debt.`];
       case 'fuelAdvance': return [1, `Broke at the station: the company advanced ${e.units} fuel and booked ${e.cost} credits on the quota debt.`];
       case 'refuel': return [0, 'Refuelled at the station.'];
       case 'repair': return [1, 'Repaired the hull at the station.'];
@@ -7010,10 +7013,14 @@
     const need = Math.ceil(hullMax(state) - state.ship.hull - 1e-9);
     if (need <= 0) return fail('Hull is intact.');
     const each = repairPrice(state), pts = Math.min(need, Math.floor(state.credits / each));
-    if (pts <= 0) return fail('Not enough credits.');
+    // 0.17.5b: broke with a hull too weak to work, the company patches it up to HULL.advanceTo on the quota debt (no strike), as it does fuel
+    const floor = Math.ceil(hullMax(state) * HULL.advanceTo - state.ship.hull - pts - 1e-9);
+    if (pts <= 0 && floor <= 0) return fail('Not enough credits.');
     state.ship.hull = Math.min(hullMax(state), state.ship.hull + pts);
     state.credits -= Math.round(pts * each);
-    return { ok: true, events: [{ type: 'repair', pts }] };
+    const events = pts > 0 ? [{ type: 'repair', pts }] : [];
+    if (floor > 0) { const cost = Math.ceil(floor * each * HULL.advanceMul); state.ship.hull += floor; quota(state).debt += cost; events.push({ type: 'repairAdvance', pts: floor, cost }); }
+    return { ok: true, events };
   }
 
   // Stranded = cannot get back to the station on own fuel.

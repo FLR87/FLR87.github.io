@@ -5208,6 +5208,15 @@ test('0.17.5: the retirement account — put aside docked, taken back for a fee,
   assert.ok(SD.foeMul(h, 0) === 1 && SD.foeMul(h, 1) / SD.foeMul(nrm, 1) < 1.2 && Math.abs(SD.foeMul(h, 4) / SD.foeMul(nrm, 4) - 1.7) < 1e-9, 'hard ramps in');
 });
 
+test('0.17.5b: broke at a station with a weak hull, the company patches it to 60 % on the quota debt; repairs follow the upkeep gently', () => {
+  const s = SD.newGame(7); s.ship.cls = 4; s.credits = 0; s.ship.hull = 10;
+  const d0 = SD.quota(s).debt, r = SD.repair(s);
+  assert.ok(r.ok && r.events.some(e => e.type === 'repairAdvance') && Math.abs(s.ship.hull - SD.hullMax(s) * 0.6) < 1.01 && SD.quota(s).debt > d0, 'patched on the debt');
+  assert.ok(!SD.repair(s).ok, 'not past 60 % without money');
+  const a = SD.newGame(7); a.ship.cls = 4; const b = SD.newGame(7); b.ship.cls = 1;
+  assert.ok(Math.abs(SD.repairPrice(a) / SD.repairPrice(b) - Math.sqrt(SD.HULL.classes[3].upkeep)) < 0.01, 'the square root of the upkeep');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

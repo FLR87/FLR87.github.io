@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.5.275** · the dream account, hard grows in, a hazard allowance on the quota (beta) · 2026-12-06
+Build: **0.17.5.276** · the late game holds: gentler repairs, the company patches a broke ship; dream goal 100 000 (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -104,7 +104,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
 
 ## Known issues / to watch
-- **The late game (sim 0.17.5, 30 h careful):** after ~16 h the bot on a class III hull goes to sectors 7-8, repairs eat the income, the quota draws the account dry and levels are seized (35 → 29); no bot reaches the dream account goal (150 000) in 30 h. To look at: the bot's depth choice vs its own ship, repair upkeep deep, the class III quota; the goal is to tune once the late game holds.
+- **The late game** — fixed in 0.17.5b (see History). Still: every bot stops at class IV (the Cruiser, 28 000, is not bought while it saves for the dream), and the longest stretch with nothing new is ~5 h late in the game (levels capped, nothing left to buy): later content.
 - **Hard (sim 0.17.5):** the auto-fight bot loses 27 % on hard and stays at class II by 13 h; the owner's target is up to ~50 % depending on the player's own choices, so the bot is a floor, not the measure.
 - 0.11.0 moved every rock: an older save loses what was mined and scanned (the ship waits at the station, a journal notice says why). Balance of the bigger sector to watch in play: more rocks per sector (9-20, was 6-9), far fields cost up to ~30 fuel one way.
 - Browser test flake (test environment only): on file:// pages Chromium sometimes comes back from `page.reload()` with the localStorage of the first load. `SD_PAGE=../site/index.html node tests/ui.combat.js` fails about 1 in 4 runs because of it (it also did on 0.5.6); `ui.inventory` opens a fresh page instead. The one-file build and the real https site are not affected.
@@ -152,6 +152,15 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.5b — the late game holds (beta; owner 06.12)
+- Diagnosis (one seed, 24 h): at sector 9 on a class IV hull the bot spent everything on upgrades, then repairs (~8 000 an hour, up to half the income) + fuel + quota emptied the account; with a weak hull and no credits it could not repair, earned 2-3 000 an hour instead of 20 000 and never got out (levels seized 48 → 42).
+- Repairs follow the upkeep by its square root (`HULL.repairUp` 0.5: a Frigate ×1.48 instead of ×2.2); fuel as before.
+- Broke at a station with the hull under 60 %, the company patches it to 60 % at ×1.5 the price on the quota debt (`HULL.advanceTo` / `advanceMul`, event `repairAdvance`), as it already advanced fuel.
+- The dream goal 150 000 → 100 000 (in 30 h the best bots put aside 69 000 and 110 000 while still buying; a player who starts saving should get there in about 30 h).
+- The sim bot keeps a reserve (a refuel, a full repair and half a hull) before an upgrade; the hourly curve shows lost fights, repair, fuel, quota, hunter meets.
+- Sim (`docs/sim-0.17.5b.txt`, 30 h × 3): careful 2 % lost, levels grow to the class IV cap (56) and stay, no seizure spiral; careless 4 %, one seed still sinks deep (sectors 10-16, levels 46 → 34).
+- Tests: logic 271, companion 115, i18n 14; browser smoke clean.
 
 ## 0.17.5 — the dream account (beta; owner 06.12, power plan step 6)
 - Owner 06.12: not a pension («a pension account» sounds miserable in Ukrainian) — the sum to leave the company and go after the captain's own dream (open one's own business…). Renamed everywhere: «Dream account» / «Рахунок на свою мрію», «Leave for your dream»; what the dream is belongs to the captain and her to talk about (from 25 % her prompt invites her to wonder, ask, share her own and remember; it changes nothing in the game). Code keys stay `retire*`.
