@@ -3,6 +3,8 @@
 const fs = require('fs'), vm = require('vm');
 const HOURS = +process.argv[2] || 2.5, SEEDS = +process.argv[3] || 6;
 const LOGIC = process.argv[4] || require('path').join(__dirname, '..', 'src', 'logic.js');
+// SIM_STYLE: careful (default) | rusher (jumps deep at once) | farmer (stays near home) | careless (takes bad fights, flies on low tanks)
+const STYLE = process.env.SIM_STYLE || 'careful';
 
 // ---- instrumented copy of logic.js: counts calls of every top-level function, checks per skill, fight actions
 function load() {
@@ -26,7 +28,8 @@ function play(seed) {
   const s = S.newGame(seed);
   s.companion.character = { name: 'Lyra', interests: ['tag:music', 'tag:tech', 'act:drill'] };
   s.companion.settings = Object.assign(s.companion.settings || {}, { adult: true });
-  const R = { earn: {}, spend: {}, got: {}, used: {}, enc: {}, acts: {}, craft: {}, foot: 0, footAct: {}, sortie: 0, sortieAct: {}, contracts: {}, gifts: 0, upgrades: [], rooms: [], perks: [], kitsUsed: 0, stuck: 0 };
+  const R = { earn: {}, spend: {}, got: {}, used: {}, enc: {}, acts: {}, craft: {}, foot: 0, footAct: {}, sortie: 0, sortieAct: {}, contracts: {}, gifts: 0, upgrades: [], rooms: [], perks: [], kitsUsed: 0, stuck: 0, fightRes: {}, news: [], hourly: [] };
+  const news = what => R.news.push([Math.round(s.time / 60), what]);   // something new for the player: a buy, a room, a knack, a deeper sector, a find to wear
   const END = HOURS * 3600;
   const run = secs => { const ev = []; for (let i = 0; i < secs * 4 && s.act && !s.encounter; i++) ev.push(...S.tick(s, 0.25)); return ev; };
   // track inventory and credit flows of one call
@@ -47,7 +50,7 @@ function play(seed) {
     if (enc.stage === 'open') {
       const o = S.encounterOptions(s).filter(x => !x.reason);
       let pick;
-      if (enc.type === 'pirates') { const f = o.find(x => x.id === 'fight'); pick = f && f.chance >= 0.45 ? 'fight' : (o.find(x => x.id === 'talk' && x.chance > 0.5) || o.find(x => x.id === 'flee') || o.find(x => x.id === 'pay') || f).id; }
+      if (enc.type === 'pirates') { const f = o.find(x => x.id === 'fight'); pick = f && f.chance >= (STYLE === 'careless' ? 0.25 : 0.45) ? 'fight' : (o.find(x => x.id === 'talk' && x.chance > 0.5) || o.find(x => x.id === 'flee') || o.find(x => x.id === 'pay') || f).id; }
       else if (enc.type === 'distress') pick = enc.scanned ? (enc.trap ? 'leave' : 'help') : (o.find(x => x.id === 'scan') ? 'scan' : 'help');
       else if (enc.type === 'wreck') pick = 'search';
       else pick = o.find(x => x.id === 'through') && o.find(x => x.id === 'through').chance > 0.6 ? 'through' : (o.find(x => x.id === 'around') || o[0]).id;
@@ -55,7 +58,7 @@ function play(seed) {
       T('encounter:' + enc.type, () => S.chooseEncounter(s, pick));
       return;
     }
-    if (enc.stage === 'fight') { H.live = true; sum(R, 'shipFights'); T('shipFight', () => S.combatAuto(s)); H.live = false; return; }
+    if (enc.stage === 'fight') { H.live = true; sum(R, 'shipFights'); T('shipFight', () => S.combatAuto(s)); H.live = false; const fr = s.encounter && s.encounter.result; sum(R.fightRes, (fr && fr.fight) || 'none'); return; }
     if (S.canBoard(s) && enc.stage !== 'board') { if (s.body.hp > 15) { T('board', () => S.boardShip(s)); R.foot++; } else { T('encounter', () => S.closeEncounter(s)); } return; }
     if (enc.stage === 'board' || enc.foot) { foot(); return; }
     T('encounter', () => S.closeEncounter(s));
@@ -101,11 +104,11 @@ function play(seed) {
     if (QV && QV.owed > 0 && (QV.debt > 0 || QV.days < 3)) T('quota', () => S.payQuota(s));
     const QV2 = S.quotaView ? S.quotaView(s) : null, reserve = QV2 && (QV2.debt > 0 || QV2.days < 4) ? QV2.owed + S.QUOTA.keep + 100 : 0;   // keep the quota in reserve only near the due day (or with a debt): earlier, invest
     // knacks
-    for (const k of S.SKILL.list) { const o = S.perkOffer(s, k); if (o && o.length) { T('perk', () => S.takePerk(s, k, o[0].key || o[0])); R.perks.push(k + ':' + (o[0].key || o[0])); } }
+    for (const k of S.SKILL.list) { const o = S.perkOffer(s, k); if (o && o.length) { T('perk', () => S.takePerk(s, k, o[0].key || o[0])); R.perks.push(k + ':' + (o[0].key || o[0])); news('perk:' + k); } }
     // upgrades and rooms
     const order = ['weapon', 'shields', 'hold', 'drill', 'armor', 'engine', 'scanner'];
-    for (const k of order) { const u = S.upgradeView(s).find(x => x.key === k); if (u && u.next && u.level < u.max && s.credits > u.next + 120 + reserve) { const r = T('upgrade', () => S.buyUpgrade(s, k)); if (r.ok) R.upgrades.push(k + Math.round(s.time / 60) + 'm'); } }
-    for (const k of ['music', 'bar', 'gym', 'medbay', 'greenhouse', 'dome', 'shower']) if (!S.hasRoom(s, k) && s.credits > S.ROOM_UPGRADES[k].price + 600 + reserve) { const r = T('room', () => S.buyRoom(s, k)); if (r.ok) R.rooms.push(k + '@' + Math.round(s.time / 60) + 'm'); }
+    for (const k of order) { const u = S.upgradeView(s).find(x => x.key === k); if (u && u.next && u.level < u.max && s.credits > u.next + 120 + reserve) { const r = T('upgrade', () => S.buyUpgrade(s, k)); if (r.ok) { R.upgrades.push(k + Math.round(s.time / 60) + 'm'); news('up:' + k); } } }
+    for (const k of ['music', 'bar', 'gym', 'medbay', 'greenhouse', 'dome', 'shower']) if (!S.hasRoom(s, k) && s.credits > S.ROOM_UPGRADES[k].price + 600 + reserve) { const r = T('room', () => S.buyRoom(s, k)); if (r.ok) { R.rooms.push(k + '@' + Math.round(s.time / 60) + 'm'); news('room:' + k); } }
     if (s.credits > 250 && S.countItem(s, 'kit.medkit', 'captain') < 2) T('kits', () => S.buyKit(s, 'medkit'));
     if (s.credits > 400 && S.countItem(s, 'kit.grenade', 'captain') < 1) T('kits', () => S.buyKit(s, 'grenade'));
     // a gift a game day: her wish if any, else something she likes
@@ -204,6 +207,9 @@ function play(seed) {
   let guard = 0, lastT = -1, same = 0;
   while (s.time < END && guard++ < 20000) {
     if (s.time === lastT) { if (++same > 40) { R.stuck++; if (process.env.SIMDBG) console.error('stuck time', JSON.stringify({ enc: s.encounter && s.encounter.stage, act: s.act && s.act.type, sortie: !!s.sortie, loc: s.loc, cr: s.credits, hull: Math.round(s.ship.hull), hmax: S.hullMax(s), fuel: Math.round(s.ship.fuel), o2: s.ship.o2, cargo: S.cargoUsed(s), cmax: s.ship.cargoMax })); s.encounter = null; s.act = null; s.sortie = null; same = 0; } } else { same = 0; lastT = s.time; }
+    if (s.time >= (R.hourly.length + 1) * 3600) { const e = Object.values(R.earn).reduce((t, x) => t + x, 0); R.hourly.push({ h: R.hourly.length + 1, cr: s.credits, earned: Math.round(e), sector: s.sector, levels: Object.values(s.ship.up || {}).reduce((t, x) => t + x, 0), rooms: Object.keys(s.ship.rooms || {}).length, fights: R.shipFights || 0 }); }
+    if (s.sector > (R.maxSector || 0)) { R.maxSector = s.sector; news('sector:' + s.sector); }
+    { const nf = S.items(s).filter(x => x.origin === 'found' && /^(wear|craft|gear)/.test(x.def || '') || (x.origin === 'found' && x.en)).length; if (nf > (R.finds || 0)) { R.finds = nf; news('find'); } }
     if (s.encounter) { encounter(); continue; }
     if (s.sortie) { sortie(); if (s.sortie) { T('sortie', () => S.sortieAct(s, 'back')); } continue; }
     if (s.act) { settle(run(300)); continue; }
@@ -214,14 +220,16 @@ function play(seed) {
       together();
       tryCraft();
       // deeper when ready: weapon+shields bought and two upgrades a sector deeper
-      const up = s.ship.up || {}, want = Math.min(4, Math.floor(((up.weapon || 0) + (up.shields || 0) + (up.armor || 0)) / 2));
+      const up = s.ship.up || {}, wantC = Math.min(4, Math.floor(((up.weapon || 0) + (up.shields || 0) + (up.armor || 0)) / 2)), want = STYLE === 'rusher' ? 6 : STYLE === 'farmer' ? Math.min(1, wantC) : wantC;
       if (s.sector < want && s.ship.fuel >= 60) { T('jump', () => S.startJump(s, 1)); settle(run(30)); if (s.encounter) continue; R.jumps = (R.jumps || 0) + 1; continue; }
     }
-    if (!S.docked(s) && (S.cargoUsed(s) >= s.ship.cargoMax * 0.8 || s.ship.fuel < 30 || s.ship.o2 < 40 || s.ship.hull < S.hullMax(s) * 0.5)) { home(); continue; }   // broke at a station (what it could buy is bought): go out and mine anyway
+    const lowF = STYLE === 'careless' ? 18 : 30, lowH = STYLE === 'careless' ? 0.3 : 0.5;
+    if (!S.docked(s) && (S.cargoUsed(s) >= s.ship.cargoMax * 0.8 || s.ship.fuel < lowF || s.ship.o2 < 40 || s.ship.hull < S.hullMax(s) * lowH)) { home(); continue; }   // broke at a station (what it could buy is bought): go out and mine anyway
     if (pois()) continue;
     if (process.env.TR) console.error("t", Math.round(s.time), "sec", s.sector, "cr", s.credits, "fuel", Math.round(s.ship.fuel), "cargo", S.cargoUsed(s), "loc", s.loc.kind, "hull", Math.round(s.ship.hull));
     if (!mine()) { if (process.env.TR) console.error("no mine");  home(); if (S.docked(s)) { T('jump', () => S.startJump(s, s.sector > 0 && (Math.floor(s.time) % 10) < 3 ? -1 : 1)); run(30); } }
   }
+  { const e = Object.values(R.earn).reduce((t, x) => t + x, 0); while (R.hourly.length < Math.floor(HOURS)) R.hourly.push({ h: R.hourly.length + 1, cr: s.credits, earned: Math.round(e), sector: s.sector, levels: Object.values(s.ship.up || {}).reduce((t, x) => t + x, 0), rooms: Object.keys(s.ship.rooms || {}).length, fights: R.shipFights || 0 }); }
   // final state
   const P = S.prog(s), HP = S.herProg(s), hs = { pace: (s.together || {}).pace || 0 };
   const gearCap = S.gearStats(s, 'captain'), gearHer = S.gearStats(s, 'her');
@@ -236,6 +244,12 @@ fs.writeFileSync(process.env.SIM_OUT || require('path').join(require('os').tmpdi
 const avg = f => out.reduce((t, o) => t + (f(o) || 0), 0) / out.length;
 const merge = f => { const m = {}; for (const o of out) for (const [k, v] of Object.entries(f(o) || {})) m[k] = (m[k] || 0) + v / out.length; return m; };
 const r1 = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 10) / 10]).sort((a, b) => b[1] - a[1]));
+const gaps = o => { const t = o.R.news.map(x => x[0]).concat([Math.round(o.s.time)]); let g = 0, p = 0; for (const x of t) { g = Math.max(g, x - p); p = x; } return g; };
+const lastNew = o => o.R.news.length ? o.R.news[o.R.news.length - 1][0] : 0;
+const fr = merge(o => o.R.fightRes), frN = Object.values(fr).reduce((t, x) => t + x, 0) || 1;
+console.log('style', STYLE, 'fights/h', (avg(o => o.R.shipFights || 0) / HOURS).toFixed(1), 'lost %', Math.round(100 * (fr.lost || 0) / frN), 'results', r1(fr));
+console.log('news', avg(o => o.R.news.length).toFixed(1), 'last new at min', Math.round(avg(lastNew)), 'longest gap min', Math.round(avg(gaps)), 'max sector', avg(o => o.R.maxSector || 0).toFixed(1));
+console.log('hourly', JSON.stringify([...Array(Math.floor(HOURS)).keys()].map(i => { const a = out.map(o => o.R.hourly[i]).filter(Boolean); const m = k => a.length ? Math.round(a.reduce((t, x) => t + x[k], 0) / a.length) : 0; return { h: i + 1, cr: m('cr'), earned: m('earned'), sector: m('sector'), levels: m('levels'), rooms: m('rooms'), fights: m('fights') }; })));
 console.log('minutes', avg(o => o.s.time), 'credits', Math.round(avg(o => o.s.credits)), 'sector', avg(o => o.s.sector), 'stuck', avg(o => o.R.stuck));
 console.log('skills', r1(merge(o => o.s.skills)));
 console.log('her prog', r1(merge(o => o.s.her)), 'card pace', r1(merge(o => o.s.herSkills)));

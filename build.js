@@ -40,10 +40,32 @@ const page = html
   .replace('/*UI_COMPANION*/', '/* companion UI: ui-companion.js */');
 if (page.includes('/*LOGIC*/') || page.includes('/*COMPANION*/') || page.includes('/*AVATAR*/') || page.includes('/*I18N*/')) throw new Error('site split failed');
 // the companion UI code lives inside the main page script (it shares its scope), so it stays inline
-fs.writeFileSync(path.join(site, 'index.html'), page.replace('/* companion UI: ui-companion.js */', () => uiCompanion));
-fs.writeFileSync(path.join(site, 'logic.js'), logicStamped);
-fs.writeFileSync(path.join(site, 'companion.js'), companion);
-fs.writeFileSync(path.join(site, 'i18n.js'), i18n);
-fs.writeFileSync(path.join(site, 'avatar.js'), avatar);
-fs.copyFileSync(path.join(__dirname, 'tools/SpaceDream-ComfyUI-Setup.bat'), path.join(site, 'SpaceDream-ComfyUI-Setup.bat'));   // 0.13.4: the one-click ComfyUI installer
-console.log('site/ written');
+const sitePage = page.replace('/* companion UI: ui-companion.js */', () => uiCompanion);
+// 0.16.4: the beta. Once stable/ exists, the site's root serves that approved snapshot and the fresh build goes to site/beta/
+// with its own save, journal, photo queue and map camera (the API key, the language, pictures and settings stay shared).
+// The first open of the beta copies the main save (the main one is never changed). node build.js --promote makes the fresh build stable.
+const BETA_KEYS = ['save', 'journal', 'photoq', 'cam'];
+function betaPage(p) {
+  for (const k of BETA_KEYS) { const a = `'spacedream.${k}'`; if (!p.includes(a)) throw new Error('beta key missing ' + a); p = p.split(a).join(`'spacedream-beta.${k}'`); }
+  const ld = 'try { raw = localStorage.getItem(SAVE_KEY); } catch (e) {}';
+  if (!p.includes(ld)) throw new Error('beta: the save loader changed');
+  p = p.replace(ld, "try { raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem('spacedream.save'); } catch (e) {}   // the beta starts from a copy of the main save");
+  p = p.replace(/<title>([^<]*)<\/title>/, '<title>$1 BETA</title>');
+  return p.replace('</body>', '<div style="position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:999;background:#a33;color:#fff;font:bold 10px sans-serif;padding:1px 8px;border-radius:0 0 6px 6px;pointer-events:none">BETA</div>\n</body>');
+}
+function writeSite(dir, beta) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'index.html'), beta ? betaPage(sitePage) : sitePage);
+  fs.writeFileSync(path.join(dir, 'logic.js'), logicStamped);
+  fs.writeFileSync(path.join(dir, 'companion.js'), companion);
+  fs.writeFileSync(path.join(dir, 'i18n.js'), i18n);
+  fs.writeFileSync(path.join(dir, 'avatar.js'), avatar);
+  fs.copyFileSync(path.join(__dirname, 'tools/SpaceDream-ComfyUI-Setup.bat'), path.join(dir, 'SpaceDream-ComfyUI-Setup.bat'));   // 0.13.4: the one-click ComfyUI installer
+}
+const stable = path.join(__dirname, 'stable'), promote = process.argv.includes('--promote');
+if (promote) { writeSite(stable, false); console.log('stable/ promoted to ' + full); }
+if (fs.existsSync(stable)) {
+  for (const f of fs.readdirSync(stable)) fs.copyFileSync(path.join(stable, f), path.join(site, f));
+  writeSite(path.join(site, 'beta'), true);
+  console.log('site/ written: the root is stable/, the fresh build is site/beta/');
+} else { writeSite(site, false); console.log('site/ written'); }
