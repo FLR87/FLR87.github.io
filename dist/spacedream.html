@@ -4818,7 +4818,7 @@ I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.241';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.242';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -12663,7 +12663,7 @@ I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік
         'Use ONLY the facts given and the recent lines: do not add people, things, places or events. ' +
         `pose: one English sentence (at most 35 words) about ${pair ? `how ${name} and the captain are placed together` : `${name}'s pose`}, the expression, what the hands do, where in the place; never mention clothes or nudity; ` +
         // 0.15.3 fix (owner: the photo of sex showed them standing and posing): an explicit photo shows what they are doing
-        (s.intimate && s.explicit && s.nude ? 'the moment is sexual and consensual between adults: show plainly what they are doing in the recent lines (the position, who is where, the touch) as one frozen moment, not a posed picture. ' : s.intimate ? 'the moment is intimate and tender: they may be close, embracing. ' : 'nothing sexual. ') +
+        (s.intimate && s.explicit && s.nude ? 'the moment is sexual and consensual between adults: show plainly what they are doing in the recent lines as one frozen moment, not a posed picture: name the sex position in plain words, who is on top / in front / behind, where their bodies are joined and touching, what each one\'s hands and legs do; never two people standing or kneeling apart. ' : s.intimate ? 'the moment is intimate and tender: they may be close, embracing. ' : 'nothing sexual. ') +
         `caption: one or two short sentences in ${lang || 'English'}, like the caption under a photo in a shared album: third person, the place and the moment, warm and plain. ` +
         'All people are adults. Answer with JSON only: {"pose":"…","caption":"…"}' },
       { role: 'user', content: photoFacts(c, s, pair) + (lines ? `\n\nThe last lines of their talk:\n${lines}` : '') },
@@ -12710,7 +12710,7 @@ I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік
       if (cw && !checkText(cw).ok) return { ok: false, why: 'The captain\'s clothes contain content that is not allowed.' };
       const sx = captainSex(c);   // 0.15.3 fix (owner: a naked captain came out with no clear sex)
       capt = ` With her is the captain, an adult ${sx}${looks ? ': ' + looks.slice(0, 400) : sx === 'man' ? ' with short dark hair' : ' with shoulder-length dark hair'}. ` +
-        (s.sortie ? 'The captain is in a space suit too.' : s.nude && s.intimate ? `The captain, a ${sx}, is naked too, with natural anatomically correct ${sx === 'man' ? 'male' : 'female'} genitals.` : `The captain wears ${cw ? cw.slice(0, 300) : 'a plain ship work jumpsuit'}.`) + ' Only the two of them in the photo.';
+        (s.sortie ? 'The captain is in a space suit too.' : s.nude && s.intimate ? `The captain, a ${sx}, is naked too, with natural anatomically correct ${sx === 'man' ? 'male' : 'female'} genitals.` + (s.explicit ? ' Their bodies are joined in the act, in close physical contact, not standing apart.' : '') : `The captain wears ${cw ? cw.slice(0, 300) : 'a plain ship work jumpsuit'}.`) + ' Only the two of them in the photo.';
     }
     const frame = { '1:1': 'A waist-up photo', '2:3': 'A full-body photo, head to feet in frame', '3:2': 'A wide photo showing the place around ' + (pair ? 'them' : 'her') }[opt.aspect] || 'A full-body photo';
     const explicitPic = !!(s.nude || (s.explicit && (L.explicit || (s.bare && s.bare.length))));
@@ -12782,7 +12782,7 @@ I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік
     w: 832, h: 1248, sizes: { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] }, poll: 1500, timeout: 15 * 60 * 1000,
     negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
     dressed: 'nudity, nsfw, naked, topless, nipples',
-    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8, male: 0.9, withMale: 0.5, couple: 0.8, maleWith: 0.6,
+    installer: 'https://flr87.github.io/SpaceDream-ComfyUI-Setup.bat', anatomy: 1, anatomy2: 0.8, male: 0.9, withMale: 0.5, couple: 1, maleWith: 0.4,
   };
   // 0.13.19 (owner 05.12: «http://….trycloudflare.com» was typed over the default): an address that is not on this PC or
   // home network goes over https (a tunnel has no plain http, and an https page cannot reach one); no scheme = the same rule;
