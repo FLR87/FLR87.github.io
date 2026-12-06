@@ -2688,6 +2688,12 @@ I18N.add('ru', {
  "No scrap in the hold.": "В трюме нет лома.",
  "Out in space this needs Engineering {#n} (or dock at a station).": "В космосе для этого нужна Инженерия {n} (или пристыкуйся к станции)."
 });
+// 0.15.5 categories
+I18N.add('ru', {
+ "Other": "Другое",
+ "other thing": "другая вещь",
+ "cosy": "уют"
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4830,6 +4836,12 @@ I18N.add('uk', {
  "No scrap in the hold.": "У трюмі немає брухту.",
  "Out in space this needs Engineering {#n} (or dock at a station).": "У космосі для цього потрібна Інженерія {n} (або пристикуйся до станції)."
 });
+// 0.15.5 categories
+I18N.add('uk', {
+ "Other": "Інше",
+ "other thing": "інша річ",
+ "cosy": "затишок"
+});
 
 </script>
 <script>
@@ -4838,7 +4850,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.4.245';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.5.247';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -5756,6 +5768,10 @@ I18N.add('uk', {
     chance: { wreck: 0.12, pirates: 0.15, distress: 0.08, debris: 0.05 },
     adult: 0.2, kit: 0.15, value: [6, 18],
     things: [
+      // 0.15.5: small finds of the Other kind — never worn, kept, given, sold or put on display
+      { cat: 'other', name: 'Cracked snow globe', looks: 'a small cracked snow globe with a tiny station inside', tags: ['cute'], from: ['wreck', 'distress'] },
+      { cat: 'other', name: 'Brass pocket compass', looks: 'an old brass pocket compass that points nowhere in space', tags: ['metal'], from: ['wreck', 'pirates'] },
+      { cat: 'other', name: 'Paper star chart', looks: 'a folded paper star chart with handwritten notes', tags: ['data'], from: ['wreck', 'distress'] },
       { cat: 'top', name: 'Faded crew shirt', looks: 'a faded grey crew shirt with an old ship patch on the sleeve', tags: ['fabric'], from: ['wreck', 'distress', 'debris'] },
       { cat: 'top', name: 'Patched work tee', looks: 'a dark work t-shirt with neat patches', tags: ['fabric'] },
       { cat: 'bottom', name: 'Cargo trousers', looks: 'loose olive cargo trousers with many pockets', tags: ['fabric', 'sturdy'] },
@@ -5869,19 +5885,16 @@ I18N.add('uk', {
   const CRAFT = {
     max: 4, nameMax: 40, descMax: 160, looksMax: 160,
     cats: {
-      jewelry:    { name: 'jewellery',      kind: 'accessory', slot: 'accessory', dc: 12, time: 60, need: [{ tags: ['crystal', 'metal', 'gem'], n: 1 }], tags: ['jewellery'], base: {}, takes: ['survey', 'speechcraft', 'combat'] },
       top:        { name: 'top',            kind: 'clothing',  slot: 'top',       dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
       bottom:     { name: 'trousers or skirt', kind: 'clothing', slot: 'bottom',  dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
       lingerie:   { name: 'lingerie',       kind: 'clothing',  slot: 'underwear', dc: 13, time: 70, need: [{ tags: ['fabric', 'soft'], mode: 'all', n: 1 }], tags: ['clothing', 'lingerie', 'explicit'], adult: true },
       shoes:      { name: 'shoes',          kind: 'clothing',  slot: 'feet',      dc: 12, time: 70, need: [{ tags: ['leather'], n: 1 }], alt: [{ tags: ['fabric'], n: 1 }, { tags: ['flexible'], n: 1 }], tags: ['clothing'], base: {}, takes: ['dodge'] },
       armor:      { name: 'armour patch',   kind: 'armor',     slot: 'suit',      dc: 13, time: 90, need: [{ tags: ['metal'], n: 1 }, { tags: ['flexible', 'fabric', 'leather'], n: 1 }], tags: ['armour', 'work'], base: { armor: 2 }, takes: ['armor', 'air', 'dodge'] },
-      decor:      { name: 'decoration',     kind: 'decor',                        dc: 8,  time: 40, need: [{ tags: null, n: 1 }], tags: ['decor', 'cosy'] },
-      lamp:       { name: 'lamp',           kind: 'decor',                        dc: 12, time: 60, need: [{ tags: ['conductive'], n: 1 }, { tags: ['glowing'], n: 1 }], tags: ['decor', 'glowing', 'cosy'] },
-      planter:    { name: 'planter',        kind: 'decor',                        dc: 9,  time: 45, need: [{ tags: ['plant'], n: 1 }, { tags: null, n: 1 }], tags: ['decor', 'plant'] },
+      decor:      { name: 'decoration',     kind: 'decor',                        dc: 8,  time: 40, need: [{ tags: null, n: 1 }], tags: ['decor', 'cosy'] },   // 0.15.5: lamp, planter, sculpture folded in; the material decides (glowing, plant)
+      other:      { name: 'other thing',    kind: 'other',                        dc: 8,  time: 40, need: [{ tags: null, n: 1 }], tags: [] },   // 0.15.5: what fits no category; never worn, no stats
       musicbox:   { name: 'music box',      kind: 'gadget',                       dc: 13, time: 80, need: [{ tags: ['tech'], n: 1 }, { tags: ['metal'], n: 1 }], tags: ['music', 'tech'] },
       droneparts: { name: 'drone part',     kind: 'gadget',                       dc: 12, time: 80, need: [{ tags: ['tech'], n: 1 }, { tags: ['metal'], n: 1 }], tags: ['tech', 'drone'] },
       treat:      { name: 'treat',          kind: 'consumable',                   dc: 8,  time: 40, need: [{ tags: ['food'], n: 1 }], tags: ['food'] },
-      sculpture:  { name: 'sculpture',      kind: 'decor',                        dc: 9,  time: 50, need: [{ tags: null, n: 1 }], tags: ['art'] },
       // 0.12.1: gear — what it can give comes from its materials (TAG_STAT), only in the stats its kind takes
       melee:      { name: 'melee weapon',   kind: 'weapon',    slot: 'weapon',    dc: 13, time: 90,  need: [{ tags: ['metal'], n: 1 }, { tags: ['leather', 'flexible', 'fabric'], n: 1 }], tags: ['weapon', 'melee'], base: { power: 3 }, takes: ['power', 'combat'] },
       gun:        { name: 'gun',            kind: 'weapon',    slot: 'weapon',    dc: 15, time: 120, need: [{ tags: ['metal'], n: 1 }, { tags: ['tech'], n: 1 }], tags: ['weapon', 'gun'], base: { power: 3, combat: 5 }, takes: ['power', 'combat'] },
@@ -6305,7 +6318,7 @@ I18N.add('uk', {
     const stack = x => {
       const D = ITEM_DEFS[x.def] || {};
       return { id: x.id, def: x.def, name: itemName(x), desc: x.desc || D.desc || null, looks: x.looks || null, kind: D.kind, qty: x.qty, q: x.q, origin: x.origin, tags: itemTagsOf(x),
-        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x),
+        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x), other: (ITEM_DEFS[x.def] || {}).kind === 'other',
         value: D.ore ? price(state, D.ore) : itemPrice(state, x, 0), shop: D.shop || null, ore: D.ore || null, keep: D.ore ? keepOf(state, D.ore) : 0 };
     };
     const of = o => items(state).filter(x => x.owner === o).map(stack);
@@ -6452,7 +6465,7 @@ I18N.add('uk', {
   // 0.14.0 (owner 05.12: a bra and panties could not be worn together): more slots, as in life — underwear is a bra and panties,
   // legwear, an outer layer, ears, wrist, face, piercings (body; nipples and intimate ones are explicit). A thing may take two
   // slots (a dress: top + bottom; a lingerie set or bodysuit: bra + panties); which ones comes from its category and its words.
-  const OUTFIT = { slots: ['head', 'face', 'ears', 'piercing', 'neck', 'outer', 'top', 'bra', 'nipples', 'bottom', 'panties', 'intimate', 'legs', 'feet', 'wrist', 'accessory', 'suit', 'helmet', 'hands', 'ring', 'ring2', 'back', 'belt', 'weapon', 'offhand', 'tool'],
+  const OUTFIT = { slots: ['head', 'face', 'ears', 'piercing', 'neck', 'outer', 'top', 'bra', 'nipples', 'bottom', 'panties', 'intimate', 'legs', 'feet', 'wrist', 'suit', 'helmet', 'hands', 'ring', 'ring2', 'back', 'belt', 'weapon', 'offhand', 'tool'],
     intimate: ['nipples', 'intimate'],
     functional: ['suit', 'helmet', 'hands', 'back', 'belt', 'weapon', 'offhand', 'tool'], dc: 10, later: 4, laterBonus: 2,
     taste: { interest: 3, handmade: 2, rare: 1, fine: 1, rough: -1, stage: 1, good: 1, bad: -2 } };
@@ -6502,6 +6515,7 @@ I18N.add('uk', {
       if (said(t, 'piercing') && !said(t, 'ears')) return ['piercing'];
       if (base !== 'accessory') return [base];
       for (const k of ['ears', 'wrist', 'neck', 'face', 'head', 'ring']) if (said(t, k)) return [k];
+      return ['neck'];   // 0.15.5: the accessory slot is gone
     }
     return [base];
   }
@@ -6556,7 +6570,7 @@ I18N.add('uk', {
   // Not while it is worn (take it off first; hers: she takes it off herself or is asked into something else).
   function discardThing(state, itemId) {
     const it = items(state).find(x => x.id === itemId && (x.owner === 'her' || x.owner === 'captain'));
-    if (!it || !slotOf(it)) return fail('That is not something to throw away here.');
+    if (!it || (!slotOf(it) && (ITEM_DEFS[it.def] || {}).kind !== 'other')) return fail('That is not something to throw away here.');
     const who = it.owner === 'her' ? 'her' : 'captain';
     const name = itemName(it);
     if (isWorn(state, who, it)) {
@@ -6793,7 +6807,7 @@ I18N.add('uk', {
     { key: 'body', name: 'Body', slots: ['outer', 'top', 'bottom'] },
     { key: 'under', name: 'Underwear', slots: ['bra', 'panties', 'nipples', 'intimate'] },
     { key: 'legs', name: 'Legs & feet', slots: ['legs', 'feet'], empty: ['feet'] },
-    { key: 'jewel', name: 'Jewellery', slots: ['neck', 'wrist', 'ring', 'ring2', 'accessory'] },
+    { key: 'jewel', name: 'Jewellery', slots: ['neck', 'wrist', 'ring', 'ring2'] },
     { key: 'gear', name: 'Gear', slots: ['suit', 'helmet', 'hands', 'back', 'belt', 'weapon', 'offhand', 'tool'] },
   ];
   const zoneOf = sl => (WARD_ZONES.find(z => z.slots.includes(sl)) || WARD_ZONES[WARD_ZONES.length - 1]).key;
@@ -7183,7 +7197,7 @@ I18N.add('uk', {
   }
   // 0.15.3 fix (owner 05.12, an exception to the freeze): in a bare moment what does not get in the way stays on — stockings,
   // shoes, jewellery, piercings, glasses — and so does a thing made with open access (crotchless, open-cup: said in its words)
-  const BARE = { keep: ['legs', 'feet', 'ears', 'piercing', 'nipples', 'intimate', 'neck', 'accessory', 'wrist', 'ring', 'ring2', 'face', 'head'],
+  const BARE = { keep: ['legs', 'feet', 'ears', 'piercing', 'nipples', 'intimate', 'neck', 'wrist', 'ring', 'ring2', 'face', 'head'],
     open: /crotchless|cupless|open[- ]?(crotch|cup|front|access)|peek-?a-?boo|відкрит\w* (доступ|ласт|чаш|груд)|без ластовиц|открыт\w* (доступ|ласт|чаш|груд)|без ластовиц/i };
   function bareStays(state, id) {
     const it = items(state).find(i => i.id === id); if (!it) return false;
@@ -7498,7 +7512,7 @@ I18N.add('uk', {
   const STRIP_WHY = { enough: 'the captain called it a night', left: 'the captain walked away from the table', stop: 'you stopped it', bare: 'someone had nothing left on' };
   // 0.14.0: more pieces, as in life: jewellery, shoes, the outer layer, top, bottom, legwear, then her bra and panties
   // (piercings stay on); a dress comes off as one piece
-  const STRIP = { order: ['accessory', 'ears', 'wrist', 'neck', 'ring', 'ring2', 'head', 'face', 'feet', 'outer', 'top', 'bottom', 'legs', 'bra', 'panties'],
+  const STRIP = { order: ['ears', 'wrist', 'neck', 'ring', 'ring2', 'head', 'face', 'feet', 'outer', 'top', 'bottom', 'legs', 'bra', 'panties'],
     basic: { you: { feet: 'boots', top: 'top', bottom: 'trousers', panties: 'underwear' }, her: { feet: 'boots', top: 'top', bottom: 'trousers', bra: 'bra', panties: 'panties' } }, forgive: 0.5, likeEase: 2 };
   function stripPieces(state, who) {
     const W = wardrobe(state)[who === 'you' ? 'captain' : 'her'], seen = new Set(), B = STRIP.basic[who === 'you' ? 'you' : 'her'];
@@ -7620,8 +7634,8 @@ I18N.add('uk', {
   }
 
   // ---------- 0.7.1: decor — things on display make the ship a home ----------
-  const DECOR = { slots: 6, cosyMax: 10, perSec: 0.004 };
-  const isDecor = x => (ITEM_DEFS[x.def] || {}).kind === 'decor';
+  const DECOR = { slots: 6, cosyMax: 10, perSec: 0.004, cosyRoll: 5 };   // 0.15.5: a cosy ship (cosyRoll+) gives +1 to her comfort / request rolls aboard
+  const isDecor = x => ['decor', 'other'].includes((ITEM_DEFS[x.def] || {}).kind);   // 0.15.5: an Other thing can go on display
   function placeDecor(state, itemId) {
     const it = items(state).find(x => x.id === itemId && x.owner === 'captain');
     if (!it || !isDecor(it)) return fail('That is not something to put on display.');
@@ -7757,6 +7771,7 @@ I18N.add('uk', {
     add(sm, 'relationship', sm < 0 ? `your ${main} toward the captain is still low` : `you have real ${main} toward the captain`);
     if (a.type === 'intimacy') add(wordsCheck ? Math.round(CHECK.stageMod[stage] / 2) : CHECK.stageMod[stage], 'stage', CHECK.stageMod[stage] < 0 ? `it is early in your relationship (${stage}) for this` : `you are ${stage}, this fits where you are`);
     if (k.energy < 30) add(-2, 'energy', 'you are exhausted');
+    if (['comfort', 'request'].includes(a.type) && !state.sortie && cosiness(state) >= DECOR.cosyRoll) add(1, 'cosy', 'the ship feels like home');   // 0.15.5
     if (k.stress > 80) add(-4, 'stress', 'you are badly stressed');
     else if (k.stress > 60) add(-2, 'stress', 'you are stressed');
     const moodMod = { annoyed: -2, sad: -2, tired: -1, worried: -1, happy: 1, playful: 1, excited: 1, tender: a.type === 'intimacy' ? 2 : 1 }[mood] || 0;
@@ -10246,10 +10261,10 @@ I18N.add('uk', {
     // 0.10.2: a handmade thing for a person at the station (never an 18+ category). w: how often; tags: what may be
     // asked on top (from materials or a style word in the idea); extra: pay for a rare material it needs.
     order: {
-      cats: { decor: { w: 3, tags: ['crystal', 'metal', 'plant', 'cute'] }, sculpture: { w: 3, tags: ['crystal', 'metal', 'elegant'] }, jewelry: { w: 3, tags: ['crystal', 'elegant'] },
-        treat: { w: 2, tags: [] }, planter: { w: 2, tags: ['crystal'] }, top: { w: 2, tags: ['leather', 'silk', 'warm'] }, bottom: { w: 1, tags: ['leather'] },
+      cats: { decor: { w: 6, tags: ['crystal', 'metal', 'plant', 'cute', 'elegant', 'glowing'] }, amulet: { w: 3, tags: ['crystal', 'elegant'] },
+        treat: { w: 2, tags: [] }, top: { w: 2, tags: ['leather', 'silk', 'warm'] }, bottom: { w: 1, tags: ['leather'] },
         shoes: { w: 1, tags: ['leather'] }, armor: { w: 1, tags: ['leather'] }, musicbox: { w: 1, tags: ['conductive'] }, droneparts: { w: 1, tags: ['conductive'] },
-        lamp: { w: 1, tags: [], extra: 150 }, earrings: { w: 2, tags: ['crystal', 'elegant'] }, bracelet: { w: 1, tags: ['metal'] }, dress: { w: 1, tags: ['silk', 'elegant'] },
+        earrings: { w: 2, tags: ['crystal', 'elegant'] }, bracelet: { w: 1, tags: ['metal'] }, dress: { w: 1, tags: ['silk', 'elegant'] },
         outerwear: { w: 1, tags: ['leather', 'warm'] }, headwear: { w: 1, tags: ['warm'] } },
       tagP: 0.35, bonusPerQ: 0.15, bonusRare: 0.1, attPerQ: 3,
     },
@@ -11730,6 +11745,23 @@ I18N.add('uk', {
     for (const it of state.items) { const same = it.owner !== 'her' && !it.unique && out.find(x => !x.unique && stackKey(x) === stackKey(it)); if (same) same.qty += it.qty; else out.push(it); }
     state.items = out;
   }
+  // 0.15.5 (shake-up): lamp / planter / sculpture are decorations; generic jewellery goes to its slot by its words, else a pendant
+  const CAT_FOLD = { lamp: 'decor', planter: 'decor', sculpture: 'decor', jewelry: null };
+  function jewelCat(text) { const t = String(text || '').toLowerCase(); return /earring|сережк|серьг/.test(t) ? 'earrings' : /bracelet|bangle|браслет/.test(t) ? 'bracelet' : /\bring\b|каблучк|кільц|кольц|перст/.test(t) ? 'ring' : 'amulet'; }
+  const foldCat = (k, text) => !(k in CAT_FOLD) ? k : CAT_FOLD[k] || jewelCat(text);
+  function foldCats(state) {
+    for (const it of (state.items || [])) {
+      const m = /^craft\.(\w+)$/.exec(it.def || '');
+      if (!m || !(m[1] in CAT_FOLD)) continue;
+      const k = foldCat(m[1], [it.name, it.desc, it.looks, it.en && it.en.name].join(' '));
+      it.def = 'craft.' + k;
+      if (k !== 'decor') it.tags = [...new Set((it.tags || []).concat(CRAFT.cats[k].tags))];
+    }
+    const C = state.contracts;
+    if (C) for (const c of (C.active || []).concat(...Object.values(C.boards || {}).map(b => (b && b.offers) || []))) if (c && c.cat) c.cat = foldCat(c.cat, '');
+    if (state.act && state.act.type === 'craft' && state.act.job) state.act.job.cat = foldCat(state.act.job.cat, state.act.job.idea || '');
+    if (state.skills && state.skills.craft) state.skills.craft.recent = (state.skills.craft.recent || []).map(k => foldCat(k, ''));
+  }
   function migrate(state) {
     if (state.v === 1) {               // 0.1.x saves: add the companion container
       state.companion = newCompanionState();
@@ -11742,6 +11774,7 @@ I18N.add('uk', {
     items(state);
     foldCond(state);   // 0.15.3
     for (const it of (state.items || [])) if (it.tags && it.tags.some(t => t in TAG_FOLD)) it.tags = foldTags(it.tags);   // 0.15.4
+    foldCats(state);   // 0.15.5
     skills(state);
     prog(state);   // 0.12.0: the captain's skills start from the save's history
     body(state);
@@ -11790,7 +11823,7 @@ I18N.add('uk', {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     STAT, TAG_STAT, itemStats, gearStats, statsText, skillEff, slotFor,
     BODY, KIT, FOOT, FOES, ROOM_FX, body, bodyView, wounded, buyKit, canBoard, boardShip, footAct, footActions, footView, newFoot, captainArms,
-    SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, scrapRepair, scrapRepairView, SCRAP, foldTags, TAG_FOLD, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
+    SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, scrapRepair, scrapRepairView, SCRAP, CAT_FOLD, foldCats, foldTags, TAG_FOLD, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
@@ -12234,7 +12267,7 @@ I18N.add('uk', {
       { role: 'system', content: `[TASK:CRAFTMAP] A space miner wants to make something at the ship's workbench. Map the idea onto ONE category from this list: ` +
         cats.map(k => k.key + ' (' + k.name + ')').join(', ') + `. ` +
         `Hand weapons, armour pieces, tools, packs and jewellery are fine to make. ` +
-        `Pick the most specific category: a bra, panties, stockings, a dress, a jacket, headwear, earrings, a bracelet or a piercing each have their own when listed; lingerie is a matching set or a bodysuit. ` +
+        `Pick the most specific category: a bra, panties, stockings, a dress, a jacket, headwear, earrings, a bracelet or a piercing each have their own when listed; lingerie is a matching set or a bodysuit; a lamp, a planter or a figurine is a decoration; a small handmade thing that fits no category is other. ` +
         `If the idea is impossible with handwork and these materials (a living being, a ship engine, explosives, food from metal, anything not a handmade thing a person can carry) answer {"impossible":true,"why":"<one short sentence, at most 15 words, in ${lang || 'English'}>"}. ` +
         `Answer with JSON only: {"cat":"<key>","tags":["<up to 3 words for its style or use, e.g. romantic, warm, glowing, cute, elegant, sturdy>"]}` },
       { role: 'user', content: `Idea: ${String(idea || '').slice(0, 300)}\nMaterials on the bench: ${materials.join(', ') || 'none'}` },
@@ -12330,18 +12363,15 @@ I18N.add('uk', {
     ['toy', 'sex toy|vibrator|dildo|toy for sex|adult toy|секс-іграшк|іграшк\\S* для сексу|доросл\\S* іграшк|вібратор|секс-игрушк|игрушк\\S* для секса|взросл\\S* игрушк|вибратор'],
     ['nightwear', 'nightgown|negligee|nightie|robe|пеньюар|нічн\\S* сороч|халат|ночн\\S* рубаш|нічнушк|ночнушк'],
     ['lingerie', 'lingerie|bra|panties|stocking|білизн|ліфчик|трусик|панчох|бельё|белье|лифчик|трусик|чулк'],
-    ['jewelry', 'ring|necklace|pendant|bracelet|earring|jewel|кільц|каблучк|намист|кулон|браслет|сережк|кольц|ожерель|серьг'],
     ['top', 'shirt|blouse|jacket|sweater|top|dress|сороч|блуз|куртк|светр|сукн|плаття|рубаш|кофт|платье'],
     ['bottom', 'pants|trousers|skirt|shorts|штан|спідниц|шорт|брюк|юбк'],
     ['shoes', 'shoe|boot|slipper|взутт|черевик|чобіт|тапоч|ботин|сапог|обув'],
     ['armor', 'armou?r|patch|plate|броня|латк|заплат|бронь'],
-    ['lamp', 'lamp|light|nightlight|лампа|світильн|нічник|светильник|ночник'],
-    ['planter', 'planter|pot|vase|garden|вазон|горщик|горшок|ваз'],
     ['musicbox', 'music box|musicbox|melody|музичн|шкатулк|музыкальн'],
     ['droneparts', 'drone|дрон'],
     ['treat', 'cake|cookie|pie|treat|candy|snack|торт|печиво|пиріг|цукерк|пирог|печенье|конфет|ласощ'],
-    ['sculpture', 'statue|figure|toy|sculpt|doll|фігурк|статуе|іграшк|скульпт|игрушк|фигурк'],
-    ['decor', 'decor|ornament|wall|frame|прикрас|рамк|декор|украшен'],
+    // 0.15.5: lamp, planter and sculpture are one decoration (the material decides); jewellery by its own kind above
+    ['decor', 'decor|ornament|wall|frame|прикрас|рамк|декор|украшен|lamp|light|nightlight|лампа|світильн|нічник|светильник|ночник|planter|\\bpot\\b|vase|garden|вазон|горщик|горшок|ваз|statue|figure|toy|sculpt|doll|фігурк|статуе|іграшк|скульпт|игрушк|фигурк'],
   ];
   function stubCraftMap(idea, catKeys) {
     const t = String(idea || '').toLowerCase();
@@ -12351,7 +12381,7 @@ I18N.add('uk', {
       if (catKeys.includes(cat)) return { cat, tags: /romant|романт/.test(t) ? ['romantic'] : [] };
       if (['toy', 'nightwear', 'lingerie', 'nipplepierce', 'intimatepierce'].includes(cat)) return { impossible: true, why: 'that needs adult content (18+) switched on' };   // adult-only, and 18+ is off
     }
-    return { cat: catKeys.includes('sculpture') ? 'sculpture' : catKeys[0], tags: [] };
+    return { cat: catKeys.includes('other') ? 'other' : catKeys[0], tags: [] };   // 0.15.5: what fits nothing is made as Other
   }
 
   // ---------- 0.10.1: a short exchange with a person at a station (one line each) ----------
@@ -14647,7 +14677,7 @@ function crewCard() {
 }
 // ---------- inventory (0.6.0): one screen, three tabs; things find their place by themselves ----------
 let invTab = 'hold', invKind = 'all';
-const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo' };
+const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo', other: 'Other' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
 // 0.11.1: what "sell everything" leaves in the hold
 function scrapBtn(run) { const v = SD.scrapRepairView(state); return button('Patch hull with scrap', () => run('scrapRepair'), why('scrapRepair'), { sub: v.n ? `+${v.pts} hull · ${v.n} scrap` : 'hull intact' }); }   // 0.15.4
@@ -14676,6 +14706,7 @@ function inventoryCard() {
     if (invTab === 'mine' && x.shop && !x.crafted && typeof giveGift === 'function') btn += button('Give', () => { giveGift(x.shop); renderShip(); }, why('giveItem', x.shop), { sub: herName });
     else if (invTab !== 'hers' && !x.ore && typeof giveThingUI === 'function') btn += button('Give', () => { giveThingUI(x.id); renderShip(); }, why('giveThing', x.id), { sub: herName });
     if (invTab === 'mine' && x.decor) btn += button(x.placed ? 'Take down' : 'Put on display', () => invAct('placeDecor', x.id), why('placeDecor', x.id), { sub: x.placed ? 'on display' : 'makes the ship cosier' });
+    if (invTab === 'mine' && x.other) btn += discardBtn(x);   // 0.15.5: an Other thing can be thrown away
     if (x.crafted && !x.named) btn += button('Name it', () => nameCraft(x.id), null, { sub: 'ask the AI' });
     let qrow = '';
     if (invTab !== 'hers') {

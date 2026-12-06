@@ -2330,6 +2330,12 @@ I18N.add('ru', {
  "No scrap in the hold.": "В трюме нет лома.",
  "Out in space this needs Engineering {#n} (or dock at a station).": "В космосе для этого нужна Инженерия {n} (или пристыкуйся к станции)."
 });
+// 0.15.5 categories
+I18N.add('ru', {
+ "Other": "Другое",
+ "other thing": "другая вещь",
+ "cosy": "уют"
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4471,4 +4477,10 @@ I18N.add('uk', {
  "Emergency patches used {#n} scrap.": "Аварійні латки забрали {n} брухту.",
  "No scrap in the hold.": "У трюмі немає брухту.",
  "Out in space this needs Engineering {#n} (or dock at a station).": "У космосі для цього потрібна Інженерія {n} (або пристикуйся до станції)."
+});
+// 0.15.5 categories
+I18N.add('uk', {
+ "Other": "Інше",
+ "other thing": "інша річ",
+ "cosy": "затишок"
 });

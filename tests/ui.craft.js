@@ -20,7 +20,7 @@ const C = require('../src/companion.js');
   for (let seed = 31; ; seed++) {
     s = make(seed);
     const t = SD.deserialize(SD.serialize(s)), ids = t.items.map(x => x.id);
-    SD.startCraft(t, { cat: 'lamp', stackIds: ids });
+    SD.startCraft(t, { cat: 'decor', stackIds: ids });
     if (t.act && t.act.job.outcome !== 'fail') break;
   }
   let browser;
@@ -43,7 +43,7 @@ const C = require('../src/companion.js');
   await bench().locator('button', { hasText: /^Plan it/ }).click();
   await page.waitForFunction(() => document.querySelector('#view-ship').innerText.includes('It will be'), null, { timeout: 5000 }).catch(() => errors.push('no plan'));
   const plan = await bench().textContent();
-  for (const x of ['It will be: lamp', 'Uses:', 'Chance', 'epic']) if (!plan.includes(x)) errors.push('plan lacks: ' + x);
+  for (const x of ['It will be: decoration', 'Uses:', 'Chance', 'epic']) if (!plan.includes(x)) errors.push('plan lacks: ' + x);
   await page.screenshot({ path: 'shots/craft-plan.png', fullPage: true });
 
   // craft: the game time runs (about a minute of game time at 10 ticks a second of real time)
@@ -62,7 +62,7 @@ const C = require('../src/companion.js');
   const back = end.items.filter(x => x.def.startsWith('mat.')).length;
   if (!made && !back) errors.push('neither a thing nor materials back');
   if (made && !(made.owner === 'captain' && made.tags.includes('handmade') && made.tags.includes('glowing'))) errors.push('the thing is wrong: ' + JSON.stringify(made));
-  if (!end.companion.events.some(e => e.type === 'crafted' && /🛠 Craft \(lamp\)/.test(e.note || ''))) errors.push('no roll line for the chat');
+  if (!end.companion.events.some(e => e.type === 'crafted' && /🛠 Craft \(decoration\)/.test(e.note || ''))) errors.push('no roll line for the chat');
   if (made) {
     await page.click('nav button[data-view="ship"]'); await page.waitForTimeout(150);
     await page.locator('#view-ship button', { hasText: /^Mine/ }).click(); await page.waitForTimeout(150);

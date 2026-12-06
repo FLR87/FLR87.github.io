@@ -1751,11 +1751,11 @@ test('0.7.0: the code checks the materials by tags; missing ones are named; adul
   v = SD.craftPlanView(s, { cat: 'top', stackIds: [silk.id] });
   assert.ok(v.ok, v.reason);
   assert.deepStrictEqual(v.use.map(u => u.qty), [2]);
-  v = SD.craftPlanView(s, { cat: 'lamp', stackIds: [elec.id] });
-  assert.ok(!v.ok && v.missing.some(m => m.tags.includes('glowing')), 'a lamp needs something that glows');
+  v = SD.craftPlanView(s, { cat: 'musicbox', stackIds: [elec.id] });
+  assert.ok(!v.ok && v.missing.some(m => m.tags.includes('metal')), 'a music box needs metal');
   const lum = mat(s, 'luminite', 1);
-  v = SD.craftPlanView(s, { cat: 'lamp', stackIds: [elec.id, lum.id] });
-  assert.ok(v.ok && v.rarity >= 2 && v.dc > SD.CRAFT.cats.lamp.dc, 'rare materials: a rarer result and a harder roll');
+  v = SD.craftPlanView(s, { cat: 'decor', stackIds: [elec.id, lum.id] });
+  assert.ok(v.ok && v.rarity >= 2 && v.dc > SD.CRAFT.cats.decor.dc, 'rare materials: a rarer result and a harder roll');
   assert.ok(v.tags.includes('glowing') && v.tags.includes('handmade'));
   assert.ok(!SD.craftPlanView(s, { cat: 'lingerie', stackIds: [silk.id] }).ok, 'lingerie needs 18+');
   s.companion.settings.adult = true;
@@ -1815,12 +1815,12 @@ test('0.7.0: not while busy or in an encounter; the skill grows less for the sam
   const s = benchAt(3);
   const a = mat(s, 'scrap', 5);
   s.act = { type: 'drill', elapsed: 0, duration: 5 };
-  assert.ok(!SD.startCraft(s, { cat: 'sculpture', stackIds: [a.id] }).ok);
+  assert.ok(!SD.startCraft(s, { cat: 'decor', stackIds: [a.id] }).ok);
   s.act = null; s.encounter = { stage: 'open' };
-  assert.ok(!SD.startCraft(s, { cat: 'sculpture', stackIds: [a.id] }).ok);
+  assert.ok(!SD.startCraft(s, { cat: 'decor', stackIds: [a.id] }).ok);
   s.encounter = null;
   const gains = [];
-  for (let i = 0; i < 3; i++) { const x0 = SD.craftView(s).xp; SD.startCraft(s, { cat: 'sculpture', stackIds: [s.items.find(x => x.def === 'mat.scrap').id] }); craftUntil(s); gains.push(SD.craftView(s).xp - x0); }
+  for (let i = 0; i < 3; i++) { const x0 = SD.craftView(s).xp; SD.startCraft(s, { cat: 'decor', stackIds: [s.items.find(x => x.def === 'mat.scrap').id] }); craftUntil(s); gains.push(SD.craftView(s).xp - x0); }
   assert.ok(gains[2] < gains[0], 'diminishing: ' + gains);
   const it = s.items.find(x => x.unique);
   if (it) {
@@ -1890,22 +1890,22 @@ test('0.7.1: something too intimate for the stage is given back (a little trust 
 
 test('0.7.1: decor on display makes the ship cosy and eases her stress while time runs; her decor counts; six places', () => {
   const s = benchAt(10);
-  const lamp = craftThing(s, 'lamp', { rarity: 2, tags: ['decor', 'glowing', 'cosy', 'handmade'] });
+  const lamp = craftThing(s, 'decor', { rarity: 2, tags: ['decor', 'glowing', 'cosy', 'handmade'] });
   assert.strictEqual(SD.cosiness(s), 0);
   assert.ok(SD.placeDecor(s, lamp.id).ok && SD.cosiness(s) === 1 + 2 + 1 + 1);
   const top = craftThing(s, 'top');
   assert.ok(!SD.placeDecor(s, top.id).ok, 'clothes are not decor');
-  for (let i = 0; i < 5; i++) SD.placeDecor(s, craftThing(s, 'sculpture').id);
-  assert.ok(!SD.placeDecor(s, craftThing(s, 'sculpture').id).ok, 'six places');
+  for (let i = 0; i < 5; i++) SD.placeDecor(s, craftThing(s, 'decor').id);
+  assert.ok(!SD.placeDecor(s, craftThing(s, 'decor').id).ok, 'six places');
   assert.ok(SD.cosiness(s) <= SD.DECOR.cosyMax);
   // stress eases while game time runs
   const a = benchAt(11), b = benchAt(11);
   for (const g of [a, b]) g.companion.cond = { energy: 80, stress: 60 };
-  for (let i = 0; i < 4; i++) SD.placeDecor(a, craftThing(a, 'lamp', { rarity: 2, tags: ['decor', 'glowing', 'cosy', 'handmade'] }).id);
+  for (let i = 0; i < 4; i++) SD.placeDecor(a, craftThing(a, 'decor', { rarity: 2, tags: ['decor', 'glowing', 'cosy', 'handmade'] }).id);
   for (const g of [a, b]) { g.act = { type: 'wait', elapsed: 0, duration: 1e9 }; run(g, 60); }
   assert.ok(a.companion.cond.stress < b.companion.cond.stress, `${a.companion.cond.stress} < ${b.companion.cond.stress}`);
   // her gifted decor sits in her cabin and counts
-  const c = benchAt(12); c.time = 5000; const sc = craftThing(c, 'sculpture');
+  const c = benchAt(12); c.time = 5000; const sc = craftThing(c, 'decor');
   SD.giveThing(c, sc.id);
   assert.ok(SD.cosiness(c) > 0 && SD.decorItems(c).length === 1);
 });
@@ -1922,7 +1922,7 @@ test('0.7.1: a drone part given to her helps her drones a little (capped)', () =
 // ---------- 0.8.0: equipment ----------
 test('0.8.0: the captain wears his own clothes by slot; giving or selling a worn thing takes it off', () => {
   const s = benchAt(20); s.time = 5000;
-  const top = craftThing(s, 'top'), top2 = craftThing(s, 'top'), sculpt = craftThing(s, 'sculpture');
+  const top = craftThing(s, 'top'), top2 = craftThing(s, 'top'), sculpt = craftThing(s, 'decor');
   assert.ok(!SD.wearItem(s, sculpt.id).ok, 'a sculpture is not worn');
   assert.ok(SD.wearItem(s, top.id).ok && SD.wardrobe(s).captain.top === top.id);
   assert.ok(SD.wearItem(s, top2.id).ok && SD.wardrobe(s).captain.top === top2.id, 'one thing per slot');
@@ -3633,9 +3633,9 @@ test('0.14.0 (owner 05.12): more slots as in life — a bra and panties together
   const bra = mk('lingerie', 'Мереживний бюстгальтер', 'чорний, з кристалами'), pan = mk('lingerie', 'Lace panties', 'black lace'), set = mk('lingerie', 'Silk Whisper', 'black silk lingerie');
   const body = mk('lingerie', 'Night bodysuit', 'a sheer black bodysuit'), st = mk('shoes', 'Панчохи з кришталем', 'напівпрозорі'), boots = mk('shoes', 'Dock Boots', 'grey work boots');
   const dress = mk('top', 'Evening gown', 'a long blue evening dress'), jacket = mk('top', 'Flight jacket', 'a teal flight jacket'), tee = mk('top', 'Band tee', 'a faded band t-shirt');
-  const shorts = mk('bottom', 'Denim shorts', 'short denim shorts'), ear = mk('jewelry', 'Сережки-зірочки', 'маленькі срібні зірочки'), brace = mk('jewelry', 'Copper bracelet', 'a twisted copper bracelet');
-  const pend = mk('jewelry', 'Crystal pendant', 'a crystal on a chain'), navel = mk('jewelry', 'Navel piercing', 'a small silver navel barbell');
-  const nip = mk('jewelry', 'Nipple rings', 'two thin silver nipple piercing rings'), clit = mk('jewelry', 'Hood piercing', 'a tiny gold clit hood piercing');
+  const shorts = mk('bottom', 'Denim shorts', 'short denim shorts'), ear = mk('earrings', 'Сережки-зірочки', 'маленькі срібні зірочки'), brace = mk('bracelet', 'Copper bracelet', 'a twisted copper bracelet');
+  const pend = mk('amulet', 'Crystal pendant', 'a crystal on a chain'), navel = mk('amulet', 'Navel piercing', 'a small silver navel barbell');
+  const nip = mk('amulet', 'Nipple rings', 'two thin silver nipple piercing rings'), clit = mk('amulet', 'Hood piercing', 'a tiny gold clit hood piercing');
   const sl = x => SD.slotsOf(x).join('+');
   assert.deepStrictEqual([bra, pan, set, body, st, boots, dress, jacket, tee, shorts, ear, brace, pend, navel, nip, clit].map(sl),
     ['bra', 'panties', 'bra+panties', 'bra+panties', 'legs', 'feet', 'top+bottom', 'outer', 'top', 'bottom', 'ears', 'wrist', 'neck', 'piercing', 'nipples', 'intimate']);
@@ -3663,7 +3663,7 @@ test('0.14.0 (owner 05.12): more slots as in life — a bra and panties together
   assert.deepStrictEqual(SD.stripPieces(s, 'her').map(p => p.name), ['Сережки-зірочки', 'Copper bracelet', 'Crystal pendant', 'Dock Boots', 'Flight jacket', 'Evening gown', 'Панчохи з кришталем', 'Silk Whisper']);
   assert.deepStrictEqual(SD.stripPieces(s, 'you').map(p => p.slot), ['feet', 'top', 'bottom', 'panties'], 'his basics: no bra');
   // the captain: an intimate piercing needs 18+
-  const cap = mk('jewelry', 'Nipple bar', 'a steel nipple piercing barbell', 'captain');
+  const cap = mk('amulet', 'Nipple bar', 'a steel nipple piercing barbell', 'captain');
   assert.ok(!SD.wearItem(s, cap.id).ok);
   s.companion.settings.adult = true; assert.ok(SD.wearItem(s, cap.id).ok && SD.wardrobe(s).captain.nipples === cap.id);
   // an old save: the set in «underwear», stockings in «feet», a dress in «top» over shorts — moved on load
@@ -3711,7 +3711,7 @@ test('0.14.10 (owner 05.12): now and then a ready-made thing among the finds —
   for (const f of w) {
     assert.ok(f.it && f.it.unique && f.it.owner === 'captain' && f.it.origin === 'found' && f.it.value <= 40 && f.it.en && f.it.en.looks, JSON.stringify(f));
     assert.ok(!SD.itemTagsOf(f.it).includes('explicit') && !['bra', 'panties', 'lingerie', 'nightwear'].includes(f.it.def.slice(6)), 'no intimate thing without 18+');
-    assert.ok(SD.slotOf(f.it), 'something to wear or carry: ' + f.name);
+    assert.ok(SD.slotOf(f.it) || SD.ITEM_DEFS[f.it.def].kind === 'other', 'something to wear or carry: ' + f.name);
   }
   assert.ok(!w.some(f => f.name === "Raider's knife"), 'a raider\'s knife comes from pirates');
   const a = run(true, 'pirates', 900);
@@ -4976,6 +4976,30 @@ test('0.15.4 tags: organic, ice and energy are gone; old things fold on load', (
   const it = s.items.find(x => x.def === 'mat.scrap'); it.tags = ['metal', 'energy', 'organic'];
   const back = SD.deserialize(SD.serialize(s));
   assert.deepStrictEqual(back.items.find(x => x.def === 'mat.scrap').tags, ['metal', 'conductive']);
+});
+
+test('0.15.5 categories: lamp / planter / sculpture are decorations, generic jewellery goes to its slot, an Other thing; a cosy ship helps her rolls', () => {
+  for (const k of ['jewelry', 'lamp', 'planter', 'sculpture']) assert.ok(!SD.CRAFT.cats[k], k);
+  assert.ok(!SD.OUTFIT.slots.includes('accessory'));
+  const s = SD.newGame(51); s.companion.stage = 'close';
+  const old = (cat, name, owner) => { const it = SD.addItem(s, 'craft.decor', 1, { unique: true, origin: 'crafted', owner: owner || 'captain', q: 2, rarity: 1, value: 30, name, tags: ['jewellery', 'handmade'], named: true }); it.def = 'craft.' + cat; return it; };
+  const lamp = old('lamp', 'Glowworm'), ear = old('jewelry', 'Star earrings', 'her'), pend = old('jewelry', 'Old charm', 'her'), ring = old('jewelry', 'Iron ring');
+  SD.wardrobe(s).her.accessory = pend.id;
+  s.contracts = { seq: 1, boards: {}, active: [{ id: 'c1', type: 'order', cat: 'sculpture' }], done: 0, failed: 0, rep: {} };
+  const b = SD.deserialize(SD.serialize(s)), by = id => b.items.find(x => x.id === id);
+  assert.deepStrictEqual([lamp, ear, pend, ring].map(x => by(x.id).def), ['craft.decor', 'craft.earrings', 'craft.amulet', 'craft.ring']);
+  assert.strictEqual(SD.wardrobe(b).her.neck, pend.id, 'the worn pendant moves to the neck');
+  assert.ok(!('accessory' in SD.wardrobe(b).her));
+  assert.strictEqual(b.contracts.active[0].cat, 'decor');
+  // Other: made from anything, never worn, can be displayed and thrown away
+  const o = SD.addItem(s, 'craft.other', 1, { unique: true, origin: 'crafted', owner: 'captain', q: 2, rarity: 0, value: 10, name: 'Odd thing', tags: ['handmade'] });
+  assert.ok(!SD.wearItem(s, o.id).ok);
+  assert.ok(SD.placeDecor(s, o.id).ok);
+  SD.placeDecor(s, o.id); assert.ok(SD.discardThing(s, o.id).ok);
+  assert.deepStrictEqual(SD.itemStats(Object.assign({}, o, { def: 'craft.other' })), {});
+  // a cosy ship: +1 to her comfort / request rolls
+  for (let i = 0; i < 4; i++) SD.placeDecor(s, SD.addItem(s, 'craft.decor', 1, { unique: true, origin: 'crafted', owner: 'captain', q: 2, rarity: 1, value: 30, name: 'D' + i, tags: ['decor', 'cosy', 'handmade'] }).id);
+  assert.ok(SD.cosiness(s) >= SD.DECOR.cosyRoll);
 });
 
 for (const [name, fn] of tests) {

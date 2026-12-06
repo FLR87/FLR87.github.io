@@ -1421,7 +1421,7 @@ function crewCard() {
 }
 // ---------- inventory (0.6.0): one screen, three tabs; things find their place by themselves ----------
 let invTab = 'hold', invKind = 'all';
-const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo' };
+const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo', other: 'Other' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
 // 0.11.1: what "sell everything" leaves in the hold
 function scrapBtn(run) { const v = SD.scrapRepairView(state); return button('Patch hull with scrap', () => run('scrapRepair'), why('scrapRepair'), { sub: v.n ? `+${v.pts} hull · ${v.n} scrap` : 'hull intact' }); }   // 0.15.4
@@ -1450,6 +1450,7 @@ function inventoryCard() {
     if (invTab === 'mine' && x.shop && !x.crafted && typeof giveGift === 'function') btn += button('Give', () => { giveGift(x.shop); renderShip(); }, why('giveItem', x.shop), { sub: herName });
     else if (invTab !== 'hers' && !x.ore && typeof giveThingUI === 'function') btn += button('Give', () => { giveThingUI(x.id); renderShip(); }, why('giveThing', x.id), { sub: herName });
     if (invTab === 'mine' && x.decor) btn += button(x.placed ? 'Take down' : 'Put on display', () => invAct('placeDecor', x.id), why('placeDecor', x.id), { sub: x.placed ? 'on display' : 'makes the ship cosier' });
+    if (invTab === 'mine' && x.other) btn += discardBtn(x);   // 0.15.5: an Other thing can be thrown away
     if (x.crafted && !x.named) btn += button('Name it', () => nameCraft(x.id), null, { sub: 'ask the AI' });
     let qrow = '';
     if (invTab !== 'hers') {

@@ -2140,3 +2140,9 @@ I18N.add('ru', {
  "No scrap in the hold.": "В трюме нет лома.",
  "Out in space this needs Engineering {#n} (or dock at a station).": "В космосе для этого нужна Инженерия {n} (или пристыкуйся к станции)."
 });
+// 0.15.5 categories
+I18N.add('ru', {
+ "Other": "Другое",
+ "other thing": "другая вещь",
+ "cosy": "уют"
+});

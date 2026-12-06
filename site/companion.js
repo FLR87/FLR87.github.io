@@ -403,7 +403,7 @@
       { role: 'system', content: `[TASK:CRAFTMAP] A space miner wants to make something at the ship's workbench. Map the idea onto ONE category from this list: ` +
         cats.map(k => k.key + ' (' + k.name + ')').join(', ') + `. ` +
         `Hand weapons, armour pieces, tools, packs and jewellery are fine to make. ` +
-        `Pick the most specific category: a bra, panties, stockings, a dress, a jacket, headwear, earrings, a bracelet or a piercing each have their own when listed; lingerie is a matching set or a bodysuit. ` +
+        `Pick the most specific category: a bra, panties, stockings, a dress, a jacket, headwear, earrings, a bracelet or a piercing each have their own when listed; lingerie is a matching set or a bodysuit; a lamp, a planter or a figurine is a decoration; a small handmade thing that fits no category is other. ` +
         `If the idea is impossible with handwork and these materials (a living being, a ship engine, explosives, food from metal, anything not a handmade thing a person can carry) answer {"impossible":true,"why":"<one short sentence, at most 15 words, in ${lang || 'English'}>"}. ` +
         `Answer with JSON only: {"cat":"<key>","tags":["<up to 3 words for its style or use, e.g. romantic, warm, glowing, cute, elegant, sturdy>"]}` },
       { role: 'user', content: `Idea: ${String(idea || '').slice(0, 300)}\nMaterials on the bench: ${materials.join(', ') || 'none'}` },
@@ -499,18 +499,15 @@
     ['toy', 'sex toy|vibrator|dildo|toy for sex|adult toy|секс-іграшк|іграшк\\S* для сексу|доросл\\S* іграшк|вібратор|секс-игрушк|игрушк\\S* для секса|взросл\\S* игрушк|вибратор'],
     ['nightwear', 'nightgown|negligee|nightie|robe|пеньюар|нічн\\S* сороч|халат|ночн\\S* рубаш|нічнушк|ночнушк'],
     ['lingerie', 'lingerie|bra|panties|stocking|білизн|ліфчик|трусик|панчох|бельё|белье|лифчик|трусик|чулк'],
-    ['jewelry', 'ring|necklace|pendant|bracelet|earring|jewel|кільц|каблучк|намист|кулон|браслет|сережк|кольц|ожерель|серьг'],
     ['top', 'shirt|blouse|jacket|sweater|top|dress|сороч|блуз|куртк|светр|сукн|плаття|рубаш|кофт|платье'],
     ['bottom', 'pants|trousers|skirt|shorts|штан|спідниц|шорт|брюк|юбк'],
     ['shoes', 'shoe|boot|slipper|взутт|черевик|чобіт|тапоч|ботин|сапог|обув'],
     ['armor', 'armou?r|patch|plate|броня|латк|заплат|бронь'],
-    ['lamp', 'lamp|light|nightlight|лампа|світильн|нічник|светильник|ночник'],
-    ['planter', 'planter|pot|vase|garden|вазон|горщик|горшок|ваз'],
     ['musicbox', 'music box|musicbox|melody|музичн|шкатулк|музыкальн'],
     ['droneparts', 'drone|дрон'],
     ['treat', 'cake|cookie|pie|treat|candy|snack|торт|печиво|пиріг|цукерк|пирог|печенье|конфет|ласощ'],
-    ['sculpture', 'statue|figure|toy|sculpt|doll|фігурк|статуе|іграшк|скульпт|игрушк|фигурк'],
-    ['decor', 'decor|ornament|wall|frame|прикрас|рамк|декор|украшен'],
+    // 0.15.5: lamp, planter and sculpture are one decoration (the material decides); jewellery by its own kind above
+    ['decor', 'decor|ornament|wall|frame|прикрас|рамк|декор|украшен|lamp|light|nightlight|лампа|світильн|нічник|светильник|ночник|planter|\\bpot\\b|vase|garden|вазон|горщик|горшок|ваз|statue|figure|toy|sculpt|doll|фігурк|статуе|іграшк|скульпт|игрушк|фигурк'],
   ];
   function stubCraftMap(idea, catKeys) {
     const t = String(idea || '').toLowerCase();
@@ -520,7 +517,7 @@
       if (catKeys.includes(cat)) return { cat, tags: /romant|романт/.test(t) ? ['romantic'] : [] };
       if (['toy', 'nightwear', 'lingerie', 'nipplepierce', 'intimatepierce'].includes(cat)) return { impossible: true, why: 'that needs adult content (18+) switched on' };   // adult-only, and 18+ is off
     }
-    return { cat: catKeys.includes('sculpture') ? 'sculpture' : catKeys[0], tags: [] };
+    return { cat: catKeys.includes('other') ? 'other' : catKeys[0], tags: [] };   // 0.15.5: what fits nothing is made as Other
   }
 
   // ---------- 0.10.1: a short exchange with a person at a station (one line each) ----------

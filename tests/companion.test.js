@@ -773,7 +773,7 @@ test('classifier: a confession that starts with "you\'re right" is intimacy word
 test('0.7.0: the workbench calls: the model maps an idea onto a known category or says it is impossible; names pass the safety filter', async () => {
   const SDk = SD.craftView(SD.newGame(1)).cats, keys = SDk.map(c => c.key);
   assert.ok(/\[TASK:CRAFTMAP\]/.test(C.craftMapPrompt('a lamp', ['Electronics ×1'], SDk)[0].content));
-  assert.deepStrictEqual(C.parseCraftMap('{"cat":"lamp","tags":["warm","Bad Tag!"]}', keys), { cat: 'lamp', tags: ['warm'] });
+  assert.deepStrictEqual(C.parseCraftMap('{"cat":"decor","tags":["warm","Bad Tag!"]}', keys), { cat: 'decor', tags: ['warm'] });
   assert.ok(C.parseCraftMap('{"cat":"spaceship"}', keys).error, 'unknown category');
   assert.ok(C.parseCraftMap('{"impossible":true,"why":"alive"}', keys).impossible);
   // owner's bug report: the reason was cut mid-sentence ("…; it's a personal device, and")
@@ -787,7 +787,8 @@ test('0.7.0: the workbench calls: the model maps an idea onto a known category o
   const llm = { async complete(msgs) { return { text: msgs[0].content.startsWith('[TASK:CRAFTMAP]') ? 'no json here' : '{"name":"Glowworm","desc":"d","looks":"l"}', cost: 0 }; } };
   const comp = C.create({ character: C.defaultCharacter(), memory: C.newMemory(), settings: { lang: 'Ukrainian' }, llm });
   const r = await comp.craftPlan('зробити нічник', ['Electronics ×1'], SDk);
-  assert.ok(r.cat === 'lamp' && r.guessed, 'a broken answer falls back to keywords');
+  assert.ok(r.cat === 'decor' && r.guessed, 'a broken answer falls back to keywords');
+  assert.strictEqual((await comp.craftPlan('a strange little thing', [], SDk)).cat, 'other', '0.15.5: an idea that fits nothing is made as Other');
   assert.strictEqual((await comp.craftName({ catName: 'lamp', materials: ['Electronics'], q: 2, tags: [] })).result.name, 'Glowworm');
   assert.ok(/Write in Ukrainian/.test(C.craftNamePrompt({ catName: 'lamp', materials: [], q: 2, tags: [] }, 'Ukrainian')[0].content));
 });
