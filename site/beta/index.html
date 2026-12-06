@@ -269,6 +269,7 @@ input[type=range]{padding:0}
 .item.inv .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .item.inv .qty{color:var(--accent)}
 .item.inv .t2{font-size:12px;color:var(--dim)}
+.item.inv .cmp.better{color:#6fcf8f}.item.inv .cmp.worse{color:#e07a6a}.item.inv .cmp.mixed{color:#d9b860}
 .item.inv .act{display:flex;flex-direction:column;gap:6px}
 .item.inv .act button{min-width:96px}
 .ward .zh button.zbtn{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:8px;font-weight:600}
@@ -357,10 +358,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.17.3.267"></script>
-<script src="logic.js?v=0.17.3.267"></script>
-<script src="companion.js?v=0.17.3.267"></script>
-<script src="avatar.js?v=0.17.3.267"></script>
+<script src="i18n.js?v=0.17.4.268"></script>
+<script src="logic.js?v=0.17.4.268"></script>
+<script src="companion.js?v=0.17.4.268"></script>
+<script src="avatar.js?v=0.17.4.268"></script>
 <script>
 (function () {
 'use strict';
@@ -538,6 +539,8 @@ function handle(events) {
       case 'together': sys(`Time together: ${e.name}.`); if (e.scene && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
       case 'herDressed': sys(`${cs().character ? cs().character.name : 'She'} changed into ${e.names.join(', ')}.`); break;
       case 'dressed': sys(`You put on ${e.name}.`); break;
+      case 'rareThing': sys(`✦ A ${e.rarity} find (${e.tier}): ${e.name}` + (e.stats && e.stats.length ? ' · ' + e.stats.join(' · ') : '')); break;   // 0.17.4
+      case 'scrapped': sys(`Broken down: ${e.name} → ${e.scrap} scrap.`); break;
       case 'discarded': sys(e.worn ? `Thrown away: ${e.name}. She changed ${e.into === 'usual' ? 'back into her usual clothes' : e.into ? 'into ' + e.into : 'out of it'}.` : `Thrown away: ${e.name}.`); break;
       case 'undressed': sys(`You took off ${e.name}.`); break;
       case 'decor': sys(e.placed ? `On display: ${e.name}.` : `Taken down: ${e.name}.`); break;
@@ -1458,7 +1461,7 @@ function inventoryCard() {
     `<button class="chip${invKind === k ? ' on' : ''}" data-h="${(() => { const id = 'k' + Math.random().toString(36).slice(2, 8); handlers[id] = pick(invTab, k); return id; })()}">${esc(k === 'all' ? 'All' : KIND_LABEL[k] || k)}</button>`).join('') + `</div>`;
   if (!shown.length) h += `<p style="margin-top:8px">${invTab === 'hold' ? 'The hold is empty.' : invTab === 'mine' ? 'Your locker is empty. Station → Shop.' : 'Nothing of hers yet. Gifts she keeps show up here.'}</p>`;
   for (const x of shown) {
-    const info = [x.rarityName].concat(x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.origin === 'found' ? ['found'] : [], x.crafted ? ['handmade'] : [], x.placed ? ['on display'] : [],
+    const info = [x.rarityName].concat(x.tier ? [x.tier] : [], x.stats && x.stats.length && x.origin === 'found' ? x.stats : [], x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.origin === 'found' ? ['found'] : [], x.crafted ? ['handmade'] : [], x.placed ? ['on display'] : [],
       x.keepsake ? ['keepsake'] : docked ? [`${x.value} cr/unit here`] : []).join(' · ');
     let btn = '';
     if (x.contract) { h += `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">under contract · Station → Contracts</div><div class="t2">${esc(x.desc || '')}</div></div></div></div>`; continue; }   // 0.10.0: someone else's crate
@@ -1576,6 +1579,14 @@ const statsSpan = list => list && list.length ? `<div class="t2">${list.map(x =>
 const WEAR_LABEL = { wearing: 'wearing it', later: 'for later', kept: 'not her style' };
 // 0.14.2: throw a thing away — a second tap within a few seconds confirms
 let discardArm = null;
+// 0.17.4: a spare thing against what is worn there, and break it down for scrap (double tap)
+const CMP_MARK = { better: '▲ better', worse: '▼ worse', mixed: '⇅ mixed', same: '= same' };
+const cmpSpan = x => x.cmp && x.cmp !== 'same' ? `<div class="t2 cmp ${x.cmp}"><span>${CMP_MARK[x.cmp]}</span>${x.diff.length ? ': ' + x.diff.map(d => `<span>${esc(d)}</span>`).join(' · ') : ''}</div>` : '';
+let scrapArm = null;
+function scrapThingBtn(x) {
+  const armed = scrapArm && scrapArm.id === x.id && Date.now() - scrapArm.t < 5000;
+  return button(armed ? 'Tap again to break down' : 'Break down', () => { if (armed) { scrapArm = null; invAct('scrapThing', x.id); } else { scrapArm = { id: x.id, t: Date.now() }; renderShip(); } }, why('scrapThing', x.id), { cls: armed ? 'danger' : 'ghost', sub: `+${x.scrap} scrap` });
+}
 function discardBtn(x) {
   if (x.wearing || (x.wear === 'wearing' && !x.her)) return '';   // 0.14.4: her worn things can go too
   const armed = discardArm && discardArm.id === x.id && Date.now() - discardArm.t < 5000;
@@ -1598,8 +1609,9 @@ function wardrobeCard() {
     button(`<span data-notr>${her}</span>`, () => { wardSide = 'her'; renderShip(); }, null, { primary: isHer }) + `</div>`;
   if (isHer && o.danger) h += `<p class="t2">In danger: her work suit shows.</p>`;
   if (gear.length) h += `<p class="t2">Gear in all: ${gear.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>`;
-  const row = (x, sub, acts) => `<div class="item inv${x.slots && x.slots.length > 1 ? ' two' : ''}"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${sub}</div>${statsSpan(x.stats)}</div><div class="act">${acts}</div></div></div>`;
+  const row = (x, sub, acts) => `<div class="item inv${x.slots && x.slots.length > 1 ? ' two' : ''}"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${sub}</div>${statsSpan(x.stats)}${cmpSpan(x)}</div><div class="act">${acts}</div></div></div>`;
   let any = false;
+  const scrapOf = new Map(SD.inventoryView(state).mine.stacks.filter(x => x.scrap).map(x => [x.id, x.scrap]));
   for (const z of zones) {
     if (!z.on && !z.more && !z.empty.length) continue;
     any = true;
@@ -1614,7 +1626,7 @@ function wardrobeCard() {
     if (z.spare.length) h += `<div class="more">`;
     for (const x of sp) h += row(x, esc(slotLabel(x)) + (isHer ? ' · ' + esc(WEAR_LABEL[x.wear] || x.wear) : ''),
       (isHer ? button('Ask her to wear it', () => { invAct('askToWear', x.id); if (typeof maybeReact === 'function') maybeReact(true); }, why('askToWear', x.id), { sub: x.intimate ? 'an intimate ask: dice' : 'a request: dice' })
-        : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id))) + discardBtn(x));
+        : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id)) + (scrapOf.get(x.id) ? scrapThingBtn({ id: x.id, scrap: scrapOf.get(x.id) }) : '')) + discardBtn(x));
     if (z.spare.length > 3) h += button(wardAll[k] ? 'Show less ▴' : `+${z.spare.length - 3} more ▾`, () => { wardAll[k] = !wardAll[k]; renderShip(); }, null, { cls: 'ghost' });
     if (z.spare.length) h += `</div>`;
   }

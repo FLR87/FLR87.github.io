@@ -2474,6 +2474,38 @@ I18N.add('ru', {
 });
 I18N.add('ru', {"The hunter {x} lost your trail.": "Охотник {x} потерял твой след."});
 
+// 0.17.4: loot — rarity, compare, break down
+I18N.add('ru', {
+ "▲ better": "▲ лучше",
+ "▼ worse": "▼ хуже",
+ "⇅ mixed": "⇅ по-разному",
+ "Break down": "Разобрать",
+ "Tap again to break down": "Ещё раз — разобрать",
+ "+{#n} scrap": "+{n} лома",
+ "✦ A {x} find ({x}): {x}": "✦ Находка, {x} ({x}): {x}",
+ "Broken down: {x} → {#n} scrap.": "Разобрано: {x} → {n} лома.",
+ "That is not something to break down.": "Это не то, что можно разобрать.",
+ "No room in the hold for the scrap.": "В трюме нет места для лома.",
+ "Armour +{#n}": "Броня +{n}",
+ "Armour −{#n}": "Броня −{n}",
+ "Power +{#n}": "Сила +{n}",
+ "Power −{#n}": "Сила −{n}",
+ "Dodge +{#n}": "Уклонение +{n}",
+ "Dodge −{#n}": "Уклонение −{n}",
+ "Air +{#n}": "Воздух +{n}",
+ "Air −{#n}": "Воздух −{n}",
+ "Piloting +{#n}": "Пилотирование +{n}",
+ "Piloting −{#n}": "Пилотирование −{n}",
+ "Combat +{#n}": "Бой +{n}",
+ "Combat −{#n}": "Бой −{n}",
+ "Engineering +{#n}": "Инженерия +{n}",
+ "Engineering −{#n}": "Инженерия −{n}",
+ "Survey +{#n}": "Разведка +{n}",
+ "Survey −{#n}": "Разведка −{n}",
+ "Speechcraft +{#n}": "Красноречие +{n}",
+ "Speechcraft −{#n}": "Красноречие −{n}"
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -4758,3 +4790,35 @@ I18N.add('uk', {
 "{x}'s ship": "корабель {x}"
 });
 I18N.add('uk', {"The hunter {x} lost your trail.": "Мисливець {x} загубив твій слід."});
+
+// 0.17.4: loot — rarity, compare, break down
+I18N.add('uk', {
+ "▲ better": "▲ краще",
+ "▼ worse": "▼ гірше",
+ "⇅ mixed": "⇅ по-різному",
+ "Break down": "Розібрати",
+ "Tap again to break down": "Ще раз — розібрати",
+ "+{#n} scrap": "+{n} брухту",
+ "✦ A {x} find ({x}): {x}": "✦ Знахідка, {x} ({x}): {x}",
+ "Broken down: {x} → {#n} scrap.": "Розібрано: {x} → {n} брухту.",
+ "That is not something to break down.": "Це не те, що можна розібрати.",
+ "No room in the hold for the scrap.": "У трюмі немає місця для брухту.",
+ "Armour +{#n}": "Броня +{n}",
+ "Armour −{#n}": "Броня −{n}",
+ "Power +{#n}": "Сила +{n}",
+ "Power −{#n}": "Сила −{n}",
+ "Dodge +{#n}": "Ухилення +{n}",
+ "Dodge −{#n}": "Ухилення −{n}",
+ "Air +{#n}": "Повітря +{n}",
+ "Air −{#n}": "Повітря −{n}",
+ "Piloting +{#n}": "Пілотування +{n}",
+ "Piloting −{#n}": "Пілотування −{n}",
+ "Combat +{#n}": "Бій +{n}",
+ "Combat −{#n}": "Бій −{n}",
+ "Engineering +{#n}": "Інженерія +{n}",
+ "Engineering −{#n}": "Інженерія −{n}",
+ "Survey +{#n}": "Розвідка +{n}",
+ "Survey −{#n}": "Розвідка −{n}",
+ "Speechcraft +{#n}": "Красномовство +{n}",
+ "Speechcraft −{#n}": "Красномовство −{n}"
+});

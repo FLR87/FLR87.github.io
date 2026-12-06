@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.3.267';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.4.268';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -971,17 +971,44 @@
     if (!pool.length) return null;
     const t = pool[Math.floor(rnd() * pool.length)], C = CRAFT.cats[t.cat];
     const qr = rnd(), q = lootQ(qr, L.cond[0] + Math.floor(rnd() * (L.cond[1] - L.cond[0] + 1)));
-    const value = Math.max(3, Math.round((FOUND.value[0] + rnd() * (FOUND.value[1] - FOUND.value[0]) + depth * 2) * [0, 0.7, 1, 1.3][q]));
+    const rr = mulberry32(hash32(state.seed, 'rare', state.rng || 0)), tier = tierOf(depth);   // 0.17.4: own stream, the old rolls stay as they were
+    const rarity = C.slot ? rollRarity(rr, depth) : 0, props = rarity ? rollProps(rr, t.cat, rarity, tier) : null;
+    const value = Math.max(3, Math.round((FOUND.value[0] + rnd() * (FOUND.value[1] - FOUND.value[0]) + depth * 2) * [0, 0.7, 1, 1.3][q] * (1 + RARE.value * rarity) * (1 + RARE.tierValue * (tier - 1))));
     const def = 'craft.' + t.cat;
     if (full) return { def, qty: 1, name: t.name, left: true };
     const desc = source === 'pirates' ? 'Taken from a pirate ship.' : source === 'distress' ? 'Given by the crew you helped.' : 'Found in a wreck.';
-    addItem(state, def, 1, { unique: true, origin: 'found', owner: 'captain', q, rarity: 0, value, name: t.name, desc, looks: t.looks,
-      tags: C.tags.concat(t.tags), named: true, en: { name: t.name, desc, looks: t.looks } });
-    return { def, qty: 1, name: t.name };
+    const it = addItem(state, def, 1, Object.assign({ unique: true, origin: 'found', owner: 'captain', q, rarity, tier, value, name: t.name, desc, looks: t.looks,
+      tags: C.tags.concat(t.tags), named: true, en: { name: t.name, desc, looks: t.looks } }, props ? { props } : {}));
+    if (rarity >= RARE.react && it) prog(state).news.push({ type: 'rareThing', id: it.id, name: t.name, rarity: RARITY[rarity], tier: TIER.names[tier - 1],
+      stats: statsText(itemStats(it)), fact: `We found a ${RARITY[rarity]} ${t.name} out there.` });
+    return { def, qty: 1, name: t.name, rarity };
   }
   // 0.15.3: condition folded into quality — a find in poor shape (the source's wear roll under WORN_Q) is a step rougher
   const WORN_Q = 75;
   const lootQ = (qr, wear) => Math.max(1, (qr < LOOT_Q[0] ? 1 : qr < LOOT_Q[1] ? 2 : 3) - (wear < WORN_Q ? 1 : 0));
+  // 0.17.4: a thing found in the depths — a tier from where it was found (home T1, then a step every LOOT_TIER sectors),
+  // a rarity rolled on its own stream (deeper → rarer), and one random property per rarity step, from what its kind can carry.
+  // Only the code rolls it; she hears of a rare one (news rareThing).
+  const LOOT_TIER = 3;
+  const tierOf = depth => depth <= 0 ? 1 : Math.min(5, 1 + Math.ceil(depth / LOOT_TIER));
+  const RARE = { up: [0.25, 0.05, 0.6], rare: [0.05, 0.025], epic: [0.008, 0.01, 3], legend: [0.004, 7], react: 2, value: 0.5, tierValue: 0.25, chanceDepth: 0.1, chanceMax: 2, scrap: 1 };
+  function rollRarity(rnd, depth) {
+    const d = Math.max(0, depth), r = rnd();
+    const odds = [d >= RARE.legend[1] ? RARE.legend[0] * d : 0, d >= RARE.epic[2] ? RARE.epic[0] + RARE.epic[1] * d : 0, RARE.rare[0] + RARE.rare[1] * d, Math.min(RARE.up[2], RARE.up[0] + RARE.up[1] * d)];
+    let acc = 0;
+    for (let i = 0; i < odds.length; i++) { acc += odds[i]; if (r < acc) return 4 - i; }
+    return 0;
+  }
+  const PROP_POOL = ['speechcraft', 'dodge'];   // a kind that carries no stats of its own (a top, a dress) can still have a lucky property
+  function rollProps(rnd, cat, rarity, tier) {
+    const C = CRAFT.cats[cat] || {}, pool = C.takes && C.takes.length ? C.takes : PROP_POOL, out = {};
+    for (let i = 0; i < rarity; i++) {
+      const k = pool[Math.floor(rnd() * pool.length)];
+      const v = STAT[k] ? (k === 'air' ? 3 : 1) * (1 + Math.floor(tier / 2)) : Math.round(2 + tier * 1.5 * (0.7 + rnd() * 0.6));
+      out[k] = (out[k] || 0) + v;
+    }
+    return out;
+  }
   // Roll the finds of one source into the ship (hold / locker by template). What does not fit stays behind, and says so.
   function rollLoot(state, source, depth, picksScale) {
     const L = LOOT[source], rnd = () => roll(state), found = [], left = [];
@@ -1001,7 +1028,7 @@
       if (n - take) left.push({ def: e.def, qty: n - take });
     }
     const fc = FOUND.chance[source];   // 0.14.10: sometimes a ready-made thing
-    if (fc && rnd() < fc * Math.min(1.5, picksScale || 1)) { const t = foundThing(state, source, depth); if (t) (t.left ? left : found).push({ def: t.def, qty: 1, name: t.name }); }
+    if (fc && rnd() < fc * Math.min(1.5, picksScale || 1) * Math.min(RARE.chanceMax, 1 + RARE.chanceDepth * Math.max(0, depth))) { const t = foundThing(state, source, depth); if (t) (t.left ? left : found).push({ def: t.def, qty: 1, name: t.name }); }
     return { found: mergeFinds(found), left: mergeFinds(left) };
   }
   // a find by template merges with the same template; a unique thing (0.14.10) keeps its own name
@@ -1473,7 +1500,7 @@
     const stack = x => {
       const D = ITEM_DEFS[x.def] || {};
       return { id: x.id, def: x.def, name: itemName(x), desc: x.desc || D.desc || null, looks: x.looks || null, kind: D.kind, qty: x.qty, q: x.q, origin: x.origin, tags: itemTagsOf(x),
-        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x), other: (ITEM_DEFS[x.def] || {}).kind === 'other',
+        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], tier: x.tier ? TIER.names[x.tier - 1] : null, scrap: x.owner === 'captain' && slotOf(x) && !x.contract && !x.keepsake ? scrapOf(x) : 0, stats: statsText(itemStats(x)), keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x), other: (ITEM_DEFS[x.def] || {}).kind === 'other',
         value: D.ore ? price(state, D.ore) : itemPrice(state, x, 0), shop: D.shop || null, ore: D.ore || null, keep: D.ore ? keepOf(state, D.ore) : 0 };
     };
     const of = o => items(state).filter(x => x.owner === o).map(stack);
@@ -1884,11 +1911,12 @@
   const Q_MUL = [0, 0.75, 1, 1.25];
   function itemStats(x) {
     const D = ITEM_DEFS[x.def] || {}, C = D.craft ? CRAFT.cats[D.craft] : null;
-    if (!C || !C.takes) return {};
-    const tags = itemTagsOf(x), raw = Object.assign({}, C.base || {});
-    for (const t of tags) for (const [k, v] of Object.entries(TAG_STAT[t] || {})) if (C.takes.includes(k)) raw[k] = (raw[k] || 0) + v;
+    if (!C || (!C.takes && !x.props)) return {};
+    const tags = itemTagsOf(x), raw = Object.assign({}, C.takes ? C.base || {} : {});
+    for (const t of tags) for (const [k, v] of Object.entries(TAG_STAT[t] || {})) if (C.takes && C.takes.includes(k)) raw[k] = (raw[k] || 0) + v;
     const mul = (Q_MUL[x.q || 2] + (x.master ? 0.25 : 0)) * (1 + 0.1 * itemRarity(x)), out = {};
     for (const [k, v] of Object.entries(raw)) { const n = Math.round(v * mul); if (n) out[k] = n; }
+    for (const [k, v] of Object.entries(x.props || {})) out[k] = (out[k] || 0) + v;   // 0.17.4: a find's own properties, flat
     if (C.pockets) out.pockets = C.pockets;
     return out;
   }
@@ -1966,11 +1994,36 @@
     { key: 'gear', name: 'Gear', slots: ['suit', 'helmet', 'hands', 'back', 'belt', 'weapon', 'offhand', 'tool'] },
   ];
   const zoneOf = sl => (WARD_ZONES.find(z => z.slots.includes(sl)) || WARD_ZONES[WARD_ZONES.length - 1]).key;
+  // 0.17.4: a spare thing against what is worn in its place(s): better / worse / mixed / same, and the difference per stat
+  function compareWorn(state, who, id) {
+    const it = items(state).find(x => x.id === id); if (!it) return {};
+    const W = wardrobe(state)[who] || {}, mine = itemStats(it), on = {};
+    for (const wid of new Set(slotsOf(it).map(sl => W[sl]).filter(Boolean))) {
+      const w = items(state).find(x => x.id === wid); if (w) for (const [k, v] of Object.entries(itemStats(w))) if (k !== 'pockets') on[k] = (on[k] || 0) + v;
+    }
+    const keys = Object.keys(STAT).concat(SKILL.list), diff = [];
+    let up = 0, down = 0;
+    for (const k of keys) { const d = (mine[k] || 0) - (on[k] || 0); if (!d) continue; d > 0 ? up++ : down++; diff.push(`${STAT[k] || SKILL.names[k]} ${d > 0 ? '+' : '−'}${Math.abs(d)}`); }
+    return { cmp: up && down ? 'mixed' : up ? 'better' : down ? 'worse' : 'same', diff };
+  }
+  // 0.17.4: break a thing of yours down for scrap (the hold takes it); never a worn thing, a keepsake or a crate
+  function scrapThing(state, itemId) {
+    const it = items(state).find(x => x.id === itemId && x.owner === 'captain');
+    if (!it || !slotOf(it) || it.contract || it.keepsake) return fail('That is not something to break down.');
+    if (isWorn(state, 'captain', it)) return fail('Take it off first.');
+    if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
+    const n = scrapOf(it), D = ITEM_DEFS['mat.scrap'];
+    if (D.mass && state.ship.cargoMax - cargoUsed(state) < n * D.mass) return fail('No room in the hold for the scrap.');
+    state.items = items(state).filter(x => x !== it);
+    addItem(state, 'mat.scrap', n, { origin: 'found' });
+    return { ok: true, events: [{ type: 'scrapped', name: itemName(it), scrap: n }] };
+  }
+  const scrapOf = it => RARE.scrap + itemRarity(it) + ((it.q || 2) >= 3 ? 1 : 0) + Math.floor(((it.tier || 1) - 1) / 2);
   function wardrobeZones(state, who) {
     const o = outfitView(state), her = who === 'her', own = her ? o.hers : o.mine, byId = new Map(own.map(x => [x.id, x]));
     const worn = (her ? o.her : o.captain).map(x => { const m = byId.get(x.id) || {};
       return { id: x.id, name: x.name, slot: x.slot, slots: x.slots, stats: m.stats || statsText(itemStats(items(state).find(i => i.id === x.id) || {})), intimate: !!m.intimate, mine: byId.has(x.id) }; });
-    const spare = own.filter(x => her ? x.wear !== 'wearing' : !x.wearing);
+    const spare = own.filter(x => her ? x.wear !== 'wearing' : !x.wearing).map(x => Object.assign({}, x, compareWorn(state, who, x.id)));
     const used = new Set(); worn.forEach(x => x.slots.forEach(s => used.add(s)));
     return WARD_ZONES.map(z => {
       const w = worn.filter(x => zoneOf(x.slot) === z.key), sp = spare.filter(x => zoneOf(x.slot) === z.key);
@@ -6227,6 +6280,8 @@
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
       case 'jumped': return [e.danger >= 2 ? 3 : 2, `FTL jump complete: we arrived in sector ${e.name}.` + (e.danger >= 2 ? ` The pirates out here are ${THREAT.words[e.danger]} for a ship like ours: about ${e.lose}% of fights against them would be lost.` : '')];
       case 'difficulty': return [0, 'difficulty'];
+      case 'rareThing': return [2, `We found something good out there: a ${e.rarity} ${e.name} (${e.tier})${e.stats && e.stats.length ? ' — ' + e.stats.join(', ') : ''}.`];
+      case 'scrapped': return [1, `The captain broke down ${e.name} for ${e.scrap} scrap.`];
       case 'hunterOut': return [3, `Word on the channels: a pirate hunter, ${e.name}, has put a price on our ship. They will come for us out in the deeper sectors.`];
       case 'hunterGone': return [2, `The pirate hunter ${e.name} lost our trail and gave up.`];
       case 'hunterBeaten': return [3, `We beat the pirate hunter ${e.name}. The bounty paid ${e.bounty} cr.`];
@@ -7288,7 +7343,7 @@
     REFUSAL, refusalActive, refusalView,
     UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel, TIER, HULL, UP_MAX, upPrice, upCap, hullClass, hullView, buyHull, removeRoom, realTime, fuelPriceOf, THREAT, threatMul, difficulty, setDifficulty, foeMul, dangerView, AMBUSH, HUNT, ambushChance, maybeAmbush, hunt, huntView,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
-    FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir,
+    FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir, tierOf, rollRarity, rollProps, RARE, compareWorn, scrapThing, scrapOf,
     SHIPCHK, HER_SKILL_NAMES, herProg, herPractice, herCrew, d20Odds, learnFrom, pincerState, drainPractice,
     ENC, PIRATE, PIRATE_KINDS, ABILITIES, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
     abilitiesOf, abilityState, nextIntent, intentView, combatAct, combatAuto, combatView, POWER, setPower, autoPower, BARK_KEYS, barkKey,

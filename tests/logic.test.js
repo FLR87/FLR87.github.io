@@ -3710,7 +3710,7 @@ test('0.14.10 (owner 05.12): now and then a ready-made thing among the finds —
   const w = run(false, 'wreck', 600);
   assert.ok(w.length > 30 && w.length < 130, 'not often: ' + w.length + ' of 600');
   for (const f of w) {
-    assert.ok(f.it && f.it.unique && f.it.owner === 'captain' && f.it.origin === 'found' && f.it.value <= 40 && f.it.en && f.it.en.looks, JSON.stringify(f));
+    assert.ok(f.it && f.it.unique && f.it.owner === 'captain' && f.it.origin === 'found' && f.it.value <= 40 * (1 + 0.5 * (f.it.rarity || 0)) * (1 + 0.25 * ((f.it.tier || 1) - 1)) && f.it.en && f.it.en.looks, JSON.stringify(f));
     assert.ok(!SD.itemTagsOf(f.it).includes('explicit') && !['bra', 'panties', 'lingerie', 'nightwear'].includes(f.it.def.slice(6)), 'no intimate thing without 18+');
     assert.ok(SD.slotOf(f.it) || SD.ITEM_DEFS[f.it.def].kind === 'other', 'something to wear or carry: ' + f.name);
   }
@@ -5137,6 +5137,30 @@ test('0.17.3: an ambush while drilling grows with noise; a named hunter after en
   assert.ok(met && met.hunter === name && met.foe.hullMax > SD.pirate(3, met.foe.kind, SD.foeMul(g, 3)).hullMax);
   const cr = g.credits; const r = fight();
   assert.ok(r && r.fight === 'won' && g.credits > cr && !SD.huntView(g).cur && SD.huntView(g).beaten === 1, JSON.stringify(r && r.fight));
+});
+
+test('0.17.4: finds from the depths — tier, rarity and random properties; compare with what is worn; break down for scrap; she hears of a rare one', () => {
+  const rr = d => { let x = 0; const r = () => (x = (x * 9301 + 49297) % 233280) / 233280; const c = [0, 0, 0, 0, 0]; for (let i = 0; i < 4000; i++) c[SD.rollRarity(r, d)]++; return c; };
+  const home = rr(0), deep = rr(12);
+  assert.ok(home[3] === 0 && home[4] === 0 && home[0] > 2500, 'at home mostly common, never epic: ' + home);
+  assert.ok(deep[0] < home[0] && deep[2] > home[2] && deep[3] > 0 && deep[4] > 0, 'deeper is rarer: ' + deep);
+  assert.ok(SD.tierOf(0) === 1 && SD.tierOf(3) === 2 && SD.tierOf(14) === 5, 'tiers');
+  const p = SD.rollProps(() => 0.5, 'armor', 2, 3);
+  assert.ok(Object.keys(p).every(k => ['armor', 'air', 'dodge'].includes(k)) && Object.values(p).reduce((a, b) => a + b, 0) > 0, 'properties from what the kind carries: ' + JSON.stringify(p));
+  const s = SD.newGame(7);
+  const a = SD.addItem(s, 'craft.armor', 1, { unique: true, origin: 'found', owner: 'captain', q: 2, rarity: 0, value: 5, name: 'Plain patch', tags: ['armour', 'metal'], named: true });
+  const b = SD.addItem(s, 'craft.armor', 1, { unique: true, origin: 'found', owner: 'captain', q: 2, rarity: 2, tier: 3, props: { armor: 2, air: 6 }, value: 50, name: 'Lucky patch', tags: ['armour', 'metal'], named: true });
+  assert.ok(SD.itemStats(b).armor === SD.itemStats(a).armor + 2 || SD.itemStats(b).armor >= SD.itemStats(a).armor + 2, 'properties add to the stats');
+  assert.ok(SD.wearItem(s, a.id).ok);
+  const sp = SD.wardrobeZones(s, 'captain').flatMap(z => z.spare).find(x => x.id === b.id);
+  assert.ok(sp && sp.cmp === 'better' && sp.diff.some(d => /^Armour \+/.test(d)), 'better than what is on: ' + JSON.stringify(sp));
+  assert.ok(!SD.scrapThing(s, a.id).ok, 'never a worn thing');
+  const before = SD.countItem(s, 'mat.scrap', 'ship'), r = SD.scrapThing(s, b.id);
+  assert.ok(r.ok && SD.countItem(s, 'mat.scrap', 'ship') === before + SD.RARE.scrap + 2 + 1 && !s.items.includes(b), 'scrap by rarity and tier: ' + JSON.stringify(r));
+  // a rare find is news for her
+  let got = null;
+  for (let i = 0; i < 3000 && !got; i++) { const g = SD.newGame(100 + i); const n = SD.prog(g).news.length; SD.rollLoot(g, 'pirates', 12, 1.5); got = SD.prog(g).news.slice(n).find(e => e.type === 'rareThing'); }
+  assert.ok(got && got.name && got.tier === 'T5', 'a rare find is news: ' + JSON.stringify(got));
 });
 
 for (const [name, fn] of tests) {

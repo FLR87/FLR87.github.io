@@ -2282,3 +2282,35 @@ I18N.add('uk', {
 "{x}'s ship": "корабель {x}"
 });
 I18N.add('uk', {"The hunter {x} lost your trail.": "Мисливець {x} загубив твій слід."});
+
+// 0.17.4: loot — rarity, compare, break down
+I18N.add('uk', {
+ "▲ better": "▲ краще",
+ "▼ worse": "▼ гірше",
+ "⇅ mixed": "⇅ по-різному",
+ "Break down": "Розібрати",
+ "Tap again to break down": "Ще раз — розібрати",
+ "+{#n} scrap": "+{n} брухту",
+ "✦ A {x} find ({x}): {x}": "✦ Знахідка, {x} ({x}): {x}",
+ "Broken down: {x} → {#n} scrap.": "Розібрано: {x} → {n} брухту.",
+ "That is not something to break down.": "Це не те, що можна розібрати.",
+ "No room in the hold for the scrap.": "У трюмі немає місця для брухту.",
+ "Armour +{#n}": "Броня +{n}",
+ "Armour −{#n}": "Броня −{n}",
+ "Power +{#n}": "Сила +{n}",
+ "Power −{#n}": "Сила −{n}",
+ "Dodge +{#n}": "Ухилення +{n}",
+ "Dodge −{#n}": "Ухилення −{n}",
+ "Air +{#n}": "Повітря +{n}",
+ "Air −{#n}": "Повітря −{n}",
+ "Piloting +{#n}": "Пілотування +{n}",
+ "Piloting −{#n}": "Пілотування −{n}",
+ "Combat +{#n}": "Бій +{n}",
+ "Combat −{#n}": "Бій −{n}",
+ "Engineering +{#n}": "Інженерія +{n}",
+ "Engineering −{#n}": "Інженерія −{n}",
+ "Survey +{#n}": "Розвідка +{n}",
+ "Survey −{#n}": "Розвідка −{n}",
+ "Speechcraft +{#n}": "Красномовство +{n}",
+ "Speechcraft −{#n}": "Красномовство −{n}"
+});

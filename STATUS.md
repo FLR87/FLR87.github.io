@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.3.267** · an ambush while drilling, a named pirate hunter (beta) · 2026-12-06
+Build: **0.17.4.268** · loot: tiers, rarity and random properties, compare arrows, break down for scrap (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,15 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.4 — loot from the depths (beta; owner 06.12, power plan step 5)
+- A ready-made find now has a tier (T1 at home, a step every 3 sectors, T5 from sector 13), a rarity rolled on its own stream (deeper → rarer: at home a quarter uncommon and a few rare, epic from sector 3, legendary from sector 7) and one random property a rarity step, from what its kind can carry (Armour / Dodge / Air … +1-3 by tier, a skill +3-9). Its value grows with rarity and tier. Finds come more often deeper (×1.1 a sector, at most ×2).
+- The wardrobe compares a spare thing with what is worn in its place: ▲ better / ▼ worse / ⇅ mixed and the difference per stat (`compareWorn`).
+- Break down a thing of yours for scrap (`scrapThing`, double tap): 1 + rarity (+1 fine, +1 per two tiers); never worn, a keepsake or a crate. Scrap repairs the hull (0.15.4).
+- A rare find or better is news for her (`rareThing`) with its stats; the inventory shows the tier and a find's stats.
+- Ship modules are not in this step: they need hooks in many systems (a later step).
+- Sim (`docs/sim-0.17.4.txt`, careful): 5 % lost as before, the longest gap with nothing new 133 min (was 173).
+- Tests: logic 268, companion 115, i18n 14; browser wardrobe / inventory / smoke / craft clean.
 
 ## 0.17.3 — more fights: the ambush and the hunter (beta; owner 06.12, power plan step 4)
 - An ambush while drilling: drill cycles on one rock in a row make noise, a hold 70 % full tempts them; each cycle may draw pirates (3 % + 2.5 % a cycle of noise + 5 % full, at most 25 %; never at home, never closer than `ENC.gap`; the noise stays behind when you fly off). Its own random stream: the drill's rolls are unchanged.
