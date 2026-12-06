@@ -2252,3 +2252,4 @@ I18N.add('ru', {
 "Not in the middle of a fight.": "Не посреди боя.",
 "Unknown difficulty.": "Неизвестная сложность."
 });
+I18N.add('ru', {"company quota {#n} cr a week": "квота компании {n} кр в неделю"});

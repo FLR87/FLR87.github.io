@@ -3410,7 +3410,7 @@
   function hullView(state) {
     const c = shipCls(state), H = hullClass(state), nx = HULL.classes[c];
     return { cls: c, tier: TIER.names[c - 1], name: H.name, cap: H.cap, rooms: { used: roomsUsed(state), slots: H.rooms }, upkeep: H.upkeep,
-      next: nx ? { cls: c + 1, tier: TIER.names[c], name: nx.name, price: nx.price, tradeIn: Math.round(H.price * HULL.tradeIn), cost: nx.price - Math.round(H.price * HULL.tradeIn), cap: nx.cap, rooms: nx.rooms, hull: nx.hull - H.hull, cargo: nx.cargo - H.cargo } : null };
+      next: nx ? { cls: c + 1, tier: TIER.names[c], name: nx.name, price: nx.price, tradeIn: Math.round(H.price * HULL.tradeIn), cost: nx.price - Math.round(H.price * HULL.tradeIn), cap: nx.cap, rooms: nx.rooms, quota: QUOTA.byClass[c], hull: nx.hull - H.hull, cargo: nx.cargo - H.cargo } : null };
   }
   function buyHull(state) {
     const v = hullView(state);
@@ -3448,10 +3448,11 @@
   // Each game week the company draws its quota from the account, wherever the ship is. Paid early at any station.
   // Short: the rest becomes a debt with a fine. Two short weeks in a row freeze the licence (no upgrades or rooms) until the debt is
   // cleared; three take back one upgrade level. Only the code counts it; she only reacts.
-  const QUOTA = { week: 7 * REL.gameDay, first: 800, base: 2500, step: 500, perLevel: 0, fine: 0.25, lockAt: 2, seizeAt: 3, seizeBack: 0.5, warnDays: 2, keep: 150 };   // keep: the company never draws the last credits (a tank of fuel)
+  const QUOTA = { week: 7 * REL.gameDay, first: 800, byClass: [800, 1300, 2000, 3200, 4800], fine: 0.25, lockAt: 2, seizeAt: 3, seizeBack: 0.5, warnDays: 2, keep: 150 };   // keep: the company never draws the last credits (a tank of fuel)
   function quota(state) { if (!state.quota) state.quota = { week: Math.floor(state.time / QUOTA.week) + 1, paid: 0, debt: 0, strikes: 0, log: [] }; return state.quota; }
   const shipLevels = state => Object.keys(UPGRADES).reduce((t, k) => t + up(state, k), 0);
-  const quotaDue = (state, week) => week <= 1 ? QUOTA.first : QUOTA.base + QUOTA.step * (week - 2) + QUOTA.perLevel * shipLevels(state);   // the company's gear on lease raises it
+  // 0.17.1 (power plan, pulled forward from 0.17.4): the quota follows the hull class by the tier price table, not the week number
+  const quotaDue = (state, week) => week <= 1 ? QUOTA.first : QUOTA.byClass[shipCls(state) - 1];   // about a quarter of what a ship of that class earns (docs/PROGRESS.md: income ×1 / 1.6 / 2.5 / 4 / 6)
   function quotaView(state) {
     const q = quota(state), due = quotaDue(state, q.week), left = Math.max(0, due - q.paid);
     const end = q.week * QUOTA.week, days = Math.max(0, (end - state.time) / REL.gameDay);
@@ -3552,7 +3553,7 @@
   // Pirates grow with depth for good (a gentle ×1.08 a sector past depth 14); `THREAT.near` / `deep` were fitted with
   // the auto-fight (tools: docs/sim-0.17.1.txt) so a ship of the class meant for a depth loses ~12% there on normal,
   // ~5% on easy and about half on hard (a player's own choices in the fight do better than the auto-fight).
-  const THREAT = { near: [1.1, 1.3], deep: 1.75, from: 3, grow: 1.08, past: 14,
+  const THREAT = { near: [1.1, 1.25, 1.45, 1.6], deep: 1.75, from: 5, grow: 1.08, past: 14,
     diff: { easy: 0.85, normal: 1, hard: 1.7 }, names: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
     warn: [0.15, 0.35, 0.6], words: ['calm', 'risky', 'dangerous', 'deadly'] };
   const threatMul = depth => depth <= 0 ? 1 : depth < THREAT.from ? THREAT.near[depth - 1] : THREAT.deep * Math.pow(THREAT.grow, Math.max(0, depth - THREAT.past));
@@ -4088,7 +4089,7 @@
     const c = state.companion;
     if (c) { stressAdd(state, 8 * armorMul(state, 'her')); energyAdd(state, -10); }
     if (cb.over === 'won' || cb.over === 'foeFled') {
-      const loot = Math.round((30 + 25 * enc.depth) * (cb.over === 'won' ? 1 : 0.5));
+      const loot = Math.round((40 + 35 * enc.depth) * foeMul(state, enc.depth) * (cb.over === 'won' ? 1 : 0.5));   // 0.17.1: a stronger foe pays more
       state.credits += loot;
       res.lines.push(cb.over === 'won' ? `You won. Salvage: +${loot} credits.` : `They ran. You pick up +${loot} credits of scrap.`);
       lootLines(res, rollLoot(state, 'pirates', enc.depth, cb.over === 'won' ? 1 : 0.5));

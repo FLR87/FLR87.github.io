@@ -44,6 +44,9 @@ function play(seed) {
     }
     return r;
   }
+  const dzCache = {};
+  function dz(sec) { if (!S.dangerView) return 0; const up = s.ship.up || {}; const k = [sec, s.ship.cls, up.weapon, up.shields, up.armor, up.engine, s.difficulty].join(); if (dzCache[k] == null) dzCache[k] = S.dangerView(s, S.genSector(s.seed, sec).depth).level; return dzCache[k]; }
+  const okOut = () => STYLE === 'rusher' || dz(s.sector + 1) <= (STYLE === 'careless' ? 1 : 0);
   function settle(ev) { for (const e of ev || []) if (e.type === 'encounter') sum(R.enc, e.kind); }
 
   function encounter() {
@@ -51,7 +54,7 @@ function play(seed) {
     if (enc.stage === 'open') {
       const o = S.encounterOptions(s).filter(x => !x.reason);
       let pick;
-      if (enc.type === 'pirates') { const f = o.find(x => x.id === 'fight'); pick = f && f.chance >= (STYLE === 'careless' ? 0.25 : 0.45) ? 'fight' : (o.find(x => x.id === 'talk' && x.chance > 0.5) || o.find(x => x.id === 'flee') || o.find(x => x.id === 'pay') || f).id; }
+      if (enc.type === 'pirates') { const f = o.find(x => x.id === 'fight'); pick = f && f.chance >= (STYLE === 'careless' ? 0.25 : STYLE === 'rusher' ? 0.45 : 0.7) ? 'fight' : (o.find(x => x.id === 'talk' && x.chance > 0.5) || o.find(x => x.id === 'flee') || o.find(x => x.id === 'pay') || f).id; }
       else if (enc.type === 'distress') pick = enc.scanned ? (enc.trap ? 'leave' : 'help') : (o.find(x => x.id === 'scan') ? 'scan' : 'help');
       else if (enc.type === 'wreck') pick = 'search';
       else pick = o.find(x => x.id === 'through') && o.find(x => x.id === 'through').chance > 0.6 ? 'through' : (o.find(x => x.id === 'around') || o[0]).id;
@@ -224,13 +227,15 @@ function play(seed) {
       tryCraft();
       // deeper when ready: weapon+shields bought and two upgrades a sector deeper
       const up = s.ship.up || {}, wantC = Math.min(4, Math.floor(((up.weapon || 0) + (up.shields || 0) + (up.armor || 0)) / 2)), want = STYLE === 'rusher' ? 6 : STYLE === 'farmer' ? Math.min(1, wantC) : wantC;
-      if (s.sector < want && s.ship.fuel >= 60) { T('jump', () => S.startJump(s, 1)); settle(run(30)); if (s.encounter) continue; R.jumps = (R.jumps || 0) + 1; continue; }
+      // 0.17.1: a sensible captain reads the danger warning: deeper only where it is calm (careless: risky too), back out of a dangerous one
+      if (STYLE !== 'rusher' && S.dangerView && s.ship.fuel >= 60 && s.sector > 0 && dz(s.sector) >= (STYLE === 'careless' ? 3 : 2)) { T('jump', () => S.startJump(s, -1)); settle(run(30)); if (s.encounter) continue; continue; }
+      if (s.sector < want && s.ship.fuel >= 60 && okOut()) { T('jump', () => S.startJump(s, 1)); settle(run(30)); if (s.encounter) continue; R.jumps = (R.jumps || 0) + 1; continue; }
     }
     const lowF = STYLE === 'careless' ? 18 : 30, lowH = STYLE === 'careless' ? 0.3 : 0.5;
     if (!S.docked(s) && (S.cargoUsed(s) >= s.ship.cargoMax * 0.8 || s.ship.fuel < lowF || s.ship.o2 < 40 || s.ship.hull < S.hullMax(s) * lowH)) { home(); continue; }   // broke at a station (what it could buy is bought): go out and mine anyway
     if (pois()) continue;
     if (process.env.TR) console.error("t", Math.round(s.time), "sec", s.sector, "cr", s.credits, "fuel", Math.round(s.ship.fuel), "cargo", S.cargoUsed(s), "loc", s.loc.kind, "hull", Math.round(s.ship.hull));
-    if (!mine()) { if (process.env.TR) console.error("no mine");  home(); if (S.docked(s)) { T('jump', () => S.startJump(s, s.sector > 0 && (Math.floor(s.time) % 10) < 3 ? -1 : 1)); run(30); } }
+    if (!mine()) { if (process.env.TR) console.error("no mine");  home(); if (S.docked(s)) { T('jump', () => S.startJump(s, s.sector > 0 && ((Math.floor(s.time) % 10) < 3 || !okOut()) ? -1 : 1)); run(30); } }
   }
   { const e = Object.values(R.earn).reduce((t, x) => t + x, 0); while (R.hourly.length < Math.floor(HOURS)) R.hourly.push({ h: R.hourly.length + 1, cr: s.credits, earned: Math.round(e), sector: s.sector, cls: s.ship.cls || 1, levels: Object.values(s.ship.up || {}).reduce((t, x) => t + x, 0), rooms: Object.keys(s.ship.rooms || {}).length, fights: R.shipFights || 0 }); }
   // final state

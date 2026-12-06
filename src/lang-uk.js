@@ -2251,3 +2251,4 @@ I18N.add('uk', {
 "Not in the middle of a fight.": "Не посеред бою.",
 "Unknown difficulty.": "Невідома складність."
 });
+I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n} кр на тиждень"});
