@@ -2401,7 +2401,7 @@ I18N.add('uk', {
   "Zoya · chaotic sunshine (18)": "Зоя · хаотичне сонечко (18)",
   "Vera · stoic ex-soldier": "Віра · стримана колишня військова",
   "Mira · warm medic": "Міра · тепла медикиня",
-  "Nadia · cynical fixer": "Надя · цинічна ділкиня",
+  "Rin · cynical fixer": "Рін · цинічна ділкиня",
 });
 I18N.add('uk', {
   "{x} loaded into the form. Tap Save to keep her: her picture comes with her. For a fresh start, clear the memory after saving.": "{x} — у формі. Натисни «Зберегти», щоб залишити: її портрет додасться разом із нею. Для чистого старту після збереження очисти пам'ять.",

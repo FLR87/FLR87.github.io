@@ -1210,7 +1210,7 @@ function presetFaceOf(key) { return typeof AVATAR_PRESETS !== 'undefined' && AVA
 async function presetFace(key) {
   const a = presetFaceOf(key), c = cs().character;
   if (!a || c.looks !== Companion.presetCharacter(key).looks) return false;
-  const id = 'preset-' + key;
+  const id = 'preset-' + key + '-' + a.seed;   // a redrawn preset comes as a new face
   let ref = picRefs.find(r => r.id === id);
   if (!ref) {
     ref = { id, src: a.src, full: a.full, seed: a.seed, color: a.color, looks: c.looks, model: 'built in', name: c.name, created: Date.now() };
