@@ -114,6 +114,11 @@ function play(seed) {
     if (S.hullView) { const hv = S.hullView(s), capped = S.upgradeView(s).every(u => u.level >= u.max); if (hv.next && (capped || hv.rooms.used >= hv.rooms.slots) && s.credits > hv.next.cost + 300 + reserve) { const r = T('hull', () => S.buyHull(s)); if (r.ok) { R.upgrades.push('HULL' + hv.next.cls + '@' + Math.round(s.time / 60) + 'm'); news('hull:' + hv.next.cls); } } }
     const order = ['weapon', 'shields', 'hold', 'drill', 'armor', 'engine', 'scanner'];
     for (const k of order) { const u = S.upgradeView(s).find(x => x.key === k); if (u && u.next && u.level < u.max && s.credits > u.next + 120 + reserve) { const r = T('upgrade', () => S.buyUpgrade(s, k)); if (r.ok) { R.upgrades.push(k + Math.round(s.time / 60) + 'm'); news('up:' + k); } } }
+    // 0.17.4b: fit the best modules — a free slot takes the strongest spare; a full set swaps the weakest of a kind for a better one
+    if (S.modulesView) for (let g = 0; g < 6; g++) { const mv = S.modulesView(s), sp = mv.spare[0]; if (!sp) break;
+      if (!mv.full) { if (T('mod', () => S.fitModule(s, sp.id)).ok) { R.mods = (R.mods || 0) + 1; news('mod:' + sp.k + sp.v); } continue; }
+      const b = mv.spare.find(x => x.cmp === 'better'); if (!b) { for (const x of mv.spare.filter(x => x.cmp === 'worse' || x.cmp === 'same')) T('scrapMod', () => S.scrapThing(s, x.id)); break; } const w = mv.fitted.filter(f => f.k === b.k).sort((x, y) => x.v - y.v)[0];
+      if (!S.removeModule(s, w.id).ok || !S.fitModule(s, b.id).ok) break; R.mods = (R.mods || 0) + 1; news('mod:' + b.k + b.v); }
     for (const k of ['refinery', 'music', 'bay', 'bar', 'gym', 'medbay', 'armory', 'greenhouse', 'dome', 'shower']) if (!S.hasRoom(s, k) && s.credits > S.ROOM_UPGRADES[k].price + 600 + reserve) { const r = T('room', () => S.buyRoom(s, k)); if (r.ok) { R.rooms.push(k + '@' + Math.round(s.time / 60) + 'm'); news('room:' + k); } }
     if (s.credits > 250 && S.countItem(s, 'kit.medkit', 'captain') < 2) T('kits', () => S.buyKit(s, 'medkit'));
     if (s.credits > 400 && S.countItem(s, 'kit.grenade', 'captain') < 1) T('kits', () => S.buyKit(s, 'grenade'));
@@ -241,7 +246,7 @@ function play(seed) {
   // final state
   const P = S.prog(s), HP = S.herProg(s), hs = { pace: (s.together || {}).pace || 0 };
   const gearCap = S.gearStats(s, 'captain'), gearHer = S.gearStats(s, 'her');
-  return { R, H, s: { hunt: s.hunt, time: Math.round(s.time / 60), credits: s.credits, sector: s.sector, up: s.ship.up, rooms: s.ship.rooms, stage: s.companion.stage, rel: s.companion.rel,
+  return { R, H, s: { hunt: s.hunt, ship: { mods: s.ship.mods || [] }, time: Math.round(s.time / 60), credits: s.credits, sector: s.sector, up: s.ship.up, rooms: s.ship.rooms, stage: s.companion.stage, rel: s.companion.rel,
     skills: Object.fromEntries(S.SKILL.list.map(k => [k, S.skillLv(s, k)])), her: HP && HP.lv, herSkills: hs, gearCap, gearHer, worn: S.wardrobe(s), items: S.items(s).length, quota: s.quota || null } };
 }
 
@@ -256,7 +261,7 @@ const gaps = o => { const t = o.R.news.map(x => x[0]).concat([Math.round(o.s.tim
 const lastNew = o => o.R.news.length ? o.R.news[o.R.news.length - 1][0] : 0;
 const fr = merge(o => o.R.fightRes), frN = Object.values(fr).reduce((t, x) => t + x, 0) || 1;
 console.log('style', STYLE, 'fights/h', (avg(o => o.R.shipFights || 0) / HOURS).toFixed(1), 'lost %', Math.round(100 * (fr.lost || 0) / frN), 'results', r1(fr));
-console.log('ambush/h', (avg(o => o.R.ambush || 0) / HOURS).toFixed(2), 'hunter meets', avg(o => o.R.hunter || 0).toFixed(1), 'hunters beaten', avg(o => (o.s && o.s.hunt && o.s.hunt.n) || 0).toFixed(1));
+console.log('ambush/h', (avg(o => o.R.ambush || 0) / HOURS).toFixed(2), 'hunter meets', avg(o => o.R.hunter || 0).toFixed(1), 'hunters beaten', avg(o => (o.s && o.s.hunt && o.s.hunt.n) || 0).toFixed(1), 'modules fitted', avg(o => o.R.mods || 0).toFixed(1), 'slots', avg(o => ((o.s && o.s.ship.mods) || []).length).toFixed(1));
 console.log('news', avg(o => o.R.news.length).toFixed(1), 'last new at min', Math.round(avg(lastNew)), 'longest gap min', Math.round(avg(gaps)), 'max sector', avg(o => o.R.maxSector || 0).toFixed(1));
 console.log('hourly', JSON.stringify([...Array(Math.floor(HOURS)).keys()].map(i => { const a = out.map(o => o.R.hourly[i]).filter(Boolean); const m = k => a.length ? Math.round(a.reduce((t, x) => t + x[k], 0) / a.length) : 0; return { h: i + 1, cr: m('cr'), earned: m('earned'), sector: m('sector'), cls: a.length ? +(a.reduce((t, x) => t + x.cls, 0) / a.length).toFixed(1) : 0, levels: m('levels'), rooms: m('rooms'), fights: m('fights') }; })));
 console.log('minutes', avg(o => o.s.time), 'credits', Math.round(avg(o => o.s.credits)), 'sector', avg(o => o.s.sector), 'stuck', avg(o => o.R.stuck));

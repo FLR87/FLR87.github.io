@@ -2506,6 +2506,42 @@ I18N.add('ru', {
  "Speechcraft −{#n}": "Красноречие −{n}"
 });
 
+// 0.17.4b: ship modules
+I18N.add('ru', {
+ "Modules": "Модули",
+ "No ship modules yet. They turn up in wrecks and on pirate ships beyond the home sector.": "Модулей для корабля пока нет. Они попадаются в обломках и на пиратских кораблях за пределами родного сектора.",
+ "Module slots by hull class: {x} has {#n}.": "Слоты модулей зависят от класса корпуса: у «{x}» их {n}.",
+ "fitted": "установлен",
+ "Remove": "Снять",
+ "Fit": "Установить",
+ "✦ a new effect": "✦ новый эффект",
+ "Module fitted: {x}": "Модуль установлен: {x}",
+ "Module removed: {x}": "Модуль снят: {x}",
+ "Shield booster": "Усилитель щитов",
+ "Armour plating": "Бронеплиты",
+ "Weapon coupler": "Оружейный соединитель",
+ "Efficient thruster": "Экономичный двигатель",
+ "Drill governor": "Регулятор бура",
+ "Sensor array": "Сенсорная решётка",
+ "Stronger shields in a ship fight.": "Крепче щиты в бою кораблей.",
+ "More hull.": "Больше корпуса.",
+ "More damage from the ship gun.": "Больше урона от пушки корабля.",
+ "Less fuel for every flight.": "Меньше топлива на каждый полёт.",
+ "Faster drilling.": "Быстрее бурение.",
+ "The fog lifts further around the ship.": "Туман рассеивается дальше вокруг корабля.",
+ "Shields +{#n}": "Щиты +{n}",
+ "Hull +{#n}": "Корпус +{n}",
+ "Weapon damage +{#n}": "Урон оружия +{n}",
+ "Fuel use −{#n}%": "Расход топлива −{n}%",
+ "Drill time −{#n}%": "Время бурения −{n}%",
+ "Sensor range +{#n}": "Дальность сенсоров +{n}",
+ "No such module.": "Такого модуля нет.",
+ "No such module fitted.": "Такой модуль не установлен.",
+ "All {#n} module slots are taken: remove one first (a bigger hull has more).": "Все слоты модулей ({n}) заняты: сначала сними один (у большего корпуса их больше).",
+ "A ship module is for the ship.": "Модуль — для корабля."
+});
+I18N.add('ru', {"Spare modules: {#n}/{#n}.": "Запасных модулей: {n}/{n}.", "The module rack is full ({#n}): fit, sell or break one down first.": "Стойка для модулей полна ({n}): сначала установи, продай или разбери один."});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -4822,3 +4858,39 @@ I18N.add('uk', {
  "Speechcraft +{#n}": "Красномовство +{n}",
  "Speechcraft −{#n}": "Красномовство −{n}"
 });
+
+// 0.17.4b: ship modules
+I18N.add('uk', {
+ "Modules": "Модулі",
+ "No ship modules yet. They turn up in wrecks and on pirate ships beyond the home sector.": "Модулів для корабля поки немає. Вони трапляються в уламках і на піратських кораблях за межами рідного сектора.",
+ "Module slots by hull class: {x} has {#n}.": "Слоти модулів залежать від класу корпусу: у «{x}» їх {n}.",
+ "fitted": "встановлено",
+ "Remove": "Зняти",
+ "Fit": "Встановити",
+ "✦ a new effect": "✦ новий ефект",
+ "Module fitted: {x}": "Модуль встановлено: {x}",
+ "Module removed: {x}": "Модуль знято: {x}",
+ "Shield booster": "Підсилювач щитів",
+ "Armour plating": "Бронеплити",
+ "Weapon coupler": "Зброярний з'єднувач",
+ "Efficient thruster": "Ощадливий двигун",
+ "Drill governor": "Регулятор бура",
+ "Sensor array": "Сенсорна решітка",
+ "Stronger shields in a ship fight.": "Міцніші щити в бою кораблів.",
+ "More hull.": "Більше корпусу.",
+ "More damage from the ship gun.": "Більше шкоди від гармати корабля.",
+ "Less fuel for every flight.": "Менше палива на кожен політ.",
+ "Faster drilling.": "Швидше буріння.",
+ "The fog lifts further around the ship.": "Туман розсіюється далі навколо корабля.",
+ "Shields +{#n}": "Щити +{n}",
+ "Hull +{#n}": "Корпус +{n}",
+ "Weapon damage +{#n}": "Шкода зброї +{n}",
+ "Fuel use −{#n}%": "Витрата палива −{n}%",
+ "Drill time −{#n}%": "Час буріння −{n}%",
+ "Sensor range +{#n}": "Дальність сенсорів +{n}",
+ "No such module.": "Такого модуля немає.",
+ "No such module fitted.": "Такий модуль не встановлено.",
+ "All {#n} module slots are taken: remove one first (a bigger hull has more).": "Усі слоти модулів ({n}) зайняті: спершу зніми один (у більшого корпусу їх більше).",
+ "A ship module is for the ship.": "Модуль — для корабля."
+});
+I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {n}/{n}.", "The module rack is full ({#n}): fit, sell or break one down first.": "Стійка для модулів повна ({n}): спершу встанови, продай або розбери один."});

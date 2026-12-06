@@ -2867,6 +2867,42 @@ I18N.add('ru', {
  "Speechcraft −{#n}": "Красноречие −{n}"
 });
 
+// 0.17.4b: ship modules
+I18N.add('ru', {
+ "Modules": "Модули",
+ "No ship modules yet. They turn up in wrecks and on pirate ships beyond the home sector.": "Модулей для корабля пока нет. Они попадаются в обломках и на пиратских кораблях за пределами родного сектора.",
+ "Module slots by hull class: {x} has {#n}.": "Слоты модулей зависят от класса корпуса: у «{x}» их {n}.",
+ "fitted": "установлен",
+ "Remove": "Снять",
+ "Fit": "Установить",
+ "✦ a new effect": "✦ новый эффект",
+ "Module fitted: {x}": "Модуль установлен: {x}",
+ "Module removed: {x}": "Модуль снят: {x}",
+ "Shield booster": "Усилитель щитов",
+ "Armour plating": "Бронеплиты",
+ "Weapon coupler": "Оружейный соединитель",
+ "Efficient thruster": "Экономичный двигатель",
+ "Drill governor": "Регулятор бура",
+ "Sensor array": "Сенсорная решётка",
+ "Stronger shields in a ship fight.": "Крепче щиты в бою кораблей.",
+ "More hull.": "Больше корпуса.",
+ "More damage from the ship gun.": "Больше урона от пушки корабля.",
+ "Less fuel for every flight.": "Меньше топлива на каждый полёт.",
+ "Faster drilling.": "Быстрее бурение.",
+ "The fog lifts further around the ship.": "Туман рассеивается дальше вокруг корабля.",
+ "Shields +{#n}": "Щиты +{n}",
+ "Hull +{#n}": "Корпус +{n}",
+ "Weapon damage +{#n}": "Урон оружия +{n}",
+ "Fuel use −{#n}%": "Расход топлива −{n}%",
+ "Drill time −{#n}%": "Время бурения −{n}%",
+ "Sensor range +{#n}": "Дальность сенсоров +{n}",
+ "No such module.": "Такого модуля нет.",
+ "No such module fitted.": "Такой модуль не установлен.",
+ "All {#n} module slots are taken: remove one first (a bigger hull has more).": "Все слоты модулей ({n}) заняты: сначала сними один (у большего корпуса их больше).",
+ "A ship module is for the ship.": "Модуль — для корабля."
+});
+I18N.add('ru', {"Spare modules: {#n}/{#n}.": "Запасных модулей: {n}/{n}.", "The module rack is full ({#n}): fit, sell or break one down first.": "Стойка для модулей полна ({n}): сначала установи, продай или разбери один."});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -5184,6 +5220,42 @@ I18N.add('uk', {
  "Speechcraft −{#n}": "Красномовство −{n}"
 });
 
+// 0.17.4b: ship modules
+I18N.add('uk', {
+ "Modules": "Модулі",
+ "No ship modules yet. They turn up in wrecks and on pirate ships beyond the home sector.": "Модулів для корабля поки немає. Вони трапляються в уламках і на піратських кораблях за межами рідного сектора.",
+ "Module slots by hull class: {x} has {#n}.": "Слоти модулів залежать від класу корпусу: у «{x}» їх {n}.",
+ "fitted": "встановлено",
+ "Remove": "Зняти",
+ "Fit": "Встановити",
+ "✦ a new effect": "✦ новий ефект",
+ "Module fitted: {x}": "Модуль встановлено: {x}",
+ "Module removed: {x}": "Модуль знято: {x}",
+ "Shield booster": "Підсилювач щитів",
+ "Armour plating": "Бронеплити",
+ "Weapon coupler": "Зброярний з'єднувач",
+ "Efficient thruster": "Ощадливий двигун",
+ "Drill governor": "Регулятор бура",
+ "Sensor array": "Сенсорна решітка",
+ "Stronger shields in a ship fight.": "Міцніші щити в бою кораблів.",
+ "More hull.": "Більше корпусу.",
+ "More damage from the ship gun.": "Більше шкоди від гармати корабля.",
+ "Less fuel for every flight.": "Менше палива на кожен політ.",
+ "Faster drilling.": "Швидше буріння.",
+ "The fog lifts further around the ship.": "Туман розсіюється далі навколо корабля.",
+ "Shields +{#n}": "Щити +{n}",
+ "Hull +{#n}": "Корпус +{n}",
+ "Weapon damage +{#n}": "Шкода зброї +{n}",
+ "Fuel use −{#n}%": "Витрата палива −{n}%",
+ "Drill time −{#n}%": "Час буріння −{n}%",
+ "Sensor range +{#n}": "Дальність сенсорів +{n}",
+ "No such module.": "Такого модуля немає.",
+ "No such module fitted.": "Такий модуль не встановлено.",
+ "All {#n} module slots are taken: remove one first (a bigger hull has more).": "Усі слоти модулів ({n}) зайняті: спершу зніми один (у більшого корпусу їх більше).",
+ "A ship module is for the ship.": "Модуль — для корабля."
+});
+I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {n}/{n}.", "The module rack is full ({#n}): fit, sell or break one down first.": "Стійка для модулів повна ({n}): спершу встанови, продай або розбери один."});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -5191,7 +5263,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.4.268';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.4.270';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -5367,7 +5439,7 @@ I18N.add('uk', {
 
   // ---------- 0.11.0: the fog — what you have seen of a sector stays seen (kept in the save) ----------
   const DOME_SENSE = 1.1;
-  function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * softLv(up(state, 'scanner'))) * (state.pos && inNebula(state) ? NEB.senseMul : 1)
+  function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * softLv(up(state, 'scanner')) + modBonus(state, 'scanner')) * (state.pos && inNebula(state) ? NEB.senseMul : 1)
     * (1 + 0.002 * skillEff(state, 'survey')) * (hasPerk(state, 'survey', 'farsight') ? 1.15 : 1) * (hasRoom(state, 'dome') ? DOME_SENSE : 1); }   // 0.15.6: the dome's second use   // 0.12.0: Perception   // 0.11.6: nearly blind in a nebula
   function fogOf(state, sectorId) {
     if (!state.fog) state.fog = {};
@@ -6216,6 +6288,7 @@ I18N.add('uk', {
       if (n - take) left.push({ def: e.def, qty: n - take });
     }
     const fc = FOUND.chance[source];   // 0.14.10: sometimes a ready-made thing
+    const fm = foundModule(state, source, depth); if (fm) (fm.left ? left : found).push({ def: fm.def, qty: 1, name: fm.name });   // 0.17.4b
     if (fc && rnd() < fc * Math.min(1.5, picksScale || 1) * Math.min(RARE.chanceMax, 1 + RARE.chanceDepth * Math.max(0, depth))) { const t = foundThing(state, source, depth); if (t) (t.left ? left : found).push({ def: t.def, qty: 1, name: t.name }); }
     return { found: mergeFinds(found), left: mergeFinds(left) };
   }
@@ -6677,7 +6750,7 @@ I18N.add('uk', {
   }
   function countItem(state, def, owner) { return items(state).reduce((t, x) => t + (x.def === def && x.owner === owner ? x.qty : 0), 0); }
   function holdOre(state) { const m = {}; for (const k of ORE_KEYS) { const n = countItem(state, 'ore.' + k, 'ship'); if (n) m[k] = n; } return m; }
-  function lockerUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'captain' ? x.qty : 0), 0); }
+  function lockerUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'captain' && !x.mod ? x.qty : 0), 0); }   // 0.17.4b: spare modules have their own rack (MOD.spare)
   function itemTags(def) { return (ITEM_DEFS[def] && ITEM_DEFS[def].tags) || []; }
   // Her wish hooks name a kind of thing by its tag ("tag:music"): anything with that tag fits — a shop gift, a record
   // found in a wreck, later a crafted thing. (Before 0.6.2 the hooks were called "item:music"; saves are renamed.)
@@ -6688,7 +6761,7 @@ I18N.add('uk', {
     const stack = x => {
       const D = ITEM_DEFS[x.def] || {};
       return { id: x.id, def: x.def, name: itemName(x), desc: x.desc || D.desc || null, looks: x.looks || null, kind: D.kind, qty: x.qty, q: x.q, origin: x.origin, tags: itemTagsOf(x),
-        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], tier: x.tier ? TIER.names[x.tier - 1] : null, scrap: x.owner === 'captain' && slotOf(x) && !x.contract && !x.keepsake ? scrapOf(x) : 0, stats: statsText(itemStats(x)), keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x), other: (ITEM_DEFS[x.def] || {}).kind === 'other',
+        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], tier: x.tier ? TIER.names[x.tier - 1] : null, scrap: x.owner === 'captain' && (slotOf(x) || x.mod) && !x.contract && !x.keepsake ? scrapOf(x) : 0, stats: x.mod ? [modText(x.mod)] : statsText(itemStats(x)), keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x), other: (ITEM_DEFS[x.def] || {}).kind === 'other',
         value: D.ore ? price(state, D.ore) : itemPrice(state, x, 0), shop: D.shop || null, ore: D.ore || null, keep: D.ore ? keepOf(state, D.ore) : 0 };
     };
     const of = o => items(state).filter(x => x.owner === o).map(stack);
@@ -6770,6 +6843,7 @@ I18N.add('uk', {
     const D = ITEM_DEFS[it.def] || {};
     if (D.ore) return fail('Ore is for the market.');
     if (it.def === 'cargo.crate') return fail('A contract crate is not yours to give.');
+    if (it.mod) return fail('A ship module is for the ship.');
     if (D.shop && !it.unique) return giveItem(state, D.shop);
     const c = state.companion, tags = itemTagsOf(it), name = itemName(it), rar = itemRarity(it);
     const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel)), at = k => CHECK.stages.indexOf(k);
@@ -7197,7 +7271,7 @@ I18N.add('uk', {
   // 0.17.4: break a thing of yours down for scrap (the hold takes it); never a worn thing, a keepsake or a crate
   function scrapThing(state, itemId) {
     const it = items(state).find(x => x.id === itemId && x.owner === 'captain');
-    if (!it || !slotOf(it) || it.contract || it.keepsake) return fail('That is not something to break down.');
+    if (!it || !(slotOf(it) || it.mod) || it.contract || it.keepsake) return fail('That is not something to break down.');
     if (isWorn(state, 'captain', it)) return fail('Take it off first.');
     if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
     const n = scrapOf(it), D = ITEM_DEFS['mat.scrap'];
@@ -8626,7 +8700,7 @@ I18N.add('uk', {
   const WEAPONS = [{ name: 'mining laser', dmg: 8 }, { name: 'pulse laser', dmg: 9 }, { name: 'heavy laser', dmg: 10 }, { name: 'plasma lance', dmg: 12 },
     { name: 'twin plasma lance', dmg: 13 }, { name: 'rail driver', dmg: 14 }, { name: 'heavy rail driver', dmg: 16 }, { name: 'ion cannon', dmg: 17 }, { name: 'heavy ion cannon', dmg: 19 }, { name: 'fusion lance', dmg: 21 }, { name: 'nova lance', dmg: 23 }];   // 0.17.0: ten levels
   function up(state, k) { return (state.ship.up && state.ship.up[k]) || 0; }
-  function hullMax(state) { return CFG.hullMax + 20 * up(state, 'armor') + hullClass(state).hull; }
+  function hullMax(state) { return CFG.hullMax + 20 * up(state, 'armor') + hullClass(state).hull + modBonus(state, 'plating'); }
   // ---------- 0.17.0 (owner 06.12): tiers, hull classes and the long ladder ----------
   // One tier T1-T5 per stage of the game (docs/PROGRESS.md). The hull class is the ship's tier: it sets how far each system can be
   // upgraded (2 levels a class, 10 at the top), how many rooms fit on board, and what the ship costs to run (fuel, repairs).
@@ -8783,9 +8857,9 @@ I18N.add('uk', {
   const BANDS = ['far', 'mid', 'close'];
   // The fighting ship: base + upgrades. `gear` decides which abilities exist.
   function shipCombat(state) {
-    const sh = 10 + 5 * up(state, 'shields'), w = WEAPONS[Math.min(WEAPONS.length - 1, up(state, 'weapon'))];
+    const sh = 10 + 5 * up(state, 'shields') + modBonus(state, 'shield'), w = WEAPONS[Math.min(WEAPONS.length - 1, up(state, 'weapon'))];
     return { hull: state.ship.hull, hullMax: hullMax(state), shields: sh, shieldMax: sh, engine: fightEngine(up(state, 'engine')),
-      weapon: { name: w.name, dmg: w.dmg, band: 1 },
+      weapon: { name: w.name, dmg: w.dmg + modBonus(state, 'gun'), band: 1 },
       gear: { engine: up(state, 'engine'), shields: up(state, 'shields'), weapon: up(state, 'weapon'), armor: up(state, 'armor'), drill: up(state, 'drill'), scanner: up(state, 'scanner'),
         scrap: Math.min(SCRAP.patches, Math.floor(countItem(state, 'mat.scrap', 'ship') / SCRAP.patch)) } };   // 0.15.4
   }
@@ -9548,6 +9622,73 @@ I18N.add('uk', {
     stim:    { name: 'Combat stim', price: 35, desc: '+2 to every roll for three turns, in a fight or a wreck.', bonus: 2, turns: 3 },
   };
   for (const [k, it] of Object.entries(KIT)) ITEM_DEFS['kit.' + k] = { kind: 'consumable', name: it.name, desc: it.desc, tags: ['kit'], rarity: 0, mass: 0, value: it.price, store: 'captain', kit: k };
+  // ---------- 0.17.4b: ship modules — found in the depths, fitted into slots by hull class ----------
+  // A module is a unique thing with one effect, its size by tier and rarity (the same rolls as a found thing). A fitted
+  // module leaves the locker for `state.ship.mods`; fitting and removing work anywhere but in a fight or an operation.
+  const MOD = {
+    slots: [1, 2, 3, 4, 5], spare: 6, chance: { pirates: 0.1, wreck: 0.08, distress: 0.04 }, price: 60, pctCap: 30,
+    kinds: {
+      shield:   { name: 'Shield booster',     base: 3,  desc: 'Stronger shields in a ship fight.' },
+      plating:  { name: 'Armour plating',     base: 10, desc: 'More hull.' },
+      gun:      { name: 'Weapon coupler',     base: 2,  desc: 'More damage from the ship gun.' },
+      thruster: { name: 'Efficient thruster', base: 4,  desc: 'Less fuel for every flight.', pct: true },
+      drill:    { name: 'Drill governor',     base: 4,  desc: 'Faster drilling.', pct: true },
+      scanner:  { name: 'Sensor array',       base: 30, desc: 'The fog lifts further around the ship.' },
+    },
+  };
+  for (const [k, m] of Object.entries(MOD.kinds)) ITEM_DEFS['mod.' + k] = { kind: 'module', name: m.name, desc: m.desc, tags: ['module'], rarity: 0, mass: 0, value: MOD.price, store: 'captain' };
+  const modValue = (k, tier, rarity) => Math.round(MOD.kinds[k].base * (1 + 0.5 * (tier - 1)) * (1 + 0.25 * rarity));
+  const MOD_WORD = { shield: 'Shields +{v}', plating: 'Hull +{v}', gun: 'Weapon damage +{v}', thruster: 'Fuel use −{v}%', drill: 'Drill time −{v}%', scanner: 'Sensor range +{v}' };
+  const modText = m => m ? MOD_WORD[m.k].replace('{v}', m.v) : '';
+  const spareMods = state => items(state).filter(x => x.owner === 'captain' && x.mod).length;
+  const fittedMods = state => (state.ship && state.ship.mods) || [];
+  const modSlots = state => MOD.slots[shipCls(state) - 1];
+  function modBonus(state, k) {
+    const v = fittedMods(state).reduce((t, x) => t + (x.mod && x.mod.k === k ? x.mod.v : 0), 0);
+    return MOD.kinds[k].pct ? Math.min(MOD.pctCap, v) : v;
+  }
+  // a module among the finds (own stream, from depth 1): { def, qty, name } or with left when the locker is full
+  function foundModule(state, source, depth) {
+    const r = mulberry32(hash32(state.seed, 'mod', state.rng || 0, depth, Math.floor((state.time || 0) * 10))); r();
+    if (depth < 1 || r() >= (MOD.chance[source] || 0) * Math.min(RARE.chanceMax, 1 + RARE.chanceDepth * depth)) return null;
+    const keys = Object.keys(MOD.kinds), k = keys[Math.floor(r() * keys.length)], tier = tierOf(depth), rarity = rollRarity(r, depth), K = MOD.kinds[k];
+    const def = 'mod.' + k;
+    if (spareMods(state) >= MOD.spare) return { def, qty: 1, name: K.name, left: true };
+    const mod = { k, v: modValue(k, tier, rarity) };
+    const it = addItem(state, def, 1, { unique: true, origin: 'found', owner: 'captain', q: 2, rarity, tier, mod, value: Math.round(MOD.price * (1 + 0.5 * (tier - 1)) * (1 + 0.5 * rarity)), name: K.name, named: true });
+    if (rarity >= RARE.react && it) prog(state).news.push({ type: 'rareThing', id: it.id, name: K.name, rarity: RARITY[rarity], tier: TIER.names[tier - 1], stats: [modText(mod)], fact: `We found a ${RARITY[rarity]} ${K.name} for the ship.` });
+    return { def, qty: 1, name: K.name, rarity };
+  }
+  function modulesView(state) {
+    const fitted = fittedMods(state).map(x => ({ id: x.id, name: itemName(x), k: x.mod.k, v: x.mod.v, tier: TIER.names[(x.tier || 1) - 1], rarityName: RARITY[itemRarity(x)], line: modText(x.mod) }));
+    const slots = modSlots(state), full = fitted.length >= slots;
+    const spare = items(state).filter(x => x.owner === 'captain' && x.mod).map(x => {
+      const same = fitted.filter(f => f.k === x.mod.k), weak = same.length ? Math.min(...same.map(f => f.v)) : null;
+      return { id: x.id, name: itemName(x), k: x.mod.k, v: x.mod.v, tier: TIER.names[(x.tier || 1) - 1], rarityName: RARITY[itemRarity(x)], line: modText(x.mod),
+        cmp: weak == null ? 'new' : x.mod.v > weak ? 'better' : x.mod.v < weak ? 'worse' : 'same', scrap: scrapOf(x) };
+    }).sort((a, b) => b.v - a.v);
+    return { slots, used: fitted.length, full, fitted, spare, cls: hullClass(state).name, rack: MOD.spare };
+  }
+  function fitModule(state, itemId) {
+    const it = items(state).find(x => x.id === itemId && x.owner === 'captain' && x.mod);
+    if (!it) return fail('No such module.');
+    if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
+    if (fittedMods(state).length >= modSlots(state)) return fail(`All ${modSlots(state)} module slots are taken: remove one first (a bigger hull has more).`);
+    state.items = items(state).filter(x => x !== it);
+    (state.ship.mods = fittedMods(state).slice()).push(it);
+    if (it.mod.k === 'plating') state.ship.hull = Math.min(hullMax(state), state.ship.hull + it.mod.v);   // the new plates come whole
+    return { ok: true, events: [{ type: 'modFitted', name: itemName(it), line: modText(it.mod) }] };
+  }
+  function removeModule(state, itemId) {
+    const it = fittedMods(state).find(x => x.id === itemId);
+    if (!it) return fail('No such module fitted.');
+    if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
+    if (spareMods(state) >= MOD.spare) return fail(`The module rack is full (${MOD.spare}): fit, sell or break one down first.`);
+    state.ship.mods = fittedMods(state).filter(x => x !== it);
+    items(state).push(it);
+    state.ship.hull = Math.min(hullMax(state), state.ship.hull);
+    return { ok: true, events: [{ type: 'modRemoved', name: itemName(it) }] };
+  }
   const kitPrice = (state, k) => Math.round(KIT[k].price * (hasRoom(state, 'armory') ? 0.8 : 1));   // 0.17.0a: the armoury
   function buyKit(state, k) {
     const it = KIT[k];
@@ -11469,6 +11610,8 @@ I18N.add('uk', {
       case 'jumped': return [e.danger >= 2 ? 3 : 2, `FTL jump complete: we arrived in sector ${e.name}.` + (e.danger >= 2 ? ` The pirates out here are ${THREAT.words[e.danger]} for a ship like ours: about ${e.lose}% of fights against them would be lost.` : '')];
       case 'difficulty': return [0, 'difficulty'];
       case 'rareThing': return [2, `We found something good out there: a ${e.rarity} ${e.name} (${e.tier})${e.stats && e.stats.length ? ' — ' + e.stats.join(', ') : ''}.`];
+      case 'modFitted': return [1, `The captain fitted a module to the ship: ${e.name} (${e.line}).`];
+      case 'modRemoved': return [1, `The captain took a module off the ship: ${e.name}.`];
       case 'scrapped': return [1, `The captain broke down ${e.name} for ${e.scrap} scrap.`];
       case 'hunterOut': return [3, `Word on the channels: a pirate hunter, ${e.name}, has put a price on our ship. They will come for us out in the deeper sectors.`];
       case 'hunterGone': return [2, `The pirate hunter ${e.name} lost our trail and gave up.`];
@@ -11869,7 +12012,7 @@ I18N.add('uk', {
     const p = targetPos(state, target);
     if (!p) return null;
     const e = up(state, 'engine');
-    const cost = path => { const dist = pathLen(path); return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * engFuelMul(e) * (1 - 0.001 * Math.min(SKILL.max, skillEff(state, 'piloting'))) * (hasPerk(state, 'piloting', 'thrifty') ? 0.9 : 1)), time: dist / (CFG.speed * (1 + 0.15 * e)) }; };
+    const cost = path => { const dist = pathLen(path); return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * engFuelMul(e) * (1 - 0.001 * Math.min(SKILL.max, skillEff(state, 'piloting'))) * (hasPerk(state, 'piloting', 'thrifty') ? 0.9 : 1) * (1 - modBonus(state, 'thruster') / 100)), time: dist / (CFG.speed * (1 + 0.15 * e)) }; };
     const from = { x: state.pos.x, y: state.pos.y }, direct = [from, p];
     const debris = debrisOnPath(state, direct);   // 0.11.4: known debris fields on the straight line
     const risk = list => list.length ? 1 - list.reduce((q, d) => q * checkChance(state, 'piloting', dcFor(d.chance)).ok, 1) : 0;   // 0.12.0: a Piloting roll per field
@@ -11934,7 +12077,7 @@ I18N.add('uk', {
     if (cargoUsed(state) >= state.ship.cargoMax) return fail('Cargo hold is full.');
     if (state.ship.fuel < M.fuel) return fail(`Not enough fuel to run the drill (${M.fuel} needed).`);
     state.ship.fuel -= M.fuel;
-    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * drillMul(up(state, 'drill')) * (wears(state, 'captain', 'work') ? GEAR.drillTime : 1) * toolSpeed(state) };
+    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * drillMul(up(state, 'drill')) * (wears(state, 'captain', 'work') ? GEAR.drillTime : 1) * toolSpeed(state) * (1 - modBonus(state, 'drill') / 100) };
     const events = [];
     if (a.hazard && state.companion && refusalActive(state)) { state.act.overruled = true; events.push(overrule(state)); }
     return { ok: true, events };
@@ -12531,7 +12674,7 @@ I18N.add('uk', {
     REFUSAL, refusalActive, refusalView,
     UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel, TIER, HULL, UP_MAX, upPrice, upCap, hullClass, hullView, buyHull, removeRoom, realTime, fuelPriceOf, THREAT, threatMul, difficulty, setDifficulty, foeMul, dangerView, AMBUSH, HUNT, ambushChance, maybeAmbush, hunt, huntView,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
-    FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir, tierOf, rollRarity, rollProps, RARE, compareWorn, scrapThing, scrapOf,
+    FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir, MOD, modBonus, modValue, modText, foundModule, modulesView, fitModule, removeModule, tierOf, rollRarity, rollProps, RARE, compareWorn, scrapThing, scrapOf,
     SHIPCHK, HER_SKILL_NAMES, herProg, herPractice, herCrew, d20Odds, learnFrom, pincerState, drainPractice,
     ENC, PIRATE, PIRATE_KINDS, ABILITIES, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
     abilitiesOf, abilityState, nextIntent, intentView, combatAct, combatAuto, combatView, POWER, setPower, autoPower, BARK_KEYS, barkKey,
@@ -14512,6 +14655,8 @@ function handle(events) {
       case 'herDressed': sys(`${cs().character ? cs().character.name : 'She'} changed into ${e.names.join(', ')}.`); break;
       case 'dressed': sys(`You put on ${e.name}.`); break;
       case 'rareThing': sys(`✦ A ${e.rarity} find (${e.tier}): ${e.name}` + (e.stats && e.stats.length ? ' · ' + e.stats.join(' · ') : '')); break;   // 0.17.4
+      case 'modFitted': sys(`Module fitted: ${e.name} · ${e.line}`); break;   // 0.17.4b
+      case 'modRemoved': sys(`Module removed: ${e.name}`); break;
       case 'scrapped': sys(`Broken down: ${e.name} → ${e.scrap} scrap.`); break;
       case 'discarded': sys(e.worn ? `Thrown away: ${e.name}. She changed ${e.into === 'usual' ? 'back into her usual clothes' : e.into ? 'into ' + e.into : 'out of it'}.` : `Thrown away: ${e.name}.`); break;
       case 'undressed': sys(`You took off ${e.name}.`); break;
@@ -15411,7 +15556,7 @@ function crewCard() {
 }
 // ---------- inventory (0.6.0): one screen, three tabs; things find their place by themselves ----------
 let invTab = 'hold', invKind = 'all';
-const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo', other: 'Other' };
+const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo', other: 'Other', module: 'Modules' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
 // 0.11.1: what "sell everything" leaves in the hold
 function quotaBtn() { const q = SD.quotaView(state); return button('Company quota', () => act('payQuota'), why('payQuota'), { sub: q.owed ? `${q.owed} cr owed · ${q.days} days left` + (q.debt ? ` · debt ${q.debt}` : '') + (q.locked ? ' · licence frozen' : '') : `week ${q.week} paid · next ${q.next} cr` }); }   // 0.16.0
@@ -15559,6 +15704,16 @@ function scrapThingBtn(x) {
   const armed = scrapArm && scrapArm.id === x.id && Date.now() - scrapArm.t < 5000;
   return button(armed ? 'Tap again to break down' : 'Break down', () => { if (armed) { scrapArm = null; invAct('scrapThing', x.id); } else { scrapArm = { id: x.id, t: Date.now() }; renderShip(); } }, why('scrapThing', x.id), { cls: armed ? 'danger' : 'ghost', sub: `+${x.scrap} scrap` });
 }
+// 0.17.4b: ship modules — fitted in slots by hull class; spares compared with the weakest fitted of their kind
+function modulesCard() {
+  const v = SD.modulesView(state);
+  if (!v.used && !v.spare.length) return `<div class="card"><h3>Modules</h3><p class="t2">No ship modules yet. They turn up in wrecks and on pirate ships beyond the home sector.</p></div>`;
+  const row = (x, sub, acts) => `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b><div class="t2">${sub}</div><div class="t2"><span>${esc(x.line)}</span></div>${x.cmp && x.cmp !== 'same' ? `<div class="t2 cmp ${x.cmp === 'new' ? 'better' : x.cmp}"><span>${x.cmp === 'new' ? '✦ a new effect' : CMP_MARK[x.cmp]}</span></div>` : ''}</div><div class="act">${acts}</div></div></div>`;
+  let h = `<div class="card"><h3>Modules · ${v.used}/${v.slots}</h3><p class="t2">Module slots by hull class: ${esc(v.cls)} has ${v.slots}. Spare modules: ${v.spare.length}/${v.rack}.</p>`;
+  for (const x of v.fitted) h += row(x, `${x.tier} · ${esc(x.rarityName)} · fitted`, button('Remove', () => invAct('removeModule', x.id), why('removeModule', x.id)));
+  for (const x of v.spare) h += row(x, `${x.tier} · ${esc(x.rarityName)}`, button('Fit', () => invAct('fitModule', x.id), why('fitModule', x.id)) + scrapThingBtn(x));
+  return h + `<div class="why"></div></div>`;
+}
 function discardBtn(x) {
   if (x.wearing || (x.wear === 'wearing' && !x.her)) return '';   // 0.14.4: her worn things can go too
   const armed = discardArm && discardArm.id === x.id && Date.now() - discardArm.t < 5000;
@@ -15648,7 +15803,7 @@ function renderShip() {
   $('view-ship').innerHTML =
     `<div class="btns one" style="margin-bottom:8px">${button('Ship interior', openInterior, null, { primary: true, sub: 'rooms and time together' })}</div>` +
     (SD.skillsView(state).some(k => k.offer.length) ? skillsCard() : '') +   // 0.12.0: a knack to choose comes first
-    inventoryCard() + workbenchCard() + wardrobeCard() +
+    inventoryCard() + modulesCard() + workbenchCard() + wardrobeCard() +
     (SD.skillsView(state).some(k => k.offer.length) ? '' : skillsCard()) +
     `<div class="card"><h3>Ship</h3><table>
       <tr><td>Hull class</td><td class="n"><span>${esc(SD.hullView(state).name)}</span> ${SD.hullView(state).tier}</td></tr>

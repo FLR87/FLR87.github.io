@@ -2315,3 +2315,39 @@ I18N.add('ru', {
  "Speechcraft +{#n}": "Красноречие +{n}",
  "Speechcraft −{#n}": "Красноречие −{n}"
 });
+
+// 0.17.4b: ship modules
+I18N.add('ru', {
+ "Modules": "Модули",
+ "No ship modules yet. They turn up in wrecks and on pirate ships beyond the home sector.": "Модулей для корабля пока нет. Они попадаются в обломках и на пиратских кораблях за пределами родного сектора.",
+ "Module slots by hull class: {x} has {#n}.": "Слоты модулей зависят от класса корпуса: у «{x}» их {n}.",
+ "fitted": "установлен",
+ "Remove": "Снять",
+ "Fit": "Установить",
+ "✦ a new effect": "✦ новый эффект",
+ "Module fitted: {x}": "Модуль установлен: {x}",
+ "Module removed: {x}": "Модуль снят: {x}",
+ "Shield booster": "Усилитель щитов",
+ "Armour plating": "Бронеплиты",
+ "Weapon coupler": "Оружейный соединитель",
+ "Efficient thruster": "Экономичный двигатель",
+ "Drill governor": "Регулятор бура",
+ "Sensor array": "Сенсорная решётка",
+ "Stronger shields in a ship fight.": "Крепче щиты в бою кораблей.",
+ "More hull.": "Больше корпуса.",
+ "More damage from the ship gun.": "Больше урона от пушки корабля.",
+ "Less fuel for every flight.": "Меньше топлива на каждый полёт.",
+ "Faster drilling.": "Быстрее бурение.",
+ "The fog lifts further around the ship.": "Туман рассеивается дальше вокруг корабля.",
+ "Shields +{#n}": "Щиты +{n}",
+ "Hull +{#n}": "Корпус +{n}",
+ "Weapon damage +{#n}": "Урон оружия +{n}",
+ "Fuel use −{#n}%": "Расход топлива −{n}%",
+ "Drill time −{#n}%": "Время бурения −{n}%",
+ "Sensor range +{#n}": "Дальность сенсоров +{n}",
+ "No such module.": "Такого модуля нет.",
+ "No such module fitted.": "Такой модуль не установлен.",
+ "All {#n} module slots are taken: remove one first (a bigger hull has more).": "Все слоты модулей ({n}) заняты: сначала сними один (у большего корпуса их больше).",
+ "A ship module is for the ship.": "Модуль — для корабля."
+});
+I18N.add('ru', {"Spare modules: {#n}/{#n}.": "Запасных модулей: {n}/{n}.", "The module rack is full ({#n}): fit, sell or break one down first.": "Стойка для модулей полна ({n}): сначала установи, продай или разбери один."});

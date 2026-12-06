@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.4.268** · loot: tiers, rarity and random properties, compare arrows, break down for scrap (beta) · 2026-12-06
+Build: **0.17.4.270** · loot and ship modules (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.4b — ship modules (beta; owner 06.12)
+- Six modules, each one effect sized by tier and rarity (`modValue`: base × (1 + 0.5 a tier) × (1 + 0.25 a rarity step)): shield booster (shields), armour plating (hull), weapon coupler (gun damage), efficient thruster (fuel −%), drill governor (drill time −%), sensor array (sensor range); the % kinds sum to at most 30 %.
+- Found only, from depth 1: pirates 10 %, wrecks 8 %, distress 4 % a loot roll (× the depth factor), own random stream; a rare one is news for her.
+- Slots by hull class 1-5 (`MOD.slots`); a fitted module leaves the locker for `state.ship.mods`; fit / remove anywhere but in a fight or an operation; spares sit on their own rack of 6 (not the locker); break down for scrap; never given to her. The Ship tab has a Modules card (spares compared with the weakest fitted of their kind, «✦ a new effect»).
+- Sim (`docs/sim-0.17.4b.txt`): the bot fits modules and scraps the worse; careful 4 % lost, all 3 slots full by 13 h, longest gap 105 min; careless 7 % lost.
+- Tests: logic 269, companion 115, i18n 14; browser inventory / smoke / ship clean.
 
 ## 0.17.4 — loot from the depths (beta; owner 06.12, power plan step 5)
 - A ready-made find now has a tier (T1 at home, a step every 3 sectors, T5 from sector 13), a rarity rolled on its own stream (deeper → rarer: at home a quarter uncommon and a few rare, epic from sector 3, legendary from sector 7) and one random property a rarity step, from what its kind can carry (Armour / Dodge / Air … +1-3 by tier, a skill +3-9). Its value grows with rarity and tier. Finds come more often deeper (×1.1 a sector, at most ×2).

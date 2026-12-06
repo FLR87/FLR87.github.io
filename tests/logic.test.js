@@ -3704,7 +3704,7 @@ test('0.14.10 (owner 05.12): now and then a ready-made thing among the finds —
   const run = (adult, src, n) => {
     const s = SD.newGame(7); s.companion.settings.adult = adult; s.ship.cargoMax = 99999;
     const got = [];
-    for (let i = 0; i < n; i++) { const r = SD.rollLoot(s, src, 3); for (const f of r.found) if (f.name) got.push(Object.assign({ it: s.items.find(x => x.name === f.name && x.origin === 'found') }, f)); s.items = s.items.filter(x => x.owner !== 'captain'); }
+    for (let i = 0; i < n; i++) { const r = SD.rollLoot(s, src, 3); for (const f of r.found) if (f.name && !f.def.startsWith('mod.')) got.push(Object.assign({ it: s.items.find(x => x.name === f.name && x.origin === 'found') }, f)); s.items = s.items.filter(x => x.owner !== 'captain'); }
     return got;
   };
   const w = run(false, 'wreck', 600);
@@ -5161,6 +5161,30 @@ test('0.17.4: finds from the depths — tier, rarity and random properties; comp
   let got = null;
   for (let i = 0; i < 3000 && !got; i++) { const g = SD.newGame(100 + i); const n = SD.prog(g).news.length; SD.rollLoot(g, 'pirates', 12, 1.5); got = SD.prog(g).news.slice(n).find(e => e.type === 'rareThing'); }
   assert.ok(got && got.name && got.tier === 'T5', 'a rare find is news: ' + JSON.stringify(got));
+});
+
+test('0.17.4b: ship modules — found from depth 1, slots by hull class, each effect works, removed back to the locker, never given away', () => {
+  const mk = (s, k, v) => SD.addItem(s, 'mod.' + k, 1, { unique: true, origin: 'found', owner: 'captain', q: 2, rarity: 0, tier: 1, mod: { k, v }, value: 60, name: SD.MOD.kinds[k].name, named: true });
+  const s = SD.newGame(7);
+  const hull0 = SD.hullMax(s), sh0 = SD.shipCombat(s).shieldMax, dmg0 = SD.shipCombat(s).weapon.dmg, sense0 = SD.senseRadius(s);
+  const a = mk(s, 'plating', 10), b = mk(s, 'shield', 3);
+  assert.ok(SD.fitModule(s, a.id).ok && SD.hullMax(s) === hull0 + 10, 'plating adds hull');
+  assert.ok(!SD.fitModule(s, b.id).ok, 'a Scout has one slot');
+  s.ship.cls = 3;
+  assert.ok(SD.fitModule(s, b.id).ok && SD.shipCombat(s).shieldMax === sh0 + 3, 'a shield booster in a bigger hull');
+  const g = mk(s, 'gun', 2); assert.ok(SD.fitModule(s, g.id).ok && SD.shipCombat(s).weapon.dmg === dmg0 + 2, 'more damage');
+  assert.ok(!s.items.includes(a) && SD.modulesView(s).used === 3 && SD.modulesView(s).slots === 3, 'fitted modules leave the locker');
+  const c = mk(s, 'scanner', 30); assert.ok(!SD.fitModule(s, c.id).ok, 'slots full');
+  assert.ok(SD.removeModule(s, g.id).ok && s.items.includes(g) && SD.shipCombat(s).weapon.dmg === dmg0, 'removed back to the locker');
+  assert.ok(SD.fitModule(s, c.id).ok && SD.senseRadius(s) > sense0 + 29, 'sensors reach further');
+  const better = mk(s, 'shield', 5); assert.ok(SD.modulesView(s).spare.find(x => x.id === better.id).cmp === 'better', 'compared with the weakest fitted of its kind');
+  assert.ok(!SD.giveThing(s, better.id).ok, 'a module is for the ship');
+  s.ship.hull = SD.hullMax(s); assert.ok(SD.removeModule(s, a.id).ok && s.ship.hull <= SD.hullMax(s), 'hull clamped when plating comes off');
+  assert.ok(SD.deserialize(SD.serialize(s)).ship.mods.length === 2, 'fitted modules survive a save');
+  // found in the depths only
+  let home = 0, deep = 0;
+  for (let i = 0; i < 400; i++) { const h = SD.newGame(i); h.ship.cargoMax = 9999; if (SD.rollLoot(h, 'pirates', 0).found.some(f => f.def.startsWith('mod.'))) home++; if (SD.rollLoot(h, 'pirates', 6).found.some(f => f.def.startsWith('mod.'))) deep++; }
+  assert.ok(home === 0 && deep > 30 && deep < 140, 'modules from depth 1: ' + home + ' / ' + deep);
 });
 
 for (const [name, fn] of tests) {

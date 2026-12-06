@@ -548,6 +548,8 @@ function handle(events) {
       case 'herDressed': sys(`${cs().character ? cs().character.name : 'She'} changed into ${e.names.join(', ')}.`); break;
       case 'dressed': sys(`You put on ${e.name}.`); break;
       case 'rareThing': sys(`✦ A ${e.rarity} find (${e.tier}): ${e.name}` + (e.stats && e.stats.length ? ' · ' + e.stats.join(' · ') : '')); break;   // 0.17.4
+      case 'modFitted': sys(`Module fitted: ${e.name} · ${e.line}`); break;   // 0.17.4b
+      case 'modRemoved': sys(`Module removed: ${e.name}`); break;
       case 'scrapped': sys(`Broken down: ${e.name} → ${e.scrap} scrap.`); break;
       case 'discarded': sys(e.worn ? `Thrown away: ${e.name}. She changed ${e.into === 'usual' ? 'back into her usual clothes' : e.into ? 'into ' + e.into : 'out of it'}.` : `Thrown away: ${e.name}.`); break;
       case 'undressed': sys(`You took off ${e.name}.`); break;
@@ -1447,7 +1449,7 @@ function crewCard() {
 }
 // ---------- inventory (0.6.0): one screen, three tabs; things find their place by themselves ----------
 let invTab = 'hold', invKind = 'all';
-const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo', other: 'Other' };
+const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo', other: 'Other', module: 'Modules' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
 // 0.11.1: what "sell everything" leaves in the hold
 function quotaBtn() { const q = SD.quotaView(state); return button('Company quota', () => act('payQuota'), why('payQuota'), { sub: q.owed ? `${q.owed} cr owed · ${q.days} days left` + (q.debt ? ` · debt ${q.debt}` : '') + (q.locked ? ' · licence frozen' : '') : `week ${q.week} paid · next ${q.next} cr` }); }   // 0.16.0
@@ -1595,6 +1597,16 @@ function scrapThingBtn(x) {
   const armed = scrapArm && scrapArm.id === x.id && Date.now() - scrapArm.t < 5000;
   return button(armed ? 'Tap again to break down' : 'Break down', () => { if (armed) { scrapArm = null; invAct('scrapThing', x.id); } else { scrapArm = { id: x.id, t: Date.now() }; renderShip(); } }, why('scrapThing', x.id), { cls: armed ? 'danger' : 'ghost', sub: `+${x.scrap} scrap` });
 }
+// 0.17.4b: ship modules — fitted in slots by hull class; spares compared with the weakest fitted of their kind
+function modulesCard() {
+  const v = SD.modulesView(state);
+  if (!v.used && !v.spare.length) return `<div class="card"><h3>Modules</h3><p class="t2">No ship modules yet. They turn up in wrecks and on pirate ships beyond the home sector.</p></div>`;
+  const row = (x, sub, acts) => `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b><div class="t2">${sub}</div><div class="t2"><span>${esc(x.line)}</span></div>${x.cmp && x.cmp !== 'same' ? `<div class="t2 cmp ${x.cmp === 'new' ? 'better' : x.cmp}"><span>${x.cmp === 'new' ? '✦ a new effect' : CMP_MARK[x.cmp]}</span></div>` : ''}</div><div class="act">${acts}</div></div></div>`;
+  let h = `<div class="card"><h3>Modules · ${v.used}/${v.slots}</h3><p class="t2">Module slots by hull class: ${esc(v.cls)} has ${v.slots}. Spare modules: ${v.spare.length}/${v.rack}.</p>`;
+  for (const x of v.fitted) h += row(x, `${x.tier} · ${esc(x.rarityName)} · fitted`, button('Remove', () => invAct('removeModule', x.id), why('removeModule', x.id)));
+  for (const x of v.spare) h += row(x, `${x.tier} · ${esc(x.rarityName)}`, button('Fit', () => invAct('fitModule', x.id), why('fitModule', x.id)) + scrapThingBtn(x));
+  return h + `<div class="why"></div></div>`;
+}
 function discardBtn(x) {
   if (x.wearing || (x.wear === 'wearing' && !x.her)) return '';   // 0.14.4: her worn things can go too
   const armed = discardArm && discardArm.id === x.id && Date.now() - discardArm.t < 5000;
@@ -1684,7 +1696,7 @@ function renderShip() {
   $('view-ship').innerHTML =
     `<div class="btns one" style="margin-bottom:8px">${button('Ship interior', openInterior, null, { primary: true, sub: 'rooms and time together' })}</div>` +
     (SD.skillsView(state).some(k => k.offer.length) ? skillsCard() : '') +   // 0.12.0: a knack to choose comes first
-    inventoryCard() + workbenchCard() + wardrobeCard() +
+    inventoryCard() + modulesCard() + workbenchCard() + wardrobeCard() +
     (SD.skillsView(state).some(k => k.offer.length) ? '' : skillsCard()) +
     `<div class="card"><h3>Ship</h3><table>
       <tr><td>Hull class</td><td class="n"><span>${esc(SD.hullView(state).name)}</span> ${SD.hullView(state).tier}</td></tr>

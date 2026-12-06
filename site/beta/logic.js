@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.4.268';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.4.270';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -179,7 +179,7 @@
 
   // ---------- 0.11.0: the fog — what you have seen of a sector stays seen (kept in the save) ----------
   const DOME_SENSE = 1.1;
-  function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * softLv(up(state, 'scanner'))) * (state.pos && inNebula(state) ? NEB.senseMul : 1)
+  function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * softLv(up(state, 'scanner')) + modBonus(state, 'scanner')) * (state.pos && inNebula(state) ? NEB.senseMul : 1)
     * (1 + 0.002 * skillEff(state, 'survey')) * (hasPerk(state, 'survey', 'farsight') ? 1.15 : 1) * (hasRoom(state, 'dome') ? DOME_SENSE : 1); }   // 0.15.6: the dome's second use   // 0.12.0: Perception   // 0.11.6: nearly blind in a nebula
   function fogOf(state, sectorId) {
     if (!state.fog) state.fog = {};
@@ -1028,6 +1028,7 @@
       if (n - take) left.push({ def: e.def, qty: n - take });
     }
     const fc = FOUND.chance[source];   // 0.14.10: sometimes a ready-made thing
+    const fm = foundModule(state, source, depth); if (fm) (fm.left ? left : found).push({ def: fm.def, qty: 1, name: fm.name });   // 0.17.4b
     if (fc && rnd() < fc * Math.min(1.5, picksScale || 1) * Math.min(RARE.chanceMax, 1 + RARE.chanceDepth * Math.max(0, depth))) { const t = foundThing(state, source, depth); if (t) (t.left ? left : found).push({ def: t.def, qty: 1, name: t.name }); }
     return { found: mergeFinds(found), left: mergeFinds(left) };
   }
@@ -1489,7 +1490,7 @@
   }
   function countItem(state, def, owner) { return items(state).reduce((t, x) => t + (x.def === def && x.owner === owner ? x.qty : 0), 0); }
   function holdOre(state) { const m = {}; for (const k of ORE_KEYS) { const n = countItem(state, 'ore.' + k, 'ship'); if (n) m[k] = n; } return m; }
-  function lockerUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'captain' ? x.qty : 0), 0); }
+  function lockerUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'captain' && !x.mod ? x.qty : 0), 0); }   // 0.17.4b: spare modules have their own rack (MOD.spare)
   function itemTags(def) { return (ITEM_DEFS[def] && ITEM_DEFS[def].tags) || []; }
   // Her wish hooks name a kind of thing by its tag ("tag:music"): anything with that tag fits — a shop gift, a record
   // found in a wreck, later a crafted thing. (Before 0.6.2 the hooks were called "item:music"; saves are renamed.)
@@ -1500,7 +1501,7 @@
     const stack = x => {
       const D = ITEM_DEFS[x.def] || {};
       return { id: x.id, def: x.def, name: itemName(x), desc: x.desc || D.desc || null, looks: x.looks || null, kind: D.kind, qty: x.qty, q: x.q, origin: x.origin, tags: itemTagsOf(x),
-        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], tier: x.tier ? TIER.names[x.tier - 1] : null, scrap: x.owner === 'captain' && slotOf(x) && !x.contract && !x.keepsake ? scrapOf(x) : 0, stats: statsText(itemStats(x)), keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x), other: (ITEM_DEFS[x.def] || {}).kind === 'other',
+        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], tier: x.tier ? TIER.names[x.tier - 1] : null, scrap: x.owner === 'captain' && (slotOf(x) || x.mod) && !x.contract && !x.keepsake ? scrapOf(x) : 0, stats: x.mod ? [modText(x.mod)] : statsText(itemStats(x)), keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x), other: (ITEM_DEFS[x.def] || {}).kind === 'other',
         value: D.ore ? price(state, D.ore) : itemPrice(state, x, 0), shop: D.shop || null, ore: D.ore || null, keep: D.ore ? keepOf(state, D.ore) : 0 };
     };
     const of = o => items(state).filter(x => x.owner === o).map(stack);
@@ -1582,6 +1583,7 @@
     const D = ITEM_DEFS[it.def] || {};
     if (D.ore) return fail('Ore is for the market.');
     if (it.def === 'cargo.crate') return fail('A contract crate is not yours to give.');
+    if (it.mod) return fail('A ship module is for the ship.');
     if (D.shop && !it.unique) return giveItem(state, D.shop);
     const c = state.companion, tags = itemTagsOf(it), name = itemName(it), rar = itemRarity(it);
     const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel)), at = k => CHECK.stages.indexOf(k);
@@ -2009,7 +2011,7 @@
   // 0.17.4: break a thing of yours down for scrap (the hold takes it); never a worn thing, a keepsake or a crate
   function scrapThing(state, itemId) {
     const it = items(state).find(x => x.id === itemId && x.owner === 'captain');
-    if (!it || !slotOf(it) || it.contract || it.keepsake) return fail('That is not something to break down.');
+    if (!it || !(slotOf(it) || it.mod) || it.contract || it.keepsake) return fail('That is not something to break down.');
     if (isWorn(state, 'captain', it)) return fail('Take it off first.');
     if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
     const n = scrapOf(it), D = ITEM_DEFS['mat.scrap'];
@@ -3438,7 +3440,7 @@
   const WEAPONS = [{ name: 'mining laser', dmg: 8 }, { name: 'pulse laser', dmg: 9 }, { name: 'heavy laser', dmg: 10 }, { name: 'plasma lance', dmg: 12 },
     { name: 'twin plasma lance', dmg: 13 }, { name: 'rail driver', dmg: 14 }, { name: 'heavy rail driver', dmg: 16 }, { name: 'ion cannon', dmg: 17 }, { name: 'heavy ion cannon', dmg: 19 }, { name: 'fusion lance', dmg: 21 }, { name: 'nova lance', dmg: 23 }];   // 0.17.0: ten levels
   function up(state, k) { return (state.ship.up && state.ship.up[k]) || 0; }
-  function hullMax(state) { return CFG.hullMax + 20 * up(state, 'armor') + hullClass(state).hull; }
+  function hullMax(state) { return CFG.hullMax + 20 * up(state, 'armor') + hullClass(state).hull + modBonus(state, 'plating'); }
   // ---------- 0.17.0 (owner 06.12): tiers, hull classes and the long ladder ----------
   // One tier T1-T5 per stage of the game (docs/PROGRESS.md). The hull class is the ship's tier: it sets how far each system can be
   // upgraded (2 levels a class, 10 at the top), how many rooms fit on board, and what the ship costs to run (fuel, repairs).
@@ -3595,9 +3597,9 @@
   const BANDS = ['far', 'mid', 'close'];
   // The fighting ship: base + upgrades. `gear` decides which abilities exist.
   function shipCombat(state) {
-    const sh = 10 + 5 * up(state, 'shields'), w = WEAPONS[Math.min(WEAPONS.length - 1, up(state, 'weapon'))];
+    const sh = 10 + 5 * up(state, 'shields') + modBonus(state, 'shield'), w = WEAPONS[Math.min(WEAPONS.length - 1, up(state, 'weapon'))];
     return { hull: state.ship.hull, hullMax: hullMax(state), shields: sh, shieldMax: sh, engine: fightEngine(up(state, 'engine')),
-      weapon: { name: w.name, dmg: w.dmg, band: 1 },
+      weapon: { name: w.name, dmg: w.dmg + modBonus(state, 'gun'), band: 1 },
       gear: { engine: up(state, 'engine'), shields: up(state, 'shields'), weapon: up(state, 'weapon'), armor: up(state, 'armor'), drill: up(state, 'drill'), scanner: up(state, 'scanner'),
         scrap: Math.min(SCRAP.patches, Math.floor(countItem(state, 'mat.scrap', 'ship') / SCRAP.patch)) } };   // 0.15.4
   }
@@ -4360,6 +4362,73 @@
     stim:    { name: 'Combat stim', price: 35, desc: '+2 to every roll for three turns, in a fight or a wreck.', bonus: 2, turns: 3 },
   };
   for (const [k, it] of Object.entries(KIT)) ITEM_DEFS['kit.' + k] = { kind: 'consumable', name: it.name, desc: it.desc, tags: ['kit'], rarity: 0, mass: 0, value: it.price, store: 'captain', kit: k };
+  // ---------- 0.17.4b: ship modules — found in the depths, fitted into slots by hull class ----------
+  // A module is a unique thing with one effect, its size by tier and rarity (the same rolls as a found thing). A fitted
+  // module leaves the locker for `state.ship.mods`; fitting and removing work anywhere but in a fight or an operation.
+  const MOD = {
+    slots: [1, 2, 3, 4, 5], spare: 6, chance: { pirates: 0.1, wreck: 0.08, distress: 0.04 }, price: 60, pctCap: 30,
+    kinds: {
+      shield:   { name: 'Shield booster',     base: 3,  desc: 'Stronger shields in a ship fight.' },
+      plating:  { name: 'Armour plating',     base: 10, desc: 'More hull.' },
+      gun:      { name: 'Weapon coupler',     base: 2,  desc: 'More damage from the ship gun.' },
+      thruster: { name: 'Efficient thruster', base: 4,  desc: 'Less fuel for every flight.', pct: true },
+      drill:    { name: 'Drill governor',     base: 4,  desc: 'Faster drilling.', pct: true },
+      scanner:  { name: 'Sensor array',       base: 30, desc: 'The fog lifts further around the ship.' },
+    },
+  };
+  for (const [k, m] of Object.entries(MOD.kinds)) ITEM_DEFS['mod.' + k] = { kind: 'module', name: m.name, desc: m.desc, tags: ['module'], rarity: 0, mass: 0, value: MOD.price, store: 'captain' };
+  const modValue = (k, tier, rarity) => Math.round(MOD.kinds[k].base * (1 + 0.5 * (tier - 1)) * (1 + 0.25 * rarity));
+  const MOD_WORD = { shield: 'Shields +{v}', plating: 'Hull +{v}', gun: 'Weapon damage +{v}', thruster: 'Fuel use −{v}%', drill: 'Drill time −{v}%', scanner: 'Sensor range +{v}' };
+  const modText = m => m ? MOD_WORD[m.k].replace('{v}', m.v) : '';
+  const spareMods = state => items(state).filter(x => x.owner === 'captain' && x.mod).length;
+  const fittedMods = state => (state.ship && state.ship.mods) || [];
+  const modSlots = state => MOD.slots[shipCls(state) - 1];
+  function modBonus(state, k) {
+    const v = fittedMods(state).reduce((t, x) => t + (x.mod && x.mod.k === k ? x.mod.v : 0), 0);
+    return MOD.kinds[k].pct ? Math.min(MOD.pctCap, v) : v;
+  }
+  // a module among the finds (own stream, from depth 1): { def, qty, name } or with left when the locker is full
+  function foundModule(state, source, depth) {
+    const r = mulberry32(hash32(state.seed, 'mod', state.rng || 0, depth, Math.floor((state.time || 0) * 10))); r();
+    if (depth < 1 || r() >= (MOD.chance[source] || 0) * Math.min(RARE.chanceMax, 1 + RARE.chanceDepth * depth)) return null;
+    const keys = Object.keys(MOD.kinds), k = keys[Math.floor(r() * keys.length)], tier = tierOf(depth), rarity = rollRarity(r, depth), K = MOD.kinds[k];
+    const def = 'mod.' + k;
+    if (spareMods(state) >= MOD.spare) return { def, qty: 1, name: K.name, left: true };
+    const mod = { k, v: modValue(k, tier, rarity) };
+    const it = addItem(state, def, 1, { unique: true, origin: 'found', owner: 'captain', q: 2, rarity, tier, mod, value: Math.round(MOD.price * (1 + 0.5 * (tier - 1)) * (1 + 0.5 * rarity)), name: K.name, named: true });
+    if (rarity >= RARE.react && it) prog(state).news.push({ type: 'rareThing', id: it.id, name: K.name, rarity: RARITY[rarity], tier: TIER.names[tier - 1], stats: [modText(mod)], fact: `We found a ${RARITY[rarity]} ${K.name} for the ship.` });
+    return { def, qty: 1, name: K.name, rarity };
+  }
+  function modulesView(state) {
+    const fitted = fittedMods(state).map(x => ({ id: x.id, name: itemName(x), k: x.mod.k, v: x.mod.v, tier: TIER.names[(x.tier || 1) - 1], rarityName: RARITY[itemRarity(x)], line: modText(x.mod) }));
+    const slots = modSlots(state), full = fitted.length >= slots;
+    const spare = items(state).filter(x => x.owner === 'captain' && x.mod).map(x => {
+      const same = fitted.filter(f => f.k === x.mod.k), weak = same.length ? Math.min(...same.map(f => f.v)) : null;
+      return { id: x.id, name: itemName(x), k: x.mod.k, v: x.mod.v, tier: TIER.names[(x.tier || 1) - 1], rarityName: RARITY[itemRarity(x)], line: modText(x.mod),
+        cmp: weak == null ? 'new' : x.mod.v > weak ? 'better' : x.mod.v < weak ? 'worse' : 'same', scrap: scrapOf(x) };
+    }).sort((a, b) => b.v - a.v);
+    return { slots, used: fitted.length, full, fitted, spare, cls: hullClass(state).name, rack: MOD.spare };
+  }
+  function fitModule(state, itemId) {
+    const it = items(state).find(x => x.id === itemId && x.owner === 'captain' && x.mod);
+    if (!it) return fail('No such module.');
+    if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
+    if (fittedMods(state).length >= modSlots(state)) return fail(`All ${modSlots(state)} module slots are taken: remove one first (a bigger hull has more).`);
+    state.items = items(state).filter(x => x !== it);
+    (state.ship.mods = fittedMods(state).slice()).push(it);
+    if (it.mod.k === 'plating') state.ship.hull = Math.min(hullMax(state), state.ship.hull + it.mod.v);   // the new plates come whole
+    return { ok: true, events: [{ type: 'modFitted', name: itemName(it), line: modText(it.mod) }] };
+  }
+  function removeModule(state, itemId) {
+    const it = fittedMods(state).find(x => x.id === itemId);
+    if (!it) return fail('No such module fitted.');
+    if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
+    if (spareMods(state) >= MOD.spare) return fail(`The module rack is full (${MOD.spare}): fit, sell or break one down first.`);
+    state.ship.mods = fittedMods(state).filter(x => x !== it);
+    items(state).push(it);
+    state.ship.hull = Math.min(hullMax(state), state.ship.hull);
+    return { ok: true, events: [{ type: 'modRemoved', name: itemName(it) }] };
+  }
   const kitPrice = (state, k) => Math.round(KIT[k].price * (hasRoom(state, 'armory') ? 0.8 : 1));   // 0.17.0a: the armoury
   function buyKit(state, k) {
     const it = KIT[k];
@@ -6281,6 +6350,8 @@
       case 'jumped': return [e.danger >= 2 ? 3 : 2, `FTL jump complete: we arrived in sector ${e.name}.` + (e.danger >= 2 ? ` The pirates out here are ${THREAT.words[e.danger]} for a ship like ours: about ${e.lose}% of fights against them would be lost.` : '')];
       case 'difficulty': return [0, 'difficulty'];
       case 'rareThing': return [2, `We found something good out there: a ${e.rarity} ${e.name} (${e.tier})${e.stats && e.stats.length ? ' — ' + e.stats.join(', ') : ''}.`];
+      case 'modFitted': return [1, `The captain fitted a module to the ship: ${e.name} (${e.line}).`];
+      case 'modRemoved': return [1, `The captain took a module off the ship: ${e.name}.`];
       case 'scrapped': return [1, `The captain broke down ${e.name} for ${e.scrap} scrap.`];
       case 'hunterOut': return [3, `Word on the channels: a pirate hunter, ${e.name}, has put a price on our ship. They will come for us out in the deeper sectors.`];
       case 'hunterGone': return [2, `The pirate hunter ${e.name} lost our trail and gave up.`];
@@ -6681,7 +6752,7 @@
     const p = targetPos(state, target);
     if (!p) return null;
     const e = up(state, 'engine');
-    const cost = path => { const dist = pathLen(path); return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * engFuelMul(e) * (1 - 0.001 * Math.min(SKILL.max, skillEff(state, 'piloting'))) * (hasPerk(state, 'piloting', 'thrifty') ? 0.9 : 1)), time: dist / (CFG.speed * (1 + 0.15 * e)) }; };
+    const cost = path => { const dist = pathLen(path); return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * engFuelMul(e) * (1 - 0.001 * Math.min(SKILL.max, skillEff(state, 'piloting'))) * (hasPerk(state, 'piloting', 'thrifty') ? 0.9 : 1) * (1 - modBonus(state, 'thruster') / 100)), time: dist / (CFG.speed * (1 + 0.15 * e)) }; };
     const from = { x: state.pos.x, y: state.pos.y }, direct = [from, p];
     const debris = debrisOnPath(state, direct);   // 0.11.4: known debris fields on the straight line
     const risk = list => list.length ? 1 - list.reduce((q, d) => q * checkChance(state, 'piloting', dcFor(d.chance)).ok, 1) : 0;   // 0.12.0: a Piloting roll per field
@@ -6746,7 +6817,7 @@
     if (cargoUsed(state) >= state.ship.cargoMax) return fail('Cargo hold is full.');
     if (state.ship.fuel < M.fuel) return fail(`Not enough fuel to run the drill (${M.fuel} needed).`);
     state.ship.fuel -= M.fuel;
-    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * drillMul(up(state, 'drill')) * (wears(state, 'captain', 'work') ? GEAR.drillTime : 1) * toolSpeed(state) };
+    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * drillMul(up(state, 'drill')) * (wears(state, 'captain', 'work') ? GEAR.drillTime : 1) * toolSpeed(state) * (1 - modBonus(state, 'drill') / 100) };
     const events = [];
     if (a.hazard && state.companion && refusalActive(state)) { state.act.overruled = true; events.push(overrule(state)); }
     return { ok: true, events };
@@ -7343,7 +7414,7 @@
     REFUSAL, refusalActive, refusalView,
     UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel, TIER, HULL, UP_MAX, upPrice, upCap, hullClass, hullView, buyHull, removeRoom, realTime, fuelPriceOf, THREAT, threatMul, difficulty, setDifficulty, foeMul, dangerView, AMBUSH, HUNT, ambushChance, maybeAmbush, hunt, huntView,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
-    FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir, tierOf, rollRarity, rollProps, RARE, compareWorn, scrapThing, scrapOf,
+    FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir, MOD, modBonus, modValue, modText, foundModule, modulesView, fitModule, removeModule, tierOf, rollRarity, rollProps, RARE, compareWorn, scrapThing, scrapOf,
     SHIPCHK, HER_SKILL_NAMES, herProg, herPractice, herCrew, d20Odds, learnFrom, pincerState, drainPractice,
     ENC, PIRATE, PIRATE_KINDS, ABILITIES, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
     abilitiesOf, abilityState, nextIntent, intentView, combatAct, combatAuto, combatView, POWER, setPower, autoPower, BARK_KEYS, barkKey,
