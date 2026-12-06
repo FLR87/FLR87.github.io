@@ -394,6 +394,19 @@ td,th{padding:4px 3px}
         if (num) literal += 1;
       } else { re += escRe(p); literal += p.length; }
     });
+    // a name used more than once in the key ({x} ({x}), {#n}/{#n}) fills in order: the k-th plain slot of the translation takes
+    // the k-th value; a plural form ({n|…}) follows the slot of that name used last
+    if (new Set(names).size < names.length) {
+      const seen = {};
+      names.forEach((n, i) => { seen[n] = (seen[n] || 0) + 1; if (seen[n] > 1) names[i] = n + '_' + seen[n]; });
+      const used = {}, last = {};
+      to = String(to).replace(/\{(\w+)((?:\|[^|}]*)+)?\}/g, (m, n, forms) => {
+        if (!seen[n] || seen[n] < 2) return m;
+        if (forms) return '{' + (last[n] || n) + forms + '}';
+        used[n] = (used[n] || 0) + 1; last[n] = used[n] > 1 ? n + '_' + used[n] : n;
+        return '{' + last[n] + '}';
+      });
+    }
     return { re: new RegExp(re + '$'), names, ctxs, wide, to, weight: literal };
   }
   function add(l, table) {
@@ -2903,6 +2916,40 @@ I18N.add('ru', {
 });
 I18N.add('ru', {"Spare modules: {#n}/{#n}.": "Запасных модулей: {n}/{n}.", "The module rack is full ({#n}): fit, sell or break one down first.": "Стойка для модулей полна ({n}): сначала установи, продай или разбери один."});
 
+// 0.17.5: retirement
+I18N.add('ru', {
+ "Retirement": "Пенсионный счёт",
+ "Retired": "На пенсии",
+ "free of the company": "свободен от компании",
+ "{#n}/{#n} cr · {#n}%": "{n}/{n} кр · {n}%",
+ "You left the company's books for good. The ship is yours: fly where you like, for yourselves now.": "Ты навсегда вышел из книг компании. Корабль твой: летайте куда хотите — теперь для себя.",
+ "Retirement account": "Пенсионный счёт",
+ "Saved {#n} of {#n} cr.": "Отложено {n} из {n} кр.",
+ "Taking credits back early costs a {#n}% fee.": "Забрать кредиты раньше — комиссия {n}%.",
+ "With the goal saved and no quota debt you may retire: the game goes on afterwards.": "Когда цель набрана и долга по квоте нет, можно уйти на пенсию: игра после этого продолжается.",
+ "Put {#n} cr aside": "Отложить {n} кр",
+ "Put all spare aside": "Отложить всё свободное",
+ "{#n} cr spare": "{n} кр свободно",
+ "Take 1000 cr back": "Забрать 1000 кр",
+ "you get {#n} cr": "получишь {n} кр",
+ "Retire": "Уйти на пенсию",
+ "tap again: leave the company for good": "ещё раз — уйти из компании навсегда",
+ "the goal is saved": "цель набрана",
+ "{#n} credits still to put aside.": "Ещё нужно отложить {n} кредитов.",
+ "Clear the quota debt first.": "Сначала погаси долг по квоте.",
+ "At a station.": "На станции.",
+ "Already retired.": "Уже на пенсии.",
+ "The account is empty.": "Счёт пуст.",
+ "Nothing to spare: the account keeps {#n} credits for fuel and what the quota is owed.": "Нет свободных: на счёте остаются {n} кредитов на топливо и долг по квоте.",
+ "Put aside {#n} cr for retirement: {#n}% of the goal.": "Отложено {n} кр на пенсию: {n}% цели.",
+ "Took {#n} cr back from the retirement account: you got {#n} cr, the company kept {#n}.": "Забрано {n} кр с пенсионного счёта: получено {n} кр, компания оставила себе {n}.",
+ "Retirement account: {#n}% of the goal.": "Пенсионный счёт: {n}% цели.",
+ "The retirement account is full: you can leave the company whenever you choose (Station → Retirement).": "Пенсионный счёт полон: можешь уйти из компании, когда захочешь (Станция → Пенсионный счёт).",
+ "You retired.": "Ты ушёл на пенсию.",
+ "{#n} game days, {#n} cr earned, {#n} trips, a {x} under you.": "{n} игровых дней, заработано {n} кр, {n} рейсов, под тобой — {x}.",
+ "The company has no more claim on you; the ship flies on.": "У компании больше нет на тебя прав; корабль летит дальше."
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -5256,6 +5303,40 @@ I18N.add('uk', {
 });
 I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {n}/{n}.", "The module rack is full ({#n}): fit, sell or break one down first.": "Стійка для модулів повна ({n}): спершу встанови, продай або розбери один."});
 
+// 0.17.5: retirement
+I18N.add('uk', {
+ "Retirement": "Пенсійний рахунок",
+ "Retired": "На пенсії",
+ "free of the company": "вільний від компанії",
+ "{#n}/{#n} cr · {#n}%": "{n}/{n} кр · {n}%",
+ "You left the company's books for good. The ship is yours: fly where you like, for yourselves now.": "Ти назавжди вийшов із книг компанії. Корабель твій: літайте куди хочете — тепер для себе.",
+ "Retirement account": "Пенсійний рахунок",
+ "Saved {#n} of {#n} cr.": "Відкладено {n} з {n} кр.",
+ "Taking credits back early costs a {#n}% fee.": "Забрати кредити раніше — комісія {n}%.",
+ "With the goal saved and no quota debt you may retire: the game goes on afterwards.": "Коли ціль набрана й боргу за квотою немає, можна піти на пенсію: гра після цього триває.",
+ "Put {#n} cr aside": "Відкласти {n} кр",
+ "Put all spare aside": "Відкласти все вільне",
+ "{#n} cr spare": "{n} кр вільно",
+ "Take 1000 cr back": "Забрати 1000 кр",
+ "you get {#n} cr": "отримаєш {n} кр",
+ "Retire": "Піти на пенсію",
+ "tap again: leave the company for good": "ще раз — піти з компанії назавжди",
+ "the goal is saved": "ціль набрана",
+ "{#n} credits still to put aside.": "Ще треба відкласти {n} кредитів.",
+ "Clear the quota debt first.": "Спершу погаси борг за квотою.",
+ "At a station.": "На станції.",
+ "Already retired.": "Уже на пенсії.",
+ "The account is empty.": "Рахунок порожній.",
+ "Nothing to spare: the account keeps {#n} credits for fuel and what the quota is owed.": "Немає вільних: на рахунку лишаються {n} кредитів на пальне і те, що винен за квотою.",
+ "Put aside {#n} cr for retirement: {#n}% of the goal.": "Відкладено {n} кр на пенсію: {n}% цілі.",
+ "Took {#n} cr back from the retirement account: you got {#n} cr, the company kept {#n}.": "Забрано {n} кр із пенсійного рахунку: отримано {n} кр, компанія залишила собі {n}.",
+ "Retirement account: {#n}% of the goal.": "Пенсійний рахунок: {n}% цілі.",
+ "The retirement account is full: you can leave the company whenever you choose (Station → Retirement).": "Пенсійний рахунок повний: можеш піти з компанії, коли захочеш (Станція → Пенсійний рахунок).",
+ "You retired.": "Ти пішов на пенсію.",
+ "{#n} game days, {#n} cr earned, {#n} trips, a {x} under you.": "{n} ігрових днів, зароблено {n} кр, {n} рейсів, під тобою — {x}.",
+ "The company has no more claim on you; the ship flies on.": "Компанія більше не має на тебе прав; корабель летить далі."
+});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -5263,7 +5344,7 @@ I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.4.270';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.5.274';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -8769,11 +8850,11 @@ I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {
   // Each game week the company draws its quota from the account, wherever the ship is. Paid early at any station.
   // Short: the rest becomes a debt with a fine. Two short weeks in a row freeze the licence (no upgrades or rooms) until the debt is
   // cleared; three take back one upgrade level. Only the code counts it; she only reacts.
-  const QUOTA = { week: 7 * REL.gameDay, first: 800, byClass: [800, 1300, 2000, 3200, 4800], fine: 0.25, lockAt: 2, seizeAt: 3, seizeBack: 0.5, warnDays: 2, keep: 150 };   // keep: the company never draws the last credits (a tank of fuel)
+  const QUOTA = { week: 7 * REL.gameDay, first: 800, byClass: [800, 1300, 2000, 3200, 4800], fine: 0.25, lockAt: 2, seizeAt: 3, seizeBack: 0.5, warnDays: 2, keep: 150, diff: { easy: 1, normal: 1, hard: 0.7 } };   // 0.17.5: a hazard allowance on hard (repairs eat the income)   // keep: the company never draws the last credits (a tank of fuel)
   function quota(state) { if (!state.quota) state.quota = { week: Math.floor(state.time / QUOTA.week) + 1, paid: 0, debt: 0, strikes: 0, log: [] }; return state.quota; }
   const shipLevels = state => Object.keys(UPGRADES).reduce((t, k) => t + up(state, k), 0);
   // 0.17.1 (power plan, pulled forward from 0.17.4): the quota follows the hull class by the tier price table, not the week number
-  const quotaDue = (state, week) => week <= 1 ? QUOTA.first : QUOTA.byClass[shipCls(state) - 1];   // about a quarter of what a ship of that class earns (docs/PROGRESS.md: income ×1 / 1.6 / 2.5 / 4 / 6)
+  const quotaDue = (state, week) => Math.round((week <= 1 ? QUOTA.first : QUOTA.byClass[shipCls(state) - 1]) * (QUOTA.diff[difficulty(state)] || 1) / 10) * 10;   // about a quarter of what a ship of that class earns (docs/PROGRESS.md: income ×1 / 1.6 / 2.5 / 4 / 6)
   function quotaView(state) {
     const q = quota(state), due = quotaDue(state, q.week), left = Math.max(0, due - q.paid);
     const end = q.week * QUOTA.week, days = Math.max(0, (end - state.time) / REL.gameDay);
@@ -8822,6 +8903,49 @@ I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {
     const v = quotaView(state);   // a warning once a week, when the draw is near and the account will not cover it
     if (!q.warned && v.owed > 0 && v.days <= QUOTA.warnDays && state.credits - QUOTA.keep < v.owed) { q.warned = true; events.push({ type: 'quotaSoon', owed: v.owed, days: v.days, have: Math.max(0, state.credits - QUOTA.keep) }); }
     return events;
+  }
+  // ---------- 0.17.5: the retirement account — out of the company's books, an optional end ----------
+  // Credits put aside at any station; taking them back early costs the company's fee. With the goal saved and no quota debt
+  // the captain may retire: the game says how it went and goes on (the ship stays yours). Nothing else reads the account.
+  const RETIRE = { goal: 150000, fee: 0.2, steps: [0.25, 0.5, 0.75] };
+  function retireAcc(state) { if (!state.retire) state.retire = { saved: 0, done: false, at: null, said: 0 }; return state.retire; }
+  function retireView(state) {
+    const r = retireAcc(state), q = quotaView(state), spare = Math.max(0, state.credits - QUOTA.keep - q.owed);
+    const why = r.done ? 'Already retired.' : r.saved < RETIRE.goal ? `${RETIRE.goal - r.saved} credits still to put aside.` : q.debt > 0 ? 'Clear the quota debt first.' : !docked(state) ? 'At a station.' : null;
+    return { saved: r.saved, goal: RETIRE.goal, pct: Math.min(100, Math.floor(r.saved / RETIRE.goal * 100)), spare, fee: RETIRE.fee, can: !why, why, done: r.done, at: r.at };
+  }
+  function retireSave(state, amount) {
+    if (!docked(state)) return fail('The company office is at any station: dock first.');
+    const r = retireAcc(state), v = retireView(state);
+    if (r.done) return fail('Already retired.');
+    const n = Math.floor(Math.min(Number(amount) || 0, v.spare));
+    if (n <= 0) return fail(`Nothing to spare: the account keeps ${QUOTA.keep} credits for fuel and what the quota is owed.`);
+    state.credits -= n; r.saved += n;
+    const ev = [{ type: 'retireSaved', n, saved: r.saved, pct: retireView(state).pct }];
+    const step = RETIRE.steps.filter(x => r.saved >= x * RETIRE.goal).length;
+    if (step > (r.said || 0)) { r.said = step; prog(state).news.push({ type: 'retireStep', pct: Math.round(RETIRE.steps[step - 1] * 100), fact: `The captain's retirement account passed ${Math.round(RETIRE.steps[step - 1] * 100)}% of the goal.` }); }
+    if (r.saved >= RETIRE.goal && !r.ready) { r.ready = true; prog(state).news.push({ type: 'retireReady', fact: 'The captain saved enough to leave the company for good.' }); }
+    return { ok: true, events: ev };
+  }
+  function retireTake(state, amount) {
+    if (!docked(state)) return fail('The company office is at any station: dock first.');
+    const r = retireAcc(state);
+    if (r.done) return fail('Already retired.');
+    const n = Math.floor(Math.min(Number(amount) || 0, r.saved));
+    if (n <= 0) return fail('The account is empty.');
+    const got = Math.floor(n * (1 - RETIRE.fee));
+    r.saved -= n; state.credits += got;
+    return { ok: true, events: [{ type: 'retireTaken', n, got, fee: n - got, saved: r.saved }] };
+  }
+  function retireNow(state) {
+    const v = retireView(state);
+    if (!v.can) return fail(v.why);
+    if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
+    const r = retireAcc(state);
+    r.saved -= RETIRE.goal; r.done = true; r.at = Math.floor(state.time);
+    const st = state.stats || {}, c = state.companion || {};
+    return { ok: true, events: [{ type: 'retired', hours: Math.round((st.real || 0) / 360) / 10, days: Math.floor(state.time / REL.gameDay), earned: st.earned || 0,
+      trips: st.trips || 0, cls: hullClass(state).name, stage: c.stage || null, fact: 'The captain retired from the company: free of its books for good.' }] };
   }
   function buyUpgrade(state, k) {
     const u = UPGRADES[k];
@@ -8875,7 +8999,7 @@ I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {
   // the auto-fight (tools: docs/sim-0.17.1.txt) so a ship of the class meant for a depth loses ~12% there on normal,
   // ~5% on easy and about half on hard (a player's own choices in the fight do better than the auto-fight).
   const THREAT = { near: [1.1, 1.25, 1.45, 1.6], deep: 1.75, from: 5, grow: 1.08, past: 14,
-    diff: { easy: 0.85, normal: 1, hard: 1.7 }, names: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
+    diff: { easy: 0.85, normal: 1, hard: 1.7 }, diffRamp: 4, names: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
     warn: [0.15, 0.35, 0.6], words: ['calm', 'risky', 'dangerous', 'deadly'] };
   const threatMul = depth => depth <= 0 ? 1 : depth < THREAT.from ? THREAT.near[depth - 1] : THREAT.deep * Math.pow(THREAT.grow, Math.max(0, depth - THREAT.past));
   function difficulty(state) { return THREAT.diff[state.difficulty] ? state.difficulty : 'normal'; }
@@ -8885,7 +9009,8 @@ I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {
     state.difficulty = k;
     return { ok: true, events: [{ type: 'difficulty', key: k, name: THREAT.names[k] }] };
   }
-  function foeMul(state, depth) { return depth <= 0 ? 1 : threatMul(depth) * THREAT.diff[difficulty(state)]; }   // home stays home on any difficulty
+  // 0.17.5: the difficulty grows in over the first sectors (full from THREAT.diffRamp): on hard the way out of home stays open
+  function foeMul(state, depth) { const D = THREAT.diff[difficulty(state)]; return depth <= 0 ? 1 : threatMul(depth) * (1 + (D - 1) * Math.min(1, depth / THREAT.diffRamp)); }   // home stays home on any difficulty
   // what a pirate of that depth does to this ship today, averaged over the three kinds (the same auto-fight as the Fight button)
   function dangerView(state, depth) {
     let lose = 0;
@@ -11507,6 +11632,7 @@ I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {
       bareKeep: bareMoment(state) ? wornIds(wardrobe(state).her).filter(id => bareStays(state, id)).map(id => { const it = items(state).find(i => i.id === id); return it ? itemName(it) : ''; }).filter(Boolean) : [],
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
       quota: (v => ({ due: v.due, left: v.left, debt: v.debt, days: v.days, strikes: v.strikes, locked: v.locked }))(quotaView(state)),   // 0.16.0
+      retire: (v => ({ pct: v.pct, done: v.done }))(retireView(state)),   // 0.17.5
       contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
         route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
         ready: contractReady(state, a) }; }) : [],
@@ -11601,6 +11727,11 @@ I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {
       case 'quotaMet': return [1, `The company drew its weekly quota (${e.due} credits) from the account. Week ${e.week} is covered.`];
       case 'quotaMissed': return [2, `The weekly quota came short: ${e.short} credits missing. The company booked a debt of ${e.debt} with the fine` + (e.locked ? '; the licence is frozen: no upgrades or rooms until it is cleared.' : '.')];
       case 'quotaSeized': return [2, `The company took back the ship's ${e.name} (one level) against the debt.`];
+      case 'retireSaved': return [0, `The captain put ${e.n} credits into the retirement account (${e.pct}% of the goal).`];
+      case 'retireTaken': return [1, `The captain took ${e.n} credits out of the retirement account early; the company kept ${e.fee} as its fee.`];
+      case 'retireStep': return [2, `The retirement account passed ${e.pct}% of the goal. Leaving the company is starting to look real.`];
+      case 'retireReady': return [3, `The retirement account is full: the captain could leave the company now, for good. It is the captain's choice when.`];
+      case 'retired': return [3, `The captain retired: free of the company's books, for good. ${e.days} game days, ${e.earned} credits earned along the way.`];
       case 'quotaPaid': return [0, `Paid ${e.pay} credits to the company.`];
       case 'quotaSoon': return [1, `The company draws its quota in ${e.days} game days: ${e.owed} credits, and the account holds only ${e.have} to spare.`];
       case 'fuelAdvance': return [1, `Broke at the station: the company advanced ${e.units} fuel and booked ${e.cost} credits on the quota debt.`];
@@ -12674,7 +12805,7 @@ I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {
     REFUSAL, refusalActive, refusalView,
     UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel, TIER, HULL, UP_MAX, upPrice, upCap, hullClass, hullView, buyHull, removeRoom, realTime, fuelPriceOf, THREAT, threatMul, difficulty, setDifficulty, foeMul, dangerView, AMBUSH, HUNT, ambushChance, maybeAmbush, hunt, huntView,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
-    FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir, MOD, modBonus, modValue, modText, foundModule, modulesView, fitModule, removeModule, tierOf, rollRarity, rollProps, RARE, compareWorn, scrapThing, scrapOf,
+    FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir, RETIRE, retireView, retireSave, retireTake, retireNow, MOD, modBonus, modValue, modText, foundModule, modulesView, fitModule, removeModule, tierOf, rollRarity, rollProps, RARE, compareWorn, scrapThing, scrapOf,
     SHIPCHK, HER_SKILL_NAMES, herProg, herPractice, herCrew, d20Odds, learnFrom, pincerState, drainPractice,
     ENC, PIRATE, PIRATE_KINDS, ABILITIES, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
     abilitiesOf, abilityState, nextIntent, intentView, combatAct, combatAuto, combatView, POWER, setPower, autoPower, BARK_KEYS, barkKey,
@@ -12917,6 +13048,7 @@ I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {
       g.herInvite ? `You invited the captain to ${g.herInvite}; they have not answered yet.` : '',
       // 0.16.0: the company's weekly quota — the ship works for a company; only the game counts it
       g.quota && (g.quota.debt > 0 || (g.quota.left > 0 && g.quota.days <= 2)) ? `The company's weekly quota: ${g.quota.left} credits still due in ${g.quota.days} game days` + (g.quota.debt ? `, plus a debt of ${g.quota.debt}` : '') + (g.quota.locked ? '; the company froze the licence (no upgrades or rooms until the debt is paid)' : '') + '. You both work for the company; it worries you as it would anyone.' : '',
+      g.retire && (g.retire.done ? 'The captain has retired from the company: free of its books. The ship is still yours to fly, for yourselves now.' : g.retire.pct >= 25 ? `The captain is saving to leave the company for good: the retirement account is at ${g.retire.pct}% of the goal.` : '') || '',
       g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''}${c.route ? '; where: ' + c.route : ''}${c.ready ? '; ready to hand over now' : ''})`).join('; ')}. ` +
         'The routes are exactly as the game gives them (sectors lie in a line by depth: 0, 1, 2…; one FTL jump moves one step). If asked the way, say this route; never invent other sectors, depths, difficulty levels, patrols or dangers.' : '',
       g.gear && g.gear.length ? `What the captain's gear gives (the game computes it): ${g.gear.join(', ')}.` : '',
@@ -14629,6 +14761,11 @@ function handle(events) {
       case 'quotaMissed': sys(`Quota short by ${e.short} cr: the company booked a debt of ${e.debt} cr with the fine.` + (e.locked ? ' Your licence is frozen: no upgrades or rooms until the debt is paid.' : '')); break;
       case 'quotaSeized': sys(`The company took back one level of your ${e.name} against the debt (${e.back} cr).`); break;
       case 'quotaSoon': sys(`Company quota in ${e.days} days: ${e.owed} cr owed, ${e.have} cr to spare in the account.`); break;
+      case 'retireSaved': sys(`Put aside ${e.n} cr for retirement: ${e.pct}% of the goal.`); break;   // 0.17.5
+      case 'retireTaken': sys(`Took ${e.n} cr back from the retirement account: you got ${e.got} cr, the company kept ${e.fee}.`); break;
+      case 'retireStep': sys(`Retirement account: ${e.pct}% of the goal.`); break;
+      case 'retireReady': sys('The retirement account is full: you can leave the company whenever you choose (Station → Retirement).'); break;
+      case 'retired': sys(`You retired. ${e.days} game days, ${e.earned} cr earned, ${e.trips} trips, a ${e.cls} under you. The company has no more claim on you; the ship flies on.`); break;
       case 'quotaPaid': sys(`Paid ${e.pay} cr to the company.` + (e.left ? ` Still owed: ${e.left} cr.` : ' Nothing owed this week.')); break;
       case 'mined':
         sys(`+${e.units} ${SD.ORES[e.ore].name} (${e.left} left in rock)`);
@@ -15381,7 +15518,7 @@ function renderPanel() {
       button('Refuel', () => act('refuel'), why('refuel'), { sub: sv.fuelNeed ? `${sv.fuelCost} cr` : 'full' }) +
       button('Repair hull', () => act('repair'), why('repair'), { sub: sv.hullNeed ? `${sv.hullCost} cr` : 'intact' }) +
       (SD.scrapRepairView(state).have ? scrapBtn(act) : '') +
-      quotaBtn() +
+      quotaBtn() + retireBtn() +
       button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
       button('Contracts', () => { conMenu = !conMenu; shopMenu = false; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: conSub() }) +
       button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: 'goods and gifts' }) +
@@ -15389,6 +15526,7 @@ function renderPanel() {
       button('Rest in quarters', () => act('startRest'), why('startRest'), { sub: `${SD.REST.price} cr · restores ${esc(cs().character ? cs().character.name : 'crew')}` }) +
       `</div>`;
     if (conMenu) h += contractsMenu();
+    if (retMenu) h += retireMenu();
     if (upMenu) {
       const hv = SD.hullView(state);   // 0.17.0: the hull class sets how far each system goes
       h += `<p style="margin-top:10px">Hull: ${esc(hv.name)} (${hv.tier}) · systems up to level ${hv.cap} · rooms ${hv.rooms.used}/${hv.rooms.slots}</p>` +
@@ -15485,7 +15623,7 @@ function renderPanel() {
   $('panel').innerHTML = h;
   updateProgress();
 }
-let jumpMenu = false, shopMenu = false, upMenu = false, conMenu = false, dropArm = null;
+let jumpMenu = false, shopMenu = false, upMenu = false, conMenu = false, retMenu = false, dropArm = null;
 // 0.11.4: a flight across a known debris field offers a choice: through it (a hull roll) or around it (more fuel)
 const pctOf = x => Math.round(x * 100) + '%';
 function flyButtons(t, label, primary) {
@@ -15559,6 +15697,20 @@ let invTab = 'hold', invKind = 'all';
 const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo', other: 'Other', module: 'Modules' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
 // 0.11.1: what "sell everything" leaves in the hold
+// 0.17.5: the retirement account — put credits aside, take them back for a fee, retire when it is full (an optional end)
+function retireBtn() { const r = SD.retireView(state); return button(r.done ? 'Retired' : 'Retirement', () => { retMenu = !retMenu; shopMenu = false; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: r.done ? 'free of the company' : `${r.saved}/${r.goal} cr · ${r.pct}%` }); }
+function retireMenu() {
+  const r = SD.retireView(state), put = n => () => { act('retireSave', n); };
+  if (r.done) return `<div class="card"><h3>Retired</h3><p>You left the company's books for good. The ship is yours: fly where you like, for yourselves now.</p></div>`;
+  let h = `<div class="card"><h3>Retirement account · ${r.pct}%</h3><p class="t2">Saved ${r.saved} of ${r.goal} cr. Taking credits back early costs a ${Math.round(r.fee * 100)}% fee. With the goal saved and no quota debt you may retire: the game goes on afterwards.</p>` +
+    `<div class="btns">` + [500, 2000, 10000].filter(n => n <= r.spare).map(n => button(`Put ${n} cr aside`, put(n), why('retireSave', n))).join('') +
+    button('Put all spare aside', put(r.spare), why('retireSave', r.spare), { sub: `${r.spare} cr spare` }) +
+    (r.saved ? button('Take 1000 cr back', () => act('retireTake', Math.min(1000, r.saved)), why('retireTake', 1000), { sub: `you get ${Math.floor(Math.min(1000, r.saved) * (1 - r.fee))} cr` }) : '') + `</div>`;
+  h += `<div class="btns one">` + button('Retire', () => { if (confirmRetire) { confirmRetire = false; act('retireNow'); } else { confirmRetire = true; panelKey = ''; render(); } }, r.can ? null : r.why,
+    { primary: r.can, cls: confirmRetire ? 'danger' : '', sub: confirmRetire ? 'tap again: leave the company for good' : r.can ? 'the goal is saved' : r.why }) + `</div>`;
+  return h + `<div class="why"></div></div>`;
+}
+let confirmRetire = false;
 function quotaBtn() { const q = SD.quotaView(state); return button('Company quota', () => act('payQuota'), why('payQuota'), { sub: q.owed ? `${q.owed} cr owed · ${q.days} days left` + (q.debt ? ` · debt ${q.debt}` : '') + (q.locked ? ' · licence frozen' : '') : `week ${q.week} paid · next ${q.next} cr` }); }   // 0.16.0
 function scrapBtn(run) { const v = SD.scrapRepairView(state); return button('Patch hull with scrap', () => run('scrapRepair'), why('scrapRepair'), { sub: v.n ? `+${v.pts} hull · ${v.n} scrap` : 'hull intact' }); }   // 0.15.4
 function keptSub() { const k = SD.keptView(state); return k.length ? ' · keeping ' + k.map(x => `${x.name} ×${x.n}`).join(' · ') : ''; }

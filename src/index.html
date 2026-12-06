@@ -522,6 +522,11 @@ function handle(events) {
       case 'quotaMissed': sys(`Quota short by ${e.short} cr: the company booked a debt of ${e.debt} cr with the fine.` + (e.locked ? ' Your licence is frozen: no upgrades or rooms until the debt is paid.' : '')); break;
       case 'quotaSeized': sys(`The company took back one level of your ${e.name} against the debt (${e.back} cr).`); break;
       case 'quotaSoon': sys(`Company quota in ${e.days} days: ${e.owed} cr owed, ${e.have} cr to spare in the account.`); break;
+      case 'retireSaved': sys(`Put aside ${e.n} cr for retirement: ${e.pct}% of the goal.`); break;   // 0.17.5
+      case 'retireTaken': sys(`Took ${e.n} cr back from the retirement account: you got ${e.got} cr, the company kept ${e.fee}.`); break;
+      case 'retireStep': sys(`Retirement account: ${e.pct}% of the goal.`); break;
+      case 'retireReady': sys('The retirement account is full: you can leave the company whenever you choose (Station → Retirement).'); break;
+      case 'retired': sys(`You retired. ${e.days} game days, ${e.earned} cr earned, ${e.trips} trips, a ${e.cls} under you. The company has no more claim on you; the ship flies on.`); break;
       case 'quotaPaid': sys(`Paid ${e.pay} cr to the company.` + (e.left ? ` Still owed: ${e.left} cr.` : ' Nothing owed this week.')); break;
       case 'mined':
         sys(`+${e.units} ${SD.ORES[e.ore].name} (${e.left} left in rock)`);
@@ -1274,7 +1279,7 @@ function renderPanel() {
       button('Refuel', () => act('refuel'), why('refuel'), { sub: sv.fuelNeed ? `${sv.fuelCost} cr` : 'full' }) +
       button('Repair hull', () => act('repair'), why('repair'), { sub: sv.hullNeed ? `${sv.hullCost} cr` : 'intact' }) +
       (SD.scrapRepairView(state).have ? scrapBtn(act) : '') +
-      quotaBtn() +
+      quotaBtn() + retireBtn() +
       button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
       button('Contracts', () => { conMenu = !conMenu; shopMenu = false; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: conSub() }) +
       button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: 'goods and gifts' }) +
@@ -1282,6 +1287,7 @@ function renderPanel() {
       button('Rest in quarters', () => act('startRest'), why('startRest'), { sub: `${SD.REST.price} cr · restores ${esc(cs().character ? cs().character.name : 'crew')}` }) +
       `</div>`;
     if (conMenu) h += contractsMenu();
+    if (retMenu) h += retireMenu();
     if (upMenu) {
       const hv = SD.hullView(state);   // 0.17.0: the hull class sets how far each system goes
       h += `<p style="margin-top:10px">Hull: ${esc(hv.name)} (${hv.tier}) · systems up to level ${hv.cap} · rooms ${hv.rooms.used}/${hv.rooms.slots}</p>` +
@@ -1378,7 +1384,7 @@ function renderPanel() {
   $('panel').innerHTML = h;
   updateProgress();
 }
-let jumpMenu = false, shopMenu = false, upMenu = false, conMenu = false, dropArm = null;
+let jumpMenu = false, shopMenu = false, upMenu = false, conMenu = false, retMenu = false, dropArm = null;
 // 0.11.4: a flight across a known debris field offers a choice: through it (a hull roll) or around it (more fuel)
 const pctOf = x => Math.round(x * 100) + '%';
 function flyButtons(t, label, primary) {
@@ -1452,6 +1458,20 @@ let invTab = 'hold', invKind = 'all';
 const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo', other: 'Other', module: 'Modules' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
 // 0.11.1: what "sell everything" leaves in the hold
+// 0.17.5: the retirement account — put credits aside, take them back for a fee, retire when it is full (an optional end)
+function retireBtn() { const r = SD.retireView(state); return button(r.done ? 'Retired' : 'Retirement', () => { retMenu = !retMenu; shopMenu = false; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: r.done ? 'free of the company' : `${r.saved}/${r.goal} cr · ${r.pct}%` }); }
+function retireMenu() {
+  const r = SD.retireView(state), put = n => () => { act('retireSave', n); };
+  if (r.done) return `<div class="card"><h3>Retired</h3><p>You left the company's books for good. The ship is yours: fly where you like, for yourselves now.</p></div>`;
+  let h = `<div class="card"><h3>Retirement account · ${r.pct}%</h3><p class="t2">Saved ${r.saved} of ${r.goal} cr. Taking credits back early costs a ${Math.round(r.fee * 100)}% fee. With the goal saved and no quota debt you may retire: the game goes on afterwards.</p>` +
+    `<div class="btns">` + [500, 2000, 10000].filter(n => n <= r.spare).map(n => button(`Put ${n} cr aside`, put(n), why('retireSave', n))).join('') +
+    button('Put all spare aside', put(r.spare), why('retireSave', r.spare), { sub: `${r.spare} cr spare` }) +
+    (r.saved ? button('Take 1000 cr back', () => act('retireTake', Math.min(1000, r.saved)), why('retireTake', 1000), { sub: `you get ${Math.floor(Math.min(1000, r.saved) * (1 - r.fee))} cr` }) : '') + `</div>`;
+  h += `<div class="btns one">` + button('Retire', () => { if (confirmRetire) { confirmRetire = false; act('retireNow'); } else { confirmRetire = true; panelKey = ''; render(); } }, r.can ? null : r.why,
+    { primary: r.can, cls: confirmRetire ? 'danger' : '', sub: confirmRetire ? 'tap again: leave the company for good' : r.can ? 'the goal is saved' : r.why }) + `</div>`;
+  return h + `<div class="why"></div></div>`;
+}
+let confirmRetire = false;
 function quotaBtn() { const q = SD.quotaView(state); return button('Company quota', () => act('payQuota'), why('payQuota'), { sub: q.owed ? `${q.owed} cr owed · ${q.days} days left` + (q.debt ? ` · debt ${q.debt}` : '') + (q.locked ? ' · licence frozen' : '') : `week ${q.week} paid · next ${q.next} cr` }); }   // 0.16.0
 function scrapBtn(run) { const v = SD.scrapRepairView(state); return button('Patch hull with scrap', () => run('scrapRepair'), why('scrapRepair'), { sub: v.n ? `+${v.pts} hull · ${v.n} scrap` : 'hull intact' }); }   // 0.15.4
 function keptSub() { const k = SD.keptView(state); return k.length ? ' · keeping ' + k.map(x => `${x.name} ×${x.n}`).join(' · ') : ''; }

@@ -33,6 +33,19 @@
         if (num) literal += 1;
       } else { re += escRe(p); literal += p.length; }
     });
+    // a name used more than once in the key ({x} ({x}), {#n}/{#n}) fills in order: the k-th plain slot of the translation takes
+    // the k-th value; a plural form ({n|…}) follows the slot of that name used last
+    if (new Set(names).size < names.length) {
+      const seen = {};
+      names.forEach((n, i) => { seen[n] = (seen[n] || 0) + 1; if (seen[n] > 1) names[i] = n + '_' + seen[n]; });
+      const used = {}, last = {};
+      to = String(to).replace(/\{(\w+)((?:\|[^|}]*)+)?\}/g, (m, n, forms) => {
+        if (!seen[n] || seen[n] < 2) return m;
+        if (forms) return '{' + (last[n] || n) + forms + '}';
+        used[n] = (used[n] || 0) + 1; last[n] = used[n] > 1 ? n + '_' + used[n] : n;
+        return '{' + last[n] + '}';
+      });
+    }
     return { re: new RegExp(re + '$'), names, ctxs, wide, to, weight: literal };
   }
   function add(l, table) {

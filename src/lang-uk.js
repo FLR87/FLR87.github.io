@@ -2350,3 +2350,37 @@ I18N.add('uk', {
  "A ship module is for the ship.": "Модуль — для корабля."
 });
 I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {n}/{n}.", "The module rack is full ({#n}): fit, sell or break one down first.": "Стійка для модулів повна ({n}): спершу встанови, продай або розбери один."});
+
+// 0.17.5: retirement
+I18N.add('uk', {
+ "Retirement": "Пенсійний рахунок",
+ "Retired": "На пенсії",
+ "free of the company": "вільний від компанії",
+ "{#n}/{#n} cr · {#n}%": "{n}/{n} кр · {n}%",
+ "You left the company's books for good. The ship is yours: fly where you like, for yourselves now.": "Ти назавжди вийшов із книг компанії. Корабель твій: літайте куди хочете — тепер для себе.",
+ "Retirement account": "Пенсійний рахунок",
+ "Saved {#n} of {#n} cr.": "Відкладено {n} з {n} кр.",
+ "Taking credits back early costs a {#n}% fee.": "Забрати кредити раніше — комісія {n}%.",
+ "With the goal saved and no quota debt you may retire: the game goes on afterwards.": "Коли ціль набрана й боргу за квотою немає, можна піти на пенсію: гра після цього триває.",
+ "Put {#n} cr aside": "Відкласти {n} кр",
+ "Put all spare aside": "Відкласти все вільне",
+ "{#n} cr spare": "{n} кр вільно",
+ "Take 1000 cr back": "Забрати 1000 кр",
+ "you get {#n} cr": "отримаєш {n} кр",
+ "Retire": "Піти на пенсію",
+ "tap again: leave the company for good": "ще раз — піти з компанії назавжди",
+ "the goal is saved": "ціль набрана",
+ "{#n} credits still to put aside.": "Ще треба відкласти {n} кредитів.",
+ "Clear the quota debt first.": "Спершу погаси борг за квотою.",
+ "At a station.": "На станції.",
+ "Already retired.": "Уже на пенсії.",
+ "The account is empty.": "Рахунок порожній.",
+ "Nothing to spare: the account keeps {#n} credits for fuel and what the quota is owed.": "Немає вільних: на рахунку лишаються {n} кредитів на пальне і те, що винен за квотою.",
+ "Put aside {#n} cr for retirement: {#n}% of the goal.": "Відкладено {n} кр на пенсію: {n}% цілі.",
+ "Took {#n} cr back from the retirement account: you got {#n} cr, the company kept {#n}.": "Забрано {n} кр із пенсійного рахунку: отримано {n} кр, компанія залишила собі {n}.",
+ "Retirement account: {#n}% of the goal.": "Пенсійний рахунок: {n}% цілі.",
+ "The retirement account is full: you can leave the company whenever you choose (Station → Retirement).": "Пенсійний рахунок повний: можеш піти з компанії, коли захочеш (Станція → Пенсійний рахунок).",
+ "You retired.": "Ти пішов на пенсію.",
+ "{#n} game days, {#n} cr earned, {#n} trips, a {x} under you.": "{n} ігрових днів, зароблено {n} кр, {n} рейсів, під тобою — {x}.",
+ "The company has no more claim on you; the ship flies on.": "Компанія більше не має на тебе прав; корабель летить далі."
+});

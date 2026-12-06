@@ -5187,6 +5187,27 @@ test('0.17.4b: ship modules — found from depth 1, slots by hull class, each ef
   assert.ok(home === 0 && deep > 30 && deep < 140, 'modules from depth 1: ' + home + ' / ' + deep);
 });
 
+test('0.17.5: the retirement account — put aside docked, taken back for a fee, retire with the goal and no debt; hard grows in over the first sectors', () => {
+  const s = SD.newGame(7), G = SD.RETIRE.goal;
+  assert.ok(SD.docked(s), 'starts docked');
+  s.credits = 1000;
+  const keep = SD.QUOTA.keep + SD.quotaView(s).owed;
+  assert.ok(SD.retireView(s).spare === Math.max(0, 1000 - keep), 'spare leaves fuel money and the quota');
+  s.credits = keep + 5000;
+  assert.ok(SD.retireSave(s, 99999).ok && SD.retireView(s).saved === 5000 && s.credits === keep, 'only what is spare');
+  assert.ok(!SD.retireSave(s, 10).ok, 'nothing more to spare');
+  const r = SD.retireTake(s, 1000); assert.ok(r.ok && r.events[0].got === 800 && SD.retireView(s).saved === 4000, 'a 20% fee');
+  assert.ok(!SD.retireNow(s).ok, 'not yet');
+  s.credits = keep + G; const n0 = SD.prog(s).news.length;
+  assert.ok(SD.retireSave(s, G).ok && SD.prog(s).news.slice(n0).some(e => e.type === 'retireReady'), 'news when the goal is reached');
+  SD.quota(s).debt = 100; assert.ok(!SD.retireNow(s).ok, 'not with a quota debt'); SD.quota(s).debt = 0;
+  const d = SD.retireNow(s); assert.ok(d.ok && d.events[0].type === 'retired' && SD.retireView(s).done && SD.retireView(s).saved === 4000, 'retired; the rest stays');
+  assert.ok(!SD.retireSave(s, 10).ok && !SD.retireNow(s).ok, 'once');
+  // hard: home as is, the first sector only a little harder, full from depth 4
+  const h = SD.newGame(1); SD.setDifficulty(h, 'hard'); const nrm = SD.newGame(1);
+  assert.ok(SD.foeMul(h, 0) === 1 && SD.foeMul(h, 1) / SD.foeMul(nrm, 1) < 1.2 && Math.abs(SD.foeMul(h, 4) / SD.foeMul(nrm, 4) - 1.7) < 1e-9, 'hard ramps in');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

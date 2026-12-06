@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.4.270** · loot and ship modules (beta) · 2026-12-06
+Build: **0.17.5.274** · the retirement account, hard grows in, a hazard allowance on the quota (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -104,6 +104,8 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
 
 ## Known issues / to watch
+- **The late game (sim 0.17.5, 30 h careful):** after ~16 h the bot on a class III hull goes to sectors 7-8, repairs eat the income, the quota draws the account dry and levels are seized (35 → 29); no bot reaches the retirement goal (150 000) in 30 h. To look at: the bot's depth choice vs its own ship, repair upkeep deep, the class III quota; the goal is to tune once the late game holds.
+- **Hard (sim 0.17.5):** the auto-fight bot loses 27 % on hard and stays at class II by 13 h; the owner's target is up to ~50 % depending on the player's own choices, so the bot is a floor, not the measure.
 - 0.11.0 moved every rock: an older save loses what was mined and scanned (the ship waits at the station, a journal notice says why). Balance of the bigger sector to watch in play: more rocks per sector (9-20, was 6-9), far fields cost up to ~30 fuel one way.
 - Browser test flake (test environment only): on file:// pages Chromium sometimes comes back from `page.reload()` with the localStorage of the first load. `SD_PAGE=../site/index.html node tests/ui.combat.js` fails about 1 in 4 runs because of it (it also did on 0.5.6); `ui.inventory` opens a fresh page instead. The one-file build and the real https site are not affected.
 - Rarity words in Ukrainian / Russian are feminine adjectives ("рідкісна", for «річ»); next to a masculine name ("Лід") they read a little stiff.
@@ -150,6 +152,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.5 — the retirement account (beta; owner 06.12, power plan step 6)
+- Station → Retirement: credits put aside (only what is spare: the account keeps fuel money and what the quota is owed), taken back early for a 20 % fee. With 150 000 saved and no quota debt the captain may retire (double tap): an ending line with the days, credits earned, trips and hull; the game goes on (the ship is yours). News for her at 25 / 50 / 75 %, when the goal is reached and on retiring; her prompt knows the account from 25 %.
+- Hard grows in: the difficulty multiplier reaches its full ×1.7 at sector 4 (`THREAT.diffRamp`); home stays ×1. A hazard allowance: the quota on hard ×0.7 (`QUOTA.diff`). Sim: the hard bot leaves home (sector 3, class II by 13 h, was stuck at 1-2 on a Scout in debt).
+- i18n engine fix: a name used twice in a key ({x} ({x}), {#n}/{#n}) now fills in order (before, every slot took the last value: «26/26 кр», «Корпус: Т2 (Т2)»).
+- Sim (`docs/sim-0.17.5.txt`): the bot saves from class III; see Known issues for the late game.
+- Tests: logic 270, companion 115, i18n 14; browser smoke / inventory / i18n clean.
 
 ## 0.17.4b — ship modules (beta; owner 06.12)
 - Six modules, each one effect sized by tier and rarity (`modValue`: base × (1 + 0.5 a tier) × (1 + 0.25 a rarity step)): shield booster (shields), armour plating (hull), weapon coupler (gun damage), efficient thruster (fuel −%), drill governor (drill time −%), sensor array (sensor range); the % kinds sum to at most 30 %.

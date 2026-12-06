@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.4';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.5';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -3509,11 +3509,11 @@
   // Each game week the company draws its quota from the account, wherever the ship is. Paid early at any station.
   // Short: the rest becomes a debt with a fine. Two short weeks in a row freeze the licence (no upgrades or rooms) until the debt is
   // cleared; three take back one upgrade level. Only the code counts it; she only reacts.
-  const QUOTA = { week: 7 * REL.gameDay, first: 800, byClass: [800, 1300, 2000, 3200, 4800], fine: 0.25, lockAt: 2, seizeAt: 3, seizeBack: 0.5, warnDays: 2, keep: 150 };   // keep: the company never draws the last credits (a tank of fuel)
+  const QUOTA = { week: 7 * REL.gameDay, first: 800, byClass: [800, 1300, 2000, 3200, 4800], fine: 0.25, lockAt: 2, seizeAt: 3, seizeBack: 0.5, warnDays: 2, keep: 150, diff: { easy: 1, normal: 1, hard: 0.7 } };   // 0.17.5: a hazard allowance on hard (repairs eat the income)   // keep: the company never draws the last credits (a tank of fuel)
   function quota(state) { if (!state.quota) state.quota = { week: Math.floor(state.time / QUOTA.week) + 1, paid: 0, debt: 0, strikes: 0, log: [] }; return state.quota; }
   const shipLevels = state => Object.keys(UPGRADES).reduce((t, k) => t + up(state, k), 0);
   // 0.17.1 (power plan, pulled forward from 0.17.4): the quota follows the hull class by the tier price table, not the week number
-  const quotaDue = (state, week) => week <= 1 ? QUOTA.first : QUOTA.byClass[shipCls(state) - 1];   // about a quarter of what a ship of that class earns (docs/PROGRESS.md: income ×1 / 1.6 / 2.5 / 4 / 6)
+  const quotaDue = (state, week) => Math.round((week <= 1 ? QUOTA.first : QUOTA.byClass[shipCls(state) - 1]) * (QUOTA.diff[difficulty(state)] || 1) / 10) * 10;   // about a quarter of what a ship of that class earns (docs/PROGRESS.md: income ×1 / 1.6 / 2.5 / 4 / 6)
   function quotaView(state) {
     const q = quota(state), due = quotaDue(state, q.week), left = Math.max(0, due - q.paid);
     const end = q.week * QUOTA.week, days = Math.max(0, (end - state.time) / REL.gameDay);
@@ -3562,6 +3562,49 @@
     const v = quotaView(state);   // a warning once a week, when the draw is near and the account will not cover it
     if (!q.warned && v.owed > 0 && v.days <= QUOTA.warnDays && state.credits - QUOTA.keep < v.owed) { q.warned = true; events.push({ type: 'quotaSoon', owed: v.owed, days: v.days, have: Math.max(0, state.credits - QUOTA.keep) }); }
     return events;
+  }
+  // ---------- 0.17.5: the retirement account — out of the company's books, an optional end ----------
+  // Credits put aside at any station; taking them back early costs the company's fee. With the goal saved and no quota debt
+  // the captain may retire: the game says how it went and goes on (the ship stays yours). Nothing else reads the account.
+  const RETIRE = { goal: 150000, fee: 0.2, steps: [0.25, 0.5, 0.75] };
+  function retireAcc(state) { if (!state.retire) state.retire = { saved: 0, done: false, at: null, said: 0 }; return state.retire; }
+  function retireView(state) {
+    const r = retireAcc(state), q = quotaView(state), spare = Math.max(0, state.credits - QUOTA.keep - q.owed);
+    const why = r.done ? 'Already retired.' : r.saved < RETIRE.goal ? `${RETIRE.goal - r.saved} credits still to put aside.` : q.debt > 0 ? 'Clear the quota debt first.' : !docked(state) ? 'At a station.' : null;
+    return { saved: r.saved, goal: RETIRE.goal, pct: Math.min(100, Math.floor(r.saved / RETIRE.goal * 100)), spare, fee: RETIRE.fee, can: !why, why, done: r.done, at: r.at };
+  }
+  function retireSave(state, amount) {
+    if (!docked(state)) return fail('The company office is at any station: dock first.');
+    const r = retireAcc(state), v = retireView(state);
+    if (r.done) return fail('Already retired.');
+    const n = Math.floor(Math.min(Number(amount) || 0, v.spare));
+    if (n <= 0) return fail(`Nothing to spare: the account keeps ${QUOTA.keep} credits for fuel and what the quota is owed.`);
+    state.credits -= n; r.saved += n;
+    const ev = [{ type: 'retireSaved', n, saved: r.saved, pct: retireView(state).pct }];
+    const step = RETIRE.steps.filter(x => r.saved >= x * RETIRE.goal).length;
+    if (step > (r.said || 0)) { r.said = step; prog(state).news.push({ type: 'retireStep', pct: Math.round(RETIRE.steps[step - 1] * 100), fact: `The captain's retirement account passed ${Math.round(RETIRE.steps[step - 1] * 100)}% of the goal.` }); }
+    if (r.saved >= RETIRE.goal && !r.ready) { r.ready = true; prog(state).news.push({ type: 'retireReady', fact: 'The captain saved enough to leave the company for good.' }); }
+    return { ok: true, events: ev };
+  }
+  function retireTake(state, amount) {
+    if (!docked(state)) return fail('The company office is at any station: dock first.');
+    const r = retireAcc(state);
+    if (r.done) return fail('Already retired.');
+    const n = Math.floor(Math.min(Number(amount) || 0, r.saved));
+    if (n <= 0) return fail('The account is empty.');
+    const got = Math.floor(n * (1 - RETIRE.fee));
+    r.saved -= n; state.credits += got;
+    return { ok: true, events: [{ type: 'retireTaken', n, got, fee: n - got, saved: r.saved }] };
+  }
+  function retireNow(state) {
+    const v = retireView(state);
+    if (!v.can) return fail(v.why);
+    if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
+    const r = retireAcc(state);
+    r.saved -= RETIRE.goal; r.done = true; r.at = Math.floor(state.time);
+    const st = state.stats || {}, c = state.companion || {};
+    return { ok: true, events: [{ type: 'retired', hours: Math.round((st.real || 0) / 360) / 10, days: Math.floor(state.time / REL.gameDay), earned: st.earned || 0,
+      trips: st.trips || 0, cls: hullClass(state).name, stage: c.stage || null, fact: 'The captain retired from the company: free of its books for good.' }] };
   }
   function buyUpgrade(state, k) {
     const u = UPGRADES[k];
@@ -3615,7 +3658,7 @@
   // the auto-fight (tools: docs/sim-0.17.1.txt) so a ship of the class meant for a depth loses ~12% there on normal,
   // ~5% on easy and about half on hard (a player's own choices in the fight do better than the auto-fight).
   const THREAT = { near: [1.1, 1.25, 1.45, 1.6], deep: 1.75, from: 5, grow: 1.08, past: 14,
-    diff: { easy: 0.85, normal: 1, hard: 1.7 }, names: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
+    diff: { easy: 0.85, normal: 1, hard: 1.7 }, diffRamp: 4, names: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
     warn: [0.15, 0.35, 0.6], words: ['calm', 'risky', 'dangerous', 'deadly'] };
   const threatMul = depth => depth <= 0 ? 1 : depth < THREAT.from ? THREAT.near[depth - 1] : THREAT.deep * Math.pow(THREAT.grow, Math.max(0, depth - THREAT.past));
   function difficulty(state) { return THREAT.diff[state.difficulty] ? state.difficulty : 'normal'; }
@@ -3625,7 +3668,8 @@
     state.difficulty = k;
     return { ok: true, events: [{ type: 'difficulty', key: k, name: THREAT.names[k] }] };
   }
-  function foeMul(state, depth) { return depth <= 0 ? 1 : threatMul(depth) * THREAT.diff[difficulty(state)]; }   // home stays home on any difficulty
+  // 0.17.5: the difficulty grows in over the first sectors (full from THREAT.diffRamp): on hard the way out of home stays open
+  function foeMul(state, depth) { const D = THREAT.diff[difficulty(state)]; return depth <= 0 ? 1 : threatMul(depth) * (1 + (D - 1) * Math.min(1, depth / THREAT.diffRamp)); }   // home stays home on any difficulty
   // what a pirate of that depth does to this ship today, averaged over the three kinds (the same auto-fight as the Fight button)
   function dangerView(state, depth) {
     let lose = 0;
@@ -6247,6 +6291,7 @@
       bareKeep: bareMoment(state) ? wornIds(wardrobe(state).her).filter(id => bareStays(state, id)).map(id => { const it = items(state).find(i => i.id === id); return it ? itemName(it) : ''; }).filter(Boolean) : [],
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
       quota: (v => ({ due: v.due, left: v.left, debt: v.debt, days: v.days, strikes: v.strikes, locked: v.locked }))(quotaView(state)),   // 0.16.0
+      retire: (v => ({ pct: v.pct, done: v.done }))(retireView(state)),   // 0.17.5
       contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
         route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
         ready: contractReady(state, a) }; }) : [],
@@ -6341,6 +6386,11 @@
       case 'quotaMet': return [1, `The company drew its weekly quota (${e.due} credits) from the account. Week ${e.week} is covered.`];
       case 'quotaMissed': return [2, `The weekly quota came short: ${e.short} credits missing. The company booked a debt of ${e.debt} with the fine` + (e.locked ? '; the licence is frozen: no upgrades or rooms until it is cleared.' : '.')];
       case 'quotaSeized': return [2, `The company took back the ship's ${e.name} (one level) against the debt.`];
+      case 'retireSaved': return [0, `The captain put ${e.n} credits into the retirement account (${e.pct}% of the goal).`];
+      case 'retireTaken': return [1, `The captain took ${e.n} credits out of the retirement account early; the company kept ${e.fee} as its fee.`];
+      case 'retireStep': return [2, `The retirement account passed ${e.pct}% of the goal. Leaving the company is starting to look real.`];
+      case 'retireReady': return [3, `The retirement account is full: the captain could leave the company now, for good. It is the captain's choice when.`];
+      case 'retired': return [3, `The captain retired: free of the company's books, for good. ${e.days} game days, ${e.earned} credits earned along the way.`];
       case 'quotaPaid': return [0, `Paid ${e.pay} credits to the company.`];
       case 'quotaSoon': return [1, `The company draws its quota in ${e.days} game days: ${e.owed} credits, and the account holds only ${e.have} to spare.`];
       case 'fuelAdvance': return [1, `Broke at the station: the company advanced ${e.units} fuel and booked ${e.cost} credits on the quota debt.`];
@@ -7414,7 +7464,7 @@
     REFUSAL, refusalActive, refusalView,
     UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel, TIER, HULL, UP_MAX, upPrice, upCap, hullClass, hullView, buyHull, removeRoom, realTime, fuelPriceOf, THREAT, threatMul, difficulty, setDifficulty, foeMul, dangerView, AMBUSH, HUNT, ambushChance, maybeAmbush, hunt, huntView,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
-    FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir, MOD, modBonus, modValue, modText, foundModule, modulesView, fitModule, removeModule, tierOf, rollRarity, rollProps, RARE, compareWorn, scrapThing, scrapOf,
+    FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir, RETIRE, retireView, retireSave, retireTake, retireNow, MOD, modBonus, modValue, modText, foundModule, modulesView, fitModule, removeModule, tierOf, rollRarity, rollProps, RARE, compareWorn, scrapThing, scrapOf,
     SHIPCHK, HER_SKILL_NAMES, herProg, herPractice, herCrew, d20Odds, learnFrom, pincerState, drainPractice,
     ENC, PIRATE, PIRATE_KINDS, ABILITIES, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
     abilitiesOf, abilityState, nextIntent, intentView, combatAct, combatAuto, combatView, POWER, setPower, autoPower, BARK_KEYS, barkKey,
