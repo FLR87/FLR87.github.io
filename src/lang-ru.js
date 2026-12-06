@@ -2282,3 +2282,4 @@ I18N.add('ru', {
 "{x} will be back for more.": "{x} ещё вернётся.",
 "{x}'s ship": "корабль {x}"
 });
+I18N.add('ru', {"The hunter {x} lost your trail.": "Охотник {x} потерял твой след."});

@@ -4018,7 +4018,7 @@
   // pirates to you. Never at home, never more often than ENC.gap. Winning fights gets you noticed: a named hunter goes out
   // after you, stronger than the sector's crews and remembering every time you got away; beating them pays a bounty.
   const AMBUSH = { base: 0.03, noise: 0.025, noiseMax: 6, full: 0.05, fullAt: 0.7, cap: 0.25 };
-  const HUNT = { after: 6, minDepth: 2, meet: 0.4, mul: 1.3, grudge: 0.1, grudgeMax: 3, bounty: [150, 80] };
+  const HUNT = { after: 6, minDepth: 2, meet: 0.25, mul: 1.15, grudge: 0.05, grudgeMax: 3, giveUp: 5, bounty: [150, 80] };   // giveUp: meetings before they lose the trail
   function ambushChance(state) {
     if (sectorOf(state).depth <= 0 || !state.noise) return 0;
     const full = cargoUsed(state) >= state.ship.cargoMax * AMBUSH.fullAt ? AMBUSH.full : 0;
@@ -4037,6 +4037,10 @@
   function huntMeet(state, enc) {
     const H = hunt(state);
     if (!H.cur || enc.depth < HUNT.minDepth || roll(state) >= HUNT.meet) return;
+    if (H.cur.met >= HUNT.giveUp) {   // never a hunter that follows you for good: they lose the trail, a new one may come later
+      prog(state).news.push({ type: 'hunterGone', name: H.cur.name, fact: `The pirate hunter ${H.cur.name} lost our trail.` });
+      H.cur = null; H.wins = 0; return;
+    }
     const m = HUNT.mul + HUNT.grudge * Math.min(HUNT.grudgeMax, H.cur.grudge);
     const f = enc.foe;
     f.hull = f.hullMax = Math.round(f.hull * m); f.shields = f.shieldMax = Math.round(f.shields * m); f.weapon.dmg = Math.round(f.weapon.dmg * m);
@@ -6224,6 +6228,7 @@
       case 'jumped': return [e.danger >= 2 ? 3 : 2, `FTL jump complete: we arrived in sector ${e.name}.` + (e.danger >= 2 ? ` The pirates out here are ${THREAT.words[e.danger]} for a ship like ours: about ${e.lose}% of fights against them would be lost.` : '')];
       case 'difficulty': return [0, 'difficulty'];
       case 'hunterOut': return [3, `Word on the channels: a pirate hunter, ${e.name}, has put a price on our ship. They will come for us out in the deeper sectors.`];
+      case 'hunterGone': return [2, `The pirate hunter ${e.name} lost our trail and gave up.`];
       case 'hunterBeaten': return [3, `We beat the pirate hunter ${e.name}. The bounty paid ${e.bounty} cr.`];
       case 'contractTaken': return [1, `We took a contract: ${e.title}, for ${e.pay} credits` + (e.npc ? `, from ${e.npc.name} (${e.npc.role}).` : '.')];
       case 'contractDone': return [2, `Contract done: ${e.title}. Paid ${e.pay} credits` + (e.gave ? ` for "${e.gave}", made by hand at the workbench` + (e.bonus ? `, better than they asked (${e.bonus} of it a bonus)` : '') : '') + (e.npc ? `; ${e.npc.name} is ${e.npc.attName} to us now.` : '.')];
