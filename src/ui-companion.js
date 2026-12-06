@@ -616,6 +616,14 @@ function renderPhotoView() {
       (hid ? `<div class="empty">${hid} 18+ photos are hidden: 18+ is off or pictures are not drawn on your PC.</div>` : '') + `</div>`;
     return;
   }
+  if (photoOpen === 'look') {   // 0.16.3: her outfit picture at full size (a tap on the avatar window's picture)
+    const p = herLook(); if (!p) { photoOpen = null; renderPhotoView(); return; }
+    const c = cs().character;
+    el.innerHTML = `<div class="pview wide" data-pv="bg"><div class="top"><span data-notr>${esc(c.name || '')}</span><button data-pv="close">✕</button></div>` +
+      `<div class="img" data-pv="bg"><img src="${p.full || p.src}" alt=""></div><div class="bot"><small><span>Wearing: ${esc(avWear())}</span> · <span>tap outside the picture or ✕ to close</span></small>` +
+      `<div class="btns3 one"><button data-pv="down">⬇ Save to device</button></div></div></div>`;
+    return;
+  }
   const r = photoCache[photoOpen];
   if (!r) { photoOpen = null; renderPhotoView(); return; }
   el.innerHTML = `<div class="pview" data-pv="bg"><div class="top"><span>📷 ${photoMeta(r)}${r.sector ? ' · ' + esc(r.sector) : ''}</span>` +
@@ -651,6 +659,7 @@ function photoClick(e) {
     const r = photoCache[photoOpen];
     if (v === 'close' || v === 'bg') photoShow(null);
     else if (v === 'gallery') photoShow('gallery');
+    else if (v === 'down' && photoOpen === 'look') { const p = herLook(); if (p) { const a = document.createElement('a'); a.href = p.full || p.src; a.download = 'spacedream-outfit.jpg'; document.body.appendChild(a); a.click(); a.remove(); } }
     else if (v === 'down' && r) photoDownload(r);
     else if (v === 'del' && r) { if (!photoDel) { photoDel = true; renderPhotoView(); } else { photoDelete(r.id); photoShow(photoFrom === 'gallery' ? 'gallery' : null); } }
     return;
@@ -701,7 +710,7 @@ function herLook() {
   // 0.15.3 fix (owner): in a bare moment (her live explicit yes) the window shows the face's 18+ base, on the player's PC only
   if (k.look.kind === 'bare') return { src: picAdult() && k.pic.nude ? k.pic.nude : k.pic.src, key: k.key };
   if (k.look.kind === 'base') return { src: k.pic.src, key: k.key };
-  if (lookCache[k.key]) return { src: lookCache[k.key].src, key: k.key, drawn: true };
+  if (lookCache[k.key]) return { src: lookCache[k.key].src, full: lookCache[k.key].full, key: k.key, drawn: true };
   if (k.pic.builtin && k.look.kind === 'usual' && cs().character.appearance === DEFAULT_APPEARANCE && AVATAR_LYRA.usual) return { src: AVATAR_LYRA.usual, key: k.key, builtin: true };
   return { src: k.pic.src, key: k.key, missing: true };
 }

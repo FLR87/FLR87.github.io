@@ -2184,3 +2184,6 @@ I18N.add('ru', {
  "The company froze your licence: clear the quota debt first.": "Компания заморозила лицензию: сначала погаси долг по квоте.",
  "The company office is at any station: dock first.": "Офис компании есть на любой станции: сначала пристыкуйся."
 });
+
+// 0.16.3: her outfit picture at full size
+I18N.add('ru', { "tap outside the picture or ✕ to close": "коснись вне картинки или ✕, чтобы закрыть" });

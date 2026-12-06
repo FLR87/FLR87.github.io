@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.16.2.252** · fix: a tap outside the sector (or on the zoom label) no longer sets a course to its edge · 2026-12-06
+Build: **0.16.3.255** · her outfit picture opens at full size; a bigger avatar window on a big screen · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.16.3 (build 255) — her outfit picture at full size
+- A tap on the picture in the avatar window opens it full screen at full size (`photoShow('look')` in the photo viewer, `.pview.wide`), with «Save to device»; closed by ✕, a tap outside or Esc (a player asked to enlarge it on a PC). `herLook` now returns `full`.
+- On a big screen (≥ 900×700) the avatar window is 300 px wide and up to 600 px tall (was 210×430); a phone keeps the old size.
+- Tests: 263 logic + 114 companion + 14 i18n; browser `ui.avatar`, `ui.outfit`, `ui.photo`, `ui.smoke` pass.
 
 ## 0.16.2 (build 252) — fix: taps outside the sector
 - On a wide screen the whole-sector view leaves dark bands beside the sector; a tap there (or on the «whole sector» label, which let taps through) was clamped to the sector's edge and set a course to that corner (a player's report). Now a tap outside the sector does nothing, the label takes its own taps, and the sector's frame is drawn brighter so the bands read as outside.

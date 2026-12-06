@@ -2375,6 +2375,9 @@ I18N.add('ru', {
  "The company office is at any station: dock first.": "Офис компании есть на любой станции: сначала пристыкуйся."
 });
 
+// 0.16.3: her outfit picture at full size
+I18N.add('ru', { "tap outside the picture or ✕ to close": "коснись вне картинки или ✕, чтобы закрыть" });
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -4560,3 +4563,6 @@ I18N.add('uk', {
  "The company froze your licence: clear the quota debt first.": "Компанія заморозила ліцензію: спершу погаси борг за квотою.",
  "The company office is at any station: dock first.": "Офіс компанії є на будь-якій станції: спершу пристикуйся."
 });
+
+// 0.16.3: her outfit picture at full size
+I18N.add('uk', { "tap outside the picture or ✕ to close": "торкнись поза картинкою або ✕, щоб закрити" });

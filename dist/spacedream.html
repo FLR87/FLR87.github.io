@@ -154,6 +154,8 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .pview .bot p{margin:0 0 4px;font-style:italic;font-size:14px}
 .pview .bot small{color:var(--dim);font-size:11.5px}
 .pview .bot .btns3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
+.pview.wide{max-width:none}.pview .bot .btns3.one{grid-template-columns:1fr;max-width:320px}.avx .avpic{cursor:zoom-in}
+@media (min-width:900px) and (min-height:700px){.avx{width:300px;height:min(80vh,600px)}}   /* 0.16.3: a bigger window on a big screen */
 .pview .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 10px 14px;align-content:start}
 .pview .grid .t{border-radius:8px;overflow:hidden;background:#0b0e17;position:relative;aspect-ratio:2/3;cursor:pointer}
 .pview .grid .t img{width:100%;height:100%;object-fit:cover}
@@ -2733,6 +2735,9 @@ I18N.add('ru', {
  "The company office is at any station: dock first.": "Офис компании есть на любой станции: сначала пристыкуйся."
 });
 
+// 0.16.3: her outfit picture at full size
+I18N.add('ru', { "tap outside the picture or ✕ to close": "коснись вне картинки или ✕, чтобы закрыть" });
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -4919,6 +4924,9 @@ I18N.add('uk', {
  "The company office is at any station: dock first.": "Офіс компанії є на будь-якій станції: спершу пристикуйся."
 });
 
+// 0.16.3: her outfit picture at full size
+I18N.add('uk', { "tap outside the picture or ✕ to close": "торкнись поза картинкою або ✕, щоб закрити" });
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -4926,7 +4934,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.16.2.252';      // game build, shown in-game and in the file name
+  const BUILD = '0.16.3.255';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -15238,7 +15246,7 @@ function renderAvatar() {
   b.innerHTML = `<div class="avb">${avPic(false) || avFigure(ini, false)}</div>`;
   if (!av.open) return;
   x.className = 'avx' + (avTyping ? ' ghost' : '');
-  const w = Math.min(innerWidth * 0.48, 210), h = Math.min(innerHeight * 0.64, 430);
+  const wide = innerWidth >= 900 && innerHeight >= 700, w = wide ? 300 : Math.min(innerWidth * 0.48, 210), h = wide ? Math.min(innerHeight * 0.8, 600) : Math.min(innerHeight * 0.64, 430);   // 0.16.3: bigger on a big screen
   x.style.left = (av.side === 'left' ? 6 : innerWidth - w - 6) + 'px';
   x.style.top = Math.round(Math.max(52, Math.min(innerHeight - h - 70, top + S + 6))) + 'px';
   x.innerHTML = `<div class="avpic">${avPic(true) || avFigure(ini, true) + '<span class="avtag">preview</span>'}</div>` +
@@ -15269,6 +15277,7 @@ function renderAvatar() {
   };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
   $('avatarx').addEventListener('click', e => {
+    { const pc = e.target.closest('.avpic'); if (pc && pc.querySelector('img')) { photoShow('look'); return; } }   // 0.16.3: the picture at full size
     const k = e.target.closest('button[data-av]'); if (!k) return;
     if (k.dataset.av === 'redraw') { lookRedraw(); return; }
     if (k.dataset.av === 'fold') av.open = false; else av.side = av.side === 'left' ? 'right' : 'left';
@@ -15914,6 +15923,14 @@ function renderPhotoView() {
       (hid ? `<div class="empty">${hid} 18+ photos are hidden: 18+ is off or pictures are not drawn on your PC.</div>` : '') + `</div>`;
     return;
   }
+  if (photoOpen === 'look') {   // 0.16.3: her outfit picture at full size (a tap on the avatar window's picture)
+    const p = herLook(); if (!p) { photoOpen = null; renderPhotoView(); return; }
+    const c = cs().character;
+    el.innerHTML = `<div class="pview wide" data-pv="bg"><div class="top"><span data-notr>${esc(c.name || '')}</span><button data-pv="close">✕</button></div>` +
+      `<div class="img" data-pv="bg"><img src="${p.full || p.src}" alt=""></div><div class="bot"><small><span>Wearing: ${esc(avWear())}</span> · <span>tap outside the picture or ✕ to close</span></small>` +
+      `<div class="btns3 one"><button data-pv="down">⬇ Save to device</button></div></div></div>`;
+    return;
+  }
   const r = photoCache[photoOpen];
   if (!r) { photoOpen = null; renderPhotoView(); return; }
   el.innerHTML = `<div class="pview" data-pv="bg"><div class="top"><span>📷 ${photoMeta(r)}${r.sector ? ' · ' + esc(r.sector) : ''}</span>` +
@@ -15949,6 +15966,7 @@ function photoClick(e) {
     const r = photoCache[photoOpen];
     if (v === 'close' || v === 'bg') photoShow(null);
     else if (v === 'gallery') photoShow('gallery');
+    else if (v === 'down' && photoOpen === 'look') { const p = herLook(); if (p) { const a = document.createElement('a'); a.href = p.full || p.src; a.download = 'spacedream-outfit.jpg'; document.body.appendChild(a); a.click(); a.remove(); } }
     else if (v === 'down' && r) photoDownload(r);
     else if (v === 'del' && r) { if (!photoDel) { photoDel = true; renderPhotoView(); } else { photoDelete(r.id); photoShow(photoFrom === 'gallery' ? 'gallery' : null); } }
     return;
@@ -15999,7 +16017,7 @@ function herLook() {
   // 0.15.3 fix (owner): in a bare moment (her live explicit yes) the window shows the face's 18+ base, on the player's PC only
   if (k.look.kind === 'bare') return { src: picAdult() && k.pic.nude ? k.pic.nude : k.pic.src, key: k.key };
   if (k.look.kind === 'base') return { src: k.pic.src, key: k.key };
-  if (lookCache[k.key]) return { src: lookCache[k.key].src, key: k.key, drawn: true };
+  if (lookCache[k.key]) return { src: lookCache[k.key].src, full: lookCache[k.key].full, key: k.key, drawn: true };
   if (k.pic.builtin && k.look.kind === 'usual' && cs().character.appearance === DEFAULT_APPEARANCE && AVATAR_LYRA.usual) return { src: AVATAR_LYRA.usual, key: k.key, builtin: true };
   return { src: k.pic.src, key: k.key, missing: true };
 }
