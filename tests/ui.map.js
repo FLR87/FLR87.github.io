@@ -57,7 +57,12 @@ const C = require('../src/companion.js');
   if (!(va[2] >= SD.CFG.mapW * 0.99 && va[3] >= SD.CFG.mapH * 0.99)) errors.push('the whole sector is not in view: ' + va);
   await page.screenshot({ path: 'shots/m1-whole.png' });
   // a tap on empty, uncharted space: Open space, Fly here
-  await page.mouse.click(box.x + box.width * 0.85, box.y + box.height * 0.08);
+  const zk = box.width / va[2], atW = (wx, wy) => [box.x + (wx - va[0]) * zk, box.y + (wy - va[1]) * zk];   // 0.16.2: a world point on screen
+  if (va[0] < -5) {   // a wide map: bands beside the sector; a tap there does nothing (0.16.2)
+    await page.mouse.click(box.x + 3, box.y + box.height / 2); await page.waitForTimeout(350);
+    if ((await page.textContent('#panel')).includes('Open space')) errors.push('a tap outside the sector planned a flight');
+  }
+  await page.mouse.click(...atW(SD.CFG.mapW * 0.85, SD.CFG.mapH * 0.08));
   await page.waitForTimeout(350);
   const pt = await page.textContent('#panel');
   if (!pt.includes('Open space') || !pt.includes('Fly here')) errors.push('a tap on empty space did not plan a flight: ' + pt.slice(0, 200));
@@ -169,8 +174,8 @@ const C = require('../src/companion.js');
   {
     const u = await open(SD.serialize(s), 'uk');
     await u.click('.mapctl button[data-z="all"]');
-    const b = await u.locator('#map').boundingBox();
-    await u.mouse.click(b.x + b.width * 0.85, b.y + b.height * 0.08); await u.waitForTimeout(350);
+    const b = await u.locator('#map').boundingBox(), uv = (await u.getAttribute('#map', 'viewBox')).split(' ').map(Number), uz = b.width / uv[2];
+    await u.mouse.click(b.x + (SD.CFG.mapW * 0.85 - uv[0]) * uz, b.y + (SD.CFG.mapH * 0.08 - uv[1]) * uz); await u.waitForTimeout(350);   // inside the sector (0.16.2)
     const t = await u.textContent('#panel') + await u.textContent('#zoomlbl') + await u.textContent('#legend');
     for (const w of ['Відкритий космос', 'увесь сектор', 'не розвідано']) if (!t.includes(w)) errors.push('uk lacks: ' + w);
     if (/Open space|whole sector|uncharted/.test(t)) errors.push('English left on the uk map');
