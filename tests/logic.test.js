@@ -1075,14 +1075,14 @@ test('her drones make the scan quicker', () => {
 
 test('careful vs fast: time, fuel, yield, and burst rate on unstable rock; stable rock never bursts', () => {
   const { s, a } = atRock(x => x.stability === 3, 2);
-  const burst = mode => { let n = 0; for (let i = 0; i < 300; i++) { s.mined = {}; setHold(s, {}); s.ship.hull = 100; s.ship.fuel = 100; s.ship.o2 = 100;
+  const burst = mode => { let n = 0; for (let i = 0; i < 300; i++) { s.mined = {}; s.encounter = null; s.noise = null; setHold(s, {}); s.ship.hull = 100; s.ship.fuel = 100; s.ship.o2 = 100;
     s.loc = { kind: 'asteroid', id: a.id }; s.companion.cond = { energy: 80, stress: 15 }; SD.startDrill(s, mode); if (run(s, SD.DRILL.modes[mode].time + 0.2).some(e => e.type === 'hazard')) n++; } return n; };
   const fuel0 = s.ship.fuel; SD.startDrill(s, 'fast'); assert.strictEqual(s.ship.fuel, fuel0 - 2); assert.strictEqual(s.act.duration, 3); run(s, 3.2);
   const careful = burst('careful'), fast = burst('fast');
   assert.ok(fast > careful * 2, `bursts careful ${careful} fast ${fast} /300`);
   const st = atRock(x => x.stability === 0);
   let hits = 0;
-  for (let i = 0; i < 100; i++) { st.s.mined = {}; setHold(st.s, {}); st.s.ship.fuel = 100; SD.startDrill(st.s, 'fast'); if (run(st.s, 3.2).some(e => e.type === 'hazard')) hits++; }
+  for (let i = 0; i < 100; i++) { st.s.mined = {}; st.s.encounter = null; st.s.noise = null; setHold(st.s, {}); st.s.ship.fuel = 100; SD.startDrill(st.s, 'fast'); if (run(st.s, 3.2).some(e => e.type === 'hazard')) hits++; }
   assert.strictEqual(hits, 0);
 });
 
@@ -5116,6 +5116,27 @@ test('0.17.0a: the specialist bay follows her role; the refinery and the armoury
   const k0 = SD.kitPrice(s, 'medkit'); assert.ok(SD.buyRoom(s, 'armory').ok && SD.kitPrice(s, 'medkit') < k0);
   // more rooms than the biggest hull has slots: a real choice
   assert.ok(Object.keys(SD.ROOM_UPGRADES).filter(k => !SD.ROOM_UPGRADES[k].adult).length > SD.HULL.classes[4].rooms);
+});
+
+test('0.17.3: an ambush while drilling grows with noise; a named hunter after enough wins', () => {
+  const s = SD.newGame(97); s.sector = 3; s.time = 5000; s.lastEncounter = 0;
+  s.noise = { rock: 'x', n: 1 }; const quiet = SD.ambushChance(s);
+  s.noise.n = 6; assert.ok(SD.ambushChance(s) > quiet && SD.ambushChance(s) <= SD.AMBUSH.cap);
+  const h = SD.newGame(98); h.sector = 0; h.noise = { rock: 'x', n: 9 }; assert.strictEqual(SD.ambushChance(h), 0, 'never at home');
+  // many cycles on one rock: pirates come, as an ambush
+  let enc = null; for (let i = 0; i < 400 && !enc; i++) { s.time += 200; enc = SD.maybeAmbush(s, 'rock1'); }
+  assert.ok(enc && s.encounter && s.encounter.ambush && s.encounter.type === 'pirates');
+  // the hunter: after enough wins they go out after you, stronger, and a win pays the bounty
+  const g = SD.newGame(99); g.sector = 3; g.ship.cls = 5; g.ship.up = { engine: 10, shields: 10, weapon: 10, armor: 10 }; g.ship.hull = SD.hullMax(g);
+  const fight = () => { SD.chooseEncounter(g, 'fight'); for (let i = 0; i < 30 && g.encounter && g.encounter.stage === 'fight'; i++) SD.combatAuto(g); const r = g.encounter && g.encounter.result; if (g.encounter) SD.closeEncounter(g); return r; };
+  let news = [];
+  for (let i = 0; i < 40 && !SD.huntView(g).cur; i++) { g.encounter = null; SD.maybeEncounter(g, 'pirates'); if (g.encounter && !g.encounter.lair) { fight(); news = news.concat(SD.drainEvents ? [] : []); } }
+  assert.ok(SD.huntView(g).cur, 'the hunter goes out after enough wins: ' + JSON.stringify(SD.huntView(g)));
+  const name = SD.huntView(g).cur.name;
+  let met = null; for (let i = 0; i < 60 && !met; i++) { g.encounter = null; SD.maybeEncounter(g, 'pirates'); if (g.encounter && g.encounter.hunter) met = g.encounter; }
+  assert.ok(met && met.hunter === name && met.foe.hullMax > SD.pirate(3, met.foe.kind, SD.foeMul(g, 3)).hullMax);
+  const cr = g.credits; const r = fight();
+  assert.ok(r && r.fight === 'won' && g.credits > cr && !SD.huntView(g).cur && SD.huntView(g).beaten === 1, JSON.stringify(r && r.fight));
 });
 
 for (const [name, fn] of tests) {

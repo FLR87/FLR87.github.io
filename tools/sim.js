@@ -58,7 +58,7 @@ function play(seed) {
       else if (enc.type === 'distress') pick = enc.scanned ? (enc.trap ? 'leave' : 'help') : (o.find(x => x.id === 'scan') ? 'scan' : 'help');
       else if (enc.type === 'wreck') pick = 'search';
       else pick = o.find(x => x.id === 'through') && o.find(x => x.id === 'through').chance > 0.6 ? 'through' : (o.find(x => x.id === 'around') || o[0]).id;
-      sum(R.enc, enc.type + ':' + pick);
+      sum(R.enc, enc.type + ':' + pick); if (enc.ambush) sum(R, 'ambush'); if (enc.hunter) sum(R, 'hunter');   // 0.17.3
       T('encounter:' + enc.type, () => S.chooseEncounter(s, pick));
       return;
     }
@@ -241,7 +241,7 @@ function play(seed) {
   // final state
   const P = S.prog(s), HP = S.herProg(s), hs = { pace: (s.together || {}).pace || 0 };
   const gearCap = S.gearStats(s, 'captain'), gearHer = S.gearStats(s, 'her');
-  return { R, H, s: { time: Math.round(s.time / 60), credits: s.credits, sector: s.sector, up: s.ship.up, rooms: s.ship.rooms, stage: s.companion.stage, rel: s.companion.rel,
+  return { R, H, s: { hunt: s.hunt, time: Math.round(s.time / 60), credits: s.credits, sector: s.sector, up: s.ship.up, rooms: s.ship.rooms, stage: s.companion.stage, rel: s.companion.rel,
     skills: Object.fromEntries(S.SKILL.list.map(k => [k, S.skillLv(s, k)])), her: HP && HP.lv, herSkills: hs, gearCap, gearHer, worn: S.wardrobe(s), items: S.items(s).length, quota: s.quota || null } };
 }
 
@@ -256,6 +256,7 @@ const gaps = o => { const t = o.R.news.map(x => x[0]).concat([Math.round(o.s.tim
 const lastNew = o => o.R.news.length ? o.R.news[o.R.news.length - 1][0] : 0;
 const fr = merge(o => o.R.fightRes), frN = Object.values(fr).reduce((t, x) => t + x, 0) || 1;
 console.log('style', STYLE, 'fights/h', (avg(o => o.R.shipFights || 0) / HOURS).toFixed(1), 'lost %', Math.round(100 * (fr.lost || 0) / frN), 'results', r1(fr));
+console.log('ambush/h', (avg(o => o.R.ambush || 0) / HOURS).toFixed(2), 'hunter meets', avg(o => o.R.hunter || 0).toFixed(1), 'hunters beaten', avg(o => (o.s && o.s.hunt && o.s.hunt.n) || 0).toFixed(1));
 console.log('news', avg(o => o.R.news.length).toFixed(1), 'last new at min', Math.round(avg(lastNew)), 'longest gap min', Math.round(avg(gaps)), 'max sector', avg(o => o.R.maxSector || 0).toFixed(1));
 console.log('hourly', JSON.stringify([...Array(Math.floor(HOURS)).keys()].map(i => { const a = out.map(o => o.R.hourly[i]).filter(Boolean); const m = k => a.length ? Math.round(a.reduce((t, x) => t + x[k], 0) / a.length) : 0; return { h: i + 1, cr: m('cr'), earned: m('earned'), sector: m('sector'), cls: a.length ? +(a.reduce((t, x) => t + x.cls, 0) / a.length).toFixed(1) : 0, levels: m('levels'), rooms: m('rooms'), fights: m('fights') }; })));
 console.log('minutes', avg(o => o.s.time), 'credits', Math.round(avg(o => o.s.credits)), 'sector', avg(o => o.s.sector), 'stuck', avg(o => o.R.stuck));

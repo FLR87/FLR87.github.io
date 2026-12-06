@@ -2268,3 +2268,17 @@ I18N.add('ru', {
 "ore refinery": "переработка руды",
 "armoury": "оружейная"
 });
+
+// 0.17.3: the ambush and the hunter
+I18N.add('ru', {
+"⚠ A pirate hunter, {x}, has put a price on your ship. They hunt in the deeper sectors.": "⚠ Пиратский охотник {x} назначил цену за твой корабль. Охотится в глубоких секторах.",
+"The hunter {x} is beaten: +{#n} cr bounty.": "Охотник {x} побеждён: награда +{n} кр.",
+"{x}, the hunter who put a price on our ship, comes out of the dark while we drill ({x}).": "{x}, охотник, назначивший цену за наш корабль, выныривает из темноты, пока мы бурим ({x}).",
+"{x}, the hunter who put a price on our ship, comes out of the dark ({x}).": "{x}, охотник, назначивший цену за наш корабль, выныривает из темноты ({x}).",
+"They remember every time we got away.": "Они помнят каждый раз, когда мы ушли.",
+"The drilling gave us away: a {x} comes in fast while we are clamped to the rock ({x}).": "Бурение нас выдало: {x} быстро заходит, пока мы сцеплены со скалой ({x}).",
+"{x} is beaten. The bounty on them: +{#n} credits.": "{x} побеждён. Награда за голову: +{n} кредитов.",
+"{x} breaks off, hurt and angry: they will be back.": "{x} отступает, раненый и злой: ещё вернётся.",
+"{x} will be back for more.": "{x} ещё вернётся.",
+"{x}'s ship": "корабль {x}"
+});

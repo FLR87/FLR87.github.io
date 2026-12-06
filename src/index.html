@@ -532,6 +532,8 @@ function handle(events) {
       case 'askWear': case 'askOff': if (!e.chat || e.limit) sys(e.line); break;   // 0.14.5: in chat the roll line comes with her answer
       case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '') + (e.tried ? ` · she tries on: ${e.tried.join(', ')}` : '') + (e.wore ? ` · she keeps on: ${e.wore}` : '') + (e.read ? ` · ${e.read.name}` : '')); if (e.scene && !e.speed && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;   // 0.11.7: the scene plays as it begins
       case 'roomBuilt': sys(`Fitted: ${e.name}.`); break;
+      case 'hunterOut': sys(`⚠ A pirate hunter, ${e.name}, has put a price on your ship. They hunt in the deeper sectors.`); break;   // 0.17.3
+      case 'hunterBeaten': sys(`The hunter ${e.name} is beaten: +${e.bounty} cr bounty.`); break;
       case 'hullBought': sys(`New hull: ${e.name} (${e.tier}). Systems up to level ${e.cap}, room for ${e.rooms} fitted rooms; your rooms, things and levels moved aboard.`); break;   // 0.17.0
       case 'roomRemoved': sys(`Taken down: ${e.name}, ${e.back} cr back.`); break;
       case 'togetherNo': sys(e.line); break;

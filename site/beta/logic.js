@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.2.265';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.3.266';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -3983,17 +3983,18 @@
   // ---------- encounters ----------
   function injured(state) { const c = state.companion; return !!(c && c.injury && state.time < c.injury.until); }
   function companionName(state) { return (state.companion && state.companion.character && state.companion.character.name) || 'Your crewmate'; }
-  function maybeEncounter(state) {
+  function maybeEncounter(state, force) {
     const depth = sectorOf(state).depth;
     const p = ENC.chance[Math.min(depth, ENC.chance.length - 1)];
-    if (!p || state.time - (state.lastEncounter == null ? -1e9 : state.lastEncounter) < ENC.gap) return null;
-    if ((state.stats && state.stats.trips || 0) < ENC.grace) return null;
-    if (roll(state) >= p) return null;
+    if (!force && (!p || state.time - (state.lastEncounter == null ? -1e9 : state.lastEncounter) < ENC.gap)) return null;
+    if (!force && (state.stats && state.stats.trips || 0) < ENC.grace) return null;
+    if (!force && roll(state) >= p) return null;
     const di = Math.min(depth, 3);
     const types = Object.keys(ENC.weights).filter(t => ENC.weights[t][di] > 0);
     const total = types.reduce((t, k) => t + ENC.weights[k][di], 0);
     let x = roll(state) * total, type = types[0];
     for (const k of types) { x -= ENC.weights[k][di]; if (x < 0) { type = k; break; } }
+    if (force) type = force;
     // 0.12.5: near a lair its crews are out hunting; a paid toll lets you pass; a grudge makes them harder to deal with
     const L = lairHere(state), nearL = L && state.pos && Math.hypot(L.x - state.pos.x, L.y - state.pos.y) <= LAIR.near;
     if (nearL && type !== 'pirates' && roll(state) < LAIR.pull) type = 'pirates';
@@ -4003,6 +4004,8 @@
     const enc = { id: state.lastEncounterSeq, type, depth, stage: 'open' };
     if (type === 'pirates') enc.foe = pirate(depth, Object.keys(PIRATE_KINDS)[Math.floor(roll(state) * 3)], foeMul(state, depth));
     if (type === 'pirates' && L) { enc.boss = bossName(state, L); enc.lairName = L.name; enc.grudge = bossOf(state, L).grudge; }
+    if (type === 'pirates' && !L) huntMeet(state, enc);   // 0.17.3: the hunter on your trail
+    if (force === 'pirates') enc.ambush = true;
     if (type === 'distress') enc.trap = roll(state) < 0.15 + 0.08 * depth;
     state.encounter = enc;
     state.lastEncounter = state.time;
@@ -4010,7 +4013,62 @@
     enc.pref = pref.id; enc.insist = pref.insist;
     return { type: 'encounter', kind: type, desc: encounterDesc(enc), prefer: optionLabel(enc, pref.id), insist: pref.insist };
   }
+  // ---------- 0.17.3 (owner 06.12): more fights — an ambush while drilling, and a named hunter ----------
+  // Long work on one rock makes noise (drill cycles on it in a row), a hold near full of ore tempts them: each cycle may draw
+  // pirates to you. Never at home, never more often than ENC.gap. Winning fights gets you noticed: a named hunter goes out
+  // after you, stronger than the sector's crews and remembering every time you got away; beating them pays a bounty.
+  const AMBUSH = { base: 0.03, noise: 0.025, noiseMax: 6, full: 0.05, fullAt: 0.7, cap: 0.25 };
+  const HUNT = { after: 6, minDepth: 2, meet: 0.4, mul: 1.3, grudge: 0.1, grudgeMax: 3, bounty: [150, 80] };
+  function ambushChance(state) {
+    if (sectorOf(state).depth <= 0 || !state.noise) return 0;
+    const full = cargoUsed(state) >= state.ship.cargoMax * AMBUSH.fullAt ? AMBUSH.full : 0;
+    return Math.min(AMBUSH.cap, AMBUSH.base + AMBUSH.noise * Math.min(AMBUSH.noiseMax, state.noise.n - 1) + full);
+  }
+  function maybeAmbush(state, rockKey) {
+    if (!state.noise || state.noise.rock !== rockKey) state.noise = { rock: rockKey, n: 0 };
+    state.noise.n++;
+    if (state.encounter || state.time - (state.lastEncounter == null ? -1e9 : state.lastEncounter) < ENC.gap) return null;
+    const ch = ambushChance(state);   // its own random stream: the drill's rolls stay as they were
+    if (!ch || mulberry32(hash32(state.seed, 'ambush', Math.floor(state.time * 10)))() >= ch) return null;
+    state.noise.n = 0;
+    return maybeEncounter(state, 'pirates');
+  }
+  function hunt(state) { if (!state.hunt) state.hunt = { wins: 0, n: 0, cur: null }; return state.hunt; }
+  function huntMeet(state, enc) {
+    const H = hunt(state);
+    if (!H.cur || enc.depth < HUNT.minDepth || roll(state) >= HUNT.meet) return;
+    const m = HUNT.mul + HUNT.grudge * Math.min(HUNT.grudgeMax, H.cur.grudge);
+    const f = enc.foe;
+    f.hull = f.hullMax = Math.round(f.hull * m); f.shields = f.shieldMax = Math.round(f.shields * m); f.weapon.dmg = Math.round(f.weapon.dmg * m);
+    f.flee = Math.min(f.flee, 0.15); f.name = `${H.cur.name}'s ship`;
+    enc.hunter = H.cur.name; enc.hunterGrudge = H.cur.grudge; H.cur.met++;
+  }
+  function huntAfterFight(state, enc, res) {
+    const H = hunt(state), won = res.fight === 'won' || res.fight === 'foeFled';
+    if (!enc.hunter) {
+      if (res.fight === 'won' && enc.type === 'pirates' && !enc.lair && enc.depth >= HUNT.minDepth) H.wins++;
+      if (!H.cur && H.wins >= HUNT.after) {
+        const g = bossGen(state.seed, 'hunter', H.n);
+        H.cur = { name: `${g.boss} ${g.epithet}`, met: 0, grudge: 0, since: Math.floor(state.time) };
+        prog(state).news.push({ type: 'hunterOut', name: H.cur.name, fact: `A pirate hunter, ${H.cur.name}, has put a price on our ship.` });
+      }
+      return;
+    }
+    if (res.fight === 'won') {
+      const bounty = HUNT.bounty[0] + HUNT.bounty[1] * enc.depth;
+      state.credits += bounty;
+      res.lines.push(`${enc.hunter} is beaten. The bounty on them: +${bounty} credits.`);
+      prog(state).news.push({ type: 'hunterBeaten', name: enc.hunter, bounty, fact: `We beat the pirate hunter ${enc.hunter}.` });
+      H.cur = null; H.wins = 0; H.n++;
+    } else if (H.cur) {
+      H.cur.grudge++;
+      res.lines.push(won ? `${enc.hunter} breaks off, hurt and angry: they will be back.` : `${enc.hunter} will be back for more.`);
+    }
+  }
+  function huntView(state) { const H = hunt(state); return { wins: H.wins, after: HUNT.after, cur: H.cur ? { name: H.cur.name, met: H.cur.met, grudge: H.cur.grudge } : null, beaten: H.n }; }
   function encounterDesc(enc) {
+    if (enc.type === 'pirates' && enc.hunter) return `${enc.hunter}, the hunter who put a price on our ship, comes out of ${enc.ambush ? 'the dark while we drill' : 'the dark'} (${enc.foe.desc || 'armed'}).` + (enc.hunterGrudge ? ' They remember every time we got away.' : '');
+    if (enc.type === 'pirates' && enc.ambush && !enc.boss) return `The drilling gave us away: a ${enc.foe.name} comes in fast while we are clamped to the rock (${enc.foe.desc || 'armed'}).`;
     if (enc.type === 'pirates' && enc.lair) return `The guard ship of the pirate lair ${enc.lairName || ''} (${enc.boss}).`.replace(' ()', '');
     if (enc.type === 'pirates' && enc.boss) return `A ${enc.foe.name} of ${enc.boss}'s crew cuts across our course and demands cargo (${enc.foe.desc || 'armed'}).` + (enc.grudge ? ` ${enc.boss} has not forgotten you: they ask more and listen less.` : '');
     if (enc.type === 'pirates') return `A ${enc.foe.name} cuts across our course and demands cargo (${enc.foe.desc || 'armed'}).`;
@@ -4142,6 +4200,7 @@
     const enc = state.encounter, cb = enc.combat, f = fightResult(state, enc, cb);
     const res = { lines: enc.pre.lines.concat(f.lines), log: f.log, fight: f.fight, fact: enc.pre.fact, mode: cb.auto ? 'auto' : 'manual', bark: barkKey(cb), barks: cb.barks || null, loot: f.loot || [] };
     if (enc.lair) lairAfterFight(state, enc, res);   // 0.12.5
+    if (enc.type === 'pirates' && !enc.lair) huntAfterFight(state, enc, res);   // 0.17.3
     return finishEncounter(state, enc, enc.pre.id, res);
   }
   // Your turn on the combat screen: a ship action (or ability) and her action.
@@ -6164,6 +6223,8 @@
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
       case 'jumped': return [e.danger >= 2 ? 3 : 2, `FTL jump complete: we arrived in sector ${e.name}.` + (e.danger >= 2 ? ` The pirates out here are ${THREAT.words[e.danger]} for a ship like ours: about ${e.lose}% of fights against them would be lost.` : '')];
       case 'difficulty': return [0, 'difficulty'];
+      case 'hunterOut': return [3, `Word on the channels: a pirate hunter, ${e.name}, has put a price on our ship. They will come for us out in the deeper sectors.`];
+      case 'hunterBeaten': return [3, `We beat the pirate hunter ${e.name}. The bounty paid ${e.bounty} cr.`];
       case 'contractTaken': return [1, `We took a contract: ${e.title}, for ${e.pay} credits` + (e.npc ? `, from ${e.npc.name} (${e.npc.role}).` : '.')];
       case 'contractDone': return [2, `Contract done: ${e.title}. Paid ${e.pay} credits` + (e.gave ? ` for "${e.gave}", made by hand at the workbench` + (e.bonus ? `, better than they asked (${e.bonus} of it a bonus)` : '') : '') + (e.npc ? `; ${e.npc.name} is ${e.npc.attName} to us now.` : '.')];
       case 'contractFailed': return [2, `Contract failed (${CONTRACT_FAIL[e.why]}): ${e.title}. Fine ${e.fine} credits` + (e.npc ? `; ${e.npc.name} is ${e.npc.attName} to us now.` : '.')];
@@ -6870,7 +6931,7 @@
       if (act.elapsed >= act.duration) {
         state.act = null;
         if (act.type === 'travel') {
-          state.pos = { ...act.to };
+          state.pos = { ...act.to }; state.noise = null;   // 0.17.3: the noise stays behind
           state.loc = act.target.kind === 'point' ? { kind: 'space' } : { kind: act.target.kind, id: act.target.id };
           { const charted = chartAround(state, true); if (charted) events.push({ type: 'charted', rocks: charted }); }
           events.push(...spotPois(state));
@@ -6888,6 +6949,7 @@
           if (ev.newScan) events.push(...contractsOnScan(state));
         } else if (act.type === 'drill') {
           events.push(...finishDrill(state, act.astId, act.mode));
+          { const amb = maybeAmbush(state, rockKey(sectorOf(state), { id: act.astId })); if (amb) events.push(amb); }   // 0.17.3
         } else if (act.type === 'scan') {
           events.push(...finishScan(state, act.astId));
         } else if (act.type === 'probe') {
@@ -7219,7 +7281,7 @@
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
-    UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel, TIER, HULL, UP_MAX, upPrice, upCap, hullClass, hullView, buyHull, removeRoom, realTime, fuelPriceOf, THREAT, threatMul, difficulty, setDifficulty, foeMul, dangerView,
+    UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel, TIER, HULL, UP_MAX, upPrice, upCap, hullClass, hullView, buyHull, removeRoom, realTime, fuelPriceOf, THREAT, threatMul, difficulty, setDifficulty, foeMul, dangerView, AMBUSH, HUNT, ambushChance, maybeAmbush, hunt, huntView,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
     FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir,
     SHIPCHK, HER_SKILL_NAMES, herProg, herPractice, herCrew, d20Odds, learnFrom, pincerState, drainPractice,
