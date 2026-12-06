@@ -120,6 +120,15 @@ test('auto facts: extracted after N player messages, duplicates merged', async (
   assert.strictEqual(mem.facts.filter(f => /Efelar/.test(f.text)).length, 1);
 });
 
+test('0.17.1 temperament sliders become rules of behaviour', () => {
+  const { s } = setup();
+  const sys = sl => { const ch = Object.assign({}, s.companion.character, { sliders: sl }); const p = C.buildPrompt({ character: ch, memory: s.companion.memory, settings: {}, game: SD.getState(s), rel: SD.relView(s), userText: 'hi' }); return typeof p === 'string' ? p : JSON.stringify(p); };
+  const hot = sys({ sarcasm: 10, openness: 0, jealousy: 10 }), mild = sys({ sarcasm: 0, openness: 10, jealousy: 0 });
+  assert.ok(/Sarcasm: biting/.test(hot) && /Openness: closed/.test(hot) && /Jealousy: fierce/.test(hot));
+  assert.ok(/Sarcasm: none/.test(mild) && /Openness: an open book/.test(mild) && /Jealousy: none/.test(mild));
+  assert.ok(/outweigh the general style/.test(hot));
+});
+
 test('pinned facts always reach the prompt', () => {
   const { s } = setup();
   const mem = s.companion.memory;

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.1.261** · pirates grow with depth without a cap, three difficulties, the danger warning, the quota by hull class (beta) · 2026-12-06
+Build: **0.17.1.262** · her temperament sliders are rules of behaviour; pirates grow with depth, three difficulties, the danger warning (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,10 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.1 (fix) — the temperament sliders are felt (owner 06.12)
+- Sarcasm, openness and jealousy went to the model as bare numbers and three far-apart settings gave near-identical replies. Each value now becomes a rule of behaviour in five bands (`temperament` in `buildPrompt`: «Jealousy: fierce — any mention of another woman flirting with him hits hard…»), and the rules outweigh the card's directive and example when they clash. Checked with deepseek-v4-flash on one line: the 10/0/10 Lyra now turns cold and asks who the pilot is; the 0/10/0 one is warm and chatty.
+- Tests: companion 115.
 
 ## 0.17.1 — threat, difficulty, the danger warning, the quota by class (beta; owner 06.12, power plan step 2)
 - Pirates grow with depth without a cap: ×1.1 / 1.25 / 1.45 / 1.6 at depth 1-4, ×1.75 from 5, +8 % a sector past 14 (`THREAT`, `foeMul`; the home sector stays as it was). Fitted with the auto-fight so a ship of the depth's class loses ~12 % on normal. Salvage after a won fight grows with the foe.

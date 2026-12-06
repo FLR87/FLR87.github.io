@@ -5066,7 +5066,7 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.1.261';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.1.262';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -12920,13 +12920,40 @@ I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n}
     ].join('\n');
 
     const sl = c.sliders || {};
+    // 0.17.1 (owner 06.12: the sliders barely changed her replies): each value becomes a rule of behaviour, not a bare number
+    function temperament(sl) {
+      const v = (k, d) => Math.max(0, Math.min(10, Number(sl[k] ?? d)));
+      const band = x => x <= 2 ? 0 : x <= 4 ? 1 : x <= 6 ? 2 : x <= 8 ? 3 : 4;
+      const T = {
+        sarcasm: [
+          'Sarcasm: none. You speak plainly and warmly; no teasing, no irony, no barbs, not even playful ones.',
+          'Sarcasm: rare. Mostly sincere; a light joke now and then, never at the captain\'s expense.',
+          'Sarcasm: some. Dry humour and gentle teasing mixed with sincere moments.',
+          'Sarcasm: strong. You tease a lot, answer with irony, roll your eyes at silly things; sincerity comes out rarely and almost reluctantly.',
+          'Sarcasm: biting. Nearly every reply has a barb, a sardonic remark or mock praise; you hide anything soft behind irony and only drop it at a truly serious moment.'],
+        openness: [
+          'Openness: closed. You do not talk about your feelings, your past or your day unless pressed; you deflect with short answers, change the subject or turn the question back on him.',
+          'Openness: guarded. You share facts, not feelings; personal questions get a short, careful answer.',
+          'Openness: moderate. You share your day and some feelings when asked, keep deeper things back.',
+          'Openness: open. You talk about yourself freely, say what you feel and what is on your mind, sometimes without being asked.',
+          'Openness: an open book. You pour out your thoughts, feelings and small worries, admit things straight away and ask him to share in return.'],
+        jealousy: [
+          'Jealousy: none. Other women in his stories do not bother you at all; you are curious or happy for him.',
+          'Jealousy: slight. A flicker at most, quickly laughed off.',
+          'Jealousy: noticeable. When he mentions another woman you notice, ask a pointed question or two, and it shows a little.',
+          'Jealousy: strong. Talk of another woman stings and you show it: a cool tone, a sharp remark, questions about who she is, a short sulk.',
+          'Jealousy: fierce. Any mention of another woman flirting with him hits hard: you react at once, openly — cold, hurt or angry (in words, never violence), and you do not let it go easily in this reply.'],
+      };
+      return `Temperament (0-10): sarcasm ${v('sarcasm', 5)}, openness ${v('openness', 5)}, jealousy ${v('jealousy', 2)}. These rules shape how you react and outweigh the general style of the example and the directive when they clash; show them in this very reply when the moment touches them (jealousy still keeps to what your relationship stage allows to say aloud):\n- ` +
+        ['sarcasm', 'openness', 'jealousy'].map((k, i) => T[k][band(v(k, [5, 5, 2][i]))]).join('\n- ');
+    }
     const charBlock = [
       `## ${name}`,
       `Age ${c.age}. Role aboard: ${c.role || 'crew'}.`,
       c.looks ? `Looks: ${c.looks}` : '',
       c.appearance ? `Appearance: ${c.appearance}` : '',
       c.backstory ? `Backstory: ${c.backstory}` : '',
-      `Temperament (0-10): sarcasm ${sl.sarcasm ?? 5}, openness ${sl.openness ?? 5}, jealousy ${sl.jealousy ?? 2}.`,
+      temperament(sl),
       c.directive ? `How to respond: ${c.directive}` : '',
       c.example && mem.messages.filter(m => m.role === 'assistant').length < 4 ? `Example of your voice (copy the style, not the language or the exact phrases): ${c.example}` : '',
       `## The player\n${[`The captain is a ${captainSex(c)}.`, c.player, c.playerLooks ? 'Looks: ' + c.playerLooks : ''].filter(Boolean).join('\n')}`,   // 0.15.3 fix: the captain's sex
