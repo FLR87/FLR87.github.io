@@ -1145,7 +1145,7 @@ function picZoom(src) {
 // ---------- character editor ----------
 function renderCharacter(v) {
   const c = cs().character, L = Companion.LIMITS, sl = c.sliders || {};
-  const ta = (id, label, val, max, rows) => `<label class="f" for="ce-${id}">${label} <span style="float:right">${String(val || '').length}/${max}</span></label><textarea id="ce-${id}" rows="${rows || 4}" maxlength="${max}">${esc(val || '')}</textarea>`;
+  const ta = (id, label, val, max, rows) => `<label class="f" for="ce-${id}">${label} <span style="float:right"><span id="ce-${id}-n">${String(val || '').length}</span>/${max}</span></label><textarea id="ce-${id}" rows="${rows || 4}" maxlength="${max}" oninput="ceCount(this)">${esc(val || '')}</textarea>`;
   const sld = (id, label, val) => `<label class="f">${label}: <b id="ce-${id}-v">${val}</b></label><input type="range" id="ce-${id}" min="0" max="10" step="1" value="${val}" oninput="document.getElementById('ce-${id}-v').textContent=this.value">`;
   v.innerHTML = picCard(c, ta) +
     `<div class="card"><h3>Character</h3><p>Fields work like Kindroid. Everything is saved inside your game save.</p>
@@ -1175,9 +1175,11 @@ function renderCharacter(v) {
      <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
   renderPicBox();
 }
+function ceCount(el) { const n = el && document.getElementById(el.id + '-n'); if (n) n.textContent = el.value.length; }   // the live character count of a form field
+window.ceCount = ceCount;
 function fillForm(o) {
   for (const k of ['name', 'age', 'role', 'appearance', 'looks', 'backstory', 'keyMemories', 'directive', 'example', 'player', 'playerLooks']) {
-    if (o[k] != null && $('ce-' + k)) $('ce-' + k).value = o[k];
+    if (o[k] != null && $('ce-' + k)) { $('ce-' + k).value = o[k]; ceCount($('ce-' + k)); }
   }
   if (Array.isArray(o.interests) && $('ce-interests')) $('ce-interests').value = Companion.interestsToText(o.interests);
   if (o.sliders) for (const k of ['sarcasm', 'openness', 'jealousy', 'initiative']) { if (o.sliders[k] == null) continue; $('ce-' + k).value = o.sliders[k]; $('ce-' + k + '-v').textContent = o.sliders[k]; }

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.16.0.249** · the company quota: a weekly payment to the company, debt with a fine, a frozen licence, a level taken back · 2026-12-06
+Build: **0.16.1.251** · fix: the character form counts characters as you type · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,10 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.16.1 (build 251) — fix: the character counter
+- The character form's «n/max» counters (her looks, backstory and the other text fields) were drawn once and stood still (a player saw 312/600 over an empty field). Now each counts as you type and after «Load default character» / «Fill fields from text» (UI ).
+- Tests: 263 logic + 114 companion + 14 i18n; browser  passes.
 
 ## 0.16.0 (build 249) — the company quota
 - The captain works for a company: every game week (7 game days) it draws a quota (`QUOTA`: week 1 800 cr, then 2500 + 500 a week). It draws automatically at the week's end but always leaves `keep` 150 cr (a tank of fuel); it can be paid early at any station («Company quota» button). A warning two days before when the account can't cover it.
