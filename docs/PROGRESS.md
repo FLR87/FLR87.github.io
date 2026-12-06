@@ -1,4 +1,4 @@
-# The progress map: 15 hours of live play (step 0 of the power plan, 06.12.2026)
+# The progress map: 20 hours of live play (step 0 of the power plan, 06.12.2026)
 
 Research only: nothing in the game changed. Raw numbers: `docs/sim-step0-15h.txt` (game 0.16.3, 15 h × 6 seeds per bot style).
 
@@ -26,26 +26,26 @@ Findings:
 
 ## The map (proposal for the owner's approval)
 
-Owner 06.12: at least **15 hours of live play** with something to do all the time, for the ship and for her; 30 hours is not a real target. Game time runs only while flying, drilling or jumping (chat, menus and the workbench stop it), so 15 real hours ≈ **9-10 game hours** (if about a third of live time goes to chat and menus; to be checked with a real-time counter in the save). The bot's hours below are game hours.
+Owner 06.12: at least 15, aimed at **20 hours of live play** with something to do all the time, for the ship and for her; 30 hours is not a real target. Game time runs only while flying, drilling or jumping (chat, menus and the workbench stop it), so 20 real hours ≈ **13 game hours** (if about a third of live time goes to chat and menus; to be checked with a real-time counter in the save). The bot's hours below are game hours.
 
 | Game hours (≈ live hours) | Hull class | Upgrade levels (of 10) | Sectors (threat) | Income per hour | What is new | Her (stage) |
 |---|---|---|---|---|---|---|
-| 0-1 (0-1.5) | I Scout | 0-2 | 0-2 | ×1 | first upgrades and rooms | strangers → acquaintances |
-| 1-3 (1.5-4.5) | II Prospector | 2-4 | 2-4 | ×1.6 | rooms, knacks, first modules | friends |
-| 3-5.5 (4.5-8) | III Hauler | 4-6 | 4-7 | ×2.5 | rare modules, named hunters | close |
-| 5.5-8 (8-12) | IV Frigate | 6-8 | 7-10 | ×4 | lairs and leaders deep, epic gear | close, deeper |
-| 8-10 (12-15) | V Cruiser | 8-10 | 10-14 | ×6 | the best rolls, retirement in sight | devoted (near the end, not at 1/3) |
-| 10+ (15+) | — | — | deeper | — | an open tail for those who stay: endless depth, rolls, her projects | — |
+| 0-1.3 (0-2) | I Scout | 0-2 | 0-2 | ×1 | first upgrades and rooms | strangers → acquaintances |
+| 1.3-4 (2-6) | II Prospector | 2-4 | 2-4 | ×1.6 | rooms, knacks, first modules | friends |
+| 4-7 (6-11) | III Hauler | 4-6 | 4-7 | ×2.5 | rare modules, named hunters | close |
+| 7-10.5 (11-16) | IV Frigate | 6-8 | 7-10 | ×4 | lairs and leaders deep, epic gear | close, deeper |
+| 10.5-13 (16-20) | V Cruiser | 8-10 | 10-14 | ×6 | the best rolls, retirement in sight | devoted (near the end, not at 1/3) |
+| 13+ (20+) | — | — | deeper | — | an open tail for those who stay: endless depth, rolls, her projects | — |
 
 Rules behind the numbers:
 - **Upgrade prices** grow about ×1.6 a level, and a hull class raises the cap; what a band costs ≈ what that band earns, so money never just lies.
 - **Sector threat** grows with depth without a cap and is measured against the ship rating (levels + class + gear). One's own level: fights lost easy ~5 %, normal ~10-15 %, hard up to ~50 % depending on the player's own choices (auto-fight loses about half there).
 - **Fights:** about one every 10-15 minutes of live play (ambush while drilling, noise from long work in one place and a full hold of rich ore).
 - **Something new at least once an hour of live play** (the longest gap ≤ 60 min) — for the ship and for her alike.
-- **Her:** the stages spread over the 15 hours (now «devoted» comes by ~15 game hours even without any chat, and a real chat makes it faster); the early stages stay quick; after the top there is still something to do with her (projects, her skills, new activities and moments). Step 0.17.5.
+- **Her:** the stages spread over the 20 hours (now «devoted» comes by ~15 game hours even without any chat, and a real chat makes it faster); the early stages stay quick; after the top there is still something to do with her (projects, her skills, new activities and moments). Step 0.17.5.
 - **The quota** follows the hull class (or the threat where you work), not the week number.
-- **Retirement:** a separate account the company does not touch; a normal player can retire around 15 live hours; the game goes on after it for those who want.
+- **Retirement:** a separate account the company does not touch; a normal player can retire around 18-20 live hours (the bands are built so that 15 hours already feel like a whole story); the game goes on after it for those who want.
 - **Old sectors stay as they were:** coming back strong is the power feeling.
 
 ## How each step is checked
-After each step the four bot styles run 12 game hours on three difficulties; the table above is filled with the new numbers and compared to the targets (lost %, the longest gap, hours to each class, hours to retirement, seeds in a debt spiral).
+After each step the four bot styles run 15 game hours on three difficulties; the table above is filled with the new numbers and compared to the targets (lost %, the longest gap, hours to each class, hours to retirement, seeds in a debt spiral).
