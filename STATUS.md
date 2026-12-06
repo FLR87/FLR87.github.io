@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.7.282** · ready companions: five different personalities with their own pictures (beta) · 2026-12-06
+Build: **0.17.7.283** · ready companions: five different personalities with their own pictures (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -157,6 +157,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `PRESETS` / `PRESET_LIST` / `presetCharacter(key)` in companion.js: five full character records with clearly different temperaments (sliders all differ): Lyra (curious geek, the default), Zoya (18, chaotic sunshine junior technician — a friend's request; written as an adult, the youngest legal hire), Vera (34, stoic ex-marine security officer), Mira (26, warm medic, a little possessive), Rin (31, cynical quartermaster and broker; first named Nadia). Same station setting, own key memories, examples, looks (all fair-skinned, adult figures), interests on known hooks.
 - Character editor: «Ready companions» picker + «Load into the form» (`loadPreset`) replaces «Load default character (Lyra)»; nothing changes until Save. Only Lyra has a built-in picture; the others draw a new face. Men presets and saving one's own character into slots are left for later (the game still speaks of «her» everywhere).
 - Their pictures (`src/avatar-presets.js`, `AVATAR_PRESETS`; build.js appends it to `avatar.js`): drawn on the owner's ComfyUI with the game's own pipeline (Qwen Image Edit 2511 + Lightning, `picPrompt` base, then `lookPrompt` usual from it), 512 px base + 640 px `full` reference + 512 px usual look, ~560 KB for four. Saving a loaded preset with its looks unchanged adds the face to the archive as an ordinary face `preset-<key>-<seed>` with its usual look and puts it in use (`presetFace`); a changed face draws its own. No nude bases are built in (the site is public): «Start nude» in the face screen makes one locally with 18+.
+- Chat (owner 06.12): `fmt` marks *an action* (also **an action**) grey italic and "speech" / «speech» / “speech” bright, in both her and the player's messages (`.msg .ma` / `.sp`; a lighter grey on the player's teal bubble).
 - Looks tuned for the pictures: Rin East Asian (the owner liked the first draw, seed 3104, better than a Slavic redraw, and renamed her from Nadia), Zoya «slim, athletic adult build» and a plain tee.
 - Tests: companion 117 (every preset valid, 18+, within limits, safe text, known hooks, distinct temperament, a fresh copy, built-in pictures).
 

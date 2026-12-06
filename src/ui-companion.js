@@ -4,7 +4,17 @@ let comp = null, lastUsage = null, lastCheckTokens = null, pending = false, last
 const HINT_TEXT = { return_to_station: 'head back to the station', refuel: 'refuel', repair: 'repair the hull', sell_cargo: 'sell the cargo', avoid_hazard: 'stay away from cracked rocks', explore: 'explore further out', rest: 'take a break' };
 
 function cs() { return state.companion; }
-function fmt(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>').replace(/\*/g, ''); }
+// Chat text: *an action* (or **an action**) is grey italic, "speech" / «speech» / “speech” is bright; the rest as written.
+function fmt(t) {
+  const re = /\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|("[^"\n]+"|«[^»\n]+»|“[^”\n]+”)/g;
+  let out = '', last = 0, m; t = String(t == null ? '' : t);
+  while ((m = re.exec(t))) {
+    out += esc(t.slice(last, m.index)).replace(/\*/g, '');
+    out += m[3] ? `<span class="sp">${esc(m[3])}</span>` : `<i class="ma">${esc(m[1] || m[2])}</i>`;
+    last = re.lastIndex;
+  }
+  return out + esc(t.slice(last)).replace(/\*/g, '');
+}
 function ensureCompanion() {
   const c = cs();
   if (!c.character) c.character = Companion.defaultCharacter();

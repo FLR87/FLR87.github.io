@@ -119,6 +119,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .chatlog{max-height:52vh;min-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px}
 .msg{padding:8px 10px;border-radius:10px;font-size:14px;max-width:88%;white-space:pre-wrap;word-wrap:break-word}
 .msg.me{align-self:flex-end;background:#16413f}
+.msg .ma{color:var(--dim)}.msg.me .ma{color:#9fbcb8}.msg .sp{color:var(--text)}.msg.me .sp{color:#fff}
 /* 0.13.20: a photo of the moment: the preview in the journal, the sheet, the full view and the gallery */
 .chatin .cam{flex:none;min-width:46px;font-size:20px;padding:0}
 .msg.photo{padding:6px;max-width:48%;width:48%;align-self:flex-start;background:var(--panel2);cursor:pointer}
@@ -358,10 +359,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.17.7.281"></script>
-<script src="logic.js?v=0.17.7.281"></script>
-<script src="companion.js?v=0.17.7.281"></script>
-<script src="avatar.js?v=0.17.7.281"></script>
+<script src="i18n.js?v=0.17.7.282"></script>
+<script src="logic.js?v=0.17.7.282"></script>
+<script src="companion.js?v=0.17.7.282"></script>
+<script src="avatar.js?v=0.17.7.282"></script>
 <script>
 (function () {
 'use strict';
@@ -1923,7 +1924,17 @@ let comp = null, lastUsage = null, lastCheckTokens = null, pending = false, last
 const HINT_TEXT = { return_to_station: 'head back to the station', refuel: 'refuel', repair: 'repair the hull', sell_cargo: 'sell the cargo', avoid_hazard: 'stay away from cracked rocks', explore: 'explore further out', rest: 'take a break' };
 
 function cs() { return state.companion; }
-function fmt(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>').replace(/\*/g, ''); }
+// Chat text: *an action* (or **an action**) is grey italic, "speech" / «speech» / “speech” is bright; the rest as written.
+function fmt(t) {
+  const re = /\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|("[^"\n]+"|«[^»\n]+»|“[^”\n]+”)/g;
+  let out = '', last = 0, m; t = String(t == null ? '' : t);
+  while ((m = re.exec(t))) {
+    out += esc(t.slice(last, m.index)).replace(/\*/g, '');
+    out += m[3] ? `<span class="sp">${esc(m[3])}</span>` : `<i class="ma">${esc(m[1] || m[2])}</i>`;
+    last = re.lastIndex;
+  }
+  return out + esc(t.slice(last)).replace(/\*/g, '');
+}
 function ensureCompanion() {
   const c = cs();
   if (!c.character) c.character = Companion.defaultCharacter();
