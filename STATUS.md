@@ -152,7 +152,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 # History (newest first)
 
 ## 0.15.5 (build 247) — the shake-up, step 0.15.5: categories and slots, the Other kind
-- **Workbench categories 38 → 35:** lamp, planter and sculpture are one «decoration» (the material decides: glowing, plant…); the generic «jewellery» goes (rings, pendants, earrings, bracelets and piercings each have their own). The bench model and the offline keywords map a lamp / planter / figurine to decoration.
+- **Workbench categories 38 → 33 (the plan's target):** lamp, planter and sculpture are one «decoration» (the material decides: glowing, plant…); the generic «jewellery» goes (rings, pendants, earrings, bracelets and piercings each have their own). The bench model and the offline keywords map a lamp / planter / figurine to decoration.
 - **Slots 26 → 25:** `accessory` goes; an old thing in it moves to its slot by its words, else the neck.
 - **The Other kind (`craft.other`, kind `other`):** an idea that fits no category is made as Other instead of being refused; three small Other finds among the loot (a snow globe, a pocket compass, a paper star chart). Never worn, no stats; kept, given, sold, put on display or thrown away.
 - **Cosiness counts:** a cosy ship (`DECOR.cosyRoll` 5+) gives +1 to her comfort / request rolls aboard.
