@@ -3388,10 +3388,10 @@
   const HULL = {
     classes: [
       { name: 'Scout',      price: 0,     cap: 2,  rooms: 1, hull: 0,   cargo: 0,  upkeep: 1 },
-      { name: 'Prospector', price: 2500,  cap: 4,  rooms: 2, hull: 20,  cargo: 10, upkeep: 1.3 },
-      { name: 'Hauler',     price: 9000,  cap: 6,  rooms: 4, hull: 40,  cargo: 25, upkeep: 1.7 },
-      { name: 'Frigate',    price: 25000, cap: 8,  rooms: 5, hull: 70,  cargo: 40, upkeep: 2.2 },
-      { name: 'Cruiser',    price: 60000, cap: 10, rooms: 7, hull: 100, cargo: 60, upkeep: 3 },
+      { name: 'Prospector', price: 1500,  cap: 4,  rooms: 2, hull: 20,  cargo: 10, upkeep: 1.3 },
+      { name: 'Hauler',     price: 5000,  cap: 6,  rooms: 4, hull: 40,  cargo: 25, upkeep: 1.7 },
+      { name: 'Frigate',    price: 12000, cap: 8,  rooms: 5, hull: 70,  cargo: 40, upkeep: 2.2 },
+      { name: 'Cruiser',    price: 28000, cap: 10, rooms: 7, hull: 100, cargo: 60, upkeep: 3 },
     ],
     tradeIn: 0.5,    // the old hull counts for half its price
     roomBack: 0.5,   // a room taken down returns half its price
