@@ -2386,3 +2386,10 @@ I18N.add('ru', {
  "You left the company for your dream.": "Ты ушёл из компании за своей мечтой."
 });
 I18N.add('ru', {"No credits for repairs: the company patched {#n} hull points and booked {#n} cr on your quota debt.": "Нет кредитов на ремонт: компания залатала {n} ед. корпуса и записала {n} кр в твой долг по квоте."});
+// 0.17.6 time together
+I18N.add('ru', {
+  'Next stage:': 'Следующая стадия:',
+  'trust {a}/{c}': 'доверие {a}/{c}',
+  'needs ~{n} h more of time together': 'ещё ~{n} ч вместе',
+  'needs ~{n} min more of time together': 'ещё ~{n} мин вместе',
+});

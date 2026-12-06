@@ -567,7 +567,7 @@ test('0.4.3: the model may not invent world events; initiative is personal; reac
 
 test('0.4.4: a new relationship stage becomes a pinned memory she always keeps', async () => {
   const { s, comp } = setup(fakeLLM('Oh. Friends, then.\n<meta>{"mood":"happy","rel":{"trust":0,"affinity":0,"intimacy":0},"hint":null}</meta>'));
-  Object.assign(s.companion.rel, { trust: 40, affinity: 40, intimacy: 25 });
+  Object.assign(s.companion.rel, { trust: 40, affinity: 40, intimacy: 25 }); s.time = 3600;
   SD.updateStage(s);
   await comp.react(SD.getState(s), SD.drainEvents(s), SD.relView(s));
   const f = s.companion.memory.facts.find(x => /became real friends/.test(x.text));
@@ -1643,6 +1643,17 @@ test('0.15.1 your PC: an older save keeps KoboldCpp at its address; the 18+ scen
   s.companion.settings.sceneModel = 'openrouter/x'; s.companion.settings.localSceneModel = 'pc-scene';
   await comp.chat('Come here', {}, [], null, { intimate: true });
   assert.ok(seen.includes('pc-scene') && !seen.includes('openrouter/x'), JSON.stringify(seen));
+});
+
+test('0.17.6: ready but still early — the prompt says she wants more time together, without a number rule', () => {
+  const s = SD.newGame(63); s.companion.character = C.defaultCharacter(); s.companion.memory = C.newMemory();
+  Object.assign(s.companion.rel, { trust: 100, affinity: 100, intimacy: 100 }); s.time = 60;
+  const sys = p => p.messages.map(m => m.content).join('\n');
+  let p = C.buildPrompt({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, game: SD.getState(s), rel: SD.relView(s), events: [], userText: 'hi' });
+  assert.ok(/grown far enough to become friends, but it is still early/.test(sys(p)));
+  s.time = SD.BOND.friends; SD.updateStage(s);
+  p = C.buildPrompt({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, game: SD.getState(s), rel: SD.relView(s), events: [], userText: 'hi' });
+  assert.ok(/become close, but it is still early: .*about 5 h/.test(sys(p)));
 });
 
 for (const [name, fn] of tests) {

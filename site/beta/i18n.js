@@ -2589,6 +2589,13 @@ I18N.add('ru', {
  "You left the company for your dream.": "Ты ушёл из компании за своей мечтой."
 });
 I18N.add('ru', {"No credits for repairs: the company patched {#n} hull points and booked {#n} cr on your quota debt.": "Нет кредитов на ремонт: компания залатала {n} ед. корпуса и записала {n} кр в твой долг по квоте."});
+// 0.17.6 time together
+I18N.add('ru', {
+  'Next stage:': 'Следующая стадия:',
+  'trust {a}/{c}': 'доверие {a}/{c}',
+  'needs ~{n} h more of time together': 'ещё ~{n} ч вместе',
+  'needs ~{n} min more of time together': 'ещё ~{n} мин вместе',
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4977,3 +4984,10 @@ I18N.add('uk', {
  "You left the company for your dream.": "Ти пішов із компанії за своєю мрією."
 });
 I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points and booked {#n} cr on your quota debt.": "Немає кредитів на ремонт: компанія залатала {n} од. корпусу й записала {n} кр у твій борг за квотою."});
+// 0.17.6 time together
+I18N.add('uk', {
+  'Next stage:': 'Наступна стадія:',
+  'trust {a}/{c}': 'довіра {a}/{c}',
+  'needs ~{n} h more of time together': 'ще ~{n} год разом',
+  'needs ~{n} min more of time together': 'ще ~{n} хв разом',
+});

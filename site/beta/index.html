@@ -358,10 +358,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.17.5.276"></script>
-<script src="logic.js?v=0.17.5.276"></script>
-<script src="companion.js?v=0.17.5.276"></script>
-<script src="avatar.js?v=0.17.5.276"></script>
+<script src="i18n.js?v=0.17.6.277"></script>
+<script src="logic.js?v=0.17.6.277"></script>
+<script src="companion.js?v=0.17.6.277"></script>
+<script src="avatar.js?v=0.17.6.277"></script>
 <script>
 (function () {
 'use strict';
@@ -2129,7 +2129,7 @@ function renderRel() {
   el.innerHTML = `<div style="font-size:12px;color:var(--dim)"><span>Mood: ${esc(r.mood)}</span> · <span data-ctx="stage">${esc(r.stage)}</span></div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
     `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>` +
     (SD.injured(state) ? `<div style="font-size:12px;color:var(--bad);margin-top:6px">Injured in a fight · energy stays at 50 or less · ~${Math.max(1, Math.ceil((state.companion.injury.until - state.time) / 60))} min of play</div>` : '') +
-    outfitLine() + wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
+    bondLine() + outfitLine() + wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
   const g = $('giftbox'); if (!g) return;
   const have = SD.inventoryView(state).mine.stacks;
   g.innerHTML = have.length
@@ -2149,6 +2149,13 @@ function wantsLine() {
   if (!w.length) return '';
   const list = w.map(x => `${esc(x.short)}${x.level ? ' (' + ['', 'asked', 'insists'][x.level] + ')' : ''} · ~${Math.max(1, Math.ceil(x.left / 60))} min`).join('; ');
   return `<div id="wants" style="font-size:12px;color:#ffd27a;margin-top:6px">${esc(cs().character.name)} wants: ${list}</div>`;
+}
+// 0.17.6: what stands between her and the next stage — scales still short, and the time together still to come.
+function bondLine() {
+  const b = SD.bondView(state); if (!b.next) return '';
+  const parts = b.short.map(x => `<span>${x.k} ${x.have}/${x.need}</span>`);
+  if (b.wait > 0) parts.push(`<span>${b.wait >= 3600 ? `needs ~${Math.ceil(b.wait / 3600)} h more of time together` : `needs ~${Math.max(1, Math.ceil(b.wait / 60))} min more of time together`}</span>`);
+  return `<div id="bond" style="font-size:12px;color:var(--dim);margin-top:6px"><span>Next stage:</span> <span data-ctx="stage">${esc(b.next)}</span>${parts.length ? ' · ' + parts.join(' · ') : ''}</div>`;
 }
 // The daily limit on relationship gains: what is used today and when it resets (game time).
 function todayLine() {

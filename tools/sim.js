@@ -32,6 +32,7 @@ function play(seed) {
   const R = { earn: {}, spend: {}, got: {}, used: {}, enc: {}, acts: {}, craft: {}, foot: 0, footAct: {}, sortie: 0, sortieAct: {}, contracts: {}, gifts: 0, upgrades: [], rooms: [], perks: [], kitsUsed: 0, stuck: 0, fightRes: {}, news: [], hourly: [] };
   const news = what => R.news.push([Math.round(s.time / 60), what]);   // something new for the player: a buy, a room, a knack, a deeper sector, a find to wear
   const END = HOURS * 3600;
+  const CHAT = process.env.SIM_CHAT === undefined ? 3 : +process.env.SIM_CHAT;
   const run = secs => { const ev = []; for (let i = 0; i < secs * 4 && s.act && !s.encounter; i++) ev.push(...S.tick(s, 0.25)); return ev; };
   // track inventory and credit flows of one call
   function T(kind, fn) {
@@ -224,6 +225,9 @@ function play(seed) {
     if (s.time === lastT) { if (++same > 40) { R.stuck++; if (process.env.SIMDBG) console.error('stuck time', JSON.stringify({ enc: s.encounter && s.encounter.stage, act: s.act && s.act.type, sortie: !!s.sortie, loc: s.loc, cr: s.credits, hull: Math.round(s.ship.hull), hmax: S.hullMax(s), fuel: Math.round(s.ship.fuel), o2: s.ship.o2, cargo: S.cargoUsed(s), cmax: s.ship.cargoMax })); s.encounter = null; s.act = null; s.sortie = null; same = 0; } } else { same = 0; lastT = s.time; }
     if (s.time >= (R.hourly.length + 1) * 3600) { const e = Object.values(R.earn).reduce((t, x) => t + x, 0); R.hourly.push({ h: R.hourly.length + 1, cr: s.credits, earned: Math.round(e), sector: s.sector, cls: s.ship.cls || 1, levels: Object.values(s.ship.up || {}).reduce((t, x) => t + x, 0), rooms: Object.keys(s.ship.rooms || {}).length, fights: R.shipFights || 0, lost: (R.fightRes || {}).lost || 0, repair: Math.round(R.spend.repair || 0), fuel: Math.round(R.spend.fuel || 0), quota: Math.round(R.spend.quota || 0), hunter: R.hunter || 0, stuck: R.stuck || 0 }); }
     if (s.sector > (R.maxSector || 0)) { R.maxSector = s.sector; news('sector:' + s.sector); }
+    // 0.17.6: a warm talker — SIM_CHAT replies a game day, each +2 trust / affinity / intimacy as the model may give (0 = no chat)
+    { const day = Math.floor(s.time / S.REL.gameDay); if (CHAT && day !== R.chatDay) { R.chatDay = day; for (let i = 0; i < CHAT; i++) S.applyCompanionMeta(s, { rel: { trust: 2, affinity: 2, intimacy: 2 } }); }
+      R.stages = R.stages || {}; if (!(s.companion.stage in R.stages)) R.stages[s.companion.stage] = Math.round(s.time / 60); }
     { const nf = S.items(s).filter(x => x.origin === 'found' && /^(wear|craft|gear)/.test(x.def || '') || (x.origin === 'found' && x.en)).length; if (nf > (R.finds || 0)) { R.finds = nf; news('find'); } }
     if (s.encounter) { encounter(); continue; }
     if (s.sortie) { sortie(); if (s.sortie) { T('sortie', () => S.sortieAct(s, 'back')); } continue; }
@@ -268,6 +272,7 @@ console.log('style', STYLE, 'fights/h', (avg(o => o.R.shipFights || 0) / HOURS).
 console.log('ambush/h', (avg(o => o.R.ambush || 0) / HOURS).toFixed(2), 'hunter meets', avg(o => o.R.hunter || 0).toFixed(1), 'hunters beaten', avg(o => (o.s && o.s.hunt && o.s.hunt.n) || 0).toFixed(1), 'modules fitted', avg(o => o.R.mods || 0).toFixed(1), 'retire %', avg(o => (o.s && o.s.retire && Math.floor(o.s.retire.saved / 1500)) || 0).toFixed(0), 'retired at min', JSON.stringify(out.map(o => o.R.retiredAt || null)), 'slots', avg(o => ((o.s && o.s.ship.mods) || []).length).toFixed(1));
 console.log('news', avg(o => o.R.news.length).toFixed(1), 'last new at min', Math.round(avg(lastNew)), 'longest gap min', Math.round(avg(gaps)), 'max sector', avg(o => o.R.maxSector || 0).toFixed(1));
 console.log('hourly', JSON.stringify([...Array(Math.floor(HOURS)).keys()].map(i => { const a = out.map(o => o.R.hourly[i]).filter(Boolean); const m = k => a.length ? Math.round(a.reduce((t, x) => t + x[k], 0) / a.length) : 0; return Object.assign({ h: i + 1 }, ...Object.keys(a[0] || {}).filter(k => k !== 'h').map(k => ({ [k]: k === 'cls' ? Math.round(a.reduce((t, x) => t + x[k], 0) / a.length * 10) / 10 : m(k) }))); })));
+console.log('stage reached at h', JSON.stringify(['friends', 'close', 'devoted'].map(k => [k, out.map(o => o.R.stages && o.R.stages[k] != null ? +(o.R.stages[k] / 60).toFixed(1) : null)])));
 console.log('minutes', avg(o => o.s.time), 'credits', Math.round(avg(o => o.s.credits)), 'sector', avg(o => o.s.sector), 'stuck', avg(o => o.R.stuck));
 console.log('skills', r1(merge(o => o.s.skills)));
 console.log('her prog', r1(merge(o => o.s.her)), 'card pace', r1(merge(o => o.s.herSkills)));

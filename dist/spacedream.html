@@ -2950,6 +2950,13 @@ I18N.add('ru', {
  "You left the company for your dream.": "Ты ушёл из компании за своей мечтой."
 });
 I18N.add('ru', {"No credits for repairs: the company patched {#n} hull points and booked {#n} cr on your quota debt.": "Нет кредитов на ремонт: компания залатала {n} ед. корпуса и записала {n} кр в твой долг по квоте."});
+// 0.17.6 time together
+I18N.add('ru', {
+  'Next stage:': 'Следующая стадия:',
+  'trust {a}/{c}': 'доверие {a}/{c}',
+  'needs ~{n} h more of time together': 'ещё ~{n} ч вместе',
+  'needs ~{n} min more of time together': 'ещё ~{n} мин вместе',
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -5338,6 +5345,13 @@ I18N.add('uk', {
  "You left the company for your dream.": "Ти пішов із компанії за своєю мрією."
 });
 I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points and booked {#n} cr on your quota debt.": "Немає кредитів на ремонт: компанія залатала {n} од. корпусу й записала {n} кр у твій борг за квотою."});
+// 0.17.6 time together
+I18N.add('uk', {
+  'Next stage:': 'Наступна стадія:',
+  'trust {a}/{c}': 'довіра {a}/{c}',
+  'needs ~{n} h more of time together': 'ще ~{n} год разом',
+  'needs ~{n} min more of time together': 'ще ~{n} хв разом',
+});
 
 </script>
 <script>
@@ -5346,7 +5360,7 @@ I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points an
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.5.276';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.6.277';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -6020,6 +6034,7 @@ I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points an
     r.trust = v[0]; r.affinity = v[1]; r.intimacy = v[2];
     r.gained = { trust: 0, affinity: 0, intimacy: 0 };
     state.companion.stage = relStage(r);
+    state.companion.stageAt = state.time || 0;   // 0.17.6
   }
   // 0.5.5: stages by meaning, not by the average — friendship does not need flirting; closeness does.
   const STAGE_NEEDS = {
@@ -6038,6 +6053,20 @@ I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points an
     return st;
   }
   const STAGES = ['strangers', 'acquaintances', 'friends', 'close', 'devoted'];
+  // 0.17.6: closeness takes time. A stage up needs the scales AND this much game time together since the last stage up
+  // (time moves only while the ship works). The scales say «she is ready», the time sets the pace (~20 game hours to devoted).
+  const BOND = { acquaintances: 0, friends: 1800, close: 5 * 3600, devoted: 15 * 3600 };
+  function bondWait(state, stage) {
+    const c = state.companion;
+    return Math.max(0, (BOND[stage] || 0) - (state.time - (c.stageAt || 0)));
+  }
+  // What stands between her and the next stage: the scales that are short, or the time still to spend together.
+  function bondView(state) {
+    const c = state.companion, r = c.rel, i = STAGES.indexOf(c.stage || relStage(r)), next = STAGES[i + 1];
+    if (!next) return { stage: c.stage, next: null };
+    const n = STAGE_NEEDS[next], short = Object.keys(n).filter(k => r[k] < n[k]).map(k => ({ k, need: n[k], have: Math.round(r[k]) }));
+    return { stage: c.stage, next, short, wait: bondWait(state, next), ready: !short.length };
+  }
   const STAGE_SLACK = 3;   // a stage is lost only when the average falls 2 below its threshold: no flicker at the edge
   const STAGE_FACT = {
     strangers: 'The captain and I are strangers again; whatever we had is gone.',
@@ -6047,16 +6076,19 @@ I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points an
     devoted: 'The captain and I are deeply bonded, together in all but name.',
   };
   // Re-check the stage after any relationship change. A change is an event she reacts to and remembers.
-  function updateStage(state) {
+  function updateStage(state, force) {
     const c = state.companion, r = c.rel;
     let i = STAGES.indexOf(c.stage || relStage(r));
     if (i < 0) i = STAGES.indexOf(relStage(r));
     const from = STAGES[i];
-    while (i < STAGES.length - 1 && meets(r, STAGES[i + 1])) i++;
-    while (i > 0 && !meets(r, STAGES[i], STAGE_SLACK)) i--;   // lost only when clearly below (no flicker at the edge)
+    let up = false;
+    if (i < STAGES.length - 1 && meets(r, STAGES[i + 1]) && (force || !bondWait(state, STAGES[i + 1]))) { i++; up = true; }   // 0.17.6: one stage at a time
+    if (force) while (i < STAGES.length - 1 && meets(r, STAGES[i + 1])) i++;
+    if (!up) while (i > 0 && !meets(r, STAGES[i], STAGE_SLACK)) i--;   // lost only when clearly below (no flicker at the edge)
     c.stage = STAGES[i];
     if (c.stage !== from) {
-      const up = STAGES.indexOf(c.stage) > STAGES.indexOf(from);
+      up = STAGES.indexOf(c.stage) > STAGES.indexOf(from);
+      if (up) c.stageAt = state.time;   // 0.17.6: the clock to the next stage starts now
       if (up) celebrate(state, 'the two of you growing closer');
       pushCompanionEvent(state, 'stage', 3, `Your relationship with the captain has changed: ${up ? 'you grew closer and are now' : 'you drifted apart and are now'} ${c.stage} (before: ${from}).`, { from, to: c.stage, fact: STAGE_FACT[c.stage], close: true });
     }
@@ -7945,7 +7977,7 @@ I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points an
     const c = state.companion;
     if (!c) return fail('Nobody aboard.');
     c.rel.trust = c.rel.affinity = c.rel.intimacy = 100;
-    updateStage(state);
+    updateStage(state, true);
     c.cond = Object.assign(cond(state), { energy: 100, stress: 0 });
     c.mood = 'happy'; c.injury = null;
     if (c.checks) c.checks.goals = {};
@@ -11638,6 +11670,7 @@ I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points an
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
       quota: (v => ({ due: v.due, left: v.left, debt: v.debt, days: v.days, strikes: v.strikes, locked: v.locked }))(quotaView(state)),   // 0.16.0
       retire: (v => ({ pct: v.pct, done: v.done }))(retireView(state)),   // 0.17.5
+      bond: (b => b.next && b.ready && b.wait > 0 ? { next: b.next, hours: Math.ceil(b.wait / 3600) } : null)(bondView(state)),   // 0.17.6: ready, but still early
       contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
         route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
         ready: contractReady(state, a) }; }) : [],
@@ -12406,7 +12439,8 @@ I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points an
     if (state.encounter) return events;   // an open encounter stops time (Space Rangers rule)
     if (state.together && state.together.scene) { if (state.act.type === 'together') state.together.scene.room = ACTIVITIES[state.act.key].room; else if (!QUIET_ACTS.includes(state.act.type)) state.together.scene = null; }   // 0.12.6: back to work, or on to the next room together; 0.13.21: a craft runs on its own
     state.time += dt;
-    bodyTick(state, dt);   // 0.12.2: the captain heals while time moves
+    bodyTick(state, dt);
+    if (state.companion && state.companion.rel) { const bv = bondView(state); if (bv.ready && bv.wait <= 0) updateStage(state); }   // 0.17.6: the time together ran out while she was ready   // 0.12.2: the captain heals while time moves
 
     state.regrowT = (state.regrowT || 0) + dt;
     while (state.regrowT >= CFG.regrow) {   // asteroid fields slowly refill: mined counters shrink
@@ -12809,7 +12843,7 @@ I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points an
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
-    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, LIFE,
+    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, BOND, bondWait, bondView, LIFE,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
@@ -13058,6 +13092,7 @@ I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points an
       g.herInvite ? `You invited the captain to ${g.herInvite}; they have not answered yet.` : '',
       // 0.16.0: the company's weekly quota — the ship works for a company; only the game counts it
       g.quota && (g.quota.debt > 0 || (g.quota.left > 0 && g.quota.days <= 2)) ? `The company's weekly quota: ${g.quota.left} credits still due in ${g.quota.days} game days` + (g.quota.debt ? `, plus a debt of ${g.quota.debt}` : '') + (g.quota.locked ? '; the company froze the licence (no upgrades or rooms until the debt is paid)' : '') + '. You both work for the company; it worries you as it would anyone.' : '',
+      g.bond ? `Your feelings for the captain have grown far enough to become ${g.bond.next}, but it is still early: you want more time together first (about ${g.bond.hours} h of shared work). Let it show as a pull you are not rushing, never as a rule or a number.` : '',
       g.retire && (g.retire.done ? 'The captain has left the company for good to go after their own dream. The ship is still yours to fly, for yourselves now.' : g.retire.pct >= 25 ? `The captain is saving to leave the company and go after their own dream: the dream account is at ${g.retire.pct}% of the goal. What that dream is belongs to the captain: you may wonder about it, ask, share your own, and remember what you are told; it changes nothing in the game.` : '') || '',
       g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''}${c.route ? '; where: ' + c.route : ''}${c.ready ? '; ready to hand over now' : ''})`).join('; ')}. ` +
         'The routes are exactly as the game gives them (sectors lie in a line by depth: 0, 1, 2…; one FTL jump moves one step). If asked the way, say this route; never invent other sectors, depths, difficulty levels, patrols or dangers.' : '',
@@ -16386,7 +16421,7 @@ function renderRel() {
   el.innerHTML = `<div style="font-size:12px;color:var(--dim)"><span>Mood: ${esc(r.mood)}</span> · <span data-ctx="stage">${esc(r.stage)}</span></div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
     `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>` +
     (SD.injured(state) ? `<div style="font-size:12px;color:var(--bad);margin-top:6px">Injured in a fight · energy stays at 50 or less · ~${Math.max(1, Math.ceil((state.companion.injury.until - state.time) / 60))} min of play</div>` : '') +
-    outfitLine() + wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
+    bondLine() + outfitLine() + wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
   const g = $('giftbox'); if (!g) return;
   const have = SD.inventoryView(state).mine.stacks;
   g.innerHTML = have.length
@@ -16406,6 +16441,13 @@ function wantsLine() {
   if (!w.length) return '';
   const list = w.map(x => `${esc(x.short)}${x.level ? ' (' + ['', 'asked', 'insists'][x.level] + ')' : ''} · ~${Math.max(1, Math.ceil(x.left / 60))} min`).join('; ');
   return `<div id="wants" style="font-size:12px;color:#ffd27a;margin-top:6px">${esc(cs().character.name)} wants: ${list}</div>`;
+}
+// 0.17.6: what stands between her and the next stage — scales still short, and the time together still to come.
+function bondLine() {
+  const b = SD.bondView(state); if (!b.next) return '';
+  const parts = b.short.map(x => `<span>${x.k} ${x.have}/${x.need}</span>`);
+  if (b.wait > 0) parts.push(`<span>${b.wait >= 3600 ? `needs ~${Math.ceil(b.wait / 3600)} h more of time together` : `needs ~${Math.max(1, Math.ceil(b.wait / 60))} min more of time together`}</span>`);
+  return `<div id="bond" style="font-size:12px;color:var(--dim);margin-top:6px"><span>Next stage:</span> <span data-ctx="stage">${esc(b.next)}</span>${parts.length ? ' · ' + parts.join(' · ') : ''}</div>`;
 }
 // The daily limit on relationship gains: what is used today and when it resets (game time).
 function todayLine() {

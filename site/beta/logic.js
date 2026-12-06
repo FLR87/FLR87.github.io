@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.5.276';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.6.277';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -677,6 +677,7 @@
     r.trust = v[0]; r.affinity = v[1]; r.intimacy = v[2];
     r.gained = { trust: 0, affinity: 0, intimacy: 0 };
     state.companion.stage = relStage(r);
+    state.companion.stageAt = state.time || 0;   // 0.17.6
   }
   // 0.5.5: stages by meaning, not by the average — friendship does not need flirting; closeness does.
   const STAGE_NEEDS = {
@@ -695,6 +696,20 @@
     return st;
   }
   const STAGES = ['strangers', 'acquaintances', 'friends', 'close', 'devoted'];
+  // 0.17.6: closeness takes time. A stage up needs the scales AND this much game time together since the last stage up
+  // (time moves only while the ship works). The scales say «she is ready», the time sets the pace (~20 game hours to devoted).
+  const BOND = { acquaintances: 0, friends: 1800, close: 5 * 3600, devoted: 15 * 3600 };
+  function bondWait(state, stage) {
+    const c = state.companion;
+    return Math.max(0, (BOND[stage] || 0) - (state.time - (c.stageAt || 0)));
+  }
+  // What stands between her and the next stage: the scales that are short, or the time still to spend together.
+  function bondView(state) {
+    const c = state.companion, r = c.rel, i = STAGES.indexOf(c.stage || relStage(r)), next = STAGES[i + 1];
+    if (!next) return { stage: c.stage, next: null };
+    const n = STAGE_NEEDS[next], short = Object.keys(n).filter(k => r[k] < n[k]).map(k => ({ k, need: n[k], have: Math.round(r[k]) }));
+    return { stage: c.stage, next, short, wait: bondWait(state, next), ready: !short.length };
+  }
   const STAGE_SLACK = 3;   // a stage is lost only when the average falls 2 below its threshold: no flicker at the edge
   const STAGE_FACT = {
     strangers: 'The captain and I are strangers again; whatever we had is gone.',
@@ -704,16 +719,19 @@
     devoted: 'The captain and I are deeply bonded, together in all but name.',
   };
   // Re-check the stage after any relationship change. A change is an event she reacts to and remembers.
-  function updateStage(state) {
+  function updateStage(state, force) {
     const c = state.companion, r = c.rel;
     let i = STAGES.indexOf(c.stage || relStage(r));
     if (i < 0) i = STAGES.indexOf(relStage(r));
     const from = STAGES[i];
-    while (i < STAGES.length - 1 && meets(r, STAGES[i + 1])) i++;
-    while (i > 0 && !meets(r, STAGES[i], STAGE_SLACK)) i--;   // lost only when clearly below (no flicker at the edge)
+    let up = false;
+    if (i < STAGES.length - 1 && meets(r, STAGES[i + 1]) && (force || !bondWait(state, STAGES[i + 1]))) { i++; up = true; }   // 0.17.6: one stage at a time
+    if (force) while (i < STAGES.length - 1 && meets(r, STAGES[i + 1])) i++;
+    if (!up) while (i > 0 && !meets(r, STAGES[i], STAGE_SLACK)) i--;   // lost only when clearly below (no flicker at the edge)
     c.stage = STAGES[i];
     if (c.stage !== from) {
-      const up = STAGES.indexOf(c.stage) > STAGES.indexOf(from);
+      up = STAGES.indexOf(c.stage) > STAGES.indexOf(from);
+      if (up) c.stageAt = state.time;   // 0.17.6: the clock to the next stage starts now
       if (up) celebrate(state, 'the two of you growing closer');
       pushCompanionEvent(state, 'stage', 3, `Your relationship with the captain has changed: ${up ? 'you grew closer and are now' : 'you drifted apart and are now'} ${c.stage} (before: ${from}).`, { from, to: c.stage, fact: STAGE_FACT[c.stage], close: true });
     }
@@ -2602,7 +2620,7 @@
     const c = state.companion;
     if (!c) return fail('Nobody aboard.');
     c.rel.trust = c.rel.affinity = c.rel.intimacy = 100;
-    updateStage(state);
+    updateStage(state, true);
     c.cond = Object.assign(cond(state), { energy: 100, stress: 0 });
     c.mood = 'happy'; c.injury = null;
     if (c.checks) c.checks.goals = {};
@@ -6295,6 +6313,7 @@
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
       quota: (v => ({ due: v.due, left: v.left, debt: v.debt, days: v.days, strikes: v.strikes, locked: v.locked }))(quotaView(state)),   // 0.16.0
       retire: (v => ({ pct: v.pct, done: v.done }))(retireView(state)),   // 0.17.5
+      bond: (b => b.next && b.ready && b.wait > 0 ? { next: b.next, hours: Math.ceil(b.wait / 3600) } : null)(bondView(state)),   // 0.17.6: ready, but still early
       contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
         route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
         ready: contractReady(state, a) }; }) : [],
@@ -7063,7 +7082,8 @@
     if (state.encounter) return events;   // an open encounter stops time (Space Rangers rule)
     if (state.together && state.together.scene) { if (state.act.type === 'together') state.together.scene.room = ACTIVITIES[state.act.key].room; else if (!QUIET_ACTS.includes(state.act.type)) state.together.scene = null; }   // 0.12.6: back to work, or on to the next room together; 0.13.21: a craft runs on its own
     state.time += dt;
-    bodyTick(state, dt);   // 0.12.2: the captain heals while time moves
+    bodyTick(state, dt);
+    if (state.companion && state.companion.rel) { const bv = bondView(state); if (bv.ready && bv.wait <= 0) updateStage(state); }   // 0.17.6: the time together ran out while she was ready   // 0.12.2: the captain heals while time moves
 
     state.regrowT = (state.regrowT || 0) + dt;
     while (state.regrowT >= CFG.regrow) {   // asteroid fields slowly refill: mined counters shrink
@@ -7466,7 +7486,7 @@
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
-    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, LIFE,
+    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, BOND, bondWait, bondView, LIFE,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,

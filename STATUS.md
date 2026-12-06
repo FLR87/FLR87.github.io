@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.5.276** · the late game holds: gentler repairs, the company patches a broke ship; dream goal 100 000 (beta) · 2026-12-06
+Build: **0.17.6.278** · closeness takes time: a stage up needs the scales and time together (devoted after ~20 game hours) (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -152,6 +152,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.6 — closeness takes time (beta; owner 06.12)
+- Before: the scales alone opened a stage, and a warm chat (+2 a reply, cap 8 a stat a game day = 10 min) could reach devoted in two or three hours of play.
+- Now a stage up needs the scales **and** time together since the last stage up (`BOND`: friends 30 min, close +5 h, devoted +15 h of game time; `c.stageAt`), one stage at a time; `tick` lifts her once the time runs out. Losing a stage is as before (no time). The test button and a chosen start stage set the clock (`setStartStage` → `stageAt`; `updateStage(state, force)`).
+- `bondView` (next stage, short scales, wait); the relationship panel line `#bond` «Next stage: close · trust 45/50 · needs ~3 h more of time together»; `getState.bond` → the prompt: ready but still early, a pull she is not rushing (never a rule or a number).
+- Sim (`docs/sim-0.17.6.txt`, new `SIM_CHAT` = warm replies a game day): with 1 or 3 replies a day friends at 0.5 h, close at 5.5 h, devoted at 20.5 game hours (live play is longer: time stands while docked and in menus) — about 20-30 h. The rest as in 0.17.5b (careful 2-3 % lost).
+- Tests: logic 272, companion 116, i18n 14.
 
 ## 0.17.5b — the late game holds (beta; owner 06.12)
 - Diagnosis (one seed, 24 h): at sector 9 on a class IV hull the bot spent everything on upgrades, then repairs (~8 000 an hour, up to half the income) + fuel + quota emptied the account; with a weak hull and no credits it could not repair, earned 2-3 000 an hour instead of 20 000 and never got out (levels seized 48 → 42).

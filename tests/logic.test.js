@@ -559,7 +559,7 @@ test('shared life changes how she feels: good runs, saves, new sectors, rest; hi
 
 test('stage changes are events, with a margin so they do not flicker at the edge', () => {
   const s = SD.newGame(4);
-  const set = (t, a, i) => { Object.assign(s.companion.rel, { trust: t, affinity: a, intimacy: i }); return SD.updateStage(s); };
+  const set = (t, a, i) => { s.time += 20 * 3600; Object.assign(s.companion.rel, { trust: t, affinity: a, intimacy: i }); return SD.updateStage(s); };   // 0.17.6: with time together
   SD.drainEvents(s);
   assert.strictEqual(set(40, 40, 5), 'friends', 'friendship does not need intimacy');
   const up = SD.drainEvents(s).find(e => e.type === 'stage');
@@ -573,7 +573,7 @@ test('stage changes are events, with a margin so they do not flicker at the edge
   assert.strictEqual(set(60, 60, 20), 'friends', 'close needs intimacy');
   assert.strictEqual(set(60, 60, 36), 'close');
   // a talk that moves the stats re-checks the stage too
-  Object.assign(s.companion.rel, { trust: 40, affinity: 38, intimacy: 5 }); s.companion.stage = 'acquaintances';
+  Object.assign(s.companion.rel, { trust: 40, affinity: 38, intimacy: 5 }); s.companion.stage = 'acquaintances'; s.time += 3600;
   SD.applyCompanionMeta(s, { rel: { affinity: 2 } });
   assert.strictEqual(SD.relView(s).stage, 'friends');
   assert.ok(SD.drainEvents(s).some(e => e.type === 'rel' && /affinity \+2 \(how the talk went\)/.test(e.text)));
@@ -5215,6 +5215,37 @@ test('0.17.5b: broke at a station with a weak hull, the company patches it to 60
   assert.ok(!SD.repair(s).ok, 'not past 60 % without money');
   const a = SD.newGame(7); a.ship.cls = 4; const b = SD.newGame(7); b.ship.cls = 1;
   assert.ok(Math.abs(SD.repairPrice(a) / SD.repairPrice(b) - Math.sqrt(SD.HULL.classes[3].upkeep)) < 0.01, 'the square root of the upkeep');
+});
+
+test('0.17.6: closeness takes time — a stage up needs the scales and time together since the last stage, one stage at a time', () => {
+  const s = SD.newGame(61); SD.drainEvents(s);
+  const r = s.companion.rel, c = s.companion;
+  assert.strictEqual(c.stage, 'acquaintances');
+  Object.assign(r, { trust: 100, affinity: 100, intimacy: 100 });
+  s.time = 60; SD.updateStage(s);
+  assert.strictEqual(c.stage, 'acquaintances', 'ready, but not yet half an hour together');
+  let b = SD.bondView(s);
+  assert.ok(b.ready && b.next === 'friends' && b.wait > 0 && !b.short.length);
+  s.time = SD.BOND.friends; SD.updateStage(s);
+  assert.strictEqual(c.stage, 'friends', 'only one stage, even with every scale full');
+  assert.strictEqual(c.stageAt, s.time);
+  // time passing in tick lifts her when she is ready
+  s.act = { type: 'wait', elapsed: 0, duration: 1e9 };
+  for (let i = 0; i < 30000 && c.stage === 'friends'; i++) { Object.assign(r, { trust: 100, affinity: 100, intimacy: 100 }); SD.tick(s, 1); }   // her wants left alone would drain the scales
+  s.act = null;
+  assert.strictEqual(c.stage, 'close');
+  assert.ok(Math.abs(s.time - SD.BOND.friends - SD.BOND.close) <= 2, 'close comes when the time together runs out');
+  assert.ok(SD.drainEvents(s).some(e => e.type === 'stage' && e.to === 'close'));
+  // short scales are listed; a drop still loses the stage at once
+  Object.assign(r, { trust: 60, affinity: 60, intimacy: 40 });
+  b = SD.bondView(s); assert.deepStrictEqual(b.short.map(x => x.k), ['trust', 'affinity', 'intimacy']);
+  Object.assign(r, { trust: 40, affinity: 40, intimacy: 10 }); SD.updateStage(s);
+  assert.strictEqual(c.stage, 'friends', 'losing is not held back by time');
+  // the test button and a chosen start skip nothing they should not
+  SD.testMaxRelationship(s); assert.strictEqual(c.stage, 'devoted');
+  const s2 = SD.newGame(62); s2.time = 500; SD.setStartStage(s2, 'close');
+  assert.strictEqual(s2.companion.stageAt, 500);
+  assert.strictEqual(SD.bondView(s2).next, 'devoted');
 });
 
 for (const [name, fn] of tests) {
