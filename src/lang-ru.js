@@ -2352,36 +2352,36 @@ I18N.add('ru', {
 });
 I18N.add('ru', {"Spare modules: {#n}/{#n}.": "Запасных модулей: {n}/{n}.", "The module rack is full ({#n}): fit, sell or break one down first.": "Стойка для модулей полна ({n}): сначала установи, продай или разбери один."});
 
-// 0.17.5: retirement
+// 0.17.5: the dream account (owner 06.12: not a pension)
 I18N.add('ru', {
- "Retirement": "Пенсионный счёт",
- "Retired": "На пенсии",
  "free of the company": "свободен от компании",
  "{#n}/{#n} cr · {#n}%": "{n}/{n} кр · {n}%",
- "You left the company's books for good. The ship is yours: fly where you like, for yourselves now.": "Ты навсегда вышел из книг компании. Корабль твой: летайте куда хотите — теперь для себя.",
- "Retirement account": "Пенсионный счёт",
  "Saved {#n} of {#n} cr.": "Отложено {n} из {n} кр.",
  "Taking credits back early costs a {#n}% fee.": "Забрать кредиты раньше — комиссия {n}%.",
- "With the goal saved and no quota debt you may retire: the game goes on afterwards.": "Когда цель набрана и долга по квоте нет, можно уйти на пенсию: игра после этого продолжается.",
  "Put {#n} cr aside": "Отложить {n} кр",
  "Put all spare aside": "Отложить всё свободное",
  "{#n} cr spare": "{n} кр свободно",
  "Take 1000 cr back": "Забрать 1000 кр",
  "you get {#n} cr": "получишь {n} кр",
- "Retire": "Уйти на пенсию",
  "tap again: leave the company for good": "ещё раз — уйти из компании навсегда",
  "the goal is saved": "цель набрана",
  "{#n} credits still to put aside.": "Ещё нужно отложить {n} кредитов.",
  "Clear the quota debt first.": "Сначала погаси долг по квоте.",
  "At a station.": "На станции.",
- "Already retired.": "Уже на пенсии.",
  "The account is empty.": "Счёт пуст.",
  "Nothing to spare: the account keeps {#n} credits for fuel and what the quota is owed.": "Нет свободных: на счёте остаются {n} кредитов на топливо и долг по квоте.",
- "Put aside {#n} cr for retirement: {#n}% of the goal.": "Отложено {n} кр на пенсию: {n}% цели.",
- "Took {#n} cr back from the retirement account: you got {#n} cr, the company kept {#n}.": "Забрано {n} кр с пенсионного счёта: получено {n} кр, компания оставила себе {n}.",
- "Retirement account: {#n}% of the goal.": "Пенсионный счёт: {n}% цели.",
- "The retirement account is full: you can leave the company whenever you choose (Station → Retirement).": "Пенсионный счёт полон: можешь уйти из компании, когда захочешь (Станция → Пенсионный счёт).",
- "You retired.": "Ты ушёл на пенсию.",
  "{#n} game days, {#n} cr earned, {#n} trips, a {x} under you.": "{n} игровых дней, заработано {n} кр, {n} рейсов, под тобой — {x}.",
- "The company has no more claim on you; the ship flies on.": "У компании больше нет на тебя прав; корабль летит дальше."
+ "The company has no more claim on you; the ship flies on.": "У компании больше нет на тебя прав; корабль летит дальше.",
+ "Dream account": "Счёт на свою мечту",
+ "Living the dream": "Живёшь своей мечтой",
+ "You left the company's books for good to go after your own dream.": "Ты навсегда вышел из книг компании, чтобы идти за своей мечтой.",
+ "The ship is still yours: fly where you like, for yourselves now.": "Корабль по-прежнему твой: летайте куда хотите — теперь для себя.",
+ "With the goal saved and no quota debt you can leave the company for your dream: the game goes on afterwards.": "Когда сумма набрана и долга по квоте нет, можно уйти из компании за своей мечтой: игра после этого продолжается.",
+ "Leave for your dream": "Уйти за мечтой",
+ "You already left the company.": "Ты уже ушёл из компании.",
+ "Put aside {#n} cr for your dream: {#n}% of the goal.": "Отложено {n} кр на мечту: {n}% цели.",
+ "Took {#n} cr back from the dream account: you got {#n} cr, the company kept {#n}.": "Забрано {n} кр со счёта на мечту: получено {n} кр, компания оставила себе {n}.",
+ "Dream account: {#n}% of the goal.": "Счёт на мечту: {n}% цели.",
+ "The dream account is full: you can leave the company for your dream whenever you choose (Station → Dream account).": "Счёт на мечту полон: можешь уйти из компании за своей мечтой, когда захочешь (Станция → Счёт на свою мечту).",
+ "You left the company for your dream.": "Ты ушёл из компании за своей мечтой."
 });

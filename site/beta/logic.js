@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.5.274';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.5.275';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -3563,33 +3563,34 @@
     if (!q.warned && v.owed > 0 && v.days <= QUOTA.warnDays && state.credits - QUOTA.keep < v.owed) { q.warned = true; events.push({ type: 'quotaSoon', owed: v.owed, days: v.days, have: Math.max(0, state.credits - QUOTA.keep) }); }
     return events;
   }
-  // ---------- 0.17.5: the retirement account — out of the company's books, an optional end ----------
+  // ---------- 0.17.5: the dream account — the sum to leave the company for the captain's own dream, an optional end ----------
+  // (owner 06.12: not a pension; what the dream is stays the captain's and hers to talk about, the code only keeps the sum)
   // Credits put aside at any station; taking them back early costs the company's fee. With the goal saved and no quota debt
   // the captain may retire: the game says how it went and goes on (the ship stays yours). Nothing else reads the account.
   const RETIRE = { goal: 150000, fee: 0.2, steps: [0.25, 0.5, 0.75] };
   function retireAcc(state) { if (!state.retire) state.retire = { saved: 0, done: false, at: null, said: 0 }; return state.retire; }
   function retireView(state) {
     const r = retireAcc(state), q = quotaView(state), spare = Math.max(0, state.credits - QUOTA.keep - q.owed);
-    const why = r.done ? 'Already retired.' : r.saved < RETIRE.goal ? `${RETIRE.goal - r.saved} credits still to put aside.` : q.debt > 0 ? 'Clear the quota debt first.' : !docked(state) ? 'At a station.' : null;
+    const why = r.done ? 'You already left the company.' : r.saved < RETIRE.goal ? `${RETIRE.goal - r.saved} credits still to put aside.` : q.debt > 0 ? 'Clear the quota debt first.' : !docked(state) ? 'At a station.' : null;
     return { saved: r.saved, goal: RETIRE.goal, pct: Math.min(100, Math.floor(r.saved / RETIRE.goal * 100)), spare, fee: RETIRE.fee, can: !why, why, done: r.done, at: r.at };
   }
   function retireSave(state, amount) {
     if (!docked(state)) return fail('The company office is at any station: dock first.');
     const r = retireAcc(state), v = retireView(state);
-    if (r.done) return fail('Already retired.');
+    if (r.done) return fail('You already left the company.');
     const n = Math.floor(Math.min(Number(amount) || 0, v.spare));
     if (n <= 0) return fail(`Nothing to spare: the account keeps ${QUOTA.keep} credits for fuel and what the quota is owed.`);
     state.credits -= n; r.saved += n;
     const ev = [{ type: 'retireSaved', n, saved: r.saved, pct: retireView(state).pct }];
     const step = RETIRE.steps.filter(x => r.saved >= x * RETIRE.goal).length;
-    if (step > (r.said || 0)) { r.said = step; prog(state).news.push({ type: 'retireStep', pct: Math.round(RETIRE.steps[step - 1] * 100), fact: `The captain's retirement account passed ${Math.round(RETIRE.steps[step - 1] * 100)}% of the goal.` }); }
-    if (r.saved >= RETIRE.goal && !r.ready) { r.ready = true; prog(state).news.push({ type: 'retireReady', fact: 'The captain saved enough to leave the company for good.' }); }
+    if (step > (r.said || 0)) { r.said = step; prog(state).news.push({ type: 'retireStep', pct: Math.round(RETIRE.steps[step - 1] * 100), fact: `The captain's dream account passed ${Math.round(RETIRE.steps[step - 1] * 100)}% of the goal.` }); }
+    if (r.saved >= RETIRE.goal && !r.ready) { r.ready = true; prog(state).news.push({ type: 'retireReady', fact: 'The captain saved enough to leave the company and go after their dream.' }); }
     return { ok: true, events: ev };
   }
   function retireTake(state, amount) {
     if (!docked(state)) return fail('The company office is at any station: dock first.');
     const r = retireAcc(state);
-    if (r.done) return fail('Already retired.');
+    if (r.done) return fail('You already left the company.');
     const n = Math.floor(Math.min(Number(amount) || 0, r.saved));
     if (n <= 0) return fail('The account is empty.');
     const got = Math.floor(n * (1 - RETIRE.fee));
@@ -3604,7 +3605,7 @@
     r.saved -= RETIRE.goal; r.done = true; r.at = Math.floor(state.time);
     const st = state.stats || {}, c = state.companion || {};
     return { ok: true, events: [{ type: 'retired', hours: Math.round((st.real || 0) / 360) / 10, days: Math.floor(state.time / REL.gameDay), earned: st.earned || 0,
-      trips: st.trips || 0, cls: hullClass(state).name, stage: c.stage || null, fact: 'The captain retired from the company: free of its books for good.' }] };
+      trips: st.trips || 0, cls: hullClass(state).name, stage: c.stage || null, fact: 'The captain left the company for good to go after their own dream.' }] };
   }
   function buyUpgrade(state, k) {
     const u = UPGRADES[k];
@@ -6386,11 +6387,11 @@
       case 'quotaMet': return [1, `The company drew its weekly quota (${e.due} credits) from the account. Week ${e.week} is covered.`];
       case 'quotaMissed': return [2, `The weekly quota came short: ${e.short} credits missing. The company booked a debt of ${e.debt} with the fine` + (e.locked ? '; the licence is frozen: no upgrades or rooms until it is cleared.' : '.')];
       case 'quotaSeized': return [2, `The company took back the ship's ${e.name} (one level) against the debt.`];
-      case 'retireSaved': return [0, `The captain put ${e.n} credits into the retirement account (${e.pct}% of the goal).`];
-      case 'retireTaken': return [1, `The captain took ${e.n} credits out of the retirement account early; the company kept ${e.fee} as its fee.`];
-      case 'retireStep': return [2, `The retirement account passed ${e.pct}% of the goal. Leaving the company is starting to look real.`];
-      case 'retireReady': return [3, `The retirement account is full: the captain could leave the company now, for good. It is the captain's choice when.`];
-      case 'retired': return [3, `The captain retired: free of the company's books, for good. ${e.days} game days, ${e.earned} credits earned along the way.`];
+      case 'retireSaved': return [0, `The captain put ${e.n} credits into the dream account (${e.pct}% of the goal).`];
+      case 'retireTaken': return [1, `The captain took ${e.n} credits out of the dream account early; the company kept ${e.fee} as its fee.`];
+      case 'retireStep': return [2, `The dream account passed ${e.pct}% of the goal. Leaving the company for the captain's own dream is starting to look real.`];
+      case 'retireReady': return [3, `The dream account is full: the captain could leave the company now and go after their dream. It is the captain's choice when.`];
+      case 'retired': return [3, `The captain left the company for good to go after their own dream. ${e.days} game days, ${e.earned} credits earned along the way.`];
       case 'quotaPaid': return [0, `Paid ${e.pay} credits to the company.`];
       case 'quotaSoon': return [1, `The company draws its quota in ${e.days} game days: ${e.owed} credits, and the account holds only ${e.have} to spare.`];
       case 'fuelAdvance': return [1, `Broke at the station: the company advanced ${e.units} fuel and booked ${e.cost} credits on the quota debt.`];

@@ -358,10 +358,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.17.5.274"></script>
-<script src="logic.js?v=0.17.5.274"></script>
-<script src="companion.js?v=0.17.5.274"></script>
-<script src="avatar.js?v=0.17.5.274"></script>
+<script src="i18n.js?v=0.17.5.275"></script>
+<script src="logic.js?v=0.17.5.275"></script>
+<script src="companion.js?v=0.17.5.275"></script>
+<script src="avatar.js?v=0.17.5.275"></script>
 <script>
 (function () {
 'use strict';
@@ -514,11 +514,11 @@ function handle(events) {
       case 'quotaMissed': sys(`Quota short by ${e.short} cr: the company booked a debt of ${e.debt} cr with the fine.` + (e.locked ? ' Your licence is frozen: no upgrades or rooms until the debt is paid.' : '')); break;
       case 'quotaSeized': sys(`The company took back one level of your ${e.name} against the debt (${e.back} cr).`); break;
       case 'quotaSoon': sys(`Company quota in ${e.days} days: ${e.owed} cr owed, ${e.have} cr to spare in the account.`); break;
-      case 'retireSaved': sys(`Put aside ${e.n} cr for retirement: ${e.pct}% of the goal.`); break;   // 0.17.5
-      case 'retireTaken': sys(`Took ${e.n} cr back from the retirement account: you got ${e.got} cr, the company kept ${e.fee}.`); break;
-      case 'retireStep': sys(`Retirement account: ${e.pct}% of the goal.`); break;
-      case 'retireReady': sys('The retirement account is full: you can leave the company whenever you choose (Station → Retirement).'); break;
-      case 'retired': sys(`You retired. ${e.days} game days, ${e.earned} cr earned, ${e.trips} trips, a ${e.cls} under you. The company has no more claim on you; the ship flies on.`); break;
+      case 'retireSaved': sys(`Put aside ${e.n} cr for your dream: ${e.pct}% of the goal.`); break;   // 0.17.5
+      case 'retireTaken': sys(`Took ${e.n} cr back from the dream account: you got ${e.got} cr, the company kept ${e.fee}.`); break;
+      case 'retireStep': sys(`Dream account: ${e.pct}% of the goal.`); break;
+      case 'retireReady': sys('The dream account is full: you can leave the company for your dream whenever you choose (Station → Dream account).'); break;
+      case 'retired': sys(`You left the company for your dream. ${e.days} game days, ${e.earned} cr earned, ${e.trips} trips, a ${e.cls} under you. The company has no more claim on you; the ship flies on.`); break;
       case 'quotaPaid': sys(`Paid ${e.pay} cr to the company.` + (e.left ? ` Still owed: ${e.left} cr.` : ' Nothing owed this week.')); break;
       case 'mined':
         sys(`+${e.units} ${SD.ORES[e.ore].name} (${e.left} left in rock)`);
@@ -1450,16 +1450,16 @@ let invTab = 'hold', invKind = 'all';
 const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo', other: 'Other', module: 'Modules' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
 // 0.11.1: what "sell everything" leaves in the hold
-// 0.17.5: the retirement account — put credits aside, take them back for a fee, retire when it is full (an optional end)
-function retireBtn() { const r = SD.retireView(state); return button(r.done ? 'Retired' : 'Retirement', () => { retMenu = !retMenu; shopMenu = false; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: r.done ? 'free of the company' : `${r.saved}/${r.goal} cr · ${r.pct}%` }); }
+// 0.17.5: the dream account — put credits aside, take them back for a fee, leave the company for your dream when it is full (an optional end)
+function retireBtn() { const r = SD.retireView(state); return button(r.done ? 'Living the dream' : 'Dream account', () => { retMenu = !retMenu; shopMenu = false; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: r.done ? 'free of the company' : `${r.saved}/${r.goal} cr · ${r.pct}%` }); }
 function retireMenu() {
   const r = SD.retireView(state), put = n => () => { act('retireSave', n); };
-  if (r.done) return `<div class="card"><h3>Retired</h3><p>You left the company's books for good. The ship is yours: fly where you like, for yourselves now.</p></div>`;
-  let h = `<div class="card"><h3>Retirement account · ${r.pct}%</h3><p class="t2">Saved ${r.saved} of ${r.goal} cr. Taking credits back early costs a ${Math.round(r.fee * 100)}% fee. With the goal saved and no quota debt you may retire: the game goes on afterwards.</p>` +
+  if (r.done) return `<div class="card"><h3>Living the dream</h3><p>You left the company's books for good to go after your own dream. The ship is still yours: fly where you like, for yourselves now.</p></div>`;
+  let h = `<div class="card"><h3>Dream account · ${r.pct}%</h3><p class="t2">Saved ${r.saved} of ${r.goal} cr. Taking credits back early costs a ${Math.round(r.fee * 100)}% fee. With the goal saved and no quota debt you can leave the company for your dream: the game goes on afterwards.</p>` +
     `<div class="btns">` + [500, 2000, 10000].filter(n => n <= r.spare).map(n => button(`Put ${n} cr aside`, put(n), why('retireSave', n))).join('') +
     button('Put all spare aside', put(r.spare), why('retireSave', r.spare), { sub: `${r.spare} cr spare` }) +
     (r.saved ? button('Take 1000 cr back', () => act('retireTake', Math.min(1000, r.saved)), why('retireTake', 1000), { sub: `you get ${Math.floor(Math.min(1000, r.saved) * (1 - r.fee))} cr` }) : '') + `</div>`;
-  h += `<div class="btns one">` + button('Retire', () => { if (confirmRetire) { confirmRetire = false; act('retireNow'); } else { confirmRetire = true; panelKey = ''; render(); } }, r.can ? null : r.why,
+  h += `<div class="btns one">` + button('Leave for your dream', () => { if (confirmRetire) { confirmRetire = false; act('retireNow'); } else { confirmRetire = true; panelKey = ''; render(); } }, r.can ? null : r.why,
     { primary: r.can, cls: confirmRetire ? 'danger' : '', sub: confirmRetire ? 'tap again: leave the company for good' : r.can ? 'the goal is saved' : r.why }) + `</div>`;
   return h + `<div class="why"></div></div>`;
 }
