@@ -1680,6 +1680,40 @@ test('0.17.7: ready companions — each valid, adult, within limits, with known 
   for (const k of keys.filter(k => k !== 'lyra')) assert.ok(AP[k] && /^data:image\/jpeg;base64,/.test(AP[k].src) && AP[k].full && AP[k].usual, k);
 });
 
+test('0.17.8: a man as the companion — his pictures, his 18+ pictures with the male LoRA alone, the prompt knows; a woman is unchanged', () => {
+  const w = C.presetCharacter('vera'), m = Object.assign(C.presetCharacter('vera'), { sex: 'man', name: 'Max', looks: 'Short dark hair, grey eyes, stubble. Tall, broad-shouldered build.' });
+  assert.strictEqual(C.compSex(w), 'woman'); assert.strictEqual(C.compSex(m), 'man');
+  assert.deepStrictEqual(C.validateCharacter(m), []); assert.ok(C.validateCharacter(Object.assign({}, m, { sex: 'robot' })).length);
+  assert.strictEqual(C.picPrompt(w, 'black').prompt, C.sexify(w, C.picPrompt(w, 'black').prompt), 'a woman stays as she was');
+  const female = /\b(woman|she|her|bikini|breasts?|bra|vagina|female)\b/i;
+  for (const f of ['picPrompt', 'nudePicPrompt', 'dressPrompt', 'nudePrompt']) {
+    const p = C[f](m, 'black').prompt; assert.ok(!female.test(p), f + ': ' + p); assert.ok(/adult man/.test(p), f);
+  }
+  assert.ok(/male genitals \(penis\)/.test(C.nudePicPrompt(m).prompt) && /swim trunks/.test(C.picPrompt(m, 'blue').prompt));
+  assert.ok(/Remove all of his clothing/.test(C.nudePrompt(m).prompt));
+  assert.ok(!female.test(C.lookPrompt(m, { kind: 'usual' }).prompt));
+  // his 18+ photo alone: the male LoRA without the couple one; a pair keeps the couple
+  const s = SD.newGame(81); s.companion.character = m; s.companion.memory = C.newMemory();
+  const scene = { ok: true, look: { kind: 'usual', parts: [], words: [] }, nude: true, explicit: true, intimate: true, setting: 'a cabin', light: 'soft light', mood: 'calm', location: 'ship', day: 1, clock: '20:00', watch: 'evening', sector: 0, energy: 80, stress: 10, tipsy: 'sober' };
+  const solo = C.photoPrompt(m, scene, {}), pair = C.photoPrompt(m, scene, { pair: true });
+  assert.ok(solo.male && solo.solo && !pair.solo && pair.male, JSON.stringify([solo.male, solo.solo, pair.male, pair.solo]));
+  assert.ok(!female.test(solo.prompt.replace(/no woman/, '')), solo.prompt);
+  const d = { kind: 'qwen', unet: 'u', clip: 'c', vae: 'v', lora: 'l', v2511: true, anatomy: ['SEXGOD_Female.safetensors', 'nsfw-general.safetensors'], male: 'penis.safetensors', couple: 'couple.safetensors' };
+  const loras = g => Object.values(g).filter(x => x.class_type === 'LoraLoaderModelOnly').map(x => x.inputs.lora_name);
+  const one = loras(C.comfyWorkflow(d, { prompt: 'x', nude: true, anatomy: true, male: true, solo: true })), two = loras(C.comfyWorkflow(d, { prompt: 'x', nude: true, anatomy: true, male: true }));
+  assert.ok(one.includes('penis.safetensors') && !one.includes('couple.safetensors') && !one.includes('SEXGOD_Female.safetensors'), one.join());
+  assert.ok(two.includes('couple.safetensors'));
+  // the prompt: who he is, the captain's pronouns in the temperament, the classifier reads her as him
+  const p = C.buildPrompt({ character: m, memory: s.companion.memory, settings: s.companion.settings, game: SD.getState(s), rel: SD.relView(s), events: [], userText: 'hi' });
+  const all = p.messages.map(x => x.content).join('\n');
+  assert.ok(/A man, age 34/.test(all) && !/another woman/.test(all));
+  m.playerSex = 'woman'; m.sliders = { sarcasm: 5, openness: 9, jealousy: 9 };
+  const p2 = C.buildPrompt({ character: m, memory: s.companion.memory, settings: s.companion.settings, game: SD.getState(s), rel: SD.relView(s), events: [], userText: 'hi' }).messages.map(x => x.content).join('\n');
+  assert.ok(/flirting with her hits hard/.test(p2) && /ask her to share/.test(p2), 'the captain is a woman');
+  assert.ok(/Max is a man: read every she \/ her below as he \/ him/.test(C.classifyPrompt('Max', '', 'hi', [], [], [], '', [], 'man')[0].content));
+  assert.ok(!/is a man/.test(C.classifyPrompt('Vera', '', 'hi', [], [], [], '', [], 'woman')[0].content));
+});
+
 for (const [name, fn] of tests) {
     try { await fn(); passed++; console.log('  ok  ' + name); }
     catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }

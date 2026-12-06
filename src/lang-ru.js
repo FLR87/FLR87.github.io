@@ -2408,3 +2408,4 @@ I18N.add('ru', {
   "{x} loaded into the form. Tap Save to keep her: her picture comes with her. For a fresh start, clear the memory after saving.": "{x} — в форме. Нажми «Сохранить», чтобы оставить: её портрет добавится вместе с ней. Для чистого старта после сохранения очисти память.",
   "Saved. Her picture is in use.": "Сохранено. Её портрет уже в игре.",
 });
+I18N.add('ru', {"The companion is": "Компаньон —"});

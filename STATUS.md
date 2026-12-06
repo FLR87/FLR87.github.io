@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.7.283** · ready companions: five different personalities with their own pictures (beta) · 2026-12-06
+Build: **0.17.8.284** · male companions, step 1: the companion's sex for the AI and the pictures (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.8 — male companions, step 1: the AI and the pictures (beta; owner 06.12)
+- `character.sex` ('woman' default, 'man'): `compSex`, `pron` in companion.js; the editor's «The companion is» (`#ce-sex`); `validateCharacter` takes only the two.
+- The prompt: «A man, age N» in the character block; the temperament speaks of the captain by the captain's sex (`cp`) and of «someone else» instead of «another woman»; the classifier gets «X is a man: read every she / her below as he / him».
+- Pictures: `sexify(c, text)` / `SEX_SWAP` turns the code's fixed female picture prompts over for a man (body words first: bare chest, swim trunks, male anatomy; then pronouns, object forms «Dress him», «With him»); `picPrompt` / `lookPrompt` / `nudePrompt` / `nudePicPrompt` / `dressPrompt` / `photoPrompt` wrap their `…F` originals; the photo task says «an adult man». ComfyUI `solo`: a man alone takes the male LoRA without the couple one (female-only LoRAs out); `picGen` sets `male` / `solo` for a male companion; a pair photo keeps the couple LoRA.
+- Not yet: the screens and the game's notes still say «she» (step 2), the wardrobe and the male presets (step 3).
+- Tests: companion 118.
 
 ## 0.17.7 — ready companions (beta; owner 06.12)
 - `PRESETS` / `PRESET_LIST` / `presetCharacter(key)` in companion.js: five full character records with clearly different temperaments (sliders all differ): Lyra (curious geek, the default), Zoya (18, chaotic sunshine junior technician — a friend's request; written as an adult, the youngest legal hire), Vera (34, stoic ex-marine security officer), Mira (26, warm medic, a little possessive), Rin (31, cynical quartermaster and broker; first named Nadia). Same station setting, own key memories, examples, looks (all fair-skinned, adult figures), interests on known hooks.

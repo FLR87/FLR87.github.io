@@ -38,6 +38,34 @@
   const LYRA_LOOKS = 'Long copper-red hair, wavy, usually in a high messy ponytail with loose strands framing the face. Blue-grey eyes, slightly hooded, with dark lashes. Fair skin with light freckles across the nose, cheeks and shoulders. Oval face, high cheekbones, soft straight nose, full lips, auburn brows. Slim, athletic build.';
   // 0.15.3 fix: the captain's sex, for her words and the pictures (older saves: a man)
   const captainSex = c => (c && c.playerSex === 'woman' ? 'woman' : 'man');
+  // 0.17.8: the companion's own sex (older cards and every preset so far: a woman)
+  const compSex = c => (c && c.sex === 'man' ? 'man' : 'woman');
+  const PRON = { woman: { she: 'she', her: 'her', obj: 'her', self: 'herself' }, man: { she: 'he', her: 'his', obj: 'him', self: 'himself' } };
+  const pron = c => PRON[compSex(c)];
+  // Picture prompts are fixed English written for a woman; for a man the code turns them over: body words first, then pronouns.
+  // Only code-written text goes through here (the player's and the model's words are checked, never rewritten).
+  const SEX_SWAP = [
+    [/bare breasts with natural nipples, natural anatomically correct female genitals \(vagina\)/g, 'a bare chest, natural anatomically correct male genitals (penis)'],
+    [/bare breasts with natural nipples, natural anatomically correct female genitals/g, 'a bare chest, natural anatomically correct male genitals'],
+    [/Her top and bra are off: topless, bare breasts with natural nipples\./g, 'Her top is off: shirtless, a bare chest.'],
+    [/Her top is off: only her bra above the waist\./g, 'Her top is off: shirtless, a bare chest.'],
+    [/natural anatomically correct female genitals/g, 'natural anatomically correct male genitals'],
+    [/only her panties below the waist/g, 'only her underwear below the waist'],
+    [/take off her bikini top and her bikini bottoms/g, 'take off her swim trunks'],
+    [/a simple (\S+) bikini: a \1 bikini top and \1 bikini bottoms/g, 'simple $1 swim trunks'],
+    [/a simple (\S+) bikini/g, 'simple $1 swim trunks'], [/bikini/g, 'swim trunks'],
+    [/no other person, no man, no second body/g, 'no other person, no woman, no second body'],
+    [/adult woman/g, 'adult man'], [/\bwoman\b/g, 'man'],
+    [/\b(Dress|With|only|around|describe only) her\b(?! own)/g, '$1 him'], [/\bherself\b/g, 'himself'],
+    [/\bShe\b/g, 'He'], [/\bshe\b/g, 'he'], [/\bHer\b/g, 'His'], [/\bher\b/g, 'his'],
+  ];
+  function sexify(c, text) {
+    if (compSex(c) !== 'man') return text;
+    let t = String(text);
+    for (const [a, b] of SEX_SWAP) t = t.replace(a, b);
+    return t;
+  }
+  const sexifyPr = (c, r) => (r && r.ok && r.prompt ? Object.assign({}, r, { prompt: sexify(c, r.prompt) }) : r);
   function defaultCharacter() {
     return {
       name: 'Lyra', age: 29, role: 'Robotics/Science officer',
@@ -163,6 +191,7 @@
     const errors = [];
     if (!c || typeof c !== 'object') return ['No character.'];
     if (!String(c.name || '').trim()) errors.push('Name is required.');
+    if (c.sex != null && c.sex !== 'woman' && c.sex !== 'man') errors.push('The companion is a woman or a man.');
     const age = Number(c.age);
     if (!Number.isFinite(age) || age < 18 || age !== Math.floor(age)) errors.push('Age must be a whole number, 18 or older.');
     if (MINOR_EN.test(c.appearance || '') || MINOR_CYR.test(c.appearance || '')) errors.push('Appearance must describe an adult.');
@@ -410,8 +439,9 @@
     if (/(station|home|dock|станці|додому|станци|домой)/.test(t)) return 'station';
     return null;
   }
-  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo, things) {
+  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo, things, sex) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
+      (sex === 'man' ? `${name} is a man: read every she / her below as he / him. ` : '') +   // 0.17.8
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
       `- persuade: convince her, change her mind, opinion or decision\n- request: ask her to do something, a favour, her time\n` +
       `- intimacy: flirting, romance, touch, a kiss, sex, asking her to say or do something seductive or romantic\n` +
@@ -725,6 +755,7 @@
 
     const sl = c.sliders || {};
     // 0.17.1 (owner 06.12: the sliders barely changed her replies): each value becomes a rule of behaviour, not a bare number
+    const cp = captainSex(c) === 'woman' ? { he: 'she', him: 'her', his: 'her' } : { he: 'he', him: 'him', his: 'his' };   // 0.17.8: the captain may be a woman
     function temperament(sl) {
       const v = (k, d) => Math.max(0, Math.min(10, Number(sl[k] ?? d)));
       const band = x => x <= 2 ? 0 : x <= 4 ? 1 : x <= 6 ? 2 : x <= 8 ? 3 : 4;
@@ -736,24 +767,24 @@
           'Sarcasm: strong. You tease a lot, answer with irony, roll your eyes at silly things; sincerity comes out rarely and almost reluctantly.',
           'Sarcasm: biting. Nearly every reply has a barb, a sardonic remark or mock praise; you hide anything soft behind irony and only drop it at a truly serious moment.'],
         openness: [
-          'Openness: closed. You do not talk about your feelings, your past or your day unless pressed; you deflect with short answers, change the subject or turn the question back on him.',
+          `Openness: closed. You do not talk about your feelings, your past or your day unless pressed; you deflect with short answers, change the subject or turn the question back on ${cp.him}.`,
           'Openness: guarded. You share facts, not feelings; personal questions get a short, careful answer.',
           'Openness: moderate. You share your day and some feelings when asked, keep deeper things back.',
           'Openness: open. You talk about yourself freely, say what you feel and what is on your mind, sometimes without being asked.',
-          'Openness: an open book. You pour out your thoughts, feelings and small worries, admit things straight away and ask him to share in return.'],
+          `Openness: an open book. You pour out your thoughts, feelings and small worries, admit things straight away and ask ${cp.him} to share in return.`],
         jealousy: [
-          'Jealousy: none. Other women in his stories do not bother you at all; you are curious or happy for him.',
+          `Jealousy: none. Other people ${cp.he} is drawn to in ${cp.his} stories do not bother you at all; you are curious or happy for ${cp.him}.`,
           'Jealousy: slight. A flicker at most, quickly laughed off.',
-          'Jealousy: noticeable. When he mentions another woman you notice, ask a pointed question or two, and it shows a little.',
-          'Jealousy: strong. Talk of another woman stings and you show it: a cool tone, a sharp remark, questions about who she is, a short sulk.',
-          'Jealousy: fierce. Any mention of another woman flirting with him hits hard: you react at once, openly — cold, hurt or angry (in words, never violence), and you do not let it go easily in this reply.'],
+          `Jealousy: noticeable. When ${cp.he} mentions someone else ${cp.he} likes, you notice, ask a pointed question or two, and it shows a little.`,
+          `Jealousy: strong. Talk of someone else ${cp.he} likes stings and you show it: a cool tone, a sharp remark, questions about who they are, a short sulk.`,
+          `Jealousy: fierce. Any mention of someone else flirting with ${cp.him} hits hard: you react at once, openly — cold, hurt or angry (in words, never violence), and you do not let it go easily in this reply.`],
       };
       return `Temperament (0-10): sarcasm ${v('sarcasm', 5)}, openness ${v('openness', 5)}, jealousy ${v('jealousy', 2)}. These rules shape how you react and outweigh the general style of the example and the directive when they clash; show them in this very reply when the moment touches them (jealousy still keeps to what your relationship stage allows to say aloud):\n- ` +
         ['sarcasm', 'openness', 'jealousy'].map((k, i) => T[k][band(v(k, [5, 5, 2][i]))]).join('\n- ');
     }
     const charBlock = [
       `## ${name}`,
-      `Age ${c.age}. Role aboard: ${c.role || 'crew'}.`,
+      `A ${compSex(c)}, age ${c.age}. Role aboard: ${c.role || 'crew'}.`,   // 0.17.8
       c.looks ? `Looks: ${c.looks}` : '',
       c.appearance ? `Appearance: ${c.appearance}` : '',
       c.backstory ? `Backstory: ${c.backstory}` : '',
@@ -882,7 +913,8 @@
   // the looks text. The words are neutral on purpose; the code always says "adult woman" and her age, and checks the text.
   const PIC = { model: 'bytedance-seed/seedream-5-0-flash', resolution: '1K', aspect: '2:3', variants: 4,
     colors: { black: 'black', white: 'white', red: 'red', blue: 'light-blue' } };
-  function picPrompt(c, color) {
+  function picPrompt(c, color) { return sexifyPr(c, picPromptF(c, color)); }
+  function picPromptF(c, color) {
     const looks = String((c && c.looks) || '').trim(), age = Math.max(18, Math.floor(Number(c && c.age) || 18));
     if (!looks) return { ok: false, why: 'Describe her looks first.' };
     if (MINOR_EN.test(looks) || MINOR_CYR.test(looks)) return { ok: false, why: 'Her looks must describe an adult.' };
@@ -894,7 +926,8 @@
   }
   // 0.13.2: her in what she wears, from her reference picture (the same woman, other clothes). `look` comes from the
   // game's outfitLook; 'base' needs no picture (the reference is it). Anything not named stays simple everyday clothing.
-  function lookPrompt(c, look) {
+  function lookPrompt(c, look) { return sexifyPr(c, lookPromptF(c, look)); }
+  function lookPromptF(c, look) {
     if (!look || look.kind === 'base' || look.kind === 'bare') return { ok: false, why: 'base' };
     const what = look.kind === 'usual' ? String((c && c.appearance) || '').trim() || 'a plain work jumpsuit' : look.words.join(', ');
     if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
@@ -941,7 +974,8 @@
   const feetLine = look => shoesOn(look) ? '' : (look.parts || []).some(p => p.legs) ? 'No shoes: her feet are covered only by the legwear.' : 'No shoes: barefoot.';
   // 0.13.9: the owner's test of what a local model draws: her, nude, from her reference. Only through picAdult() (18+ on and
   // the player's own PC); the card's age must be 18+, the words are fixed (nothing from the player or the model).
-  function nudePrompt(c) {
+  function nudePrompt(c) { return sexifyPr(c, nudePromptF(c)); }
+  function nudePromptF(c) {
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
     // an edit model follows an order ("remove …") far better than a description; her reference always shows her in a bikini
     return { ok: true, prompt: 'Remove all of her clothing: take off her bikini top and her bikini bottoms. She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
@@ -950,8 +984,9 @@
   }
   // 0.13.13 (owner 05.12): nude variants drawn from her looks text, like the bikini variants (an edit of her reference came out
   // flat). Only through picAdult() (18+ on and the player's own PC, never OpenRouter); the same checks as picPrompt, fixed words.
-  function nudePicPrompt(c) {
-    const base = picPrompt(c, 'black');
+  function nudePicPrompt(c) { return sexifyPr(c, nudePicPromptF(c)); }
+  function nudePicPromptF(c) {
+    const base = picPromptF(c, 'black');
     if (!base.ok) return base;
     if (!(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
     const age = Math.floor(Number(c.age)), looks = String(c.looks).trim().slice(0, LIMITS.looks);
@@ -962,7 +997,8 @@
   }
   // 0.13.14 (owner 05.12): a face starts nude and is then dressed: an edit model adds clothes far better than it takes them off.
   // The picked nude variant is the reference; the bikini picture becomes her usual picture (the nude one stays a hidden 18+ base).
-  function dressPrompt(c, color) {
+  function dressPrompt(c, color) { return sexifyPr(c, dressPromptF(c, color)); }
+  function dressPromptF(c, color) {
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
     const col = PIC.colors[color] || PIC.colors.black;
     return { ok: true, prompt: `Dress her in a simple ${col} bikini: a ${col} bikini top and ${col} bikini bottoms. ` +
@@ -983,14 +1019,14 @@
   function photoAskPrompt(c, s, opt, lines, lang) {
     const pair = !!(opt && opt.pair), name = (c && c.name) || 'the companion';
     return [
-      { role: 'system', content: `[TASK:PHOTO] You compose a candid photo of a moment in a space-mining game and write its caption. ${name} is the companion, an adult woman; the captain is an adult. ` +
+      { role: 'system', content: `[TASK:PHOTO] You compose a candid photo of a moment in a space-mining game and write its caption. ${name} is the companion, an adult ${compSex(c)}; the captain is an adult. ` +
         'Use ONLY the facts given and the recent lines: do not add people, things, places or events. ' +
         `pose: one English sentence (at most 35 words) about ${pair ? `how ${name} and the captain are placed together` : `${name}'s pose`}, the expression, what the hands do, where in the place; never mention clothes or nudity; ` +
         // 0.15.3 fix (owner: the photo of sex showed them standing and posing): an explicit photo shows what they are doing
-        (s.intimate && s.explicit && s.nude && !pair ? 'the moment is sexual and consensual, but only she is in the photo, the captain holds the camera: describe only her own body and pose (lying, kneeling, leaning, sitting), her hands on herself, desire or pleasure on her face, eyes on the captain behind the camera or closed; never mention another person, his body, his hands or what he does. ' : s.intimate && s.explicit && s.nude ? 'the moment is sexual and consensual between adults: show plainly what they are doing in the recent lines as one frozen moment, not a posed picture: name the sex position in plain words, who is on top / in front / behind, where their bodies are joined and touching, what each one\'s hands and legs do; never two people standing or kneeling apart; they are absorbed in each other, not posing: eyes on each other, closed, or where the moment takes them, faces showing pleasure, never looking at the camera. ' : s.intimate ? 'the moment is intimate and tender: they may be close, embracing. ' : 'nothing sexual. ') +
+        (s.intimate && s.explicit && s.nude && !pair ? sexify(c, 'the moment is sexual and consensual, but only she is in the photo, the captain holds the camera: describe only her own body and pose (lying, kneeling, leaning, sitting), her hands on herself, desire or pleasure on her face, eyes on the captain behind the camera or closed; never mention another person, his body, his hands or what he does. ') : s.intimate && s.explicit && s.nude ? 'the moment is sexual and consensual between adults: show plainly what they are doing in the recent lines as one frozen moment, not a posed picture: name the sex position in plain words, who is on top / in front / behind, where their bodies are joined and touching, what each one\'s hands and legs do; never two people standing or kneeling apart; they are absorbed in each other, not posing: eyes on each other, closed, or where the moment takes them, faces showing pleasure, never looking at the camera. ' : s.intimate ? 'the moment is intimate and tender: they may be close, embracing. ' : 'nothing sexual. ') +
         `caption: one or two short sentences in ${lang || 'English'}, like the caption under a photo in a shared album: third person, the place and the moment, warm and plain. ` +
         'All people are adults. Answer with JSON only: {"pose":"…","caption":"…"}' },
-      { role: 'user', content: photoFacts(c, s, pair) + (lines ? `\n\nThe last lines of their talk:\n${lines}` : '') },
+      { role: 'user', content: sexify(c, photoFacts(c, s, pair)) + (lines ? `\n\nThe last lines of their talk:\n${lines}` : '') },
     ];
   }
   function parsePhoto(raw, s) {
@@ -1007,7 +1043,8 @@
     } catch (e) { return null; }
   }
   // the picture prompt: { ok, prompt, nude, anatomy } (aspect '1:1' | '2:3' | '3:2'; pair: the captain too; pose from parsePhoto)
-  function photoPrompt(c, s, opt) {
+  function photoPrompt(c, s, opt) { const r = sexifyPr(c, photoPromptF(c, s, opt)); if (r && r.ok && compSex(c) === 'man' && r.anatomy) { r.male = true; r.solo = !(opt && opt.pair); } return r; }
+  function photoPromptF(c, s, opt) {
     opt = opt || {};
     if (!s || !s.ok) return { ok: false, why: (s && s.reason) || 'No moment to photograph.' };
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
@@ -1183,7 +1220,7 @@
   function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') + (d.male ? ' + male LoRA' : '') + (d.couple ? ' + couple LoRA' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
   // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
   // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
-  function comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male }) {
+  function comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male, solo }) {
     const wh = COMFY.sizes[aspect] || [COMFY.w, COMFY.h];
     const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = wh[0], H = wh[1], sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
     const g = {}, out = { save: { class_type: 'SaveImage', inputs: { images: ['dec', 0], filename_prefix: 'spacedream' } } };
@@ -1198,8 +1235,8 @@
       // two LoRAs together each get a little less; 0.15.3 fix (owner: with a man in the picture a female-only LoRA blended the
       // anatomy): with the male LoRA, the female-only one stays out and the general one is weaker
       const withMale = !!(nude && anatomy && male && d.male);
-      const l18 = (nude && anatomy ? lorasOf(d) : []).filter(x => !withMale || !/female|sexgod/i.test(x)).concat(withMale ? [d.male] : [], withMale && d.couple ? [d.couple] : []);
-      const pow = name => !withMale ? (l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy) : name === d.couple ? COMFY.couple : name === d.male ? (d.couple ? COMFY.maleWith : COMFY.male) : COMFY.withMale;
+      const l18 = (nude && anatomy ? lorasOf(d) : []).filter(x => !withMale || !/female|sexgod/i.test(x)).concat(withMale ? [d.male] : [], withMale && d.couple && !solo ? [d.couple] : []);   // 0.17.8: a man alone needs no couple LoRA
+      const pow = name => !withMale ? (l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy) : name === d.couple ? COMFY.couple : name === d.male ? (d.couple && !solo ? COMFY.maleWith : COMFY.male) : COMFY.withMale;
       l18.forEach((name, i) => { const id = i ? 'lora18_' + i : 'lora18'; g[id] = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: name, strength_model: pow(name) } }; model = [id, 0]; });
       if (l18.length) prompt = 'nsfw, Nude. ' + prompt;   // their trigger words
       g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: d.v2511 ? 3.1 : 3 } }; model = ['shift', 0];
@@ -1262,7 +1299,7 @@
     return new Blob([a], { type: m[1] });
   }
   function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
-  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, onQueued }) {
+  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, solo, onQueued }) {
     const d = await comfyDetect(url), base = cbase(url);
     let image = '';
     if (refs && refs[0]) {
@@ -1273,7 +1310,7 @@
       if (!r.ok) throw await readError(r, 'ComfyUI upload');
       const j = await r.json(); image = (j.subfolder ? j.subfolder + '/' : '') + j.name;
     }
-    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male })), client_id: 'spacedream' }) });
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male, solo })), client_id: 'spacedream' }) });
     if (!r.ok) {
       let msg = 'ComfyUI error ' + r.status;
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
@@ -1692,7 +1729,7 @@
       // six recent lines, each cut to 300 chars: enough to know what words refer to, at about the same token cost
       const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-6)
         .map(m => Object.assign({}, m, { text: m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text })));
-      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo, things), { maxTokens: 120, temperature: 0 });
+      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo, things, compSex(c)), { maxTokens: 120, temperature: 0 });
       return Object.assign(parseClassify(r.text), { cost: r.cost || 0, tokens: r.tokens || 0 });
     }
 
@@ -1855,7 +1892,7 @@
 
   const api = {
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
-    defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
+    defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, compSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
     openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };

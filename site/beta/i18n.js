@@ -2611,6 +2611,7 @@ I18N.add('ru', {
   "{x} loaded into the form. Tap Save to keep her: her picture comes with her. For a fresh start, clear the memory after saving.": "{x} — в форме. Нажми «Сохранить», чтобы оставить: её портрет добавится вместе с ней. Для чистого старта после сохранения очисти память.",
   "Saved. Her picture is in use.": "Сохранено. Её портрет уже в игре.",
 });
+I18N.add('ru', {"The companion is": "Компаньон —"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -5021,3 +5022,4 @@ I18N.add('uk', {
   "{x} loaded into the form. Tap Save to keep her: her picture comes with her. For a fresh start, clear the memory after saving.": "{x} — у формі. Натисни «Зберегти», щоб залишити: її портрет додасться разом із нею. Для чистого старту після збереження очисти пам'ять.",
   "Saved. Her picture is in use.": "Збережено. Її портрет уже в грі.",
 });
+I18N.add('uk', {"The companion is": "Компаньйон —"});
