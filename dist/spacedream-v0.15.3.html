@@ -4818,7 +4818,7 @@ I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.3.243';      // game build, shown in-game and in the file name
+  const BUILD = '0.15.3.244';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -12663,7 +12663,7 @@ I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік
         'Use ONLY the facts given and the recent lines: do not add people, things, places or events. ' +
         `pose: one English sentence (at most 35 words) about ${pair ? `how ${name} and the captain are placed together` : `${name}'s pose`}, the expression, what the hands do, where in the place; never mention clothes or nudity; ` +
         // 0.15.3 fix (owner: the photo of sex showed them standing and posing): an explicit photo shows what they are doing
-        (s.intimate && s.explicit && s.nude ? 'the moment is sexual and consensual between adults: show plainly what they are doing in the recent lines as one frozen moment, not a posed picture: name the sex position in plain words, who is on top / in front / behind, where their bodies are joined and touching, what each one\'s hands and legs do; never two people standing or kneeling apart; they are absorbed in each other, not posing: eyes on each other, closed, or where the moment takes them, faces showing pleasure, never looking at the camera. ' : s.intimate ? 'the moment is intimate and tender: they may be close, embracing. ' : 'nothing sexual. ') +
+        (s.intimate && s.explicit && s.nude && !pair ? 'the moment is sexual and consensual, but only she is in the photo, the captain holds the camera: describe only her own body and pose (lying, kneeling, leaning, sitting), her hands on herself, desire or pleasure on her face, eyes on the captain behind the camera or closed; never mention another person, his body, his hands or what he does. ' : s.intimate && s.explicit && s.nude ? 'the moment is sexual and consensual between adults: show plainly what they are doing in the recent lines as one frozen moment, not a posed picture: name the sex position in plain words, who is on top / in front / behind, where their bodies are joined and touching, what each one\'s hands and legs do; never two people standing or kneeling apart; they are absorbed in each other, not posing: eyes on each other, closed, or where the moment takes them, faces showing pleasure, never looking at the camera. ' : s.intimate ? 'the moment is intimate and tender: they may be close, embracing. ' : 'nothing sexual. ') +
         `caption: one or two short sentences in ${lang || 'English'}, like the caption under a photo in a shared album: third person, the place and the moment, warm and plain. ` +
         'All people are adults. Answer with JSON only: {"pose":"…","caption":"…"}' },
       { role: 'user', content: photoFacts(c, s, pair) + (lines ? `\n\nThe last lines of their talk:\n${lines}` : '') },
@@ -12717,6 +12717,7 @@ I18N.add('uk', {"The captain is": "Капітан —", "a man": "чоловік
     return { ok: true, nude: !!s.explicit, anatomy: explicitPic, male: !!(explicitPic && pair && s.nude && s.intimate && !s.sortie && captainSex(c) === 'man'),
       prompt: `The same adult woman as in the reference image (${age} years old): keep exactly her face, hair, skin, body and proportions. ${wear}${capt} ` +
         `Pose: ${pose} ${frame}. Setting: ${s.setting}${s.outside ? '; ' + s.outside : ''}. ${s.light.charAt(0).toUpperCase() + s.light.slice(1)}. ` +
+        (pair ? '' : 'Only she is in the photo, alone; no other person, no man, no second body anywhere in the frame. ') +
         'Candid realistic photo, sharp detailed face with clear natural eyes, natural skin texture, no text, no watermark.' };
   }
   // A request to the image endpoint; refs are data URLs. Returns { src: data URL, cost, seed }.

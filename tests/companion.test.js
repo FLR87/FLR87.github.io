@@ -1295,6 +1295,7 @@ test('0.15.3 fix (owner: «a man without manhood»): the male anatomy LoRA joins
   assert.ok(/never two people standing or kneeling apart/.test(C.photoAskPrompt(C.defaultCharacter(), sc2, { pair: true }, '', 'English')[0].content));
   assert.ok(/never looking at the camera/.test(C.photoAskPrompt(C.defaultCharacter(), sc2, { pair: true }, '', 'English')[0].content));
   assert.ok(!/show plainly/.test(C.photoAskPrompt(C.defaultCharacter(), Object.assign({}, sc2, { explicit: false }), { pair: true }, '', 'English')[0].content));
+  { const so = C.photoAskPrompt(C.defaultCharacter(), sc2, { pair: false }, '', 'English')[0].content; assert.ok(/only she is in the photo/.test(so) && !/show plainly/.test(so), 'solo: her alone'); }
   assert.ok(/male LoRA/.test(C.comfyName(d)));
   const dc = Object.assign({}, d, { couple: 'QwenEdit_2511_couple_nsfw_v1.safetensors' });
   const gc = C.comfyWorkflow(dc, { prompt: 'P', seed: 1, image: 'r.jpg', nude: true, anatomy: true, male: true });
