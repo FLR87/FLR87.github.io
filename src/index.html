@@ -514,6 +514,12 @@ function handle(events) {
       case 'scanned': sys(`Scan: ${e.left} units, ${SD.DRILL.names[e.stability]}${e.rich ? ', rich vein' : ''}.`); break;
       case 'upgrade': sys(`${e.name} upgraded to level ${e.level}.`); break;
       case 'charity': sys(`Broke and empty: the station tops you up with ${e.units} fuel on credit (once per game day).`); break;
+      case 'fuelAdvance': sys(`Broke and empty: the company advances ${e.units} fuel and books ${e.cost} cr on your quota debt.`); break;
+      case 'quotaMet': sys(`The company drew its weekly quota: ${e.took} cr. Week ${e.week} is covered.`); break;
+      case 'quotaMissed': sys(`Quota short by ${e.short} cr: the company booked a debt of ${e.debt} cr with the fine.` + (e.locked ? ' Your licence is frozen: no upgrades or rooms until the debt is paid.' : '')); break;
+      case 'quotaSeized': sys(`The company took back one level of your ${e.name} against the debt (${e.back} cr).`); break;
+      case 'quotaSoon': sys(`Company quota in ${e.days} days: ${e.owed} cr owed, ${e.have} cr to spare in the account.`); break;
+      case 'quotaPaid': sys(`Paid ${e.pay} cr to the company.` + (e.left ? ` Still owed: ${e.left} cr.` : ' Nothing owed this week.')); break;
       case 'mined':
         sys(`+${e.units} ${SD.ORES[e.ore].name} (${e.left} left in rock)`);
         if (e.full) line(LINES.full); else if (e.left === 0) line(LINES.depleted); else if (Math.random() < .3) line(LINES.mined);
@@ -1252,6 +1258,7 @@ function renderPanel() {
       button('Refuel', () => act('refuel'), why('refuel'), { sub: sv.fuelNeed ? `${sv.fuelCost} cr` : 'full' }) +
       button('Repair hull', () => act('repair'), why('repair'), { sub: sv.hullNeed ? `${sv.hullCost} cr` : 'intact' }) +
       (SD.scrapRepairView(state).have ? scrapBtn(act) : '') +
+      quotaBtn() +
       button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
       button('Contracts', () => { conMenu = !conMenu; shopMenu = false; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: conSub() }) +
       button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: 'goods and gifts' }) +
@@ -1424,6 +1431,7 @@ let invTab = 'hold', invKind = 'all';
 const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo', other: 'Other' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
 // 0.11.1: what "sell everything" leaves in the hold
+function quotaBtn() { const q = SD.quotaView(state); return button('Company quota', () => act('payQuota'), why('payQuota'), { sub: q.owed ? `${q.owed} cr owed · ${q.days} days left` + (q.debt ? ` · debt ${q.debt}` : '') + (q.locked ? ' · licence frozen' : '') : `week ${q.week} paid · next ${q.next} cr` }); }   // 0.16.0
 function scrapBtn(run) { const v = SD.scrapRepairView(state); return button('Patch hull with scrap', () => run('scrapRepair'), why('scrapRepair'), { sub: v.n ? `+${v.pts} hull · ${v.n} scrap` : 'hull intact' }); }   // 0.15.4
 function keptSub() { const k = SD.keptView(state); return k.length ? ' · keeping ' + k.map(x => `${x.name} ×${x.n}`).join(' · ') : ''; }
 const sellQty = {};   // item id -> how many to sell (the stack's row)

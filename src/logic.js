@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.15.6';      // game build, shown in-game and in the file name
+  const BUILD = '0.16.0';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2116,6 +2116,7 @@
   function buyRoom(state, k) {
     const R = ROOM_UPGRADES[k];
     if (!R) return fail('Unknown upgrade.');
+    if (quotaView(state).locked) return fail('The company froze your licence: clear the quota debt first.');
     if (R.adult && !(state.companion && state.companion.settings && state.companion.settings.adult)) return fail('Only with 18+ on (Settings).');
     if (!docked(state)) return fail('Upgrades are fitted at a station.');
     if (hasRoom(state, k)) return fail('Already fitted.');
@@ -3382,10 +3383,68 @@
       return { key: k, name: u.name, level: lvl, max, next: lvl < max ? u.price[lvl] : null, what: u.what[0] };
     });
   }
+  // ---------- 0.16.0 (owner 06.12): the corporation's weekly quota — the ship works for a company ----------
+  // Each game week the company draws its quota from the account, wherever the ship is. Paid early at any station.
+  // Short: the rest becomes a debt with a fine. Two short weeks in a row freeze the licence (no upgrades or rooms) until the debt is
+  // cleared; three take back one upgrade level. Only the code counts it; she only reacts.
+  const QUOTA = { week: 7 * REL.gameDay, first: 800, base: 2500, step: 500, perLevel: 0, fine: 0.25, lockAt: 2, seizeAt: 3, seizeBack: 0.5, warnDays: 2, keep: 150 };   // keep: the company never draws the last credits (a tank of fuel)
+  function quota(state) { if (!state.quota) state.quota = { week: Math.floor(state.time / QUOTA.week) + 1, paid: 0, debt: 0, strikes: 0, log: [] }; return state.quota; }
+  const shipLevels = state => Object.keys(UPGRADES).reduce((t, k) => t + up(state, k), 0);
+  const quotaDue = (state, week) => week <= 1 ? QUOTA.first : QUOTA.base + QUOTA.step * (week - 2) + QUOTA.perLevel * shipLevels(state);   // the company's gear on lease raises it
+  function quotaView(state) {
+    const q = quota(state), due = quotaDue(state, q.week), left = Math.max(0, due - q.paid);
+    const end = q.week * QUOTA.week, days = Math.max(0, (end - state.time) / REL.gameDay);
+    return { week: q.week, due, paid: q.paid, left, debt: q.debt, owed: left + q.debt, days: Math.ceil(days * 10) / 10, strikes: q.strikes,
+      locked: q.strikes >= QUOTA.lockAt && q.debt > 0, seizeAt: QUOTA.seizeAt, next: quotaDue(state, q.week + 1), log: q.log.slice(-4) };
+  }
+  function payQuota(state) {
+    if (!docked(state)) return fail('The company office is at any station: dock first.');
+    const q = quota(state), v = quotaView(state);
+    if (v.owed <= 0) return fail('Nothing owed this week.');
+    const pay = Math.min(state.credits - QUOTA.keep, v.owed);   // the office leaves a tank of fuel's worth, as the weekly draw does
+    if (pay <= 0) return fail(`The company leaves you ${QUOTA.keep} credits for fuel: nothing to pay with now.`);
+    state.credits -= pay;
+    const toDebt = Math.min(q.debt, pay); q.debt -= toDebt; q.paid += pay - toDebt;
+    if (q.debt <= 0) q.strikes = Math.min(q.strikes, QUOTA.lockAt - 1);   // a cleared debt lifts the freeze
+    return { ok: true, events: [{ type: 'quotaPaid', pay, left: quotaView(state).owed }] };
+  }
+  function quotaTick(state) {
+    const q = quota(state), events = [];
+    while (Math.floor(state.time / QUOTA.week) + 1 > q.week) {
+      const due = quotaDue(state, q.week), owed = Math.max(0, due - q.paid) + q.debt;
+      const take = Math.min(Math.max(0, state.credits - QUOTA.keep), owed);
+      state.credits -= take;
+      const short = owed - take;
+      if (short <= 0) { q.debt = 0; q.strikes = 0; q.log.push({ week: q.week, due, ok: true }); events.push({ type: 'quotaMet', week: q.week, due, took: take }); }
+      else {
+        q.strikes++; q.debt = Math.round(short * (1 + QUOTA.fine));
+        q.log.push({ week: q.week, due, ok: false, short });
+        events.push({ type: 'quotaMissed', week: q.week, due, short, debt: q.debt, strikes: q.strikes, locked: q.strikes >= QUOTA.lockAt });
+        if (q.strikes >= QUOTA.seizeAt) {
+          const k = Object.keys(UPGRADES).filter(x => up(state, x) > 0).sort((a, b) => UPGRADES[b].price[up(state, b) - 1] - UPGRADES[a].price[up(state, a) - 1])[0];
+          if (k) {
+            const lvl = up(state, k) - 1, back = Math.round(UPGRADES[k].price[lvl] * QUOTA.seizeBack);
+            state.ship.up[k] = lvl;
+            if (k === 'hold') state.ship.cargoMax = Math.max(0, state.ship.cargoMax - 10);
+            if (k === 'armor') state.ship.hull = Math.min(state.ship.hull, hullMax(state));
+            q.debt = Math.max(0, q.debt - back);
+            events.push({ type: 'quotaSeized', upgrade: k, name: UPGRADES[k].name, level: lvl, back, debt: q.debt });
+          }
+          q.strikes = QUOTA.lockAt;
+        }
+      }
+      if (q.log.length > 12) q.log.splice(0, q.log.length - 12);
+      q.week++; q.paid = 0; q.warned = false;
+    }
+    const v = quotaView(state);   // a warning once a week, when the draw is near and the account will not cover it
+    if (!q.warned && v.owed > 0 && v.days <= QUOTA.warnDays && state.credits - QUOTA.keep < v.owed) { q.warned = true; events.push({ type: 'quotaSoon', owed: v.owed, days: v.days, have: Math.max(0, state.credits - QUOTA.keep) }); }
+    return events;
+  }
   function buyUpgrade(state, k) {
     const u = UPGRADES[k];
     if (!u) return fail('Unknown upgrade.');
     if (!docked(state)) return fail('Upgrades are fitted at a station.');
+    if (quotaView(state).locked) return fail('The company froze your licence: clear the quota debt first.');
     const lvl = up(state, k);
     if (lvl >= u.price.length) return fail(`${u.name} is fully upgraded.`);
     const price = u.price[lvl];
@@ -5895,6 +5954,7 @@
       bareMoment: bareMoment(state),   // 0.15.3 fix
       bareKeep: bareMoment(state) ? wornIds(wardrobe(state).her).filter(id => bareStays(state, id)).map(id => { const it = items(state).find(i => i.id === id); return it ? itemName(it) : ''; }).filter(Boolean) : [],
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
+      quota: (v => ({ due: v.due, left: v.left, debt: v.debt, days: v.days, strikes: v.strikes, locked: v.locked }))(quotaView(state)),   // 0.16.0
       contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
         route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
         ready: contractReady(state, a) }; }) : [],
@@ -5986,6 +6046,12 @@
         : [2, `The captain made a ${CRAFT.cats[e.cat].name} at the workbench` + (e.help ? ', with your drones helping' : '') + (e.outcome === 'crit' ? ' — it came out beautifully' : e.outcome === 'partial' ? ' — it works, but it is rough' : '') + '.'];
       case 'rareFind': return [2, `A rare find in the rock: ${ITEM_DEFS[e.def].name}. Something worth showing off.`];
       case 'sold': return [e.earned >= 200 ? 2 : 1, `Sold ${e.units} units of ore for ${e.earned} credits` + (e.kept && e.kept.length ? `; kept ${e.kept.map(k => k.n + ' ' + k.name).join(', ')} for the workbench.` : '.')];
+      case 'quotaMet': return [1, `The company drew its weekly quota (${e.due} credits) from the account. Week ${e.week} is covered.`];
+      case 'quotaMissed': return [2, `The weekly quota came short: ${e.short} credits missing. The company booked a debt of ${e.debt} with the fine` + (e.locked ? '; the licence is frozen: no upgrades or rooms until it is cleared.' : '.')];
+      case 'quotaSeized': return [2, `The company took back the ship's ${e.name} (one level) against the debt.`];
+      case 'quotaPaid': return [0, `Paid ${e.pay} credits to the company.`];
+      case 'quotaSoon': return [1, `The company draws its quota in ${e.days} game days: ${e.owed} credits, and the account holds only ${e.have} to spare.`];
+      case 'fuelAdvance': return [1, `Broke at the station: the company advanced ${e.units} fuel and booked ${e.cost} credits on the quota debt.`];
       case 'refuel': return [0, 'Refuelled at the station.'];
       case 'repair': return [1, 'Repaired the hull at the station.'];
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
@@ -6536,6 +6602,11 @@
         state.ship.fuel = CFG.charityFuel; state.charityDay = day;
         return { ok: true, events: [{ type: 'charity', units: got }] };
       }
+      if (state.ship.fuel < CFG.charityFuel) {   // 0.16.0: past that, the company advances the fuel and books it on the quota debt (no strike)
+        const got = Math.ceil(CFG.charityFuel - state.ship.fuel), cost = got * CFG.fuelPrice * 2;
+        state.ship.fuel = CFG.charityFuel; quota(state).debt += cost;
+        return { ok: true, events: [{ type: 'fuelAdvance', units: got, cost }] };
+      }
       return fail('Not enough credits.');
     }
     state.ship.fuel = Math.min(CFG.fuelMax, state.ship.fuel + units);
@@ -6750,6 +6821,7 @@
     else if (state.ship.hull <= 0) events.push(...tow(state, 'hull').events);
     if (state.companion) { events.push(...wantsTick(state)); promisesTick(state); }
     events.push(...contractsTick(state));   // 0.10.0: deadlines and lost crates
+    events.push(...quotaTick(state));   // 0.16.0: the company's weekly quota
     if (state.course) {   // 0.11.3: the autopilot stops for trouble; the captain decides what next
       const why = state.encounter ? 'encounter' : events.some(e => e.type === 'towed') ? 'towed' : events.some(e => e.type === 'lowFuel') && state.ship.fuel < state.course.legs.slice(state.course.i + 1).filter(l => l.k === 'jump').length * CFG.jumpFuel + COURSE.reserve ? 'fuel' : events.some(e => e.type === 'lowO2') ? 'oxygen' : null;
       if (why) { events.push({ type: 'courseStopped', why, desc: state.course.desc }); state.course = null; }
@@ -6758,6 +6830,8 @@
       if (e.type === 'hazard') stressAdd(state, e.partial ? 6 : 12);
       if (e.type === 'lowO2' || e.type === 'lowFuel') stressAdd(state, 6);
       if (e.type === 'jumped') stressAdd(state, 4);
+      if (e.type === 'quotaMissed') stressAdd(state, 10);
+      if (e.type === 'quotaSeized') stressAdd(state, 10);
       if (e.type === 'towed') { stressAdd(state, 25); energyAdd(state, -15); }
     }
     return events.concat(drainSkillNews(state));
@@ -7005,7 +7079,7 @@
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     STAT, TAG_STAT, itemStats, gearStats, statsText, skillEff, slotFor,
     BODY, KIT, FOOT, FOES, ROOM_FX, body, bodyView, wounded, buyKit, canBoard, boardShip, footAct, footActions, footView, newFoot, captainArms,
-    SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, scrapRepair, scrapRepairView, SCRAP, serviceView, chatHooks, ACT_EFFECT, DOME_SENSE, CAT_FOLD, foldCats, foldTags, TAG_FOLD, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
+    SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, scrapRepair, scrapRepairView, SCRAP, QUOTA, quota, quotaView, payQuota, quotaTick, quotaDue, serviceView, chatHooks, ACT_EFFECT, DOME_SENSE, CAT_FOLD, foldCats, foldTags, TAG_FOLD, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,

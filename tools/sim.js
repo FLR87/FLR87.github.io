@@ -96,17 +96,21 @@ function play(seed) {
       const keep = x.def === 'mat.scrap' ? 6 : 4, n = S.countItem(s, x.def, 'ship'); if (n > keep && S.sellItem) T('sellMat', () => S.sellItem(s, x.id, Math.min(x.qty, n - keep)));
     }
     T('fuel', () => S.refuel(s)); T('repair', () => S.repair(s));
+    // 0.16.0: the company's quota — pay what is owed when the week is close or a debt runs; keep it in reserve before buying
+    const QV = S.quotaView ? S.quotaView(s) : null;
+    if (QV && QV.owed > 0 && (QV.debt > 0 || QV.days < 3)) T('quota', () => S.payQuota(s));
+    const QV2 = S.quotaView ? S.quotaView(s) : null, reserve = QV2 && (QV2.debt > 0 || QV2.days < 4) ? QV2.owed + S.QUOTA.keep + 100 : 0;   // keep the quota in reserve only near the due day (or with a debt): earlier, invest
     // knacks
     for (const k of S.SKILL.list) { const o = S.perkOffer(s, k); if (o && o.length) { T('perk', () => S.takePerk(s, k, o[0].key || o[0])); R.perks.push(k + ':' + (o[0].key || o[0])); } }
     // upgrades and rooms
     const order = ['weapon', 'shields', 'hold', 'drill', 'armor', 'engine', 'scanner'];
-    for (const k of order) { const u = S.upgradeView(s).find(x => x.key === k); if (u && u.next && u.level < u.max && s.credits > u.next + 120) { const r = T('upgrade', () => S.buyUpgrade(s, k)); if (r.ok) R.upgrades.push(k + Math.round(s.time / 60) + 'm'); } }
-    for (const k of ['music', 'bar', 'gym', 'medbay', 'greenhouse', 'dome', 'shower']) if (!S.hasRoom(s, k) && s.credits > S.ROOM_UPGRADES[k].price + 600) { const r = T('room', () => S.buyRoom(s, k)); if (r.ok) R.rooms.push(k + '@' + Math.round(s.time / 60) + 'm'); }
+    for (const k of order) { const u = S.upgradeView(s).find(x => x.key === k); if (u && u.next && u.level < u.max && s.credits > u.next + 120 + reserve) { const r = T('upgrade', () => S.buyUpgrade(s, k)); if (r.ok) R.upgrades.push(k + Math.round(s.time / 60) + 'm'); } }
+    for (const k of ['music', 'bar', 'gym', 'medbay', 'greenhouse', 'dome', 'shower']) if (!S.hasRoom(s, k) && s.credits > S.ROOM_UPGRADES[k].price + 600 + reserve) { const r = T('room', () => S.buyRoom(s, k)); if (r.ok) R.rooms.push(k + '@' + Math.round(s.time / 60) + 'm'); }
     if (s.credits > 250 && S.countItem(s, 'kit.medkit', 'captain') < 2) T('kits', () => S.buyKit(s, 'medkit'));
     if (s.credits > 400 && S.countItem(s, 'kit.grenade', 'captain') < 1) T('kits', () => S.buyKit(s, 'grenade'));
     // a gift a game day: her wish if any, else something she likes
     const day = Math.floor(s.time / 600);
-    if (R.giftDay !== day && s.credits > 150) {
+    if (R.giftDay !== day && s.credits > 150 + reserve) {
       const st = S.stationStock ? null : null;
       for (const id of ['vinyl', 'modkit', 'scifi', 'film', 'coffee', 'snacks']) { const r = T('gift', () => S.buyItem(s, id)); if (r.ok) { const it = S.items(s).filter(x => x.def === 'gift.' + id && x.owner === 'captain').pop(); if (it) T('gift', () => S.giveThing(s, it.id)); R.gifts++; R.giftDay = day; break; } }
     }
@@ -203,6 +207,7 @@ function play(seed) {
     if (s.encounter) { encounter(); continue; }
     if (s.sortie) { sortie(); if (s.sortie) { T('sortie', () => S.sortieAct(s, 'back')); } continue; }
     if (s.act) { settle(run(300)); continue; }
+    if (S.stranded(s)) { sum(R, 'tows'); T('tow', () => S.requestTow(s)); continue; }   // 0.16.0: out of fuel and credits
     if (S.docked(s)) {
       docked();
       if (S.cond ? false : (S.getState(s).energy < 35)) { T('rest', () => S.startRest(s)); run(60); }
@@ -221,11 +226,11 @@ function play(seed) {
   const P = S.prog(s), HP = S.herProg(s), hs = { pace: (s.together || {}).pace || 0 };
   const gearCap = S.gearStats(s, 'captain'), gearHer = S.gearStats(s, 'her');
   return { R, H, s: { time: Math.round(s.time / 60), credits: s.credits, sector: s.sector, up: s.ship.up, rooms: s.ship.rooms, stage: s.companion.stage, rel: s.companion.rel,
-    skills: Object.fromEntries(S.SKILL.list.map(k => [k, S.skillLv(s, k)])), her: HP && HP.lv, herSkills: hs, gearCap, gearHer, worn: S.wardrobe(s), items: S.items(s).length } };
+    skills: Object.fromEntries(S.SKILL.list.map(k => [k, S.skillLv(s, k)])), her: HP && HP.lv, herSkills: hs, gearCap, gearHer, worn: S.wardrobe(s), items: S.items(s).length, quota: s.quota || null } };
 }
 
 const out = [];
-for (let i = 1; i <= SEEDS; i++) out.push(play(i * 11));
+for (let i = 1; i <= SEEDS; i++) if (!process.env.ONLY || +process.env.ONLY === i * 11) out.push(play(i * 11));
 fs.writeFileSync(process.env.SIM_OUT || require('path').join(require('os').tmpdir(), 'sim.out.json'), JSON.stringify(out, null, 1));
 // summary
 const avg = f => out.reduce((t, o) => t + (f(o) || 0), 0) / out.length;

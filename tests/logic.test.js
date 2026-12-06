@@ -5016,6 +5016,39 @@ test('0.15.6: one «watch the sky» (stronger by a nebula or the dome), effects 
   const b = SD.deserialize(SD.serialize(s)); assert.strictEqual(b.together.recent[0].key, 'stars');
 });
 
+test('0.16.0 the company quota: drawn each week (leaving a tank of fuel), paid early at a station, short → debt with a fine, a frozen licence, a level taken back', () => {
+  const s = SD.newGame(71), Q = SD.QUOTA;
+  let v = SD.quotaView(s);
+  assert.strictEqual(v.week, 1); assert.strictEqual(v.due, Q.first);
+  // paid early at a station
+  s.credits = Q.first + Q.keep + 50; s.loc = { kind: 'station' };
+  assert.ok(SD.payQuota(s).ok); assert.strictEqual(SD.quotaView(s).owed, 0); assert.strictEqual(s.credits, Q.keep + 50);
+  // the week ends: covered
+  s.time = Q.week + 1; let ev = SD.quotaTick(s);
+  assert.ok(ev.some(e => e.type === 'quotaMet')); assert.strictEqual(SD.quotaView(s).week, 2);
+  // short: the company leaves the tank's worth, books a debt with the fine
+  s.credits = Q.keep + 100; const due2 = SD.quotaView(s).due;
+  s.time = 2 * Q.week + 1; ev = SD.quotaTick(s);
+  const miss = ev.find(e => e.type === 'quotaMissed');
+  assert.ok(miss && miss.short === due2 - 100 && miss.debt === Math.round((due2 - 100) * (1 + Q.fine)));
+  assert.strictEqual(s.credits, Q.keep);
+  // two short weeks: the licence freezes
+  s.time = 3 * Q.week + 1; SD.quotaTick(s);
+  assert.ok(SD.quotaView(s).locked); s.credits = SD.quotaView(s).owed + 5000;
+  assert.ok(/froze/.test(SD.buyUpgrade(s, 'engine').reason));
+  // paying the debt lifts it
+  assert.ok(SD.payQuota(s).ok); assert.ok(!SD.quotaView(s).locked);
+  // three short weeks: a level is taken back
+  const t = SD.newGame(72); t.ship.up = { weapon: 2, engine: 1 }; t.credits = 0; SD.quotaView(t);
+  for (let w = 1; w <= 3; w++) { t.time = w * Q.week + 1; ev = SD.quotaTick(t); }
+  const sz = ev.find(e => e.type === 'quotaSeized');
+  assert.ok(sz && sz.upgrade === 'weapon' && t.ship.up.weapon === 1, JSON.stringify(ev));
+  // broke at a station after the free fuel: the company advances it on the debt
+  const u = SD.newGame(73); u.loc = { kind: 'station' }; u.credits = 0; u.ship.fuel = 5; u.charityDay = Math.floor(u.time / 600);
+  const r = SD.refuel(u); assert.ok(r.ok && r.events[0].type === 'fuelAdvance' && SD.quotaView(u).debt > 0);
+  assert.ok(SD.getState(u).quota && 'left' in SD.getState(u).quota);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

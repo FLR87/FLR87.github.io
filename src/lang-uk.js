@@ -2162,3 +2162,24 @@ I18N.add('uk', {
  "Combat, and the next rest restores more": "Бій, і наступний відпочинок відновлює більше",
  "the sky from anywhere, a little more from it, and the sensors see a little farther": "небо звідусіль, трохи більше від нього, і сенсори бачать трохи далі"
 });
+
+// 0.16.0: the company quota
+I18N.add('uk', {
+ "Company quota": "Квота компанії",
+ "{#a} cr owed · {#b} days left": "борг {a} кр · {b} дн. лишилось",
+ "{#a} cr owed · {#b} days left · debt {#c}": "борг {a} кр · {b} дн. лишилось · заборгованість {c}",
+ "{#a} cr owed · {#b} days left · licence frozen": "борг {a} кр · {b} дн. лишилось · ліцензію заморожено",
+ "{#a} cr owed · {#b} days left · debt {#c} · licence frozen": "борг {a} кр · {b} дн. лишилось · заборгованість {c} · ліцензію заморожено",
+ "week {#a} paid · next {#b} cr": "тиждень {a} сплачено · далі {b} кр",
+ "Broke and empty: the company advances {#a} fuel and books {#b} cr on your quota debt.": "Без грошей і пального: компанія дає в борг {a} палива і записує {b} кр на твій борг за квотою.",
+ "The company drew its weekly quota: {#a} cr. Week {#b} is covered.": "Компанія списала тижневу квоту: {a} кр. Тиждень {b} закрито.",
+ "Quota short by {#a} cr: the company booked a debt of {#b} cr with the fine.": "Квоти не вистачило на {a} кр: компанія записала борг {b} кр зі штрафом.",
+ "Quota short by {#a} cr: the company booked a debt of {#b} cr with the fine. Your licence is frozen: no upgrades or rooms until the debt is paid.": "Квоти не вистачило на {a} кр: компанія записала борг {b} кр зі штрафом. Ліцензію заморожено: жодних покращень чи кімнат, доки борг не сплачено.",
+ "The company took back one level of your {x} against the debt ({#n} cr).": "Компанія забрала один рівень твого «{x}» у рахунок боргу ({n} кр).",
+ "Company quota in {#a} days: {#b} cr owed, {#c} cr to spare in the account.": "Квота компанії через {a} дн.: треба {b} кр, на рахунку вільних {c} кр.",
+ "Paid {#a} cr to the company. Still owed: {#b} cr.": "Сплачено компанії {a} кр. Ще винен: {b} кр.",
+ "Paid {#n} cr to the company. Nothing owed this week.": "Сплачено компанії {n} кр. Цього тижня більше нічого не винен.",
+ "Nothing owed this week.": "Цього тижня нічого не винен.",
+ "The company froze your licence: clear the quota debt first.": "Компанія заморозила ліцензію: спершу погаси борг за квотою.",
+ "The company office is at any station: dock first.": "Офіс компанії є на будь-якій станції: спершу пристикуйся."
+});

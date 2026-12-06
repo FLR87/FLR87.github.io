@@ -2354,6 +2354,27 @@ I18N.add('ru', {
  "the sky from anywhere, a little more from it, and the sensors see a little farther": "небо отовсюду, чуть больше от него, и сенсоры видят чуть дальше"
 });
 
+// 0.16.0: the company quota
+I18N.add('ru', {
+ "Company quota": "Квота компании",
+ "{#a} cr owed · {#b} days left": "долг {a} кр · осталось {b} дн.",
+ "{#a} cr owed · {#b} days left · debt {#c}": "долг {a} кр · осталось {b} дн. · задолженность {c}",
+ "{#a} cr owed · {#b} days left · licence frozen": "долг {a} кр · осталось {b} дн. · лицензия заморожена",
+ "{#a} cr owed · {#b} days left · debt {#c} · licence frozen": "долг {a} кр · осталось {b} дн. · задолженность {c} · лицензия заморожена",
+ "week {#a} paid · next {#b} cr": "неделя {a} оплачена · дальше {b} кр",
+ "Broke and empty: the company advances {#a} fuel and books {#b} cr on your quota debt.": "Без денег и топлива: компания даёт в долг {a} топлива и записывает {b} кр на твой долг по квоте.",
+ "The company drew its weekly quota: {#a} cr. Week {#b} is covered.": "Компания списала недельную квоту: {a} кр. Неделя {b} закрыта.",
+ "Quota short by {#a} cr: the company booked a debt of {#b} cr with the fine.": "Квоты не хватило на {a} кр: компания записала долг {b} кр со штрафом.",
+ "Quota short by {#a} cr: the company booked a debt of {#b} cr with the fine. Your licence is frozen: no upgrades or rooms until the debt is paid.": "Квоты не хватило на {a} кр: компания записала долг {b} кр со штрафом. Лицензия заморожена: никаких улучшений и комнат, пока долг не погашен.",
+ "The company took back one level of your {x} against the debt ({#n} cr).": "Компания забрала один уровень твоего «{x}» в счёт долга ({n} кр).",
+ "Company quota in {#a} days: {#b} cr owed, {#c} cr to spare in the account.": "Квота компании через {a} дн.: нужно {b} кр, на счету свободных {c} кр.",
+ "Paid {#a} cr to the company. Still owed: {#b} cr.": "Оплачено компании {a} кр. Ещё должен: {b} кр.",
+ "Paid {#n} cr to the company. Nothing owed this week.": "Оплачено компании {n} кр. На этой неделе больше ничего не должен.",
+ "Nothing owed this week.": "На этой неделе ничего не должен.",
+ "The company froze your licence: clear the quota debt first.": "Компания заморозила лицензию: сначала погаси долг по квоте.",
+ "The company office is at any station: dock first.": "Офис компании есть на любой станции: сначала пристыкуйся."
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -4517,4 +4538,25 @@ I18N.add('uk', {
  "heals her": "лікує її",
  "Combat, and the next rest restores more": "Бій, і наступний відпочинок відновлює більше",
  "the sky from anywhere, a little more from it, and the sensors see a little farther": "небо звідусіль, трохи більше від нього, і сенсори бачать трохи далі"
+});
+
+// 0.16.0: the company quota
+I18N.add('uk', {
+ "Company quota": "Квота компанії",
+ "{#a} cr owed · {#b} days left": "борг {a} кр · {b} дн. лишилось",
+ "{#a} cr owed · {#b} days left · debt {#c}": "борг {a} кр · {b} дн. лишилось · заборгованість {c}",
+ "{#a} cr owed · {#b} days left · licence frozen": "борг {a} кр · {b} дн. лишилось · ліцензію заморожено",
+ "{#a} cr owed · {#b} days left · debt {#c} · licence frozen": "борг {a} кр · {b} дн. лишилось · заборгованість {c} · ліцензію заморожено",
+ "week {#a} paid · next {#b} cr": "тиждень {a} сплачено · далі {b} кр",
+ "Broke and empty: the company advances {#a} fuel and books {#b} cr on your quota debt.": "Без грошей і пального: компанія дає в борг {a} палива і записує {b} кр на твій борг за квотою.",
+ "The company drew its weekly quota: {#a} cr. Week {#b} is covered.": "Компанія списала тижневу квоту: {a} кр. Тиждень {b} закрито.",
+ "Quota short by {#a} cr: the company booked a debt of {#b} cr with the fine.": "Квоти не вистачило на {a} кр: компанія записала борг {b} кр зі штрафом.",
+ "Quota short by {#a} cr: the company booked a debt of {#b} cr with the fine. Your licence is frozen: no upgrades or rooms until the debt is paid.": "Квоти не вистачило на {a} кр: компанія записала борг {b} кр зі штрафом. Ліцензію заморожено: жодних покращень чи кімнат, доки борг не сплачено.",
+ "The company took back one level of your {x} against the debt ({#n} cr).": "Компанія забрала один рівень твого «{x}» у рахунок боргу ({n} кр).",
+ "Company quota in {#a} days: {#b} cr owed, {#c} cr to spare in the account.": "Квота компанії через {a} дн.: треба {b} кр, на рахунку вільних {c} кр.",
+ "Paid {#a} cr to the company. Still owed: {#b} cr.": "Сплачено компанії {a} кр. Ще винен: {b} кр.",
+ "Paid {#n} cr to the company. Nothing owed this week.": "Сплачено компанії {n} кр. Цього тижня більше нічого не винен.",
+ "Nothing owed this week.": "Цього тижня нічого не винен.",
+ "The company froze your licence: clear the quota debt first.": "Компанія заморозила ліцензію: спершу погаси борг за квотою.",
+ "The company office is at any station: dock first.": "Офіс компанії є на будь-якій станції: спершу пристикуйся."
 });
