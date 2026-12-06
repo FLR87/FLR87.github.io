@@ -153,7 +153,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 
 ## Step 0 of the power plan (in progress) — the beta page and bot styles
 - The beta: the live site's root now serves `stable/` (0.16.3.256, promoted), and every new build goes to https://flr87.github.io/beta/ with its own save (a copy of the main save on the first open; the main save is never touched), journal, photo queue and map camera; a red BETA mark on top. `node build.js --promote` makes the beta the live game.
-- `tools/sim.js`: bot styles (`SIM_STYLE` careful / rusher / farmer / careless), fight results and lost %, «news» (a buy, a room, a knack, a deeper sector, a find) with the longest gap, an hourly curve. The 30-hour progress map comes next.
+- `tools/sim.js`: bot styles (`SIM_STYLE` careful / rusher / farmer / careless), fight results and lost %, «news» (a buy, a room, a knack, a deeper sector, a find) with the longest gap, an hourly curve. Done: four styles × 15 h (`docs/sim-step0-15h.txt`) and the 30-hour progress map with targets (`docs/PROGRESS.md`), waiting for the owner's approval; then 0.17.0 the ladder.
 
 ## 0.16.3 (build 255) — her outfit picture at full size
 - A tap on the picture in the avatar window opens it full screen at full size (`photoShow('look')` in the photo viewer, `.pview.wide`), with «Save to device»; closed by ✕, a tap outside or Esc (a player asked to enlarge it on a PC). `herLook` now returns `full`.
