@@ -2409,6 +2409,20 @@ I18N.add('ru', {
 "Not while you are using it.": "Не пока вы ею пользуетесь.",
 "That room is not on board.": "Такой комнаты на борту нет."
 });
+I18N.add('ru', {
+"next gun: {x}, {#n} damage": "следующее орудие: {x}, урон {n}",
+"faster drilling each level; +1 ore per cycle from level 3, +2 from level 7": "быстрее бурение с каждым уровнем; +1 руды за цикл с уровня 3, +2 с уровня 7",
+"{#n} cr · levels up to {#n} · {#n} rooms · hull +{#n} · hold +{#n}": "{n} кр · уровни до {n} · комнат: {n} · корпус +{n} · трюм +{n}"
+});
+I18N.add('ru', {
+"twin plasma lance": "сдвоенное плазменное копьё",
+"rail driver": "рельсотрон",
+"heavy rail driver": "тяжёлый рельсотрон",
+"ion cannon": "ионная пушка",
+"heavy ion cannon": "тяжёлая ионная пушка",
+"fusion lance": "термоядерное копьё",
+"nova lance": "копьё «Нова»"
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -4629,4 +4643,18 @@ I18N.add('uk', {
 "Rooms are refitted at a station.": "Кімнати переобладнують на станції.",
 "Not while you are using it.": "Не поки ви нею користуєтесь.",
 "That room is not on board.": "Такої кімнати на борту немає."
+});
+I18N.add('uk', {
+"next gun: {x}, {#n} damage": "наступна гармата: {x}, шкода {n}",
+"faster drilling each level; +1 ore per cycle from level 3, +2 from level 7": "швидше буріння з кожним рівнем; +1 руди за цикл з рівня 3, +2 з рівня 7",
+"{#n} cr · levels up to {#n} · {#n} rooms · hull +{#n} · hold +{#n}": "{n} кр · рівні до {n} · кімнат: {n} · корпус +{n} · трюм +{n}"
+});
+I18N.add('uk', {
+"twin plasma lance": "подвійний плазмовий спис",
+"rail driver": "рейкотрон",
+"heavy rail driver": "важкий рейкотрон",
+"ion cannon": "іонна гармата",
+"heavy ion cannon": "важка іонна гармата",
+"fusion lance": "термоядерний спис",
+"nova lance": "спис «Нова»"
 });

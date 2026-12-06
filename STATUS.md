@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.16.3.255** · her outfit picture opens at full size; a bigger avatar window on a big screen · 2026-12-06
+Build: **0.17.0.259** · tiers and hull classes: a 10-level upgrade ladder, room slots, trade-in, upkeep, live play time (beta) · 2026-12-06
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.0 — tiers, hull classes, the long ladder, room slots (beta; owner 06.12, power plan step 1)
+- Five hull classes T1-T5 (Scout / Prospector / Hauler / Frigate / Cruiser, 0 / 1500 / 5000 / 12000 / 28000 cr, the old hull counts half): upgrade cap 2/4/6/8/10 levels, room slots 1/2/4/5/7, more hull and hold, upkeep ×1-3 on fuel and repairs. Rooms, things and levels move with you.
+- Upgrades go to level 10 (×1.6 a level past 3, gentler effects past 3, 11 guns, the drill +2 ore from level 7). A room can be taken down at a station (half back, a second tap confirms). Old saves: the class follows the highest level; rooms above the slots stay.
+- The live play clock (Ship tab) to compare live and game hours.
+- Sim (`docs/sim-0.17.0.txt`, 13 game h × 4 seeds): careful — class II at ~1.5-2 h, III ~4.5 h, IV ~8 h, the longest gap with nothing new 93 min (was 4.3 h), 0 % lost; farmer gap 109 min. The quota still eats about a third of the income (→ 0.17.4); a rusher on a Scout in sector 6 loses 16 % and sinks into debt (→ 0.17.1 danger warning).
+- Tests: logic 264, companion 114, i18n 14; browser smoke / interior / ship / inventory / i18n / map clean.
 
 ## Step 0 of the power plan (in progress) — the beta page and bot styles
 - The beta: the live site's root now serves `stable/` (0.16.3.256, promoted), and every new build goes to https://flr87.github.io/beta/ with its own save (a copy of the main save on the first open; the main save is never touched), journal, photo queue and map camera; a red BETA mark on top. `node build.js --promote` makes the beta the live game.

@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.0.258';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.0.259';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -3373,7 +3373,7 @@
     weapon:  { name: 'Weapon',      price: [150, 350, 750], what: ['a stronger gun: 9 / 10 / 12 damage'] },
     armor:   { name: 'Hull armor',  price: [120, 300, 600], what: ['+20 max hull'] },
     hold:    { name: 'Cargo hold',  price: [100, 250, 500], what: ['+10 cargo space'] },
-    drill:   { name: 'Drill',       price: [120, 300, 650], what: ['−12% drill time; level 3: +1 ore per cycle'] },
+    drill:   { name: 'Drill',       price: [120, 300, 650], what: ['faster drilling each level; +1 ore per cycle from level 3, +2 from level 7'] },
     scanner: { name: 'Scanner',     price: [80, 200, 450],  what: ['level 1: −25% scan time; level 2: no fuel; level 3: scans each rock on arrival'] },
   };
   const WEAPONS = [{ name: 'mining laser', dmg: 8 }, { name: 'pulse laser', dmg: 9 }, { name: 'heavy laser', dmg: 10 }, { name: 'plasma lance', dmg: 12 },
@@ -3388,10 +3388,10 @@
   const HULL = {
     classes: [
       { name: 'Scout',      price: 0,     cap: 2,  rooms: 1, hull: 0,   cargo: 0,  upkeep: 1 },
-      { name: 'Prospector', price: 2500,  cap: 4,  rooms: 2, hull: 20,  cargo: 10, upkeep: 1.3 },
-      { name: 'Hauler',     price: 9000,  cap: 6,  rooms: 4, hull: 40,  cargo: 25, upkeep: 1.7 },
-      { name: 'Frigate',    price: 25000, cap: 8,  rooms: 5, hull: 70,  cargo: 40, upkeep: 2.2 },
-      { name: 'Cruiser',    price: 60000, cap: 10, rooms: 7, hull: 100, cargo: 60, upkeep: 3 },
+      { name: 'Prospector', price: 1500,  cap: 4,  rooms: 2, hull: 20,  cargo: 10, upkeep: 1.3 },
+      { name: 'Hauler',     price: 5000,  cap: 6,  rooms: 4, hull: 40,  cargo: 25, upkeep: 1.7 },
+      { name: 'Frigate',    price: 12000, cap: 8,  rooms: 5, hull: 70,  cargo: 40, upkeep: 2.2 },
+      { name: 'Cruiser',    price: 28000, cap: 10, rooms: 7, hull: 100, cargo: 60, upkeep: 3 },
     ],
     tradeIn: 0.5,    // the old hull counts for half its price
     roomBack: 0.5,   // a room taken down returns half its price
@@ -3440,7 +3440,8 @@
     const cap = upCap(state);
     return Object.entries(UPGRADES).map(([k, u]) => {
       const lvl = up(state, k), max = Math.max(cap, lvl);   // 0.17.0: the hull class caps the levels (an old save may stand above it)
-      return { key: k, name: u.name, level: lvl, max, top: UP_MAX, capped: lvl >= cap && lvl < UP_MAX, next: lvl < max ? upPrice(k, lvl) : null, nextAny: lvl < UP_MAX ? upPrice(k, lvl) : null, what: u.what[0] };
+      return { key: k, name: u.name, level: lvl, max, top: lvl >= UP_MAX, capped: lvl >= cap && lvl < UP_MAX, next: lvl < max ? upPrice(k, lvl) : null, nextAny: lvl < UP_MAX ? upPrice(k, lvl) : null,
+        what: k === 'weapon' && WEAPONS[lvl + 1] ? `next gun: ${WEAPONS[lvl + 1].name}, ${WEAPONS[lvl + 1].dmg} damage` : u.what[0] };
     });
   }
   // ---------- 0.16.0 (owner 06.12): the corporation's weekly quota — the ship works for a company ----------
