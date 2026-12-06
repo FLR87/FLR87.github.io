@@ -30,10 +30,10 @@ Owner 06.12: at least **15 hours of live play** with something to do all the tim
 
 | Game hours (≈ live hours) | Hull class | Upgrade levels (of 10) | Sectors (threat) | Income per hour | What is new | Her (stage) |
 |---|---|---|---|---|---|---|
-| 0-1 (0-1.5) | I Scout | 0-2 | 0-2 | ×1 | first upgrades and rooms | acquaintances → colleagues |
+| 0-1 (0-1.5) | I Scout | 0-2 | 0-2 | ×1 | first upgrades and rooms | strangers → acquaintances |
 | 1-3 (1.5-4.5) | II Prospector | 2-4 | 2-4 | ×1.6 | rooms, knacks, first modules | friends |
 | 3-5.5 (4.5-8) | III Hauler | 4-6 | 4-7 | ×2.5 | rare modules, named hunters | close |
-| 5.5-8 (8-12) | IV Frigate | 6-8 | 7-10 | ×4 | lairs and leaders deep, epic gear | romance / partners |
+| 5.5-8 (8-12) | IV Frigate | 6-8 | 7-10 | ×4 | lairs and leaders deep, epic gear | close, deeper |
 | 8-10 (12-15) | V Cruiser | 8-10 | 10-14 | ×6 | the best rolls, retirement in sight | devoted (near the end, not at 1/3) |
 | 10+ (15+) | — | — | deeper | — | an open tail for those who stay: endless depth, rolls, her projects | — |
 
