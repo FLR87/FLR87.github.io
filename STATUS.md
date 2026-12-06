@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.15.3.242** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
+Build: **0.15.3.243** · four stats, kits in three places; her prompt is leaner, she sees twice the recent chat and a PC model is told not to repeat itself · 2026-12-05
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -150,6 +150,10 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.15.3 (build 243) — explicit pair photos: no staring at the camera (owner)
+- The photo ask and the picture prompt of an explicit pair: they are absorbed in each other, eyes on each other or closed, faces showing pleasure, never looking at the camera.
+- Tests: 258 logic + 114 companion + 14 i18n; browser `ui.photo` passes.
 
 ## 0.15.3 (build 242) — explicit pair photos: bodies joined (owner: three of five stood apart)
 - `COMFY.couple` 1 (was 0.8), `COMFY.maleWith` 0.4 (was 0.6). The photo ask names the position, who is where and where the bodies are joined, «never two people standing or kneeling apart»; the picture prompt of an explicit pair adds «Their bodies are joined in the act…».
