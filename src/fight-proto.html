@@ -22,6 +22,8 @@ main{max-width:480px;margin:0 auto;padding:10px 12px 24px}
 .intent .ic{font-size:26px;width:34px;text-align:center}.intent b{display:block;font-size:15px}.intent small{color:#e9d3a6;font-size:12px}
 .intent.next{border-style:dashed;border-color:var(--line);background:none;margin-top:6px;opacity:.85}.intent.next .ic{font-size:18px}
 .intent.broken{border-color:var(--good);background:#10261a}
+.hits{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.hits span{font-size:12px;padding:1px 7px;border-radius:9px;border:1px solid #6a5426;background:#1d170b;color:#f3d9a4;font-weight:600}
+.hits span.m{border-color:#7a3d55;background:#24101a;color:#f2b2c6}.hits span.dodged,.hits span.shot{text-decoration:line-through;opacity:.55}.hits span.hull{border-color:var(--bad)}.hits span.blk{border-color:var(--accent);color:var(--accent)}
 .prog{font-size:11.5px;color:var(--warn);margin-top:4px}
 .inc{margin-top:8px;font-size:13px;padding:6px 8px;border-radius:8px;background:#0d1120;border:1px solid var(--line)}
 .inc b.bad{color:var(--bad)}.inc b.ok{color:var(--good)}
@@ -73,37 +75,49 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
   function save() { try { localStorage.setItem('spacedream.fighttest', JSON.stringify(opt)); localStorage.setItem('spacedream.fighttest.stats', JSON.stringify(stats)); } catch (e) {} }
   const bar = (v, m) => `<div class="bar"><i style="width:${Math.max(0, 100 * v / m)}%"></i><span>${v} / ${m}</span></div>`;
   const pips = (n, m, cls) => Array.from({ length: m }, (_, i) => `<i class="${i < n ? cls || 'on' : ''}"></i>`).join('');
-  function intentHtml(t, next, broken) {
+  // each hit as a chip; for this turn's move also what happens to it now (dodged / shot down / on shields / to the hull)
+  function hitsHtml(t, inc) {
+    const chips = t.hits.map((h, i) => { const x = inc && inc.hits[i], fate = x ? x.fate : '';
+      const cls = (h.m ? 'm ' : '') + (fate === 'hull' ? (x.left < x.dmg ? (x.left ? 'hull' : 'blk') : 'hull') : fate);
+      const num = x && x.dmg !== h.dmg ? `<s>${h.dmg}</s> ${x.dmg}` : h.dmg;
+      const tail = fate === 'dodged' ? ' dodged' : fate === 'shot' ? ' shot down' : fate === 'hull' && x.left < x.dmg ? (x.left ? ` → ${x.left}` : ' blocked') : '';
+      return `<span class="${cls}">${h.m ? '🚀' : '💥'} ${num}${tail}</span>`; });
+    if (t.block) chips.push(`<span class="blk">🛡️ ${t.block}</span>`);
+    return chips.length ? `<div class="hits">${chips.join('')}</div>` : '';
+  }
+  function intentHtml(t, next, broken, inc) {
     if (!t) return '';
-    return `<div class="intent${next ? ' next' : ''}${broken ? ' broken' : ''}"><div class="ic">${ICON[t.icon] || '❔'}</div><div>${next ? '<small>Next turn</small>' : ''}<b>${t.title}</b><small>${broken ? 'Broken: it will not happen.' : t.hint}</small></div></div>`;
+    return `<div class="intent${next ? ' next' : ''}${broken ? ' broken' : ''}"><div class="ic">${ICON[t.icon] || '❔'}</div><div style="flex:1">${next ? '<small>Next turn</small>' : ''}<b>${t.title}</b>${hitsHtml(t, inc)}<small>${broken ? 'Broken: it will not happen.' : t.hint}</small></div></div>`;
   }
   function render() {
     const v = FX.view(f), y = v.you, o = v.foe, inc = v.incoming;
     let incTxt;
-    if (!f.intent || ['charge', 'close', 'flee'].includes(f.intent.k)) incTxt = f.intent && f.intent.k === 'flee' ? (inc.broken ? '<b class="ok">Their drive is jammed.</b>' : '<b class="bad">They escape at the end of the turn.</b>') : 'No attack on us this turn.';
-    else if (inc.dodged) incTxt = '<b class="ok">Dodged:</b> the hard burn takes it.';
-    else incTxt = `Their move: <b class="${inc.hull ? 'bad' : 'ok'}">${inc.hull} to the hull</b>` + (inc.blocked ? `, ${inc.blocked} stopped` : '') + '.';
+    if (f.intent && f.intent.k === 'flee') incTxt = inc.broken ? '<b class="ok">Their drive is jammed.</b>' : '<b class="bad">They escape at the end of the turn.</b>';
+    else if (!f.intent || !f.intent.hits.length) incTxt = 'No hits on us this turn.';
+    else incTxt = `Their move: <b class="${inc.hull ? 'bad' : 'ok'}">${inc.hull} to the hull</b>` + [inc.dodged && `${inc.dodged} dodged`, inc.shot && `${inc.shot} shot down`, inc.blocked && `${inc.blocked} on shields`].filter(Boolean).map(x => ', ' + x).join('') + '.';
     app.innerHTML = `
       <div class="top"><b>Fight test</b><span>turn ${v.turn}</span><span class="sp"></span><span>${v.diff}</span><span>W ${stats.won} · L ${stats.lost}</span></div>
       <div class="box foe"><div class="row"><div style="flex:1"><div class="nm">${o.name}</div><div class="ds">${o.desc}</div></div>${o.block ? `<div class="blk">🛡️ ${o.block}</div>` : ''}${o.close ? '<div class="blk" style="color:var(--warn)">close</div>' : ''}</div>
         ${bar(o.hull, o.hullMax)}
-        ${intentHtml(v.intent, false, inc.broken)}
+        ${intentHtml(v.intent, false, inc.broken, inc)}
         ${v.breakAt && !inc.broken ? `<div class="prog">Damage dealt this turn: ${v.breakAt.done} / ${v.breakAt.need}</div>` : ''}
         ${v.next ? intentHtml(v.next, true) : ''}
       </div>
-      <div class="box" id="you"><div class="row"><div class="nm" style="flex:1">Our ship</div>${y.block ? `<div class="blk">🛡️ ${y.block}</div>` : ''}${y.dodge ? '<div class="blk">↯ dodge</div>' : ''}${y.intercept ? `<div class="blk">drones ${y.intercept}</div>` : ''}</div>
+      <div class="box" id="you"><div class="row"><div class="nm" style="flex:1">Our ship</div>${y.block ? `<div class="blk">🛡️ ${y.block}</div>` : ''}${y.dodge ? '<div class="blk">↯ burn</div>' : ''}${y.drones ? `<div class="blk">drones ${y.drones}</div>` : ''}${y.weak ? `<div class="blk" style="color:var(--warn)">weak spot +${y.weak}</div>` : ''}</div>
         ${bar(y.hull, y.hullMax)}
         <div class="stats"><div class="pips">Energy ${pips(y.energy, 3)}</div><div class="pips heat">Heat ${pips(y.heat, y.heatMax, y.heat >= y.heatMax - 1 ? 'hot' : 'on')}</div></div>
         <div class="inc">${incTxt}</div>
       </div>
-      <div class="hand">${v.hand.map(c => `<button class="card${c.her ? ' her' : ''}${c.ok ? '' : ' off'}" data-i="${c.i}" title="${c.ok ? '' : c.reason}"><span class="c">${c.cost}</span>${c.her ? '<span class="who">Lyra</span>' : ''}<b>${c.name}</b><small>${c.text}</small></button>`).join('')}</div>
+      <div class="hand">${v.hand.map(c => `<button class="card${c.her ? ' her' : ''}${c.ok ? '' : ' off'}" data-i="${c.i}" title="${c.ok ? '' : c.reason}"><span class="c">${c.cost}</span>${c.her ? '<span class="who">Lyra</span>' : ''}<b>${c.name}${c.now != null && c.now !== c.dmg ? ` <span style="color:var(--warn)">${c.now}</span>` : ''}</b><small>${c.text}</small></button>`).join('')}</div>
       <div class="deck">draw ${v.draw} · discard ${v.discard}</div>
       <div class="acts"><button class="b primary" id="end">End turn</button><button class="b" id="spool" ${v.canSpool ? '' : 'disabled'}>Jump out (2)</button></div>
       <div class="box log">${v.log.map(l => `<div>${l}</div>`).join('')}</div>
       <details class="box"><summary>How it works</summary><ul>
         <li>Each turn: 3 energy, 5 cards. Unplayed cards go to the discard; the deck reshuffles.</li>
         <li>The yellow box is what the enemy does <b>this</b> turn, after you press End turn. The line under our ship says what it will cost us right now.</li>
-        <li>Volley: shields. Missiles go through shields: drones or a hard burn. Charging: deal ${FX.FIGHT.breakAt} damage this turn or jam it, else a heavy shot next turn. Ram: hard burn. Their shields up: shooting is wasted, defend or repair. Breaking off: finish it or jam it.</li>
+        <li>Their move is a list of hits (💥 shots, 🚀 missiles). Shots: shields. Missiles go through shields: drones shoot down two. A hard burn dodges only the biggest single hit, and only before you fire (the guns then do half): good against a ram or a heavy shot, poor against a burst.</li>
+        <li>Charging: deal ${FX.FIGHT.breakAt} damage this turn or jam it, else a heavy shot next turn. Their shields up: jam drops them, or hold fire. Breaking off: finish it or jam its drive.</li>
+        <li>Scan: see their next move, guns +3 this turn, draw 1.</li>
         <li>Guns heat up. At ${FX.FIGHT.heatMax} heat they overheat: −1 energy next turn. Heat drops by 1 each turn.</li>
         <li>Shields (block) last one turn.</li>
         <li>Lyra's cards (purple) are hers. In the next step her stress and her will come in.</li>
