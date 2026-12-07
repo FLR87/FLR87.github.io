@@ -969,12 +969,14 @@
   // 0.17.9 (fix, a player's ask 07.12: «that bikini is awful, let me write my own»): the player may describe the top and
   // the bottom of the reference outfit; an empty one stays the bikini piece of the chosen colour. It is the base of every
   // later picture, so it stays modest on every provider: the looks checks plus no sexual words.
+  // underwear is fine (bikini level); nothing see-through, which would show more than a bikini on any provider
+  const SHEER = /\b(sheer|see-?through|transparent|translucent|mesh|fishnet|crotchless|cupless|open-?cup|pasties)\b|прозор|напівпрозор|полупрозрач|прозрач|сітчаст|сітк|сетчат|сетк/iu;
   function refWearOf(c, color) {
     const col = PIC.colors[color] || PIC.colors.black;
     const one = k => String((c && c[k]) || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS[k]);
     const top = one('refTop'), bottom = one('refBottom');
     if (!top && !bottom) return { ok: true, text: '' };
-    for (const t of [top, bottom]) if (t && (MINOR_EN.test(t) || MINOR_CYR.test(t) || HARD.test(t) || SEXUAL_EN.test(t) || SEXUAL_CYR.test(t) || !checkText(t).ok))
+    for (const t of [top, bottom]) if (t && (MINOR_EN.test(t) || MINOR_CYR.test(t) || HARD.test(t) || SEXUAL_EN.test(t) || SEXUAL_CYR.test(t) || SHEER.test(t) || !checkText(t).ok))
       return { ok: false, why: 'The reference outfit must be ordinary clothing.' };
     return { ok: true, text: `on top ${top || `a simple ${col} bikini top`}, below ${bottom || `simple ${col} bikini bottoms`}` };
   }

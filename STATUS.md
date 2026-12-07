@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.9.290** · fix: her own top and bottom for the reference picture (beta) · 2026-12-07
+Build: **0.17.9.291** · fix: reference top / bottom: underwear yes, see-through no (beta) · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -155,7 +155,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 # History (newest first)
 
 ## 0.17.9 (fix) · her own top and bottom for the reference · 2026-12-07
-A player found the reference bikini ugly and wanted to describe their own. Comms → Character → «Or describe your own»: two fields, top and bottom (`character.refTop` / `refBottom`, 120 chars); an empty one stays the bikini piece of the chosen colour. `refWearOf` (companion) feeds `picPrompt` / `dressPrompt`; the text passes the looks checks and no sexual words on any provider (it is the base of every picture). `nudePrompt` says «take off everything she wears». Tests 273 / 119 / 16, ui.picture checks the prompt.
+A player found the reference bikini ugly and wanted to describe their own. Comms → Character → «Or describe your own»: two fields, top and bottom (`character.refTop` / `refBottom`, 120 chars); an empty one stays the bikini piece of the chosen colour. `refWearOf` (companion) feeds `picPrompt` / `dressPrompt`; the text passes the looks checks and no sexual words on any provider (it is the base of every picture). `nudePrompt` says «take off everything she wears». Plain underwear passes; see-through / mesh words (`SHEER`) are refused (bikini level on every provider). Tests 273 / 119 / 16, ui.picture checks the prompt.
 
 ## 0.17.9 (fix) · the conversation language follows the interface · 2026-12-07
 Owner: Zoya spoke Ukrainian but wrote her *actions* in English. A new game's conversation language was 'English', so the prompt's language rule told the model to narrate in English. Now `langFollow` (ui-companion) keeps `settings.lang` on the interface language (`I18N.CHAT`) until the player saves a different one (`settings.langSet`); older saves (no `langV`) with the default English follow too. Tests 273 / 118 / 16, ui.companion, ui.i18n pass.

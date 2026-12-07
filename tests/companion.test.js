@@ -1107,6 +1107,8 @@ test('0.17.9: the player describes the reference top and bottom; empty stays the
   assert.strictEqual(C.picPrompt(Object.assign({}, c, { refTop: 'nothing, topless and nude' }), 'red').ok, false);
   assert.strictEqual(C.dressPrompt(Object.assign({}, c, { refBottom: 'a schoolgirl skirt' }), 'red').ok, false);
   assert.ok(/simple red bikini/.test(C.picPrompt(C.defaultCharacter(), 'red').prompt), 'empty = the bikini');
+  assert.ok(C.picPrompt(Object.assign({}, c, { refTop: 'a black lace bra', refBottom: 'black lace panties' }), 'red').ok, 'plain underwear is fine');
+  for (const t of ['a sheer see-through bra', 'прозорий бюстгальтер', 'a fishnet top']) assert.strictEqual(C.picPrompt(Object.assign({}, c, { refTop: t }), 'red').ok, false, t);
 });
 test('0.13.1: her looks go to the model and to her pictures; the picture prompt is adult and neutral', async () => {
   const c = C.defaultCharacter();
