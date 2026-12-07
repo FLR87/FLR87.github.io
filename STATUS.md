@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.11.295** · activity cards say what they may raise (beta) · 2026-12-07
+Build: **0.17.12.296** · a player who never talks still reaches devoted (beta) · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.12 · the slow insurance trimmed · 2026-12-07
+Owner agreed: the old `BOND` wait (close 5 h, devoted 15 h of game time) almost never caught a player who never talks, so 2 of 15 no-talk runs never reached devoted. Now close 3 h, devoted 6 h: every no-talk run reaches devoted by ~8 game h (~32 real h); the usual runs are unchanged (moments lead; talks still ~1-1.5 game h faster). `docs/sim-0.17.12.txt`. Tests unchanged: logic 275, companion 119, i18n 16.
 
 ## 0.17.11 · what an activity may raise · 2026-12-07
 Owner: time is money now, so a player wants to know what an action gives. `actGainRaw` (one formula, also used by `finishActivity`) and `actGain` (the daily cap counted, the kind of shared moment); `activitiesView().list[].gain`; the card shows «affinity +2 · shared moment: quiet time», or «today's limit: trust». Grid sim of characters × styles in `docs/sim-0.17.10.txt`. Tests 275 / 119 / 16.

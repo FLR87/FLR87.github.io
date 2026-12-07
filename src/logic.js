@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.11';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.12';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -698,7 +698,7 @@
   const STAGES = ['strangers', 'acquaintances', 'friends', 'close', 'devoted'];
   // 0.17.6: closeness takes time. A stage up needs the scales AND this much game time together since the last stage up
   // (time moves only while the ship works). The scales say «she is ready», the time sets the pace (~20 game hours to devoted).
-  const BOND = { acquaintances: 0, friends: 1800, close: 5 * 3600, devoted: 15 * 3600 };
+  const BOND = { acquaintances: 0, friends: 1800, close: 3 * 3600, devoted: 6 * 3600 };
   function bondWait(state, stage) {
     const c = state.companion;
     return Math.max(0, (BOND[stage] || 0) - (state.time - (c.stageAt || 0)));

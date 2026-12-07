@@ -1,0 +1,8 @@
+0.17.12 — BOND (insurance for a player who never talks): close 3 h, devoted 6 h (was 5 h / 15 h)
+node tools/sim.js 9 3, SIM_STYLE=careful SIM_CHAT=0, devoted at game hour; before = docs/sim-0.17.10.txt grid
+  dex: [["friends",[0.6,0.3,0.4]],["close",[2.7,2.2,4.4]],["devoted",[4.5,4,7.8]]]
+  lyra: [["friends",[0.4,0.4,0.4]],["close",[3.9,1.9,2.5]],["devoted",[7.9,4.2,4.7]]]
+  mira: [["friends",[0.6,0.3,0.3]],["close",[2.1,2,2.5]],["devoted",[3.9,3.7,6.1]]]
+  vera: [["friends",[0.4,0.4,0.5]],["close",[2.5,2.1,2.3]],["devoted",[4.8,4.5,4.6]]]
+  zoya: [["friends",[0.6,0.3,0.3]],["close",[2.3,2.2,3.7]],["devoted",[4,3.9,5.6]]]
+Before: dex D[4.5,4,null], lyra D[null,4.2,4.7]; now every run reaches devoted by ~8 game h (~32 real h). Others unchanged: moments still lead, talks still ~1-1.5 game h faster.
