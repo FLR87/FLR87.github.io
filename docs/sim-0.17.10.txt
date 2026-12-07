@@ -13,3 +13,31 @@ Stage reached at game hour (3 seeds):
 At ~4 real hours a game hour: devoted ~13 real h with talks, ~15-17 without. Floors bind with talks
 (MOMENT.floor 1200 / 3600 / 7200 × her openness pace); without talks the moments do.
 SIM_MOM=1 prints her moments at each stage, SIM_COND=1 her condition every 15 game min.
+
+Characters × styles (node tools/sim.js 7 3, SIM_CHAR / SIM_STYLE / SIM_CHAT), devoted at game hour:
+  dex-careful-0 | [F[0.6,0.3,0.4] C[2.7,2.2,4.4] D[4.5,4,null]] | "cr":1312,"earned":86611,"sector":5,"cls":4 | lost % 2
+  dex-careful-3 | [F[0.3,0.3,0.3] C[1.2,1.2,1.3] D[3,2.9,3]] | "cr":1069,"earned":80103,"sector":5,"cls":4 | lost % 3
+  dex-careless-3 | [F[0.3,0.3,0.3] C[1.2,1.2,1.2] D[3,2.9,3]] | "cr":847,"earned":68771,"sector":5,"cls":3.3 | lost % 6
+  dex-farmer-3 | [F[0.3,0.3,0.3] C[1.2,1.2,1.3] D[3,3,3]] | "cr":1749,"earned":67553,"sector":3,"cls":3.7 | lost % 0
+  dex-rusher-3 | [F[0.3,0.3,0.3] C[1.2,1.2,1.2] D[3,2.9,3]] | "cr":67,"earned":31333,"sector":6,"cls":1.3 | lost % 57
+  lyra-careful-0 | [F[0.4,0.4,0.4] C[3.9,1.9,2.5] D[null,4.2,4.7]] | "cr":1446,"earned":80394,"sector":5,"cls":3.7 | lost % 2
+  lyra-careful-3 | [F[0.4,0.4,0.4] C[1.5,1.5,1.5] D[3.7,3.8,3.8]] | "cr":1311,"earned":109680,"sector":7,"cls":4.7 | lost % 1
+  lyra-careless-3 | [F[0.4,0.4,0.4] C[1.5,1.5,1.5] D[3.8,3.8,3.7]] | "cr":1940,"earned":100978,"sector":6,"cls":4.7 | lost % 1
+  lyra-farmer-3 | [F[0.4,0.4,0.4] C[1.5,1.5,1.5] D[3.7,3.7,3.7]] | "cr":1574,"earned":61001,"sector":3,"cls":3.7 | lost % 0
+  lyra-rusher-3 | [F[0.4,0.4,0.4] C[1.5,1.5,1.5] D[3.7,3.7,3.8]] | "cr":755,"earned":53995,"sector":6,"cls":2 | lost % 43
+  mira-careful-0 | [F[0.6,0.3,0.3] C[2.1,2,2.5] D[3.9,3.7,6.1]] | "cr":1599,"earned":73480,"sector":5,"cls":3.3 | lost % 2
+  mira-careful-3 | [F[0.3,0.3,0.3] C[1.2,1.2,1.2] D[3,3,2.9]] | "cr":822,"earned":84133,"sector":6,"cls":3.7 | lost % 2
+  mira-careless-3 | [F[0.3,0.3,0.3] C[1.2,1.2,1.2] D[3,2.9,2.9]] | "cr":1464,"earned":85552,"sector":5,"cls":4 | lost % 2
+  mira-farmer-3 | [F[0.3,0.3,0.3] C[1.2,1.2,1.2] D[3,2.9,2.9]] | "cr":3052,"earned":56447,"sector":3,"cls":3.3 | lost % 0
+  mira-rusher-3 | [F[0.3,0.3,0.3] C[1.2,1.2,1.3] D[3,2.9,3]] | "cr":796,"earned":45157,"sector":6,"cls":2 | lost % 40
+  vera-careful-0 | [F[0.4,0.4,0.5] C[2.5,2.1,2.3] D[4.8,4.5,4.6]] | "cr":1403,"earned":67535,"sector":4,"cls":3.3 | lost % 2
+  vera-careful-3 | [F[0.4,0.4,0.4] C[1.6,1.6,1.6] D[3.9,3.9,3.9]] | "cr":1773,"earned":86803,"sector":5,"cls":4 | lost % 0
+  vera-careless-3 | [F[0.4,0.4,0.4] C[1.6,1.6,1.6] D[3.9,4,4]] | "cr":1796,"earned":78269,"sector":5,"cls":3.3 | lost % 2
+  vera-farmer-3 | [F[0.4,0.4,0.4] C[1.6,1.6,1.6] D[3.9,3.9,3.9]] | "cr":3004,"earned":59456,"sector":3,"cls":3.3 | lost % 0
+  vera-rusher-3 | [F[0.4,0.4,0.4] C[1.6,1.6,1.6] D[3.9,3.9,3.9]] | "cr":504,"earned":44501,"sector":7,"cls":1.7 | lost % 56
+  zoya-careful-0 | [F[0.6,0.3,0.3] C[2.3,2.2,3.7] D[4,3.9,5.6]] | "cr":1267,"earned":93380,"sector":5,"cls":4.3 | lost % 1
+  zoya-careful-3 | [F[0.3,0.3,0.3] C[1.2,1.1,1.1] D[2.8,2.7,2.7]] | "cr":948,"earned":85825,"sector":6,"cls":3.7 | lost % 2
+  zoya-careless-3 | [F[0.3,0.3,0.3] C[1.2,1.1,1.1] D[2.8,2.8,2.7]] | "cr":851,"earned":103869,"sector":7,"cls":4.3 | lost % 2
+  zoya-farmer-3 | [F[0.3,0.3,0.3] C[1.2,1.1,1.1] D[2.8,2.8,2.8]] | "cr":1606,"earned":88864,"sector":5,"cls":4 | lost % 0
+  zoya-rusher-3 | [F[0.3,0.3,0.3] C[1.2,1.1,1.2] D[2.8,2.7,2.9]] | "cr":255,"earned":45551,"sector":7,"cls":2.3 | lost % 51
+  
