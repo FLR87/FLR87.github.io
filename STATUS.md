@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.2.310** · save slots: several games side by side, each with its own journal and photo album (beta); stable = 0.17.13.300 · 2026-12-07
+Build: **0.18.2.311** · save slots: several games side by side, each with its own journal and photo album; the AI settings follow every game (beta); stable = 0.17.13.300 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.18.2 (fix) · the AI settings follow every game · 2026-12-07
+Owner: tired of setting the AI up again and again. The AI settings (provider, models, limits, 18+, pictures…) lived in each save, so a new game started on the stub with 18+ off. Now `carrySettings` gives every game opened here the settings in use: a new game, a game loaded from the list, an imported save. Her memory, her card and everything of the game stay the game's own. `ui.slots` checks all three ways and a fresh memory in a new game.
 
 ## 0.18.2 · save slots · 2026-12-07
 Owner: after the albums, save slots. Settings → «Games» (it replaces «New game», which used to wipe the save): the game open now on top, then every other kept game as a card (name, day, sector, credits, hull class, when saved) with Load and Delete (twice). «Start new game» no longer wipes: the game open now goes into the list whole (save + journal). Load puts this game aside, swaps the chosen one in and reloads the page. Delete removes that save only; its photos stay under «Other games» in the gallery. Importing a save of another game also keeps this one in the list; importing a copy of a kept game replaces the kept copy. Up to 8 kept games; if the browser has no room (localStorage), nothing is replaced and the card says so. Logic `saveSummary(state)` gives the card; the UI keeps `spacedream.slots` (the cards) and `spacedream.slot.<gameId>` (each game whole); the beta has its own (`BETA_KEYS`). While switching, `slotGone` stops every save so the old game is not written over the new one at unload. Tests: logic 277, companion 120, i18n 16; new `ui.slots` (new game keeps the old, Load brings save and journal back, Delete asks twice and keeps the photo, import keeps the game before), `ui.smoke`, `ui.fold`, `ui.photo`, `ui.photoq`, `ui.i18n`, `ui.inventory` pass.

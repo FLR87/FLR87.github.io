@@ -375,10 +375,10 @@ td,th{padding:4px 3px}
     <button data-view="settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-icon="settings"></svg>Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.18.2.309"></script>
-<script src="logic.js?v=0.18.2.309"></script>
-<script src="companion.js?v=0.18.2.309"></script>
-<script src="avatar.js?v=0.18.2.309"></script>
+<script src="i18n.js?v=0.18.2.310"></script>
+<script src="logic.js?v=0.18.2.310"></script>
+<script src="companion.js?v=0.18.2.310"></script>
+<script src="avatar.js?v=0.18.2.310"></script>
 <script>
 (function () {
 'use strict';
@@ -431,15 +431,18 @@ function slotStash() {
   } catch (e) { try { localStorage.removeItem(SLOT_KEY + '.' + id); } catch (_) {} return false; }
 }
 function slotDrop(id) { try { localStorage.removeItem(SLOT_KEY + '.' + id); slotsWrite(slotsRead().filter(x => x.id !== id)); } catch (e) {} }
+// 0.18.2 (owner): the AI settings (provider, models, limits, 18+, pictures…) are this player's setup, not a game's: every game
+// opened here (new, loaded from the list, imported) takes the ones in use now
+function carrySettings(next, from) { if (next && next.companion && from) next.companion.settings = Object.assign({}, next.companion.settings, clone(from)); return next; }
 const NO_ROOM = 'No room in the browser to keep this game aside. Delete a saved game or export this one first.';
 function slotOpen(id) {
   let rec = null; try { rec = JSON.parse(localStorage.getItem(SLOT_KEY + '.' + id) || 'null'); } catch (e) {}
   if (!rec || !rec.save) { slotDrop(id); whyEl().textContent = 'That save is gone.'; renderSettings(); return; }
-  try { SD.deserialize(rec.save); } catch (e) { whyEl().textContent = 'That save cannot be read.'; return; }
+  let next; try { next = carrySettings(SD.deserialize(rec.save), cs().settings); } catch (e) { whyEl().textContent = 'That save cannot be read.'; return; }
   if (!slotStash()) { whyEl().textContent = NO_ROOM; return; }
   slotGone = true;
   try {
-    localStorage.setItem(SAVE_KEY, rec.save);
+    localStorage.setItem(SAVE_KEY, SD.serialize(next));
     if (rec.journal) localStorage.setItem(JOURNAL_KEY, rec.journal); else localStorage.removeItem(JOURNAL_KEY);
     slotDrop(id);
   } catch (e) { slotGone = false; whyEl().textContent = 'Switching failed: ' + e.message; return; }
@@ -1848,7 +1851,7 @@ function renderSettings() {
 }
 function importText(text) {
   try {
-    const next = SD.deserialize(String(text).trim());
+    const next = carrySettings(SD.deserialize(String(text).trim()), cs().settings);
     if (next.gameId !== state.gameId && !slotStash()) { whyEl().textContent = NO_ROOM; return; }   // 0.18.2: another game: this one goes into the list
     slotDrop(next.gameId);   // the imported copy replaces a stored copy of the same game
     state = next; ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }
@@ -1881,7 +1884,8 @@ function newGame() {
   if (!confirmNew) { confirmNew = true; whyEl().textContent = 'Tap again to start a new game. This one stays in the list.'; setTimeout(() => confirmNew = false, 4000); return; }
   confirmNew = false;
   if (!slotStash()) { whyEl().textContent = NO_ROOM; return; }   // 0.18.2: the game open now goes into the list, whole
-  state = SD.newGame(); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('New game started.'); say('Fresh start. New ship smell. Where to first?'); setView('map');
+  const keep = cs().settings;
+  state = carrySettings(SD.newGame(), keep); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('New game started.'); say('Fresh start. New ship smell. Where to first?'); setView('map');
 }
 
 function render() {
