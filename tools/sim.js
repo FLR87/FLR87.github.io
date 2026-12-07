@@ -33,10 +33,13 @@ function play(seed) {
   const news = what => R.news.push([Math.round(s.time / 60), what]);   // something new for the player: a buy, a room, a knack, a deeper sector, a find to wear
   const END = HOURS * 3600;
   const CHAT = process.env.SIM_CHAT === undefined ? 3 : +process.env.SIM_CHAT;
-  const run = secs => { const ev = []; for (let i = 0; i < secs * 4 && s.act && !s.encounter; i++) ev.push(...S.tick(s, 0.25)); return ev; };
+  // 0.17.10: the page hands every event to her (recordEvents: moments, wants, promises); the bot does the same (SIM_REC=0: off)
+  const REC = process.env.SIM_REC !== '0', rec = ev => { if (REC && ev && ev.length && S.recordEvents) S.recordEvents(s, ev); return ev; };
+  const run = secs => { const ev = []; for (let i = 0; i < secs * 4 && s.act && !s.encounter; i++) ev.push(...S.tick(s, 0.25)); return rec(ev); };
   // track inventory and credit flows of one call
   function T(kind, fn) {
     const a = invCount(S, s), c = s.credits, r = fn(), b = invCount(S, s), dc = s.credits - c;
+    if (r && Array.isArray(r.events)) rec(r.events);
     if (dc > 0) sum(R.earn, kind, dc); else if (dc < 0) sum(R.spend, kind, -dc);
     for (const k of new Set(Object.keys(a).concat(Object.keys(b)))) {
       const d = (b[k] || 0) - (a[k] || 0); if (!d) continue;
@@ -223,11 +226,12 @@ function play(seed) {
   let guard = 0, lastT = -1, same = 0;
   while (s.time < END && guard++ < 20000) {
     if (s.time === lastT) { if (++same > 40) { R.stuck++; if (process.env.SIMDBG) console.error('stuck time', JSON.stringify({ enc: s.encounter && s.encounter.stage, act: s.act && s.act.type, sortie: !!s.sortie, loc: s.loc, cr: s.credits, hull: Math.round(s.ship.hull), hmax: S.hullMax(s), fuel: Math.round(s.ship.fuel), o2: s.ship.o2, cargo: S.cargoUsed(s), cmax: s.ship.cargoMax })); s.encounter = null; s.act = null; s.sortie = null; same = 0; } } else { same = 0; lastT = s.time; }
+    if (process.env.SIM_COND && Math.floor(s.time / 900) !== R.condQ) { R.condQ = Math.floor(s.time / 900); console.error('cond', R.condQ * 15, JSON.stringify(s.companion.cond), JSON.stringify(s.companion.injury || null), (s.stats || {}).mined, s.act && s.act.type, s.credits, s.sector, s.companion.stage, s.course ? "course" : "", s.ship.up ? JSON.stringify(s.ship.up) : ""); }
     if (s.time >= (R.hourly.length + 1) * 3600) { const e = Object.values(R.earn).reduce((t, x) => t + x, 0); R.hourly.push({ h: R.hourly.length + 1, cr: s.credits, earned: Math.round(e), sector: s.sector, cls: s.ship.cls || 1, levels: Object.values(s.ship.up || {}).reduce((t, x) => t + x, 0), rooms: Object.keys(s.ship.rooms || {}).length, fights: R.shipFights || 0, lost: (R.fightRes || {}).lost || 0, repair: Math.round(R.spend.repair || 0), fuel: Math.round(R.spend.fuel || 0), quota: Math.round(R.spend.quota || 0), hunter: R.hunter || 0, stuck: R.stuck || 0 }); }
     if (s.sector > (R.maxSector || 0)) { R.maxSector = s.sector; news('sector:' + s.sector); }
     // 0.17.6: a warm talker — SIM_CHAT replies a game day, each +2 trust / affinity / intimacy as the model may give (0 = no chat)
     { const day = Math.floor(s.time / S.REL.gameDay); if (CHAT && day !== R.chatDay) { R.chatDay = day; for (let i = 0; i < CHAT; i++) S.applyCompanionMeta(s, { rel: { trust: 2, affinity: 2, intimacy: 2 } }); }
-      R.stages = R.stages || {}; if (!(s.companion.stage in R.stages)) R.stages[s.companion.stage] = Math.round(s.time / 60); }
+      R.stages = R.stages || {}; if (!(s.companion.stage in R.stages)) R.stages[s.companion.stage] = Math.round(s.time / 60); if (process.env.SIM_MOM && !(s.companion.stage + 'm' in R.stages)) { R.stages[s.companion.stage + 'm'] = 1; console.error('stage', s.companion.stage, Math.round(s.time/60), JSON.stringify(s.companion.moments)); } }
     { const nf = S.items(s).filter(x => x.origin === 'found' && /^(wear|craft|gear)/.test(x.def || '') || (x.origin === 'found' && x.en)).length; if (nf > (R.finds || 0)) { R.finds = nf; news('find'); } }
     if (s.encounter) { encounter(); continue; }
     if (s.sortie) { sortie(); if (s.sortie) { T('sortie', () => S.sortieAct(s, 'back')); } continue; }

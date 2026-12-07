@@ -2923,6 +2923,20 @@ I18N.add('ru', {
   "Bottom, e.g. grey high-waisted shorts": "Низ, напр. серые шорты с высокой талией",
   "The reference outfit must be ordinary clothing.": "Одежда для референса должна быть обычной одеждой."
 });
+I18N.add('ru', {
+  "shared moments {#a}/{#b}": "общие моменты {a}/{b}",
+  "moment|danger": "опасность",
+  "moment|care": "забота",
+  "moment|quiet time": "тихое время",
+  "moment|new places": "новые места",
+  "moment|being heard": "услышана",
+  "moment|work together": "общая работа",
+  "moment|closeness": "близость",
+  "moment|open talks": "откровенные разговоры"
+});
+I18N.add('ru@m', {
+  "moment|being heard": "услышан"
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -5600,4 +5614,18 @@ I18N.add('uk', {
   "Top, e.g. a black sports crop top": "Верх, напр. чорний спортивний кроп-топ",
   "Bottom, e.g. grey high-waisted shorts": "Низ, напр. сірі шорти з високою талією",
   "The reference outfit must be ordinary clothing.": "Одяг для референсу має бути звичайним одягом."
+});
+I18N.add('uk', {
+  "shared moments {#a}/{#b}": "спільні моменти {a}/{b}",
+  "moment|danger": "небезпека",
+  "moment|care": "турбота",
+  "moment|quiet time": "тихий час",
+  "moment|new places": "нові місця",
+  "moment|being heard": "почута",
+  "moment|work together": "спільна праця",
+  "moment|closeness": "близькість",
+  "moment|open talks": "щирі розмови"
+});
+I18N.add('uk@m', {
+  "moment|being heard": "почутий"
 });

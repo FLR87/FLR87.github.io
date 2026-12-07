@@ -5217,6 +5217,42 @@ test('0.17.5b: broke at a station with a weak hull, the company patches it to 60
   assert.ok(Math.abs(SD.repairPrice(a) / SD.repairPrice(b) - Math.sqrt(SD.HULL.classes[3].upkeep)) < 0.01, 'the square root of the upkeep');
 });
 
+test('0.17.10: closeness grows from shared moments of different kinds; the card weighs them; hurts take one back; the long wait stays as insurance', () => {
+  const s = SD.newGame(71); SD.drainEvents(s);
+  const c = s.companion, r = c.rel;
+  Object.assign(r, { trust: 100, affinity: 100, intimacy: 100 });
+  // the facts of the game map to kinds; words and returned gifts do not
+  SD.recordEvents(s, [{ type: 'encounterEnd', kind: 'pirates', fight: { result: 'won' }, lines: [], relLines: [] }]);
+  SD.recordEvents(s, [{ type: 'gift', item: 'coffee', name: 'Coffee', tags: ['food'], relLines: [] }, { type: 'gift', itemId: 1, name: 'x', tags: [], returned: true, relLines: [] }]);
+  const m = SD.moments(s);
+  assert.ok(m.pts.danger >= 1 && m.pts.care >= 1 && !m.pts.rest);
+  // a stage needs the floor of time AND enough different kinds
+  s.time = 600; SD.updateStage(s); assert.strictEqual(c.stage, 'acquaintances', 'before the floor');
+  s.time = SD.MOMENT.floor.friends * 1.3; SD.updateStage(s); assert.strictEqual(c.stage, 'acquaintances', 'one point a kind is not yet a moment');
+  SD.addMoment(s, 'danger', 1); SD.addMoment(s, 'care', 1); SD.updateStage(s);
+  assert.strictEqual(c.stage, 'friends', 'two kinds held after the floor: friends');
+  assert.deepStrictEqual(SD.moments(s).pts, {}, 'fresh moments for the next stage');
+  assert.ok(SD.moments(s).log.length >= 2);
+  // the same kind again and again does not open the next stage
+  s.time += SD.MOMENT.floor.close * 1.3;
+  for (let i = 0; i < 10; i++) SD.addMoment(s, 'danger', 1);
+  SD.updateStage(s); assert.strictEqual(c.stage, 'friends', 'one kind, however much');
+  const b = SD.bondView(s); assert.ok(b.moments.have === 1 && b.moments.need === 3 && !b.open && b.wait === 0);
+  // a hurt takes a point back from the strongest kind
+  const before = SD.moments(s).pts.danger; SD.hurtMoment(s, 'broken'); assert.strictEqual(SD.moments(s).pts.danger, before - 1);
+  SD.addMoment(s, 'rest', 2); SD.addMoment(s, 'work', 2); SD.updateStage(s);
+  assert.strictEqual(c.stage, 'close');
+  // the insurance: enough time alone still opens it
+  s.time += SD.BOND.devoted; SD.updateStage(s); assert.strictEqual(c.stage, 'devoted');
+  // her card weighs the kinds: a risk hook makes danger mean more, high openness the talks
+  const t = SD.newGame(72); t.companion.character = { interests: [{ hook: 'act:risk' }], sliders: { openness: 9 } };
+  assert.strictEqual(SD.momentWeight(t, 'danger'), 1.5); assert.strictEqual(SD.momentWeight(t, 'open'), 1.5); assert.strictEqual(SD.momentWeight(t, 'care'), 1);
+  // a warm talk is a moment of opening up, not more than one in a while
+  const u = SD.newGame(73); u.time = 100;
+  SD.applyCompanionMeta(u, { rel: { trust: 2, affinity: 2 } }); SD.applyCompanionMeta(u, { rel: { trust: 2, affinity: 2 } });
+  assert.strictEqual(SD.moments(u).pts.open, 1, 'default openness 5 → 1 point; one per gap');
+});
+
 test('0.17.6: closeness takes time — a stage up needs the scales and time together since the last stage, one stage at a time', () => {
   const s = SD.newGame(61); SD.drainEvents(s);
   const r = s.companion.rel, c = s.companion;

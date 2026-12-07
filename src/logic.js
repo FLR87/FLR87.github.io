@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.9';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.10';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -703,12 +703,100 @@
     const c = state.companion;
     return Math.max(0, (BOND[stage] || 0) - (state.time - (c.stageAt || 0)));
   }
-  // What stands between her and the next stage: the scales that are short, or the time still to spend together.
+  // 0.17.10 (owner 07.12: «relationships are not predictable, but nothing should race ahead»): closeness grows from
+  // shared moments. A stage up needs the scales, a short floor of time together, and moments of several DIFFERENT kinds
+  // since the last stage up. Each kind is filled by many things from many systems (never one required act), and her card
+  // weighs them (her hooks, her sliders), so no walkthrough fits every companion. The old BOND time stays as the slow
+  // insurance: enough time together opens the stage even with few moments. Hurts (an ignored wish, a broken promise,
+  // being overruled) take a moment back. Target: devoted in ~12-15 real hours (~3-3.5 game hours) for an attentive captain.
+  const MOMENT = {
+    kinds: ['danger', 'care', 'rest', 'discovery', 'heard', 'work', 'close', 'open'],
+    need: { acquaintances: 0, friends: 2, close: 3, devoted: 4 },   // distinct kinds since the last stage up
+    full: 2,   // points that make a kind count
+    floor: { acquaintances: 0, friends: 1200, close: 3600, devoted: 7200 },   // game seconds at least (× her openness pace)
+    openGap: 600, log: 12,
+    words: { danger: 'danger we went through together', care: 'care for each other', rest: 'quiet time together', discovery: 'new places we saw together',
+      heard: 'being heard', work: 'work we did together', close: 'closeness', open: 'talks where we opened up' },
+    label: { danger: 'danger', care: 'care', rest: 'quiet time', discovery: 'new places', heard: 'being heard', work: 'work together', close: 'closeness', open: 'open talks' },
+  };
+  function moments(state) {
+    const c = state.companion;
+    if (!c.moments) c.moments = { pts: {}, log: [] };
+    return c.moments;
+  }
+  const slider = (state, k) => { const v = Number((((state.companion.character || {}).sliders) || {})[k]); return Number.isFinite(v) ? v : 5; };
+  // How much a kind of moment means to her: her hooks and sliders (0.5 a little, 1 usual, 1.5 a lot).
+  function momentWeight(state, k) {
+    const hooks = interests(state).map(x => x.hook), has = re => hooks.some(h => re.test(h));
+    let w = 1;
+    if (k === 'danger' && has(/^act:risk/)) w = 1.5;
+    if (k === 'discovery' && has(/^place:/)) w = 1.5;
+    if (k === 'rest' && has(/^(tag:(music|books|food)|act:rest)/)) w = 1.5;
+    if (k === 'work' && has(/^(ore:|act:drill|tag:tech)/)) w = 1.5;
+    if (k === 'care' && slider(state, 'jealousy') >= 7) w = 1.5;
+    if (k === 'heard' && slider(state, 'initiative') >= 7) w = 1.5;
+    if (k === 'open') w = slider(state, 'openness') >= 7 ? 1.5 : slider(state, 'openness') <= 3 ? 0.75 : 1;
+    return w;
+  }
+  // Her pace: an open companion lets you in sooner, a closed one later and asks for one more kind.
+  const momentPace = state => 1.3 - 0.06 * Math.max(0, Math.min(10, slider(state, 'openness')));
+  const momentNeed = (state, stage) => (MOMENT.need[stage] || 0) + (MOMENT.need[stage] && slider(state, 'openness') <= 2 ? 1 : 0);
+  function addMoment(state, k, pts, what) {
+    if (!state.companion || !MOMENT.kinds.includes(k) || !(pts > 0)) return;
+    const m = moments(state), was = m.pts[k] || 0;
+    m.pts[k] = Math.round((was + pts * momentWeight(state, k)) * 100) / 100;
+    if (was < MOMENT.full && m.pts[k] >= MOMENT.full) {   // a kind just counted: she keeps it
+      m.log.push({ k, t: Math.floor(state.time), what: what || MOMENT.words[k] });
+      if (m.log.length > MOMENT.log) m.log.splice(0, m.log.length - MOMENT.log);
+    }
+  }
+  function hurtMoment(state, what) {
+    if (!state.companion) return;
+    const m = moments(state), k = Object.keys(m.pts).sort((a, b) => m.pts[b] - m.pts[a])[0];
+    if (k && m.pts[k] > 0) m.pts[k] = Math.max(0, Math.round((m.pts[k] - 1) * 100) / 100);
+    m.hurt = { t: Math.floor(state.time), what };
+  }
+  // What a game event means as a shared moment (kind, points), or null. Only facts the game made.
+  function momentOf(state, e, newSector) {
+    switch (e.type) {
+      case 'encounterEnd': return e.fight ? ['danger', 1] : null;
+      case 'boardEnd': case 'sortieEnd': return ['danger', 1];
+      case 'hunterBeaten': case 'leaderBeaten': return ['danger', 2];
+      case 'hazard': case 'nebulaSteer': case 'debrisHit': return ['danger', 0.5];
+      case 'gift': return e.returned ? null : ['care', e.repeat ? 0.25 : e.wanted || e.handmade ? 1.5 : 1];
+      case 'medkit': return e.who === 'her' ? ['care', 1] : null;
+      case 'together': return e.outcome === 'fail' || e.outcome === 'fumble' ? null : ACTIVITIES[e.key] && (ACTIVITIES[e.key].intimate || isClose(e.key)) ? ['close', 1] : ['rest', 1];
+      case 'cabinAsk': case 'cabinShare': return e.yes ? ['close', 1] : null;
+      case 'inviteGo': return ['close', 0.5];
+      case 'jumped': return newSector ? ['discovery', 1] : null;
+      case 'poiFound': case 'rareFind': case 'rareThing': case 'skimmed': return ['discovery', 0.5];
+      case 'courseSet': return e.her ? ['heard', 1] : null;
+      case 'assistAvoid': case 'assistBonus': case 'contractDone': return ['work', 0.5];
+      case 'quotaMet': case 'quotaPaid': case 'hullBought': case 'retireStep': return ['work', 1];
+      default: return null;
+    }
+  }
+  function momentsReady(state, stage) {
+    const m = moments(state);
+    return MOMENT.kinds.filter(k => (m.pts[k] || 0) >= MOMENT.full).length >= momentNeed(state, stage);
+  }
+  // The floor of time, then moments; or the old long wait alone (the insurance).
+  function bondReady(state, stage) {
+    const since = state.time - (state.companion.stageAt || 0);
+    if (since >= (BOND[stage] || 0)) return true;
+    return since >= (MOMENT.floor[stage] || 0) * momentPace(state) && momentsReady(state, stage);
+  }
+  // What stands between her and the next stage: the scales that are short, the moments, or the time still to spend together.
   function bondView(state) {
     const c = state.companion, r = c.rel, i = STAGES.indexOf(c.stage || relStage(r)), next = STAGES[i + 1];
     if (!next) return { stage: c.stage, next: null };
     const n = STAGE_NEEDS[next], short = Object.keys(n).filter(k => r[k] < n[k]).map(k => ({ k, need: n[k], have: Math.round(r[k]) }));
-    return { stage: c.stage, next, short, wait: bondWait(state, next), ready: !short.length };
+    const m = moments(state), since = state.time - (c.stageAt || 0);
+    const kinds = MOMENT.kinds.filter(k => (m.pts[k] || 0) >= MOMENT.full);
+    const floor = Math.max(0, Math.ceil((MOMENT.floor[next] || 0) * momentPace(state) - since)), open = bondReady(state, next);
+    // wait = the floor of time still to go (the long insurance is never shown: moments are the way)
+    return { stage: c.stage, next, short, wait: open ? 0 : floor, ready: !short.length, open,
+      moments: { have: kinds.length, need: momentNeed(state, next), kinds, labels: kinds.map(k => MOMENT.label[k]), floor, log: m.log.slice(-4), hurt: m.hurt || null } };
   }
   const STAGE_SLACK = 3;   // a stage is lost only when the average falls 2 below its threshold: no flicker at the edge
   const STAGE_FACT = {
@@ -725,13 +813,13 @@
     if (i < 0) i = STAGES.indexOf(relStage(r));
     const from = STAGES[i];
     let up = false;
-    if (i < STAGES.length - 1 && meets(r, STAGES[i + 1]) && (force || !bondWait(state, STAGES[i + 1]))) { i++; up = true; }   // 0.17.6: one stage at a time
+    if (i < STAGES.length - 1 && meets(r, STAGES[i + 1]) && (force || bondReady(state, STAGES[i + 1]))) { i++; up = true; }   // 0.17.6: one stage at a time; 0.17.10: moments
     if (force) while (i < STAGES.length - 1 && meets(r, STAGES[i + 1])) i++;
     if (!up) while (i > 0 && !meets(r, STAGES[i], STAGE_SLACK)) i--;   // lost only when clearly below (no flicker at the edge)
     c.stage = STAGES[i];
     if (c.stage !== from) {
       up = STAGES.indexOf(c.stage) > STAGES.indexOf(from);
-      if (up) c.stageAt = state.time;   // 0.17.6: the clock to the next stage starts now
+      if (up) { c.stageAt = state.time; moments(state).pts = {}; }   // 0.17.6: the clock to the next stage starts now; 0.17.10: fresh moments
       if (up) celebrate(state, 'the two of you growing closer');
       pushCompanionEvent(state, 'stage', 3, `Your relationship with the captain has changed: ${up ? 'you grew closer and are now' : 'you drifted apart and are now'} ${c.stage} (before: ${from}).`, { from, to: c.stage, fact: STAGE_FACT[c.stage], close: true });
     }
@@ -847,6 +935,9 @@
     const go = meta && typeof meta.go === 'string' ? setGo(state, meta.go) : null;   // 0.12.6: the same for a flight
     const invite = meta && typeof meta.invite === 'string' ? setInvite(state, meta.invite) : null;   // 0.12.6: and for a room
     const change = meta && typeof meta.wear === 'string' ? herChange(state, meta.wear) : null;   // 0.14.8: she changes on her own (checked)
+    // 0.17.10: a talk that landed well (she gave +3 or more in all) is a moment of opening up, at most one each MOMENT.openGap
+    const warm = Object.values(applied).reduce((t, d) => t + Math.max(0, d), 0), mo = moments(state);
+    if (warm >= 3 && !(state.time - (mo.openAt ?? -1e9) < MOMENT.openGap)) { mo.openAt = Math.floor(state.time); addMoment(state, 'open', 1); }
     if (Object.keys(applied).length) {
       pushCompanionEvent(state, 'rel', 1, 'Relationship: ' + Object.entries(applied).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ') + ' (how the talk went)');
       updateStage(state);
@@ -3314,6 +3405,7 @@
     stressAdd(state, -10);
     if (c.mood === 'sad' || c.mood === 'annoyed') c.mood = 'happy';
     const capW = limitTag(state, ['affinity'].concat(w.kind === 'together' || w.kind === 'date' || w.hook === 'act:rest' ? ['intimacy'] : []));
+    addMoment(state, 'heard', 1);   // 0.17.10
     pushCompanionEvent(state, 'want', 2, `The captain did what you wanted: ${wantDesc(w)}. You are glad, and it means something to you.`, { stage: 'done', note: `Done: ${wantShort(w)}` + (ch.length ? ` · ${ch.join(', ')}` : '') + (capW ? ` · ${capW}` : '') });
     if (ch.length) updateStage(state);
   }
@@ -3414,6 +3506,7 @@
       const d = c.rel.trust - before;
       c.mood = 'sad';
       stressAdd(state, 6);
+      hurtMoment(state, 'broken');   // 0.17.10
       pushCompanionEvent(state, 'promise', 3, `The captain broke a promise to you: ${promiseDesc(p)}. It did not happen. You are hurt; it is about their word, not the thing.`,
         { stage: 'broken', note: `Promise broken: ${promiseShort(p)}` + (d ? ` · trust −${-d}` : ''), fact: `The captain promised me ${promiseDesc(p)} and broke that promise.` });
       updateStage(state);
@@ -3423,6 +3516,7 @@
     const P = promises(state);
     P.active.splice(P.active.indexOf(p), 1);
     const d = gainCapped(state, 'trust', PROMISE.kept);
+    addMoment(state, 'heard', 1);   // 0.17.10
     pushCompanionEvent(state, 'promise', 2, `The captain kept a promise to you: ${promiseDesc(p)}. They kept their word.`,
       { stage: 'kept', note: `Promise kept: ${promiseShort(p)}` + (d ? ` · trust +${d}` : '') + (d < PROMISE.kept && capFull(state, 'trust') ? ` · trust: ${LIMIT}` : ''), fact: `The captain promised me ${promiseDesc(p)} and kept their word.` });
     if (d) updateStage(state);
@@ -6331,7 +6425,7 @@
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
       quota: (v => ({ due: v.due, left: v.left, debt: v.debt, days: v.days, strikes: v.strikes, locked: v.locked }))(quotaView(state)),   // 0.16.0
       retire: (v => ({ pct: v.pct, done: v.done }))(retireView(state)),   // 0.17.5
-      bond: (b => b.next && b.ready && b.wait > 0 ? { next: b.next, hours: Math.ceil(b.wait / 3600) } : null)(bondView(state)),   // 0.17.6: ready, but still early
+      bond: (b => b.next && b.ready && !b.open ? { next: b.next, hours: Math.ceil(b.wait / 3600), moments: b.moments.have < b.moments.need, kept: b.moments.kinds.map(k => MOMENT.words[k]) } : null)(bondView(state)),   // 0.17.6: ready, but still early; 0.17.10: moments
       contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
         route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
         ready: contractReady(state, a) }; }) : [],
@@ -6507,7 +6601,7 @@
       case 'discarded': return [0, e.who === 'her' ? (e.worn ? `The captain threw away ${e.name}, the thing you were wearing; you changed ${e.into === 'usual' ? 'back into your usual clothes' : e.into ? 'into ' + e.into : 'out of it'}.` : `The captain cleared ${e.name} out of your things.`) : `The captain threw away ${e.name}.`];
       case 'undressed': return [0, `The captain took off ${e.name}.`];
       case 'decor': return [1, e.placed ? `The captain put ${e.name} on display aboard.` : `The captain took ${e.name} down.`];
-      case 'bought': return [0, `Bought ${ITEMS[e.item].name}.`];
+      case 'bought': return [0, `Bought ${(ITEMS[e.item] || ITEM_DEFS[e.item] || { name: e.item }).name}.`];   // 0.17.10 (fix): a belt kit is not in ITEMS
       case 'assistAvoid': return [2, 'Your drone spotted a fracture in time; the drill stopped before it burst. No damage.'];
       case 'assistBonus': return [1, 'Your drone recovered an extra unit of ore.'];
       case 'restStart': return [1, 'You both went to the station quarters to rest.'];
@@ -6676,6 +6770,8 @@
       const newSector = e.type === 'jumped' && !(c.sectorsSeen || [0]).includes(state.sector);
       if (newSector) wants(state).lastNew = state.time;
       lifeEffect(state, e);
+      { const mo = momentOf(state, e, newSector); if (mo) addMoment(state, mo[0], mo[1]); }   // 0.17.10
+      if ((e.type === 'want' && e.stage === 'ignored') || e.type === 'overruled' || e.type === 'overruledHit') hurtMoment(state, e.type === 'want' ? 'ignored' : 'overruled');
       if (e.type !== 'want') { wantsOnEvent(state, e, { newSector }); promisesOnEvent(state, e, { newSector }); }
     }
   }
@@ -7506,7 +7602,7 @@
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
-    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, BOND, bondWait, bondView, LIFE, herSex, captainSex, noWoman, femOnly, FEM,
+    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, MOMENT, moments, addMoment, hurtMoment, momentOf, momentWeight, bondReady, updateStage, BOND, bondWait, bondView, LIFE, herSex, captainSex, noWoman, femOnly, FEM,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,

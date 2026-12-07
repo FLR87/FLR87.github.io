@@ -1,0 +1,15 @@
+0.17.10 — closeness from shared moments (node tools/sim.js 6 3, careful style)
+
+The sim now hands every event to her (recordEvents), as the page does (SIM_REC=0 for the old way).
+With it the bot earns ~5 % less in 3 h and goes ~1 sector less deep (her life, wants and promises are real now):
+  SIM_REC=0, 3 h, 5 seeds: earned 4097 / 11323 / 18505, sector 1 / 3 / 3, max sector 3.4
+  SIM_REC=1, 3 h, 5 seeds: earned 3377 /  8246 / 17673, sector 1 / 2 / 2, max sector 2.4
+
+Stage reached at game hour (3 seeds):
+  before (0.17.9, time only):  friends 0.5, close 5.5, devoted never in 10 h
+  SIM_CHAT=3 (warm talks):     friends 0.3-0.4, close 1.4, devoted 3.3-3.4
+  SIM_CHAT=1:                  friends 0.3-0.4, close 1.4, devoted 3.3-3.4
+  SIM_CHAT=0 (no talks):       friends 0.3-0.4, close 1.8-2.4, devoted 3.8-4.4
+At ~4 real hours a game hour: devoted ~13 real h with talks, ~15-17 without. Floors bind with talks
+(MOMENT.floor 1200 / 3600 / 7200 × her openness pace); without talks the moments do.
+SIM_MOM=1 prints her moments at each stage, SIM_COND=1 her condition every 15 game min.

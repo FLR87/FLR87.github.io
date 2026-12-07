@@ -2678,3 +2678,17 @@ I18N.add('ru', {
   "Bottom, e.g. grey high-waisted shorts": "Низ, напр. серые шорты с высокой талией",
   "The reference outfit must be ordinary clothing.": "Одежда для референса должна быть обычной одеждой."
 });
+I18N.add('ru', {
+  "shared moments {#a}/{#b}": "общие моменты {a}/{b}",
+  "moment|danger": "опасность",
+  "moment|care": "забота",
+  "moment|quiet time": "тихое время",
+  "moment|new places": "новые места",
+  "moment|being heard": "услышана",
+  "moment|work together": "общая работа",
+  "moment|closeness": "близость",
+  "moment|open talks": "откровенные разговоры"
+});
+I18N.add('ru@m', {
+  "moment|being heard": "услышан"
+});

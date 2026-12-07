@@ -2675,3 +2675,17 @@ I18N.add('uk', {
   "Bottom, e.g. grey high-waisted shorts": "Низ, напр. сірі шорти з високою талією",
   "The reference outfit must be ordinary clothing.": "Одяг для референсу має бути звичайним одягом."
 });
+I18N.add('uk', {
+  "shared moments {#a}/{#b}": "спільні моменти {a}/{b}",
+  "moment|danger": "небезпека",
+  "moment|care": "турбота",
+  "moment|quiet time": "тихий час",
+  "moment|new places": "нові місця",
+  "moment|being heard": "почута",
+  "moment|work together": "спільна праця",
+  "moment|closeness": "близькість",
+  "moment|open talks": "щирі розмови"
+});
+I18N.add('uk@m', {
+  "moment|being heard": "почутий"
+});

@@ -1666,7 +1666,11 @@ test('0.17.6: ready but still early — the prompt says she wants more time toge
   assert.ok(/grown far enough to become friends, but it is still early/.test(sys(p)));
   s.time = SD.BOND.friends; SD.updateStage(s);
   p = C.buildPrompt({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, game: SD.getState(s), rel: SD.relView(s), events: [], userText: 'hi' });
-  assert.ok(/become close, but it is still early: .*about 5 h/.test(sys(p)));
+  assert.ok(/become close, but it is still early: you want more shared moments/.test(sys(p)), '0.17.10: moments, not hours');
+  // 0.17.10: with the moments held, only the floor of time is left: then it speaks of time
+  for (const k of ['danger', 'care', 'rest']) SD.addMoment(s, k, 3);
+  p = C.buildPrompt({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, game: SD.getState(s), rel: SD.relView(s), events: [], userText: 'hi' });
+  assert.ok(/become close, but it is still early: you want a little more time together first \(about \d h/.test(sys(p)), sys(p).match(/become close[^.]*/));
 });
 
 test('0.17.7: ready companions — each valid, adult, within limits, with known hooks and a distinct temperament; a load is a copy', () => {

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.9.291** · fix: reference top / bottom: underwear yes, see-through no (beta) · 2026-12-07
+Build: **0.17.10.293** · closeness from shared moments (beta) · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.10 · closeness from shared moments · 2026-12-07
+Owner: the main arc in ~12-15 real hours; relationships should not be predictable, but not a visual novel either. A stage up now needs the scales, a floor of time together (`MOMENT.floor` 1200 / 3600 / 7200 game s × `momentPace` by her openness) and shared moments of different kinds since the last stage up (`MOMENT.need` 2 / 3 / 4, +1 for a very closed card). Eight kinds (danger, care, rest, discovery, heard, work, close, open), each filled by many game facts (`momentOf` in `recordEvents`; wants done / promises kept → heard; a warm talk → open, one per `MOMENT.openGap`); her card weighs them (`momentWeight`: hooks, sliders); hurts (ignored wish, broken promise, overruled) take a point back (`hurtMoment`). The old `BOND` wait stays as the slow insurance (`bondReady`). `bondView` has `moments` / `open`; the Comms line shows «shared moments 2/3 (danger, care)» — what she holds, never what is missing; the prompt's «still early» speaks of moments. Fix: buying a belt kit crashed `eventInfo` (`bought` with a `kit.*` item) and the purchase was not saved. Sim: the bot now feeds events to her (`SIM_REC`), devoted at 3.3-3.4 game h with talks, 3.8-4.4 without (`docs/sim-0.17.10.txt`). Tests 274 / 119 / 16; ui.companion, ui.i18n, ui.smoke, ui.interior pass.
 
 ## 0.17.9 (fix) · her own top and bottom for the reference · 2026-12-07
 A player found the reference bikini ugly and wanted to describe their own. Comms → Character → «Or describe your own»: two fields, top and bottom (`character.refTop` / `refBottom`, 120 chars); an empty one stays the bikini piece of the chosen colour. `refWearOf` (companion) feeds `picPrompt` / `dressPrompt`; the text passes the looks checks and no sexual words on any provider (it is the base of every picture). `nudePrompt` says «take off everything she wears». Plain underwear passes; see-through / mesh words (`SHEER`) are refused (bikini level on every provider). Tests 273 / 119 / 16, ui.picture checks the prompt.
