@@ -518,7 +518,7 @@ setInterval(() => { itemsEnTick(); }, 5000);
 // pose and a caption, the code builds the picture prompt (Companion.photoPrompt) and the face in use draws it. Kept in this
 // browser (store 'photos'), never in the save; the journal entry { k: 'photo', id } shows a preview where it was asked for.
 const PHOTO_SIZES = { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] };
-let photoSet = { aspect: '2:3', pair: false, chat: true, adult: false }, photoCache = {}, photoBusy = '', photoSheetOpen = false, photoOpen = null, photoFrom = '', photoDel = false, photoNote = '', photoQueue = [];   // 0.15.3 fix (owner): photos wait in a queue, each with the moment it was asked in
+let photoSet = { aspect: '2:3', pair: false, chat: true, adult: false }, photoCache = {}, photoBusy = '', photoSheetOpen = false, photoOpen = null, photoFrom = '', photoDel = false, photoNote = '', photoQueue = [], photoOther = false;   // 0.15.3 fix (owner): photos wait in a queue, each with the moment it was asked in
 const PHOTO_QUEUE = 5;
 try { const j = JSON.parse(localStorage.getItem('spacedream.photo') || '{}'); if (PHOTO_SIZES[j.aspect]) photoSet.aspect = j.aspect; photoSet.pair = !!j.pair; photoSet.chat = j.chat !== false; photoSet.adult = !!j.adult; } catch (e) {}
 function photoKeep() { try { localStorage.setItem('spacedream.photo', JSON.stringify(photoSet)); } catch (e) {} }
@@ -560,8 +560,19 @@ function renderPhotoSheet() {
   el.innerHTML = h;
 }
 // the photos this browser shows: an 18+ one only while 18+ pictures are drawn on this PC
-function photoList() { return Object.values(photoCache).filter(p => !p.explicit || picAdult()).sort((a, b) => b.created - a.created); }
-function photoHidden() { return Object.values(photoCache).length - photoList().length; }
+// 0.18.1: one game, one album — a photo carries the id of the game it was taken in; other games' albums stay, out of the way
+function photoGame() { return (typeof state !== 'undefined' && state && state.gameId) || ''; }
+function photoMine() { const g = photoGame(); return Object.values(photoCache).filter(p => !p.game || p.game === g); }
+function photoShown(list) { return list.filter(p => !p.explicit || picAdult()).sort((a, b) => b.created - a.created); }
+function photoList() { return photoShown(photoMine()); }
+function photoHidden() { return photoMine().length - photoList().length; }
+// the other games' albums, newest first: [{ game, list, all, from, to }]
+function photoAlbums() {
+  const g = photoGame(), by = {};
+  for (const p of Object.values(photoCache)) if (p.game && p.game !== g) (by[p.game] = by[p.game] || []).push(p);
+  return Object.entries(by).map(([game, all]) => { const list = photoShown(all), days = all.map(p => p.day || 0);
+    return { game, all, list, from: Math.min(...days), to: Math.max(...days), last: Math.max(...all.map(p => p.created || 0)) }; }).sort((a, b) => b.last - a.last);
+}
 function photoFallback(sc) { return `A photo from the ${sc.roomName || (sc.sortie ? 'wreck' : 'ship')}, day ${sc.day}, ${sc.clock}.`; }
 function photoEntry(id) { return journal.find(x => x.k === 'photo' && x.id === id); }
 // 0.15.3 fix (owner: a reload lost the queued photos while ComfyUI kept drawing them): the queue is kept in the browser with
@@ -579,7 +590,7 @@ function photoResume() {
 function photoTake() {
   const why = photoWhy(); if (why) { photoNote = ''; renderPhotoSheet(); return; }
   // the moment is fixed now: the place, her clothes and the settings of this very tap
-  const job = { pair: photoSet.pair, aspect: photoSet.aspect, chat: photoSet.chat, scene: SD.photoScene(state, { explicit: photoAdult() }),
+  const job = { pair: photoSet.pair, aspect: photoSet.aspect, chat: photoSet.chat, scene: SD.photoScene(state, { explicit: photoAdult() }), game: photoGame(),
     id: 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
   photoSheet(false);
   if (job.chat) { journal.push({ k: 'photo', id: job.id, wait: 1, a: job.aspect, p: job.pair ? 1 : 0, text: '' }); journalSave(); if (journalOpen) renderChatLog(); }
@@ -623,7 +634,7 @@ async function photoRun() {
       if (!r.src) throw new Error('no picture came back');
       const ask = job.ask, full = await picFull(r.src), src = await picShrink(r.src);
       const rec = { id, src, full, created: Date.now(), caption: ask.caption || photoFallback(scene), g: ask.caption ? 0 : 1, day: scene.day, clock: scene.clock,
-        room: scene.roomName || (scene.sortie ? 'wreck' : ''), sector: scene.sector, aspect, pair, explicit: !!job.explicit, face: pic.id || 'builtin', model: picModelName() };
+        room: scene.roomName || (scene.sortie ? 'wreck' : ''), sector: scene.sector, aspect, pair, explicit: !!job.explicit, face: pic.id || 'builtin', model: picModelName(), game: job.game || photoGame() };
       photoCache[id] = rec;
       try { await picStore(st => st.put(rec), 'photos'); } catch (e) {}
       if (comp) { comp.photoTaken(rec.caption, pair); save(); }
@@ -650,17 +661,30 @@ function photoMsg(x) {
     `<p class="cap"${r.g ? '' : ' data-notr'}>${esc(r.caption)}</p><div class="meta">${photoMeta(r)}</div></div>`;
 }
 // the full view (id) or the gallery ('gallery'); null closes
-function photoShow(what, from) { photoOpen = what; photoFrom = from || ''; photoDel = false; renderPhotoView(); }
+function photoShow(what, from) { photoOpen = what; photoFrom = from || ''; photoDel = false; if (!what) photoOther = false; renderPhotoView(); }
+// 0.18.1: one album out as a pictures file (the faces and looks stay home); the import adds it back to the same game
+function photoExportAlbum(game) {
+  const list = game ? (photoAlbums().find(a => a.game === game) || { all: [] }).all : photoMine();
+  if (list.length) picExport(picPack([], [], list), 'album');
+}
 function renderPhotoView() {
   const el = $('photoview'); if (!el) return;
   if (!photoOpen) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
   if (photoOpen === 'gallery') {
-    const list = photoList(), hid = photoHidden();
-    el.innerHTML = `<div class="pview"><div class="top"><span>🖼 <span>Photos</span> (${list.length})</span><button data-pv="close">✕</button></div>` +
-      (list.length ? `<div class="grid">${list.map(r => `<div class="t" data-phid="${esc(r.id)}"><img src="${r.src}" alt=""><small>${photoMeta(r)}</small></div>`).join('')}</div>`
-        : `<div class="empty">No photos yet. Tap 📷 in the journal to take one.</div>`) +
-      (hid ? `<div class="empty">${hid} 18+ photos are hidden: 18+ is off or pictures are not drawn on your PC.</div>` : '') + `</div>`;
+    const list = photoList(), hid = photoHidden(), albums = photoAlbums();
+    const grid = l => `<div class="grid">${l.map(r => `<div class="t" data-phid="${esc(r.id)}"><img src="${r.src}" alt=""><small>${photoMeta(r)}</small></div>`).join('')}</div>`;
+    const tabs = albums.length ? `<div class="ptabs"><button data-pv="mine"${photoOther ? '' : ' class="on"'}>📷 <span>This game</span> (${list.length})</button>` +
+      `<button data-pv="others"${photoOther ? ' class="on"' : ''}>🗂 <span>Other games</span> (${albums.length})</button></div>` : '';
+    let body;
+    if (photoOther && albums.length) body = `<div class="pscroll"><p class="empty">Albums of your other games. They stay here; a new game never deletes them.</p>` +
+      albums.map(a => `<div class="album" data-album="${esc(a.game)}"><div class="ah"><span><span>Another game</span> · <span>${a.from === a.to ? `Day ${a.from}` : `days ${a.from}–${a.to}`}</span> · ${a.all.length} 📷</span>` +
+        `<button data-pv="exp" data-g="${esc(a.game)}">⬇ Export album</button></div>${a.list.length ? grid(a.list) : ''}` +
+        (a.all.length > a.list.length ? `<div class="empty">${a.all.length - a.list.length} 18+ photos are hidden: 18+ is off or pictures are not drawn on your PC.</div>` : '') + `</div>`).join('') + `</div>`;
+    else body = (list.length ? grid(list) : `<div class="empty">No photos yet. Tap 📷 in the journal to take one.</div>`) +
+      (hid ? `<div class="empty">${hid} 18+ photos are hidden: 18+ is off or pictures are not drawn on your PC.</div>` : '') +
+      (photoMine().length ? `<div class="pexp"><button data-pv="exp" data-g="">⬇ Export album</button></div>` : '');
+    el.innerHTML = `<div class="pview"><div class="top"><span>🖼 <span>Photos</span> (${list.length})</span><button data-pv="close">✕</button></div>` + tabs + body + `</div>`;
     return;
   }
   if (photoOpen === 'look') {   // 0.16.3: her outfit picture at full size (a tap on the avatar window's picture)
@@ -706,6 +730,8 @@ function photoClick(e) {
     const r = photoCache[photoOpen];
     if (v === 'close' || v === 'bg') photoShow(null);
     else if (v === 'gallery') photoShow('gallery');
+    else if (v === 'mine' || v === 'others') { photoOther = v === 'others'; renderPhotoView(); }
+    else if (v === 'exp') photoExportAlbum(b.dataset.g || '');
     else if (v === 'down' && photoOpen === 'look') { const p = herLook(); if (p) { const a = document.createElement('a'); a.href = p.full || p.src; a.download = 'spacedream-outfit.jpg'; document.body.appendChild(a); a.click(); a.remove(); } }
     else if (v === 'down' && r) photoDownload(r);
     else if (v === 'del' && r) { if (!photoDel) { photoDel = true; renderPhotoView(); } else { photoDelete(r.id); photoShow(photoFrom === 'gallery' ? 'gallery' : null); } }
@@ -734,6 +760,9 @@ async function picLoad() {
   picCur = picRefs.find(x => x.id === id) || null;
   try { for (const l of (await picStore(st => st.getAll(), 'looks')) || []) lookCache[l.id] = l; } catch (e) {}
   try { for (const p of (await picStore(st => st.getAll(), 'photos')) || []) photoCache[p.id] = p; } catch (e) {}
+  // 0.18.1: photos from before the albums belong to the game open now (once: then they carry its id)
+  const g = photoGame();
+  if (g) for (const p of Object.values(photoCache)) if (!p.game) { p.game = g; picStore(st => st.put(p), 'photos').catch(() => {}); }
   picReady = true; lookShow();
   photoResume();   // 0.15.3 fix: photos that waited when the page reloaded
   if (journalOpen) renderChatLog();
@@ -1083,7 +1112,7 @@ async function picImport(text) {
     const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
     const rec = { id: x.id, src: x.src, full: isPic(x.full) ? x.full : undefined, created: Number(x.created) || Date.now(), caption: str(x.caption, 400), g: x.g ? 1 : 0,
       day: Number(x.day) || 0, clock: str(x.clock, 12), room: str(x.room, 60), sector: str(x.sector, 60), aspect: PHOTO_SIZES[x.aspect] ? x.aspect : '2:3',
-      pair: !!x.pair, explicit: !!x.explicit, face: okId(x.face) ? x.face : 'builtin', model: str(x.model, 80) };
+      pair: !!x.pair, explicit: !!x.explicit, face: okId(x.face) ? x.face : 'builtin', model: str(x.model, 80), game: /^[\w-]{1,40}$/.test(String(x.game)) ? x.game : photoGame() };
     photoCache[rec.id] = rec; picStore(st => st.put(rec), 'photos').catch(() => {}); out.photos++; out.pics++;
   }
   lookShow(); if (typeof render === 'function') render();

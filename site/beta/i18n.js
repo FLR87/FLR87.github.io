@@ -2945,6 +2945,8 @@ I18N.add('ru', {
 I18N.add('ru', {"Go on: listen without a word": "Дальше: молча слушать"});
 
 I18N.add('ru', {"Changes here save by themselves. Only turning 18+ on needs the button.": "Изменения здесь сохраняются сами. Только включение 18+ требует кнопки.", "Adult content: tap Save AI settings to confirm you are 18 or older.": "Контент 18+: нажми «Сохранить настройки ИИ», чтобы подтвердить, что тебе есть 18."});
+// 0.18.1: one game, one photo album
+I18N.add('ru', {"This game": "Эта игра", "Other games": "Другие игры", "Albums of your other games. They stay here; a new game never deletes them.": "Альбомы твоих других игр. Они остаются здесь; новая игра их никогда не удаляет.", "Another game": "Другая игра", "days {#a}–{#b}": "дни {a}–{b}", "⬇ Export album": "⬇ Экспорт альбома"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -5645,3 +5647,5 @@ I18N.add('uk', {
 I18N.add('uk', {"Go on: listen without a word": "Далі: мовчки слухати"});
 
 I18N.add('uk', {"Changes here save by themselves. Only turning 18+ on needs the button.": "Зміни тут зберігаються самі. Лише увімкнення 18+ потребує кнопки.", "Adult content: tap Save AI settings to confirm you are 18 or older.": "Вміст 18+: натисни «Зберегти налаштування ШІ», щоб підтвердити, що тобі є 18."});
+// 0.18.1: one game, one photo album
+I18N.add('uk', {"This game": "Ця гра", "Other games": "Інші ігри", "Albums of your other games. They stay here; a new game never deletes them.": "Альбоми твоїх інших ігор. Вони лишаються тут; нова гра їх ніколи не видаляє.", "Another game": "Інша гра", "days {#a}–{#b}": "дні {a}–{b}", "⬇ Export album": "⬇ Експорт альбому"});

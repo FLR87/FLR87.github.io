@@ -5322,6 +5322,16 @@ test('0.17.8: a male companion — womenswear is not his (no roll, a gift comes 
   assert.ok(SD.stripPieces(w, 'her').some(p => p.slot === 'bra'));
 });
 
+test('0.18.1: each game has its own id (the photo album follows it); an old save gets one from its seed', () => {
+  const a = SD.newGame(7), b = SD.newGame(7);
+  assert.ok(/^g[0-9a-z]+-[0-9a-z]+$/.test(a.gameId), a.gameId);
+  assert.notStrictEqual(a.gameId, b.gameId, 'two games on one seed are still two albums');
+  assert.strictEqual(SD.deserialize(SD.serialize(a)).gameId, a.gameId, 'the save keeps it');
+  const old = SD.newGame(7); delete old.gameId;
+  const m1 = SD.deserialize(SD.serialize(old)), m2 = SD.deserialize(SD.serialize(old));
+  assert.strictEqual(m1.gameId, SD.gameIdOf(7));
+  assert.strictEqual(m1.gameId, m2.gameId, 'the main page and the beta give one old save the same id');
+});
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

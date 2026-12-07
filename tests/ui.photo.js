@@ -82,6 +82,8 @@ const posText = g => (g.pos && g.pos.inputs.prompt) || '', negText = g => (g.neg
   const t1 = await p.locator('#chatlog').innerText();
   if (!/A quiet moment aboard\./.test(t1)) errors.push('no caption in the chat');
   if (await photosIn(p) !== 1) errors.push('the photo is not stored');
+  const tagged = await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('spacedream-pictures'); r.onsuccess = () => { const g = r.result.transaction('photos').objectStore('photos').getAll(); g.onsuccess = () => ok(g.result.map(x => x.game)); }; }));
+  if (!(tagged[0] && /^g/.test(tagged[0]))) errors.push('the photo carries no game id: ' + JSON.stringify(tagged));
   const mem = await p.evaluate(() => JSON.parse(localStorage.getItem('spacedream.save') || '{}'));
   if (!/took a photo of the two of you together/.test(JSON.stringify(mem))) errors.push('her memory does not know about the photo');
   await p.screenshot({ path: 'shots/photo2.png' });
@@ -105,6 +107,20 @@ const posText = g => (g.pos && g.pos.inputs.prompt) || '', negText = g => (g.neg
   if (await photosIn(p) !== 0) errors.push('the photo is still stored');
   await p.click('#photoview [data-pv="close"]'); await p.waitForTimeout(150);
   if (!/The photo is deleted/.test(await p.locator('#chatlog').innerText())) errors.push('the chat does not say the photo is deleted');
+  // 0.18.1: one game, one album — a photo of another game is kept, out of this game's gallery
+  await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('spacedream-pictures'); r.onsuccess = () => { const tx = r.result.transaction('photos', 'readwrite');
+    tx.objectStore('photos').put({ id: 'phother1', src: document.querySelector('#avatar img') ? document.querySelector('#avatar img').src : 'data:image/png;base64,iVBORw0KGgo=', created: Date.now(), caption: 'Old times.', day: 3, clock: '10:00', aspect: '2:3', pair: false, game: 'gother-1' });
+    tx.oncomplete = () => ok(); }; }));
+  await p.close();
+  p = await open(ctx, null);
+  await p.click('#chatcam'); await p.click('#photosheet [data-ph="gallery"]'); await p.waitForTimeout(200);
+  if (await p.locator('#photoview .grid .t').count() !== 0) errors.push('another game\'s photo shows in this game\'s album');
+  if (!(await p.locator('#photoview [data-pv="others"]').count())) errors.push('no «Other games» tab');
+  await p.click('#photoview [data-pv="others"]'); await p.waitForTimeout(150);
+  if (await p.locator('#photoview .album[data-album="gother-1"] .grid .t').count() !== 1) errors.push('the other game\'s album does not list its photo');
+  await p.screenshot({ path: 'shots/photo4.png' });
+  if (await photosIn(p) !== 1) errors.push('the other game\'s photo is not kept');
+  await p.click('#photoview [data-pv="close"]');
   await ctx.close();
 
   // 18+ on a local model: off → her lingerie is a modest stand-in; the toggle → drawn as is, with the 18+ LoRA
