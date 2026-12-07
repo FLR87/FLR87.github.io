@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.10';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.11';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2465,7 +2465,7 @@
         if (idea) chance = 1;
         else if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck && (ck.held || ck.consent || ck.gated) ? 0 : ck && ck.yes ? 1 : ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
         const pr = A.project ? (projects(state)[A.project] || { n: 0, done: false }) : null;
-        return { key, name: A.name, room: A.room, time: A.time, effect: ACT_EFFECT[key] || null, reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance, idea,
+        return { key, name: A.name, room: A.room, time: A.time, effect: ACT_EFFECT[key] || null, gain: actGain(state, key), reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance, idea,
           price: A.price || 0, best: A.best ? A.best.includes(watchOf(state)) : false, project: pr ? { n: pr.n, of: PROJECTS[A.project].sessions, done: pr.done, result: PROJECTS[A.project].result } : null };
       }), watch: watchView(state), moments: (together(state).moments || []).slice(),
       tipsy: { her: tipsyStage(state, 'her'), captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') || hungover(state, 'captain') },
@@ -2912,17 +2912,42 @@
     return finishActivity(state, { key: 'strip', outcome: 'success', scene: S.scene, strip: { hands: S.hand, why: why || 'enough', you: v.you.off, her: v.her.off }, speed: { won: T.speed.captain >= T.speed.her, score: [T.speed.captain, T.speed.her] } });
   }
   function stopStrip(state) { const S = together(state).strip; return S ? { ok: true, events: stripEnd(state, S.why || 'enough') } : fail('No game.'); }
+  // 0.17.11 (owner 07.12: «time is money; show what an action may raise»): the relationship gains of an activity before
+  // any cap, the one formula finishActivity also uses, so the card's hint never lies. No side effects.
+  function actGainRaw(state, key, outcome) {
+    const A = ACTIVITIES[key], c = state.companion, T = together(state);
+    const day = Math.floor(state.time / REL.gameDay);
+    const again = T.recent.filter(r => r.key === key && Math.floor(r.t / REL.gameDay) === day).length;
+    const loves = lovesIt(state, key);
+    const mult = Math.pow(TOGETHER.again, again) * (outcome === 'partial' ? TOGETHER.partial : 1);
+    const fx = A.fx || {};
+    const ritual = isRitual(state, key);
+    const roomBoost = (key === 'stars' && (hasRoom(state, 'dome') || nearNebula(state))) || (key === 'music' && hasRoom(state, 'music')) ? 1 : 0;
+    const watchBoost = A.best && A.best.includes(watchOf(state)) ? 1 : 0;   // 0.9.2: the right time of the day
+    const cel = key === 'drink' && T.celebrate && state.time - T.celebrate.t < REL.gameDay ? T.celebrate.what : null;   // a toast
+    const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel));
+    const n = mult >= 0.5 || again === 0 ? {
+      affinity: (fx.affinity || 0) + (loves ? TOGETHER.love : 0) + roomBoost + watchBoost + (cel ? 1 : 0) + (ritual && again === 0 ? RITUAL.bonusAff : 0),
+      trust: fx.trust || 0,
+      intimacy: fx.intimacy || (fx.intimacyFrom && stage >= CHECK.stages.indexOf(fx.intimacyFrom)) ? fx.intimacy || 1 : 0,
+    } : { affinity: 0, trust: 0, intimacy: 0 };
+    for (const k of REL_KEYS) n[k] = n[k] ? Math.max(1, Math.round(n[k] * mult)) : 0;
+    return { n, again, loves, mult, ritual, roomBoost, watchBoost, cel };
+  }
+  // What the card shows: the gains as they would land now (the daily cap counted), and the kind of shared moment.
+  function actGain(state, key) {
+    const raw = actGainRaw(state, key), r = state.companion.rel, day = Math.floor(state.time / REL.gameDay);
+    const used = r.day === day ? r.gained : { trust: 0, affinity: 0, intimacy: 0 };
+    const gain = {}, capped = [];
+    for (const k of REL_KEYS) if (raw.n[k]) { const d = Math.min(raw.n[k], Math.max(0, REL.dayCap - used[k])); if (d) gain[k] = d; else capped.push(k); }
+    const mo = momentOf(state, { type: 'together', key, outcome: 'success' });
+    return { gain, capped, again: raw.again, moment: mo ? mo[0] : null, momentLabel: mo ? MOMENT.label[mo[0]] : null };
+  }
   function finishActivity(state, act) {
     const A = ACTIVITIES[act.key], c = state.companion, T = together(state);
     const day = Math.floor(state.time / REL.gameDay);
-    const again = T.recent.filter(r => r.key === act.key && Math.floor(r.t / REL.gameDay) === day).length;
-    const loves = lovesIt(state, act.key);
-    const mult = Math.pow(TOGETHER.again, again) * (act.outcome === 'partial' ? TOGETHER.partial : 1);
+    const raw = actGainRaw(state, act.key, act.outcome), { again, loves, mult, ritual, roomBoost, watchBoost, cel } = raw;
     const fx = A.fx, ch = [];
-    const ritual = isRitual(state, act.key);
-    const roomBoost = (act.key === 'stars' && (hasRoom(state, 'dome') || nearNebula(state))) || (act.key === 'music' && hasRoom(state, 'music')) ? 1 : 0;
-    const watchBoost = A.best && A.best.includes(watchOf(state)) ? 1 : 0;   // 0.9.2: the right time of the day
-    const cel = act.key === 'drink' && T.celebrate && state.time - T.celebrate.t < REL.gameDay ? T.celebrate.what : null;   // a toast
     if (act.key === 'drink') { const tp = tipsy(state); tp.her = Math.min(100, tp.her + TIPSY.perDrink); tp.captain = Math.min(100, tp.captain + TIPSY.perDrink); if (cel) T.celebrate = null; }
     if (ritual) stressAdd(state, RITUAL.bonusStress);
     if (fx.stress) stressAdd(state, fx.stress * mult * (loves ? 1.5 : 1) * (roomBoost ? 1.5 : 1));
@@ -2930,13 +2955,8 @@
     if (healed) state.companion.injury.tended = true;   // 0.11.5: a dressed wound: the energy cap rises
     if (fx.energy) energyAdd(state, fx.energy * mult);
     if (healed) healed.energy = Math.round(cond(state).energy - healed.e0);
-    const gain = (k, n) => { if (!n) return; const d = gainCapped(state, k, Math.max(1, Math.round(n * mult))); if (d) ch.push(`${k} +${d}`); };
-    if (mult >= 0.5 || again === 0) {
-      gain('affinity', (fx.affinity || 0) + (loves ? TOGETHER.love : 0) + roomBoost + watchBoost + (cel ? 1 : 0) + (ritual && again === 0 ? RITUAL.bonusAff : 0));
-      gain('trust', fx.trust || 0);
-      const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel));
-      if (fx.intimacy || (fx.intimacyFrom && stage >= CHECK.stages.indexOf(fx.intimacyFrom))) gain('intimacy', fx.intimacy || 1);
-    }
+    const gain = (k, n) => { if (!n) return; const d = gainCapped(state, k, n); if (d) ch.push(`${k} +${d}`); };
+    gain('affinity', raw.n.affinity); gain('trust', raw.n.trust); gain('intimacy', raw.n.intimacy);   // 0.17.11: one formula with the card
     // variety: the third different activity of the day is worth a little more
     const kinds = new Set(T.recent.filter(r => Math.floor(r.t / REL.gameDay) === day).map(r => r.key));
     const variety = !kinds.has(act.key) && kinds.size + 1 >= RITUAL.varietyAt && !T.recent.some(r => r.variety && Math.floor(r.t / REL.gameDay) === day);
@@ -7602,7 +7622,7 @@
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
-    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, MOMENT, moments, addMoment, hurtMoment, momentOf, momentWeight, bondReady, updateStage, BOND, bondWait, bondView, LIFE, herSex, captainSex, noWoman, femOnly, FEM,
+    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, actGain, actGainRaw, MOMENT, moments, addMoment, hurtMoment, momentOf, momentWeight, bondReady, updateStage, BOND, bondWait, bondView, LIFE, herSex, captainSex, noWoman, femOnly, FEM,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,

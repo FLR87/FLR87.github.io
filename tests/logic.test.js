@@ -5217,6 +5217,20 @@ test('0.17.5b: broke at a station with a weak hull, the company patches it to 60
   assert.ok(Math.abs(SD.repairPrice(a) / SD.repairPrice(b) - Math.sqrt(SD.HULL.classes[3].upkeep)) < 0.01, 'the square root of the upkeep');
 });
 
+test('0.17.11: an activity card says what it may raise, and the hint is what really lands (cap and repeat counted)', () => {
+  const s = SD.newGame(81); SD.drainEvents(s); SD.setStartStage(s, 'friends');
+  const g = SD.actGain(s, 'cook');
+  assert.ok(g.gain.affinity >= 2 && g.moment === 'rest' && g.momentLabel === 'quiet time');
+  const before = Object.assign({}, s.companion.rel);
+  SD.finishActivity(s, { key: 'cook', outcome: 'success' });
+  for (const k of ['trust', 'affinity', 'intimacy']) assert.strictEqual(Math.round(s.companion.rel[k] - before[k]), g.gain[k] || 0, k);
+  // the same again today is worth less; a full daily cap is shown as such
+  assert.ok(SD.actGain(s, 'cook').gain.affinity < g.gain.affinity);
+  s.companion.rel.gained.trust = SD.REL.dayCap;
+  const d = SD.actGain(s, 'drones'); assert.ok(!d.gain.trust && d.capped.includes('trust'));
+  assert.ok(SD.activitiesView(s).list.every(x => x.gain && x.gain.gain));
+});
+
 test('0.17.10: closeness grows from shared moments of different kinds; the card weighs them; hurts take one back; the long wait stays as insurance', () => {
   const s = SD.newGame(71); SD.drainEvents(s);
   const c = s.companion, r = c.rel;

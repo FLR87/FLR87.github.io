@@ -2692,3 +2692,7 @@ I18N.add('ru', {
 I18N.add('ru@m', {
   "moment|being heard": "услышан"
 });
+I18N.add('ru', {
+  "today's limit: {x}": "дневной лимит: {x}",
+  "shared moment: {m@moment}": "общий момент: {m}"
+});

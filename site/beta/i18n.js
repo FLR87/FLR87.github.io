@@ -2937,6 +2937,10 @@ I18N.add('ru', {
 I18N.add('ru@m', {
   "moment|being heard": "услышан"
 });
+I18N.add('ru', {
+  "today's limit: {x}": "дневной лимит: {x}",
+  "shared moment: {m@moment}": "общий момент: {m}"
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -5628,4 +5632,8 @@ I18N.add('uk', {
 });
 I18N.add('uk@m', {
   "moment|being heard": "почутий"
+});
+I18N.add('uk', {
+  "today's limit: {x}": "денний ліміт: {x}",
+  "shared moment: {m@moment}": "спільний момент: {m}"
 });

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.10.293** · closeness from shared moments (beta) · 2026-12-07
+Build: **0.17.11.295** · activity cards say what they may raise (beta) · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.11 · what an activity may raise · 2026-12-07
+Owner: time is money now, so a player wants to know what an action gives. `actGainRaw` (one formula, also used by `finishActivity`) and `actGain` (the daily cap counted, the kind of shared moment); `activitiesView().list[].gain`; the card shows «affinity +2 · shared moment: quiet time», or «today's limit: trust». Grid sim of characters × styles in `docs/sim-0.17.10.txt`. Tests 275 / 119 / 16.
 
 ## 0.17.10 · closeness from shared moments · 2026-12-07
 Owner: the main arc in ~12-15 real hours; relationships should not be predictable, but not a visual novel either. A stage up now needs the scales, a floor of time together (`MOMENT.floor` 1200 / 3600 / 7200 game s × `momentPace` by her openness) and shared moments of different kinds since the last stage up (`MOMENT.need` 2 / 3 / 4, +1 for a very closed card). Eight kinds (danger, care, rest, discovery, heard, work, close, open), each filled by many game facts (`momentOf` in `recordEvents`; wants done / promises kept → heard; a warm talk → open, one per `MOMENT.openGap`); her card weighs them (`momentWeight`: hooks, sliders); hurts (ignored wish, broken promise, overruled) take a point back (`hurtMoment`). The old `BOND` wait stays as the slow insurance (`bondReady`). `bondView` has `moments` / `open`; the Comms line shows «shared moments 2/3 (danger, care)» — what she holds, never what is missing; the prompt's «still early» speaks of moments. Fix: buying a belt kit crashed `eventInfo` (`bought` with a `kit.*` item) and the purchase was not saved. Sim: the bot now feeds events to her (`SIM_REC`), devoted at 3.3-3.4 game h with talks, 3.8-4.4 without (`docs/sim-0.17.10.txt`). Tests 274 / 119 / 16; ui.companion, ui.i18n, ui.smoke, ui.interior pass.

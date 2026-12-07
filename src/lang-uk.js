@@ -2689,3 +2689,7 @@ I18N.add('uk', {
 I18N.add('uk@m', {
   "moment|being heard": "почутий"
 });
+I18N.add('uk', {
+  "today's limit: {x}": "денний ліміт: {x}",
+  "shared moment: {m@moment}": "спільний момент: {m}"
+});
