@@ -75,14 +75,18 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
   const ICON = { gun: '💥', shield: '🛡️', missile: '🚀', charge: '⚡', heavy: '☄️', close: '➡️', ram: '💢', flee: '💨', fix: '🔧', launch: '🛩️', '?': '❔' };
   const RES = { won: ['Won', 'The last of them is gone.'], lost: ['Crippled', 'The hull gives. In the game this is where they board us and take the hold.'],
     fled: ['They got away', 'They broke off: no loot this time.'], escaped: ['We jumped out', 'Alive, but nothing gained.'] };
-  let opt = { group: 'random', diff: 'normal' };
+  let opt = { group: 'random', diff: 'normal', ship: 'T1', depth: 0 };
   try { Object.assign(opt, JSON.parse(localStorage.getItem('spacedream.fighttest') || '{}')); } catch (e) {}
   if (opt.group !== 'random' && !FX.GROUPS[opt.group]) opt.group = 'random';
+  if (!FX.PRESETS[opt.ship] && !/^R[1-5]$/.test(opt.ship)) opt.ship = 'T1';
+  if (![-1, 0, 0.5, 1].includes(opt.depth)) opt.depth = 0;
   const stats = { won: 0, lost: 0, fled: 0, escaped: 0 };
   try { Object.assign(stats, JSON.parse(localStorage.getItem('spacedream.fighttest.stats') || '{}')); } catch (e) {}
   let f, lastHull, aiming = null;   // aiming: the hand index of a card waiting for a target
   function start() {
-    f = FX.newFight({ seed: (Math.random() * 4294967295) >>> 0, group: opt.group === 'random' ? null : opt.group, diff: opt.diff });
+    const seed = (Math.random() * 4294967295) >>> 0, tier = +opt.ship.slice(1);
+    const ship = opt.ship[0] === 'R' ? FX.randomShip(tier, seed) : opt.ship;
+    f = FX.newFight({ seed, group: opt.group === 'random' ? null : opt.group, diff: opt.diff, ship, tier: Math.max(1, Math.min(5, tier + opt.depth)) });
     lastHull = f.you.hull; aiming = null; render();
   }
   function save() { try { localStorage.setItem('spacedream.fighttest', JSON.stringify(opt)); localStorage.setItem('spacedream.fighttest.stats', JSON.stringify(stats)); } catch (e) {} }
@@ -115,12 +119,12 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
     const incTxt = inc.hits.length ? `Their moves: <b class="${inc.hull ? 'bad' : 'ok'}">${inc.hull} to the hull</b>` + parts.map(x => ', ' + x).join('') + '.' : 'No hits on us this turn.';
     const aimCard = aiming != null ? v.hand.find(c => c.i === aiming) : null;
     app.innerHTML = `
-      <div class="top"><b>Fight test</b><span>${v.group}</span><span class="sp"></span><span>turn ${v.turn}</span><span>${v.diff}</span><span>W ${stats.won} · L ${stats.lost}</span></div>
+      <div class="top"><b>Fight test</b><span>${v.group}</span><span>enemy T${v.tier}</span><span class="sp"></span><span>turn ${v.turn}</span><span>${v.diff}</span><span>W ${stats.won} · L ${stats.lost}</span></div>
       <div class="foes${v.foes.length > 1 ? ' many' : ''}">${v.foes.map(foeHtml).join('')}</div>
       ${aimCard ? `<div class="aimbar"><b>${aimCard.name}: tap a ship</b><button class="b" id="noaim">Cancel</button></div>` : ''}
-      <div class="box" id="you"><div class="row"><div class="nm" style="flex:1">Our ship</div>${y.block ? `<div class="blk">🛡️ ${y.block}</div>` : ''}${y.dodge ? '<div class="blk">↯ burn</div>' : ''}${y.drones ? `<div class="blk">drones ${y.drones}</div>` : ''}${y.weak ? `<div class="blk" style="color:var(--warn)">weak spots +${y.weak}</div>` : ''}</div>
+      <div class="box" id="you"><div class="row"><div class="nm" style="flex:1">${v.ship.cls} · ${v.ship.gun}</div>${y.block ? `<div class="blk">🛡️ ${y.block}</div>` : ''}${y.dodge ? '<div class="blk">↯ burn</div>' : ''}${y.drones ? `<div class="blk">drones ${y.drones}</div>` : ''}${y.weak ? `<div class="blk" style="color:var(--warn)">weak spots +${y.weak}</div>` : ''}</div>
         ${bar(y.hull, y.hullMax)}
-        <div class="stats"><div class="pips">Energy ${pips(y.energy, 3)}</div><div class="pips heat">Heat ${pips(y.heat, y.heatMax, y.heat >= y.heatMax - 1 ? 'hot' : 'on')}</div></div>
+        <div class="stats"><div class="pips">Energy ${pips(y.energy, Math.max(y.energy, y.energyMax))}</div><div class="pips heat">Heat ${pips(y.heat, y.heatMax, y.heat >= y.heatMax - 1 ? 'hot' : 'on')}</div></div>
         <div class="inc">${incTxt}</div>
       </div>
       <div class="hand">${v.hand.map(c => `<button class="card${c.her ? ' her' : ''}${c.ok ? '' : ' off'}${c.i === aiming ? ' sel' : ''}" data-i="${c.i}" title="${c.ok ? '' : c.reason}"><span class="c">${c.cost}</span>${c.her ? '<span class="who">Lyra</span>' : ''}<b>${c.name}${c.now != null && c.now !== (c.dmg || c.all) ? ` <span style="color:var(--warn)">${c.now}</span>` : ''}</b><small>${c.text}</small></button>`).join('')}</div>
@@ -128,14 +132,16 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
       <div class="acts"><button class="b primary" id="end">End turn</button><button class="b" id="spool" ${v.canSpool ? '' : 'disabled'}>Jump out (2)</button></div>
       <div class="box log">${v.log.map(l => `<div>${l}</div>`).join('')}</div>
       <details class="box"><summary>How it works</summary><ul>
-        <li>Each turn: 3 energy, 5 cards. Unplayed cards go to the discard; the deck reshuffles.</li>
+        <li>Each turn: ${v.ship.energy} energy, ${f.S.hand} cards (the hull class sets both). Unplayed cards go to the discard; the deck reshuffles.</li>
+        <li>The deck is the ship: the gun model gives the gun cards (laser / plasma / rail / ion / fusion), upgrade levels make cards stronger and open new ones, modules work all fight long, skills sharpen cards.</li>
         <li>Every enemy ship shows its move for <b>this</b> turn (it happens after End turn). Ships you destroy before that do not hit. The line under our ship says what it all costs us right now.</li>
         <li>Guns, jam and drones (when no missiles come) need a target: tap the card, then a ship.</li>
-        <li>💥 shots: shields. 🚀 missiles go through shields: drones shoot down two. A hard burn dodges only the biggest single hit, only before you fire (the guns then do half).</li>
-        <li>Charging: deal ${FX.FIGHT.breakAt} to that ship this turn or jam it. Shields on a ship: jam it, or kill the tender that gave them. Tenders repair and shield, carriers launch fighters: jam stops it. A ship breaking off: finish it or jam it.</li>
+        <li>💥 shots: shields. 🚀 missiles go through shields: drones shoot down two. A burn dodges the biggest hit (Evasive pattern: the two biggest), only before you fire (the guns then do less).</li>
+        <li>Charging: deal ${FX.breakAt(f)} to that ship this turn or jam it. Shields on a ship: jam it, or kill the tender that gave them. Tenders repair and shield, carriers launch fighters: jam stops it. A ship breaking off: finish it or jam it.</li>
         <li>They answer you: after a turn behind big shields they favour missiles; when a friend dies they get furious (the next hits are harder); a tender left alone runs.</li>
-        <li>Guns heat up. At ${FX.FIGHT.heatMax} heat they overheat: −1 energy next turn. Heat drops by 1 each turn.</li>
+        <li>Guns heat up. At ${y.heatMax} heat they overheat: −1 energy next turn. Heat drops by 1 each turn.</li>
       </ul></details>
+      <details class="box"><summary>Our ship: deck and modules</summary><div class="ds">${v.ship.relics.length ? v.ship.relics.join('<br>') : 'No modules.'}</div><div class="ds" style="margin-top:6px">${Object.entries(v.ship.deck.reduce((a, k) => (a[k] = (a[k] || 0) + 1, a), {})).map(([k, n]) => n > 1 ? k + ' ×' + n : k).join(' · ')}</div></details>
       ${v.result ? resultHtml(v) : ''}`;
     if (y.hull < lastHull) { const el = $('#you'); el && el.classList.add('flash'); }
     lastHull = y.hull;
@@ -147,6 +153,10 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
     return `<div class="over"><div class="box"><h2>${r[0]}</h2><div class="ds">${r[1]}</div><div class="ds" style="margin-top:6px">Turns: ${v.turn} · hull left: ${v.you.hull} · destroyed ${v.killed}${v.fled ? ` · got away ${v.fled}` : ''}</div>
       <div class="seg g">${['random'].concat(Object.keys(FX.GROUPS)).map(gBtn).join('')}</div>
       <div class="seg d3">${['easy', 'normal', 'hard'].map(dBtn).join('')}</div>
+      <div class="ds" style="margin-top:8px">Our ship (R = a random ship of that tier)</div>
+      <div class="seg g">${['T1', 'T2', 'T3', 'T4', 'T5', 'R1', 'R2', 'R3', 'R4', 'R5'].map(k => `<button class="b${opt.ship === k ? ' on' : ''}" data-ship="${k}">${k}</button>`).join('')}</div>
+      <div class="ds" style="margin-top:8px">Enemies</div>
+      <div class="seg g">${[[-1, 'a tier weaker'], [0, 'our tier'], [0.5, 'half a tier deeper'], [1, 'a tier deeper']].map(([d, l]) => `<button class="b${opt.depth === d ? ' on' : ''}" data-depth="${d}">${l}</button>`).join('')}</div>
       <button class="b primary" id="again" style="width:100%;margin-top:10px">Next fight</button>
       <div class="ds" style="margin-top:8px">All: won ${stats.won} · lost ${stats.lost} · they fled ${stats.fled} · we ran ${stats.escaped}</div></div></div>`;
   }
@@ -167,6 +177,8 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
     else if (t.id === 'again') start();
     else if (t.dataset.group) { opt.group = t.dataset.group; save(); render(); }
     else if (t.dataset.diff) { opt.diff = t.dataset.diff; save(); render(); }
+    else if (t.dataset.ship) { opt.ship = t.dataset.ship; save(); render(); }
+    else if (t.dataset.depth != null) { opt.depth = +t.dataset.depth; save(); render(); }
   });
   start();
 })();

@@ -1,0 +1,95 @@
+# fight sim 1d (2026-12-07): the deck from the ship; think = beam 6, blind = random target
+
+## Ladder, presets (40 fights a cell)
+ladder, difficulty normal (think; rows = our ship, columns = enemy tier)
+T1 |  enemy T0 — |  enemy T1 won  80% hull left 48% t6.1 |  enemy T1.5 won  40% hull left 42% t7.3 |  enemy T2 won   0% hull left -% t5.6
+T2 |  enemy T1 won 100% hull left 82% t3.3 |  enemy T2 won  93% hull left 53% t7.7 |  enemy T2.5 won  45% hull left 34% t7.3 |  enemy T3 won   3% hull left 9% t4.6
+T3 |  enemy T2 won 100% hull left 90% t5.3 |  enemy T3 won  88% hull left 50% t7.6 |  enemy T3.5 won  40% hull left 47% t8.3 |  enemy T4 won  20% hull left 46% t6.8
+T4 |  enemy T3 won 100% hull left 84% t4.2 |  enemy T4 won  95% hull left 67% t7.8 |  enemy T4.5 won  25% hull left 41% t6.5 |  enemy T5 won   5% hull left 31% t3.9
+T5 |  enemy T4 won 100% hull left 92% t3.8 |  enemy T5 won  75% hull left 60% t6.7 |  enemy T5.5 — |  enemy T6 —
+
+## Ladder, random ships (30 a cell)
+ladder, difficulty normal (think; rows = our ship, columns = enemy tier)
+T1 rand |  enemy T0 — |  enemy T1 won  90% hull left 48% t5.4 |  enemy T1.5 won  53% hull left 35% t6.3 |  enemy T2 won   7% hull left 44% t6.5
+T2 rand |  enemy T1 won 100% hull left 83% t4.1 |  enemy T2 won  80% hull left 64% t9.2 |  enemy T2.5 won  30% hull left 34% t7.3 |  enemy T3 won   7% hull left 8% t4.5
+T3 rand |  enemy T2 won 100% hull left 91% t4.2 |  enemy T3 won  97% hull left 70% t6.3 |  enemy T3.5 won  53% hull left 53% t6.2 |  enemy T4 won  13% hull left 72% t5.6
+T4 rand |  enemy T3 won 100% hull left 79% t4.7 |  enemy T4 won  87% hull left 62% t8.4 |  enemy T4.5 won  20% hull left 44% t6.4 |  enemy T5 won   3% hull left 19% t3.0
+T5 rand |  enemy T4 won 100% hull left 87% t5.2 |  enemy T5 won  50% hull left 65% t6.5 |  enemy T5.5 — |  enemy T6 —
+
+## Per group, 30 fights
+difficulty normal ship T1 enemy tier same
+lone    | spam won   0% lost 100% | random won   0% lost 100% | blind won  73% lost  27% | think won  73% lost  27% t8.9 hull 38% away 0.00
+pair    | spam won  10% lost  90% | random won   0% lost 100% | blind won  63% lost  37% | think won  77% lost  23% t7.5 hull 38% away 0.10
+escort  | spam won   7% lost  93% | random won   0% lost 100% | blind won  80% lost  20% | think won  97% lost   3% t5.5 hull 48% away 0.00
+nest    | spam won   7% lost  93% | random won   3% lost  97% | blind won  87% lost  13% | think won 100% lost   0% t7.2 hull 71% away 0.00
+wall    | spam won   0% lost 100% | random won   0% lost 100% | blind won  87% lost  13% | think won 100% lost   0% t8.7 hull 48% away 0.00
+swarm   | spam won   7% lost  93% | random won   3% lost  97% | blind won  80% lost  20% | think won  93% lost   7% t4.5 hull 36% away 0.00
+crew    | spam won   3% lost  97% | random won   3% lost  97% | blind won  80% lost  20% | think won  90% lost  10% t6.7 hull 39% away 0.13
+strike  | spam won   0% lost 100% | random won   0% lost 100% | blind won  53% lost  47% | think won  97% lost   3% t5.9 hull 64% away 0.33
+think: how often a card in hand is played: Raise shields 38%  Scan 22%  Patch 47%  Laser 41%  Sweep 35%  Hard burn 52%  Jam 62%  Focused beam 73%  Drones 70%
+difficulty normal ship T3 enemy tier same
+lone    | spam won   0% lost 100% | random won   0% lost 100% | blind won 100% lost   0% | think won 100% lost   0% t7.9 hull 54% away 0.00
+pair    | spam won   0% lost 100% | random won   0% lost 100% | blind won  63% lost  37% | think won  87% lost  13% t7.9 hull 50% away 0.23
+escort  | spam won   0% lost 100% | random won   0% lost 100% | blind won  73% lost  27% | think won  87% lost  13% t6.8 hull 41% away 0.07
+nest    | spam won   0% lost 100% | random won   0% lost 100% | blind won  60% lost  40% | think won  97% lost   3% t8.7 hull 83% away 0.00
+wall    | spam won   0% lost 100% | random won   3% lost  97% | blind won 100% lost   0% | think won  97% lost   3% t7.6 hull 68% away 0.07
+swarm   | spam won   0% lost 100% | random won   0% lost 100% | blind won  43% lost  57% | think won  83% lost  17% t6.0 hull 47% away 0.00
+crew    | spam won   0% lost 100% | random won   0% lost 100% | blind won  60% lost  40% | think won  97% lost   3% t9.1 hull 46% away 0.40
+strike  | spam won   0% lost 100% | random won   0% lost 100% | blind won  57% lost  43% | think won  80% lost  20% t7.2 hull 69% away 0.43
+think: how often a card in hand is played: Shield lattice 33%  Scan 17%  Evasive pattern 66%  Rail slug 48%  Raise shields 44%  Jam 58%  Overcharged rail 84%  Drill ram 29%  Drones 60%  Patch 55%  Shrapnel round 43%
+difficulty normal ship T5 enemy tier same
+lone    | spam won   0% lost 100% | random won   0% lost 100% | blind won  83% lost  17% | think won  83% lost  17% t8.5 hull 57% away 0.00
+pair    | spam won   0% lost 100% | random won   0% lost 100% | blind won  60% lost  40% | think won  60% lost  40% t6.3 hull 50% away 0.30
+escort  | spam won   0% lost 100% | random won   0% lost 100% | blind won  70% lost  30% | think won  80% lost  20% t5.7 hull 51% away 0.10
+nest    | spam won   0% lost 100% | random won   0% lost 100% | blind won  63% lost  37% | think won  83% lost  13% t8.1 hull 68% away 0.00
+wall    | spam won   0% lost 100% | random won   0% lost 100% | blind won  83% lost  17% | think won  87% lost  10% t8.7 hull 74% away 0.00
+swarm   | spam won   0% lost 100% | random won   0% lost 100% | blind won  70% lost  30% | think won  73% lost  27% t4.1 hull 41% away 0.00
+crew    | spam won   0% lost 100% | random won   0% lost 100% | blind won  67% lost  33% | think won  93% lost   7% t7.6 hull 49% away 0.23
+strike  | spam won   0% lost 100% | random won   0% lost 100% | blind won  60% lost  37% | think won  73% lost  23% t5.9 hull 62% away 0.17
+think: how often a card in hand is played: Shield lattice 30%  Scan 22%  Fusion bolt 49%  Patch 55%  Raise shields 36%  Drill ram 37%  Fusion sweep 33%  Drones 41%  Nova burst 85%  Jam 67%  Evasive pattern 71%
+difficulty normal ship rand enemy tier 3
+lone    | blind won 100% lost   0% | think won 100% lost   0% t6.3 hull 51% away 0.00
+pair    | blind won  77% lost  23% | think won  93% lost   7% t6.1 hull 62% away 0.10
+escort  | blind won  77% lost  23% | think won  97% lost   3% t5.9 hull 52% away 0.00
+nest    | blind won  90% lost  10% | think won  93% lost   7% t6.2 hull 78% away 0.00
+wall    | blind won 100% lost   0% | think won 100% lost   0% t6.5 hull 71% away 0.00
+swarm   | blind won  77% lost  23% | think won  87% lost  13% t5.4 hull 57% away 0.00
+crew    | blind won  83% lost  17% | think won  97% lost   3% t7.9 hull 63% away 0.47
+strike  | blind won  67% lost  33% | think won  97% lost   3% t6.9 hull 65% away 0.27
+think: how often a card in hand is played: Shield lattice 35%  Scan 22%  Hard burn 53%  Plasma bolt 49%  Raise shields 43%  Plasma burn 57%  Jam 61%  Plasma lance 76%  Drill ram 41%  Drones 59%  Patch 55%  Rail slug 51%  Shrapnel round 50%  Overcharged rail 87%  Twin bolt 61%  Evasive pattern 65%
+
+## Ablation (40 fights; removing every copy of a card thins the deck, so starter cards show +)
+ablation, ship T1, difficulty normal: full deck won  93%
+  without Laser              won  90%  (-3)
+  without Focused beam       won  73%  (-20)
+  without Sweep              won  85%  (-8)
+  without Raise shields      won  98%  (+5)
+  without Hard burn          won  75%  (-18)
+  without Drones             won  85%  (-8)
+  without Jam                won  85%  (-8)
+  without Scan               won  95%  (+3)
+  without Patch              won  93%  (+0)
+ablation, ship T3, difficulty normal: full deck won  90%
+  without Rail slug          won  95%  (+5)
+  without Overcharged rail   won  70%  (-20)
+  without Shrapnel round     won  83%  (-8)
+  without Raise shields      won  98%  (+8)
+  without Shield lattice     won  93%  (+3)
+  without Evasive pattern    won  78%  (-13)
+  without Drill ram          won  88%  (-3)
+  without Drones             won  88%  (-3)
+  without Jam                won  80%  (-10)
+  without Scan               won  93%  (+3)
+  without Patch              won  88%  (-3)
+ablation, ship T5, difficulty normal: full deck won  83%
+  without Fusion bolt        won  90%  (+8)
+  without Nova burst         won  60%  (-23)
+  without Fusion sweep       won  88%  (+5)
+  without Raise shields      won  80%  (-3)
+  without Shield lattice     won  80%  (-3)
+  without Evasive pattern    won  55%  (-28)
+  without Drill ram          won  78%  (-5)
+  without Drones             won  80%  (-3)
+  without Jam                won  65%  (-18)
+  without Scan               won  75%  (-8)
+  without Patch              won  70%  (-13)

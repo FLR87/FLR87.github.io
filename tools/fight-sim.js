@@ -1,9 +1,15 @@
-// node tools/fight-sim.js [fights per group] [diff] — the new ship fight (src/fight.js) played by bots, per enemy group:
+// node tools/fight-sim.js [fights per group] [diff] — the new ship fight (src/fight.js) played by bots, per enemy group.
+// SHIP=T1..T5 (default T1) or rand (a random ship of TIER each fight); TIER=enemy tier (default the ship's).
+// LADDER=1: think only, every ship tier against enemies one tier below / the same / one above (all groups mixed).
+// ABLATE=1: think only, the win rate with each card type taken out of the deck (a card nobody misses is a rudiment).
 //   spam   — only guns, at a random ship              random — any playable card, random target
 //   blind  — thinks about cards, but shoots a random ship    think — searches the turn's plays (beam), picks targets
 // Spam must lose; think must clearly beat blind (the target matters); every card must be played sometimes, none always.
 const FX = require('../src/fight.js');
 const N = +process.argv[2] || 150, DIFF = process.argv[3] || 'normal', BEAM = +process.env.BEAM || 10;
+const SHIP = process.env.SHIP || 'T1', TIER = +process.env.TIER || 0;
+const shipFor = (s, tier) => SHIP === 'rand' ? FX.randomShip(tier || 1, s * 13 + 5) : SHIP;
+const nameOf = (f, k) => f.cards[k].name;
 const clone = x => JSON.parse(JSON.stringify(x));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -47,12 +53,12 @@ function think(f, randomAim) {
     kids.sort((a, b) => b.sc - a.sc); level = kids.slice(0, BEAM);
   }
   if (best.path[0] === 'spool') { FX.spool(f); return; }
-  for (const [c, t] of best.path) { FX.play(f, f.hand.indexOf(c), t); if (!randomAim) PLAYS[c] = (PLAYS[c] || 0) + 1; if (f.result) return; }
+  for (const [c, t] of best.path) { FX.play(f, f.hand.indexOf(c), t); if (!randomAim) PLAYS[nameOf(f, c)] = (PLAYS[nameOf(f, c)] || 0) + 1; if (f.result) return; }
   FX.endTurn(f);
 }
 const bots = {
   spam(f) {
-    for (;;) { const i = f.hand.findIndex((c, j) => ['salvo', 'fire', 'spread'].includes(c) && FX.cardState(f, j).ok); if (i < 0) break; FX.play(f, i, pick(f.foes).id); if (f.result) return; }
+    for (;;) { const i = f.hand.findIndex((c, j) => f.cards[c].heat != null && FX.cardState(f, j).ok); if (i < 0) break; FX.play(f, i, pick(f.foes).id); if (f.result) return; }
     FX.endTurn(f);
   },
   random(f) {
@@ -63,19 +69,49 @@ const bots = {
   think(f) { think(f, false); },
 };
 const PLAYS = {}, HELD = {}, only = process.env.BOTS ? process.env.BOTS.split(',') : Object.keys(bots);
-const rows = [];
-for (const gk of Object.keys(FX.GROUPS)) {
-  const line = [gk.padEnd(7)];
-  for (const name of only) {
-    const r = { won: 0, lost: 0, fled: 0, escaped: 0, turns: 0, hull: 0, away: 0 };
-    for (let s = 1; s <= N; s++) {
-      const f = FX.newFight({ seed: s * 7919 + gk.length * 31, group: gk, diff: DIFF });
-      let g = 0; while (!f.result && g++ < 40) { if (name === 'think') for (const c of f.hand) HELD[c] = (HELD[c] || 0) + 1; bots[name](f); }
-      r[f.result || 'lost']++; r.turns += f.turn; r.away += f.fled; if (f.result === 'won') r.hull += f.you.hull;
-    }
-    line.push(`${name} won ${(100 * r.won / N).toFixed(0).padStart(3)}% lost ${(100 * r.lost / N).toFixed(0).padStart(3)}%` + (name === 'think' ? ` t${(r.turns / N).toFixed(1)} hull ${r.won ? (r.hull / r.won).toFixed(0) : '-'} away ${(r.away / N).toFixed(2)}` : ''));
-  }
-  rows.push(line.join(' | '));
+// one fight to the end; returns the fight
+function fight(name, o) {
+  const f = FX.newFight(o);
+  let g = 0; while (!f.result && g++ < 40) { if (name === 'think' && !o.quiet) for (const c of f.hand) HELD[nameOf(f, c)] = (HELD[nameOf(f, c)] || 0) + 1; bots[name](f); }
+  return f;
 }
-console.log('difficulty', DIFF); for (const r of rows) console.log(r);
-if (only.includes('think')) console.log('think: how often a card in hand is played:', Object.keys(FX.CARDS).map(k => `${k} ${(100 * (PLAYS[k] || 0) / (HELD[k] || 1)).toFixed(0)}%`).join('  '));
+function batch(name, mk, n) {
+  const r = { won: 0, lost: 0, fled: 0, escaped: 0, turns: 0, hull: 0, max: 0, away: 0 };
+  for (let s = 1; s <= n; s++) { const f = fight(name, mk(s)); r[f.result || 'lost']++; r.turns += f.turn; r.away += f.fled; if (f.result === 'won') { r.hull += f.you.hull; r.max += f.you.hullMax; } }
+  return r;
+}
+const pc = (a, n) => (100 * a / n).toFixed(0).padStart(3) + '%';
+if (process.env.LADDER) {
+  console.log('ladder, difficulty', DIFF, '(think; rows = our ship, columns = enemy tier)');
+  for (let t = 1; t <= 5; t++) {
+    const line = ['T' + t + (SHIP === 'rand' ? ' rand' : '')];
+    for (const et of [t - 1, t, t + 0.5, t + 1]) {
+      if (et < 1 || et > 5) { line.push('  enemy T' + et + ' —'); continue; }
+      const r = batch('think', s => ({ seed: s * 7919 + t * 101 + et, diff: DIFF, ship: SHIP === 'rand' ? FX.randomShip(t, s * 13 + t) : 'T' + t, tier: et, quiet: true }), N);
+      line.push(`  enemy T${et} won ${pc(r.won, N)} hull left ${r.won ? Math.round(100 * r.hull / r.max) : '-'}% t${(r.turns / N).toFixed(1)}`);
+    }
+    console.log(line.join(' |'));
+  }
+} else if (process.env.ABLATE) {
+  const mk = (s, deck) => ({ seed: s * 7919 + 17, diff: DIFF, ship: shipFor(s, TIER), tier: TIER || undefined, deck, quiet: true });
+  const S = FX.shipDeck(SHIP === 'rand' ? FX.randomShip(TIER || 1, 5) : SHIP);
+  const base = batch('think', s => mk(s), N);
+  console.log(`ablation, ship ${SHIP}, difficulty ${DIFF}: full deck won ${pc(base.won, N)}`);
+  for (const k of [...new Set(S.deck)]) {
+    const deck = S.deck.filter(c => c !== k);
+    const r = batch('think', s => mk(s, deck), N);
+    console.log(`  without ${S.cards[k].name.padEnd(18)} won ${pc(r.won, N)}  (${r.won - base.won >= 0 ? '+' : ''}${(100 * (r.won - base.won) / N).toFixed(0)})`);
+  }
+} else {
+  const rows = [];
+  for (const gk of Object.keys(FX.GROUPS)) {
+    const line = [gk.padEnd(7)];
+    for (const name of only) {
+      const r = batch(name, s => ({ seed: s * 7919 + gk.length * 31, group: gk, diff: DIFF, ship: shipFor(s, TIER), tier: TIER || undefined }), N);
+      line.push(`${name} won ${pc(r.won, N)} lost ${pc(r.lost, N)}` + (name === 'think' ? ` t${(r.turns / N).toFixed(1)} hull ${r.won ? Math.round(100 * r.hull / r.max) + '%' : '-'} away ${(r.away / N).toFixed(2)}` : ''));
+    }
+    rows.push(line.join(' | '));
+  }
+  console.log('difficulty', DIFF, 'ship', SHIP, 'enemy tier', TIER || 'same'); for (const r of rows) console.log(r);
+  if (only.includes('think')) console.log('think: how often a card in hand is played:', Object.keys(HELD).map(k => `${k} ${(100 * (PLAYS[k] || 0) / (HELD[k] || 1)).toFixed(0)}%`).join('  '));
+}

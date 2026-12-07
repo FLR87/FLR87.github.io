@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.11.330** · fight test 1c (enemy groups, targets) at /beta/fight.html; stable = 0.18.6.319 · 2026-12-07
+Build: **0.18.11.328** · fight test 1d (the deck from the ship, tiers) at /beta/fight.html; stable = 0.18.6.319 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 2026-12-07 — fight prototype 1d: the deck is the ship
+- `src/fight.js`: the gun model sets the family (laser / plasma / rail / ion / fusion; `GUNS`: basic, heavy, special each), upgrade levels set the numbers and open card variants (Shield lattice from shields 4, Evasive pattern from engine 4, Drill ram from drill 2, plating per hit from armour 3/6/9), the hull class sets energy 3-5 and hand 5-7 (`CLASSES`), modules act all fight long like relics, the captain's skills (combat → crit, engineering → heat, piloting → guns while burning, survey → scan) and her role skills scale cards. `PRESETS` T1-T5, `randomShip(tier, seed)`, `shipDeck(ship)`.
+- Enemies by tier: `FIGHT.tierHull` / `tierDmg`, fractional tiers through `tierMul` (geometric between two tiers).
+- Sim (`docs/fight-sim-1d.txt`, `LADDER` / `ABLATE` / `SHIP=rand`): own tier 75-95 % won with about half the hull lost, half a tier deeper 25-53 %, a full tier deeper 0-20 % (a wall: deep sectors are for a better ship), a tier shallower 100 %. Spam 0-10 %. Every card played 17-87 % of the times it is in hand. Ablation: the special cards matter most (−8…−28 without one); the starter cards (basic gun, Raise shields) show + when removed — they are the filler a later workbench (1f) should let the player swap out.
+- Test page: ship T1-T5 or a random ship (R1-R5), enemies a tier weaker / our tier / half a tier deeper / a tier deeper; the ship's deck and modules on screen. `tests/fight.test.js` 13 tests.
+- Next: 1e enemies by depth (armour, cloak, mines, boarding bot, EMP, leaders with traits).
 
 ## 2026-12-07 — fight prototype 1c (owner: the pattern is readable, wants variety and replayability)
 - A fight is a group of 1-4 ships (`GROUPS`: lone brute, raider + wingman, gunship escort, carrier, shielded brute, swarm, raider crew, bomber strike; `mul` per group). Eight ship types (`FOES`): fighter, bomber (arms → bomb), shield tender (shields a friend), repair tender, carrier (launches fighters, max 4), raider, brute, gunship.
