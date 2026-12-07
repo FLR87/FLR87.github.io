@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.13.300';      // game build, shown in-game and in the file name
+  const BUILD = '0.18.6.319';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -622,10 +622,13 @@
   }
 
   // ---------- state ----------
+  // 0.18.1: a game's id — the album of its photos follows it (an exported save keeps it); never shown to the player
+  function gameIdOf(seed, extra) { return 'g' + ((seed >>> 0).toString(36)) + (extra == null ? '' : '-' + (extra >>> 0).toString(36)); }
   function newGame(seed) {
     seed = (seed == null ? Math.floor(Math.random() * 1e9) : seed) >>> 0;
     const state = {
       v: VERSION, seed, rng: 0, time: 0,
+      gameId: gameIdOf(seed, Math.floor(Math.random() * 1e9)),   // 0.18.1: this game's own photo album (and later its save slot)
       credits: 100,
       ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {}, rooms: {}, cls: 1 },
       items: [], itemSeq: 0,              // 0.6.0: everything material (ore, gifts…) — see ITEM_DEFS
@@ -2570,6 +2573,26 @@
     return { watch: WATCHES[Math.min(3, Math.floor(f * 4))], day: Math.floor(state.time / REL.gameDay) + 1, progress: f, nextIn: Math.ceil(REL.gameDay - state.time % REL.gameDay) };
   }
   const watchOf = state => watchView(state).watch;
+  // 0.18.3: the new-game screen — the ship's name, the difficulty and how well you two know each other at the start
+  const SHIP_NAME_MAX = 30;
+  function setShipName(state, name) {
+    const n = String(name == null ? '' : name).replace(/[<>{}\[\]\n\r\t]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SHIP_NAME_MAX);
+    state.ship.name = n; return n;
+  }
+  const START_STAGES = ['acquaintances', 'friends', 'close'];
+  function setupGame(state, o) {
+    o = o || {};
+    if (o.difficulty && THREAT.diff[o.difficulty]) state.difficulty = o.difficulty;
+    if (START_STAGES.includes(o.stage)) setStartStage(state, o.stage);
+    if (o.shipName != null) setShipName(state, o.shipName);
+    return state;
+  }
+  // 0.18.2: a save slot's card — who, where and how far, read from the state (the UI only shows it)
+  function saveSummary(state) {
+    const c = state.companion || {}, ch = c.character || {};
+    return { id: state.gameId || '', name: String(ch.name || 'Lyra').slice(0, 40), day: watchView(state).day, sector: sectorOf(state).name,
+      ship: (state.ship && state.ship.name) || '', credits: Math.floor(state.credits || 0), stage: c.stage || (c.rel ? relStage(c.rel) : 'acquaintances'), hull: hullClass(state).name, test: !!state.test };
+  }
 
   // ---------- 0.9.2: the drinks machine and being tipsy ----------
   // Both of you have a level 0-100 that drops with game time. Stages change her dice, her speech (told to the model) and
@@ -6462,7 +6485,7 @@
       arrived: state.arrived && state.arrived.sector === state.sector && state.time - state.arrived.at < CFG.arrivedFresh ? (state.arrived.desc || 'the jump') : null,   // 0.15.3 fix
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
       refusal: refusalView(state) ? refusalView(state).what : null,
-      upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`), hullClass: `${hullClass(state).name} (${TIER.names[shipCls(state) - 1]})`,
+      upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`), hullClass: `${hullClass(state).name} (${TIER.names[shipCls(state) - 1]})`, shipName: (state.ship && state.ship.name) || '',
       injured: injured(state), tended: injured(state) && !!state.companion.injury.tended,
       gear: statsText(gearStats(state, 'captain')),   // 0.12.1
       herFight: state.companion ? (P => `Drones ${P.lv.drones}, Tech ${P.lv.tech}`)(herProg(state)) : null,   // 0.12.3
@@ -7595,6 +7618,7 @@
     wants(state);
     promises(state);
     ledger(state);
+    if (!state.gameId) state.gameId = gameIdOf(state.seed);   // 0.18.1: from the seed, so the main page and the beta give one old save the same id
     return state;
   }
 
@@ -7603,7 +7627,7 @@
     STAT, TAG_STAT, itemStats, gearStats, statsText, skillEff, slotFor,
     BODY, KIT, kitPrice, ROLES, BAY, herRole, herSkillEff, REFINERY, FOOT, FOES, ROOM_FX, body, bodyView, wounded, buyKit, canBoard, boardShip, footAct, footActions, footView, newFoot, captainArms,
     SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, scrapRepair, scrapRepairView, SCRAP, QUOTA, quota, quotaView, payQuota, quotaTick, quotaDue, serviceView, chatHooks, ACT_EFFECT, DOME_SENSE, CAT_FOLD, foldCats, foldTags, TAG_FOLD, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
-    hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
+    hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, gameIdOf, saveSummary, setShipName, setupGame, START_STAGES, SHIP_NAME_MAX, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, isClose, closeNow, intimateNow, bareMoment, bareLook, bareOff, BARE, ritualsView, ritualsTick, herPace, herDroneLevel,

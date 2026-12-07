@@ -11,7 +11,7 @@
   const GOON_LINE = '(The captain stays silent and keeps listening.)';   // 0.17.13
 
   const LIMITS = {
-    name: 40, role: 60, appearance: 600, looks: 600, refTop: 120, refBottom: 120, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
+    name: 40, playerName: 40, role: 60, appearance: 600, looks: 600, refTop: 120, refBottom: 120, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
     example: 1000, player: 1000, journalText: 600, journalKeys: 6, journals: 40, factText: 200, facts: 80,
   };
 
@@ -219,6 +219,22 @@
     if (key === 'lyra' || !PRESETS[key]) return Object.assign(defaultCharacter(), { keyMemories: DEFAULT_KEY_MEMORIES });
     return JSON.parse(JSON.stringify(PRESETS[key]));
   }
+  // 0.18.4 (owner): a hint of colour on chat lines, from what the game knows — never from the model's words.
+  // me: the captain's attempt by its roll (ok / part / fail); her: the moment (intim / warm / care / tense); '' = plain talk.
+  const TONE_DANGER = /^(encounter|pirates|boardStart|boardEnd|lair|lairAssault|hazard|debrisHit|hunterOut|overruledHit|sortieStart)$/;
+  function chatTone(check, scene, events) {
+    const ev = events || [], out = { me: '', her: '' };
+    if (check) out.me = check.outcome === 'success' ? 'ok' : check.outcome === 'partial' ? 'part' : 'fail';
+    if (scene) out.her = 'intim';
+    else if (check && check.outcome === 'refused') out.her = 'tense';
+    else if (check && check.type === 'intimacy') out.her = 'warm';
+    else if (check && check.type === 'comfort') out.her = 'care';
+    else if (ev.some(e => e.intimate)) out.her = 'intim';
+    else if (ev.some(e => TONE_DANGER.test(e.type || '') || e.type === 'encounterEnd' && e.result && e.result.lost)) out.her = 'tense';
+    else if (ev.some(e => e.type === 'comfort')) out.her = 'care';
+    else if (ev.some(e => e.close)) out.her = 'warm';
+    return out;
+  }
   function newMemory() {
     return { keyMemories: DEFAULT_KEY_MEMORIES, messages: [], summaries: [], journals: [], facts: [], nextId: 1, userSinceFacts: 0 };
   }
@@ -250,10 +266,10 @@
     if (MINOR_EN.test(c.appearance || '') || MINOR_CYR.test(c.appearance || '')) errors.push('Appearance must describe an adult.');
     if (MINOR_EN.test(c.looks || '') || MINOR_CYR.test(c.looks || '')) errors.push('Her looks must describe an adult.');
     if (MINOR_EN.test(c.playerLooks || '') || MINOR_CYR.test(c.playerLooks || '')) errors.push('The captain\'s appearance must describe an adult.');
-    for (const k of ['name', 'role', 'appearance', 'looks', 'playerLooks', 'backstory', 'directive', 'example', 'player']) {
+    for (const k of ['name', 'playerName', 'role', 'appearance', 'looks', 'playerLooks', 'backstory', 'directive', 'example', 'player']) {
       if (String(c[k] || '').length > LIMITS[k]) errors.push(`${k} is longer than ${LIMITS[k]} characters.`);
     }
-    for (const k of ['backstory', 'directive', 'example', 'player', 'appearance', 'looks', 'playerLooks']) {
+    for (const k of ['playerName', 'backstory', 'directive', 'example', 'player', 'appearance', 'looks', 'playerLooks']) {
       if (!checkText(c[k]).ok) errors.push(`${k} contains content that is not allowed.`);
     }
     return errors;
@@ -412,6 +428,7 @@
       g.refusal ? `You refused a risk (${g.refusal}). If the captain overrules you, your drones stay out of it and you will not pretend it is fine.` : '',
       g.recentWish ? `The captain just did what you wished for: ${g.recentWish}. More of the same in the next minutes is still your own wish: enjoy it, do not turn against it.` : '',
       g.promises && g.promises.length ? `The captain promised you (the game checks whether they keep it): ${g.promises.map(p => `${p.desc} (~${p.minutesLeft} min left)`).join('; ')}.` : '',
+      g.shipName ? `The ship is called «${g.shipName}».` : '',
       g.upgrades && g.upgrades.length ? `Ship upgrades fitted: ${g.upgrades.join(', ')}.` : '',
       g.wants && g.wants.length ? `Your own wishes right now (things you want from the captain; the game tracks them): ${g.wants.map(w => w.desc + ['', ' (you already asked once)', ' (you asked twice; you are getting impatient)'][w.level || 0]).join('; ')}.` : '',
     ].filter(Boolean).join('\n');
@@ -844,7 +861,7 @@
       temperament(sl),
       c.directive ? `How to respond: ${c.directive}` : '',
       c.example && mem.messages.filter(m => m.role === 'assistant').length < 4 ? `Example of your voice (copy the style, not the language or the exact phrases): ${c.example}` : '',
-      `## The player\n${[`The captain is a ${captainSex(c)}.`, c.player, c.playerLooks ? 'Looks: ' + c.playerLooks : ''].filter(Boolean).join('\n')}`,   // 0.15.3 fix: the captain's sex
+      `## The player\n${[`The captain is a ${captainSex(c)}${String(c.playerName || '').trim() ? ` named ${String(c.playerName).trim()}` : ''}.`, c.player, c.playerLooks ? 'Looks: ' + c.playerLooks : ''].filter(Boolean).join('\n')}`,   // 0.15.3 fix: the captain's sex
     ].filter(Boolean).join('\n');
 
     const STAGE_GUIDE = {
@@ -1842,9 +1859,10 @@
       const classified = cls ? { attempt: cls.attempt, tokens: cls.tokens, cost: cls.cost } : null;
       if (!parsed.text) return { error: 'The model returned an empty reply.', cost, check, classified, cut: cutInfo(res), usage: usageOf(res) };
       if (!checkText(parsed.text).ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}), cost, check, classified };
-      remember('user', text);
+      const tone = chatTone(check, scene, events);
+      remember('user', text, tone.me ? { tone: tone.me } : null);
       if (check) remember('roll', check.line, { check: check.id, outcome: check.outcome });
-      remember('assistant', parsed.text);
+      remember('assistant', parsed.text, tone.her ? { tone: tone.her } : null);
       mem.userSinceFacts++;
       // she remembers being worn down (one fact per goal; addFact merges near-duplicates)
       if (check && check.hurt) addFact(mem, `The captain kept pushing me about "${String(check.goal).replace(/^[a-z]+:/, '').replace(/_/g, ' ')}" after I had said no.`);
@@ -1862,7 +1880,8 @@
       const { parsed, res } = await talk('goon', '', game, rel, events || [], null, '', false, scene);
       if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reply', cost: res.cost };
       remember('user', GOON_LINE, { silent: true });
-      remember('assistant', parsed.text);
+      const tone = chatTone(null, scene, events);
+      remember('assistant', parsed.text, tone.her ? { tone: tone.her } : null);
       const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
       return { text: parsed.text, meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res), kind: scene ? 'scene' : 'goon' };
     }
@@ -1872,7 +1891,8 @@
       rememberEvents(events);
       const { parsed, res } = await talk('react', '', game, rel, events, null, '', false, events.some(e => e.intimate));
       if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reaction', cost: res.cost };
-      remember('assistant', parsed.text, { react: true });
+      const tone = chatTone(null, events.some(e => e.intimate), events);
+      remember('assistant', parsed.text, Object.assign({ react: true }, tone.her ? { tone: tone.her } : {}));
       // what an event does to the relationship is decided by the game (shared-life rules), not by the model's mood
       const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
       const kind = events.some(e => e.type === 'togetherStart' || (e.type === 'together' && e.importance >= 3)) ? 'scene' : 'react';
@@ -1977,7 +1997,7 @@
   function blockedLine() { return '[Scene stopped: this content is not allowed in SpaceDream.]'; }
 
   const api = {
-    MOODS, HINTS, REL_KEYS, LIMITS, CFG,
+    MOODS, HINTS, REL_KEYS, LIMITS, CFG, chatTone,
     defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, compSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
     openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
