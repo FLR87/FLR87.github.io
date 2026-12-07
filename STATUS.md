@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.13.299** · AI settings save by themselves; ▶ listen; fuller 18+ scenes (beta) · 2026-12-07
+Build: **0.17.13.300** · AI settings save by themselves; ▶ listen; fuller 18+ scenes (beta) · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
