@@ -1,0 +1,10 @@
+difficulty normal
+lone    | spam won   0% lost 100% | blind won  95% lost   5% | think won  95% lost   5% t11.8 hull 30 away 0.00
+pair    | spam won   0% lost 100% | blind won  62% lost  38% | think won  87% lost  13% t8.8 hull 20 away 0.25
+escort  | spam won   1% lost  99% | blind won  65% lost  35% | think won  91% lost   9% t7.1 hull 21 away 0.05
+nest    | spam won   1% lost  99% | blind won  59% lost  41% | think won  95% lost   5% t10.6 hull 35 away 0.00
+wall    | spam won   0% lost 100% | blind won  97% lost   3% | think won  99% lost   1% t10.8 hull 34 away 0.01
+swarm   | spam won   0% lost 100% | blind won  65% lost  35% | think won  91% lost   9% t5.2 hull 19 away 0.00
+crew    | spam won   1% lost  99% | blind won  57% lost  43% | think won  94% lost   6% t8.5 hull 18 away 0.26
+strike  | spam won   0% lost 100% | blind won  48% lost  52% | think won  92% lost   8% t8.1 hull 30 away 0.24
+think: how often a card in hand is played: fire 49%  salvo 78%  spread 39%  shield 41%  burn 41%  drones 51%  jam 54%  scan 19%  patch 35%

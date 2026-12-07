@@ -1,69 +1,81 @@
-// node tools/fight-sim.js [fights] [diff] — the new ship fight (src/fight.js) played by three bots:
-// spam (only guns), random (any playable card), think (answers the intent). Spam must lose much more than think.
+// node tools/fight-sim.js [fights per group] [diff] — the new ship fight (src/fight.js) played by bots, per enemy group:
+//   spam   — only guns, at a random ship              random — any playable card, random target
+//   blind  — thinks about cards, but shoots a random ship    think — searches the turn's plays (beam), picks targets
+// Spam must lose; think must clearly beat blind (the target matters); every card must be played sometimes, none always.
 const FX = require('../src/fight.js');
-const N = +process.argv[2] || 2000, DIFF = process.argv[3] || 'normal';
+const N = +process.argv[2] || 150, DIFF = process.argv[3] || 'normal', BEAM = +process.env.BEAM || 10;
+const clone = x => JSON.parse(JSON.stringify(x));
+const pick = a => a[Math.floor(Math.random() * a.length)];
 
-function playable(f) { return f.hand.map((k, i) => i).filter(i => FX.cardState(f, i).ok); }
-function idx(f, k) { return f.hand.findIndex((c, i) => c === k && FX.cardState(f, i).ok); }
-
+// every play possible now: [handIndex, target id or null]
+function plays(f, randomAim) {
+  const out = [], seen = new Set();
+  f.hand.forEach((c, i) => {
+    if (seen.has(c)) return; seen.add(c);
+    const st = FX.cardState(f, i); if (!st.ok) return;
+    if (!st.aim) { out.push([i, null]); return; }
+    const ts = randomAim ? [f.foes.some(x => x.id === randomAim) ? randomAim : f.foes[0].id] : f.foes.map(x => x.id);
+    for (const t of ts) if (FX.cardState(f, i, t).ok) out.push([i, t]);
+  });
+  return out;
+}
+const THREAT = { fighter: 6, bomber: 8, tender: 8, repair: 8, carrier: 14, raider: 12, brute: 12, gunship: 12 };
+function score(g) {
+  if (g.result === 'won') return 1000 + g.you.hull - 30 * g.fled;
+  if (g.result === 'lost') return -1000;
+  if (g.result === 'fled') return -150 + g.you.hull;
+  if (g.result === 'escaped') return -200 + g.you.hull;
+  let s = 1.3 * g.you.hull - 30 * g.fled;
+  for (const x of g.foes) { s -= x.hull + THREAT[x.kind]; s -= 0.5 * x.intent.hits.reduce((a, h) => a + h.dmg, 0); }
+  if (g.you.overheat) s -= 5;
+  return s;
+}
+function think(f, randomAim) {
+  if (randomAim) randomAim = pick(f.foes).id;   // blind: one random ship a turn
+  const endScore = g => { const e = clone(g); FX.endTurn(e); return score(e); };
+  let best = { sc: endScore(f), path: [] }, level = [{ g: f, path: [] }];
+  if (f.you.energy >= 2 && f.you.hull <= 20) { const r = clone(f); FX.spool(r); const s = score(r); if (s > best.sc) best = { sc: s, path: ['spool'] }; }
+  for (let d = 0; d < 5 && level.length; d++) {
+    const kids = [];
+    for (const n of level) for (const p of plays(n.g, randomAim)) {
+      const g = clone(n.g), c = g.hand[p[0]];
+      FX.play(g, p[0], p[1]);
+      const sc = g.result ? score(g) : endScore(g), path = n.path.concat([[c, p[1]]]);
+      if (sc > best.sc) best = { sc, path };
+      if (!g.result) kids.push({ g, path, sc });
+    }
+    kids.sort((a, b) => b.sc - a.sc); level = kids.slice(0, BEAM);
+  }
+  if (best.path[0] === 'spool') { FX.spool(f); return; }
+  for (const [c, t] of best.path) { FX.play(f, f.hand.indexOf(c), t); if (!randomAim) PLAYS[c] = (PLAYS[c] || 0) + 1; if (f.result) return; }
+  FX.endTurn(f);
+}
 const bots = {
   spam(f) {
-    for (;;) { let i = idx(f, 'salvo'); if (i < 0) i = idx(f, 'fire'); if (i < 0) break; FX.play(f, i); if (f.result) return; }
+    for (;;) { const i = f.hand.findIndex((c, j) => ['salvo', 'fire', 'spread'].includes(c) && FX.cardState(f, j).ok); if (i < 0) break; FX.play(f, i, pick(f.foes).id); if (f.result) return; }
     FX.endTurn(f);
   },
   random(f) {
-    for (;;) { const p = playable(f); if (!p.length || Math.random() < 0.15) break; FX.play(f, p[Math.floor(Math.random() * p.length)]); if (f.result) return; }
+    for (;;) { const p = plays(f, true); if (!p.length || Math.random() < 0.15) break; const q = pick(p); FX.play(f, q[0], q[1]); if (f.result) return; }
     FX.endTurn(f);
   },
-  // think: tries every order of plays this turn (and running), scores what the end of the turn leaves
-  think(f) {
-    const score = g => {
-      if (g.result === 'won') return 1000 + g.you.hull;
-      if (g.result === 'lost') return -1000;
-      if (g.result === 'fled') return -60 + g.you.hull;
-      if (g.result === 'escaped') return -80 + g.you.hull;
-      let s = 1.3 * g.you.hull - g.foe.hull;
-      if (g.intent && g.intent.k === 'heavy') s -= 12;
-      if (g.intent && g.intent.k === 'ram') s -= 10;
-      if (g.you.overheat) s -= 5;
-      return s;
-    };
-    let best = null;
-    const walk = (g, path, depth) => {
-      const e = structuredClone(g); FX.endTurn(e);
-      const sc = score(e);
-      if (!best || sc > best.sc) best = { sc, path: path.concat(['end']) };
-      if (g.you.energy >= 2 && g.you.hull <= 20) { const r = structuredClone(g); FX.spool(r); const s2 = score(r); if (s2 > best.sc) best = { sc: s2, path: path.concat(['spool']) }; }
-      if (depth > 5) return;
-      const tried = new Set();
-      g.hand.forEach((c, i) => {
-        if (tried.has(c) || !FX.cardState(g, i).ok) return; tried.add(c);
-        const h = structuredClone(g); FX.play(h, i);
-        if (h.result) { const sc2 = score(h); if (sc2 > best.sc) best = { sc: sc2, path: path.concat([c]) }; return; }
-        walk(h, path.concat([c]), depth + 1);
-      });
-    };
-    walk(f, [], 0);
-    for (const step of best.path) {
-      if (step === 'end') { FX.endTurn(f); return; }
-      if (step === 'spool') { FX.spool(f); return; }
-      FX.play(f, f.hand.indexOf(step)); PLAYS[step] = (PLAYS[step] || 0) + 1;
-      if (f.result) return;
-    }
-  },
+  blind(f) { think(f, true); },
+  think(f) { think(f, false); },
 };
-const PLAYS = {}, HELD = {};
-const out = {};
-for (const name of Object.keys(bots)) {
-  for (const foe of Object.keys(FX.FOES)) {
-    const r = { won: 0, lost: 0, fled: 0, escaped: 0, turns: 0, hull: 0 };
+const PLAYS = {}, HELD = {}, only = process.env.BOTS ? process.env.BOTS.split(',') : Object.keys(bots);
+const rows = [];
+for (const gk of Object.keys(FX.GROUPS)) {
+  const line = [gk.padEnd(7)];
+  for (const name of only) {
+    const r = { won: 0, lost: 0, fled: 0, escaped: 0, turns: 0, hull: 0, away: 0 };
     for (let s = 1; s <= N; s++) {
-      const f = FX.newFight({ seed: s * 7919 + foe.length, foe, diff: DIFF }); f.bot = name;
-      let g = 0; while (!f.result && g++ < 60) { if (name === 'think') for (const c of new Set(f.hand)) HELD[c] = (HELD[c] || 0) + 1; bots[name](f); }
-      r[f.result || 'lost']++; r.turns += f.turn; if (f.result === 'won') r.hull += f.you.hull;
+      const f = FX.newFight({ seed: s * 7919 + gk.length * 31, group: gk, diff: DIFF });
+      let g = 0; while (!f.result && g++ < 40) { if (name === 'think') for (const c of f.hand) HELD[c] = (HELD[c] || 0) + 1; bots[name](f); }
+      r[f.result || 'lost']++; r.turns += f.turn; r.away += f.fled; if (f.result === 'won') r.hull += f.you.hull;
     }
-    out[name + ' ' + foe] = `won ${(100 * r.won / N).toFixed(0)}%  lost ${(100 * r.lost / N).toFixed(0)}%  foe fled ${(100 * r.fled / N).toFixed(0)}%  ran ${(100 * r.escaped / N).toFixed(0)}%  turns ${(r.turns / N).toFixed(1)}  hull left ${r.won ? (r.hull / r.won).toFixed(0) : '-'}`;
+    line.push(`${name} won ${(100 * r.won / N).toFixed(0).padStart(3)}% lost ${(100 * r.lost / N).toFixed(0).padStart(3)}%` + (name === 'think' ? ` t${(r.turns / N).toFixed(1)} hull ${r.won ? (r.hull / r.won).toFixed(0) : '-'} away ${(r.away / N).toFixed(2)}` : ''));
   }
+  rows.push(line.join(' | '));
 }
-console.log('difficulty', DIFF); for (const k in out) console.log(k.padEnd(14), out[k]);
-console.log('think: how often a card in hand is played:', Object.keys(FX.CARDS).map(k => `${k} ${(100 * (PLAYS[k] || 0) / (HELD[k] || 1)).toFixed(0)}%`).join('  '));
+console.log('difficulty', DIFF); for (const r of rows) console.log(r);
+if (only.includes('think')) console.log('think: how often a card in hand is played:', Object.keys(FX.CARDS).map(k => `${k} ${(100 * (PLAYS[k] || 0) / (HELD[k] || 1)).toFixed(0)}%`).join('  '));

@@ -49,6 +49,19 @@ button.b.primary{background:#16413f;border-color:var(--accent)}button.b:disabled
 .seg button{min-height:38px;font-size:12.5px}.seg button.on{border-color:var(--accent);background:#16413f}
 details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:var(--text)}details li{margin:3px 0}
 .flash{animation:fl .5s}@keyframes fl{0%{background:#5a1f26}100%{}}
+.foes{display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:8px}.foes.many{grid-template-columns:1fr 1fr}
+.fc{background:var(--panel);border:1px solid #5a2b35;border-radius:11px;padding:7px 8px;position:relative;text-align:left;color:var(--text);font:inherit;width:100%}
+.fc .nm{font-size:13px}.fc .bar{height:12px;margin-top:4px}.fc .bar span{font-size:10px;line-height:11px}
+.fc .bd{position:absolute;top:6px;right:7px;display:flex;gap:4px}.fc .bd span{font-size:10.5px;font-weight:700;padding:0 5px;border-radius:7px;background:#0d1120;border:1px solid var(--line)}
+.fc .bd .sh{color:var(--accent);border-color:var(--accent)}.fc .bd .jm{color:var(--her);border-color:var(--her)}.fc .bd .fu{color:var(--bad);border-color:var(--bad)}
+.fc .mv{margin-top:6px;border-left:3px solid var(--warn);padding-left:6px}.fc .mv b{font-size:13px}.fc .mv .ic{margin-right:3px}
+.fc .mv small{display:block;color:#d8c49a;font-size:11px;line-height:1.25;margin-top:2px}
+.fc .mv.broken{border-left-color:var(--good)}.fc .nx{margin-top:4px;font-size:11px;color:var(--dim);border-left:3px dashed var(--line);padding-left:6px}
+.fc.aim{border-color:var(--accent);box-shadow:0 0 0 2px #4fd1c555;cursor:pointer}.fc.aim:active{transform:scale(.98)}
+.aimbar{display:flex;align-items:center;gap:8px;background:#16413f;border:1px solid var(--accent);border-radius:10px;padding:6px 10px;margin-bottom:8px;font-size:13px}.aimbar b{flex:1}
+.aimbar button{min-height:32px;padding:0 12px}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 2px #4fd1c555}
+.seg.g{grid-template-columns:repeat(3,1fr)}
 </style>
 </head>
 <body>
@@ -59,68 +72,69 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
 <script>
 (function () {
   const $ = s => document.querySelector(s), app = $('#app');
-  const ICON = { gun: '💥', shield: '🛡️', missile: '🚀', charge: '⚡', heavy: '☄️', close: '➡️', ram: '💢', flee: '💨', '?': '❔' };
-  const RES = { won: ['Won', 'The pirate breaks apart.'], lost: ['Crippled', 'The hull gives. In the game this is where they board us and take the hold.'],
-    fled: ['They got away', 'It broke off: no loot this time.'], escaped: ['We jumped out', 'Alive, but nothing gained.'] };
-  let opt = { foe: 'random', diff: 'normal' };
+  const ICON = { gun: '💥', shield: '🛡️', missile: '🚀', charge: '⚡', heavy: '☄️', close: '➡️', ram: '💢', flee: '💨', fix: '🔧', launch: '🛩️', '?': '❔' };
+  const RES = { won: ['Won', 'The last of them is gone.'], lost: ['Crippled', 'The hull gives. In the game this is where they board us and take the hold.'],
+    fled: ['They got away', 'They broke off: no loot this time.'], escaped: ['We jumped out', 'Alive, but nothing gained.'] };
+  let opt = { group: 'random', diff: 'normal' };
   try { Object.assign(opt, JSON.parse(localStorage.getItem('spacedream.fighttest') || '{}')); } catch (e) {}
+  if (opt.group !== 'random' && !FX.GROUPS[opt.group]) opt.group = 'random';
   const stats = { won: 0, lost: 0, fled: 0, escaped: 0 };
   try { Object.assign(stats, JSON.parse(localStorage.getItem('spacedream.fighttest.stats') || '{}')); } catch (e) {}
-  let f, lastHull;
+  let f, lastHull, aiming = null;   // aiming: the hand index of a card waiting for a target
   function start() {
-    const kinds = Object.keys(FX.FOES), foe = opt.foe === 'random' ? kinds[Math.floor(Math.random() * kinds.length)] : opt.foe;
-    f = FX.newFight({ seed: (Math.random() * 4294967295) >>> 0, foe, diff: opt.diff });
-    lastHull = f.you.hull; render();
+    f = FX.newFight({ seed: (Math.random() * 4294967295) >>> 0, group: opt.group === 'random' ? null : opt.group, diff: opt.diff });
+    lastHull = f.you.hull; aiming = null; render();
   }
   function save() { try { localStorage.setItem('spacedream.fighttest', JSON.stringify(opt)); localStorage.setItem('spacedream.fighttest.stats', JSON.stringify(stats)); } catch (e) {} }
   const bar = (v, m) => `<div class="bar"><i style="width:${Math.max(0, 100 * v / m)}%"></i><span>${v} / ${m}</span></div>`;
   const pips = (n, m, cls) => Array.from({ length: m }, (_, i) => `<i class="${i < n ? cls || 'on' : ''}"></i>`).join('');
-  // each hit as a chip; for this turn's move also what happens to it now (dodged / shot down / on shields / to the hull)
-  function hitsHtml(t, inc) {
-    const chips = t.hits.map((h, i) => { const x = inc && inc.hits[i], fate = x ? x.fate : '';
-      const cls = (h.m ? 'm ' : '') + (fate === 'hull' ? (x.left < x.dmg ? (x.left ? 'hull' : 'blk') : 'hull') : fate);
+  // each hit as a chip, with what happens to it now (dodged / shot down / on shields / to the hull)
+  function chips(mv, hits) {
+    const out = mv.hits.map((h, i) => { const x = hits && hits[i], fate = x ? x.fate : '';
+      const cls = (h.m ? 'm ' : '') + (fate === 'hull' ? (x.left ? 'hull' : 'blk') : fate);
       const num = x && x.dmg !== h.dmg ? `<s>${h.dmg}</s> ${x.dmg}` : h.dmg;
-      const tail = fate === 'dodged' ? ' dodged' : fate === 'shot' ? ' shot down' : fate === 'hull' && x.left < x.dmg ? (x.left ? ` → ${x.left}` : ' blocked') : '';
+      const tail = fate === 'dodged' ? ' dodged' : fate === 'shot' ? ' shot' : fate === 'hull' && x.left < x.dmg ? (x.left ? ` → ${x.left}` : ' blocked') : '';
       return `<span class="${cls}">${h.m ? '🚀' : '💥'} ${num}${tail}</span>`; });
-    if (t.block) chips.push(`<span class="blk">🛡️ ${t.block}</span>`);
-    return chips.length ? `<div class="hits">${chips.join('')}</div>` : '';
+    if (mv.block) out.push(`<span class="blk">🛡️ ${mv.block}</span>`);
+    return out.length ? `<div class="hits">${out.join('')}</div>` : '';
   }
-  function intentHtml(t, next, broken, inc) {
-    if (!t) return '';
-    return `<div class="intent${next ? ' next' : ''}${broken ? ' broken' : ''}"><div class="ic">${ICON[t.icon] || '❔'}</div><div style="flex:1">${next ? '<small>Next turn</small>' : ''}<b>${t.title}</b>${hitsHtml(t, inc)}<small>${broken ? 'Broken: it will not happen.' : t.hint}</small></div></div>`;
+  function foeHtml(x) {
+    const mv = x.move, aim = aiming != null;
+    return `<button class="fc${aim ? ' aim' : ''}" data-foe="${x.id}">
+      <div class="nm">${x.name}</div><div class="bd">${x.block ? `<span class="sh">🛡️${x.block}</span>` : ''}${x.jammed ? '<span class="jm">jammed</span>' : ''}${x.rage ? '<span class="fu">furious</span>' : ''}</div>
+      ${bar(x.hull, x.hullMax)}
+      <div class="mv${x.broken ? ' broken' : ''}"><b><span class="ic">${ICON[mv.icon] || '❔'}</span>${mv.title}</b>${chips(mv, x.hits)}
+        <small>${x.broken ? 'Stopped: it will not happen.' : mv.hint}</small>
+        ${x.breakAt && !x.broken ? `<small style="color:var(--warn)">Dealt to it: ${x.breakAt.done} / ${x.breakAt.need}</small>` : ''}</div>
+      ${x.next ? `<div class="nx">Next: ${ICON[x.next.icon] || ''} ${x.next.title}${x.next.hits.length ? ' ' + x.next.hits.map(h => (h.m ? '🚀' : '💥') + h.dmg).join(' ') : ''}</div>` : ''}
+    </button>`;
   }
   function render() {
-    const v = FX.view(f), y = v.you, o = v.foe, inc = v.incoming;
-    let incTxt;
-    if (f.intent && f.intent.k === 'flee') incTxt = inc.broken ? '<b class="ok">Their drive is jammed.</b>' : '<b class="bad">They escape at the end of the turn.</b>';
-    else if (!f.intent || !f.intent.hits.length) incTxt = 'No hits on us this turn.';
-    else incTxt = `Their move: <b class="${inc.hull ? 'bad' : 'ok'}">${inc.hull} to the hull</b>` + [inc.dodged && `${inc.dodged} dodged`, inc.shot && `${inc.shot} shot down`, inc.blocked && `${inc.blocked} on shields`].filter(Boolean).map(x => ', ' + x).join('') + '.';
+    const v = FX.view(f), y = v.you, inc = v.incoming;
+    const parts = [inc.dodged && `${inc.dodged} dodged`, inc.shot && `${inc.shot} shot down`, inc.blocked && `${inc.blocked} on shields`].filter(Boolean);
+    const incTxt = inc.hits.length ? `Their moves: <b class="${inc.hull ? 'bad' : 'ok'}">${inc.hull} to the hull</b>` + parts.map(x => ', ' + x).join('') + '.' : 'No hits on us this turn.';
+    const aimCard = aiming != null ? v.hand.find(c => c.i === aiming) : null;
     app.innerHTML = `
-      <div class="top"><b>Fight test</b><span>turn ${v.turn}</span><span class="sp"></span><span>${v.diff}</span><span>W ${stats.won} · L ${stats.lost}</span></div>
-      <div class="box foe"><div class="row"><div style="flex:1"><div class="nm">${o.name}</div><div class="ds">${o.desc}</div></div>${o.block ? `<div class="blk">🛡️ ${o.block}</div>` : ''}${o.close ? '<div class="blk" style="color:var(--warn)">close</div>' : ''}</div>
-        ${bar(o.hull, o.hullMax)}
-        ${intentHtml(v.intent, false, inc.broken, inc)}
-        ${v.breakAt && !inc.broken ? `<div class="prog">Damage dealt this turn: ${v.breakAt.done} / ${v.breakAt.need}</div>` : ''}
-        ${v.next ? intentHtml(v.next, true) : ''}
-      </div>
-      <div class="box" id="you"><div class="row"><div class="nm" style="flex:1">Our ship</div>${y.block ? `<div class="blk">🛡️ ${y.block}</div>` : ''}${y.dodge ? '<div class="blk">↯ burn</div>' : ''}${y.drones ? `<div class="blk">drones ${y.drones}</div>` : ''}${y.weak ? `<div class="blk" style="color:var(--warn)">weak spot +${y.weak}</div>` : ''}</div>
+      <div class="top"><b>Fight test</b><span>${v.group}</span><span class="sp"></span><span>turn ${v.turn}</span><span>${v.diff}</span><span>W ${stats.won} · L ${stats.lost}</span></div>
+      <div class="foes${v.foes.length > 1 ? ' many' : ''}">${v.foes.map(foeHtml).join('')}</div>
+      ${aimCard ? `<div class="aimbar"><b>${aimCard.name}: tap a ship</b><button class="b" id="noaim">Cancel</button></div>` : ''}
+      <div class="box" id="you"><div class="row"><div class="nm" style="flex:1">Our ship</div>${y.block ? `<div class="blk">🛡️ ${y.block}</div>` : ''}${y.dodge ? '<div class="blk">↯ burn</div>' : ''}${y.drones ? `<div class="blk">drones ${y.drones}</div>` : ''}${y.weak ? `<div class="blk" style="color:var(--warn)">weak spots +${y.weak}</div>` : ''}</div>
         ${bar(y.hull, y.hullMax)}
         <div class="stats"><div class="pips">Energy ${pips(y.energy, 3)}</div><div class="pips heat">Heat ${pips(y.heat, y.heatMax, y.heat >= y.heatMax - 1 ? 'hot' : 'on')}</div></div>
         <div class="inc">${incTxt}</div>
       </div>
-      <div class="hand">${v.hand.map(c => `<button class="card${c.her ? ' her' : ''}${c.ok ? '' : ' off'}" data-i="${c.i}" title="${c.ok ? '' : c.reason}"><span class="c">${c.cost}</span>${c.her ? '<span class="who">Lyra</span>' : ''}<b>${c.name}${c.now != null && c.now !== c.dmg ? ` <span style="color:var(--warn)">${c.now}</span>` : ''}</b><small>${c.text}</small></button>`).join('')}</div>
+      <div class="hand">${v.hand.map(c => `<button class="card${c.her ? ' her' : ''}${c.ok ? '' : ' off'}${c.i === aiming ? ' sel' : ''}" data-i="${c.i}" title="${c.ok ? '' : c.reason}"><span class="c">${c.cost}</span>${c.her ? '<span class="who">Lyra</span>' : ''}<b>${c.name}${c.now != null && c.now !== (c.dmg || c.all) ? ` <span style="color:var(--warn)">${c.now}</span>` : ''}</b><small>${c.text}</small></button>`).join('')}</div>
       <div class="deck">draw ${v.draw} · discard ${v.discard}</div>
       <div class="acts"><button class="b primary" id="end">End turn</button><button class="b" id="spool" ${v.canSpool ? '' : 'disabled'}>Jump out (2)</button></div>
       <div class="box log">${v.log.map(l => `<div>${l}</div>`).join('')}</div>
       <details class="box"><summary>How it works</summary><ul>
         <li>Each turn: 3 energy, 5 cards. Unplayed cards go to the discard; the deck reshuffles.</li>
-        <li>The yellow box is what the enemy does <b>this</b> turn, after you press End turn. The line under our ship says what it will cost us right now.</li>
-        <li>Their move is a list of hits (💥 shots, 🚀 missiles). Shots: shields. Missiles go through shields: drones shoot down two. A hard burn dodges only the biggest single hit, and only before you fire (the guns then do half): good against a ram or a heavy shot, poor against a burst.</li>
-        <li>Charging: deal ${FX.FIGHT.breakAt} damage this turn or jam it, else a heavy shot next turn. Their shields up: jam drops them, or hold fire. Breaking off: finish it or jam its drive.</li>
-        <li>Scan: see their next move, guns +3 this turn, draw 1.</li>
+        <li>Every enemy ship shows its move for <b>this</b> turn (it happens after End turn). Ships you destroy before that do not hit. The line under our ship says what it all costs us right now.</li>
+        <li>Guns, jam and drones (when no missiles come) need a target: tap the card, then a ship.</li>
+        <li>💥 shots: shields. 🚀 missiles go through shields: drones shoot down two. A hard burn dodges only the biggest single hit, only before you fire (the guns then do half).</li>
+        <li>Charging: deal ${FX.FIGHT.breakAt} to that ship this turn or jam it. Shields on a ship: jam it, or kill the tender that gave them. Tenders repair and shield, carriers launch fighters: jam stops it. A ship breaking off: finish it or jam it.</li>
+        <li>They answer you: after a turn behind big shields they favour missiles; when a friend dies they get furious (the next hits are harder); a tender left alone runs.</li>
         <li>Guns heat up. At ${FX.FIGHT.heatMax} heat they overheat: −1 energy next turn. Heat drops by 1 each turn.</li>
-        <li>Shields (block) last one turn.</li>
-        <li>Lyra's cards (purple) are hers. In the next step her stress and her will come in.</li>
       </ul></details>
       ${v.result ? resultHtml(v) : ''}`;
     if (y.hull < lastHull) { const el = $('#you'); el && el.classList.add('flash'); }
@@ -128,10 +142,10 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
   }
   function resultHtml(v) {
     const r = RES[v.result];
-    const foeBtn = k => `<button class="b${opt.foe === k ? ' on' : ''}" data-foe="${k}">${k === 'random' ? 'Random' : FX.FOES[k].name.replace('Pirate ', '')}</button>`;
+    const gBtn = k => `<button class="b${opt.group === k ? ' on' : ''}" data-group="${k}">${k === 'random' ? 'Random' : FX.GROUPS[k].name}</button>`;
     const dBtn = k => `<button class="b${opt.diff === k ? ' on' : ''}" data-diff="${k}">${k}</button>`;
-    return `<div class="over"><div class="box"><h2>${r[0]}</h2><div class="ds">${r[1]}</div><div class="ds" style="margin-top:6px">Turns: ${v.turn} · hull left: ${v.you.hull}</div>
-      <div class="seg">${['random', 'raider', 'brute', 'gunner'].map(foeBtn).join('')}</div>
+    return `<div class="over"><div class="box"><h2>${r[0]}</h2><div class="ds">${r[1]}</div><div class="ds" style="margin-top:6px">Turns: ${v.turn} · hull left: ${v.you.hull} · destroyed ${v.killed}${v.fled ? ` · got away ${v.fled}` : ''}</div>
+      <div class="seg g">${['random'].concat(Object.keys(FX.GROUPS)).map(gBtn).join('')}</div>
       <div class="seg d3">${['easy', 'normal', 'hard'].map(dBtn).join('')}</div>
       <button class="b primary" id="again" style="width:100%;margin-top:10px">Next fight</button>
       <div class="ds" style="margin-top:8px">All: won ${stats.won} · lost ${stats.lost} · they fled ${stats.fled} · we ran ${stats.escaped}</div></div></div>`;
@@ -139,11 +153,19 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
   function after() { if (f.result) { stats[f.result]++; save(); } render(); }
   app.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.i != null) { const r = FX.play(f, +t.dataset.i); if (!r.ok) return; after(); }
-    else if (t.id === 'end') { FX.endTurn(f); after(); }
-    else if (t.id === 'spool') { FX.spool(f); after(); }
+    if (t.dataset.i != null) {
+      const i = +t.dataset.i;
+      if (aiming === i) { aiming = null; render(); return; }
+      const st = FX.cardState(f, i); if (!st.ok) return;
+      if (st.aim && f.foes.length > 1) { aiming = i; render(); return; }
+      aiming = null; const r = FX.play(f, i, st.aim ? f.foes[0].id : null); if (r.ok) after();
+    } else if (t.dataset.foe != null && aiming != null) {
+      const r = FX.play(f, aiming, +t.dataset.foe); aiming = null; if (r.ok) after(); else render();
+    } else if (t.id === 'noaim') { aiming = null; render(); }
+    else if (t.id === 'end') { aiming = null; FX.endTurn(f); after(); }
+    else if (t.id === 'spool') { aiming = null; FX.spool(f); after(); }
     else if (t.id === 'again') start();
-    else if (t.dataset.foe) { opt.foe = t.dataset.foe; save(); render(); }
+    else if (t.dataset.group) { opt.group = t.dataset.group; save(); render(); }
     else if (t.dataset.diff) { opt.diff = t.dataset.diff; save(); render(); }
   });
   start();

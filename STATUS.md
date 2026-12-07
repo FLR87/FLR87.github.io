@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.11.328** · fight test step 1b (multi-hit moves, a narrower hard burn) at /beta/fight.html; stable = 0.18.6.319 · 2026-12-07
+Build: **0.18.11.330** · fight test 1c (enemy groups, targets) at /beta/fight.html; stable = 0.18.6.319 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 2026-12-07 — fight prototype 1c (owner: the pattern is readable, wants variety and replayability)
+- A fight is a group of 1-4 ships (`GROUPS`: lone brute, raider + wingman, gunship escort, carrier, shielded brute, swarm, raider crew, bomber strike; `mul` per group). Eight ship types (`FOES`): fighter, bomber (arms → bomb), shield tender (shields a friend), repair tender, carrier (launches fighters, max 4), raider, brute, gunship.
+- Each ship shows its own move; gun cards, jam and drones (with no missiles) pick a target; a ship destroyed before the end of the turn does not hit. Enemies answer the fight: missiles after a turn behind big shields, fury when a friend dies, a lone tender runs. New card Spread shot (4 to every ship).
+- Sim (`tools/fight-sim.js`, beam search; bot `blind` = thinks but shoots a random ship): normal — spam wins 0-2 %, blind 42-96 %, think 69-99 %; every card played 19-77 % of the times it is in hand. Results in `docs/fight-sim-1c.txt`. `tests/fight.test.js` 10 tests.
 
 ## 2026-12-07 — fight prototype 1b (owner: the hard burn was a no-brainer)
 - An enemy move is now a list of hits (shots / missiles) plus maybe shields: bursts, strafes, broadsides. Hard burn dodges only the biggest single hit, only before firing, and halves the guns that turn. Jam also drops their shields. Scan costs 1 (next move, guns +3, draw 1). Drones shoot down 2 missiles (or 5 through shields).
