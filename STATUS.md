@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.8.287** · male companions done: three male presets with portraits (beta) · 2026-12-07
+Build: **0.17.9.288** · the pace: the main arc toward ~15 real hours (ships and the dream) (beta) · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,12 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.9 — the pace, step 1: ships and the dream (2026-12-07)
+- The owner's beta save: 45 real min for 6 game min; an older save ~5 real h for 87 game min — about 4 real hours a game hour. Goal: the main arc (Frigate, the dream, devoted) in ~15 real hours, the Cruiser as the after-game.
+- Hulls 800 / 1800 / 4000 / 9000 (were 1500 / 5000 / 12000 / 28000), `UP_GROWTH` 1.15 (was 1.6), `RETIRE.goal` 30 000 (was 100 000), `QUOTA.byClass` 800 / 1100 / 1500 / 2100 / 2800 (was … 4800). Levels 1-3 of every upgrade cost as before: the first hour is unchanged.
+- `tools/sim.js`: the bot takes the next hull at ~60 % of the upgrade cap, as a captain would (`SIM_HULL_OLD=1` for the old rule). 10 h × 3: Hauler ~4.5 h (was 5-7), Frigate ~6 h (was 9.4, one seed of three), Cruiser 7-8 h (was never), the dream once at 9.7 h (was never); lost 2 %, the longest gap without news ~1 h (`docs/sim-0.17.9.txt`). A person earns faster than the bot (the old save: ~2×).
+- Next: step 2 — the relationship on shared moments (her character sets the pace), then a joint sim of styles and characters. Tests: logic 273, companion 118, i18n 16; ui.smoke passes.
 
 ## 0.17.8 step 3b — three male presets (2026-12-07)
 - `PRESETS` dex (Dex, 29, pilot and navigator, witty charmer), aurel (Aurel, 27, communications officer, gentle romantic), viktor (Viktor, 36, security chief and engineer, tough protector), each `sex: 'man'`, own sliders and hooks; labels in `PRESET_LIST` with «(man)», translated.

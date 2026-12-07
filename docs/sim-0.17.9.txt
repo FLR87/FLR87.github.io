@@ -1,0 +1,13 @@
+# 0.17.9 pace — node tools/sim.js 10 3 (careful); the bot takes the next hull at ~60 % of the upgrade cap
+## before (0.17.8 prices, the old bot rule): Prospector 94/124/170 min, Hauler 309/360/403, Frigate 563 (1 of 3), Cruiser never, dream never
+style careful fights/h 15.0 lost % 1 results { won: 99, foeFled: 37.3, disengaged: 9.3, fled: 3, lost: 1.7 }
+ambush/h 3.87 hunter meets 1.7 hunters beaten 0.7 modules fitted 5.3 retire % 0 retired at min [null,null,null] slots 3.3
+news 65.7 last new at min 582 longest gap min 78 max sector 4.7
+stage reached at h [["friends",[0.5,0.5,0.5]],["close",[5.5,5.5,5.5]],["devoted",[null,null,null]]]
+## after (0.17.9)
+HULL2@163m HULL2@71m HULL2@81m HULL3@266m HULL3@289m HULL3@499m HULL4@352m HULL4@368m HULL5@433m HULL5@486m 
+style careful fights/h 14.5 lost % 2 results { won: 101.3, foeFled: 29.3, disengaged: 9.3, lost: 2.7, fled: 2.3 }
+ambush/h 3.50 hunter meets 6.3 hunters beaten 2.0 modules fitted 6.7 retire % 1 retired at min [580,null,null] slots 4.3
+news 94.7 last new at min 592 longest gap min 64 max sector 11.0
+hourly [{"h":1,"cr":465,"earned":4075,"sector":1,"cls":1,"levels":6,"rooms":0,"fights":9,"lost":0,"repair":549,"fuel":775,"quota":700,"hunter":0,"stuck":0},{"h":2,"cr":491,"earned":11150,"sector":3,"cls":1.7,"levels":14,"rooms":0,"fights":22,"lost":0,"repair":1718,"fuel":2059,"quota":1617,"hunter":0,"stuck":0},{"h":3,"cr":231,"earned":18516,"sector":3,"cls":2,"levels":18,"rooms":1,"fights":36,"lost":1,"repair":4580,"fuel":3678,"quota":1837,"hunter":0,"stuck":0},{"h":4,"cr":647,"earned":26911,"sector":4,"cls":2,"levels":20,"rooms":2,"fights":52,"lost":2,"repair":7100,"fuel":5364,"quota":3608,"hunter":2,"stuck":0},{"h":5,"cr":954,"earned":39280,"sector":4,"cls":2.7,"levels":26,"rooms":3,"fights":68,"lost":3,"repair":10063,"fuel":7283,"quota":4556,"hunter":2,"stuck":0},{"h":6,"cr":914,"earned":53862,"sector":4,"cls":3,"levels":33,"rooms":4,"fights":84,"lost":3,"repair":13646,"fuel":9565,"quota":5923,"hunter":2,"stuck":0},{"h":7,"cr":1879,"earned":71480,"sector":4,"cls":3.3,"levels":40,"rooms":4,"fights":99,"lost":3,"repair":16437,"fuel":12516,"quota":7689,"hunter":3,"stuck":0},{"h":8,"cr":2380,"earned":96670,"sector":7,"cls":3.7,"levels":48,"rooms":5,"fights":116,"lost":3,"repair":20294,"fuel":15412,"quota":9689,"hunter":5,"stuck":0},{"h":9,"cr":1253,"earned":123876,"sector":9,"cls":4.3,"levels":53,"rooms":6,"fights":131,"lost":3,"repair":27360,"fuel":19074,"quota":12289,"hunter":5,"stuck":0},{"h":10,"cr":3863,"earned":150658,"sector":11,"cls":4.3,"levels":57,"rooms":6,"fights":145,"lost":3,"repair":36290,"fuel":22868,"quota":13057,"hunter":6,"stuck":0}]
+stage reached at h [["friends",[0.5,0.5,0.5]],["close",[5.5,5.5,5.5]],["devoted",[null,null,null]]]

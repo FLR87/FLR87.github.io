@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.8';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.9';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -3485,17 +3485,17 @@
   const HULL = {
     classes: [
       { name: 'Scout',      price: 0,     cap: 2,  rooms: 1, hull: 0,   cargo: 0,  upkeep: 1 },
-      { name: 'Prospector', price: 1500,  cap: 4,  rooms: 2, hull: 20,  cargo: 10, upkeep: 1.3 },
-      { name: 'Hauler',     price: 5000,  cap: 6,  rooms: 4, hull: 40,  cargo: 25, upkeep: 1.7 },
-      { name: 'Frigate',    price: 12000, cap: 8,  rooms: 5, hull: 70,  cargo: 40, upkeep: 2.2 },
-      { name: 'Cruiser',    price: 28000, cap: 10, rooms: 7, hull: 100, cargo: 60, upkeep: 3 },
+      { name: 'Prospector', price: 800,   cap: 4,  rooms: 2, hull: 20,  cargo: 10, upkeep: 1.3 },
+      { name: 'Hauler',     price: 1800,  cap: 6,  rooms: 4, hull: 40,  cargo: 25, upkeep: 1.7 },
+      { name: 'Frigate',    price: 4000,  cap: 8,  rooms: 5, hull: 70,  cargo: 40, upkeep: 2.2 },
+      { name: 'Cruiser',    price: 9000,  cap: 10, rooms: 7, hull: 100, cargo: 60, upkeep: 3 },
     ],
     tradeIn: 0.5,    // the old hull counts for half its price
     roomBack: 0.5,   // a room taken down returns half its price
     repairUp: 0.5,   // 0.17.5b: repairs follow the upkeep more gently (its square root): late repairs ate half the income
     advanceTo: 0.6, advanceMul: 1.5,   // 0.17.5b: broke at a station, the company patches the hull to 60 % on the quota debt
   };
-  const UP_MAX = 10, UP_GROWTH = 1.6;   // past level 3 each level costs ×1.6 the one before
+  const UP_MAX = 10, UP_GROWTH = 1.15;   // past level 3 each level costs ×1.15 the one before (0.17.9: was ×1.6; the main arc in ~15 real hours)
   const shipCls = state => Math.max(1, Math.min(HULL.classes.length, (state.ship && state.ship.cls) || 1));
   function hullClass(state) { return HULL.classes[shipCls(state) - 1]; }
   function upCap(state) { return hullClass(state).cap; }
@@ -3547,7 +3547,7 @@
   // Each game week the company draws its quota from the account, wherever the ship is. Paid early at any station.
   // Short: the rest becomes a debt with a fine. Two short weeks in a row freeze the licence (no upgrades or rooms) until the debt is
   // cleared; three take back one upgrade level. Only the code counts it; she only reacts.
-  const QUOTA = { week: 7 * REL.gameDay, first: 800, byClass: [800, 1300, 2000, 3200, 4800], fine: 0.25, lockAt: 2, seizeAt: 3, seizeBack: 0.5, warnDays: 2, keep: 150, diff: { easy: 1, normal: 1, hard: 0.7 } };   // 0.17.5: a hazard allowance on hard (repairs eat the income)   // keep: the company never draws the last credits (a tank of fuel)
+  const QUOTA = { week: 7 * REL.gameDay, first: 800, byClass: [800, 1100, 1500, 2100, 2800], fine: 0.25, lockAt: 2, seizeAt: 3, seizeBack: 0.5, warnDays: 2, keep: 150, diff: { easy: 1, normal: 1, hard: 0.7 } };   // 0.17.5: a hazard allowance on hard (repairs eat the income)   // keep: the company never draws the last credits (a tank of fuel)
   function quota(state) { if (!state.quota) state.quota = { week: Math.floor(state.time / QUOTA.week) + 1, paid: 0, debt: 0, strikes: 0, log: [] }; return state.quota; }
   const shipLevels = state => Object.keys(UPGRADES).reduce((t, k) => t + up(state, k), 0);
   // 0.17.1 (power plan, pulled forward from 0.17.4): the quota follows the hull class by the tier price table, not the week number
@@ -3605,7 +3605,7 @@
   // (owner 06.12: not a pension; what the dream is stays the captain's and hers to talk about, the code only keeps the sum)
   // Credits put aside at any station; taking them back early costs the company's fee. With the goal saved and no quota debt
   // the captain may retire: the game says how it went and goes on (the ship stays yours). Nothing else reads the account.
-  const RETIRE = { goal: 100000, fee: 0.2, steps: [0.25, 0.5, 0.75] };
+  const RETIRE = { goal: 30000, fee: 0.2, steps: [0.25, 0.5, 0.75] };
   function retireAcc(state) { if (!state.retire) state.retire = { saved: 0, done: false, at: null, said: 0 }; return state.retire; }
   function retireView(state) {
     const r = retireAcc(state), q = quotaView(state), spare = Math.max(0, state.credits - QUOTA.keep - q.owed);
