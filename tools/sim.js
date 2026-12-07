@@ -27,6 +27,8 @@ function invCount(S, s) { const m = {}; for (const x of S.items(s)) sum(m, (x.ow
 function play(seed) {
   const { S, H } = load();
   const s = S.newGame(seed); if (S.setDifficulty) S.setDifficulty(s, DIFF);
+  // 0.17.10: play with a ready companion's card (her hooks and sliders weigh the moments): SIM_CHAR=lyra|zoya|vera|…
+  if (process.env.SIM_CHAR) s.companion.character = require('../src/companion.js').presetCharacter(process.env.SIM_CHAR);
   s.companion.character = { name: 'Lyra', interests: ['tag:music', 'tag:tech', 'act:drill'] };
   s.companion.settings = Object.assign(s.companion.settings || {}, { adult: true });
   const R = { earn: {}, spend: {}, got: {}, used: {}, enc: {}, acts: {}, craft: {}, foot: 0, footAct: {}, sortie: 0, sortieAct: {}, contracts: {}, gifts: 0, upgrades: [], rooms: [], perks: [], kitsUsed: 0, stuck: 0, fightRes: {}, news: [], hourly: [] };
