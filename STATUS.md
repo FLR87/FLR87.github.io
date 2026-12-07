@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.5.318** · import on the face screen; colour hints in chat; the new-game screen; save slots (beta); stable = 0.17.13.300 · 2026-12-07
+Build: **0.18.6.319** · «Nude variants» removed (Start nude covers it); import on the face screen; colour hints in chat; the new-game screen; save slots (beta); stable = 0.17.13.300 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,10 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.18.6 — «Nude variants» removed (2026-12-07)
+- The face card's «Nude variants» button is gone: «Start nude» draws the same nude variants from her looks and, unlike it, keeps the picked one as a face. Its hint now says: don't like any, don't pick one, nothing is kept.
+- `picNudeTest`, `picPick.nudes` / `nudeBusy` and the `[data-pn]` tap are gone; `Companion.nudePicPrompt` stays (Start nude uses it). `ui.comfy` checks the looks text and the negative prompt on the Start-nude variants instead. Tests: logic 278, companion 122, i18n 16; ui.comfy / picture / faces / smoke pass.
 
 ## 0.18.5 · import on the face screen · 2026-12-07
 Owner: the face screen had «Export this face» but no import, so a pictures file seemed impossible to bring back. The import was only under the faces list («Import from a file»). Now the face screen has the same button beside the export, and the import's result line (`picPick.imp`, kept 15 s) shows there too. The import still adds, never replaces: faces, looks (new versions join a look of the same face), photos. `ui.faces` imports from the face screen. Tests: logic 278, companion 122, i18n 16; `ui.faces`, `ui.picture`, `ui.smoke` pass.

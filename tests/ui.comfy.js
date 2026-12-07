@@ -101,22 +101,16 @@ function game(jacket, lace) {
   if (!(x.pos && /black silk lingerie/.test(x.pos.inputs.prompt) && /only what is listed/.test(x.pos.inputs.prompt))) errors.push('18+: the explicit thing is not drawn: ' + JSON.stringify(x.pos || {}).slice(0, 200));
   if (x.neg && /nudity/.test(x.neg.inputs.prompt)) errors.push('18+: the negative prompt still forbids nudity');
   if (!x.lora18) errors.push('18+: the anatomy LoRA did not join an explicit look');
-  // 0.13.9: the nude test in her card (18+ and ComfyUI only)
+  // her card (18+ and ComfyUI)
   await p.click('nav button[data-view="comms"]'); await p.waitForTimeout(150);
   await p.locator('#view-comms button', { hasText: /^Character/ }).first().click(); await p.waitForTimeout(300);
-  const n2 = prompts.length;
-  await p.locator('#picbox button', { hasText: /^Nude variants/ }).click();
-  await p.waitForSelector('#picbox [data-pn="3"] img', { timeout: 30000 }).catch(() => errors.push('the nude variants showed fewer than 4'));
-  const z = prompts[n2] || {};
-  // 0.13.13: drawn from her looks text (no reference), like the bikini variants
-  if (!(z.pos && /completely naked/.test(z.pos.inputs.prompt) && /Looks: /.test(z.pos.inputs.prompt) && !z.img && z.neg && !/nudity/.test(z.neg.inputs.prompt) && z.lora18)) errors.push('nude test workflow: ' + JSON.stringify(z.pos || {}).slice(0, 200));
   // 0.13.14: start nude — four nude variants, the picked one dressed in the bikini, kept as one face with its nude base
   await p.locator('#picbox [data-pnf]').click(); await p.waitForTimeout(100);
   const n3 = prompts.length;
   await p.locator('#picbox button', { hasText: /^Make 4 variants/ }).click();
   await p.waitForSelector('#picbox [data-pv="3"] img', { timeout: 30000 }).catch(() => errors.push('start nude: fewer than 4 variants'));
-  const nv = prompts[n3] || {};
-  if (!(nv.pos && /completely naked/.test(nv.pos.inputs.prompt) && !nv.img && nv.lora18)) errors.push('start nude: the variants are not nude: ' + JSON.stringify(nv.pos || {}).slice(0, 160));
+  const nv = prompts[n3] || {};   // 0.13.13 / 0.18.6: drawn from her looks text (no reference); the old «Nude variants» button is gone
+  if (!(nv.pos && /completely naked/.test(nv.pos.inputs.prompt) && /Looks: /.test(nv.pos.inputs.prompt) && !nv.img && nv.neg && !/nudity/.test(nv.neg.inputs.prompt) && nv.lora18)) errors.push('start nude: the variants are not nude: ' + JSON.stringify(nv.pos || {}).slice(0, 160));
   await p.locator('#picbox [data-pv="1"]').click(); await p.waitForTimeout(100);
   const n4 = prompts.length;
   await p.locator('#picbox button', { hasText: /^Pick and dress her/ }).click();

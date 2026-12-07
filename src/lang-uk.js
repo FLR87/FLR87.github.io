@@ -2706,3 +2706,4 @@ I18N.add('uk', {"Captain": "Капітан", "Companion": "Компаньйон"
 I18N.add('uk@m', {"She will know you by this. All of it can be changed later in Comms → Character.": "Так він тебе знатиме. Усе це можна змінити потім у Зв'язок → Персонаж.", "(optional: she sees it, and it goes into photos of you two)": "(необов'язково: він це бачить, і це йде у фото вас двох)"});
 // 0.18.4: colour hints in chat
 I18N.add('uk', {"Colour hints in chat": "Кольорові підказки в чаті", "a no": "відмова", "flirt, warmth": "флірт, тепло", "comfort": "втіха", "tension, danger": "напруга, небезпека"});
+I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in the bikini. Both are kept as one face. Don't like any? Just don't pick one: nothing is kept.": "Варіанти малюються оголеними; обраний потім вдягається в бікіні. Обидва зберігаються як одне обличчя. Жоден не сподобався? Просто не обирай: нічого не збережеться."});
