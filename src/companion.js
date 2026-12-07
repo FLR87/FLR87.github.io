@@ -219,6 +219,22 @@
     if (key === 'lyra' || !PRESETS[key]) return Object.assign(defaultCharacter(), { keyMemories: DEFAULT_KEY_MEMORIES });
     return JSON.parse(JSON.stringify(PRESETS[key]));
   }
+  // 0.18.4 (owner): a hint of colour on chat lines, from what the game knows — never from the model's words.
+  // me: the captain's attempt by its roll (ok / part / fail); her: the moment (intim / warm / care / tense); '' = plain talk.
+  const TONE_DANGER = /^(encounter|pirates|boardStart|boardEnd|lair|lairAssault|hazard|debrisHit|hunterOut|overruledHit|sortieStart)$/;
+  function chatTone(check, scene, events) {
+    const ev = events || [], out = { me: '', her: '' };
+    if (check) out.me = check.outcome === 'success' ? 'ok' : check.outcome === 'partial' ? 'part' : 'fail';
+    if (scene) out.her = 'intim';
+    else if (check && check.outcome === 'refused') out.her = 'tense';
+    else if (check && check.type === 'intimacy') out.her = 'warm';
+    else if (check && check.type === 'comfort') out.her = 'care';
+    else if (ev.some(e => e.intimate)) out.her = 'intim';
+    else if (ev.some(e => TONE_DANGER.test(e.type || '') || e.type === 'encounterEnd' && e.result && e.result.lost)) out.her = 'tense';
+    else if (ev.some(e => e.type === 'comfort')) out.her = 'care';
+    else if (ev.some(e => e.close)) out.her = 'warm';
+    return out;
+  }
   function newMemory() {
     return { keyMemories: DEFAULT_KEY_MEMORIES, messages: [], summaries: [], journals: [], facts: [], nextId: 1, userSinceFacts: 0 };
   }
@@ -1843,9 +1859,10 @@
       const classified = cls ? { attempt: cls.attempt, tokens: cls.tokens, cost: cls.cost } : null;
       if (!parsed.text) return { error: 'The model returned an empty reply.', cost, check, classified, cut: cutInfo(res), usage: usageOf(res) };
       if (!checkText(parsed.text).ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}), cost, check, classified };
-      remember('user', text);
+      const tone = chatTone(check, scene, events);
+      remember('user', text, tone.me ? { tone: tone.me } : null);
       if (check) remember('roll', check.line, { check: check.id, outcome: check.outcome });
-      remember('assistant', parsed.text);
+      remember('assistant', parsed.text, tone.her ? { tone: tone.her } : null);
       mem.userSinceFacts++;
       // she remembers being worn down (one fact per goal; addFact merges near-duplicates)
       if (check && check.hurt) addFact(mem, `The captain kept pushing me about "${String(check.goal).replace(/^[a-z]+:/, '').replace(/_/g, ' ')}" after I had said no.`);
@@ -1863,7 +1880,8 @@
       const { parsed, res } = await talk('goon', '', game, rel, events || [], null, '', false, scene);
       if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reply', cost: res.cost };
       remember('user', GOON_LINE, { silent: true });
-      remember('assistant', parsed.text);
+      const tone = chatTone(null, scene, events);
+      remember('assistant', parsed.text, tone.her ? { tone: tone.her } : null);
       const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
       return { text: parsed.text, meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res), kind: scene ? 'scene' : 'goon' };
     }
@@ -1873,7 +1891,8 @@
       rememberEvents(events);
       const { parsed, res } = await talk('react', '', game, rel, events, null, '', false, events.some(e => e.intimate));
       if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reaction', cost: res.cost };
-      remember('assistant', parsed.text, { react: true });
+      const tone = chatTone(null, events.some(e => e.intimate), events);
+      remember('assistant', parsed.text, Object.assign({ react: true }, tone.her ? { tone: tone.her } : {}));
       // what an event does to the relationship is decided by the game (shared-life rules), not by the model's mood
       const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
       const kind = events.some(e => e.type === 'togetherStart' || (e.type === 'together' && e.importance >= 3)) ? 'scene' : 'react';
@@ -1978,7 +1997,7 @@
   function blockedLine() { return '[Scene stopped: this content is not allowed in SpaceDream.]'; }
 
   const api = {
-    MOODS, HINTS, REL_KEYS, LIMITS, CFG,
+    MOODS, HINTS, REL_KEYS, LIMITS, CFG, chatTone,
     defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, compSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
     openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,

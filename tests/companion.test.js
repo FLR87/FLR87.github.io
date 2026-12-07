@@ -238,6 +238,19 @@ test('0.18.3: the captain\'s name and the ship\'s name reach the prompt', () => 
   assert.ok(C.validateCharacter(Object.assign(C.defaultCharacter(), { playerName: 'x'.repeat(41) })).length, 'a long name is refused');
 });
 
+test('0.18.4: the colour of a chat line comes from the game: the roll and the moment', () => {
+  const T = C.chatTone;
+  assert.deepStrictEqual(T(null, false, []), { me: '', her: '' }, 'plain talk has no colour');
+  assert.deepStrictEqual(T({ type: 'intimacy', size: 1, outcome: 'success' }, false, []), { me: 'ok', her: 'warm' });
+  assert.deepStrictEqual(T({ type: 'intimacy', size: 2, outcome: 'success' }, true, []), { me: 'ok', her: 'intim' });
+  assert.deepStrictEqual(T({ type: 'intimacy', size: 2, outcome: 'refused' }, false, []), { me: 'fail', her: 'tense' });
+  assert.deepStrictEqual(T({ type: 'request', size: 1, outcome: 'partial' }, false, []), { me: 'part', her: '' });
+  assert.deepStrictEqual(T({ type: 'comfort', size: 1, outcome: 'success' }, false, []), { me: 'ok', her: 'care' });
+  assert.strictEqual(T(null, false, [{ type: 'pirates' }]).her, 'tense');
+  assert.strictEqual(T(null, false, [{ type: 'together', close: true }]).her, 'warm');
+  assert.strictEqual(T(null, false, [{ type: 'together', intimate: true }]).her, 'intim');
+});
+
 test('language rule covers actions too and comes last in the system prompt', () => {
   const s = SD.newGame(1);
   const p = C.buildPrompt({ character: C.defaultCharacter(), memory: C.newMemory(), settings: { lang: 'Ukrainian' }, game: SD.getState(s), rel: SD.relView(s), userText: 'привіт' });

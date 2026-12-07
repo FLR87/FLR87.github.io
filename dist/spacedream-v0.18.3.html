@@ -212,6 +212,20 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .pview .pexp{display:flex;justify-content:center;padding:0 10px 14px}
 .msg.her{align-self:flex-start;background:var(--panel2)}
 .msg.her b{color:#c9b8ff;font-weight:600;margin-right:4px}
+/* 0.18.4: colour hints (chatTone): a stripe and a light wash; --who1 / --who2 are kept for a crew of several (who speaks) */
+:root{--t-ok:#d6be5a;--t-part:#f0a03c;--t-fail:#c95a5a;--t-intim:#ff69aa;--t-warm:#e79ac0;--t-care:#6eaaff;--t-tense:#8b95a8;--who1:#4fd1c5;--who2:#b48cff}
+.msg.her[class*=" t-"]{border-left:3px solid transparent}.msg.me[class*=" t-"]{border-right:3px solid transparent}
+.msg.me.t-ok{background:linear-gradient(#d6be5a1a,#d6be5a1a),#16413f;border-right-color:var(--t-ok)}
+.msg.me.t-part{background:linear-gradient(#f0a03c1a,#f0a03c1a),#16413f;border-right-color:var(--t-part)}
+.msg.me.t-fail{background:linear-gradient(#dc5a5a21,#dc5a5a21),#16413f;border-right-color:var(--t-fail)}
+.msg.her.t-intim{background:linear-gradient(#ff69aa1c,#ff69aa1c),var(--panel2);border-left-color:var(--t-intim)}
+.msg.her.t-warm{background:linear-gradient(#ff96c812,#ff96c812),var(--panel2);border-left-color:var(--t-warm)}
+.msg.her.t-care{background:linear-gradient(#6eaaff17,#6eaaff17),var(--panel2);border-left-color:var(--t-care)}
+.msg.her.t-tense{background:linear-gradient(#96a0b41a,#96a0b41a),var(--panel2);border-left-color:var(--t-tense)}
+.tlegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--dim);margin:2px 0 6px 22px}
+.tlegend span{display:flex;align-items:center;gap:5px}.tlegend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.tlegend .t-ok{background:var(--t-ok)}.tlegend .t-part{background:var(--t-part)}.tlegend .t-fail{background:var(--t-fail)}.tlegend .t-warm{background:var(--t-warm)}
+.tlegend .t-intim{background:var(--t-intim)}.tlegend .t-care{background:var(--t-care)}.tlegend .t-tense{background:var(--t-tense)}
 .typing{opacity:.7;font-style:italic}
 .note{align-self:center;font-size:12px;color:var(--dim);text-align:center;padding:2px 6px}
 .note.bad{color:var(--bad)}
@@ -3362,6 +3376,8 @@ I18N.add('ru', {"Games": "Игры", "Each game keeps its own save, journal and 
 // 0.18.3: the new-game screen
 I18N.add('ru', {"Captain": "Капитан", "Companion": "Компаньон", "Start": "Старт", "Who are you?": "Кто ты?", "She will know you by this. All of it can be changed later in Comms → Character.": "Так она будет тебя знать. Всё это можно изменить потом в Связь → Персонаж.", "Your name": "Твоё имя", "You are": "Ты", "Your appearance": "Твоя внешность", "(optional: she sees it, and it goes into photos of you two)": "(необязательно: она это видит, и это идёт в фото вас двоих)", "Who you are": "Кто ты", "(optional)": "(необязательно)", "Who flies with you?": "Кто летит с тобой?", "Every choice starts with a fresh memory: you meet again. The game you leave keeps its own.": "Каждый выбор начинается с чистой памяти: вы знакомитесь заново. Игра, которую ты оставляешь, хранит свою.", "The one you have now": "Тот, кто с тобой сейчас", "Your own": "Свой", "Start from Lyra and change her in the editor": "Начать с Лиры и изменить её в редакторе", "The start": "Старт", "pirates are softer": "пираты слабее", "the usual fights": "обычные бои", "your choices decide fights": "бои решают твои решения", "How well you know each other": "Насколько вы знакомы", "you have just met": "вы только познакомились", "you already get on": "вы уже ладите", "there is something between you": "между вами что-то есть", "Your ship's name": "Название твоего корабля", "The game open now stays in Settings → Games, with its journal and photos.": "Текущая игра останется в Настройки → Игры, вместе с журналом и фото.", "‹ Back": "‹ Назад", "Next": "Далее", "Start the game": "Начать игру", "Make the companion your own: change the fields and tap Save character.": "Сделай компаньона своим: измени поля и нажми «Сохранить персонажа».", "curious geek": "любопытная гикша", "chaotic sunshine (18)": "хаотичное солнышко (18)", "stoic ex-soldier": "стоическая бывшая солдатка", "warm medic": "тёплая медичка", "cynical fixer": "циничная делячка", "witty charmer (man)": "остроумный обаяшка (мужчина)", "gentle romantic (man)": "нежный романтик (мужчина)", "tough protector (man)": "суровый защитник (мужчина)"});
 I18N.add('ru@m', {"She will know you by this. All of it can be changed later in Comms → Character.": "Так он будет тебя знать. Всё это можно изменить потом в Связь → Персонаж.", "(optional: she sees it, and it goes into photos of you two)": "(необязательно: он это видит, и это идёт в фото вас двоих)"});
+// 0.18.4: colour hints in chat
+I18N.add('ru', {"Colour hints in chat": "Цветные подсказки в чате", "a no": "отказ", "flirt, warmth": "флирт, тепло", "comfort": "утешение", "tension, danger": "напряжение, опасность"});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -6069,6 +6085,8 @@ I18N.add('uk', {"Games": "Ігри", "Each game keeps its own save, journal and 
 // 0.18.3: the new-game screen
 I18N.add('uk', {"Captain": "Капітан", "Companion": "Компаньйон", "Start": "Старт", "Who are you?": "Хто ти?", "She will know you by this. All of it can be changed later in Comms → Character.": "Так вона тебе знатиме. Усе це можна змінити потім у Зв'язок → Персонаж.", "Your name": "Твоє ім'я", "You are": "Ти", "Your appearance": "Твоя зовнішність", "(optional: she sees it, and it goes into photos of you two)": "(необов'язково: вона це бачить, і це йде у фото вас двох)", "Who you are": "Хто ти", "(optional)": "(необов'язково)", "Who flies with you?": "Хто летить з тобою?", "Every choice starts with a fresh memory: you meet again. The game you leave keeps its own.": "Кожен вибір починається з чистої пам'яті: ви знайомитесь знову. Гра, яку ти лишаєш, зберігає свою.", "The one you have now": "Той, хто з тобою зараз", "Your own": "Свій", "Start from Lyra and change her in the editor": "Почати з Ліри й змінити її в редакторі", "The start": "Старт", "pirates are softer": "пірати слабші", "the usual fights": "звичайні бої", "your choices decide fights": "бої вирішують твої рішення", "How well you know each other": "Наскільки ви знайомі", "you have just met": "ви щойно познайомились", "you already get on": "ви вже ладнаєте", "there is something between you": "між вами щось є", "Your ship's name": "Назва твого корабля", "The game open now stays in Settings → Games, with its journal and photos.": "Поточна гра лишиться в Налаштування → Ігри, разом із журналом і фото.", "‹ Back": "‹ Назад", "Next": "Далі", "Start the game": "Почати гру", "Make the companion your own: change the fields and tap Save character.": "Зроби компаньйона своїм: зміни поля й натисни «Зберегти персонажа».", "curious geek": "допитлива гікиня", "chaotic sunshine (18)": "хаотичне сонечко (18)", "stoic ex-soldier": "стоїчна колишня солдатка", "warm medic": "тепла медикиня", "cynical fixer": "цинічна ділкиня", "witty charmer (man)": "дотепний чарівник (чоловік)", "gentle romantic (man)": "ніжний романтик (чоловік)", "tough protector (man)": "суворий захисник (чоловік)"});
 I18N.add('uk@m', {"She will know you by this. All of it can be changed later in Comms → Character.": "Так він тебе знатиме. Усе це можна змінити потім у Зв'язок → Персонаж.", "(optional: she sees it, and it goes into photos of you two)": "(необов'язково: він це бачить, і це йде у фото вас двох)"});
+// 0.18.4: colour hints in chat
+I18N.add('uk', {"Colour hints in chat": "Кольорові підказки в чаті", "a no": "відмова", "flirt, warmth": "флірт, тепло", "comfort": "втіха", "tension, danger": "напруга, небезпека"});
 
 </script>
 <script>
@@ -6077,7 +6095,7 @@ I18N.add('uk@m', {"She will know you by this. All of it can be changed later in 
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.18.3.314';      // game build, shown in-game and in the file name
+  const BUILD = '0.18.3.315';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -13960,6 +13978,22 @@ I18N.add('uk@m', {"She will know you by this. All of it can be changed later in 
     if (key === 'lyra' || !PRESETS[key]) return Object.assign(defaultCharacter(), { keyMemories: DEFAULT_KEY_MEMORIES });
     return JSON.parse(JSON.stringify(PRESETS[key]));
   }
+  // 0.18.4 (owner): a hint of colour on chat lines, from what the game knows — never from the model's words.
+  // me: the captain's attempt by its roll (ok / part / fail); her: the moment (intim / warm / care / tense); '' = plain talk.
+  const TONE_DANGER = /^(encounter|pirates|boardStart|boardEnd|lair|lairAssault|hazard|debrisHit|hunterOut|overruledHit|sortieStart)$/;
+  function chatTone(check, scene, events) {
+    const ev = events || [], out = { me: '', her: '' };
+    if (check) out.me = check.outcome === 'success' ? 'ok' : check.outcome === 'partial' ? 'part' : 'fail';
+    if (scene) out.her = 'intim';
+    else if (check && check.outcome === 'refused') out.her = 'tense';
+    else if (check && check.type === 'intimacy') out.her = 'warm';
+    else if (check && check.type === 'comfort') out.her = 'care';
+    else if (ev.some(e => e.intimate)) out.her = 'intim';
+    else if (ev.some(e => TONE_DANGER.test(e.type || '') || e.type === 'encounterEnd' && e.result && e.result.lost)) out.her = 'tense';
+    else if (ev.some(e => e.type === 'comfort')) out.her = 'care';
+    else if (ev.some(e => e.close)) out.her = 'warm';
+    return out;
+  }
   function newMemory() {
     return { keyMemories: DEFAULT_KEY_MEMORIES, messages: [], summaries: [], journals: [], facts: [], nextId: 1, userSinceFacts: 0 };
   }
@@ -15584,9 +15618,10 @@ I18N.add('uk@m', {"She will know you by this. All of it can be changed later in 
       const classified = cls ? { attempt: cls.attempt, tokens: cls.tokens, cost: cls.cost } : null;
       if (!parsed.text) return { error: 'The model returned an empty reply.', cost, check, classified, cut: cutInfo(res), usage: usageOf(res) };
       if (!checkText(parsed.text).ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}), cost, check, classified };
-      remember('user', text);
+      const tone = chatTone(check, scene, events);
+      remember('user', text, tone.me ? { tone: tone.me } : null);
       if (check) remember('roll', check.line, { check: check.id, outcome: check.outcome });
-      remember('assistant', parsed.text);
+      remember('assistant', parsed.text, tone.her ? { tone: tone.her } : null);
       mem.userSinceFacts++;
       // she remembers being worn down (one fact per goal; addFact merges near-duplicates)
       if (check && check.hurt) addFact(mem, `The captain kept pushing me about "${String(check.goal).replace(/^[a-z]+:/, '').replace(/_/g, ' ')}" after I had said no.`);
@@ -15604,7 +15639,8 @@ I18N.add('uk@m', {"She will know you by this. All of it can be changed later in 
       const { parsed, res } = await talk('goon', '', game, rel, events || [], null, '', false, scene);
       if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reply', cost: res.cost };
       remember('user', GOON_LINE, { silent: true });
-      remember('assistant', parsed.text);
+      const tone = chatTone(null, scene, events);
+      remember('assistant', parsed.text, tone.her ? { tone: tone.her } : null);
       const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
       return { text: parsed.text, meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res), kind: scene ? 'scene' : 'goon' };
     }
@@ -15614,7 +15650,8 @@ I18N.add('uk@m', {"She will know you by this. All of it can be changed later in 
       rememberEvents(events);
       const { parsed, res } = await talk('react', '', game, rel, events, null, '', false, events.some(e => e.intimate));
       if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reaction', cost: res.cost };
-      remember('assistant', parsed.text, { react: true });
+      const tone = chatTone(null, events.some(e => e.intimate), events);
+      remember('assistant', parsed.text, Object.assign({ react: true }, tone.her ? { tone: tone.her } : {}));
       // what an event does to the relationship is decided by the game (shared-life rules), not by the model's mood
       const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
       const kind = events.some(e => e.type === 'togetherStart' || (e.type === 'together' && e.importance >= 3)) ? 'scene' : 'react';
@@ -15719,7 +15756,7 @@ I18N.add('uk@m', {"She will know you by this. All of it can be changed later in 
   function blockedLine() { return '[Scene stopped: this content is not allowed in SpaceDream.]'; }
 
   const api = {
-    MOODS, HINTS, REL_KEYS, LIMITS, CFG,
+    MOODS, HINTS, REL_KEYS, LIMITS, CFG, chatTone,
     defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, compSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
     openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
@@ -17789,14 +17826,14 @@ function jentry(m) {
   if (m.role === 'roll') return ['roll', m.text];
   return ['plain', m.text];
 }
-function jpush(k, text, quiet, game, who) {
+function jpush(k, text, quiet, game, who, tone) {
   if (!text) return;
   // the same thing told twice (a short game line, then its fuller note): keep the fuller one
   if (k !== 'sys') for (let i = journal.length - 1; i >= Math.max(0, journal.length - 4); i--) {
     const s = journal[i];
     if (s.k === 'sys' && String(text).startsWith(s.text.replace(/\.$/, ''))) { journal.splice(i, 1); if (!journalOpen && unread.other) unread.other--; break; }
   }
-  journal.push(Object.assign({ k, text: String(text) }, game ? { g: 1 } : {}, who ? { who: String(who) } : {}));
+  journal.push(Object.assign({ k, text: String(text) }, game ? { g: 1 } : {}, who ? { who: String(who) } : {}, tone ? { tone: String(tone) } : {}));
   if (journal.length > JOURNAL_MAX) journal.splice(0, journal.length - JOURNAL_MAX);
   if (!quiet && !journalOpen && k !== 'me' && !(k === 'roll' && cs().settings.showRolls === false)) unread[k === 'her' ? 'her' : 'other']++;
   journalSave();
@@ -17814,7 +17851,7 @@ function journalSync() {
     if (i >= 0) { jfromEvents.splice(i, 1); continue; }
     if (m.role === 'event' && !m.note) continue;   // model-side text without a line for the player
     if (m.silent) continue;   // 0.17.13: the captain only listened (▶)
-    jpush(k, t);
+    jpush(k, t, false, false, null, (m.role === 'user' || m.role === 'assistant') && m.tone);
   }
   for (const e of c.events.filter(e => e.seq > c.seen && e.note && !e.jshown)) { e.jshown = true; jfromEvents.push(e.note); jpush(e.noteKind || 'plain', e.note); }
 }
@@ -17846,6 +17883,9 @@ function renderJBar() {
   $('jbadges').innerHTML = (unread.her ? `<span class="bh">💬 ${unread.her}</span>` : '') + (unread.other ? `<span class="bo">🔔 ${unread.other}</span>` : '') + `<span>▴</span>`;
   bar.classList.toggle('pulse', unread.her + unread.other > 0);
 }
+// 0.18.4: the colour hint of a chat line (the tone the game gave it: chatTone); off in the AI settings
+const TONES = ['ok', 'part', 'fail', 'intim', 'warm', 'care', 'tense'];
+function tint(x) { return x.tone && TONES.includes(x.tone) && cs().settings.chatTint !== false ? ' t-' + x.tone : ''; }
 function renderChatLog() {
   const el = $('chatlog'); if (!el) return;
   const c = cs().character, mem = cs().memory;
@@ -17854,8 +17894,8 @@ function renderChatLog() {
   if (mem.summaries.length) h += `<div class="note">Older conversations are kept in long-term memory (${mem.summaries.length} summaries, see Memory).</div>`;
   if (!mem.messages.length && !optimistic) h += `<div class="note">Say hi to ${esc(c.name)}. She sees the ship's state and remembers what you talk about.</div>`;
   for (const x of journal) {
-    if (x.k === 'me') h += `<div class="msg me" data-notr>${fmt(x.text)}</div>`;
-    else if (x.k === 'her') h += `<div class="msg her"><b data-notr>${esc(c.name)}</b> <span${x.g ? ' data-tr' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
+    if (x.k === 'me') h += `<div class="msg me${tint(x)}" data-notr>${fmt(x.text)}</div>`;
+    else if (x.k === 'her') h += `<div class="msg her${tint(x)}"><b data-notr>${esc(c.name)}</b> <span${x.g ? ' data-tr' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
     else if (x.k === 'npc') h += `<div class="msg npc"><b data-notr>${esc(x.who || '')}</b> <span${x.g ? ' data-tr' : ' data-notr'}>${esc(x.text)}</span></div>`;
     else if (x.k === 'photo') h += photoMsg(x);   // 0.13.20
     else if (x.k === 'report') h += `<div class="report">${esc(x.text)}</div>`;
@@ -18879,6 +18919,8 @@ function aiSettingsHTML() {
     <label class="f" for="ai-npc">Lines of people at the stations (one each, only at notable moments)</label>
     <select id="ai-npc">${[['ai', 'By the AI'], ['templates', 'Templates, no AI call'], ['off', 'Off']].map(([v, l]) => `<option value="${v}" ${(st.npcLines || 'ai') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="f"><input type="checkbox" id="ai-rolls" ${st.showRolls !== false ? 'checked' : ''}>Show dice rolls in chat (🎲 line when she decides on your attempt)</label>
+    <label class="f"><input type="checkbox" id="ai-tint" ${st.chatTint !== false ? 'checked' : ''}>Colour hints in chat</label>
+    <div class="tlegend"><span><i class="t-ok"></i>success</span><span><i class="t-part"></i>partly</span><span><i class="t-fail"></i>a no</span><span><i class="t-warm"></i>flirt, warmth</span><span><i class="t-intim"></i>intimate</span><span><i class="t-care"></i>comfort</span><span><i class="t-tense"></i>tension, danger</span></div>
     <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
     <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
     <p style="margin-top:6px;opacity:.75">Changes here save by themselves. Only turning 18+ on needs the button.</p>
@@ -18888,7 +18930,7 @@ function aiSettingsHTML() {
 function readAIForm() {
   return {
     provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), sceneModel: ($('ai-smodel') ? $('ai-smodel').value.trim() : ''), localApp: $('ai-lapp').value, localUrl: $('ai-url').value.trim(), localModel: $('ai-lmodel').value.trim(), localSceneModel: $('ai-lsmodel').value.trim(), localThink: $('ai-lthink').checked,
-    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
+    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, chatTint: $('ai-tint').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
     imageModel: ($('ai-imodel') ? $('ai-imodel').value.trim() : '') || Companion.PIC.model,
     picProvider: $('ai-pprov') ? $('ai-pprov').value : picProv(), comfyUrl: $('ai-curl') ? $('ai-curl').value.trim() || 'http://127.0.0.1:8188' : 'http://127.0.0.1:8188', picUrl: $('ai-purl') ? $('ai-purl').value.trim() : '', picPreset: $('ai-pset') ? $('ai-pset').value : 'kontext',

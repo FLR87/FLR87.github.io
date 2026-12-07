@@ -212,6 +212,20 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .pview .pexp{display:flex;justify-content:center;padding:0 10px 14px}
 .msg.her{align-self:flex-start;background:var(--panel2)}
 .msg.her b{color:#c9b8ff;font-weight:600;margin-right:4px}
+/* 0.18.4: colour hints (chatTone): a stripe and a light wash; --who1 / --who2 are kept for a crew of several (who speaks) */
+:root{--t-ok:#d6be5a;--t-part:#f0a03c;--t-fail:#c95a5a;--t-intim:#ff69aa;--t-warm:#e79ac0;--t-care:#6eaaff;--t-tense:#8b95a8;--who1:#4fd1c5;--who2:#b48cff}
+.msg.her[class*=" t-"]{border-left:3px solid transparent}.msg.me[class*=" t-"]{border-right:3px solid transparent}
+.msg.me.t-ok{background:linear-gradient(#d6be5a1a,#d6be5a1a),#16413f;border-right-color:var(--t-ok)}
+.msg.me.t-part{background:linear-gradient(#f0a03c1a,#f0a03c1a),#16413f;border-right-color:var(--t-part)}
+.msg.me.t-fail{background:linear-gradient(#dc5a5a21,#dc5a5a21),#16413f;border-right-color:var(--t-fail)}
+.msg.her.t-intim{background:linear-gradient(#ff69aa1c,#ff69aa1c),var(--panel2);border-left-color:var(--t-intim)}
+.msg.her.t-warm{background:linear-gradient(#ff96c812,#ff96c812),var(--panel2);border-left-color:var(--t-warm)}
+.msg.her.t-care{background:linear-gradient(#6eaaff17,#6eaaff17),var(--panel2);border-left-color:var(--t-care)}
+.msg.her.t-tense{background:linear-gradient(#96a0b41a,#96a0b41a),var(--panel2);border-left-color:var(--t-tense)}
+.tlegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--dim);margin:2px 0 6px 22px}
+.tlegend span{display:flex;align-items:center;gap:5px}.tlegend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.tlegend .t-ok{background:var(--t-ok)}.tlegend .t-part{background:var(--t-part)}.tlegend .t-fail{background:var(--t-fail)}.tlegend .t-warm{background:var(--t-warm)}
+.tlegend .t-intim{background:var(--t-intim)}.tlegend .t-care{background:var(--t-care)}.tlegend .t-tense{background:var(--t-tense)}
 .typing{opacity:.7;font-style:italic}
 .note{align-self:center;font-size:12px;color:var(--dim);text-align:center;padding:2px 6px}
 .note.bad{color:var(--bad)}

@@ -212,6 +212,20 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .pview .pexp{display:flex;justify-content:center;padding:0 10px 14px}
 .msg.her{align-self:flex-start;background:var(--panel2)}
 .msg.her b{color:#c9b8ff;font-weight:600;margin-right:4px}
+/* 0.18.4: colour hints (chatTone): a stripe and a light wash; --who1 / --who2 are kept for a crew of several (who speaks) */
+:root{--t-ok:#d6be5a;--t-part:#f0a03c;--t-fail:#c95a5a;--t-intim:#ff69aa;--t-warm:#e79ac0;--t-care:#6eaaff;--t-tense:#8b95a8;--who1:#4fd1c5;--who2:#b48cff}
+.msg.her[class*=" t-"]{border-left:3px solid transparent}.msg.me[class*=" t-"]{border-right:3px solid transparent}
+.msg.me.t-ok{background:linear-gradient(#d6be5a1a,#d6be5a1a),#16413f;border-right-color:var(--t-ok)}
+.msg.me.t-part{background:linear-gradient(#f0a03c1a,#f0a03c1a),#16413f;border-right-color:var(--t-part)}
+.msg.me.t-fail{background:linear-gradient(#dc5a5a21,#dc5a5a21),#16413f;border-right-color:var(--t-fail)}
+.msg.her.t-intim{background:linear-gradient(#ff69aa1c,#ff69aa1c),var(--panel2);border-left-color:var(--t-intim)}
+.msg.her.t-warm{background:linear-gradient(#ff96c812,#ff96c812),var(--panel2);border-left-color:var(--t-warm)}
+.msg.her.t-care{background:linear-gradient(#6eaaff17,#6eaaff17),var(--panel2);border-left-color:var(--t-care)}
+.msg.her.t-tense{background:linear-gradient(#96a0b41a,#96a0b41a),var(--panel2);border-left-color:var(--t-tense)}
+.tlegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--dim);margin:2px 0 6px 22px}
+.tlegend span{display:flex;align-items:center;gap:5px}.tlegend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.tlegend .t-ok{background:var(--t-ok)}.tlegend .t-part{background:var(--t-part)}.tlegend .t-fail{background:var(--t-fail)}.tlegend .t-warm{background:var(--t-warm)}
+.tlegend .t-intim{background:var(--t-intim)}.tlegend .t-care{background:var(--t-care)}.tlegend .t-tense{background:var(--t-tense)}
 .typing{opacity:.7;font-style:italic}
 .note{align-self:center;font-size:12px;color:var(--dim);text-align:center;padding:2px 6px}
 .note.bad{color:var(--bad)}
@@ -407,10 +421,10 @@ td,th{padding:4px 3px}
     <button data-view="settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-icon="settings"></svg>Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.18.3.314"></script>
-<script src="logic.js?v=0.18.3.314"></script>
-<script src="companion.js?v=0.18.3.314"></script>
-<script src="avatar.js?v=0.18.3.314"></script>
+<script src="i18n.js?v=0.18.4.316"></script>
+<script src="logic.js?v=0.18.4.316"></script>
+<script src="companion.js?v=0.18.4.316"></script>
+<script src="avatar.js?v=0.18.4.316"></script>
 <script>
 (function () {
 'use strict';
@@ -2459,14 +2473,14 @@ function jentry(m) {
   if (m.role === 'roll') return ['roll', m.text];
   return ['plain', m.text];
 }
-function jpush(k, text, quiet, game, who) {
+function jpush(k, text, quiet, game, who, tone) {
   if (!text) return;
   // the same thing told twice (a short game line, then its fuller note): keep the fuller one
   if (k !== 'sys') for (let i = journal.length - 1; i >= Math.max(0, journal.length - 4); i--) {
     const s = journal[i];
     if (s.k === 'sys' && String(text).startsWith(s.text.replace(/\.$/, ''))) { journal.splice(i, 1); if (!journalOpen && unread.other) unread.other--; break; }
   }
-  journal.push(Object.assign({ k, text: String(text) }, game ? { g: 1 } : {}, who ? { who: String(who) } : {}));
+  journal.push(Object.assign({ k, text: String(text) }, game ? { g: 1 } : {}, who ? { who: String(who) } : {}, tone ? { tone: String(tone) } : {}));
   if (journal.length > JOURNAL_MAX) journal.splice(0, journal.length - JOURNAL_MAX);
   if (!quiet && !journalOpen && k !== 'me' && !(k === 'roll' && cs().settings.showRolls === false)) unread[k === 'her' ? 'her' : 'other']++;
   journalSave();
@@ -2484,7 +2498,7 @@ function journalSync() {
     if (i >= 0) { jfromEvents.splice(i, 1); continue; }
     if (m.role === 'event' && !m.note) continue;   // model-side text without a line for the player
     if (m.silent) continue;   // 0.17.13: the captain only listened (▶)
-    jpush(k, t);
+    jpush(k, t, false, false, null, (m.role === 'user' || m.role === 'assistant') && m.tone);
   }
   for (const e of c.events.filter(e => e.seq > c.seen && e.note && !e.jshown)) { e.jshown = true; jfromEvents.push(e.note); jpush(e.noteKind || 'plain', e.note); }
 }
@@ -2516,6 +2530,9 @@ function renderJBar() {
   $('jbadges').innerHTML = (unread.her ? `<span class="bh">💬 ${unread.her}</span>` : '') + (unread.other ? `<span class="bo">🔔 ${unread.other}</span>` : '') + `<span>▴</span>`;
   bar.classList.toggle('pulse', unread.her + unread.other > 0);
 }
+// 0.18.4: the colour hint of a chat line (the tone the game gave it: chatTone); off in the AI settings
+const TONES = ['ok', 'part', 'fail', 'intim', 'warm', 'care', 'tense'];
+function tint(x) { return x.tone && TONES.includes(x.tone) && cs().settings.chatTint !== false ? ' t-' + x.tone : ''; }
 function renderChatLog() {
   const el = $('chatlog'); if (!el) return;
   const c = cs().character, mem = cs().memory;
@@ -2524,8 +2541,8 @@ function renderChatLog() {
   if (mem.summaries.length) h += `<div class="note">Older conversations are kept in long-term memory (${mem.summaries.length} summaries, see Memory).</div>`;
   if (!mem.messages.length && !optimistic) h += `<div class="note">Say hi to ${esc(c.name)}. She sees the ship's state and remembers what you talk about.</div>`;
   for (const x of journal) {
-    if (x.k === 'me') h += `<div class="msg me" data-notr>${fmt(x.text)}</div>`;
-    else if (x.k === 'her') h += `<div class="msg her"><b data-notr>${esc(c.name)}</b> <span${x.g ? ' data-tr' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
+    if (x.k === 'me') h += `<div class="msg me${tint(x)}" data-notr>${fmt(x.text)}</div>`;
+    else if (x.k === 'her') h += `<div class="msg her${tint(x)}"><b data-notr>${esc(c.name)}</b> <span${x.g ? ' data-tr' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
     else if (x.k === 'npc') h += `<div class="msg npc"><b data-notr>${esc(x.who || '')}</b> <span${x.g ? ' data-tr' : ' data-notr'}>${esc(x.text)}</span></div>`;
     else if (x.k === 'photo') h += photoMsg(x);   // 0.13.20
     else if (x.k === 'report') h += `<div class="report">${esc(x.text)}</div>`;
@@ -3549,6 +3566,8 @@ function aiSettingsHTML() {
     <label class="f" for="ai-npc">Lines of people at the stations (one each, only at notable moments)</label>
     <select id="ai-npc">${[['ai', 'By the AI'], ['templates', 'Templates, no AI call'], ['off', 'Off']].map(([v, l]) => `<option value="${v}" ${(st.npcLines || 'ai') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="f"><input type="checkbox" id="ai-rolls" ${st.showRolls !== false ? 'checked' : ''}>Show dice rolls in chat (🎲 line when she decides on your attempt)</label>
+    <label class="f"><input type="checkbox" id="ai-tint" ${st.chatTint !== false ? 'checked' : ''}>Colour hints in chat</label>
+    <div class="tlegend"><span><i class="t-ok"></i>success</span><span><i class="t-part"></i>partly</span><span><i class="t-fail"></i>a no</span><span><i class="t-warm"></i>flirt, warmth</span><span><i class="t-intim"></i>intimate</span><span><i class="t-care"></i>comfort</span><span><i class="t-tense"></i>tension, danger</span></div>
     <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
     <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
     <p style="margin-top:6px;opacity:.75">Changes here save by themselves. Only turning 18+ on needs the button.</p>
@@ -3558,7 +3577,7 @@ function aiSettingsHTML() {
 function readAIForm() {
   return {
     provider: $('ai-prov').value, model: ($('ai-model') ? $('ai-model').value.trim() : ''), sceneModel: ($('ai-smodel') ? $('ai-smodel').value.trim() : ''), localApp: $('ai-lapp').value, localUrl: $('ai-url').value.trim(), localModel: $('ai-lmodel').value.trim(), localSceneModel: $('ai-lsmodel').value.trim(), localThink: $('ai-lthink').checked,
-    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
+    lang: ($('ai-lang').value === 'other' ? $('ai-lang-other').value.trim() : $('ai-lang').value) || 'English', react: $('ai-react').checked, showRolls: $('ai-rolls').checked, chatTint: $('ai-tint').checked, adult: $('ai-adult').checked, sceneMode: $('ai-scene').value, npcLines: $('ai-npc').value,
     dailyLimit: Math.max(0, Number($('ai-limit').value) || 0),
     imageModel: ($('ai-imodel') ? $('ai-imodel').value.trim() : '') || Companion.PIC.model,
     picProvider: $('ai-pprov') ? $('ai-pprov').value : picProv(), comfyUrl: $('ai-curl') ? $('ai-curl').value.trim() || 'http://127.0.0.1:8188' : 'http://127.0.0.1:8188', picUrl: $('ai-purl') ? $('ai-purl').value.trim() : '', picPreset: $('ai-pset') ? $('ai-pset').value : 'kontext',
