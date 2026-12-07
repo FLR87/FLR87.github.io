@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.6.319** · «Nude variants» removed (Start nude covers it); import on the face screen; colour hints in chat; the new-game screen; save slots (beta); stable = 0.18.6.319 (promoted) · 2026-12-07
+Build: **0.18.7.320** · her picture: eye-level camera, easy stance; «Nude variants» removed; stable = 0.18.6.319 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.18.7 — her picture: the camera and the stance (2026-12-07)
+- Owner: the new face pictures looked down at her from above and she stood stiff. `PIC_POSE` (weight on one leg, a hand on the hip) and `PIC_CAM` (eye level, a few metres, 50mm, no high angle) in `picPrompt` / `nudePicPrompt` / the nude test; look edits and the nude test keep «the same pose, stance and camera angle as in the reference», so every look of one face stands the same way. Old faces are unchanged. Tests: logic 278, companion 122, i18n 16; ui.comfy / picture / faces pass.
 
 ## 0.18.6.319 — promoted to stable (2026-12-07)
 - The owner approved the beta: `node build.js --promote`, the live game (site root) is now 0.18.6 with save slots, the new-game screen, photo albums per game, colour hints in chat and face import.

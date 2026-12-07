@@ -1002,6 +1002,10 @@
       return { ok: false, why: 'The reference outfit must be ordinary clothing.' };
     return { ok: true, text: `on top ${top || `a simple ${col} bikini top`}, below ${bottom || `simple ${col} bikini bottoms`}` };
   }
+  // 0.18.7 (owner 07.12: the camera looked down at her and the stance was stiff): an eye-level camera from a distance and an
+  // easy stance. Look edits keep the reference's pose, so all her looks of one face stand the same way.
+  const PIC_POSE = 'Relaxed casual stance: weight on one leg, hips slightly turned, one hand resting lightly on her hip, the other arm loose at her side, calm slight smile, looking at the camera. ';
+  const PIC_CAM = 'Eye-level camera at her chest height, straight-on, shot from a few metres away with a normal 50mm lens: no high angle, no shot from above, no wide-angle distortion, natural proportions. ';
   function picPromptF(c, color) {
     const looks = String((c && c.looks) || '').trim(), age = Math.max(18, Math.floor(Number(c && c.age) || 18));
     if (!looks) return { ok: false, why: 'Describe her looks first.' };
@@ -1010,7 +1014,7 @@
     const col = PIC.colors[color] || PIC.colors.black, rw = refWearOf(c, color);
     if (!rw.ok) return rw;
     return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old. Looks: ${looks.slice(0, LIMITS.looks)} ` +
-      (rw.text ? `She wears ${rw.text}; fitted, so her figure is clear. ` : `She wears a simple ${col} bikini. `) + `Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. ` +
+      (rw.text ? `She wears ${rw.text}; fitted, so her figure is clear. ` : `She wears a simple ${col} bikini. `) + PIC_POSE + PIC_CAM +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // 0.13.2: her in what she wears, from her reference picture (the same woman, other clothes). `look` comes from the
@@ -1023,7 +1027,7 @@
     return { ok: true, prompt: 'The same adult woman as in the reference image: keep exactly her face, hair, skin, body and proportions. ' +
       (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : wearList(look) + ' ' + (look.bare ? 'Apart from these she is naked: bare breasts with natural nipples, natural anatomically correct female genitals, unless a listed thing covers them. ' : look.explicit ? 'She wears only what is listed, nothing else. ' : 'Anything not listed is simple everyday clothing. ')) +
       (look.kind === 'usual' ? 'Shoes that suit the clothes. ' : feetLine(look) ? feetLine(look) + ' ' : '') +   // 0.13.6: nothing on her feet = barefoot
-      'Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
+      'The same pose, stance and camera angle as in the reference, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // 0.13.22 (owner 05.12: a pendant and stockings were lost): every thing numbered, each to be clearly visible
   // 0.13.23 (owner 05.12: «so it understands what is hidden under what»): the things go inside out, each with where it sits against
@@ -1069,7 +1073,7 @@
     // an edit model follows an order ("remove …") far better than a description; her reference always shows her in a bikini
     return { ok: true, prompt: 'Remove all of her clothing: take off everything she wears. She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions. ` +
-      'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
+      'The same pose, stance and camera angle as in the reference, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // 0.13.13 (owner 05.12): nude variants drawn from her looks text, like the bikini variants (an edit of her reference came out
   // flat). Only through picAdult() (18+ on and the player's own PC, never OpenRouter); the same checks as picPrompt, fixed words.
@@ -1081,7 +1085,7 @@
     const age = Math.floor(Number(c.age)), looks = String(c.looks).trim().slice(0, LIMITS.looks);
     return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old. Looks: ${looks} ` +
       'She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
-      'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. ' +
+      PIC_POSE + PIC_CAM +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, detailed natural skin texture, soft even light, plain dark navy background.' };
   }
   // 0.13.14 (owner 05.12): a face starts nude and is then dressed: an edit model adds clothes far better than it takes them off.
