@@ -153,6 +153,38 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .sheet .go{width:100%;margin-top:12px;padding:12px;font-size:15px}
 .sheet .cost{text-align:center;font-size:11.5px;color:var(--dim);margin-top:6px}
 .sheet .glink{width:100%;margin-top:10px;background:none;border:1px solid var(--line)}
+/* 0.18.3: the new-game screen */
+#newgame{position:fixed;inset:0;z-index:95;background:#05070c;display:flex;justify-content:center}
+.ngw{display:flex;flex-direction:column;width:100%;max-width:480px;height:100%}
+.ngtop{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 4px;font-weight:600}
+.ngtop button{min-height:0;width:38px;height:38px;padding:0}
+.ngsteps{display:flex;align-items:center;padding:6px 12px 10px}
+.ngsteps i{flex:1;height:2px;background:var(--line);margin:0 4px;border-radius:2px}
+.ngs{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;min-height:0;padding:2px;color:var(--dim);font-size:11px}
+.ngs svg.ic{margin:0;width:20px;height:20px;padding:9px;box-sizing:content-box;border:1.5px solid var(--line);border-radius:50%;background:var(--panel)}
+.ngs.on{color:var(--accent)}.ngs.on svg.ic{border-color:var(--accent);background:#16413f;opacity:1}
+.ngs.done{color:var(--text)}.ngs.done svg.ic{border-color:#2f6f6a}
+.ngbody{flex:1;overflow:auto;padding:4px 14px 16px}
+.ngbody h2{font-size:19px;margin:6px 0 2px;display:flex;align-items:center}
+.ngbody h2 svg.ic{width:20px;height:20px;color:var(--accent)}
+.ngbody .f svg.ic{color:var(--accent)}
+.ngh{color:var(--dim);font-size:13px;margin:4px 0 8px}
+.ngbody input,.ngbody textarea{width:100%;box-sizing:border-box}
+.ngpick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ngpick.two{grid-template-columns:1fr 1fr}
+.ngpick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:14px}
+.ngpick button small{color:var(--dim);font-size:11px;line-height:1.2}
+.ngpick button.on,.ngc.on{border-color:var(--accent);background:#16413f;box-shadow:0 0 0 1px var(--accent) inset}
+.ngcards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ngc{display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;min-height:0}
+.ngc img,.ngc .nof{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;display:block;background:#0b0e17}
+.ngc .nof{display:flex;align-items:center;justify-content:center;color:var(--dim)}.ngc .nof svg.ic{width:30px;height:30px;margin:0}
+.ngc b{font-size:13px;padding:6px 7px 0}.ngc small{font-size:11px;color:var(--dim);padding:0 7px 7px;line-height:1.25}
+.ngsum{margin-top:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:13px;display:flex;align-items:flex-start}
+.ngsum svg.ic{color:var(--warn);margin-top:2px}
+.ngerr{margin-top:10px;color:var(--bad);font-size:13px}
+.ngnav{display:grid;grid-template-columns:1fr 2fr;gap:8px;padding:10px 12px 14px;border-top:1px solid var(--line)}
+.ngnav button{display:flex;align-items:center;justify-content:center;gap:2px}
+.ngnav button.ghost{color:var(--dim)}
 .pview{position:fixed;inset:0;z-index:90;background:#05070c;display:flex;flex-direction:column;max-width:480px;margin:0 auto}
 .pview .top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;font-size:13px;color:var(--dim)}
 .pview .top button{min-width:44px}
@@ -364,7 +396,7 @@ td,th{padding:4px 3px}
     <div class="chatin"><textarea id="chatin" rows="1" maxlength="2000" placeholder="Reply…"></textarea><button id="chatcam" class="cam" title="Photo of the moment">📷</button><button id="chatgo" class="cam" title="Go on: listen without a word">▶</button><button id="chatsend" class="primary">Send</button></div>
     <div id="chatstatus" class="jstatus"></div>
   </section>
-  <div id="photosheet" hidden></div><div id="photoview" hidden></div>
+  <div id="photosheet" hidden></div><div id="photoview" hidden></div><div id="newgame" hidden></div>
   <div id="avatar" class="avw" hidden></div>
   <div id="avatarx" class="avx" hidden></div>
   <nav>
@@ -375,10 +407,10 @@ td,th{padding:4px 3px}
     <button data-view="settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-icon="settings"></svg>Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.18.2.310"></script>
-<script src="logic.js?v=0.18.2.310"></script>
-<script src="companion.js?v=0.18.2.310"></script>
-<script src="avatar.js?v=0.18.2.310"></script>
+<script src="i18n.js?v=0.18.3.314"></script>
+<script src="logic.js?v=0.18.3.314"></script>
+<script src="companion.js?v=0.18.3.314"></script>
+<script src="avatar.js?v=0.18.3.314"></script>
 <script>
 (function () {
 'use strict';
@@ -1880,12 +1912,29 @@ function testMax() {
   if (!confirmTest) { confirmTest = true; whyEl().textContent = 'Tap again to confirm: this save becomes a test save.'; setTimeout(() => confirmTest = false, 4000); return; }
   confirmTest = false; act('testMaxRelationship'); sys('Test: relationship set to the maximum.');
 }
-function newGame() {
-  if (!confirmNew) { confirmNew = true; whyEl().textContent = 'Tap again to start a new game. This one stays in the list.'; setTimeout(() => confirmNew = false, 4000); return; }
-  confirmNew = false;
-  if (!slotStash()) { whyEl().textContent = NO_ROOM; return; }   // 0.18.2: the game open now goes into the list, whole
-  const keep = cs().settings;
-  state = carrySettings(SD.newGame(), keep); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('New game started.'); say('Fresh start. New ship smell. Where to first?'); setView('map');
+// 0.18.3: «Start new game» opens the new-game screen (ui-companion: ngOpen); this builds the game it asks for.
+function newGame() { if (slotsRead().length >= SLOT_MAX) { whyEl().textContent = `${SLOT_MAX} games are kept already: delete one first.`; return; } ngOpen(); }
+// o: { comp: 'current' | 'preset' | 'own', preset, captain: { playerName, playerSex, playerLooks, player }, difficulty, stage, shipName }
+function startNewGame(o) {
+  if (!slotStash()) return NO_ROOM;   // 0.18.2: the game open now goes into the list, whole
+  const keep = cs().settings, was = clone(cs().character), wasKM = cs().memory.keyMemories, wasFace = picCur;
+  let ch, km;
+  if (o.comp === 'current') { ch = was; km = wasKM; }
+  else { ch = Companion.presetCharacter(o.comp === 'preset' ? o.preset : 'lyra'); km = ch.keyMemories || ''; delete ch.keyMemories; delete ch.face; }
+  Object.assign(ch, o.captain);
+  ch.startStage = o.stage;
+  state = carrySettings(SD.newGame(), keep);
+  state.companion.character = ch;
+  ensureCompanion();
+  cs().memory.keyMemories = km;
+  SD.setupGame(state, { difficulty: o.difficulty, stage: o.stage, shipName: o.shipName });
+  buildComp(); notes = []; sel = null; mapKey = panelKey = ''; journalReset();
+  if (o.comp === 'current') picUse(wasFace); else if (o.comp === 'preset' && o.preset !== 'lyra') { picUse(null); presetFace(o.preset).then(() => render()); } else picUse(null);
+  save();
+  sys('New game started.'); say('Fresh start. New ship smell. Where to first?');
+  if (o.comp === 'own') { commsSub = 'character'; setView('comms'); whyEl().textContent = 'Make the companion your own: change the fields and tap Save character.'; }
+  else setView('map');
+  return '';
 }
 
 function render() {
@@ -2789,6 +2838,8 @@ async function picLoad() {
   try { picRefs = (await picStore(st => st.getAll())) || []; } catch (e) { picRefs = []; }
   picRefs.sort((a, b) => b.created - a.created);
   let id = null; try { id = localStorage.getItem(PICKEY); } catch (e) {}
+  const own = state && state.companion && state.companion.character && state.companion.character.face;   // 0.18.3: this game's face first
+  if (typeof own === 'string') id = own;
   picCur = picRefs.find(x => x.id === id) || null;
   try { for (const l of (await picStore(st => st.getAll(), 'looks')) || []) lookCache[l.id] = l; } catch (e) {}
   try { for (const p of (await picStore(st => st.getAll(), 'photos')) || []) photoCache[p.id] = p; } catch (e) {}
@@ -2934,6 +2985,8 @@ function herPic() {
 function picUse(ref) {
   picCur = ref && !ref.builtin ? ref : null;
   try { if (picCur) localStorage.setItem(PICKEY, picCur.id); else localStorage.removeItem(PICKEY); } catch (e) {}
+  // 0.18.3: each game remembers her face (the browser key stays as the fallback for older saves)
+  if (state && state.companion && state.companion.character) { state.companion.character.face = picCur ? picCur.id : ''; save(); }
   avKey = '';
 }
 // a generated picture, made smaller for the browser store (512 wide keeps the face sharp in the window)
@@ -3282,6 +3335,7 @@ function renderCharacter(v) {
      ${ta('keyMemories', 'Key memories (always remembered)', cs().memory.keyMemories, L.keyMemories, 4)}
      ${ta('directive', 'Response directive', c.directive, L.directive, 2)}
      ${ta('example', 'Example message', c.example, L.example, 3)}
+     <label class="f" for="ce-playerName">Your name</label><input id="ce-playerName" maxlength="${L.playerName}" value="${esc(c.playerName || '')}">
      ${ta('player', 'Who you are (player persona)', c.player, L.player, 3)}
      ${ta('playerLooks', 'Your appearance (she sees it; later also for pictures)', c.playerLooks, L.playerLooks, 2)}
      <div class="f">The companion is</div><select id="ce-sex">${[['woman', 'a woman'], ['man', 'a man']].map(([v, t]) => `<option value="${v}" ${Companion.compSex(c) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
@@ -3351,7 +3405,7 @@ function saveCharacter() {
   const c = cs().character, val = id => $('ce-' + id).value;
   const next = {
     name: val('name').trim(), age: Number(val('age')), role: val('role').trim(), appearance: val('appearance'), looks: val('looks'), backstory: val('backstory'),
-    directive: val('directive'), example: val('example'), player: val('player'), playerLooks: val('playerLooks'), playerSex: $('ce-psex').value === 'woman' ? 'woman' : 'man', sex: $('ce-sex').value === 'man' ? 'man' : 'woman',
+    directive: val('directive'), example: val('example'), player: val('player'), playerName: val('playerName').trim(), playerLooks: val('playerLooks'), playerSex: $('ce-psex').value === 'woman' ? 'woman' : 'man', sex: $('ce-sex').value === 'man' ? 'man' : 'woman',
     sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy'), initiative: +val('initiative') }, startStage: val('stage'),
   };
   // 0.8.1: her adult side (shown only with 18+ on; kept as it was otherwise). A limit wins over a like.
@@ -3612,6 +3666,112 @@ document.addEventListener('change', e => {
     $('ai-lhint').textContent = A.cors;
   }
   if (e.target.id === 'ai-model') { const m = models.find(x => x.id === e.target.value); $('ai-price').textContent = m ? `Price: $${m.inPerM.toFixed(2)} in / $${m.outPerM.toFixed(2)} out per 1M tokens · context ${m.context}` : ''; }
+});
+
+// ---------- 0.18.3: the new-game screen ----------
+// Three steps: the captain (you), the companion (the one you have now with a fresh memory, a ready one, or your own),
+// the start (difficulty, how well you know each other, the ship's name). The game open now goes into the Games list.
+let ng = null;
+const NG_STEPS = [['captain', 'user', 'Captain'], ['companion', 'heart', 'Companion'], ['start', 'rocket', 'Start']];
+const NG_DIFF = { easy: 'pirates are softer', normal: 'the usual fights', hard: 'your choices decide fights' };
+const NG_STAGE = { acquaintances: 'you have just met', friends: 'you already get on', close: 'there is something between you' };
+function ngPresetPlayers() { return new Set(Companion.PRESET_LIST.map(p => Companion.presetCharacter(p.key).player)); }
+function ngOpen() {
+  const c = cs().character || {};
+  ng = { step: 0, comp: 'current', preset: 'lyra', difficulty: SD.difficulty(state), stage: 'acquaintances', shipName: (state.ship && state.ship.name) || '', err: '',
+    captain: { playerName: c.playerName || '', playerSex: c.playerSex === 'woman' ? 'woman' : 'man', playerLooks: c.playerLooks || '', player: c.player || '' } };
+  closeJournal(); renderNewGame();
+}
+function ngClose() { ng = null; renderNewGame(); }
+// who she will be: a character sheet for the choice, to show and to check
+function ngCharacter() {
+  if (ng.comp === 'current') return cs().character;
+  return Companion.presetCharacter(ng.comp === 'preset' ? ng.preset : 'lyra');
+}
+// the captain as the new game will have him: «who you are» that was only a ready companion's default line follows the new companion
+function ngCaptain() {
+  const cap = Object.assign({}, ng.captain), p = String(cap.player || '').trim();
+  if (ng.comp !== 'current' && (!p || ngPresetPlayers().has(cap.player))) cap.player = ngCharacter().player || '';
+  cap.playerName = String(cap.playerName || '').trim();
+  return cap;
+}
+function ngFace(key) {
+  if (key === 'current') { const p = herPic(); return p ? p.src : ''; }
+  if (key === 'lyra') return typeof AVATAR_LYRA !== 'undefined' ? AVATAR_LYRA.src : '';
+  const a = presetFaceOf(key); return a ? a.src : '';
+}
+function ngShipSum() { const n = String(ng.shipName || '').trim(); return n ? ` · «<b data-notr>${esc(n)}</b>»` : ''; }
+function ngValid() {
+  const errs = Companion.validateCharacter(Object.assign({}, ngCharacter(), ngCaptain()));
+  return errs.length ? errs.join(' ') : '';
+}
+function renderNewGame() {
+  const el = $('newgame'); if (!el) return;
+  if (!ng) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  const st = NG_STEPS[ng.step][0], cap = ng.captain;
+  const steps = NG_STEPS.map(([k, ic, t], i) => `<button class="ngs${i === ng.step ? ' on' : i < ng.step ? ' done' : ''}" data-ng="go" data-i="${i}">${icon(ic)}<span>${t}</span></button>`).join('<i></i>');
+  let body = '';
+  if (st === 'captain') {
+    body = `<h2>${icon('user')} <span>Who are you?</span></h2><p class="ngh">She will know you by this. All of it can be changed later in Comms → Character.</p>` +
+      `<label class="f" for="ng-name">Your name</label><input id="ng-name" data-ngf="playerName" maxlength="40" placeholder="Captain" value="${esc(cap.playerName)}">` +
+      `<div class="f">You are</div><div class="ngpick two">${[['man', 'a man'], ['woman', 'a woman']].map(([v, t]) => `<button data-ng="sex" data-v="${v}" class="${cap.playerSex === v ? 'on' : ''}">${t}</button>`).join('')}</div>` +
+      `<label class="f" for="ng-looks">Your appearance <small>(optional: she sees it, and it goes into photos of you two)</small></label><textarea id="ng-looks" data-ngf="playerLooks" rows="3" maxlength="400" placeholder="Tall, short dark hair, a scar over the left eyebrow…">${esc(cap.playerLooks)}</textarea>` +
+      `<label class="f" for="ng-player">Who you are <small>(optional)</small></label><textarea id="ng-player" data-ngf="player" rows="3" maxlength="1000">${esc(cap.player)}</textarea>`;
+  } else if (st === 'companion') {
+    const cur = cs().character || {}, card = (key, name, sub, val, pre) => {
+      const f = ngFace(pre || key), on = ng.comp === val && (val !== 'preset' || ng.preset === pre);
+      return `<button class="ngc${on ? ' on' : ''}" data-ng="comp" data-v="${val}" data-p="${pre || ''}">${f ? `<img src="${f}" alt="">` : `<span class="nof">${icon(val === 'own' ? 'scroll-text' : 'user')}</span>`}` +
+        `<b${val === 'own' ? '' : ' data-notr'}>${esc(name)}</b><small>${sub}</small></button>`;
+    };
+    body = `<h2>${icon('heart')} <span>Who flies with you?</span></h2><p class="ngh">Every choice starts with a fresh memory: you meet again. The game you leave keeps its own.</p>` +
+      `<div class="ngcards">${card('current', cur.name || 'Lyra', `<span>The one you have now</span>`, 'current')}` +
+      Companion.PRESET_LIST.map(p => { const [nm, ...rest] = p.label.split(' · '); return card(p.key, nm, `<span>${esc(rest.join(' · '))}</span>`, 'preset', p.key); }).join('') +
+      card('own', 'Your own', `<span>Start from Lyra and change her in the editor</span>`, 'own') + `</div>`;
+  } else {
+    const ch = ngCharacter(), capNow = ngCaptain();
+    body = `<h2>${icon('rocket')} <span>The start</span></h2>` +
+      `<div class="f">${icon('shield')} <span>Difficulty</span></div><div class="ngpick">${Object.keys(SD.THREAT.diff).map(k => `<button data-ng="diff" data-v="${k}" class="${ng.difficulty === k ? 'on' : ''}">${SD.THREAT.names[k]}<small>${NG_DIFF[k] || ''}</small></button>`).join('')}</div>` +
+      `<div class="f">${icon('users')} <span>How well you know each other</span></div><div class="ngpick">${SD.START_STAGES.map(k => `<button data-ng="stage" data-v="${k}" class="${ng.stage === k ? 'on' : ''}"><span data-ctx="stage">${k}</span><small>${NG_STAGE[k]}</small></button>`).join('')}</div>` +
+      `<label class="f" for="ng-ship">${icon('navigation')} <span>Your ship's name</span> <small>(optional)</small></label><input id="ng-ship" data-ngs="1" maxlength="${SD.SHIP_NAME_MAX}" placeholder="Swallow" value="${esc(ng.shipName)}">` +
+      `<div class="ngsum">${icon('sparkles')} <span><span>Captain</span> <b data-notr>${esc(capNow.playerName || '—')}</b> · <b data-notr>${esc(ch.name || '')}</b> · <span data-ctx="stage">${ng.stage}</span> · <span>${SD.THREAT.names[ng.difficulty]}</span>` +
+      `<span id="ng-sumship">${ngShipSum()}</span></span></div>` +
+      `<p class="ngh">The game open now stays in Settings → Games, with its journal and photos.</p>`;
+  }
+  const last = ng.step === NG_STEPS.length - 1;
+  el.innerHTML = `<div class="ngw"><div class="ngtop"><span>${icon('sparkles')} <span>New game</span></span><button data-ng="close" title="Cancel">✕</button></div>` +
+    `<div class="ngsteps">${steps}</div><div class="ngbody">${body}${ng.err ? `<div class="ngerr">${esc(ng.err)}</div>` : ''}</div>` +
+    `<div class="ngnav"><button data-ng="back"${ng.step ? '' : ' class="ghost"'}>${ng.step ? '‹ Back' : 'Cancel'}</button>` +
+    `<button data-ng="next" class="primary">${last ? `${icon('rocket')}<span>Start the game</span>` : '<span>Next</span> ›'}</button></div></div>`;
+}
+document.addEventListener('input', e => {
+  if (!ng) return;
+  const f = e.target.dataset && e.target.dataset.ngf; if (f) ng.captain[f] = e.target.value;
+  if (e.target.dataset && e.target.dataset.ngs) { ng.shipName = e.target.value; const sm = $('ng-sumship'); if (sm) sm.innerHTML = ngShipSum(); }
+});
+document.addEventListener('click', e => {
+  if (!ng) return;
+  const b = e.target.closest && e.target.closest('#newgame [data-ng]'); if (!b) return;
+  const a = b.dataset.ng, v = b.dataset.v;
+  ng.err = '';
+  if (a === 'close') { ngClose(); return; }
+  if (a === 'sex') ng.captain.playerSex = v;
+  else if (a === 'comp') { ng.comp = v; if (v === 'preset') ng.preset = b.dataset.p; }
+  else if (a === 'diff') ng.difficulty = v;
+  else if (a === 'stage') ng.stage = v;
+  else if (a === 'go') { const i = +b.dataset.i; if (i > ng.step && ng.step === 0 && ngValid()) ng.err = ngValid(); else ng.step = i; }
+  else if (a === 'back') { if (!ng.step) { ngClose(); return; } ng.step--; }
+  else if (a === 'next') {
+    const bad = ngValid(); if (bad) { ng.err = bad; renderNewGame(); return; }
+    if (ng.step < NG_STEPS.length - 1) ng.step++;
+    else {
+      const r = startNewGame({ comp: ng.comp, preset: ng.preset, captain: ngCaptain(), difficulty: ng.difficulty, stage: ng.stage, shipName: ng.shipName });
+      if (r) { ng.err = r; renderNewGame(); return; }
+      ngClose(); return;
+    }
+  }
+  renderNewGame();
+  const body = document.querySelector('#newgame .ngbody'); if (body && ['go', 'next', 'back'].includes(a)) body.scrollTop = 0;
 });
 
 

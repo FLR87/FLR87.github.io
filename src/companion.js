@@ -11,7 +11,7 @@
   const GOON_LINE = '(The captain stays silent and keeps listening.)';   // 0.17.13
 
   const LIMITS = {
-    name: 40, role: 60, appearance: 600, looks: 600, refTop: 120, refBottom: 120, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
+    name: 40, playerName: 40, role: 60, appearance: 600, looks: 600, refTop: 120, refBottom: 120, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
     example: 1000, player: 1000, journalText: 600, journalKeys: 6, journals: 40, factText: 200, facts: 80,
   };
 
@@ -250,10 +250,10 @@
     if (MINOR_EN.test(c.appearance || '') || MINOR_CYR.test(c.appearance || '')) errors.push('Appearance must describe an adult.');
     if (MINOR_EN.test(c.looks || '') || MINOR_CYR.test(c.looks || '')) errors.push('Her looks must describe an adult.');
     if (MINOR_EN.test(c.playerLooks || '') || MINOR_CYR.test(c.playerLooks || '')) errors.push('The captain\'s appearance must describe an adult.');
-    for (const k of ['name', 'role', 'appearance', 'looks', 'playerLooks', 'backstory', 'directive', 'example', 'player']) {
+    for (const k of ['name', 'playerName', 'role', 'appearance', 'looks', 'playerLooks', 'backstory', 'directive', 'example', 'player']) {
       if (String(c[k] || '').length > LIMITS[k]) errors.push(`${k} is longer than ${LIMITS[k]} characters.`);
     }
-    for (const k of ['backstory', 'directive', 'example', 'player', 'appearance', 'looks', 'playerLooks']) {
+    for (const k of ['playerName', 'backstory', 'directive', 'example', 'player', 'appearance', 'looks', 'playerLooks']) {
       if (!checkText(c[k]).ok) errors.push(`${k} contains content that is not allowed.`);
     }
     return errors;
@@ -412,6 +412,7 @@
       g.refusal ? `You refused a risk (${g.refusal}). If the captain overrules you, your drones stay out of it and you will not pretend it is fine.` : '',
       g.recentWish ? `The captain just did what you wished for: ${g.recentWish}. More of the same in the next minutes is still your own wish: enjoy it, do not turn against it.` : '',
       g.promises && g.promises.length ? `The captain promised you (the game checks whether they keep it): ${g.promises.map(p => `${p.desc} (~${p.minutesLeft} min left)`).join('; ')}.` : '',
+      g.shipName ? `The ship is called «${g.shipName}».` : '',
       g.upgrades && g.upgrades.length ? `Ship upgrades fitted: ${g.upgrades.join(', ')}.` : '',
       g.wants && g.wants.length ? `Your own wishes right now (things you want from the captain; the game tracks them): ${g.wants.map(w => w.desc + ['', ' (you already asked once)', ' (you asked twice; you are getting impatient)'][w.level || 0]).join('; ')}.` : '',
     ].filter(Boolean).join('\n');
@@ -844,7 +845,7 @@
       temperament(sl),
       c.directive ? `How to respond: ${c.directive}` : '',
       c.example && mem.messages.filter(m => m.role === 'assistant').length < 4 ? `Example of your voice (copy the style, not the language or the exact phrases): ${c.example}` : '',
-      `## The player\n${[`The captain is a ${captainSex(c)}.`, c.player, c.playerLooks ? 'Looks: ' + c.playerLooks : ''].filter(Boolean).join('\n')}`,   // 0.15.3 fix: the captain's sex
+      `## The player\n${[`The captain is a ${captainSex(c)}${String(c.playerName || '').trim() ? ` named ${String(c.playerName).trim()}` : ''}.`, c.player, c.playerLooks ? 'Looks: ' + c.playerLooks : ''].filter(Boolean).join('\n')}`,   // 0.15.3 fix: the captain's sex
     ].filter(Boolean).join('\n');
 
     const STAGE_GUIDE = {

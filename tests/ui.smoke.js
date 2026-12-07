@@ -58,7 +58,7 @@ const path = require('path');
   const savePath = path.join(__dirname, '../shots', dl.suggestedFilename());
   await dl.saveAs(savePath);
   if (!/^spacedream-save-.*\.sdsave$/.test(dl.suggestedFilename())) errors.push('bad file name ' + dl.suggestedFilename());
-  await page.click('button:has-text("Start new game")'); await page.click('button:has-text("Start new game")');
+  await page.click('button:has-text("Start new game")'); for (let i = 0; i < 3; i++) await page.click('#newgame [data-ng="next"]');   // 0.18.3: the new-game screen
   const fresh = await page.textContent('#credits');
   await page.click('nav button:has-text("Settings")');
   await page.setInputFiles('#file', savePath);

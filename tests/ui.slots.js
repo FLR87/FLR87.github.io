@@ -25,7 +25,8 @@ const SD = require('../src/logic.js');
   if (await slots() !== 0) errors.push('a list before any other game');
   // a new game: the old one goes into the list
   await page.click('button:has-text("Start new game")'); await page.waitForTimeout(100);
-  await page.click('button:has-text("Start new game")'); await page.waitForTimeout(300);
+  for (let i = 0; i < 3; i++) await page.click('#newgame [data-ng="next"]');   // 0.18.3: through the new-game screen as it comes
+  await page.waitForTimeout(300);
   if (await cr() !== '100 cr') errors.push('no new game: ' + await cr());
   if ((await setup('the new game')).companion.memory.messages.length > 2) errors.push('the new game did not start with a fresh memory');
   await settings();

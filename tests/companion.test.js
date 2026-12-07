@@ -229,6 +229,15 @@ test('default character is Lyra, valid, with her key memories and no "Efelar" le
   assert.ok(p.messages[0].content.includes('Kepler-42b') && p.messages[0].content.includes('GLaDOS'));
 });
 
+test('0.18.3: the captain\'s name and the ship\'s name reach the prompt', () => {
+  const c = Object.assign(C.defaultCharacter(), { playerName: 'Andriy' }), g = SD.newGame(1); SD.setShipName(g, 'Swallow');
+  const p = C.buildPrompt({ character: c, memory: C.newMemory(), settings: {}, game: SD.getState(g), rel: SD.relView(g), userText: 'hi' });
+  const all = p.messages.map(m => m.content).join('\n');
+  assert.ok(all.includes('The captain is a man named Andriy.'), 'the captain\'s name');
+  assert.ok(all.includes('The ship is called «Swallow».'), 'the ship\'s name');
+  assert.ok(C.validateCharacter(Object.assign(C.defaultCharacter(), { playerName: 'x'.repeat(41) })).length, 'a long name is refused');
+});
+
 test('language rule covers actions too and comes last in the system prompt', () => {
   const s = SD.newGame(1);
   const p = C.buildPrompt({ character: C.defaultCharacter(), memory: C.newMemory(), settings: { lang: 'Ukrainian' }, game: SD.getState(s), rel: SD.relView(s), userText: 'привіт' });

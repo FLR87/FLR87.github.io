@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.2.311** · save slots: several games side by side, each with its own journal and photo album; the AI settings follow every game (beta); stable = 0.17.13.300 · 2026-12-07
+Build: **0.18.3.315** · the new-game screen: you, the companion, the start; save slots with their own journal and photo album (beta); stable = 0.17.13.300 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.18.3 · the new-game screen · 2026-12-07
+Owner: after the slots, choose who you are and who flies with you when a new game starts. «Start new game» (Settings → Games) opens a full-screen sheet in three steps with icons (Lucide user / heart / rocket in a step row): **Captain** — your name (new `character.playerName`, in the prompt as «The captain is a man named …»; also in the Character editor), man / woman, appearance, «who you are» (all filled from the game open now); **Companion** — picture cards: the one you have now (same card and face, a fresh memory), the eight ready companions with their faces, or your own (Lyra into the editor after the start); **Start** — difficulty (Easy / Normal / Hard), how well you know each other (acquaintances / friends / close: `setStartStage`), the ship's name (new `ship.name`, in the prompt as «The ship is called «…».»), and a summary line. The adult check runs before each step. A «who you are» that was only a ready companion's default line follows the new companion. The game open now goes into the Games list as before; the AI settings follow. Her face is now remembered per game (`character.face`, set by `picUse`, read first by `picLoad`), so switching games switches faces. Logic: `setupGame`, `setShipName`, `START_STAGES`, `saveSummary().ship`, `getState.shipName`. Tests: logic 278, companion 121, i18n 16; new `ui.newgame` (cancel, a minor captain stopped, Zoya with her face and key memories, «the one you have now», the default line following Vera); `ui.slots` / `ui.smoke` go through the screen; `ui.fold`, `ui.photo`, `ui.i18n`, `ui.inventory`, `ui.picture`, `ui.faces`, `ui.avatar`, `ui.companion`, `ui.local` pass.
 
 ## 0.18.2 (fix) · the AI settings follow every game · 2026-12-07
 Owner: tired of setting the AI up again and again. The AI settings (provider, models, limits, 18+, pictures…) lived in each save, so a new game started on the stub with 18+ off. Now `carrySettings` gives every game opened here the settings in use: a new game, a game loaded from the list, an imported save. Her memory, her card and everything of the game stay the game's own. `ui.slots` checks all three ways and a fresh memory in a new game.

@@ -5338,6 +5338,15 @@ test('0.18.2: a save slot card reads the state', () => {
   assert.strictEqual(v.id, s.gameId); assert.strictEqual(v.day, 3); assert.strictEqual(v.credits, 512);
   assert.strictEqual(v.sector, SD.sectorOf(s).name); assert.strictEqual(v.hull, 'Scout'); assert.ok(v.stage && v.name);
 });
+test('0.18.3: the new-game screen sets the ship name, the difficulty and the start stage', () => {
+  const s = SD.setupGame(SD.newGame(4), { difficulty: 'hard', stage: 'friends', shipName: '  Swallow <b>\n ' });
+  assert.strictEqual(s.difficulty, 'hard'); assert.strictEqual(s.companion.stage, 'friends');
+  assert.strictEqual(s.ship.name, 'Swallow b'); assert.strictEqual(SD.getState(s).shipName, 'Swallow b');
+  assert.strictEqual(SD.saveSummary(s).ship, 'Swallow b');
+  const t = SD.setupGame(SD.newGame(4), { stage: 'devoted', difficulty: 'nope' });
+  assert.strictEqual(t.companion.stage, 'acquaintances', 'devoted is not a start'); assert.strictEqual(SD.difficulty(t), 'normal');
+  assert.strictEqual(SD.setShipName(t, 'x'.repeat(80)).length, SD.SHIP_NAME_MAX);
+});
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }
