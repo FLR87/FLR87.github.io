@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.8.284** · male companions, step 1: the companion's sex for the AI and the pictures (beta) · 2026-12-06
+Build: **0.17.8.285** · male companions, step 2: the screens and translations speak of him (beta) · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,12 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.8 step 2 — the screens speak of him (2026-12-07)
+- `I18N.setSex('man')` (set in `render()` from `Companion.compSex`): English lines about her turn to him (`enMale`: she / her → he / his / him by the next word, herself, hers, woman → man; exact fixes in `en@m`); Ukrainian and Russian get male lines `I18N.add('uk@m' / 'ru@m', …)` laid over the usual ones (243 / 246 lines: every line with she / her, the {name} lines with her verbs, drunk / merry, her own barks). The lines were made by word rules and checked by hand (a pronoun that means a picture or her looks stays feminine).
+- The journal and avatar caches key on the sex; `MALE=1 node tests/i18n.coverage.js <lang>` lists lines that still speak of her (none left; "the gun … вона" is the gun).
+- Tests: i18n 16 (two new: the male layer, the male lines are sound); logic 272, companion 118. Browser: ui.i18n, ui.smoke, ui.companion, ui.wardrobe pass; a male save shows no «вона» / «она» / she on the four tabs.
+- Next: step 3 — hide clearly female things for a man (option b) and three male presets with ComfyUI portraits (needs a fresh tunnel URL).
 
 ## 0.17.8 — male companions, step 1: the AI and the pictures (beta; owner 06.12)
 - `character.sex` ('woman' default, 'man'): `compSex`, `pron` in companion.js; the editor's «The companion is» (`#ce-sex`); `validateCharacter` takes only the two.

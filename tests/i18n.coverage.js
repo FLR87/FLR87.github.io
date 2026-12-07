@@ -7,6 +7,7 @@ const R = require('path').join(__dirname, '..') + '/';
 const SD = require(R + 'src/logic.js'), C = require(R + 'src/companion.js'), I = require(R + 'src/i18n.js');
 for (const f of require('fs').readdirSync(R + 'src').filter(f => /^lang-[a-z]+\.js$/.test(f))) require(R + 'src/' + f);
 I.setLang(process.argv[2] || 'uk');
+if (process.env.MALE) I.setSex('man');   // 0.17.8: MALE=1 also lists the lines that still speak of her in a male game
 const seen = new Map();   // line -> where
 const put = (where, x) => { if (x == null) return; if (Array.isArray(x)) return x.forEach(y => put(where, y)); x = String(x); if (/[A-Za-z]{2}/.test(x) && !seen.has(x)) seen.set(x, where); };
 const run = (s, secs) => { const ev = []; for (let i = 0; i < secs * 10; i++) ev.push(...SD.tick(s, 0.1)); SD.recordEvents(s, ev); return ev; };
@@ -315,6 +316,11 @@ for (let seed = 1; seed <= 80; seed++) {
 for (const k of Object.keys(SD.DECK)) put('sortie', [SD.DECK[k].name, SD.DECK[k].desc]);
 for (const k of Object.keys(SD.HAZARD)) put('sortie', [SD.HAZARD[k].name, SD.HAZARD[k].desc, SD.HAZARD[k].verb]);
 const miss = [...seen].filter(([x]) => I.tr(x) === x);
+if (process.env.MALE) {
+  const she = { en: /\b(she|her|hers|herself)\b/i, uk: /(^|[^а-яіїєґ'])(вона|її|їй|неї)(?![а-яіїєґ'])/i, ru: /(^|[^а-яё])(она|её|ей|неё)(?![а-яё])/i }[I.lang];
+  const left = [...seen.keys()].filter(x => she.test(I.tr(x)));
+  console.log('## MALE: still about her (' + left.length + ')'); for (const x of left.sort()) console.log('  ' + JSON.stringify(x) + ' → ' + JSON.stringify(I.tr(x)));
+}
 console.error('encounter kinds', kinds, 'lines', seen.size, 'untranslated', miss.length);
 const by = {}; for (const [x, w] of miss) (by[w.split(' ')[0]] = by[w.split(' ')[0]] || []).push(x);
 for (const [w, xs] of Object.entries(by)) { console.log('## ' + w + ' (' + xs.length + ')'); for (const x of xs.sort()) console.log('  ' + JSON.stringify(x)); }

@@ -394,7 +394,7 @@ function renderJHead() {
 let jbarKey = '';
 function renderJBar() {
   const bar = $('jbar'); if (!bar) return;
-  const key = journal.length + '|' + (journal.length ? journal[journal.length - 1].text : '') + '|' + unread.her + '|' + unread.other + '|' + I18N.lang;
+  const key = journal.length + '|' + (journal.length ? journal[journal.length - 1].text : '') + '|' + unread.her + '|' + unread.other + '|' + I18N.lang + I18N.sex;
   if (key === jbarKey) return;
   jbarKey = key;
   const lastE = [...journal].reverse().find(x => !(x.k === 'roll' && cs().settings.showRolls === false));

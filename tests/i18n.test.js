@@ -146,6 +146,45 @@ test('0.15.3: a too-early refusal says from which stage it opens, in both stages
   I18N.setLang('en');
 });
 
+test('0.17.8: a male companion — English turns her to him, the male lines lay over the usual ones', () => {
+  I18N.setLang('en'); I18N.setSex('man');
+  try {
+    assert.strictEqual(I18N.tr('She wants you to give her a hug.'), 'He wants you to give him a hug.');
+    assert.strictEqual(I18N.tr('Her mood: calm. Let her rest; she keeps it for herself.'), 'His mood: calm. Let him rest; he keeps it for himself.');
+    assert.strictEqual(I18N.tr('Is it the same woman? Use this face, or dress her again.'), 'Is it the same man? Use this face, or dress him again.');
+    assert.strictEqual(I18N.tr('Sell cargo'), 'Sell cargo');
+    I18N.setLang('uk');
+    assert.strictEqual(I18N.tr('She put it on.'), 'Він одразу вдягнув.');
+    assert.strictEqual(I18N.tr('Mira is drunk'), 'Mira п\'яний');
+    I18N.setLang('ru');
+    assert.strictEqual(I18N.tr('She put it on.').startsWith('Он '), true);
+    // no "she" left in a male game: every line written about her, in both languages
+    for (const l of ['uk', 'ru']) {
+      I18N.setLang(l);
+      const she = l === 'uk' ? /(^|[^а-яіїєґ'])вона(?![а-яіїєґ'])/i : /(^|[^а-яё])она(?![а-яё])/i;
+      for (const k of I18N.dicts[l].exact.keys()) if (/\b(she|her)\b/i.test(k)) assert.ok(!she.test(I18N.tr(k)), `${l}: "${k}" still says she: ${I18N.tr(k)}`);
+    }
+  } finally { I18N.setSex('woman'); I18N.setLang('en'); }
+  I18N.setLang('uk');
+  assert.strictEqual(I18N.tr('She put it on.'), 'Вона одразу вдягла.');
+  I18N.setLang('en');
+});
+
+test('0.17.8: the male lines are sound — each has its usual line, uk and ru cover the same, values match the key', () => {
+  for (const l of ['uk', 'ru']) {
+    const m = I18N.males[l], d = I18N.dicts[l];
+    assert.ok(m && m.exact.size + m.patterns.length > 200, `${l}: male lines missing`);
+    for (const k of m.exact.keys()) assert.ok(d.exact.has(k), `${l}@m: no usual line for ${k}`);
+    const src = new Set(d.patterns.map(p => p.re.source));
+    for (const p of m.patterns) {
+      assert.ok(src.has(p.re.source), `${l}@m: no usual line for ${p.re.source}`);
+      for (const x of p.to.matchAll(/\{(\w+)((?:\|[^|}]*)*)\}/g)) assert.ok(p.names.includes(x[1]), `${l}@m: {${x[1]}} not in ${p.re.source}`);
+    }
+  }
+  const keys = m => new Set([...m.exact.keys()].concat(m.patterns.map(p => p.re.source)));
+  assert.deepStrictEqual([...keys(I18N.males.uk)].filter(k => !keys(I18N.males.ru).has(k)), []);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
