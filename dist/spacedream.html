@@ -6097,7 +6097,7 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.18.10.323';      // game build, shown in-game and in the file name
+  const BUILD = '0.18.11.324';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -9163,7 +9163,8 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
     inScene: 6,                 // 0.13.25: a new step of the same size inside her yes: rolled, with this bonus
     noticeAt: 1,                // pressure on this goal before the attempt: 1 = she notices you push
     hurtAt: 2,                  // 2+ = she understands what is going on: trust (and affinity for intimacy) -1, stress +5
-    hurtDayCap: 3,              // max loss per stat per game day from pushing
+    hurtDayCap: 3,
+    hurtStress: 5, hurtStressCap: 10,   // 0.18.11 (owner 07.12): stress from pushing, at most this much a game day              // max loss per stat per game day from pushing
     decay: 300,                 // game seconds of shared time (flying, drilling) per -1 pressure; chatting does not count
     // Words (intimacy size 1: compliments, flirting, confessions) are not a siege: softer pressure, kept apart from other goals.
     words: { goalPenalty: 1, noticeAt: 2, hurtAt: 4 },
@@ -9201,6 +9202,13 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
     const size = Math.max(1, Math.min(3, Math.round(Number(a.size) || 1)));
     let slug = String(a.goal || '').toLowerCase().replace(/^[a-z]+:/, '').replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || 'general';
     return { type: a.type, size, goal: a.type + ':' + slug };
+  }
+  // 0.18.11: stress from being pushed, capped a game day like the stats
+  function pushStress(state) {
+    const ck = checks(state), day = Math.floor(state.time / REL.gameDay);
+    if (ck.lost.day !== day) ck.lost = { day, trust: 0, affinity: 0, intimacy: 0 };
+    const d = Math.min(CHECK.hurtStress, Math.max(0, CHECK.hurtStressCap - (ck.lost.stress || 0)));
+    if (d) { ck.lost.stress = (ck.lost.stress || 0) + d; stressAdd(state, d); }
   }
   function lose(state, key, n) {
     const ck = checks(state), r = state.companion.rel;
@@ -9285,7 +9293,7 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
       setPressure(state, a.goal, pg0 + 1, false);
       const noticed0 = pg0 >= pr0.noticeAt, hurt0 = pg0 >= pr0.hurtAt, ch0 = {};
       if (noticed0) c.mood = 'annoyed';
-      if (hurt0) { const t1 = lose(state, 'trust', 1), a1 = lose(state, 'affinity', 1); if (t1) ch0.trust = t1; if (a1) ch0.affinity = a1; stressAdd(state, 5); updateStage(state); }
+      if (hurt0) { const t1 = lose(state, 'trust', 1), a1 = lose(state, 'affinity', 1); if (t1) ch0.trust = t1; if (a1) ch0.affinity = a1; pushStress(state); updateStage(state); }
       const chText = Object.entries(ch0).map(([k, d]) => `${k} −${Math.abs(d)}`).join(', ');
       const check = { id: (ck.n || 0) + 1, type: a.type, size: a.size, goal: a.goal, d20: null, dc: 0, total: null, mods: [], outcome: 'refused', crit: null, gated: false, held: true, noticed: noticed0, hurt: hurt0, changes: ch0,
         line: `🎲 ${cap(a.type)} (${a.goal.replace(/^[a-z]+:/, '').replace(/_/g, ' ')}): she said no a moment ago — no roll` + (chText ? ' · ' + chText : ''), t: Math.floor(state.time) };
@@ -9368,7 +9376,7 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
       if (hurt) {
         noted('trust', lose(state, 'trust', 1));
         if (a.type === 'intimacy') noted('affinity', lose(state, 'affinity', 1));
-        stressAdd(state, 5);
+        pushStress(state);
       }
       if (noticed) c.mood = 'annoyed';
     }

@@ -3643,6 +3643,12 @@ test('0.18.10 (owner 07.12): going on with what she agreed to is no new step, ev
   assert.ok(/already said yes to these[^.]*: intimacy:sex/.test(p) && /reuse its key exactly/.test(p));
 });
 
+test('0.18.11 (owner 07.12): stress from pushing is capped a game day', () => {
+  const u = SD.newGame(1); u.companion.stage = 'friends'; u.companion.rel = { trust: 60, affinity: 60, intimacy: 30 }; u.time = 10; u.companion.cond.stress = 0;
+  for (let i = 0; i < 8; i++) { SD.resolveAttempt(u, { attempt: true, type: 'intimacy', size: 3, goal: 'sex' }); SD.commitAttempt(u); }
+  assert.ok(u.companion.cond.stress <= SD.CHECK.hurtStressCap, 'stress ' + u.companion.cond.stress);
+});
+
 test('0.14.0 (owner 05.12): more slots as in life — a bra and panties together, legwear, an outer layer, ears, wrist, piercings; a dress takes top and bottom; old slots move', () => {
   const s = SD.newGame(5); s.companion.stage = 'close';
   const mk = (cat, name, looks, owner) => SD.addItem(s, 'craft.' + cat, 1, { unique: true, origin: 'crafted', owner: owner || 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true });

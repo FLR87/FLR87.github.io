@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.10.323** · going on with an agreed intimate act is not rolled again; her picture: age in words; stable = 0.18.6.319 · 2026-12-07
+Build: **0.18.11.324** · stress from pushing capped a day; «continue» is not a new step; stable = 0.18.6.319 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.18.11 — stress from pushing capped (2026-12-07)
+- Owner: a run of refusals sent her stress far up in one talk. `pushStress(state)`: +`CHECK.hurtStress` (5) per hurt, at most `CHECK.hurtStressCap` (10) a game day, kept in `checks.lost.stress` like the stat losses. Tests: logic 280, companion 122, i18n 16; ui.smoke / companion pass.
 
 ## 0.18.10 — «continue» is not a new step (2026-12-07)
 - Owner: in one long scene every «continue» was read as a new explicit step (`continue_sexual_act`), rolled, and each no stacked the repeat penalty (−15). Chat time does not decay pressure, so a long scene became impossible.
