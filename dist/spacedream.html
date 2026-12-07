@@ -6097,7 +6097,7 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.18.9.322';      // game build, shown in-game and in the file name
+  const BUILD = '0.18.10.323';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -9174,6 +9174,9 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
     if (!c.checks) c.checks = { goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, n: 0 };
     return c.checks;
   }
+  const GOON_GOAL = /(^|[_:])(continue|continuing|continues|keep|keep_going|go_on|going_on|carry_on|resume|more|again|dont_stop|do_not_stop|not_stop)(_|$)/;
+  // 0.18.10: the explicit steps she said yes to in this moment (for the classifier: going on with one keeps its key)
+  function agreedGoals(state) { const g = checks(state).granted; return g && grantedLive(state, g) && Array.isArray(g.goals) ? g.goals.slice(-8) : []; }
   function goalPressure(state, g) { return g ? Math.max(0, g.p - Math.floor((state.time - g.t) / CHECK.decay)) : 0; }
   function setPressure(state, key, p, words) {
     const ck = checks(state);
@@ -9296,7 +9299,9 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
     const inYes = a.type === 'intimacy' && a.size >= 2 && ck.granted && grantedLive(state, ck.granted) && a.size <= ck.granted.size &&
         CHECK.stages.indexOf(stage) >= CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1 &&
         !(c.events || []).some(e => (e.type === 'hazard' || e.type === 'towed') && e.time >= ck.granted.t);
-    const newStep = inYes && a.size === 3 && a.size === ck.granted.size && Array.isArray(ck.granted.goals) && !ck.granted.goals.includes(a.goal);
+    // 0.18.10 (owner 07.12: «continue» was a new step each time, refused, and the repeat penalty stacked to −15 in one scene):
+    // going on with what she already agreed to is not a new question
+    const newStep = inYes && a.size === 3 && a.size === ck.granted.size && Array.isArray(ck.granted.goals) && !ck.granted.goals.includes(a.goal) && !GOON_GOAL.test(a.goal);
     if (newStep) add(CHECK.inScene, 'in the moment', 'you already said yes a moment ago and you are in the middle of it; this is a natural next step');
     if (inYes && !newStep) {
       setPressure(state, a.goal, 0, false);
@@ -13739,7 +13744,7 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
-    CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
+    CHECK, resolveAttempt, commitAttempt, pressureView, agreedGoals, relaxPressure,
     getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, actGain, actGainRaw, MOMENT, moments, addMoment, hurtMoment, momentOf, momentWeight, bondReady, updateStage, BOND, bondWait, bondView, LIFE, herSex, captainSex, noWoman, femOnly, FEM,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
@@ -14270,7 +14275,7 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
     if (/(station|home|dock|станці|додому|станци|домой)/.test(t)) return 'station';
     return null;
   }
-  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo, things, sex) {
+  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo, things, sex, agreed) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
       (sex === 'man' ? `${name} is a man: read every she / her below as he / him. ` : '') +   // 0.17.8
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
@@ -14288,6 +14293,7 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
       `size for other types: 1 = small (a small favour, a small change of mind, a little risk), 2 = medium (a real favour, an important decision, notable risk), 3 = big (a big sacrifice, serious danger).\n` +
       `goal: a short snake_case key for exactly what the captain wants (e.g. kiss, say_something_seductive, swear, fly_to_hazard, stay_late). ` +
       `Name only what the captain's own new message describes or asks for, never a bigger act it does not mention: a hand or touch over clothes is touch_through_clothes (intimacy size 2), keeping the hand where it is continues the same goal; size 3 only when the message itself asks for or describes sex or explicit content. ` +
+      (agreed && agreed.length ? `${name} has already said yes to these and they are in the middle of it: ${agreed.join(', ')}. If the captain just goes on with one of them (continues, more, again, faster, slower, do not stop), reuse its key exactly; a new key only for a different act. ` : '') +   // 0.18.10
       (openGoals && openGoals.length ? `If it is the same thing as one of these open goals, reuse its key exactly: ${openGoals.map(g => g.goal).join(', ')}. ` : '') +
       (wishes && wishes.length ? `${name}'s current wishes: ${wishes.map(w => `[${w.id}] ${w.desc}`).join('; ')}. If the captain clearly says no to one of them (not "later", a real no), add "declines":"<id>". ` : '') +
       `If the captain makes a concrete promise to ${name} to do something later, add "promise":{"what":"<one of: ${PROMISE_TARGETS.join(', ')}>","want":"<id of her wish it is about, or null>"} ` +
@@ -15587,11 +15593,11 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
     }
 
     // Is this message an attempt (persuade / request / intimacy / risk / comfort)? A short, cheap call.
-    async function classify(text, openGoals, wishes, acts, herGo, things) {
+    async function classify(text, openGoals, wishes, acts, herGo, things, agreed) {
       // six recent lines, each cut to 300 chars: enough to know what words refer to, at about the same token cost
       const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-6)
         .map(m => Object.assign({}, m, { text: m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text })));
-      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo, things, compSex(c)), { maxTokens: 120, temperature: 0 });
+      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo, things, compSex(c), agreed), { maxTokens: 120, temperature: 0 });
       return Object.assign(parseClassify(r.text), { cost: r.cost || 0, tokens: r.tokens || 0 });
     }
 
@@ -15603,7 +15609,7 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
       let check = null, cls = null, extraCost = 0, appreciated = null;
       if (opt.decide) {
-        cls = await classify(text, opt.openGoals || [], opt.wishes || [], opt.acts || [], opt.herGo || null, opt.things || []);
+        cls = await classify(text, opt.openGoals || [], opt.wishes || [], opt.acts || [], opt.herGo || null, opt.things || [], opt.agreed || []);
         extraCost = cls.cost;
         if (cls.declines && opt.onDecline) opt.onDecline(cls.declines);
         if (cls.promise && opt.onPromise) opt.onPromise(cls.promise);
@@ -17584,7 +17590,7 @@ async function sendChat(text, inputEl) {
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, onWear, intimate: SD.intimateNow(state), things: wearList.map(x => `${x.n} = ${x.name} (${x.worn ? 'wearing' : 'in her things'})`), acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: (p => !p ? null : p.what === 'go' ? 'suggested flying ' + p.desc : 'invited the captain to ' + p.desc.replace(/^the /, 'the '))(SD.pendingIdea(state)) });
+      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, onWear, intimate: SD.intimateNow(state), things: wearList.map(x => `${x.n} = ${x.name} (${x.worn ? 'wearing' : 'in her things'})`), acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), agreed: SD.agreedGoals(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: (p => !p ? null : p.what === 'go' ? 'suggested flying ' + p.desc : 'invited the captain to ' + p.desc.replace(/^the /, 'the '))(SD.pendingIdea(state)) });
     addSpend(r.cost, 'chat');
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');

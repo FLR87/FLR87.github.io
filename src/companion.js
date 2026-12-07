@@ -509,7 +509,7 @@
     if (/(station|home|dock|станці|додому|станци|домой)/.test(t)) return 'station';
     return null;
   }
-  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo, things, sex) {
+  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo, things, sex, agreed) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
       (sex === 'man' ? `${name} is a man: read every she / her below as he / him. ` : '') +   // 0.17.8
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
@@ -527,6 +527,7 @@
       `size for other types: 1 = small (a small favour, a small change of mind, a little risk), 2 = medium (a real favour, an important decision, notable risk), 3 = big (a big sacrifice, serious danger).\n` +
       `goal: a short snake_case key for exactly what the captain wants (e.g. kiss, say_something_seductive, swear, fly_to_hazard, stay_late). ` +
       `Name only what the captain's own new message describes or asks for, never a bigger act it does not mention: a hand or touch over clothes is touch_through_clothes (intimacy size 2), keeping the hand where it is continues the same goal; size 3 only when the message itself asks for or describes sex or explicit content. ` +
+      (agreed && agreed.length ? `${name} has already said yes to these and they are in the middle of it: ${agreed.join(', ')}. If the captain just goes on with one of them (continues, more, again, faster, slower, do not stop), reuse its key exactly; a new key only for a different act. ` : '') +   // 0.18.10
       (openGoals && openGoals.length ? `If it is the same thing as one of these open goals, reuse its key exactly: ${openGoals.map(g => g.goal).join(', ')}. ` : '') +
       (wishes && wishes.length ? `${name}'s current wishes: ${wishes.map(w => `[${w.id}] ${w.desc}`).join('; ')}. If the captain clearly says no to one of them (not "later", a real no), add "declines":"<id>". ` : '') +
       `If the captain makes a concrete promise to ${name} to do something later, add "promise":{"what":"<one of: ${PROMISE_TARGETS.join(', ')}>","want":"<id of her wish it is about, or null>"} ` +
@@ -1826,11 +1827,11 @@
     }
 
     // Is this message an attempt (persuade / request / intimacy / risk / comfort)? A short, cheap call.
-    async function classify(text, openGoals, wishes, acts, herGo, things) {
+    async function classify(text, openGoals, wishes, acts, herGo, things, agreed) {
       // six recent lines, each cut to 300 chars: enough to know what words refer to, at about the same token cost
       const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-6)
         .map(m => Object.assign({}, m, { text: m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text })));
-      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo, things, compSex(c)), { maxTokens: 120, temperature: 0 });
+      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo, things, compSex(c), agreed), { maxTokens: 120, temperature: 0 });
       return Object.assign(parseClassify(r.text), { cost: r.cost || 0, tokens: r.tokens || 0 });
     }
 
@@ -1842,7 +1843,7 @@
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
       let check = null, cls = null, extraCost = 0, appreciated = null;
       if (opt.decide) {
-        cls = await classify(text, opt.openGoals || [], opt.wishes || [], opt.acts || [], opt.herGo || null, opt.things || []);
+        cls = await classify(text, opt.openGoals || [], opt.wishes || [], opt.acts || [], opt.herGo || null, opt.things || [], opt.agreed || []);
         extraCost = cls.cost;
         if (cls.declines && opt.onDecline) opt.onDecline(cls.declines);
         if (cls.promise && opt.onPromise) opt.onPromise(cls.promise);

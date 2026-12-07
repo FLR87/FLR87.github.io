@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.9.322** · her picture: age in words, camera and stance in positive words; stable = 0.18.6.319 · 2026-12-07
+Build: **0.18.10.323** · going on with an agreed intimate act is not rolled again; her picture: age in words; stable = 0.18.6.319 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,11 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.18.10 — «continue» is not a new step (2026-12-07)
+- Owner: in one long scene every «continue» was read as a new explicit step (`continue_sexual_act`), rolled, and each no stacked the repeat penalty (−15). Chat time does not decay pressure, so a long scene became impossible.
+- Logic: `GOON_GOAL` — inside her live yes a goal that only goes on (continue / keep / more / again / don't stop…) counts as agreed: no roll, its pressure cleared. A different act is still a new step.
+- Classifier: `agreedGoals(state)` → `classifyPrompt(…, agreed)`: «she already said yes to these; going on with one reuses its key». Tests: logic 279, companion 122, i18n 16; ui.companion / meaning / smoke pass.
 
 ## 0.18.9 — her picture looks her age (2026-12-07)
 - Owner: the 0.18.8 camera is right now, but the far studio shot made every variant look 30+, older than the card. `ageLook(age)` adds the card's age in decade words («in her mid twenties»; under 20 «about twenty», never younger) and `PIC_FACE` a fresh, natural face, in `picPrompt` and `nudePicPrompt`. Not checked on a real model here.

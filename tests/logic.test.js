@@ -3628,6 +3628,21 @@ test('0.13.25 (owner 05.12): her yes remembers what it was to; a new step of the
   assert.ok(!v.chance && /said no a moment ago|^[A-Z]/.test(v.reason || ''), 'her no holds: ' + JSON.stringify(v));
 });
 
+test('0.18.10 (owner 07.12): going on with what she agreed to is no new step, even with stacked pressure; the classifier hears the agreed keys', () => {
+  const u = SD.newGame(1); u.companion.stage = 'devoted'; u.companion.rel = { trust: 70, affinity: 70, intimacy: 60 }; u.time = 10;
+  u.companion.checks = { n: 0, goals: { 'intimacy:continue_sexual_act': { p: 5, t: 10 } }, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, granted: { size: 3, t: 0, until: 150, goals: ['intimacy:sex'] } };
+  assert.deepStrictEqual(SD.agreedGoals(u), ['intimacy:sex']);
+  for (const goal of ['continue_sexual_act', 'keep_going', 'more', 'dont_stop', 'sex_again']) {
+    const r = SD.resolveAttempt(u, { attempt: true, type: 'intimacy', size: 3, goal }); SD.commitAttempt(u);
+    assert.ok(r.yes && r.d20 == null && !r.mods.some(m => m.label === 'repeat'), goal + ': ' + r.line);
+  }
+  assert.ok(!u.companion.checks.goals['intimacy:continue_sexual_act'], 'the stacked pressure is gone');
+  const step = SD.resolveAttempt(u, { attempt: true, type: 'intimacy', size: 3, goal: 'anal_sex' }); SD.commitAttempt(u);
+  assert.ok(!step.yes && step.d20 != null, 'a different act is still a new step: ' + step.line);
+  const p = require('../src/companion.js').classifyPrompt('Lyra', '', 'не зупиняйся', [], [], [], null, [], 'woman', ['intimacy:sex'])[0].content;
+  assert.ok(/already said yes to these[^.]*: intimacy:sex/.test(p) && /reuse its key exactly/.test(p));
+});
+
 test('0.14.0 (owner 05.12): more slots as in life — a bra and panties together, legwear, an outer layer, ears, wrist, piercings; a dress takes top and bottom; old slots move', () => {
   const s = SD.newGame(5); s.companion.stage = 'close';
   const mk = (cat, name, looks, owner) => SD.addItem(s, 'craft.' + cat, 1, { unique: true, origin: 'crafted', owner: owner || 'her', q: 2, cond: 100, rarity: 1, value: 30, name, looks, tags: SD.CRAFT.cats[cat].tags.concat(['handmade']), named: true });

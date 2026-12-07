@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.18.9';      // game build, shown in-game and in the file name
+  const BUILD = '0.18.10';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -3080,6 +3080,9 @@
     if (!c.checks) c.checks = { goals: {}, lost: { day: -1, trust: 0, affinity: 0, intimacy: 0 }, pending: null, n: 0 };
     return c.checks;
   }
+  const GOON_GOAL = /(^|[_:])(continue|continuing|continues|keep|keep_going|go_on|going_on|carry_on|resume|more|again|dont_stop|do_not_stop|not_stop)(_|$)/;
+  // 0.18.10: the explicit steps she said yes to in this moment (for the classifier: going on with one keeps its key)
+  function agreedGoals(state) { const g = checks(state).granted; return g && grantedLive(state, g) && Array.isArray(g.goals) ? g.goals.slice(-8) : []; }
   function goalPressure(state, g) { return g ? Math.max(0, g.p - Math.floor((state.time - g.t) / CHECK.decay)) : 0; }
   function setPressure(state, key, p, words) {
     const ck = checks(state);
@@ -3202,7 +3205,9 @@
     const inYes = a.type === 'intimacy' && a.size >= 2 && ck.granted && grantedLive(state, ck.granted) && a.size <= ck.granted.size &&
         CHECK.stages.indexOf(stage) >= CHECK.stages.indexOf(CHECK.stageNeed[a.size]) - 1 &&
         !(c.events || []).some(e => (e.type === 'hazard' || e.type === 'towed') && e.time >= ck.granted.t);
-    const newStep = inYes && a.size === 3 && a.size === ck.granted.size && Array.isArray(ck.granted.goals) && !ck.granted.goals.includes(a.goal);
+    // 0.18.10 (owner 07.12: «continue» was a new step each time, refused, and the repeat penalty stacked to −15 in one scene):
+    // going on with what she already agreed to is not a new question
+    const newStep = inYes && a.size === 3 && a.size === ck.granted.size && Array.isArray(ck.granted.goals) && !ck.granted.goals.includes(a.goal) && !GOON_GOAL.test(a.goal);
     if (newStep) add(CHECK.inScene, 'in the moment', 'you already said yes a moment ago and you are in the middle of it; this is a natural next step');
     if (inYes && !newStep) {
       setPressure(state, a.goal, 0, false);
@@ -7645,7 +7650,7 @@
     startTravel, stopTravel, startDrill, startJump, sellAll, refuel, repair, requestTow, tick,
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
-    CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
+    CHECK, resolveAttempt, commitAttempt, pressureView, agreedGoals, relaxPressure,
     getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, actGain, actGainRaw, MOMENT, moments, addMoment, hurtMoment, momentOf, momentWeight, bondReady, updateStage, BOND, bondWait, bondView, LIFE, herSex, captainSex, noWoman, femOnly, FEM,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
