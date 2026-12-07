@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.12.332** · craft takes about half an hour on the game clock; fight test 1e at /beta/fight.html; stable = 0.18.6.319 · 2026-12-07
+Build: **0.18.12.334** · fight test 1f (the workbench for cards) at /beta/fight.html; stable = 0.18.6.319 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 2026-12-07 — fight prototype 1f: the workbench for cards
+- The test page is a run now: fight → loot (a win: scrap, a material, 35 % a gun card of another family; a loss: the hold is lost — materials and half the scrap — the ship's cards stay) → the workbench → the next fight. Localstorage `spacedream.fighttest.run`; a new ship or «New run» starts over.
+- `PROPS` (the same properties loot will carry; the material's tag decides, quality 1-3 from the Engineering roll d20 + Engineering/10 + her Tech/20, 14+ good, 22+ fine): sharpened (metal, +12 % damage a step), piercing (crystal, through shields and armour, each hit breaks armour for good), chained (conductive, arcs 30-50 % to the weakest other ship), light (gem, −1 cost but weaker), braced (flexible, shields +20 % a step, the best also hold), tuned (tech, her cards). One property a card. Drop a card (3 scrap, the deck keeps 8+), fit a found card. Logic in `src/fight.js` (`newRun`, `runShip`, `runAfter`, `benchView`, `benchDrop`, `benchMod`, `benchTake`, `benchSkip`, edits applied in `shipDeck` by `applyEdits`).
+- Sim `BENCH=1` (`docs/fight-sim-1f.txt`): two edited cards against enemies half a tier deeper: sharpened +10…+23, braced 0…+17, chained +2…+28 (strong against groups, nothing against a lone ship), piercing 0…+6 overall but +8…+13 against armour, tuned +3…+14, light +2…+11 (−10 against the Ironclad). Dropped / found cards ±. First versions of piercing and «cooled» did nothing (rudiments) — reworked; «cooled» replaced by chained.
+- `tests/fight.test.js` 23 tests.
+- Next (plan step 2): her stress and afflictions in the fight.
 
 ## 2026-12-07 — 0.18.12: faster craft (owner: a craft took hours of game time)
 - `CRAFT.timeMul` 0.2 on every category's time (a game second = 2.4 clock minutes): a usual thing ~30 minutes on the clock instead of ~3 hours, a gun ~1 hour; the shortest job 4 s. Engineering and the Quick knack still shorten it.

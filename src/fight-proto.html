@@ -36,6 +36,8 @@ main{max-width:480px;margin:0 auto;padding:10px 12px 24px}
 .card .who{position:absolute;top:3px;right:6px;font-size:10px;color:var(--her);font-weight:600}
 .card b{font-size:13px}.card small{font-size:11px;color:var(--dim);margin-top:3px;line-height:1.25}
 .card.her{border-color:#4b3b78;background:#1e1a33}
+.bench{max-height:88vh;overflow:auto}.bench .bc{text-align:left}.bc{border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin-top:7px;background:#121726}.bc.her{border-color:#4b3b78}.bc.modded{border-color:#3a6b5a}.bc.found{border-color:var(--warn)}
+.bc small{display:block;color:var(--dim);font-size:12px;margin-top:2px}.bb{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.b.sm{padding:5px 8px;font-size:12px;min-height:0}.chip{display:inline-block;padding:1px 7px;margin-left:4px;border:1px solid var(--line);border-radius:8px;font-size:12px}.loot{margin-top:6px;color:var(--warn)}
 .card.junk{border-color:#7a3b2b;background:#2a1712}.fc.ghost{opacity:.55;border-style:dashed}
 .card.off{opacity:.4;cursor:default}
 .card:not(.off):active{transform:scale(.97)}
@@ -84,14 +86,20 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
   if (![-1, 0, 0.5, 1].includes(opt.depth)) opt.depth = 0;
   const stats = { won: 0, lost: 0, fled: 0, escaped: 0 };
   try { Object.assign(stats, JSON.parse(localStorage.getItem('spacedream.fighttest.stats') || '{}')); } catch (e) {}
-  let f, lastHull, aiming = null;   // aiming: the hand index of a card waiting for a target
+  let f, lastHull, aiming = null, bench = false, note = '';   // aiming: the hand index of a card waiting for a target
+  // the run: fights one after another, loot and the workbench between them (the ship's edits stay; a loss loses the hold)
+  const newRun = () => { const tier = +opt.ship.slice(1); return Object.assign(FX.newRun(opt.ship[0] === 'R' ? FX.randomShip(tier, (Math.random() * 4294967295) >>> 0) : opt.ship), { key: opt.ship }); };
+  let run = null;
+  try { run = JSON.parse(localStorage.getItem('spacedream.fighttest.run') || 'null'); } catch (e) {}
+  if (!run || run.key !== opt.ship) run = newRun();
   function start() {
     const seed = (Math.random() * 4294967295) >>> 0, tier = +opt.ship.slice(1);
-    const ship = opt.ship[0] === 'R' ? FX.randomShip(tier, seed) : opt.ship;
+    if (!run || run.key !== opt.ship) run = newRun();
+    const ship = FX.runShip(run); bench = false; note = '';
     f = FX.newFight({ seed, group: opt.group === 'random' ? null : opt.group, diff: opt.diff, ship, tier: Math.max(1, Math.min(5, tier + opt.depth)) });
     lastHull = f.you.hull; aiming = null; render();
   }
-  function save() { try { localStorage.setItem('spacedream.fighttest', JSON.stringify(opt)); localStorage.setItem('spacedream.fighttest.stats', JSON.stringify(stats)); } catch (e) {} }
+  function save() { try { localStorage.setItem('spacedream.fighttest.run', JSON.stringify(run)); localStorage.setItem('spacedream.fighttest', JSON.stringify(opt)); localStorage.setItem('spacedream.fighttest.stats', JSON.stringify(stats)); } catch (e) {} }
   const bar = (v, m) => `<div class="bar"><i style="width:${Math.max(0, 100 * v / m)}%"></i><span>${v} / ${m}</span></div>`;
   const pips = (n, m, cls) => Array.from({ length: m }, (_, i) => `<i class="${i < n ? cls || 'on' : ''}"></i>`).join('');
   // each hit as a chip, with what happens to it now (dodged / shot down / on shields / to the hull)
@@ -153,17 +161,42 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
     const r = RES[v.result];
     const gBtn = k => `<button class="b${opt.group === k ? ' on' : ''}" data-group="${k}">${k === 'random' ? 'Random' : FX.GROUPS[k].name}</button>`;
     const dBtn = k => `<button class="b${opt.diff === k ? ' on' : ''}" data-diff="${k}">${k}</button>`;
+    if (bench) return benchHtml();
+    const L = run.last || {}, B = FX.benchView(run);
+    const loot = L.result === 'won' ? `Loot: +${L.scrap} scrap, 1 ${L.mat}${L.offer ? `, and a ${B.offer ? B.offer.name : 'gun card'} (${L.offer.fam}) to fit` : ''}.`
+      : L.result === 'lost' ? `They took the hold: ${L.lostMats} materials and ${L.lostScrap} scrap lost. The ship keeps its cards.` : 'No loot.';
     return `<div class="over"><div class="box"><h2>${r[0]}</h2><div class="ds">${r[1]}</div><div class="ds" style="margin-top:6px">Turns: ${v.turn} · hull left: ${v.you.hull} · destroyed ${v.killed}${v.fled ? ` · got away ${v.fled}` : ''}</div>
+      <div class="ds loot">${loot}</div>
+      <div class="ds">Hold: ${B.scrap} scrap${Object.entries(B.mats).filter(e => e[1]).map(([k, n]) => ` · ${k} ${n}`).join('')} · run: ${B.wins} won, ${B.lost} lost</div>
+      <div class="acts" style="margin-top:10px;grid-template-columns:1fr 1fr"><button class="b" id="bench">Workbench${B.offer ? ' ●' : ''}</button><button class="b primary" id="again">Next fight</button></div>
+      <details style="margin-top:8px"><summary class="ds">Enemies, difficulty, ship</summary>
       <div class="seg g">${['random'].concat(Object.keys(FX.GROUPS)).map(gBtn).join('')}</div>
       <div class="seg d3">${['easy', 'normal', 'hard'].map(dBtn).join('')}</div>
       <div class="ds" style="margin-top:8px">Our ship (R = a random ship of that tier)</div>
       <div class="seg g">${['T1', 'T2', 'T3', 'T4', 'T5', 'R1', 'R2', 'R3', 'R4', 'R5'].map(k => `<button class="b${opt.ship === k ? ' on' : ''}" data-ship="${k}">${k}</button>`).join('')}</div>
       <div class="ds" style="margin-top:8px">Enemies</div>
       <div class="seg g">${[[-1, 'a tier weaker'], [0, 'our tier'], [0.5, 'half a tier deeper'], [1, 'a tier deeper']].map(([d, l]) => `<button class="b${opt.depth === d ? ' on' : ''}" data-depth="${d}">${l}</button>`).join('')}</div>
-      <button class="b primary" id="again" style="width:100%;margin-top:10px">Next fight</button>
+      <div class="ds" style="margin-top:8px">A new ship or «New run» starts the run over (cards, scrap, materials).</div><button class="b" id="newrun" style="width:100%;margin-top:6px">New run</button></details>
       <div class="ds" style="margin-top:8px">All: won ${stats.won} · lost ${stats.lost} · they fled ${stats.fled} · we ran ${stats.escaped}</div></div></div>`;
   }
-  function after() { if (f.result) { stats[f.result]++; save(); } render(); }
+  function benchHtml() {
+    const B = FX.benchView(run);
+    const mats = Object.entries(B.mats).filter(e => e[1]).map(([k, n]) => `<span class="chip">${k} ${n}</span>`).join('') || '<span class="ds">no materials</span>';
+    const card = c => `<div class="bc${c.her ? ' her' : ''}${c.prop ? ' modded' : ''}"><div class="row"><b style="flex:1">${c.name}${c.n > 1 ? ' ×' + c.n : ''}</b><span class="ds">${c.cost}⚡</span></div>
+      <small>${c.text}</small>
+      <div class="bb">${c.props.map(p => `<button class="b sm" data-mod="${c.k}" data-p="${p.p}" ${p.ok ? '' : 'disabled'} title="${p.desc}">${p.name} · ${p.tag}</button>`).join('')}
+      <button class="b sm" data-drop="${c.k}" ${c.canDrop ? '' : 'disabled'}>Drop (${B.price.drop})</button></div></div>`;
+    return `<div class="over"><div class="box bench"><h2>Workbench</h2>
+      <div class="ds">Scrap ${B.scrap} · ${mats}</div>
+      <div class="ds">A property costs a material of its kind and ${B.price.mod} scrap; the Engineering roll (d20 + ${B.roll.bonus}) sets the quality: ${B.roll.q2}+ good, ${B.roll.q3}+ fine. One property a card. Dropping a card: ${B.price.drop} scrap; the deck keeps ${B.min}+ cards (now ${B.size}).</div>
+      ${note ? `<div class="ds loot">${note}</div>` : ''}
+      ${B.offer ? `<div class="bc found"><div class="row"><b style="flex:1">Found: ${B.offer.name}</b><span class="ds">${B.offer.cost}⚡ · ${B.offer.fam}</span></div><small>${B.offer.text}</small>
+        <div class="bb"><button class="b sm primary" id="take">Fit it into the deck</button><button class="b sm" id="skip">Scrap it (+1)</button></div></div>` : ''}
+      <details class="ds"><summary>What the properties do</summary>${Object.values(FX.PROPS).map(P => `<div><b>${P.name}</b> (${P.tag}): ${P.desc}.</div>`).join('')}</details>
+      ${B.list.map(card).join('')}
+      <div class="acts" style="margin-top:10px;grid-template-columns:1fr 1fr"><button class="b" id="benchback">Back</button><button class="b primary" id="again">Next fight</button></div></div></div>`;
+  }
+  function after() { if (f.result) { stats[f.result]++; FX.runAfter(run, f, Math.random); save(); } render(); }
   app.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.i != null) {
@@ -178,9 +211,17 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
     else if (t.id === 'end') { aiming = null; FX.endTurn(f); after(); }
     else if (t.id === 'spool') { aiming = null; FX.spool(f); after(); }
     else if (t.id === 'again') start();
+    else if (t.id === 'bench') { bench = true; note = ''; render(); }
+    else if (t.id === 'benchback') { bench = false; render(); }
+    else if (t.id === 'newrun') { run = newRun(); save(); render(); }
+    else if (t.id === 'take') { FX.benchTake(run); note = 'Fitted: it is in the deck from the next fight.'; save(); render(); }
+    else if (t.id === 'skip') { FX.benchSkip(run); note = 'Scrapped: +1 scrap.'; save(); render(); }
+    else if (t.dataset.drop) { const r = FX.benchDrop(run, t.dataset.drop); note = r.ok ? 'Dropped from the deck.' : r.reason; save(); render(); }
+    else if (t.dataset.mod) { const r = FX.benchMod(run, t.dataset.mod, t.dataset.p, Math.random);
+      note = r.ok ? `Done: quality ${['', 'plain', 'good', 'fine'][r.q]} (roll ${r.die} + ${r.tot - r.die} = ${r.tot}).` : r.reason; save(); render(); }
     else if (t.dataset.group) { opt.group = t.dataset.group; save(); render(); }
     else if (t.dataset.diff) { opt.diff = t.dataset.diff; save(); render(); }
-    else if (t.dataset.ship) { opt.ship = t.dataset.ship; save(); render(); }
+    else if (t.dataset.ship) { opt.ship = t.dataset.ship; run = newRun(); save(); render(); }
     else if (t.dataset.depth != null) { opt.depth = +t.dataset.depth; save(); render(); }
   });
   start();

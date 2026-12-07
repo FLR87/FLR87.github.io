@@ -1,0 +1,133 @@
+# fight sim 1f (2026-12-07): the workbench; think beam 4, 90 fights (±8 noise); a property at quality 2 on two cards, against enemies half a tier deeper
+# (chained was cut from 40-60% to 30-50% after these runs)
+
+workbench, ship T1 vs enemy T1.5: no edits won  11% hull left 31%
+  sharpened on heavy, gun            won  34% (+23) hull 37%
+  piercing on heavy, gun             won  17% (+6) hull 36%
+  chained on heavy, gun              won  39% (+28) hull 34%
+  light on heavy, patch              won  16% (+4) hull 38%
+  braced on shield                   won  18% (+7) hull 33%
+  tuned on drones, scan              won  26% (+14) hull 36%
+  drop one Laser                     won  28% (+17) hull 37%
+  drop one Raise shields             won  26% (+14) hull 28%
+  drop one Sweep                     won  16% (+4) hull 32%
+  drop one Patch                     won  34% (+23) hull 22%
+  add found plasma heavy             won  26% (+14) hull 35%
+  add found rail heavy               won  28% (+17) hull 24%
+  add found ion heavy                won  31% (+20) hull 34%
+  add found fusion heavy             won  22% (+11) hull 32%
+workbench, ship T2 vs enemy T2.5: no edits won  29% hull left 43%
+  sharpened on heavy, gun            won  41% (+12) hull 38%
+  piercing on heavy, gun             won  29% (+0) hull 46%
+  chained on heavy, gun              won  44% (+16) hull 38%
+  light on heavy, patch              won  40% (+11) hull 40%
+  braced on shield                   won  29% (+0) hull 44%
+  tuned on drones, scan              won  37% (+8) hull 39%
+  drop one Plasma bolt               won  38% (+9) hull 32%
+  drop one Raise shields             won  41% (+12) hull 41%
+  drop one Plasma burn               won  34% (+6) hull 40%
+  drop one Drill ram                 won  37% (+8) hull 42%
+  drop one Patch                     won  31% (+2) hull 25%
+  add found laser heavy              won  41% (+12) hull 28%
+  add found rail heavy               won  40% (+11) hull 28%
+  add found ion heavy                won  34% (+6) hull 33%
+  add found fusion heavy             won  36% (+7) hull 30%
+workbench, ship T3 vs enemy T3.5: no edits won  51% hull left 45%
+  sharpened on heavy, gun            won  63% (+12) hull 44%
+  piercing on gun, special           won  56% (+4) hull 44%
+  chained on heavy, gun              won  76% (+24) hull 53%
+  light on heavy, patch              won  56% (+4) hull 52%
+  braced on lattice, shield          won  59% (+8) hull 50%
+  tuned on drones, scan              won  54% (+3) hull 44%
+  drop one Rail slug                 won  56% (+4) hull 49%
+  drop one Raise shields             won  60% (+9) hull 52%
+  drop one Shrapnel round            won  56% (+4) hull 46%
+  drop one Drill ram                 won  44% (-7) hull 48%
+  drop one Patch                     won  47% (-4) hull 26%
+  add found laser heavy              won  50% (-1) hull 43%
+  add found plasma heavy             won  47% (-4) hull 42%
+  add found ion heavy                won  51% (+0) hull 42%
+  add found fusion heavy             won  49% (-2) hull 39%
+workbench, ship T4 vs enemy T4.5: no edits won  34% hull left 43%
+  sharpened on heavy, gun            won  50% (+16) hull 51%
+  piercing on heavy, gun             won  31% (-3) hull 40%
+  chained on heavy, gun              won  46% (+11) hull 49%
+  light on heavy, patch              won  37% (+2) hull 43%
+  braced on lattice, shield          won  42% (+8) hull 52%
+  tuned on drones, scan              won  41% (+7) hull 50%
+  drop one Ion bolt                  won  30% (-4) hull 52%
+  drop one Raise shields             won  32% (-2) hull 51%
+  drop one Ion storm                 won  34% (+0) hull 59%
+  drop one Drill ram                 won  33% (-1) hull 53%
+  drop one Patch                     won  31% (-3) hull 27%
+  add found laser heavy              won  36% (+1) hull 40%
+  add found plasma heavy             won  27% (-8) hull 41%
+  add found rail heavy               won  37% (+2) hull 40%
+  add found fusion heavy             won  31% (-3) hull 44%
+workbench, ship T5 vs enemy T5.5: no edits won  72% hull left 51%
+  sharpened on heavy, gun            won  82% (+10) hull 54%
+  piercing on heavy, gun             won  77% (+4) hull 51%
+  chained on heavy, gun              won  74% (+2) hull 61%
+  light on heavy, special            won  78% (+6) hull 59%
+  braced on lattice, shield          won  89% (+17) hull 57%
+  tuned on drones, scan              won  81% (+9) hull 55%
+  drop one Fusion bolt               won  88% (+16) hull 58%
+  drop one Raise shields             won  83% (+11) hull 57%
+  drop one Fusion sweep              won  82% (+10) hull 63%
+  drop one Drill ram                 won  82% (+10) hull 63%
+  drop one Patch                     won  73% (+1) hull 41%
+  add found laser heavy              won  79% (+7) hull 57%
+  add found plasma heavy             won  73% (+1) hull 58%
+  add found rail heavy               won  80% (+8) hull 58%
+  add found ion heavy                won  87% (+14) hull 59%
+
+## By group (60 fights): each property has its place
+T2 ghost workbench, ship T2 vs enemy T2.5: no edits won  32% hull left 31%
+T2 ghost   sharpened on heavy, gun            won  48% (+17) hull 37%
+T2 ghost   piercing on heavy, gun             won  30% (-2) hull 32%
+T2 ghost   chained on heavy, gun              won  48% (+17) hull 40%
+T2 ghost   light on heavy, patch              won  35% (+3) hull 36%
+T2 ghost   braced on shield                   won  30% (-2) hull 36%
+T2 ghost   tuned on drones, scan              won  30% (-2) hull 29%
+T2 iron workbench, ship T2 vs enemy T2.5: no edits won   7% hull left 33%
+T2 iron   sharpened on heavy, gun            won  13% (+7) hull 36%
+T2 iron   piercing on heavy, gun             won  15% (+8) hull 42%
+T2 iron   chained on heavy, gun              won   7% (+0) hull 33%
+T2 iron   light on heavy, patch              won   3% (-3) hull 25%
+T2 iron   braced on shield                   won   8% (+2) hull 27%
+T2 iron   tuned on drones, scan              won   7% (+0) hull 31%
+T5 hunt workbench, ship T5 vs enemy T5.5: no edits won  65% hull left 53%
+T5 hunt   sharpened on heavy, gun            won  77% (+12) hull 57%
+T5 hunt   piercing on heavy, gun             won  78% (+13) hull 53%
+T5 hunt   chained on heavy, gun              won  75% (+10) hull 57%
+T5 hunt   light on heavy, special            won  77% (+12) hull 65%
+T5 hunt   braced on lattice, shield          won  78% (+13) hull 60%
+T5 hunt   tuned on drones, scan              won  72% (+7) hull 62%
+T5 iron workbench, ship T5 vs enemy T5.5: no edits won  52% hull left 41%
+T5 iron   sharpened on heavy, gun            won  65% (+13) hull 50%
+T5 iron   piercing on heavy, gun             won  63% (+12) hull 50%
+T5 iron   chained on heavy, gun              won  53% (+2) hull 46%
+T5 iron   light on heavy, special            won  42% (-10) hull 46%
+T5 iron   braced on lattice, shield          won  62% (+10) hull 51%
+T5 iron   tuned on drones, scan              won  48% (-3) hull 49%
+T5 wall workbench, ship T5 vs enemy T5.5: no edits won  92% hull left 62%
+T5 wall   sharpened on heavy, gun            won  88% (-3) hull 67%
+T5 wall   piercing on heavy, gun             won  95% (+3) hull 64%
+T5 wall   chained on heavy, gun              won  93% (+2) hull 61%
+T5 wall   light on heavy, special            won  93% (+2) hull 68%
+T5 wall   braced on lattice, shield          won  98% (+7) hull 68%
+T5 wall   tuned on drones, scan              won  88% (-3) hull 68%
+swarm workbench, ship T4 vs enemy T4.5: no edits won  20% hull left 38%
+swarm   sharpened on heavy, gun            won  35% (+15) hull 38%
+swarm   piercing on heavy, gun             won  20% (+0) hull 39%
+swarm   chained on heavy, gun              won  38% (+18) hull 37%
+swarm   light on heavy, patch              won  23% (+3) hull 37%
+swarm   braced on lattice, shield          won  42% (+22) hull 37%
+swarm   tuned on drones, scan              won  20% (+0) hull 34%
+mines workbench, ship T4 vs enemy T4.5: no edits won  10% hull left 38%
+mines   sharpened on heavy, gun            won  28% (+18) hull 33%
+mines   piercing on heavy, gun             won   7% (-3) hull 28%
+mines   chained on heavy, gun              won  28% (+18) hull 32%
+mines   light on heavy, patch              won  12% (+2) hull 42%
+mines   braced on lattice, shield          won  32% (+22) hull 59%
+mines   tuned on drones, scan              won  10% (+0) hull 31%

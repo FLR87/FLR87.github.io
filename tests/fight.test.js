@@ -132,6 +132,35 @@ t('a leader carries a trait; a commander makes its friends hit harder', () => {
   const lead = f.foes.find(x => x.trait); assert.ok(lead && /commander/.test(lead.name));
   assert.ok(!FX.newFight({ seed: 8, group: 'pair', ship: 'T1' }).foes.some(x => x.trait));
 });
+t('workbench: a property changes one copy of a card; drop keeps the smallest deck; a found card joins', () => {
+  const r = FX.newRun('T3'); r.scrap = 50; r.mats = { metal: 3, conductive: 1 };
+  const before = FX.shipDeck(FX.runShip(r));
+  const m = FX.benchMod(r, 'gun', 'sharp', () => 0.99); assert.ok(m.ok && m.q === 3);
+  let S = FX.shipDeck(FX.runShip(r));
+  assert.strictEqual(S.deck.filter(k => k === 'gun').length, before.deck.filter(k => k === 'gun').length - 1);
+  const mk = S.deck.find(k => k.startsWith('gun~')); assert.ok(S.cards[mk].dmg > before.cards.gun.dmg && /sharpened/.test(S.cards[mk].name));
+  assert.ok(!FX.benchMod(r, mk, 'chain', () => 0.5).ok, 'one property a card');
+  assert.ok(!FX.benchMod(r, 'shield', 'sharp', () => 0.5).ok, 'sharp does not fit shields');
+  r.offer = { fam: 'ion', kind: 'heavy' }; FX.benchTake(r); S = FX.shipDeck(FX.runShip(r));
+  assert.ok(S.deck.includes('ion.heavy') && S.cards['ion.heavy'].found);
+  for (let i = 0; i < 20; i++) FX.benchDrop(r, FX.benchView(r).list[0].k);
+  assert.strictEqual(FX.shipDeck(FX.runShip(r)).deck.length, FX.BENCH.minDeck);
+});
+t('a loss loses the hold, never the ship\'s cards', () => {
+  const r = FX.newRun('T2'); r.scrap = 10; r.mats = { metal: 2 }; r.edits.mods.push({ k: 'heavy', p: 'sharp', q: 2 });
+  FX.runAfter(r, { result: 'lost', killed: 0 }, () => 0.5);
+  assert.deepStrictEqual(r.mats, {}); assert.strictEqual(r.scrap, 5); assert.strictEqual(r.edits.mods.length, 1);
+  FX.runAfter(r, { result: 'won', killed: 2 }, () => 0.1); assert.strictEqual(r.scrap, 5 + FX.BENCH.scrapWin + 2);
+});
+t('chained arcs to the weakest other ship; piercing breaks armour', () => {
+  const f = FX.newFight({ seed: 3, group: 'pair', ship: 'T3' }); f.S.crit = 0;
+  f.cards = Object.assign({}, f.cards, { ch: { name: 'C', cost: 0, dmg: 10, heat: 0, aim: true, chain: 6 } });
+  const [a, b] = f.foes; a.block = b.block = 0; const hb = b.hull;
+  f.hand = ['ch']; FX.play(f, 0, a.id); assert.strictEqual(hb - b.hull, 6);
+  const g = FX.newFight({ seed: 2, group: 'iron', ship: 'T3', trait: null }); g.S.crit = 0; const h = g.foes.find(x => x.kind === 'hulk'); const ar = h.armor;
+  g.cards = Object.assign({}, g.cards, { pc: { name: 'P', cost: 0, dmg: 10, heat: 0, aim: true, pierce: 999, sunder: 2 } });
+  g.hand = ['pc']; FX.play(g, 0, h.id); assert.strictEqual(h.armor, Math.max(0, ar - 2));
+});
 t('spamming guns loses far more than half of the fights (normal)', () => {
   let lost = 0;
   for (let s = 1; s <= 200; s++) {

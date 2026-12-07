@@ -1,6 +1,7 @@
 // node tools/fight-sim.js [fights per group] [diff] — the new ship fight (src/fight.js) played by bots, per enemy group.
 // SHIP=T1..T5 (default T1) or rand (a random ship of TIER each fight); TIER=enemy tier (default the ship's).
 // LADDER=1: think only, every ship tier against enemies one tier below / the same / one above (all groups mixed).
+// BENCH=1: think only, ship SHIP vs enemies TIER (default ship tier + 0.5): each workbench property (quality 2) on up to two fitting cards, a card dropped, a found card added.
 // ABLATE=1 (GROUP=key for one enemy group): think only, the win rate with each card type taken out of the deck (a card nobody misses is a rudiment).
 //   spam   — only guns, at a random ship              random — any playable card, random target
 //   blind  — thinks about cards, but shoots a random ship    think — searches the turn's plays (beam), picks targets
@@ -94,6 +95,19 @@ if (process.env.LADDER) {
     }
     console.log(line.join(' |'));
   }
+} else if (process.env.BENCH) {
+  const st = +(SHIP.slice(1)) || 3, et = TIER || st + 0.5, base = SHIP === 'rand' ? FX.randomShip(3, 5) : JSON.parse(JSON.stringify(FX.PRESETS[SHIP]));
+  const run = edits => batch('think', s => ({ seed: s * 7919 + 23, diff: DIFF, ship: Object.assign({}, base, { edits }), tier: et, group: process.env.GROUP, quiet: true }), N);
+  const b = run({}); console.log(`workbench, ship ${SHIP} vs enemy T${et}: no edits won ${pc(b.won, N)} hull left ${Math.round(100 * b.hull / Math.max(1, b.max))}%`);
+  const S = FX.shipDeck(base), order = ['heavy', 'gun', 'special', 'lattice', 'shield', 'drones', 'scan', 'patch', 'jam', 'ram', 'burn'];
+  const line = (label, r) => console.log(`  ${label.padEnd(34)} won ${pc(r.won, N)} (${r.won - b.won >= 0 ? '+' : ''}${(100 * (r.won - b.won) / N).toFixed(0)}) hull ${Math.round(100 * r.hull / Math.max(1, r.max))}%`);
+  for (const p of Object.keys(FX.PROPS)) {
+    const ks = order.filter(k => S.cards[k] && FX.PROPS[p].fits(S.cards[k])).slice(0, 2);
+    if (!ks.length) { console.log(`  ${p}: nothing fits`); continue; }
+    line(`${FX.PROPS[p].name} on ${ks.join(', ')}`, run({ mods: ks.map(k => ({ k, p, q: 2 })) }));
+  }
+  for (const k of ['gun', 'shield', 'special', 'ram', 'patch']) if (S.deck.includes(k)) line(`drop one ${S.cards[k].name}`, run({ drop: [k] }));
+  for (const fam of ['laser', 'plasma', 'rail', 'ion', 'fusion']) if (fam !== S.family) line(`add found ${fam} heavy`, run({ add: [{ fam, kind: 'heavy' }] }));
 } else if (process.env.ABLATE) {
   const mk = (s, deck) => ({ seed: s * 7919 + 17, diff: DIFF, ship: shipFor(s, TIER), tier: TIER || undefined, group: process.env.GROUP, deck, quiet: true });
   const S = FX.shipDeck(SHIP === 'rand' ? FX.randomShip(TIER || 1, 5) : SHIP);

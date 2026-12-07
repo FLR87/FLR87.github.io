@@ -72,6 +72,34 @@
       heavy:   { name: 'Nova burst', cost: 3, dmg: Math.round(3.3 * d), splash: Math.round(0.8 * d), heat: 3, aim: true },
       special: { name: 'Fusion sweep', cost: 2, all: Math.round(1.0 * d), heat: 2 } }),
   };
+  // ---------------- the workbench (1f): card properties, the same as loot ones ----------------
+  // A material's tag decides the property; quality q 1-3 comes from the Engineering roll. One property per card.
+  const PROPS = {
+    sharp:  { name: 'sharpened', tag: 'metal', desc: 'damage +12% a quality step',
+      fits: c => !!(c.dmg || c.all) && !c.down, apply: (c, q) => { for (const x of ['dmg', 'all', 'splash', 'dot']) if (c[x]) c[x] = Math.round(c[x] * (1 + 0.12 * q)); } },
+    pierce: { name: 'piercing', tag: 'crystal', desc: 'goes through shields and armour (all of them from good quality); each hit breaks its armour for good',
+      fits: c => !!c.dmg && c.aim === true && c.pierce !== 999 && !c.self, apply: (c, q) => { c.pierce = q >= 2 ? 999 : Math.max(c.pierce || 0, Math.round(c.dmg * 0.8)); c.sunder = q; } },
+    chain:  { name: 'chained', tag: 'conductive', desc: 'the shot arcs on to the weakest other ship (30-50% of it)',
+      fits: c => !!c.dmg && c.aim === true && !c.self && !c.chain, apply: (c, q) => { c.chain = Math.round(c.dmg * (0.2 + 0.1 * q)); } },
+    light:  { name: 'light', tag: 'gem', desc: 'costs 1 less, but weaker (−35% … −15% by quality)',
+      fits: c => c.cost >= 2, apply: (c, q) => { c.cost -= 1; const m = [0, 0.65, 0.75, 0.85][q]; for (const x of ['dmg', 'all', 'splash', 'heal', 'block']) if (c[x]) c[x] = Math.round(c[x] * m); } },
+    hold:   { name: 'braced', tag: 'flexible', desc: 'shields +20% a step; the best make also holds next turn',
+      fits: c => !!c.block, apply: (c, q) => { c.block = Math.round(c.block * (1 + 0.2 * q)); if (q >= 3) c.keep = true; } },
+    feed:   { name: 'tuned', tag: 'tech', desc: 'her cards: drones +1 down and harder, scan +1 card and sharper, jam opens weak spots, patch +25% a step',
+      fits: c => !!(c.down || c.scan || c.jam || c.heal), apply: (c, q) => { if (c.down) { c.down += 1; c.dmg = Math.round(c.dmg * (1 + 0.2 * q)); } if (c.scan) { c.draw += 1; c.weak = Math.round(c.weak * (1 + 0.2 * q)); } if (c.jam) c.weakTo = Math.round(c.weak0 || 3) * q; if (c.heal) c.heal = Math.round(c.heal * (1 + 0.25 * q)); } },
+  };
+  const BENCH = { minDeck: 8, drop: 3, mod: 2, scrapWin: 2, findCard: 0.35, mats: ['metal', 'crystal', 'conductive', 'gem', 'flexible', 'tech'], matW: [4, 2, 3, 1, 3, 2] };
+  // what an edit list does to the deck: found cards in, properties on one copy each, cards out
+  function applyEdits(cards, deck, E, d, w) {
+    for (const a of E.add || []) { const k = a.fam + '.' + a.kind; if (!cards[k]) cards[k] = Object.assign(GUNS[a.fam](d, w)[a.kind], { found: true }); deck.push(k); }
+    (E.mods || []).forEach((m, i) => {
+      const at = deck.indexOf(m.k), P = PROPS[m.p]; if (at < 0 || !P || !cards[m.k] || !P.fits(cards[m.k])) return;
+      const k = m.k + '~' + i, c = JSON.parse(JSON.stringify(cards[m.k]));
+      P.apply(c, m.q); c.name = c.name + ' (' + P.name + (m.q > 1 ? ' ' + '+'.repeat(m.q - 1) : '') + ')'; c.prop = m.p; c.q = m.q; c.base = m.k;
+      cards[k] = c; deck[at] = k;
+    });
+    for (const k of E.drop || []) { if (deck.length <= BENCH.minDeck) break; const at = deck.indexOf(k); if (at >= 0) deck.splice(at, 1); }
+  }
   const lv = (s, k) => (s.up && s.up[k]) || 0;
   const modSum = (s, k) => (s.mods || []).reduce((t, m) => t + (m.k === k ? m.v : 0), 0);
   const skill = (s, k) => (s.sk && s.sk[k]) || 0;
@@ -102,6 +130,7 @@
     add('shield', cards.lattice ? 2 : 3); if (cards.lattice) add('lattice', 1 + (C.extra >= 4 ? 1 : 0));
     add('burn', 1); if (cards.ram) add('ram', 1);
     add('drones', 1); add('jam', 1); add('scan', 1); add('patch', 1);
+    if (s.edits) applyEdits(cards, deck, s.edits, d, w);
     const relics = [];
     const plate = armor >= 9 ? 3 : armor >= 6 ? 2 : armor >= 3 ? 1 : 0;
     if (plate) relics.push(`Plating: every hit −${plate}.`);
@@ -124,6 +153,8 @@
     if (c.pierce) t.push(c.pierce >= 999 ? 'pierces all shields' : `pierces ${c.pierce} shields`);
     if (c.vsShield) t.push('double against shields');
     if (c.splash) t.push(`${c.splash} to every other ship`);
+    if (c.chain) t.push(`then ${c.chain} arcs to the weakest other ship`);
+    if (c.sunder) t.push(`each hit breaks ${c.sunder} of its armour for good`);
     if (c.dot) t.push(`then ${c.dot} a turn for 2 turns, through shields`);
     if (c.shock) t.push('its biggest hit this turn −50%');
     if (c.all) t.push(`${c.all} damage to every ship`);
@@ -135,11 +166,68 @@
     if (c.jam) t.push('one ship: hits −50%, shields drop, its charge, escape, repair, launch or shield fails');
     if (c.scan) t.push(`see their next moves; weak spots, guns +${c.weak} this turn; draw ${c.draw}`);
     if (c.heal) t.push(`repair ${c.heal} hull`);
+    if (c.weakTo) t.push(`guns +${c.weakTo} against it this turn`);
     if (c.heat) t.push(`heat +${c.heat}`);
     if (c.note) t.push(c.note);
     const s = t.join('. ') + '.';
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
+  // ---------------- a run of fights with the workbench between them (the test page; the game will use its own items) ----------------
+  function newRun(ship) { return { ship: typeof ship === 'string' ? ship : JSON.parse(JSON.stringify(ship)), scrap: 0, mats: {}, edits: { add: [], mods: [], drop: [] }, offer: null, wins: 0, lost: 0, last: null }; }
+  function runShip(run) {
+    const b = JSON.parse(JSON.stringify(typeof run.ship === 'string' ? PRESETS[run.ship] || PRESETS.T1 : run.ship));
+    b.edits = run.edits; return b;
+  }
+  // after a fight: a win brings scrap, a material and sometimes a gun card of another family; a loss loses the hold (materials, half the scrap)
+  function runAfter(run, f, rnd) {
+    const out = { result: f.result, scrap: 0, mat: null, offer: null, lostMats: 0, lostScrap: 0 };
+    if (f.result === 'won') {
+      run.wins++; out.scrap = BENCH.scrapWin + f.killed; run.scrap += out.scrap;
+      let x = rnd() * BENCH.matW.reduce((a, b) => a + b, 0), m = BENCH.mats[0];
+      for (let i = 0; i < BENCH.mats.length; i++) { x -= BENCH.matW[i]; if (x < 0) { m = BENCH.mats[i]; break; } }
+      run.mats[m] = (run.mats[m] || 0) + 1; out.mat = m;
+      if (rnd() < BENCH.findCard) {
+        const S = shipDeck(runShip(run)), fams = Object.keys(GUNS).filter(x => x !== S.family), kinds = ['gun', 'heavy', 'special'];
+        run.offer = out.offer = { fam: fams[Math.floor(rnd() * fams.length)], kind: kinds[Math.floor(rnd() * kinds.length)] };
+      }
+    } else if (f.result === 'lost') {
+      run.lost++; out.lostMats = Object.values(run.mats).reduce((a, b) => a + b, 0); run.mats = {};
+      out.lostScrap = Math.ceil(run.scrap / 2); run.scrap -= out.lostScrap; run.offer = null;
+    }
+    run.last = out; return out;
+  }
+  function benchView(run) {
+    const sh = runShip(run), S = shipDeck(sh), seen = {}, list = [];
+    for (const k of S.deck) {
+      if (seen[k]) { seen[k].n++; continue; }
+      const c = S.cards[k], props = c.prop ? [] : Object.keys(PROPS).filter(p => PROPS[p].fits(c)).map(p => ({ p, name: PROPS[p].name, tag: PROPS[p].tag, desc: PROPS[p].desc,
+        ok: (run.mats[PROPS[p].tag] || 0) >= 1 && run.scrap >= BENCH.mod }));
+      list.push(seen[k] = { k, name: c.name, text: c.text, cost: c.cost, her: !!c.her, found: !!c.found, prop: c.prop || null, n: 1, props, canDrop: run.scrap >= BENCH.drop && S.deck.length > BENCH.minDeck });
+    }
+    let offer = null;
+    if (run.offer) { const d = Math.round(0.6 * (WEAPONS[Math.max(0, Math.min(10, lv(sh, 'weapon')))].dmg + modSum(sh, 'gun'))), c = GUNS[run.offer.fam](d, 0)[run.offer.kind];
+      offer = { fam: run.offer.fam, kind: run.offer.kind, name: c.name, text: cardText(c, { burnMul: S.burnMul, heatMax: S.heatMax }), cost: c.cost }; }
+    const eng = skill(sh, 'engineering'), tech = (sh.her && sh.her.tech) || 0;
+    return { scrap: run.scrap, mats: run.mats, wins: run.wins, lost: run.lost, size: S.deck.length, min: BENCH.minDeck, price: { drop: BENCH.drop, mod: BENCH.mod }, list, offer,
+      roll: { bonus: Math.floor(eng / 10 + tech / 20), q2: 14, q3: 22 }, last: run.last };
+  }
+  function benchDrop(run, k) {
+    const v = benchView(run), c = v.list.find(x => x.k === k);
+    if (!c || !c.canDrop) return { ok: false, reason: run.scrap < BENCH.drop ? `Needs ${BENCH.drop} scrap.` : 'The deck is at its smallest.' };
+    run.scrap -= BENCH.drop; run.edits.drop.push(k); return { ok: true };
+  }
+  // the Engineering roll (d20 + Engineering/10 + her Tech/20) sets the quality: 14+ good, 22+ fine
+  function benchMod(run, k, p, rnd) {
+    const v = benchView(run), c = v.list.find(x => x.k === k), P = PROPS[p];
+    if (!c || !P || c.prop || !P.fits(shipDeck(runShip(run)).cards[k])) return { ok: false, reason: 'That does not fit this card.' };
+    if ((run.mats[P.tag] || 0) < 1) return { ok: false, reason: `Needs a ${P.tag} material.` };
+    if (run.scrap < BENCH.mod) return { ok: false, reason: `Needs ${BENCH.mod} scrap.` };
+    const die = 1 + Math.floor(rnd() * 20), tot = die + v.roll.bonus, q = tot >= v.roll.q3 ? 3 : tot >= v.roll.q2 ? 2 : 1;
+    run.mats[P.tag]--; run.scrap -= BENCH.mod; run.edits.mods.push({ k, p, q });
+    return { ok: true, q, die, tot };
+  }
+  function benchTake(run) { if (!run.offer) return { ok: false }; run.edits.add.push(run.offer); run.offer = null; return { ok: true }; }
+  function benchSkip(run) { if (!run.offer) return { ok: false }; run.offer = null; run.scrap += 1; return { ok: true }; }
   // ---------------- the enemies ----------------
   // A move: [key, weight, name, hits ([dmg, 'm' for a missile]), own shields, extra]. `main`: a real warship.
   const FOES = {
@@ -309,7 +397,7 @@
     y.energy = f.S.energy - (y.overheat ? 1 : 0) - (y.emp ? 1 : 0); y.overheat = false;
     const handN = f.S.hand - (y.emp ? 1 : 0); y.emp = 0;
     y.block = y.blockNext; y.blockNext = 0; y.dodge = 0; y.drones = 0; y.weak = 0; y.fired = false; f.seen = false;
-    for (const foe of f.foes) { foe.jammed = false; foe.shock = false; foe.taken = 0; foe.block = 0; foe.given = 0; foe.guardTo = 0; foe.seen = false; }
+    for (const foe of f.foes) { foe.jammed = false; foe.shock = false; foe.weakTo = 0; foe.taken = 0; foe.block = 0; foe.given = 0; foe.guardTo = 0; foe.seen = false; }
     for (const foe of f.foes) { foe.intent = foe.next; foe.next = pickMove(f, foe, foe.intent); foe.cloaked = foe.intent.k === 'fade'; }
     // what goes up as the move is shown: its own shields, a tender's shields on a friend (the biggest one)
     for (const foe of f.foes) {
@@ -402,12 +490,15 @@
       if (isGun(C)) y.fired = true;
       if (C.dmg && foe) {
         const name = foe.name, close = C.close && foe.close ? C.close : 1;
-        let d = Math.round(gunDmg(f, C) * mul * close), tot = 0, blk = 0;
+        let d = Math.round((gunDmg(f, C) + (isGun(C) ? foe.weakTo || 0 : 0)) * mul * close), tot = 0, blk = 0;
         for (let n = 0; n < (C.hits || 1); n++) { if (!f.foes.includes(foe)) break; const r = hitFoe(f, foe, d, { pierce: C.pierce, vsShield: C.vsShield }); tot += r.hull; blk += r.blocked; }
         log(f, `${C.name}${crit ? ' (critical)' : ''} → ${name}: ${tot}` + (blk ? ` (${blk} on shields)` : '') + '.');
         if (C.dot && f.foes.includes(foe)) { foe.dot = Math.max(foe.dot, C.dot); foe.dotTurns = 2; }
         if (C.shock && f.foes.includes(foe)) foe.shock = true;
         if (C.splash) { let s2 = 0; for (const x of f.foes.slice()) if (x !== foe && !hidden(x)) s2 += hitFoe(f, x, Math.round(C.splash * mul)).hull; if (s2) log(f, `Splash: ${s2} to the others.`); }
+        if (C.sunder && f.foes.includes(foe) && foe.armor) { foe.armor = Math.max(0, foe.armor - C.sunder * (C.hits || 1)); log(f, `${foe.name}: armour broken, ${foe.armor} left.`); }
+        if (C.chain) { const to = f.foes.filter(x => x !== foe && !hidden(x)).sort((a, b) => a.hull - b.hull)[0];
+          if (to) { const nm = to.name, r = hitFoe(f, to, Math.round(C.chain * mul)); log(f, `The shot arcs to ${nm}: ${r.hull}.`); } }
         if (C.self) { y.hull = Math.max(0, y.hull - C.self); log(f, `The ram costs us ${C.self}.`); }
       }
       if (C.all) {
@@ -423,6 +514,7 @@
       if (!foe) { y.drones += C.down; log(f, 'Drones out: they will meet the missiles.'); }
       else { const name = foe.name, r = hitFoe(f, foe, C.dmg, { through: true }); log(f, `Drones → ${name}: ${r.hull} through shields.`); }
     }
+    if (C.jam && C.weakTo) foe.weakTo = (foe.weakTo || 0) + C.weakTo;
     if (C.jam) { foe.jammed = true; foe.block = 0; dropGuard(f, foe); log(f, `Jammed: ${foe.name} stutters.`); }
     if (C.scan) { for (const x of f.foes) if (x.cloaked) { x.seen = true; log(f, `Scan: ${x.name} found in the dark.`); }
       f.seen = true; y.weak = C.weak; drawCards(f, C.draw); log(f, `Scan: their next moves are on the screen; weak spots, guns +${C.weak}.`); }
@@ -567,7 +659,7 @@
       log: f.log.slice(-7),
     };
   }
-  const api = { FIGHT, WEAPONS, CLASSES, PRESETS, GUNS, FOES, GROUPS, TRAITS, groupsAt, shipDeck, randomShip, familyOf, newFight, play, endTurn, spool, incoming, view, moveText, cardState, needsAim, gunDmg, breakAt, tierMul };
+  const api = { FIGHT, WEAPONS, CLASSES, PRESETS, GUNS, FOES, GROUPS, TRAITS, groupsAt, PROPS, BENCH, newRun, runShip, runAfter, benchView, benchDrop, benchMod, benchTake, benchSkip, shipDeck, randomShip, familyOf, newFight, play, endTurn, spool, incoming, view, moveText, cardState, needsAim, gunDmg, breakAt, tierMul };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FX = api;
 })(typeof window !== 'undefined' ? window : globalThis);
