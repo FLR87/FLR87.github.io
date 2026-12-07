@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SpaceDream fight test</title>
+<style>
+:root{--bg:#0b0e17;--panel:#141a2a;--panel2:#1b2337;--line:#2a3550;--text:#e6ebf5;--dim:#8d98b3;--accent:#4fd1c5;--warn:#f0b44c;--bad:#ef6b6b;--good:#6fd98a;--her:#9b7de0}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:480px;margin:0 auto;padding:10px 12px 24px}
+.top{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);margin-bottom:8px}.top b{color:var(--text);font-size:14px}.top .sp{flex:1}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.box.foe{border-color:#5a2b35}
+.row{display:flex;align-items:center;gap:8px}
+.nm{font-weight:600}.ds{font-size:12px;color:var(--dim)}
+.bar{position:relative;height:16px;background:#0d1120;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:6px}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--good);transition:width .3s}.foe .bar i{background:var(--bad)}
+.bar span{position:absolute;inset:0;text-align:center;font-size:11px;line-height:15px;font-weight:600}
+.blk{font-size:12px;color:var(--accent);font-weight:600;white-space:nowrap}
+.intent{margin-top:8px;border:1px solid var(--warn);background:#2a2110;border-radius:10px;padding:8px 10px;display:flex;gap:10px;align-items:center}
+.intent .ic{font-size:26px;width:34px;text-align:center}.intent b{display:block;font-size:15px}.intent small{color:#e9d3a6;font-size:12px}
+.intent.next{border-style:dashed;border-color:var(--line);background:none;margin-top:6px;opacity:.85}.intent.next .ic{font-size:18px}
+.intent.broken{border-color:var(--good);background:#10261a}
+.prog{font-size:11.5px;color:var(--warn);margin-top:4px}
+.inc{margin-top:8px;font-size:13px;padding:6px 8px;border-radius:8px;background:#0d1120;border:1px solid var(--line)}
+.inc b.bad{color:var(--bad)}.inc b.ok{color:var(--good)}
+.pips{display:flex;gap:4px;align-items:center;font-size:11.5px;color:var(--dim)}.pips i{width:14px;height:14px;border-radius:50%;border:1px solid var(--line);background:#0d1120}
+.pips i.on{background:var(--accent);border-color:var(--accent)}.pips.heat i.on{background:var(--warn);border-color:var(--warn)}.pips.heat i.hot{background:var(--bad);border-color:var(--bad)}
+.stats{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
+.hand{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.card{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:18px 6px 6px;color:var(--text);text-align:left;font:inherit;min-height:104px;cursor:pointer;display:flex;flex-direction:column}
+.card .c{position:absolute;top:-1px;left:-1px;width:24px;height:24px;border-radius:10px 0 10px 0;background:var(--accent);color:#06201e;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+.card .who{position:absolute;top:3px;right:6px;font-size:10px;color:var(--her);font-weight:600}
+.card b{font-size:13px}.card small{font-size:11px;color:var(--dim);margin-top:3px;line-height:1.25}
+.card.her{border-color:#4b3b78;background:#1e1a33}
+.card.off{opacity:.4;cursor:default}
+.card:not(.off):active{transform:scale(.97)}
+.acts{display:grid;grid-template-columns:2fr 1fr;gap:6px;margin-bottom:8px}
+button.b{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+button.b.primary{background:#16413f;border-color:var(--accent)}button.b:disabled{opacity:.4}
+.log{font-size:12.5px;color:var(--dim)}.log div{padding:2px 0;border-bottom:1px solid #1a2134}.log div:last-child{color:var(--text)}
+.deck{font-size:11px;color:var(--dim);text-align:right;margin:-2px 2px 6px}
+.over{position:fixed;inset:0;background:#05070dd9;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+.over .box{width:100%;max-width:420px;text-align:center}.over h2{margin:4px 0}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}.seg.d3{grid-template-columns:repeat(3,1fr)}
+.seg button{min-height:38px;font-size:12.5px}.seg button.on{border-color:var(--accent);background:#16413f}
+details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:var(--text)}details li{margin:3px 0}
+.flash{animation:fl .5s}@keyframes fl{0%{background:#5a1f26}100%{}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+/*FIGHT*/
+</script>
+<script>
+(function () {
+  const $ = s => document.querySelector(s), app = $('#app');
+  const ICON = { gun: '💥', shield: '🛡️', missile: '🚀', charge: '⚡', heavy: '☄️', close: '➡️', ram: '💢', flee: '💨', '?': '❔' };
+  const RES = { won: ['Won', 'The pirate breaks apart.'], lost: ['Crippled', 'The hull gives. In the game this is where they board us and take the hold.'],
+    fled: ['They got away', 'It broke off: no loot this time.'], escaped: ['We jumped out', 'Alive, but nothing gained.'] };
+  let opt = { foe: 'random', diff: 'normal' };
+  try { Object.assign(opt, JSON.parse(localStorage.getItem('spacedream.fighttest') || '{}')); } catch (e) {}
+  const stats = { won: 0, lost: 0, fled: 0, escaped: 0 };
+  try { Object.assign(stats, JSON.parse(localStorage.getItem('spacedream.fighttest.stats') || '{}')); } catch (e) {}
+  let f, lastHull;
+  function start() {
+    const kinds = Object.keys(FX.FOES), foe = opt.foe === 'random' ? kinds[Math.floor(Math.random() * kinds.length)] : opt.foe;
+    f = FX.newFight({ seed: (Math.random() * 4294967295) >>> 0, foe, diff: opt.diff });
+    lastHull = f.you.hull; render();
+  }
+  function save() { try { localStorage.setItem('spacedream.fighttest', JSON.stringify(opt)); localStorage.setItem('spacedream.fighttest.stats', JSON.stringify(stats)); } catch (e) {} }
+  const bar = (v, m) => `<div class="bar"><i style="width:${Math.max(0, 100 * v / m)}%"></i><span>${v} / ${m}</span></div>`;
+  const pips = (n, m, cls) => Array.from({ length: m }, (_, i) => `<i class="${i < n ? cls || 'on' : ''}"></i>`).join('');
+  function intentHtml(t, next, broken) {
+    if (!t) return '';
+    return `<div class="intent${next ? ' next' : ''}${broken ? ' broken' : ''}"><div class="ic">${ICON[t.icon] || '❔'}</div><div>${next ? '<small>Next turn</small>' : ''}<b>${t.title}</b><small>${broken ? 'Broken: it will not happen.' : t.hint}</small></div></div>`;
+  }
+  function render() {
+    const v = FX.view(f), y = v.you, o = v.foe, inc = v.incoming;
+    let incTxt;
+    if (!f.intent || ['charge', 'close', 'flee'].includes(f.intent.k)) incTxt = f.intent && f.intent.k === 'flee' ? (inc.broken ? '<b class="ok">Their drive is jammed.</b>' : '<b class="bad">They escape at the end of the turn.</b>') : 'No attack on us this turn.';
+    else if (inc.dodged) incTxt = '<b class="ok">Dodged:</b> the hard burn takes it.';
+    else incTxt = `Their move: <b class="${inc.hull ? 'bad' : 'ok'}">${inc.hull} to the hull</b>` + (inc.blocked ? `, ${inc.blocked} stopped` : '') + '.';
+    app.innerHTML = `
+      <div class="top"><b>Fight test</b><span>turn ${v.turn}</span><span class="sp"></span><span>${v.diff}</span><span>W ${stats.won} · L ${stats.lost}</span></div>
+      <div class="box foe"><div class="row"><div style="flex:1"><div class="nm">${o.name}</div><div class="ds">${o.desc}</div></div>${o.block ? `<div class="blk">🛡️ ${o.block}</div>` : ''}${o.close ? '<div class="blk" style="color:var(--warn)">close</div>' : ''}</div>
+        ${bar(o.hull, o.hullMax)}
+        ${intentHtml(v.intent, false, inc.broken)}
+        ${v.breakAt && !inc.broken ? `<div class="prog">Damage dealt this turn: ${v.breakAt.done} / ${v.breakAt.need}</div>` : ''}
+        ${v.next ? intentHtml(v.next, true) : ''}
+      </div>
+      <div class="box" id="you"><div class="row"><div class="nm" style="flex:1">Our ship</div>${y.block ? `<div class="blk">🛡️ ${y.block}</div>` : ''}${y.dodge ? '<div class="blk">↯ dodge</div>' : ''}${y.intercept ? `<div class="blk">drones ${y.intercept}</div>` : ''}</div>
+        ${bar(y.hull, y.hullMax)}
+        <div class="stats"><div class="pips">Energy ${pips(y.energy, 3)}</div><div class="pips heat">Heat ${pips(y.heat, y.heatMax, y.heat >= y.heatMax - 1 ? 'hot' : 'on')}</div></div>
+        <div class="inc">${incTxt}</div>
+      </div>
+      <div class="hand">${v.hand.map(c => `<button class="card${c.her ? ' her' : ''}${c.ok ? '' : ' off'}" data-i="${c.i}" title="${c.ok ? '' : c.reason}"><span class="c">${c.cost}</span>${c.her ? '<span class="who">Lyra</span>' : ''}<b>${c.name}</b><small>${c.text}</small></button>`).join('')}</div>
+      <div class="deck">draw ${v.draw} · discard ${v.discard}</div>
+      <div class="acts"><button class="b primary" id="end">End turn</button><button class="b" id="spool" ${v.canSpool ? '' : 'disabled'}>Jump out (2)</button></div>
+      <div class="box log">${v.log.map(l => `<div>${l}</div>`).join('')}</div>
+      <details class="box"><summary>How it works</summary><ul>
+        <li>Each turn: 3 energy, 5 cards. Unplayed cards go to the discard; the deck reshuffles.</li>
+        <li>The yellow box is what the enemy does <b>this</b> turn, after you press End turn. The line under our ship says what it will cost us right now.</li>
+        <li>Volley: shields. Missiles go through shields: drones or a hard burn. Charging: deal ${FX.FIGHT.breakAt} damage this turn or jam it, else a heavy shot next turn. Ram: hard burn. Their shields up: shooting is wasted, defend or repair. Breaking off: finish it or jam it.</li>
+        <li>Guns heat up. At ${FX.FIGHT.heatMax} heat they overheat: −1 energy next turn. Heat drops by 1 each turn.</li>
+        <li>Shields (block) last one turn.</li>
+        <li>Lyra's cards (purple) are hers. In the next step her stress and her will come in.</li>
+      </ul></details>
+      ${v.result ? resultHtml(v) : ''}`;
+    if (y.hull < lastHull) { const el = $('#you'); el && el.classList.add('flash'); }
+    lastHull = y.hull;
+  }
+  function resultHtml(v) {
+    const r = RES[v.result];
+    const foeBtn = k => `<button class="b${opt.foe === k ? ' on' : ''}" data-foe="${k}">${k === 'random' ? 'Random' : FX.FOES[k].name.replace('Pirate ', '')}</button>`;
+    const dBtn = k => `<button class="b${opt.diff === k ? ' on' : ''}" data-diff="${k}">${k}</button>`;
+    return `<div class="over"><div class="box"><h2>${r[0]}</h2><div class="ds">${r[1]}</div><div class="ds" style="margin-top:6px">Turns: ${v.turn} · hull left: ${v.you.hull}</div>
+      <div class="seg">${['random', 'raider', 'brute', 'gunner'].map(foeBtn).join('')}</div>
+      <div class="seg d3">${['easy', 'normal', 'hard'].map(dBtn).join('')}</div>
+      <button class="b primary" id="again" style="width:100%;margin-top:10px">Next fight</button>
+      <div class="ds" style="margin-top:8px">All: won ${stats.won} · lost ${stats.lost} · they fled ${stats.fled} · we ran ${stats.escaped}</div></div></div>`;
+  }
+  function after() { if (f.result) { stats[f.result]++; save(); } render(); }
+  app.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.i != null) { const r = FX.play(f, +t.dataset.i); if (!r.ok) return; after(); }
+    else if (t.id === 'end') { FX.endTurn(f); after(); }
+    else if (t.id === 'spool') { FX.spool(f); after(); }
+    else if (t.id === 'again') start();
+    else if (t.dataset.foe) { opt.foe = t.dataset.foe; save(); render(); }
+    else if (t.dataset.diff) { opt.diff = t.dataset.diff; save(); render(); }
+  });
+  start();
+})();
+</script>
+</body>
+</html>

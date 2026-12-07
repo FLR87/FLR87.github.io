@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.11.324** · stress from pushing capped a day; «continue» is not a new step; stable = 0.18.6.319 · 2026-12-07
+Build: **0.18.11.326** · fight test page (new ship fight prototype) at /beta/fight.html; stable = 0.18.6.319 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 2026-12-07 — fight prototype, step 1 (cards, energy, intents)
+- The owner: one button (Attack) wins every fight; wants a deep, unified fight with no unused actions (Into the Breach, Darkest Dungeon, a bit of Slay the Spire; PvE extraction stakes).
+- `src/fight.js` (rules, no DOM): 3 energy, a hand of 5 from a 12-card ship deck (Cannon, Full salvo, Raise shields, Hard burn; her Drones, Jam, Scan, Patch), visible enemy intents each with its own answers (volley / missiles / charge → heavy shot / close → ram / brace / breaking off), heat → overheat (−1 energy), spool the jump drive to run.
+- `src/fight-proto.html` → `dist/fight.html`, `site/beta/fight.html` (build.js): starts straight in a fight, foe and difficulty pickers, W/L count. Not in the game yet.
+- `tools/fight-sim.js`: normal — spam guns loses 67% (raider) / 99% (brute) / 30% (gunner); a thinking bot wins 84-100% keeping ~40 of 60 hull. `tests/fight.test.js` 6 tests.
+- Next: step 2 her stress and resolve (afflictions / virtues) in the fight; step 3 the hold at risk.
 
 ## 0.18.11 — stress from pushing capped (2026-12-07)
 - Owner: a run of refusals sent her stress far up in one talk. `pushStress(state)`: +`CHECK.hurtStress` (5) per hurt, at most `CHECK.hurtStressCap` (10) a game day, kept in `checks.lost.stress` like the stat losses. Tests: logic 280, companion 122, i18n 16; ui.smoke / companion pass.

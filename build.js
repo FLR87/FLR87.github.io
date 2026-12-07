@@ -69,3 +69,10 @@ if (fs.existsSync(stable)) {
   writeSite(path.join(site, 'beta'), true);
   console.log('site/ written: the root is stable/, the fresh build is site/beta/');
 } else { writeSite(site, false); console.log('site/ written'); }
+// 0.19 (prototype): the new ship fight on its own page, straight into a fight (src/fight.js + src/fight-proto.html)
+const fightPage = fs.readFileSync(path.join(__dirname, 'src/fight-proto.html'), 'utf8');
+if (!fightPage.includes('/*FIGHT*/')) throw new Error('placeholder missing /*FIGHT*/');
+const fightOut = fightPage.replace('/*FIGHT*/', () => fs.readFileSync(path.join(__dirname, 'src/fight.js'), 'utf8'));
+fs.writeFileSync(path.join(__dirname, 'dist/fight.html'), fightOut);
+fs.writeFileSync(path.join(fs.existsSync(stable) ? path.join(site, 'beta') : site, 'fight.html'), fightOut);
+console.log('fight test: dist/fight.html, site/' + (fs.existsSync(stable) ? 'beta/' : '') + 'fight.html');
