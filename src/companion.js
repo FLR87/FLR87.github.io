@@ -8,6 +8,7 @@
   const MOODS = ['calm', 'happy', 'playful', 'focused', 'excited', 'tender', 'worried', 'annoyed', 'sad', 'tired'];
   const HINTS = ['return_to_station', 'refuel', 'repair', 'sell_cargo', 'avoid_hazard', 'explore', 'rest'];
   const REL_KEYS = ['trust', 'affinity', 'intimacy'];
+  const GOON_LINE = '(The captain stays silent and keeps listening.)';   // 0.17.13
 
   const LIMITS = {
     name: 40, role: 60, appearance: 600, looks: 600, refTop: 120, refBottom: 120, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
@@ -24,7 +25,7 @@
     factEvery: 8,          // extract facts after this many player messages
     journalsMax: 3,
     replyTokens: 1500,
-    sceneTokens: 2500,     // 0.14.6: an intimate scene with 18+ on has room to unfold     // headroom: you pay only for tokens actually generated
+    sceneTokens: 4000,     // 0.14.6: an intimate scene with 18+ on has room to unfold     // headroom: you pay only for tokens actually generated
     smallReactTokens: 500, // reactions to small things stay short (cut cleanly at a sentence if needed; 350 cut too often)
     liteHistory: 4,        // 0.12.4 (owner 04.12, to spend less): automatic reactions and plain scenes see only the last few lines
     liteFacts: 0.07,       // ... and fewer facts (a share of the budget; full prompts use 0.12)
@@ -890,6 +891,8 @@
       ? `## Task\nThe moment with the captain starts now (see recent events). Play its opening as a short scene in character: 3-5 sentences, mostly what you say and do, with a small detail of the place. Do not add events (no alarms, readings or surprises). You are right there with the player. Do not ask the player to type anything.`
       : mode === 'react' && lite
       ? `## Task\nSomething just happened (see recent events). React to it in character, and only to the listed events: do not add new ones (no alarms, readings or surprises). Keep it short: one or two sentences for small or routine things; at most four for something that really matters (a first time, real danger, a personal gift). You are right there with the player. Do not ask the player to type anything.`
+      : mode === 'goon'
+      ? `## Task\nThe captain says nothing: they stay with you and listen, letting you go on. Continue from exactly where your last reply ended: do not repeat or sum up what you already said, move the moment a little further in time, in your own voice and pace, with new details. Only what is already going on: no new events. Do not ask the captain to say or do anything and do not wait for an answer by habit; end on a natural beat.`
       : mode === 'react'
       ? `## Task\nSomething just happened (see recent events). React to it in character, and only to the listed events: do not add new ones (no alarms, readings or surprises). Match the length to how much it matters: small or repeated things get one short line; meaningful moments (a personal gift, a first time, real danger) deserve a fuller reaction of a few sentences. You are right there with the player. Do not ask the player to type anything.`
       : '';
@@ -920,7 +923,8 @@
       'Stay inside the moment, unhurried: what you feel and want, your body\'s reactions (breath, warmth, skin, heartbeat, voice), touch, taste, scent and sound, small details of the room. ' +
       'You are an active partner with your own desire: you lead as well as follow, you say what you want and how it feels, in your own voice and temperament. ' +
       'Plain, direct words for bodies and acts are fine here; no coy euphemisms, no clinical terms, no fading out, no skipping ahead, no "and then they…" summary. ' +
-      'Length: a full scene of several paragraphs (about 250-500 words), mostly what you do, feel and say. End on a natural beat that leaves room for the captain, not on a question by habit. ' +
+      'Pace: slow down and let it build; unfold one stretch of the moment richly instead of racing through it to the end; every paragraph adds a new sensation, touch, sound or thought, never the same beat retold. ' +
+      'Length: a full scene of several paragraphs (about 400-800 words), mostly what you do, feel and say. End on a natural beat that leaves room for the captain, not on a question by habit. ' +
       'Your limits and the safety rules stand: nothing past what the game allowed.' : '';
     const briefBlock = brief && !sceneBlock ? '## Length\nThe captain said something short and everyday: answer in 2-4 sentences, mostly speech. (A longer, fuller reply is for moments that matter: feelings, closeness, a big event, or a long message from the captain.)' : '';
     const openBlock = openings.length ? `## Your last openings (start differently this time)\n${openings.map(o => '- ' + o + '…').join('\n')}` : '';
@@ -928,7 +932,7 @@
       ? [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, task, openBlock, langBlock]
       : [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, sceneBlock, repeatBlock, briefBlock, langBlock,
          // 0.15.3 fix (owner: scenes still came out as an ordinary message): the length is said once more at the very end, where a model holds it best
-         sceneBlock ? '## Now\nWrite this reply as the full intimate scene: several paragraphs, about 250-500 words, even if the captain wrote only a word or two.' : '']).filter(Boolean).join('\n\n');
+         sceneBlock ? '## Now\nWrite this reply as the full intimate scene: several paragraphs, about 400-800 words, even if the captain wrote only a word or two' + (mode === 'goon' ? ' or nothing at all' : '') + '.' : '']).filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');
@@ -944,6 +948,7 @@
     if (mode === 'chat') messages.push({ role: 'user', content: userText });
     // a bare "(ship event)" here made the model invent alarms and sensor contacts; tell it exactly what happened
     else if (mode === 'report') messages.push({ role: 'user', content: '(The captain asks you for a report.)' });
+    else if (mode === 'goon') messages.push({ role: 'user', content: GOON_LINE });   // 0.17.13: the captain listens in silence
     else messages.push({ role: 'user', content: `(What just happened, and nothing else: ${events.map(e => e.text).join(' ') || 'nothing new'})` });
     return { messages, stats: { lite, brief, chars: used, history: history.length, summaries: sums.length, facts: facts.length, journals: js.map(j => j.id) } };
   }
@@ -1849,6 +1854,19 @@
       return { text: parsed.text, meta, cost, stats, check, classified, cut: cutInfo(res), usage: usageOf(res) };
     }
 
+    // 0.17.13 (owner: «let it go on while I just listen»): she continues her last reply with no words from the captain.
+    // No roll, no relationship change; the scene stays intimate when the game says the moment is.
+    async function goOn(game, events, rel, opt = {}) {
+      rememberEvents(events);
+      const scene = !!opt.intimate || (events || []).some(e => e.intimate);
+      const { parsed, res } = await talk('goon', '', game, rel, events || [], null, '', false, scene);
+      if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reply', cost: res.cost };
+      remember('user', GOON_LINE, { silent: true });
+      remember('assistant', parsed.text);
+      const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
+      return { text: parsed.text, meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res), kind: scene ? 'scene' : 'goon' };
+    }
+
     async function react(game, events, rel) {
       if (!events || !events.length) return { error: 'no events' };
       rememberEvents(events);
@@ -1912,7 +1930,7 @@
       return { cost };
     }
 
-    return { chat, react, report, npcExchange, photoAsk, photoTaken, itemsEn, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, goOn, react, report, npcExchange, photoAsk, photoTaken, itemsEn, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {

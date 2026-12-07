@@ -602,6 +602,23 @@ test('0.4.5: an invented alarm while docked is caught by code and rewritten once
   assert.ok(Math.abs(r.cost - 0.002) < 1e-9, 'both calls are paid for');
 });
 
+test('0.17.13: ▶ go on — she continues with no words from the captain, no rel change; a scene is longer', async () => {
+  const calls = [];
+  const llm = { async complete(msgs, o) { calls.push({ msgs, o }); return { text: '*Вона продовжує тихо розповідати.* «А потім…»\n<meta>{"mood":"tender","rel":{"trust":2,"affinity":2,"intimacy":2},"hint":null}</meta>', cost: 0.001 }; } };
+  const { s, comp } = setup(llm);
+  const r = await comp.goOn(SD.getState(s), [], SD.relView(s));
+  assert.ok(/потім/.test(r.text));
+  assert.deepStrictEqual(r.meta.rel, { trust: 0, affinity: 0, intimacy: 0 }, 'listening changes nothing by itself');
+  const m = calls[0].msgs;
+  assert.ok(/stays silent and keeps listening/.test(m[m.length - 1].content));
+  assert.ok(/Continue from exactly where your last reply ended/.test(m[0].content));
+  assert.ok(comp.goOn.length >= 3);
+  s.companion.settings.adult = true;
+  await comp.goOn(SD.getState(s), [], SD.relView(s), { intimate: true });
+  assert.strictEqual(calls[1].o.maxTokens, C.CFG.sceneTokens);
+  assert.ok(/400-800 words/.test(calls[1].msgs[0].content) && /or nothing at all/.test(calls[1].msgs[0].content));
+});
+
 test('0.4.5: the guard stays quiet when danger is real or the talk is normal', () => {
   const docked = { location: 'docked at the station', danger: '' };
   assert.ok(C.inventsEvent('Сканер показує об\'єкт', { game: docked, events: [], mode: 'chat' }));
@@ -1499,10 +1516,10 @@ test('0.14.6: an intimate moment with 18+ on gets the scene block, more room and
   };
   const yes = { id: 1, type: 'intimacy', size: 3, goal: 'intimacy:undress', outcome: 'success', reasons: [], mods: [], line: '' };
   let c = await run(true, yes);
-  assert.ok(/This is an intimate scene \(adult mode\)/.test(c.messages[0].content) && c.opt.maxTokens === 2500 && c.opt.model === 'some/scene-model', 'a yes with 18+');
+  assert.ok(/This is an intimate scene \(adult mode\)/.test(c.messages[0].content) && c.opt.maxTokens === C.CFG.sceneTokens && c.opt.model === 'some/scene-model', 'a yes with 18+');
   assert.ok(/Your limits and the safety rules stand/.test(c.messages[0].content));
   c = await run(false, yes);
-  assert.ok(!/This is an intimate scene/.test(c.messages[0].content) && c.opt.maxTokens !== 2500 && !c.opt.model, 'no 18+: nothing changes');
+  assert.ok(!/This is an intimate scene/.test(c.messages[0].content) && c.opt.maxTokens !== C.CFG.sceneTokens && !c.opt.model, 'no 18+: nothing changes');
   c = await run(true, Object.assign({}, yes, { outcome: 'refused' }));
   assert.ok(!/This is an intimate scene/.test(c.messages[0].content), 'a no is not a scene');
   c = await run(true, Object.assign({}, yes, { size: 1, type: 'intimacy' }));
@@ -1512,7 +1529,7 @@ test('0.14.6: an intimate moment with 18+ on gets the scene block, more room and
   // a reaction to an intimate event
   const llm = fakeLLM(reply); const { s, comp } = setup(llm); s.companion.settings.adult = true;
   await comp.react(SD.getState(s), [{ type: 'together', text: 'Make love: began.', importance: 3, close: true, intimate: true }], SD.relView(s));
-  assert.ok(/This is an intimate scene/.test(llm.calls[0].messages[0].content) && llm.calls[0].opt.maxTokens === 2500);
+  assert.ok(/This is an intimate scene/.test(llm.calls[0].messages[0].content) && llm.calls[0].opt.maxTokens === C.CFG.sceneTokens);
 });
 
 test('0.14.8: she is told the things she may change herself; a wear key passes the meta filter only in its own shape', async () => {

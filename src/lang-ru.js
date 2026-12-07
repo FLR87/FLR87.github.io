@@ -2696,3 +2696,5 @@ I18N.add('ru', {
   "today's limit: {x}": "дневной лимит: {x}",
   "shared moment: {m@moment}": "общий момент: {m}"
 });
+
+I18N.add('ru', {"Go on: listen without a word": "Дальше: молча слушать"});

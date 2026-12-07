@@ -2693,3 +2693,5 @@ I18N.add('uk', {
   "today's limit: {x}": "денний ліміт: {x}",
   "shared moment: {m@moment}": "спільний момент: {m}"
 });
+
+I18N.add('uk', {"Go on: listen without a word": "Далі: мовчки слухати"});

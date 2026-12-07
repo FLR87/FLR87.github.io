@@ -151,6 +151,24 @@ async function sendChat(text, inputEl) {
   }
 }
 
+// 0.17.13 (owner): ▶ — the captain says nothing and listens; she goes on from her last reply (no roll, no relationship change)
+async function listenOn() {
+  if (pending) return;
+  if (live() && !canSpend()) { note('Daily AI spending limit reached. Raise it in Settings or switch to the test stub.', 'bad'); return; }
+  if (!comp) buildComp();
+  pending = true; notes = []; renderAllChat();
+  const seen0 = state.companion.seen;
+  try {
+    const r = await comp.goOn(SD.getState(state), SD.drainEvents(state), SD.relView(state), { intimate: SD.intimateNow(state) });
+    addSpend(r.cost, r.kind || 'chat');
+    trackUsage(r);
+    if (r.error) { note('No reply: ' + r.error, 'bad'); state.companion.seen = seen0; }
+    else { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); ideaShown(res); }
+    save();
+  } catch (e) { note('Comms down: ' + e.message, 'bad'); state.companion.seen = seen0; save(); }
+  finally { pending = false; renderAllChat(); runQueuedReact(); }
+}
+
 let reactQueued = false;
 async function maybeReact(force) {
   const c = cs();
@@ -384,6 +402,7 @@ function journalSync() {
     const i = m.role === 'event' && m.note ? jfromEvents.indexOf(m.note) : -1;
     if (i >= 0) { jfromEvents.splice(i, 1); continue; }
     if (m.role === 'event' && !m.note) continue;   // model-side text without a line for the player
+    if (m.silent) continue;   // 0.17.13: the captain only listened (▶)
     jpush(k, t);
   }
   for (const e of c.events.filter(e => e.seq > c.seen && e.note && !e.jshown)) { e.jshown = true; jfromEvents.push(e.note); jpush(e.noteKind || 'plain', e.note); }
@@ -1492,6 +1511,7 @@ async function loadModels() {
 // ---------- companion input wiring ----------
 document.addEventListener('click', e => {
   if (e.target.id === 'chatsend') sendChat($('chatin').value, $('chatin'));
+  if (e.target.id === 'chatgo') listenOn();
   if (e.target.id === 'chatcam') photoSheet(true);
   photoClick(e);   // 0.13.20
   { const px = e.target.closest && e.target.closest('[data-phx]'); if (px) photoCancel(px.dataset.phx); }   // 0.15.3 fix
