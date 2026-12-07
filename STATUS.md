@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.4.317** · colour hints in chat; the new-game screen; save slots with their own journal and photo album (beta); stable = 0.17.13.300 · 2026-12-07
+Build: **0.18.5.318** · import on the face screen; colour hints in chat; the new-game screen; save slots (beta); stable = 0.17.13.300 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.18.5 · import on the face screen · 2026-12-07
+Owner: the face screen had «Export this face» but no import, so a pictures file seemed impossible to bring back. The import was only under the faces list («Import from a file»). Now the face screen has the same button beside the export, and the import's result line (`picPick.imp`, kept 15 s) shows there too. The import still adds, never replaces: faces, looks (new versions join a look of the same face), photos. `ui.faces` imports from the face screen. Tests: logic 278, companion 122, i18n 16; `ui.faces`, `ui.picture`, `ui.smoke` pass.
 
 ## 0.18.4 · colour hints in chat · 2026-12-07
 Owner (approved mockup): a faint tint on chat lines by what the game recognised. The game decides, never the model: companion `chatTone(check, scene, events)` → `me` by the roll of the captain's attempt (ok gold / part amber / fail red) and `her` by the moment (intim pink for an 18+ scene or an intimate event, warm light pink for a flirt / closeness, care blue for comfort, tense grey for a no or danger: pirates, boarding, a lair, a hazard, a lost fight); plain talk stays uncoloured. The tone is kept on the memory message (`tone`), passed to the journal entry by `journalSync` → `jpush(…, tone)`, drawn as a 3 px stripe plus a ~7-11 % wash (`.msg.t-*`, CSS vars `--t-*`). Two colours `--who1` / `--who2` are kept for a crew of several (who speaks). Settings → Companion AI: «Colour hints in chat» (`settings.chatTint`, on by default) with a legend. Tests: companion 122 (`chatTone`), logic 278, i18n 16; `ui.companion` checks the tints on an attempt and the switch; `ui.meaning`, `ui.smoke`, `ui.i18n`, `ui.local`, `ui.fold`, `ui.newgame` pass.

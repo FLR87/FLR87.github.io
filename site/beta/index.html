@@ -421,10 +421,10 @@ td,th{padding:4px 3px}
     <button data-view="settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-icon="settings"></svg>Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.18.4.316"></script>
-<script src="logic.js?v=0.18.4.316"></script>
-<script src="companion.js?v=0.18.4.316"></script>
-<script src="avatar.js?v=0.18.4.316"></script>
+<script src="i18n.js?v=0.18.5.317"></script>
+<script src="logic.js?v=0.18.5.317"></script>
+<script src="companion.js?v=0.18.5.317"></script>
+<script src="avatar.js?v=0.18.5.317"></script>
 <script>
 (function () {
 'use strict';
@@ -3224,11 +3224,11 @@ function picImportPick() {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = PICFILE.ext + ',.json,application/json'; inp.id = 'picimport'; inp.style.display = 'none';
   inp.onchange = async () => {
     const f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
-    picPick.note = 'Reading the file…'; picPick.err = ''; renderPicBox();
+    picPick.note = picPick.imp = 'Reading the file…'; picPick.err = ''; renderPicBox();
     const r = await picImport(await f.text());
-    if (r.error) { picPick.note = ''; picPick.err = r.error; }
-    else picPick.note = `Imported: ${r.faces} faces, ${r.looks} looks, ${r.photos} photos, ${r.pics} pictures; ${r.dup} were already here.`;
-    renderPicBox();
+    if (r.error) { picPick.note = ''; picPick.err = picPick.imp = r.error; }
+    else picPick.note = picPick.imp = `Imported: ${r.faces} faces, ${r.looks} looks, ${r.photos} photos, ${r.pics} pictures; ${r.dup} were already here.`;
+    renderPicBox(); setTimeout(() => { picPick.imp = ''; }, 15000);
   };
   document.body.appendChild(inp); inp.click();
 }
@@ -3253,7 +3253,7 @@ function renderFace(P) {
     h += `<div class="btns" style="margin-top:6px">${button('Delete this version', () => { lookDropVersion(l, sel); P.verSel = 0; renderPicBox(); }, v.length < 2 ? 'This is the only version: delete the look instead.' : null)}${button('Delete the look', () => { lookDrop(l); P.lookOpen = null; P.verSel = 0; renderPicBox(); }, null, { sub: 'all its versions' })}</div></div>`;
   } else if (looks.length) h += `<p class="picnote">Tap a look to see its versions.</p>`;
   if (looks.length || !f.builtin) { const pk = facePack(f);
-    h += `<div class="btns one" style="margin-top:10px">${button('Export this face', () => picExport(facePack(f), f.builtin ? 'lyra' : 'face'), null, { sub: packAdult(pk) ? `its pictures and looks · about ${packMB(pk)} MB · 18+ inside` : `its pictures and looks · about ${packMB(pk)} MB` })}</div>`; }
+    h += `<div class="btns one" style="margin-top:10px">${button('Export this face', () => picExport(facePack(f), f.builtin ? 'lyra' : 'face'), null, { sub: packAdult(pk) ? `its pictures and looks · about ${packMB(pk)} MB · 18+ inside` : `its pictures and looks · about ${packMB(pk)} MB` })}${button('Import from a file', picImportPick, null, { sub: 'adds, never replaces' })}</div>`; }
   if (!f.builtin) h += `<div class="btns one" style="margin-top:6px">${button(P.delArm ? 'Tap again to delete this face' : 'Delete this face', async () => { if (!P.delArm) { P.delArm = true; renderPicBox(); return; } P.delArm = false; P.face = null; P.lookOpen = null; await faceDrop(f); P.note = 'The face is deleted.'; renderPicBox(); }, null, { sub: P.delArm ? 'its pictures and looks are gone for good' : 'its pictures and looks; asks first' })}</div>`;
   return h + '</div>';
 }
@@ -3262,7 +3262,7 @@ function renderPicBox() {
   if (picPick.face) {   // 0.13.16: the face screen in place of the card's picture part
     const P = picPick, f = faceOf(P.face), h = renderFace(P);
     if (P.face) {
-      el.innerHTML = h;
+      el.innerHTML = h + (P.imp ? `<p class="picnote">${esc(P.imp)}</p>` : '');   // 0.18.4: the import's result shows here too
       const looks = faceLooks(f).filter(l => picAdult() || !lookExplicit(l));
       const nm = $('fc-name'); if (nm) nm.onchange = () => { f.name = nm.value.trim().slice(0, 40); faceSave(f); };
       el.onclick = e => {

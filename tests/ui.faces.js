@@ -87,6 +87,10 @@ const PHOTO = { id: 'phtest1', src: PX('#555'), full: PX('#556'), created: 5, ca
   const file = await dl.path(), pack = JSON.parse(fs.readFileSync(file, 'utf8')); fs.copyFileSync(file, 'shots/faces.pack.json');
   if (!(pack.format === 'spacedream-pics' && pack.faces.length === 1 && pack.faces[0].nude && pack.looks.length === 2 && pack.photos && pack.photos.length === 1 && pack.photos[0].caption === 'At the porthole' && /\.spacedream-pics$/.test(dl.suggestedFilename()))) errors.push('the exported file: ' + JSON.stringify({ f: pack.format, faces: pack.faces.length, looks: pack.looks.length, name: dl.suggestedFilename() }));
   if (/sk-|apikey|"companion"/.test(JSON.stringify(pack))) errors.push('the picture file holds more than pictures');
+  // 0.18.4: the face screen has its own import (the same file back: nothing new, the note says so right here)
+  { const [ch] = await Promise.all([p.waitForEvent('filechooser'), p.locator('#picbox button', { hasText: /^Import from a file/ }).click()]); await ch.setFiles(file); await p.waitForTimeout(600);
+    const tf = await p.locator('#picbox').innerText();
+    if (!/Export this face/.test(tf) || !/Imported: 0 faces, 0 looks, 0 photos, 0 pictures/.test(tf)) errors.push('import on the face screen: ' + (tf.match(/Imported[^\n]*/) || ['no note'])[0]); }
   await p.locator('#picbox button', { hasText: /^Delete this face/ }).click(); await p.waitForTimeout(150);
   if (!(await p.locator('#picbox button', { hasText: /^Tap again to delete/ }).count())) errors.push('deleting a face does not ask first');
   await p.locator('#picbox button', { hasText: /^Tap again to delete/ }).click(); await p.waitForTimeout(400);
