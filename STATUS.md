@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.11.331** · fight test 1e (enemies by depth) at /beta/fight.html; stable = 0.18.6.319 · 2026-12-07
+Build: **0.18.12.332** · craft takes about half an hour on the game clock; fight test 1e at /beta/fight.html; stable = 0.18.6.319 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 2026-12-07 — 0.18.12: faster craft (owner: a craft took hours of game time)
+- `CRAFT.timeMul` 0.2 on every category's time (a game second = 2.4 clock minutes): a usual thing ~30 minutes on the clock instead of ~3 hours, a gun ~1 hour; the shortest job 4 s. Engineering and the Quick knack still shorten it.
 
 ## 2026-12-07 — fight prototype 1e: enemies by depth (owner: big numbers are fine if every tier changes the play)
 - Six new ship types, each a new problem: Ironclad (armour takes a part of every hit: few big hits, rail pierces, plasma burns through; small multi-hit cards get worse), Phantom (cloaks: no target until a scan finds it, a hit then breaks its strike from the dark), Minelayer + mines (💣 blasts through shields: kill the mine or dodge), boarding pods (latched on → two Hull breach cards in our deck: they hurt while in hand until sealed for good), Disruptor (EMP: −1 energy and −1 card unless broken or jammed). Leaders at T4-T5 (`TRAITS`: commander +20 % to its friends' hits, iron-plated, veteran).

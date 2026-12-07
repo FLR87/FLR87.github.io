@@ -6097,7 +6097,7 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.18.11.331';      // game build, shown in-game and in the file name
+  const BUILD = '0.18.12.332';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -7273,6 +7273,7 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
   // need: [{ tags, mode: 'any' | 'all', n }] (tags null = anything); alt: another way to meet the need.
   const CRAFT = {
     max: 4, nameMax: 40, descMax: 160, looksMax: 160,
+    timeMul: 0.2,   // 0.18.12 (owner): a usual thing takes about half an hour on the game clock (a game second = 2.4 clock minutes)
     cats: {
       top:        { name: 'top',            kind: 'clothing',  slot: 'top',       dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
       bottom:     { name: 'trousers or skirt', kind: 'clothing', slot: 'bottom',  dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
@@ -7547,7 +7548,7 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
     const mods = skillMods(state, 'engineering').concat(extra).filter(x => x.v);
     const dc = C.dc + 2 * Math.max(0, maxR - 1);
     const p = checkChance(state, 'engineering', dc, extra).ok * 20;
-    const time = Math.round(C.time * (1 - 0.004 * Math.min(SKILL.max, skillEff(state, 'engineering'))) * (hasPerk(state, 'engineering', 'quick') ? 0.75 : 1));
+    const time = Math.round(C.time * CRAFT.timeMul * (1 - 0.004 * Math.min(SKILL.max, skillEff(state, 'engineering'))) * (hasPerk(state, 'engineering', 'quick') ? 0.75 : 1));
     const adultOn = !!(state.companion && state.companion.settings && state.companion.settings.adult);
     const style = (plan.tags || []).filter(t => CRAFT.styles.includes(t) || (adultOn && C.kind === 'clothing' && CRAFT.adultStyles.includes(t))).slice(0, 3);
     if (style.some(t => CRAFT.adultStyles.includes(t))) style.push('revealing', 'explicit');
@@ -7569,7 +7570,7 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
     const d20 = ck.d20, total = ck.total;
     const outcome = ck.outcome === 'fumble' ? 'fail' : ck.outcome;
     const q = Math.max(1, Math.min(3, v.q + (outcome === 'crit' ? 1 : outcome === 'partial' ? -1 : 0)));
-    const duration = Math.max(10, Math.round(v.time * (0.85 + 0.3 * roll(state))));
+    const duration = Math.max(4, Math.round(v.time * (0.85 + 0.3 * roll(state))));
     // the materials leave the inventory now; a failure gives part of them back
     const used = [];
     for (const u of v.use) {
