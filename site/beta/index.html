@@ -359,10 +359,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.17.9.288"></script>
-<script src="logic.js?v=0.17.9.288"></script>
-<script src="companion.js?v=0.17.9.288"></script>
-<script src="avatar.js?v=0.17.9.288"></script>
+<script src="i18n.js?v=0.17.9.289"></script>
+<script src="logic.js?v=0.17.9.289"></script>
+<script src="companion.js?v=0.17.9.289"></script>
+<script src="avatar.js?v=0.17.9.289"></script>
 <script>
 (function () {
 'use strict';
@@ -2805,7 +2805,7 @@ async function picGenerate() {
   const why = picWhyNot(); if (why) { picPick.note = why; renderPicBox(); return; }
   const looks = $('ce-looks') ? $('ce-looks').value : cs().character.looks, age = $('ce-age') ? Number($('ce-age').value) : cs().character.age;
   const nudeFirst = picAdult() && picPick.nudeFirst;   // 0.13.14: nude variants first, the picked one is dressed after
-  const pr = nudeFirst ? Companion.nudePicPrompt({ looks, age }) : Companion.picPrompt({ looks, age }, picPick.color);
+  const pr = nudeFirst ? Companion.nudePicPrompt({ looks, age }) : Companion.picPrompt({ looks, age, refTop: cs().character.refTop, refBottom: cs().character.refBottom }, picPick.color);
   if (!pr.ok) { picPick.note = pr.why; renderPicBox(); return; }
   picPick.busy = true; picPick.note = ''; picPick.err = ''; picPick.list = []; picPick.sel = -1; picPick.pair = null; picPick.nudeList = nudeFirst; renderPicBox();
   const gen = seed => picGen(nudeFirst ? { prompt: pr.prompt, seed, nude: true, anatomy: true } : { prompt: pr.prompt, seed });
@@ -2864,7 +2864,7 @@ async function picKeep(o) {
 // 0.13.14: the picked nude variant is dressed in the chosen bikini on the player's PC (again: a new try, the nude one stays)
 async function picDress() {
   const P = picPick, pr = P.pair; if (!pr || P.dressing || !picAdult()) return;
-  const d = Companion.dressPrompt({ age: cs().character.age }, pr.color);
+  const d = Companion.dressPrompt({ age: cs().character.age, refTop: cs().character.refTop, refBottom: cs().character.refBottom }, pr.color);
   if (!d.ok) { P.note = d.why; renderPicBox(); return; }
   P.dressing = true; pr.dressed = ''; P.err = ''; P.note = 'Dressing her in the bikini on your PC…'; renderPicBox();
   try { const raw = (await picGen({ prompt: d.prompt, refs: [pr.nude], seed: 1 + Math.floor(Math.random() * 999999), nude: false, anatomy: false })).src; pr.dressed = await picShrink(raw); pr.dressedFull = await picFull(raw); P.note = 'Is it the same woman? Use this face, or dress her again.'; }
@@ -3048,6 +3048,9 @@ function renderPicBox() {
   if (picAdult()) h += `<button class="tog${P.nudeFirst ? ' on' : ''}" data-pnf="1"><b>Start nude (18+)<small>Variants are drawn nude; the one you pick is then dressed in the bikini. Both are kept as one face.</small></b><span class="sw2"></span></button>`;
   const nudeFirst = picAdult() && P.nudeFirst;
   h += `<div class="f">Bikini for the reference</div><div class="chips">${PIC_COLORS.map(([k, l, col]) => `<button data-pc="${k}" class="${P.color === k ? 'on' : ''}"><span class="sw" style="background:${col}"></span>${l}</button>`).join('')}</div>`;
+  // 0.17.9 (fix, a player's ask): her own top and bottom for the reference instead of the bikini pieces (empty = the bikini piece)
+  h += `<div class="f">Or describe your own (empty = the bikini)</div><input id="pic-top" maxlength="120" placeholder="Top, e.g. a black sports crop top" value="${esc(cs().character.refTop || '')}">` +
+    `<input id="pic-bottom" style="margin-top:6px" maxlength="120" placeholder="Bottom, e.g. grey high-waisted shorts" value="${esc(cs().character.refBottom || '')}">`;
   h += `<div class="btns one" style="margin-top:8px">${button(P.busy ? 'Drawing…' : `Make ${Companion.PIC.variants} variants`, picGenerate, why || null, { primary: true, sub: why ? '' : nudeFirst ? '18+ · nude first · drawn on your PC, one by one' : picLocal() ? 'free · drawn on your PC, one by one' : `about $${(0.018 * Companion.PIC.variants).toFixed(2)} · counts toward the daily limit` })}</div>`;
   if (P.busy) h += `<div class="vgrid">${'<div class="v busy"></div>'.repeat(Companion.PIC.variants)}</div>`;
   if (P.pair) {   // 0.13.14: the nude base and her in the bikini, side by side
@@ -3081,6 +3084,7 @@ function renderPicBox() {
     if (any && packAdult(pk)) h += `<p class="picnote">The file holds 18+ pictures (nude bases, explicit looks or photos). Keep it private. The game save never holds pictures.</p>`;
   }
   el.innerHTML = h;
+  el.oninput = e => { const k = e.target.id === 'pic-top' ? 'refTop' : e.target.id === 'pic-bottom' ? 'refBottom' : ''; if (k) { cs().character[k] = e.target.value.slice(0, 120); save(); } };
   el.onclick = e => {
     const c = e.target.closest('[data-pc]'); if (c) { P.color = c.dataset.pc; if (P.pair && !P.dressing) P.pair.color = P.color; renderPicBox(); return; }
     if (e.target.closest('[data-ahead]')) { ahead.on = !ahead.on; ahead.err = ''; aheadKeep(); renderPicBox(); return; }

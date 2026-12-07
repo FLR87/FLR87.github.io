@@ -46,12 +46,14 @@ function game(provider) {
   if (!/copper-red/.test(await p.inputValue('#ce-looks'))) errors.push('the looks field is empty');
   await p.click('#picbox [data-pc="red"]'); await p.waitForTimeout(100);
   await p.screenshot({ path: 'shots/picture1.png', fullPage: false });
+  await p.fill('#pic-top', 'a black sports crop top'); await p.waitForTimeout(100);   // 0.17.9: her own top, the bikini bottoms stay
   await p.locator('#picbox button', { hasText: /^Make 4 variants/ }).click();
   await p.waitForSelector('#picbox .vgrid .v img', { timeout: 5000 }).catch(() => errors.push('no variants shown'));
   await p.waitForTimeout(300);
   if (bodies.length !== 4) errors.push('expected 4 requests, got ' + bodies.length);
   const b = bodies[0] || {};
   if (!/adult woman, 29 years old/.test(b.prompt || '') || !/red bikini/.test(b.prompt || '') || !/copper-red/.test(b.prompt || '')) errors.push('prompt: ' + (b.prompt || '').slice(0, 200));
+  if (!/on top a black sports crop top, below simple red bikini bottoms/.test(b.prompt || '')) errors.push('own top not in the prompt');
   if (new Set(bodies.map(x => x.seed)).size !== bodies.length) errors.push('the seeds repeat');
   if (b.model !== C.PIC.model) errors.push('model: ' + b.model);
   const spend = await p.evaluate(() => JSON.parse(localStorage.getItem('spacedream.spend') || '{}'));

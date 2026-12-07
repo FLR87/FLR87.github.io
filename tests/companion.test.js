@@ -1097,6 +1097,17 @@ test('0.12.6: she knows the room you are in and can invite the captain to anothe
   const g = SD.getState(s); assert.ok(g.room.here === 'your cabin' && g.room.captain, 'the next prompt has the two of them in her cabin');
 });
 
+test('0.17.9: the player describes the reference top and bottom; empty stays the bikini, sexual words are refused', () => {
+  const c = Object.assign(C.defaultCharacter(), { refTop: 'a black sports crop top' });
+  const r = C.picPrompt(c, 'red');
+  assert.ok(r.ok && /on top a black sports crop top, below simple red bikini bottoms/.test(r.prompt), r.prompt);
+  c.refBottom = 'grey high-waisted shorts';
+  assert.ok(/on top a black sports crop top, below grey high-waisted shorts/.test(C.picPrompt(c, 'red').prompt) && !/bikini/.test(C.picPrompt(c, 'red').prompt));
+  assert.ok(/Dress her: on top a black sports crop top/.test(C.dressPrompt(c, 'red').prompt));
+  assert.strictEqual(C.picPrompt(Object.assign({}, c, { refTop: 'nothing, topless and nude' }), 'red').ok, false);
+  assert.strictEqual(C.dressPrompt(Object.assign({}, c, { refBottom: 'a schoolgirl skirt' }), 'red').ok, false);
+  assert.ok(/simple red bikini/.test(C.picPrompt(C.defaultCharacter(), 'red').prompt), 'empty = the bikini');
+});
 test('0.13.1: her looks go to the model and to her pictures; the picture prompt is adult and neutral', async () => {
   const c = C.defaultCharacter();
   assert.ok(/copper-red/.test(c.looks) && c.looks === C.LYRA_LOOKS);

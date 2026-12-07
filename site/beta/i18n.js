@@ -2917,6 +2917,12 @@ I18N.add('ru', {
   "Aurel · gentle romantic (man)": "Аурел · нежный романтик (мужчина)",
   "Viktor · tough protector (man)": "Виктор · жёсткий защитник (мужчина)",
 });
+I18N.add('ru', {
+  "Or describe your own (empty = the bikini)": "Или опиши свой (пусто = бикини)",
+  "Top, e.g. a black sports crop top": "Верх, напр. чёрный спортивный кроп-топ",
+  "Bottom, e.g. grey high-waisted shorts": "Низ, напр. серые шорты с высокой талией",
+  "The reference outfit must be ordinary clothing.": "Одежда для референса должна быть обычной одеждой."
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -5588,4 +5594,10 @@ I18N.add('uk', {
   "Dex · witty charmer (man)": "Декс · дотепний шармер (чоловік)",
   "Aurel · gentle romantic (man)": "Аурел · ніжний романтик (чоловік)",
   "Viktor · tough protector (man)": "Віктор · жорсткий захисник (чоловік)",
+});
+I18N.add('uk', {
+  "Or describe your own (empty = the bikini)": "Або опиши свій (порожньо = бікіні)",
+  "Top, e.g. a black sports crop top": "Верх, напр. чорний спортивний кроп-топ",
+  "Bottom, e.g. grey high-waisted shorts": "Низ, напр. сірі шорти з високою талією",
+  "The reference outfit must be ordinary clothing.": "Одяг для референсу має бути звичайним одягом."
 });

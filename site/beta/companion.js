@@ -10,7 +10,7 @@
   const REL_KEYS = ['trust', 'affinity', 'intimacy'];
 
   const LIMITS = {
-    name: 40, role: 60, appearance: 600, looks: 600, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
+    name: 40, role: 60, appearance: 600, looks: 600, refTop: 120, refBottom: 120, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
     example: 1000, player: 1000, journalText: 600, journalKeys: 6, journals: 40, factText: 200, facts: 80,
   };
 
@@ -966,14 +966,27 @@
   const PIC = { model: 'bytedance-seed/seedream-5-0-flash', resolution: '1K', aspect: '2:3', variants: 4,
     colors: { black: 'black', white: 'white', red: 'red', blue: 'light-blue' } };
   function picPrompt(c, color) { return sexifyPr(c, picPromptF(c, color)); }
+  // 0.17.9 (fix, a player's ask 07.12: «that bikini is awful, let me write my own»): the player may describe the top and
+  // the bottom of the reference outfit; an empty one stays the bikini piece of the chosen colour. It is the base of every
+  // later picture, so it stays modest on every provider: the looks checks plus no sexual words.
+  function refWearOf(c, color) {
+    const col = PIC.colors[color] || PIC.colors.black;
+    const one = k => String((c && c[k]) || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS[k]);
+    const top = one('refTop'), bottom = one('refBottom');
+    if (!top && !bottom) return { ok: true, text: '' };
+    for (const t of [top, bottom]) if (t && (MINOR_EN.test(t) || MINOR_CYR.test(t) || HARD.test(t) || SEXUAL_EN.test(t) || SEXUAL_CYR.test(t) || !checkText(t).ok))
+      return { ok: false, why: 'The reference outfit must be ordinary clothing.' };
+    return { ok: true, text: `on top ${top || `a simple ${col} bikini top`}, below ${bottom || `simple ${col} bikini bottoms`}` };
+  }
   function picPromptF(c, color) {
     const looks = String((c && c.looks) || '').trim(), age = Math.max(18, Math.floor(Number(c && c.age) || 18));
     if (!looks) return { ok: false, why: 'Describe her looks first.' };
     if (MINOR_EN.test(looks) || MINOR_CYR.test(looks)) return { ok: false, why: 'Her looks must describe an adult.' };
     if (!checkText(looks).ok) return { ok: false, why: 'Her looks contain content that is not allowed.' };
-    const col = PIC.colors[color] || PIC.colors.black;
+    const col = PIC.colors[color] || PIC.colors.black, rw = refWearOf(c, color);
+    if (!rw.ok) return rw;
     return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old. Looks: ${looks.slice(0, LIMITS.looks)} ` +
-      `She wears a simple ${col} bikini. Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. ` +
+      (rw.text ? `She wears ${rw.text}; fitted, so her figure is clear. ` : `She wears a simple ${col} bikini. `) + `Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. ` +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // 0.13.2: her in what she wears, from her reference picture (the same woman, other clothes). `look` comes from the
@@ -1030,7 +1043,7 @@
   function nudePromptF(c) {
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
     // an edit model follows an order ("remove …") far better than a description; her reference always shows her in a bikini
-    return { ok: true, prompt: 'Remove all of her clothing: take off her bikini top and her bikini bottoms. She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
+    return { ok: true, prompt: 'Remove all of her clothing: take off everything she wears. She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions. ` +
       'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
@@ -1052,8 +1065,9 @@
   function dressPrompt(c, color) { return sexifyPr(c, dressPromptF(c, color)); }
   function dressPromptF(c, color) {
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
-    const col = PIC.colors[color] || PIC.colors.black;
-    return { ok: true, prompt: `Dress her in a simple ${col} bikini: a ${col} bikini top and ${col} bikini bottoms. ` +
+    const col = PIC.colors[color] || PIC.colors.black, rw = refWearOf(c, color);
+    if (!rw.ok) return rw;
+    return { ok: true, prompt: (rw.text ? `Dress her: ${rw.text}; fitted, so her figure is clear. ` : `Dress her in a simple ${col} bikini: a ${col} bikini top and ${col} bikini bottoms. `) +
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions, the same pose and the same plain dark navy background. Nothing else changes. ` +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light.' };
   }
@@ -1946,7 +1960,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, compSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

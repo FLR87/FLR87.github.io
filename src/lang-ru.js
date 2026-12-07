@@ -2672,3 +2672,9 @@ I18N.add('ru', {
   "Aurel · gentle romantic (man)": "Аурел · нежный романтик (мужчина)",
   "Viktor · tough protector (man)": "Виктор · жёсткий защитник (мужчина)",
 });
+I18N.add('ru', {
+  "Or describe your own (empty = the bikini)": "Или опиши свой (пусто = бикини)",
+  "Top, e.g. a black sports crop top": "Верх, напр. чёрный спортивный кроп-топ",
+  "Bottom, e.g. grey high-waisted shorts": "Низ, напр. серые шорты с высокой талией",
+  "The reference outfit must be ordinary clothing.": "Одежда для референса должна быть обычной одеждой."
+});

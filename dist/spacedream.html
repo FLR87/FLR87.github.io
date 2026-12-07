@@ -3279,6 +3279,12 @@ I18N.add('ru', {
   "Aurel · gentle romantic (man)": "Аурел · нежный романтик (мужчина)",
   "Viktor · tough protector (man)": "Виктор · жёсткий защитник (мужчина)",
 });
+I18N.add('ru', {
+  "Or describe your own (empty = the bikini)": "Или опиши свой (пусто = бикини)",
+  "Top, e.g. a black sports crop top": "Верх, напр. чёрный спортивный кроп-топ",
+  "Bottom, e.g. grey high-waisted shorts": "Низ, напр. серые шорты с высокой талией",
+  "The reference outfit must be ordinary clothing.": "Одежда для референса должна быть обычной одеждой."
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -5951,6 +5957,12 @@ I18N.add('uk', {
   "Aurel · gentle romantic (man)": "Аурел · ніжний романтик (чоловік)",
   "Viktor · tough protector (man)": "Віктор · жорсткий захисник (чоловік)",
 });
+I18N.add('uk', {
+  "Or describe your own (empty = the bikini)": "Або опиши свій (порожньо = бікіні)",
+  "Top, e.g. a black sports crop top": "Верх, напр. чорний спортивний кроп-топ",
+  "Bottom, e.g. grey high-waisted shorts": "Низ, напр. сірі шорти з високою талією",
+  "The reference outfit must be ordinary clothing.": "Одяг для референсу має бути звичайним одягом."
+});
 
 </script>
 <script>
@@ -5959,7 +5971,7 @@ I18N.add('uk', {
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.17.9.288';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.9.289';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -13493,7 +13505,7 @@ I18N.add('uk', {
   const REL_KEYS = ['trust', 'affinity', 'intimacy'];
 
   const LIMITS = {
-    name: 40, role: 60, appearance: 600, looks: 600, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
+    name: 40, role: 60, appearance: 600, looks: 600, refTop: 120, refBottom: 120, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
     example: 1000, player: 1000, journalText: 600, journalKeys: 6, journals: 40, factText: 200, facts: 80,
   };
 
@@ -14449,14 +14461,27 @@ I18N.add('uk', {
   const PIC = { model: 'bytedance-seed/seedream-5-0-flash', resolution: '1K', aspect: '2:3', variants: 4,
     colors: { black: 'black', white: 'white', red: 'red', blue: 'light-blue' } };
   function picPrompt(c, color) { return sexifyPr(c, picPromptF(c, color)); }
+  // 0.17.9 (fix, a player's ask 07.12: «that bikini is awful, let me write my own»): the player may describe the top and
+  // the bottom of the reference outfit; an empty one stays the bikini piece of the chosen colour. It is the base of every
+  // later picture, so it stays modest on every provider: the looks checks plus no sexual words.
+  function refWearOf(c, color) {
+    const col = PIC.colors[color] || PIC.colors.black;
+    const one = k => String((c && c[k]) || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS[k]);
+    const top = one('refTop'), bottom = one('refBottom');
+    if (!top && !bottom) return { ok: true, text: '' };
+    for (const t of [top, bottom]) if (t && (MINOR_EN.test(t) || MINOR_CYR.test(t) || HARD.test(t) || SEXUAL_EN.test(t) || SEXUAL_CYR.test(t) || !checkText(t).ok))
+      return { ok: false, why: 'The reference outfit must be ordinary clothing.' };
+    return { ok: true, text: `on top ${top || `a simple ${col} bikini top`}, below ${bottom || `simple ${col} bikini bottoms`}` };
+  }
   function picPromptF(c, color) {
     const looks = String((c && c.looks) || '').trim(), age = Math.max(18, Math.floor(Number(c && c.age) || 18));
     if (!looks) return { ok: false, why: 'Describe her looks first.' };
     if (MINOR_EN.test(looks) || MINOR_CYR.test(looks)) return { ok: false, why: 'Her looks must describe an adult.' };
     if (!checkText(looks).ok) return { ok: false, why: 'Her looks contain content that is not allowed.' };
-    const col = PIC.colors[color] || PIC.colors.black;
+    const col = PIC.colors[color] || PIC.colors.black, rw = refWearOf(c, color);
+    if (!rw.ok) return rw;
     return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old. Looks: ${looks.slice(0, LIMITS.looks)} ` +
-      `She wears a simple ${col} bikini. Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. ` +
+      (rw.text ? `She wears ${rw.text}; fitted, so her figure is clear. ` : `She wears a simple ${col} bikini. `) + `Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. ` +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // 0.13.2: her in what she wears, from her reference picture (the same woman, other clothes). `look` comes from the
@@ -14513,7 +14538,7 @@ I18N.add('uk', {
   function nudePromptF(c) {
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
     // an edit model follows an order ("remove …") far better than a description; her reference always shows her in a bikini
-    return { ok: true, prompt: 'Remove all of her clothing: take off her bikini top and her bikini bottoms. She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
+    return { ok: true, prompt: 'Remove all of her clothing: take off everything she wears. She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions. ` +
       'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
@@ -14535,8 +14560,9 @@ I18N.add('uk', {
   function dressPrompt(c, color) { return sexifyPr(c, dressPromptF(c, color)); }
   function dressPromptF(c, color) {
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
-    const col = PIC.colors[color] || PIC.colors.black;
-    return { ok: true, prompt: `Dress her in a simple ${col} bikini: a ${col} bikini top and ${col} bikini bottoms. ` +
+    const col = PIC.colors[color] || PIC.colors.black, rw = refWearOf(c, color);
+    if (!rw.ok) return rw;
+    return { ok: true, prompt: (rw.text ? `Dress her: ${rw.text}; fitted, so her figure is clear. ` : `Dress her in a simple ${col} bikini: a ${col} bikini top and ${col} bikini bottoms. `) +
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions, the same pose and the same plain dark navy background. Nothing else changes. ` +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light.' };
   }
@@ -15429,7 +15455,7 @@ I18N.add('uk', {
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
     defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, compSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
@@ -17890,7 +17916,7 @@ async function picGenerate() {
   const why = picWhyNot(); if (why) { picPick.note = why; renderPicBox(); return; }
   const looks = $('ce-looks') ? $('ce-looks').value : cs().character.looks, age = $('ce-age') ? Number($('ce-age').value) : cs().character.age;
   const nudeFirst = picAdult() && picPick.nudeFirst;   // 0.13.14: nude variants first, the picked one is dressed after
-  const pr = nudeFirst ? Companion.nudePicPrompt({ looks, age }) : Companion.picPrompt({ looks, age }, picPick.color);
+  const pr = nudeFirst ? Companion.nudePicPrompt({ looks, age }) : Companion.picPrompt({ looks, age, refTop: cs().character.refTop, refBottom: cs().character.refBottom }, picPick.color);
   if (!pr.ok) { picPick.note = pr.why; renderPicBox(); return; }
   picPick.busy = true; picPick.note = ''; picPick.err = ''; picPick.list = []; picPick.sel = -1; picPick.pair = null; picPick.nudeList = nudeFirst; renderPicBox();
   const gen = seed => picGen(nudeFirst ? { prompt: pr.prompt, seed, nude: true, anatomy: true } : { prompt: pr.prompt, seed });
@@ -17949,7 +17975,7 @@ async function picKeep(o) {
 // 0.13.14: the picked nude variant is dressed in the chosen bikini on the player's PC (again: a new try, the nude one stays)
 async function picDress() {
   const P = picPick, pr = P.pair; if (!pr || P.dressing || !picAdult()) return;
-  const d = Companion.dressPrompt({ age: cs().character.age }, pr.color);
+  const d = Companion.dressPrompt({ age: cs().character.age, refTop: cs().character.refTop, refBottom: cs().character.refBottom }, pr.color);
   if (!d.ok) { P.note = d.why; renderPicBox(); return; }
   P.dressing = true; pr.dressed = ''; P.err = ''; P.note = 'Dressing her in the bikini on your PC…'; renderPicBox();
   try { const raw = (await picGen({ prompt: d.prompt, refs: [pr.nude], seed: 1 + Math.floor(Math.random() * 999999), nude: false, anatomy: false })).src; pr.dressed = await picShrink(raw); pr.dressedFull = await picFull(raw); P.note = 'Is it the same woman? Use this face, or dress her again.'; }
@@ -18133,6 +18159,9 @@ function renderPicBox() {
   if (picAdult()) h += `<button class="tog${P.nudeFirst ? ' on' : ''}" data-pnf="1"><b>Start nude (18+)<small>Variants are drawn nude; the one you pick is then dressed in the bikini. Both are kept as one face.</small></b><span class="sw2"></span></button>`;
   const nudeFirst = picAdult() && P.nudeFirst;
   h += `<div class="f">Bikini for the reference</div><div class="chips">${PIC_COLORS.map(([k, l, col]) => `<button data-pc="${k}" class="${P.color === k ? 'on' : ''}"><span class="sw" style="background:${col}"></span>${l}</button>`).join('')}</div>`;
+  // 0.17.9 (fix, a player's ask): her own top and bottom for the reference instead of the bikini pieces (empty = the bikini piece)
+  h += `<div class="f">Or describe your own (empty = the bikini)</div><input id="pic-top" maxlength="120" placeholder="Top, e.g. a black sports crop top" value="${esc(cs().character.refTop || '')}">` +
+    `<input id="pic-bottom" style="margin-top:6px" maxlength="120" placeholder="Bottom, e.g. grey high-waisted shorts" value="${esc(cs().character.refBottom || '')}">`;
   h += `<div class="btns one" style="margin-top:8px">${button(P.busy ? 'Drawing…' : `Make ${Companion.PIC.variants} variants`, picGenerate, why || null, { primary: true, sub: why ? '' : nudeFirst ? '18+ · nude first · drawn on your PC, one by one' : picLocal() ? 'free · drawn on your PC, one by one' : `about $${(0.018 * Companion.PIC.variants).toFixed(2)} · counts toward the daily limit` })}</div>`;
   if (P.busy) h += `<div class="vgrid">${'<div class="v busy"></div>'.repeat(Companion.PIC.variants)}</div>`;
   if (P.pair) {   // 0.13.14: the nude base and her in the bikini, side by side
@@ -18166,6 +18195,7 @@ function renderPicBox() {
     if (any && packAdult(pk)) h += `<p class="picnote">The file holds 18+ pictures (nude bases, explicit looks or photos). Keep it private. The game save never holds pictures.</p>`;
   }
   el.innerHTML = h;
+  el.oninput = e => { const k = e.target.id === 'pic-top' ? 'refTop' : e.target.id === 'pic-bottom' ? 'refBottom' : ''; if (k) { cs().character[k] = e.target.value.slice(0, 120); save(); } };
   el.onclick = e => {
     const c = e.target.closest('[data-pc]'); if (c) { P.color = c.dataset.pc; if (P.pair && !P.dressing) P.pair.color = P.color; renderPicBox(); return; }
     if (e.target.closest('[data-ahead]')) { ahead.on = !ahead.on; ahead.err = ''; aheadKeep(); renderPicBox(); return; }
