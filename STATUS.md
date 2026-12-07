@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.6.319** · «Nude variants» removed (Start nude covers it); import on the face screen; colour hints in chat; the new-game screen; save slots (beta); stable = 0.18.6.320 (promoted) · 2026-12-07
+Build: **0.18.6.319** · «Nude variants» removed (Start nude covers it); import on the face screen; colour hints in chat; the new-game screen; save slots (beta); stable = 0.18.6.319 (promoted) · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -154,7 +154,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 
 # History (newest first)
 
-## 0.18.6.320 — promoted to stable (2026-12-07)
+## 0.18.6.319 — promoted to stable (2026-12-07)
 - The owner approved the beta: `node build.js --promote`, the live game (site root) is now 0.18.6 with save slots, the new-game screen, photo albums per game, colour hints in chat and face import.
 
 ## 0.18.6 — «Nude variants» removed (2026-12-07)
