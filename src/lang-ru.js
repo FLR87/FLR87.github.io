@@ -2666,3 +2666,9 @@ I18N.add('ru', {
   "{name} gave it back: {item} — it is cut for a woman.": "{name} вернул: {item} — это женское.",
   "No one aboard wears that.": "На борту такое никто не носит.",
 });
+// 0.17.8 (step 3b): the male presets
+I18N.add('ru', {
+  "Dex · witty charmer (man)": "Декс · остроумный обаяшка (мужчина)",
+  "Aurel · gentle romantic (man)": "Аурел · нежный романтик (мужчина)",
+  "Viktor · tough protector (man)": "Виктор · жёсткий защитник (мужчина)",
+});

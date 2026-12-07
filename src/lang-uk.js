@@ -2663,3 +2663,9 @@ I18N.add('uk', {
   "{name} gave it back: {item} — it is cut for a woman.": "{name} повернув: {item} — це жіноче.",
   "No one aboard wears that.": "На борту таке ніхто не носить.",
 });
+// 0.17.8 (step 3b): the male presets
+I18N.add('uk', {
+  "Dex · witty charmer (man)": "Декс · дотепний шармер (чоловік)",
+  "Aurel · gentle romantic (man)": "Аурел · ніжний романтик (чоловік)",
+  "Viktor · tough protector (man)": "Віктор · жорсткий захисник (чоловік)",
+});
