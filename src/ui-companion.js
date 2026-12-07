@@ -25,6 +25,15 @@ function ensureCompanion() {
   if (/^(укр|ukr)/i.test(L)) c.settings.lang = 'Ukrainian';
   else if (/^(рус|рос|russ)/i.test(L)) c.settings.lang = 'Russian';
   else if (/^(eng|англ)/i.test(L)) c.settings.lang = 'English';
+  langFollow();
+}
+// 0.17.9 (fix, owner 07.12: Ukrainian speech, English *actions*): a new game's conversation language was 'English',
+// so the prompt told the model to narrate in English while the player wrote Ukrainian. Until the player picks a
+// language that differs from the interface, the conversation follows the interface language.
+function langFollow() {
+  const st = cs().settings;
+  if (!st.langV) { st.langV = 2; if (st.lang === 'English') st.langSet = false; }   // older saves: the default English was never a choice
+  if (!st.langSet && I18N.CHAT[I18N.lang]) st.lang = I18N.CHAT[I18N.lang];
 }
 function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
 let localModelList = [];   // what the PC server offered at the last check
@@ -1424,6 +1433,7 @@ function saveAISettings() {
   }
   adultConfirm = false;
   if (next.localApp === 'kobold' && next.localUrl) next.koboldUrl = next.localUrl;   // KoboldCpp's pictures default to it
+  next.langSet = !!st.langSet && next.lang === st.lang || next.lang !== I18N.CHAT[I18N.lang];   // a language other than the interface's is a choice
   Object.assign(st, next);
   setKey($('ai-key').value.trim()); setLocalToken($('ai-ltok').value.trim());
   save(); buildComp();

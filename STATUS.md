@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.9.288** · the pace: the main arc toward ~15 real hours (ships and the dream) (beta) · 2026-12-07
+Build: **0.17.9.289** · fix: the conversation language follows the interface (beta) · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.9 (fix) · the conversation language follows the interface · 2026-12-07
+Owner: Zoya spoke Ukrainian but wrote her *actions* in English. A new game's conversation language was 'English', so the prompt's language rule told the model to narrate in English. Now `langFollow` (ui-companion) keeps `settings.lang` on the interface language (`I18N.CHAT`) until the player saves a different one (`settings.langSet`); older saves (no `langV`) with the default English follow too. Tests 273 / 118 / 16, ui.companion, ui.i18n pass.
 
 ## 0.17.9 — the pace, step 1: ships and the dream (2026-12-07)
 - The owner's beta save: 45 real min for 6 game min; an older save ~5 real h for 87 game min — about 4 real hours a game hour. Goal: the main arc (Frigate, the dream, devoted) in ~15 real hours, the Cruiser as the after-game.
