@@ -359,7 +359,7 @@ function cleanOld(t) {
 // Kept per device (localStorage), not in the save. Her words come from her memory as they arrive (by message id).
 const JOURNAL_KEY = 'spacedream.journal', JOURNAL_MAX = 200;
 let journal = [], jseen = 0, jfromEvents = [], journalOpen = false, unread = { her: 0, other: 0 };
-function journalSave() { try { localStorage.setItem(JOURNAL_KEY, JSON.stringify({ list: journal, seen: jseen, unread, ev: jfromEvents.slice(-20) })); } catch (e) {} }
+function journalSave() { if (slotGone) return; try { localStorage.setItem(JOURNAL_KEY, JSON.stringify({ list: journal, seen: jseen, unread, ev: jfromEvents.slice(-20) })); } catch (e) {} }
 function journalLoad() {
   try { const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null'); if (j && Array.isArray(j.list)) { const kept = new Set(photoQLoad().map(x => x.id)); journal = j.list.filter(x => !(x.k === 'photo' && x.wait && !kept.has(x.id))); jseen = j.seen || 0; unread = j.unread || unread; jfromEvents = j.ev || []; } } catch (e) {}
   const msgs = cs().memory.messages;

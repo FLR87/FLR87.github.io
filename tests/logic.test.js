@@ -5332,6 +5332,12 @@ test('0.18.1: each game has its own id (the photo album follows it); an old save
   assert.strictEqual(m1.gameId, SD.gameIdOf(7));
   assert.strictEqual(m1.gameId, m2.gameId, 'the main page and the beta give one old save the same id');
 });
+test('0.18.2: a save slot card reads the state', () => {
+  const s = SD.newGame(3); s.credits = 512.7; s.time = SD.REL.gameDay * 2 + 5;
+  const v = SD.saveSummary(s);
+  assert.strictEqual(v.id, s.gameId); assert.strictEqual(v.day, 3); assert.strictEqual(v.credits, 512);
+  assert.strictEqual(v.sector, SD.sectorOf(s).name); assert.strictEqual(v.hull, 'Scout'); assert.ok(v.stage && v.name);
+});
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

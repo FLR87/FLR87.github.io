@@ -27,6 +27,10 @@ main{flex:1}
 .bar .fill{height:100%;border-radius:3px;transition:width .2s}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
 .card h3{margin:0 0 4px;font-size:15px}
+.slot{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px;background:var(--panel2)}
+.slot.cur{border-color:var(--accent)}
+.slot small{color:var(--dim);font-size:11px}
+.slot .btns{margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .card h3.fold{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
 .card h3.fold .fs{color:var(--dim);font-weight:400;font-size:12px;margin-left:auto;text-align:right}
 .card h3.fold .fa{color:var(--accent);font-size:13px;margin-left:auto}
@@ -3321,6 +3325,8 @@ I18N.add('ru', {"Go on: listen without a word": "Дальше: молча слу
 I18N.add('ru', {"Changes here save by themselves. Only turning 18+ on needs the button.": "Изменения здесь сохраняются сами. Только включение 18+ требует кнопки.", "Adult content: tap Save AI settings to confirm you are 18 or older.": "Контент 18+: нажми «Сохранить настройки ИИ», чтобы подтвердить, что тебе есть 18."});
 // 0.18.1: one game, one photo album
 I18N.add('ru', {"This game": "Эта игра", "Other games": "Другие игры", "Albums of your other games. They stay here; a new game never deletes them.": "Альбомы твоих других игр. Они остаются здесь; новая игра их никогда не удаляет.", "Another game": "Другая игра", "days {#a}–{#b}": "дни {a}–{b}", "⬇ Export album": "⬇ Экспорт альбома"});
+// 0.18.2: save slots
+I18N.add('ru', {"Games": "Игры", "Each game keeps its own save, journal and photo album. Switching or starting a new game keeps this one in the list.": "У каждой игры свой сейв, журнал и фотоальбом. Переключение или новая игра оставляют эту игру в списке.", "this game": "эта игра", "saved": "сохранено", "Load": "Загрузить", "this game stays in the list": "эта игра останется в списке", "{#n} games are kept already: delete one first.": "Уже сохранено {n} игр: сначала удали одну.", "No room in the browser to keep this game aside. Delete a saved game or export this one first.": "В браузере нет места, чтобы отложить эту игру. Удали сохранённую игру или сначала экспортируй эту.", "That save is gone.": "Этого сейва уже нет.", "That save cannot be read.": "Этот сейв не читается.", "Switching failed: {x}": "Не удалось переключить: {x}", "Tap again to delete that game. Its photos stay in the gallery.": "Нажми ещё раз, чтобы удалить эту игру. Её фото останутся в галерее.", "The game is deleted. Its photos stay under «Other games» in the gallery.": "Игра удалена. Её фото остаются в галерее в «Другие игры».", "Tap again to start a new game. This one stays in the list.": "Нажми ещё раз, чтобы начать новую игру. Эта останется в списке."});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -6023,6 +6029,8 @@ I18N.add('uk', {"Go on: listen without a word": "Далі: мовчки слух
 I18N.add('uk', {"Changes here save by themselves. Only turning 18+ on needs the button.": "Зміни тут зберігаються самі. Лише увімкнення 18+ потребує кнопки.", "Adult content: tap Save AI settings to confirm you are 18 or older.": "Вміст 18+: натисни «Зберегти налаштування ШІ», щоб підтвердити, що тобі є 18."});
 // 0.18.1: one game, one photo album
 I18N.add('uk', {"This game": "Ця гра", "Other games": "Інші ігри", "Albums of your other games. They stay here; a new game never deletes them.": "Альбоми твоїх інших ігор. Вони лишаються тут; нова гра їх ніколи не видаляє.", "Another game": "Інша гра", "days {#a}–{#b}": "дні {a}–{b}", "⬇ Export album": "⬇ Експорт альбому"});
+// 0.18.2: save slots
+I18N.add('uk', {"Games": "Ігри", "Each game keeps its own save, journal and photo album. Switching or starting a new game keeps this one in the list.": "Кожна гра має свій сейв, журнал і фотоальбом. Перемикання чи нова гра лишають цю гру в списку.", "this game": "ця гра", "saved": "збережено", "Load": "Завантажити", "this game stays in the list": "ця гра лишиться в списку", "{#n} games are kept already: delete one first.": "Вже збережено {n} ігор: спершу видали одну.", "No room in the browser to keep this game aside. Delete a saved game or export this one first.": "У браузері немає місця, щоб відкласти цю гру. Видали збережену гру або спершу експортуй цю.", "That save is gone.": "Цього сейву вже немає.", "That save cannot be read.": "Цей сейв не читається.", "Switching failed: {x}": "Не вдалося перемкнути: {x}", "Tap again to delete that game. Its photos stay in the gallery.": "Натисни ще раз, щоб видалити цю гру. Її фото лишаться в галереї.", "The game is deleted. Its photos stay under «Other games» in the gallery.": "Гру видалено. Її фото лишаються в галереї в «Інші ігри».", "Tap again to start a new game. This one stays in the list.": "Натисни ще раз, щоб почати нову гру. Ця лишиться в списку."});
 
 </script>
 <script>
@@ -6031,7 +6039,7 @@ I18N.add('uk', {"This game": "Ця гра", "Other games": "Інші ігри", 
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.18.1.307';      // game build, shown in-game and in the file name
+  const BUILD = '0.18.2.309';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -8601,6 +8609,12 @@ I18N.add('uk', {"This game": "Ця гра", "Other games": "Інші ігри", 
     return { watch: WATCHES[Math.min(3, Math.floor(f * 4))], day: Math.floor(state.time / REL.gameDay) + 1, progress: f, nextIn: Math.ceil(REL.gameDay - state.time % REL.gameDay) };
   }
   const watchOf = state => watchView(state).watch;
+  // 0.18.2: a save slot's card — who, where and how far, read from the state (the UI only shows it)
+  function saveSummary(state) {
+    const c = state.companion || {}, ch = c.character || {};
+    return { id: state.gameId || '', name: String(ch.name || 'Lyra').slice(0, 40), day: watchView(state).day, sector: sectorOf(state).name,
+      credits: Math.floor(state.credits || 0), stage: c.stage || (c.rel ? relStage(c.rel) : 'acquaintances'), hull: hullClass(state).name, test: !!state.test };
+  }
 
   // ---------- 0.9.2: the drinks machine and being tipsy ----------
   // Both of you have a level 0-100 that drops with game time. Stages change her dice, her speech (told to the model) and
@@ -13635,7 +13649,7 @@ I18N.add('uk', {"This game": "Ця гра", "Other games": "Інші ігри", 
     STAT, TAG_STAT, itemStats, gearStats, statsText, skillEff, slotFor,
     BODY, KIT, kitPrice, ROLES, BAY, herRole, herSkillEff, REFINERY, FOOT, FOES, ROOM_FX, body, bodyView, wounded, buyKit, canBoard, boardShip, footAct, footActions, footView, newFoot, captainArms,
     SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, scrapRepair, scrapRepairView, SCRAP, QUOTA, quota, quotaView, payQuota, quotaTick, quotaDue, serviceView, chatHooks, ACT_EFFECT, DOME_SENSE, CAT_FOLD, foldCats, foldTags, TAG_FOLD, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
-    hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, gameIdOf, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
+    hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, gameIdOf, saveSummary, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
     WATCHES, watchView, TIPSY, tipsy, tipsyStage, hungover, tipsyEvent, TIPSY_EVENTS, PROJECTS, projects, projectDone, moment, celebrate,
     ROOM_UPGRADES, RITUAL, SPEED, HER_SKILL, buyRoom, hasRoom, isRitual, isClose, closeNow, intimateNow, bareMoment, bareLook, bareOff, BARE, ritualsView, ritualsTick, herPace, herDroneLevel,
@@ -15678,6 +15692,7 @@ const AVATAR_PRESETS = {"zoya":{"src":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
 (function () {
 'use strict';
 const SAVE_KEY = 'spacedream.save';
+let slotGone = false;   // 0.18.2: set while switching games: nothing may write the old game over the new one
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -15706,7 +15721,54 @@ function setUiLang(l) {
 }
 
 // ---------- persistence ----------
-function save() { try { localStorage.setItem(SAVE_KEY, SD.serialize(state)); } catch (e) {} }
+function save() { if (slotGone) return; try { localStorage.setItem(SAVE_KEY, SD.serialize(state)); } catch (e) {} }
+
+// ---------- 0.18.2: save slots ----------
+// The game open now lives at SAVE_KEY (its journal at JOURNAL_KEY); every other game waits whole under SLOT_KEY + '.' + its id,
+// listed in SLOTS_KEY with its card (SD.saveSummary). Switching swaps them and reloads the page. Photos stay by game id, never deleted.
+const SLOTS_KEY = 'spacedream.slots', SLOT_KEY = 'spacedream.slot', SLOT_MAX = 8;
+function slotsRead() { try { const j = JSON.parse(localStorage.getItem(SLOTS_KEY) || '[]'); return Array.isArray(j) ? j.filter(x => x && typeof x.id === 'string') : []; } catch (e) { return []; } }
+function slotsWrite(l) { localStorage.setItem(SLOTS_KEY, JSON.stringify(l)); }
+// put the game open now aside, whole; false if the browser has no room (then nothing may replace it)
+function slotStash() {
+  save(); journalSave();
+  const id = state.gameId; if (!id) return false;
+  try {
+    localStorage.setItem(SLOT_KEY + '.' + id, JSON.stringify({ save: SD.serialize(state), journal: localStorage.getItem(JOURNAL_KEY) || '' }));
+    slotsWrite([Object.assign(SD.saveSummary(state), { at: Date.now() })].concat(slotsRead().filter(x => x.id !== id)));
+    return true;
+  } catch (e) { try { localStorage.removeItem(SLOT_KEY + '.' + id); } catch (_) {} return false; }
+}
+function slotDrop(id) { try { localStorage.removeItem(SLOT_KEY + '.' + id); slotsWrite(slotsRead().filter(x => x.id !== id)); } catch (e) {} }
+const NO_ROOM = 'No room in the browser to keep this game aside. Delete a saved game or export this one first.';
+function slotOpen(id) {
+  let rec = null; try { rec = JSON.parse(localStorage.getItem(SLOT_KEY + '.' + id) || 'null'); } catch (e) {}
+  if (!rec || !rec.save) { slotDrop(id); whyEl().textContent = 'That save is gone.'; renderSettings(); return; }
+  try { SD.deserialize(rec.save); } catch (e) { whyEl().textContent = 'That save cannot be read.'; return; }
+  if (!slotStash()) { whyEl().textContent = NO_ROOM; return; }
+  slotGone = true;
+  try {
+    localStorage.setItem(SAVE_KEY, rec.save);
+    if (rec.journal) localStorage.setItem(JOURNAL_KEY, rec.journal); else localStorage.removeItem(JOURNAL_KEY);
+    slotDrop(id);
+  } catch (e) { slotGone = false; whyEl().textContent = 'Switching failed: ' + e.message; return; }
+  location.reload();
+}
+let slotDel = '';
+function slotDelete(id) {
+  if (slotDel !== id) { slotDel = id; renderSettings(); whyEl().textContent = 'Tap again to delete that game. Its photos stay in the gallery.'; setTimeout(() => { if (slotDel === id) { slotDel = ''; if (view === 'settings') renderSettings(); } }, 4000); return; }
+  slotDel = ''; slotDrop(id); renderSettings(); whyEl().textContent = 'The game is deleted. Its photos stay under «Other games» in the gallery.';
+}
+function slotsCard() {
+  const me = SD.saveSummary(state), list = slotsRead();
+  const line = v => `<b data-notr>${esc(v.name)}</b> · <span>Day ${v.day}</span> · <span data-notr>${esc(v.sector)}</span> · ${v.credits} cr · <span>${esc(v.hull)}</span>${v.test ? ' · <span>test save</span>' : ''}`;
+  const when = t => { const d = new Date(t || 0); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  return `<div class="card"><h3>Games</h3><p>Each game keeps its own save, journal and photo album. Switching or starting a new game keeps this one in the list.</p>` +
+    `<div class="slot cur"><div>${line(me)}</div><small>this game</small></div>` +
+    list.map(v => `<div class="slot" data-slot="${esc(v.id)}"><div>${line(v)}</div><small><span>saved</span> ${when(v.at)}</small>` +
+      `<div class="btns">${button('Load', () => slotOpen(v.id), null, { icon: false })}${button(slotDel === v.id ? 'Tap again to delete' : 'Delete', () => slotDelete(v.id), null, { icon: false })}</div></div>`).join('') +
+    `<div class="btns one">${button('Start new game', newGame, list.length >= SLOT_MAX ? `${SLOT_MAX} games are kept already: delete one first.` : null, { sub: 'this game stays in the list' })}</div></div>`;
+}
 function load() {
   let raw = null;
   try { raw = localStorage.getItem(SAVE_KEY); } catch (e) {}
@@ -17089,12 +17151,16 @@ function renderSettings() {
        <div class="btns" style="margin-top:8px">${button('Show save text', () => { $('io').value = SD.serialize(state); $('io').select(); })}${button('Load from text', () => importText($('io').value))}</div>
        <textarea id="io" style="margin-top:8px" placeholder="Save text appears here. Paste a save here to load it."></textarea></details></div>
      <div class="card"><h3>For testing</h3><p>Sets trust, affinity and intimacy to 100 (devoted), rests her and opens her cabin for today. The save is marked as a test save for good.</p><div class="btns one">${button('Max relationship (test)', testMax, null, { sub: 'tap twice' })}</div><div class="why"></div></div>
-     <div class="card"><h3>New game</h3><p>Wipes the current save.</p><div class="btns one">${button('Start new game', newGame)}</div></div>
+     ${slotsCard()}
      <p style="color:var(--dim);font-size:12px;text-align:center">SpaceDream · build ${SD.BUILD}${state.test ? ' · test save' : ''}</p>`;
   applyFold($('view-settings'), { Language: { sum: I18N.NAMES[I18N.lang] || I18N.lang }, 'Companion AI': { sum: cs().settings.provider === 'openrouter' ? 'OpenRouter' : cs().settings.provider === 'kobold' ? Companion.LOCAL.apps[Companion.localOf(cs().settings).app].name : 'test stub' } });
 }
 function importText(text) {
-  try { state = SD.deserialize(String(text).trim()); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }
+  try {
+    const next = SD.deserialize(String(text).trim());
+    if (next.gameId !== state.gameId && !slotStash()) { whyEl().textContent = NO_ROOM; return; }   // 0.18.2: another game: this one goes into the list
+    slotDrop(next.gameId);   // the imported copy replaces a stored copy of the same game
+    state = next; ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('Save imported.'); say('Systems restored from backup. Welcome back.'); setView('map'); }
   catch (e) { whyEl().textContent = e.message === 'tampered' ? 'That save failed its integrity check.' : e.message === 'version' ? 'That save is from an incompatible version.' : 'That does not look like a SpaceDream save.'; }
 }
 function exportFile() {
@@ -17121,8 +17187,10 @@ function testMax() {
   confirmTest = false; act('testMaxRelationship'); sys('Test: relationship set to the maximum.');
 }
 function newGame() {
-  if (!confirmNew) { confirmNew = true; whyEl().textContent = 'Tap again to confirm. This cannot be undone.'; setTimeout(() => confirmNew = false, 4000); return; }
-  confirmNew = false; state = SD.newGame(); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('New game started.'); say('Fresh start. New ship smell. Where to first?'); setView('map');
+  if (!confirmNew) { confirmNew = true; whyEl().textContent = 'Tap again to start a new game. This one stays in the list.'; setTimeout(() => confirmNew = false, 4000); return; }
+  confirmNew = false;
+  if (!slotStash()) { whyEl().textContent = NO_ROOM; return; }   // 0.18.2: the game open now goes into the list, whole
+  state = SD.newGame(); ensureCompanion(); buildComp(); notes = []; save(); sel = null; mapKey = panelKey = ''; journalReset(); sys('New game started.'); say('Fresh start. New ship smell. Where to first?'); setView('map');
 }
 
 function render() {
@@ -17628,7 +17696,7 @@ function cleanOld(t) {
 // Kept per device (localStorage), not in the save. Her words come from her memory as they arrive (by message id).
 const JOURNAL_KEY = 'spacedream.journal', JOURNAL_MAX = 200;
 let journal = [], jseen = 0, jfromEvents = [], journalOpen = false, unread = { her: 0, other: 0 };
-function journalSave() { try { localStorage.setItem(JOURNAL_KEY, JSON.stringify({ list: journal, seen: jseen, unread, ev: jfromEvents.slice(-20) })); } catch (e) {} }
+function journalSave() { if (slotGone) return; try { localStorage.setItem(JOURNAL_KEY, JSON.stringify({ list: journal, seen: jseen, unread, ev: jfromEvents.slice(-20) })); } catch (e) {} }
 function journalLoad() {
   try { const j = JSON.parse(localStorage.getItem(JOURNAL_KEY) || 'null'); if (j && Array.isArray(j.list)) { const kept = new Set(photoQLoad().map(x => x.id)); journal = j.list.filter(x => !(x.k === 'photo' && x.wait && !kept.has(x.id))); jseen = j.seen || 0; unread = j.unread || unread; jfromEvents = j.ev || []; } } catch (e) {}
   const msgs = cs().memory.messages;

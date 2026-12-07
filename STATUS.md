@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.1.308** · one game, one photo album (beta); stable = 0.17.13.300 · 2026-12-07
+Build: **0.18.2.310** · save slots: several games side by side, each with its own journal and photo album (beta); stable = 0.17.13.300 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.18.2 · save slots · 2026-12-07
+Owner: after the albums, save slots. Settings → «Games» (it replaces «New game», which used to wipe the save): the game open now on top, then every other kept game as a card (name, day, sector, credits, hull class, when saved) with Load and Delete (twice). «Start new game» no longer wipes: the game open now goes into the list whole (save + journal). Load puts this game aside, swaps the chosen one in and reloads the page. Delete removes that save only; its photos stay under «Other games» in the gallery. Importing a save of another game also keeps this one in the list; importing a copy of a kept game replaces the kept copy. Up to 8 kept games; if the browser has no room (localStorage), nothing is replaced and the card says so. Logic `saveSummary(state)` gives the card; the UI keeps `spacedream.slots` (the cards) and `spacedream.slot.<gameId>` (each game whole); the beta has its own (`BETA_KEYS`). While switching, `slotGone` stops every save so the old game is not written over the new one at unload. Tests: logic 277, companion 120, i18n 16; new `ui.slots` (new game keeps the old, Load brings save and journal back, Delete asks twice and keeps the photo, import keeps the game before), `ui.smoke`, `ui.fold`, `ui.photo`, `ui.photoq`, `ui.i18n`, `ui.inventory` pass.
 
 ## 0.18.1 · one game, one photo album · 2026-12-07
 Owner: separate the albums — one game, one photo album; another game is another photo journal, and the albums are never deleted. A save now carries `gameId` (`newGame`: seed + a random part; `migrate` gives an old save `gameIdOf(seed)`, so the main page and the beta give one old save the same id; an exported .sdsave keeps it). A new photo stores `game` (fixed at the tap, `job.game`); photos from before the albums belong to the game open when the page first loads them. The gallery shows this game's photos; with other albums in the browser it has two tabs, «This game (N)» / «Other games (N)», the second listing each other game's album (days, count, its photos, the 18+ hidden note) with «⬇ Export album» (a pictures file with only those photos; the import keeps a photo's `game`, an untagged one joins the game open now). A new game starts with an empty album; nothing is deleted. Tests: logic 276 (gameId), companion 120, i18n 16; `ui.photo` checks the tag and another game's album (`shots/photo4.png`), `ui.photoq`, `ui.smoke` pass. Next (if wanted): save slots, each with its own album.

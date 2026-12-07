@@ -44,7 +44,7 @@ const sitePage = page.replace('/* companion UI: ui-companion.js */', () => uiCom
 // 0.16.4: the beta. Once stable/ exists, the site's root serves that approved snapshot and the fresh build goes to site/beta/
 // with its own save, journal, photo queue and map camera (the API key, the language, pictures and settings stay shared).
 // The first open of the beta copies the main save (the main one is never changed). node build.js --promote makes the fresh build stable.
-const BETA_KEYS = ['save', 'journal', 'photoq', 'cam'];
+const BETA_KEYS = ['save', 'journal', 'photoq', 'cam', 'slots', 'slot'];
 function betaPage(p) {
   for (const k of BETA_KEYS) { const a = `'spacedream.${k}'`; if (!p.includes(a)) throw new Error('beta key missing ' + a); p = p.split(a).join(`'spacedream-beta.${k}'`); }
   const ld = 'try { raw = localStorage.getItem(SAVE_KEY); } catch (e) {}';
