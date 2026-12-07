@@ -2944,6 +2944,8 @@ I18N.add('ru', {
 
 I18N.add('ru', {"Go on: listen without a word": "Дальше: молча слушать"});
 
+I18N.add('ru', {"Changes here save by themselves. Only turning 18+ on needs the button.": "Изменения здесь сохраняются сами. Только включение 18+ требует кнопки.", "Adult content: tap Save AI settings to confirm you are 18 or older.": "Контент 18+: нажми «Сохранить настройки ИИ», чтобы подтвердить, что тебе есть 18."});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -5641,3 +5643,5 @@ I18N.add('uk', {
 });
 
 I18N.add('uk', {"Go on: listen without a word": "Далі: мовчки слухати"});
+
+I18N.add('uk', {"Changes here save by themselves. Only turning 18+ on needs the button.": "Зміни тут зберігаються самі. Лише увімкнення 18+ потребує кнопки.", "Adult content: tap Save AI settings to confirm you are 18 or older.": "Вміст 18+: натисни «Зберегти налаштування ШІ», щоб підтвердити, що тобі є 18."});

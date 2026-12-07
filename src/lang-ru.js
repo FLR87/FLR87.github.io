@@ -2698,3 +2698,5 @@ I18N.add('ru', {
 });
 
 I18N.add('ru', {"Go on: listen without a word": "Дальше: молча слушать"});
+
+I18N.add('ru', {"Changes here save by themselves. Only turning 18+ on needs the button.": "Изменения здесь сохраняются сами. Только включение 18+ требует кнопки.", "Adult content: tap Save AI settings to confirm you are 18 or older.": "Контент 18+: нажми «Сохранить настройки ИИ», чтобы подтвердить, что тебе есть 18."});

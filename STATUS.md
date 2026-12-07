@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.13.297** · ▶ listen: she goes on without your words; fuller 18+ scenes (beta) · 2026-12-07
+Build: **0.17.13.299** · AI settings save by themselves; ▶ listen; fuller 18+ scenes (beta) · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.13 (fix) · AI settings save by themselves · 2026-12-07
+Players reported settings «not saved» (the Save button sits at the bottom of a long card). Now any field of the Companion AI card saves on change (UI `aiAutoSave` → `saveAISettings(true)`, 400 ms, quiet so a check's answer stays on screen); turning 18+ on still needs the button and its confirming second tap, turning it off saves at once. A line under the card says so. Browser tests ui.companion / ui.local / ui.meaning pass.
 
 ## 0.17.13 · listen in silence, fuller scenes · 2026-12-07
 Owner: intimate scenes still read dry and short, and they want to just listen without typing «ага». (1) The 18+ scene block asks for a slow build, a new sensation every paragraph, about 400-800 words (was 250-500); `CFG.sceneTokens` 4000. (2) ▶ in the journal (`#chatgo`, UI `listenOn`) → companion `goOn(game, events, rel, { intimate })`, mode `goon`: the captain stays silent (`GOON_LINE`, remembered as a `silent` user line the journal hides), she continues from her last reply; no roll, rel zeroed, still a scene when `intimateNow`. Tests: companion 120 (+1), logic 275, i18n 16.

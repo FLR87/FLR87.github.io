@@ -359,10 +359,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.17.13.296"></script>
-<script src="logic.js?v=0.17.13.296"></script>
-<script src="companion.js?v=0.17.13.296"></script>
-<script src="avatar.js?v=0.17.13.296"></script>
+<script src="i18n.js?v=0.17.13.299"></script>
+<script src="logic.js?v=0.17.13.299"></script>
+<script src="companion.js?v=0.17.13.299"></script>
+<script src="avatar.js?v=0.17.13.299"></script>
 <script>
 (function () {
 'use strict';
@@ -3358,6 +3358,7 @@ function aiSettingsHTML() {
     <label class="f"><input type="checkbox" id="ai-rolls" ${st.showRolls !== false ? 'checked' : ''}>Show dice rolls in chat (🎲 line when she decides on your attempt)</label>
     <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
     <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
+    <p style="margin-top:6px;opacity:.75">Changes here save by themselves. Only turning 18+ on needs the button.</p>
     <div class="why"></div>
     <div class="btns" style="margin-top:8px">${button('Save AI settings', saveAISettings, null, { primary: true })}${button('Test connection', testConnection)}</div></div>`;
 }
@@ -3370,8 +3371,13 @@ function readAIForm() {
     picProvider: $('ai-pprov') ? $('ai-pprov').value : picProv(), comfyUrl: $('ai-curl') ? $('ai-curl').value.trim() || 'http://127.0.0.1:8188' : 'http://127.0.0.1:8188', picUrl: $('ai-purl') ? $('ai-purl').value.trim() : '', picPreset: $('ai-pset') ? $('ai-pset').value : 'kontext',
   };
 }
-function saveAISettings() {
+// 0.17.13 (players: «settings are not saved»): every field saves itself on change; only turning 18+ on still waits for
+// the Save button and its confirming second tap
+let aiAutoT = 0;
+function aiAutoSave() { clearTimeout(aiAutoT); aiAutoT = setTimeout(() => { if ($('ai-prov')) saveAISettings(true); }, 400); }
+function saveAISettings(auto) {
   const st = cs().settings, next = readAIForm();
+  if (auto === true) next.adult = st.adult && next.adult;   // never turned on by itself; turning it off saves at once
   if (next.adult && !st.adult && !adultConfirm) {
     adultConfirm = true;
     whyEl().textContent = 'Adult content: tap Save again to confirm you are 18 or older.';
@@ -3384,7 +3390,7 @@ function saveAISettings() {
   Object.assign(st, next);
   setKey($('ai-key').value.trim()); setLocalToken($('ai-ltok').value.trim());
   save(); buildComp();
-  whyEl().textContent = 'Saved.';
+  if (auto !== true) whyEl().textContent = 'Saved.';   // the automatic save is quiet: it must not hide a check's answer
 }
 async function testConnection() {
   const st = cs().settings, tmp = Object.assign({}, st, readAIForm());
@@ -3450,8 +3456,12 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey) return;
   if (e.target.id === 'chatin') { e.preventDefault(); sendChat(e.target.value, e.target); }
 });
+document.addEventListener('input', e => { if (/^ai-/.test(e.target.id || '') && e.target.id !== 'ai-adult') aiAutoSave(); });
 document.addEventListener('change', e => {
+  if (/^ai-/.test(e.target.id || '') && e.target.id !== 'ai-adult') aiAutoSave();
+  if (e.target.id === 'ai-adult' && !e.target.checked) aiAutoSave();
   if (e.target.id === 'ai-lang') $('ai-lang-other').hidden = e.target.value !== 'other';
+  if (e.target.id === 'ai-adult' && e.target.checked && !cs().settings.adult) whyEl().textContent = 'Adult content: tap Save AI settings to confirm you are 18 or older.';
   if (e.target.id === 'ai-prov' || e.target.id === 'ai-pprov') {
     const tp = $('ai-prov').value, pp = $('ai-pprov').value;
     $('ai-or').hidden = tp !== 'openrouter'; $('ai-kb').hidden = tp !== 'kobold'; $('ai-keyw').hidden = tp !== 'openrouter' && pp !== 'openrouter';
