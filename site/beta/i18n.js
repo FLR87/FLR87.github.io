@@ -2911,6 +2911,12 @@ I18N.add('ru', {
   "{name} gave it back: {item} — it is cut for a woman.": "{name} вернул: {item} — это женское.",
   "No one aboard wears that.": "На борту такое никто не носит.",
 });
+// 0.17.8 (step 3b): the male presets
+I18N.add('ru', {
+  "Dex · witty charmer (man)": "Декс · остроумный обаяшка (мужчина)",
+  "Aurel · gentle romantic (man)": "Аурел · нежный романтик (мужчина)",
+  "Viktor · tough protector (man)": "Виктор · жёсткий защитник (мужчина)",
+});
 
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
@@ -5576,4 +5582,10 @@ I18N.add('uk', {
   "{x}: that is cut for a woman — he does not wear such things": "{x}: це жіночий одяг — він таке не вдягає",
   "{name} gave it back: {item} — it is cut for a woman.": "{name} повернув: {item} — це жіноче.",
   "No one aboard wears that.": "На борту таке ніхто не носить.",
+});
+// 0.17.8 (step 3b): the male presets
+I18N.add('uk', {
+  "Dex · witty charmer (man)": "Декс · дотепний шармер (чоловік)",
+  "Aurel · gentle romantic (man)": "Аурел · ніжний романтик (чоловік)",
+  "Viktor · tough protector (man)": "Віктор · жорсткий захисник (чоловік)",
 });

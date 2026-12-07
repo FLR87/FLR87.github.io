@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.8.286** · male companions, step 3a: womenswear is not his (beta) · 2026-12-07
+Build: **0.17.8.287** · male companions done: three male presets with portraits (beta) · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,12 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.8 step 3b — three male presets (2026-12-07)
+- `PRESETS` dex (Dex, 29, pilot and navigator, witty charmer), aurel (Aurel, 27, communications officer, gentle romantic), viktor (Viktor, 36, security chief and engineer, tough protector), each `sex: 'man'`, own sliders and hooks; labels in `PRESET_LIST` with «(man)», translated.
+- Portraits drawn on the owner's ComfyUI (Qwen Image Edit 2511 + Lightning) with the game's own prompts through `sexify` (base in swim trunks, the usual clothes from it), embedded in `src/avatar-presets.js` (seeds 4101 / 4202 / 4303).
+- Checked in the browser: loading Dex and saving gives his face, `sex: man`, the screens say «він». Tests: logic 273, companion 118, i18n 16; ui.faces, ui.companion, ui.smoke pass.
+- Male companions (0.17.8) are complete. Next: late-game content; promote the beta when the owner has tested it.
 
 ## 0.17.8 step 3a — womenswear and a male companion (2026-12-07)
 - `herSex` / `captainSex` / `noWoman`, `FEM` + `femOnly(x)` (a dress, bra, legwear, lingerie by category or slot; skirt, bikini, stockings, heels… in the thing's text, uk / ru words too). For a man `hitsLimit` returns `womenswear`: he never wears it (no roll), a gift of it comes back, `wearKeys` / try-on / `dressFor` / draw-ahead skip it; strip Speed has no bra for him (`STRIP.basic.you`).
