@@ -1008,6 +1008,11 @@
   // negative prompt, so «no high angle» only put the angle in; the words are now positive only, and both legs stay straight.
   const PIC_POSE = 'She stands upright on both straight legs, feet slightly apart, relaxed and at ease: one hip slightly out, one hand resting lightly on her hip, the other arm hanging loosely, calm slight smile, looking at the camera. ';
   const PIC_CAM = 'Full-length studio portrait taken from about five metres away with a telephoto lens, the camera level with her eyes, straight-on; her whole body in natural proportions, legs long. ';
+  // 0.18.9 (owner 07.12: the far studio shot made everyone look 30+, older than the card): the age also as decade words
+  // (a model follows «mid twenties» better than a number) and a fresh face; never younger than the card's adult age.
+  const ageLook = age => { const d = Math.floor(age / 10) * 10, r = age - d, dec = ['', '', 'twenties', 'thirties', 'forties', 'fifties', 'sixties', 'seventies'][Math.min(7, d / 10)] || 'later years';
+    return age < 20 ? 'she looks exactly her age, about twenty' : `she looks exactly her age, in her ${r <= 3 ? 'early' : r <= 6 ? 'mid' : 'late'} ${dec}`; };
+  const PIC_FACE = 'Fresh, natural, well-rested face. ';
   function picPromptF(c, color) {
     const looks = String((c && c.looks) || '').trim(), age = Math.max(18, Math.floor(Number(c && c.age) || 18));
     if (!looks) return { ok: false, why: 'Describe her looks first.' };
@@ -1015,7 +1020,7 @@
     if (!checkText(looks).ok) return { ok: false, why: 'Her looks contain content that is not allowed.' };
     const col = PIC.colors[color] || PIC.colors.black, rw = refWearOf(c, color);
     if (!rw.ok) return rw;
-    return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old. Looks: ${looks.slice(0, LIMITS.looks)} ` +
+    return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old; ${ageLook(age)}. ${PIC_FACE}Looks: ${looks.slice(0, LIMITS.looks)} ` +
       (rw.text ? `She wears ${rw.text}; fitted, so her figure is clear. ` : `She wears a simple ${col} bikini. `) + PIC_POSE + PIC_CAM +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
@@ -1085,7 +1090,7 @@
     if (!base.ok) return base;
     if (!(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
     const age = Math.floor(Number(c.age)), looks = String(c.looks).trim().slice(0, LIMITS.looks);
-    return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old. Looks: ${looks} ` +
+    return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old; ${ageLook(age)}. ${PIC_FACE}Looks: ${looks} ` +
       'She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
       PIC_POSE + PIC_CAM +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, detailed natural skin texture, soft even light, plain dark navy background.' };

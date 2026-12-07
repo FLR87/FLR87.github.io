@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.8.321** · her picture: camera and stance in positive words; «Nude variants» removed; stable = 0.18.6.319 · 2026-12-07
+Build: **0.18.9.322** · her picture: age in words, camera and stance in positive words; stable = 0.18.6.319 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.18.9 — her picture looks her age (2026-12-07)
+- Owner: the 0.18.8 camera is right now, but the far studio shot made every variant look 30+, older than the card. `ageLook(age)` adds the card's age in decade words («in her mid twenties»; under 20 «about twenty», never younger) and `PIC_FACE` a fresh, natural face, in `picPrompt` and `nudePicPrompt`. Not checked on a real model here.
 
 ## 0.18.8 — her picture: positive words only (2026-12-07)
 - Owner: 0.18.7 came out even more from above, with bent knees. The fast ComfyUI model runs at cfg 1, so a negative prompt does nothing and «no high angle» in the positive prompt only put the angle in. `PIC_CAM` is now positive only (five metres, telephoto, camera level with her eyes, straight-on, legs long), `PIC_POSE` keeps both legs straight. Not checked on a real model here: the owner tests it.
