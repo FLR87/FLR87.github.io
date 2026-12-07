@@ -13,7 +13,9 @@
   const dicts = {};          // lang -> { exact: Map, patterns: [{ re, names, ctxs, to, weight }], inline: [[from, to]] }
   const NAMES = { en: 'English', uk: 'Українська', ru: 'Русский' };
   const CHAT = { en: 'English', uk: 'Ukrainian', ru: 'Russian' };   // the conversation language the model is told
-  let lang = 'en';
+  let lang = 'en', sex = 'woman';
+  const males = {};          // 0.17.8: lang -> the same shape, lines for a male companion (added as 'uk@m'); laid over dicts[lang]
+  const merged = {};         // lang -> the base dictionary with the male lines laid over it (built when first needed)
   const cache = new Map(), outputs = new Set(), misses = new Set();
   const MAXD = 12;   // how deep values and parts are translated
   const BREAK = / · |[.!?)]\s+[A-Z("]/;
@@ -33,10 +35,27 @@
         if (num) literal += 1;
       } else { re += escRe(p); literal += p.length; }
     });
+    // a name used more than once in the key ({x} ({x}), {#n}/{#n}) fills in order: the k-th plain slot of the translation takes
+    // the k-th value; a plural form ({n|…}) follows the slot of that name used last
+    if (new Set(names).size < names.length) {
+      const seen = {};
+      names.forEach((n, i) => { seen[n] = (seen[n] || 0) + 1; if (seen[n] > 1) names[i] = n + '_' + seen[n]; });
+      const used = {}, last = {};
+      to = String(to).replace(/\{(\w+)((?:\|[^|}]*)+)?\}/g, (m, n, forms) => {
+        if (!seen[n] || seen[n] < 2) return m;
+        if (forms) return '{' + (last[n] || n) + forms + '}';
+        used[n] = (used[n] || 0) + 1; last[n] = used[n] > 1 ? n + '_' + used[n] : n;
+        return '{' + last[n] + '}';
+      });
+    }
     return { re: new RegExp(re + '$'), names, ctxs, wide, to, weight: literal };
   }
   function add(l, table) {
-    const d = dicts[l] || (dicts[l] = { exact: new Map(), patterns: [], inline: [] });
+    const male = /@m$/.test(l);
+    if (male) l = l.slice(0, -2);
+    const box = male ? males : dicts;
+    const d = box[l] || (box[l] = { exact: new Map(), patterns: [], inline: [] });
+    delete merged[l];
     for (const [k, v] of Object.entries(table)) {
       if (k.startsWith('@@')) d.inline.push([k.slice(2), v]);
       else if (/\{[#*]?\w+(@\w+)?\}/.test(k)) d.patterns.push(compile(k, v));
@@ -129,26 +148,60 @@
   }
   // Translate one string into the current language. ctx picks a meaning for a word that has several
   // ('close' as a range vs. 'close' as a relationship stage): the dictionary key is 'ctx|word'.
+  // 0.17.8: the game's English is written for a woman; for a man, a line about her turns to him. English: her / she / herself by
+  // the word after "her" (his before a noun, him at the end or before a small word), with exact lines from 'en@m' first; other
+  // languages: the male line ('uk@m') when there is one, then the usual line.
+  const HIM = new Set(('a an the to up in into on onto off out over and or with for back down if that what how why when where so too again now about at ' +
+    'from by as more less some something anything nothing through away alone yourself myself first before after then once but than like here there ' +
+    'is was has had will would can could might any every all this these those one two his my your its their our no not today tonight enough round ' +
+    'around across past along inside outside under near gently closer close tight very really still just even while until since unless because ' +
+    'though whether go come stay know think feel see hear do be have get let make help keep leave tell say ask pick talk try wear put take cry smile laugh choose decide relax rest sleep win lose sing dance steady safe calm warm happy busy company alive awake').split(' '));
+  function enMale(s) {
+    const d = males.en;
+    if (d && d.exact.has(s)) return d.exact.get(s);
+    if (!/\b(she|her|hers|herself)\b/i.test(s)) return s;
+    const cap = (w, t) => w[0] === w[0].toUpperCase() ? t[0].toUpperCase() + t.slice(1) : t;
+    return s.replace(/\b(wom)(an|en)\b/gi, (w, a, b) => cap(w, 'm' + b))
+      .replace(/\b(she|hers|herself)\b/gi, w => cap(w, { she: 'he', hers: 'his', herself: 'himself' }[w.toLowerCase()]))
+      .replace(/\b(her)\b(?=([^A-Za-z]*)([A-Za-z]*))/gi, (w, h, gap, next) => {
+        const end = !next || /[.,;:!?)\]—–"'»…]/.test(gap) || /\n/.test(gap);
+        return cap(w, end || HIM.has(next.toLowerCase()) ? 'him' : 'his');
+      });
+  }
+  function dictNow() {
+    if (sex !== 'man' || !males[lang]) return dicts[lang];
+    if (merged[lang]) return merged[lang];
+    const b = dicts[lang], m = males[lang];
+    return (merged[lang] = {
+      exact: new Map([...b.exact, ...m.exact]),
+      patterns: m.patterns.map(p => Object.assign({}, p, { weight: p.weight + 0.5 })).concat(b.patterns).sort((x, y) => y.weight - x.weight),
+      inline: m.inline.concat(b.inline),
+    });
+  }
   function tr(s, ctx) {
-    if (lang === 'en' || s == null) return s;
+    if (s == null) return s;
+    if (lang === 'en') return sex === 'man' ? enMale(String(s)) : s;
     s = String(s);
-    const d = dicts[lang];
+    const d = dictNow();
     if (!d || outputs.has(s)) return s;
     if (ctx) { const t = s.trim(), k = ctx + '|' + t; if (d.exact.has(k)) { const r = s.replace(t, d.exact.get(k)); outputs.add(r); return r; } }
     if (cache.has(s)) return cache.get(s);
-    const t = one(s, d, 0);
+    let t = one(s, d, 0);
+    if (t === s && sex === 'man') t = enMale(s);   // a line with no translation stays English, but about him
     if (cache.size > 5000) cache.clear();
     cache.set(s, t);
     if (t !== s) outputs.add(t);
     return t;
   }
   function setLang(l) { lang = dicts[l] || l === 'en' ? l : 'en'; cache.clear(); misses.clear(); }
+  function setSex(x) { const n = x === 'man' ? 'man' : 'woman'; if (n !== sex) { sex = n; cache.clear(); outputs.clear(); } }
+  const active = () => lang !== 'en' || sex === 'man';
 
   // ---- the page: translate every English text that appears, except what the player or the model wrote ----
   const SKIP = 'textarea,input,script,style,[data-notr],.msg,#say,.lyra span,.item .t,datalist';
   const ATTRS = ['placeholder', 'title', 'aria-label'];
   function translateTree(node) {
-    if (lang === 'en') return;
+    if (!active()) return;
     if (node.nodeType === 3) {
       const el = node.parentElement;
       if (!el || (el.closest(SKIP) && !el.closest('[data-tr]'))) return;
@@ -170,7 +223,7 @@
     if (typeof MutationObserver === 'undefined') return;
     translateTree(rootEl);
     new MutationObserver(list => {
-      if (lang === 'en') return;
+      if (!active()) return;
       for (const m of list) {
         if (m.type === 'characterData') translateTree(m.target);
         else for (const n of m.addedNodes) translateTree(n);
@@ -179,8 +232,10 @@
   }
 
   const api = {
-    add, tr, setLang, watch, pluralIndex,
+    add, tr, setLang, setSex, watch, pluralIndex, enMale,
     get lang() { return lang; },
+    get sex() { return sex; },
+    males,
     langs: () => ['en'].concat(Object.keys(dicts)),
     NAMES, CHAT, misses, dicts,
   };
@@ -2378,6 +2433,519 @@ I18N.add('ru', {
 // 0.16.3: her outfit picture at full size
 I18N.add('ru', { "tap outside the picture or ✕ to close": "коснись вне картинки или ✕, чтобы закрыть" });
 
+// 0.17.0: hull classes, room slots, live time
+I18N.add('ru', {
+"New hull: {x} ({x}). Systems up to level {#n}, room for {#n} fitted rooms; your rooms, things and levels moved aboard.": "Новый корпус: {x} ({x}). Системы до уровня {n}, место для {n} комнат; комнаты, вещи и уровни переехали с тобой.",
+"Taken down: {x}, {#n} cr back.": "Демонтировано: {x}, возвращено {n} кр.",
+"Hull: {x} ({x}) · systems up to level {#n} · rooms {#n}/{#n}": "Корпус: {x} ({x}) · системы до уровня {n} · комнаты {n}/{n}",
+"Buy a {x} hull ({x})": "Купить корпус {x} ({x})",
+"{#n} cr (old hull counts {#n}) · levels up to {#n} · {#n} rooms · hull +{#n} · hold +{#n}": "{n} кр (старый корпус зачтён за {n}) · уровни до {n} · комнат: {n} · корпус +{n} · трюм +{n}",
+"Fitted here, paid in credits.": "Устанавливают здесь, за кредиты.",
+"a bigger hull is needed": "нужен корпус побольше",
+"slots {#n}/{#n} on the {x}": "слоты {n}/{n} на корабле {x}",
+"Take a room down": "Демонтировать комнату",
+"(half the price back)": "(возвращают половину цены)",
+"Sure? {x}": "Точно? {x}",
+"tap again to take it down": "нажми ещё раз, чтобы демонтировать",
+"{#n} cr back": "вернут {n} кр",
+"Hull class": "Класс корпуса",
+"Time played (live)": "Сыграно (реальное время)",
+"{#n} h {#n} min": "{n} ч {n} мин",
+"Scout": "Разведчик",
+"Prospector": "Старатель",
+"Hauler": "Грузовик",
+"Frigate": "Фрегат",
+"Cruiser": "Крейсер",
+"The {x} takes {#n} levels: a bigger hull is needed for more.": "{x} держит {n} уровней: для большего нужен корпус побольше.",
+"No free room on the {x} ({#n}/{#n}): take a room down or move to a bigger hull.": "На корабле {x} нет свободного места ({n}/{n}): демонтируй комнату или перейди на корпус побольше.",
+"You already fly the biggest hull.": "У тебя уже самый большой корпус.",
+"Hulls are sold at a station.": "Корпуса продают на станции.",
+"Rooms are refitted at a station.": "Комнаты переоборудуют на станции.",
+"Not while you are using it.": "Не пока вы ею пользуетесь.",
+"That room is not on board.": "Такой комнаты на борту нет."
+});
+I18N.add('ru', {
+"next gun: {x}, {#n} damage": "следующее орудие: {x}, урон {n}",
+"faster drilling each level; +1 ore per cycle from level 3, +2 from level 7": "быстрее бурение с каждым уровнем; +1 руды за цикл с уровня 3, +2 с уровня 7",
+"{#n} cr · levels up to {#n} · {#n} rooms · hull +{#n} · hold +{#n}": "{n} кр · уровни до {n} · комнат: {n} · корпус +{n} · трюм +{n}"
+});
+I18N.add('ru', {
+"twin plasma lance": "сдвоенное плазменное копьё",
+"rail driver": "рельсотрон",
+"heavy rail driver": "тяжёлый рельсотрон",
+"ion cannon": "ионная пушка",
+"heavy ion cannon": "тяжёлая ионная пушка",
+"fusion lance": "термоядерное копьё",
+"nova lance": "копьё «Нова»"
+});
+
+// 0.17.1: threat, difficulty, the danger warning
+I18N.add('ru', {
+"⚠ {x}: ~{#n}% of fights lost": "⚠ {x}: ~{n}% боёв проиграно",
+"risky": "рискованно",
+"dangerous": "опасно",
+"deadly": "смертельно",
+"⚠ Pirates here are {x} for this ship: about {#n}% of fights lost.": "⚠ Пираты здесь для этого корабля — {x}: примерно {n}% боёв проиграно.",
+"Difficulty": "Сложность",
+"Easy": "Лёгкая",
+"Normal": "Нормальная",
+"Hard": "Тяжёлая",
+"pirates are softer: ~5% of fights lost": "пираты слабее: ~5% боёв проиграно",
+"about 1 fight in 8 lost at your level": "на своём уровне проигрываешь примерно 1 бой из 8",
+"about half lost to the auto-fight; your choices decide": "автобой проигрывает примерно половину; решают твои решения",
+"Only how strong pirates are. Change it any time (not mid-fight).": "Меняет только силу пиратов. Можно менять когда угодно (не посреди боя).",
+"Not in the middle of a fight.": "Не посреди боя.",
+"Unknown difficulty.": "Неизвестная сложность."
+});
+I18N.add('ru', {"company quota {#n} cr a week": "квота компании {n} кр в неделю"});
+
+// 0.17.0a: the specialist bay, the refinery, the armoury
+I18N.add('ru', {
+"Specialist bay": "Бокс специалиста",
+"her own workplace for her trade: her role skills count +10 in use; work there together to train them": "её собственное рабочее место по специальности: навыки её роли в деле +10; работайте там вместе, чтобы их тренировать",
+"Ore refinery": "Переработка руды",
+"ore is cleaned aboard before it is sold: every ore sells 15% higher": "руду очищают на борту перед продажей: любая руда дороже на 15%",
+"Armoury": "Оружейная",
+"racks and a suit locker: one more kit pocket on foot, kits cost a fifth less": "стойки и шкаф для скафандров: ещё один карман для наборов в бою пешком, наборы на пятую часть дешевле",
+"Work in her bay together": "Поработать вместе в её боксе",
+"trains her role skills": "тренирует навыки её роли",
+"specialist bay": "бокс специалиста",
+"ore refinery": "переработка руды",
+"armoury": "оружейная"
+});
+
+// 0.17.3: the ambush and the hunter
+I18N.add('ru', {
+"⚠ A pirate hunter, {x}, has put a price on your ship. They hunt in the deeper sectors.": "⚠ Пиратский охотник {x} назначил цену за твой корабль. Охотится в глубоких секторах.",
+"The hunter {x} is beaten: +{#n} cr bounty.": "Охотник {x} побеждён: награда +{n} кр.",
+"{x}, the hunter who put a price on our ship, comes out of the dark while we drill ({x}).": "{x}, охотник, назначивший цену за наш корабль, выныривает из темноты, пока мы бурим ({x}).",
+"{x}, the hunter who put a price on our ship, comes out of the dark ({x}).": "{x}, охотник, назначивший цену за наш корабль, выныривает из темноты ({x}).",
+"They remember every time we got away.": "Они помнят каждый раз, когда мы ушли.",
+"The drilling gave us away: a {x} comes in fast while we are clamped to the rock ({x}).": "Бурение нас выдало: {x} быстро заходит, пока мы сцеплены со скалой ({x}).",
+"{x} is beaten. The bounty on them: +{#n} credits.": "{x} побеждён. Награда за голову: +{n} кредитов.",
+"{x} breaks off, hurt and angry: they will be back.": "{x} отступает, раненый и злой: ещё вернётся.",
+"{x} will be back for more.": "{x} ещё вернётся.",
+"{x}'s ship": "корабль {x}"
+});
+I18N.add('ru', {"The hunter {x} lost your trail.": "Охотник {x} потерял твой след."});
+
+// 0.17.4: loot — rarity, compare, break down
+I18N.add('ru', {
+ "▲ better": "▲ лучше",
+ "▼ worse": "▼ хуже",
+ "⇅ mixed": "⇅ по-разному",
+ "Break down": "Разобрать",
+ "Tap again to break down": "Ещё раз — разобрать",
+ "+{#n} scrap": "+{n} лома",
+ "✦ A {x} find ({x}): {x}": "✦ Находка, {x} ({x}): {x}",
+ "Broken down: {x} → {#n} scrap.": "Разобрано: {x} → {n} лома.",
+ "That is not something to break down.": "Это не то, что можно разобрать.",
+ "No room in the hold for the scrap.": "В трюме нет места для лома.",
+ "Armour +{#n}": "Броня +{n}",
+ "Armour −{#n}": "Броня −{n}",
+ "Power +{#n}": "Сила +{n}",
+ "Power −{#n}": "Сила −{n}",
+ "Dodge +{#n}": "Уклонение +{n}",
+ "Dodge −{#n}": "Уклонение −{n}",
+ "Air +{#n}": "Воздух +{n}",
+ "Air −{#n}": "Воздух −{n}",
+ "Piloting +{#n}": "Пилотирование +{n}",
+ "Piloting −{#n}": "Пилотирование −{n}",
+ "Combat +{#n}": "Бой +{n}",
+ "Combat −{#n}": "Бой −{n}",
+ "Engineering +{#n}": "Инженерия +{n}",
+ "Engineering −{#n}": "Инженерия −{n}",
+ "Survey +{#n}": "Разведка +{n}",
+ "Survey −{#n}": "Разведка −{n}",
+ "Speechcraft +{#n}": "Красноречие +{n}",
+ "Speechcraft −{#n}": "Красноречие −{n}"
+});
+
+// 0.17.4b: ship modules
+I18N.add('ru', {
+ "Modules": "Модули",
+ "No ship modules yet. They turn up in wrecks and on pirate ships beyond the home sector.": "Модулей для корабля пока нет. Они попадаются в обломках и на пиратских кораблях за пределами родного сектора.",
+ "Module slots by hull class: {x} has {#n}.": "Слоты модулей зависят от класса корпуса: у «{x}» их {n}.",
+ "fitted": "установлен",
+ "Remove": "Снять",
+ "Fit": "Установить",
+ "✦ a new effect": "✦ новый эффект",
+ "Module fitted: {x}": "Модуль установлен: {x}",
+ "Module removed: {x}": "Модуль снят: {x}",
+ "Shield booster": "Усилитель щитов",
+ "Armour plating": "Бронеплиты",
+ "Weapon coupler": "Оружейный соединитель",
+ "Efficient thruster": "Экономичный двигатель",
+ "Drill governor": "Регулятор бура",
+ "Sensor array": "Сенсорная решётка",
+ "Stronger shields in a ship fight.": "Крепче щиты в бою кораблей.",
+ "More hull.": "Больше корпуса.",
+ "More damage from the ship gun.": "Больше урона от пушки корабля.",
+ "Less fuel for every flight.": "Меньше топлива на каждый полёт.",
+ "Faster drilling.": "Быстрее бурение.",
+ "The fog lifts further around the ship.": "Туман рассеивается дальше вокруг корабля.",
+ "Shields +{#n}": "Щиты +{n}",
+ "Hull +{#n}": "Корпус +{n}",
+ "Weapon damage +{#n}": "Урон оружия +{n}",
+ "Fuel use −{#n}%": "Расход топлива −{n}%",
+ "Drill time −{#n}%": "Время бурения −{n}%",
+ "Sensor range +{#n}": "Дальность сенсоров +{n}",
+ "No such module.": "Такого модуля нет.",
+ "No such module fitted.": "Такой модуль не установлен.",
+ "All {#n} module slots are taken: remove one first (a bigger hull has more).": "Все слоты модулей ({n}) заняты: сначала сними один (у большего корпуса их больше).",
+ "A ship module is for the ship.": "Модуль — для корабля."
+});
+I18N.add('ru', {"Spare modules: {#n}/{#n}.": "Запасных модулей: {n}/{n}.", "The module rack is full ({#n}): fit, sell or break one down first.": "Стойка для модулей полна ({n}): сначала установи, продай или разбери один."});
+
+// 0.17.5: the dream account (owner 06.12: not a pension)
+I18N.add('ru', {
+ "free of the company": "свободен от компании",
+ "{#n}/{#n} cr · {#n}%": "{n}/{n} кр · {n}%",
+ "Saved {#n} of {#n} cr.": "Отложено {n} из {n} кр.",
+ "Taking credits back early costs a {#n}% fee.": "Забрать кредиты раньше — комиссия {n}%.",
+ "Put {#n} cr aside": "Отложить {n} кр",
+ "Put all spare aside": "Отложить всё свободное",
+ "{#n} cr spare": "{n} кр свободно",
+ "Take 1000 cr back": "Забрать 1000 кр",
+ "you get {#n} cr": "получишь {n} кр",
+ "tap again: leave the company for good": "ещё раз — уйти из компании навсегда",
+ "the goal is saved": "цель набрана",
+ "{#n} credits still to put aside.": "Ещё нужно отложить {n} кредитов.",
+ "Clear the quota debt first.": "Сначала погаси долг по квоте.",
+ "At a station.": "На станции.",
+ "The account is empty.": "Счёт пуст.",
+ "Nothing to spare: the account keeps {#n} credits for fuel and what the quota is owed.": "Нет свободных: на счёте остаются {n} кредитов на топливо и долг по квоте.",
+ "{#n} game days, {#n} cr earned, {#n} trips, a {x} under you.": "{n} игровых дней, заработано {n} кр, {n} рейсов, под тобой — {x}.",
+ "The company has no more claim on you; the ship flies on.": "У компании больше нет на тебя прав; корабль летит дальше.",
+ "Dream account": "Счёт на свою мечту",
+ "Living the dream": "Живёшь своей мечтой",
+ "You left the company's books for good to go after your own dream.": "Ты навсегда вышел из книг компании, чтобы идти за своей мечтой.",
+ "The ship is still yours: fly where you like, for yourselves now.": "Корабль по-прежнему твой: летайте куда хотите — теперь для себя.",
+ "With the goal saved and no quota debt you can leave the company for your dream: the game goes on afterwards.": "Когда сумма набрана и долга по квоте нет, можно уйти из компании за своей мечтой: игра после этого продолжается.",
+ "Leave for your dream": "Уйти за мечтой",
+ "You already left the company.": "Ты уже ушёл из компании.",
+ "Put aside {#n} cr for your dream: {#n}% of the goal.": "Отложено {n} кр на мечту: {n}% цели.",
+ "Took {#n} cr back from the dream account: you got {#n} cr, the company kept {#n}.": "Забрано {n} кр со счёта на мечту: получено {n} кр, компания оставила себе {n}.",
+ "Dream account: {#n}% of the goal.": "Счёт на мечту: {n}% цели.",
+ "The dream account is full: you can leave the company for your dream whenever you choose (Station → Dream account).": "Счёт на мечту полон: можешь уйти из компании за своей мечтой, когда захочешь (Станция → Счёт на свою мечту).",
+ "You left the company for your dream.": "Ты ушёл из компании за своей мечтой."
+});
+I18N.add('ru', {"No credits for repairs: the company patched {#n} hull points and booked {#n} cr on your quota debt.": "Нет кредитов на ремонт: компания залатала {n} ед. корпуса и записала {n} кр в твой долг по квоте."});
+// 0.17.6 time together
+I18N.add('ru', {
+  'Next stage:': 'Следующая стадия:',
+  'trust {a}/{c}': 'доверие {a}/{c}',
+  'needs ~{n} h more of time together': 'ещё ~{n} ч вместе',
+  'needs ~{n} min more of time together': 'ещё ~{n} мин вместе',
+});
+// 0.17.7 companion presets
+I18N.add('ru', {
+  "Ready companions (load one into the form, then Save)": "Готовые компаньоны (загрузи в форму, потом «Сохранить»)",
+  "Load into the form": "Загрузить в форму",
+  "{x} loaded into the form. Tap Save to keep her. Her picture: draw a new face below. For a fresh start, clear the memory after saving.": "{x} — в форме. Нажми «Сохранить», чтобы оставить. Её портрет: нарисуй новое лицо ниже. Для чистого старта после сохранения очисти память.",
+  "Lyra · curious geek": "Лира · любопытная гиковка",
+  "Zoya · chaotic sunshine (18)": "Зоя · хаотичное солнышко (18)",
+  "Vera · stoic ex-soldier": "Вера · сдержанная бывшая военная",
+  "Mira · warm medic": "Мира · тёплая медичка",
+  "Rin · cynical fixer": "Рин · циничная делячка",
+});
+I18N.add('ru', {
+  "{x} loaded into the form. Tap Save to keep her: her picture comes with her. For a fresh start, clear the memory after saving.": "{x} — в форме. Нажми «Сохранить», чтобы оставить: её портрет добавится вместе с ней. Для чистого старта после сохранения очисти память.",
+  "Saved. Her picture is in use.": "Сохранено. Её портрет уже в игре.",
+});
+I18N.add('ru', {"The companion is": "Компаньон —"});
+
+// 0.17.8: lines for a male companion (the key is the usual English line, written for her); laid over the lines above when the companion is a man
+I18N.add('ru@m', {
+  "{name} refused this risk: overrules her": "{name} отказался от этого риска: это пойти против него",
+  "Toys for her drones.": "Игрушки для его дронов.",
+  "Rare record. She would love it.": "Редкая пластинка. Ему бы понравился.",
+  "Her help grows with trust and energy and drops with stress. Rest and gifts help; hazards and tows hurt.": "Его помощь растёт с доверием и энергией и падает от стресса. Отдых и подарки помогают; опасности и буксир вредят.",
+  "her idea": "его идея",
+  "{name} would choose this": "{name} выбрал бы это",
+  "real numbers since the last report, and what she makes of them": "реальные цифры с прошлого отчёта и что он о них думает",
+  "{w} (asked)": "{w} (просил)",
+  "Refused: {what}": "Отказал: {what}",
+  "drilling a cracked rock now overrules her: no drone cover, trust drops": "бурить треснувшую глыбу сейчас — пойти против него: без прикрытия дронов, доверие падает",
+  "Say hi to {name}. She sees the ship's state and remembers what you talk about.": "Поздоровайся с {name}. Он видит состояние корабля и помнит, о чём вы говорите.",
+  "ore:crystal — for her drone prototype": "ore:crystal — для его прототипа дрона",
+  "Let her react to big events on her own (costs a little)": "Пусть сам реагирует на крупные события (стоит немного)",
+  "Show dice rolls in chat (🎲 line when she decides on your attempt)": "Показывать броски кубика в чате (строка 🎲, когда он решает насчёт твоей попытки)",
+  "you relied on her drones and they saved the ship": "его дроны спасли корабль",
+  "you appreciated what she did": "благодарность за его работу",
+  "you took her advice and said so": "его совет принят, и это сказано вслух",
+  "{name} wanted: {opt}": "{name} хотел: {opt}",
+  "a gift for her": "подарок для него",
+  "You overruled {name}: no drone cover": "{name}: решение вопреки его отказу, без прикрытия дронов",
+  "{name} warned you": "{name} предупреждал",
+  "You gave {name}: {item} — what she asked for.": "Подарок для {name}: {item} — именно то, что он просил.",
+  "{name} would choose: {opt}.": "{name} выбрал бы: {opt}.",
+  "{name} would choose: {opt} (insists).": "{name} выбрал бы: {opt} (настаивает).",
+  "hull damage; win: loot; lose ~{#p}: boarded, cargo and credits, {name} gets hurt; otherwise both ships pull apart": "урон корпусу; победа: добыча; поражение ~{p}: абордаж, груз и кредиты, {name} ранен; иначе корабли расходятся",
+  "{name}'s drones find salvage: +{#n} credits.": "{name} и его дроны находят добычу: +{n} кр.",
+  "{name} wanted: {opt}.": "{name} хотел: {opt}.",
+  "{name} wanted: {opt}. affinity {#d}": "{name} хотел: {opt}. симпатия {d}",
+  "{name} is hurt: her energy stays low for a while.": "{name} ранен: его энергия какое-то время будет низкой.",
+  "her next scan finds a deeper weak spot (×2)": "его следующий скан найдёт уязвимость глубже (×2)",
+  "Patched! Hold her steady.": "Залатал! Держи ровно.",
+  "Opening! Got them again!": "Есть шанс! Достал их ещё раз!",
+  "Her wishes: done {#a}, ignored {#b}, said no {#c}": "Его желания: выполнено {a}, проигнорировано {b}, отказано {c}",
+  "Overruled her refusal: {#n}": "Решений вопреки его отказу: {n}",
+  "Hers": "Его",
+  "Nothing of hers yet. Gifts she keeps show up here.": "Его вещей пока нет. Подарки, которые он оставит себе, появятся здесь.",
+  "What she was given and kept. Her things are hers: they cannot be sold.": "Что ему подарили и что он оставил себе. Его вещи — его: продать их нельзя.",
+  "That is hers. It cannot be sold.": "Это его вещь. Продать нельзя.",
+  "e.g. a glowing pendant for her": "напр. светящийся кулон для него",
+  "@@(her help)": "(его помощь)",
+  "{name} gave it back: {item} — too intimate for now.": "{name} вернул: {item} — пока слишком интимно.",
+  "She gave it back: {item}.": "Он вернул: {item}.",
+  "not her style": "не его стиль",
+  "She has nothing to wear from you yet. What you give her, she decides about herself.": "От тебя он ещё ничего не носит. Что надевать из подаренного — решает сам.",
+  "in danger: her work suit shows": "в опасности: виден его рабочий костюм",
+  "her work suit": "его рабочий костюм",
+  "{name} put on {item}.": "{name} надел: {item}.",
+  "She put it on.": "Он сразу надел.",
+  "She kept it for later.": "Он оставил на потом.",
+  "She kept it, not her style.": "Он оставил себе, но это не его стиль.",
+  "{line} · she puts on {item}": "{line} · он надевает: {item}",
+  "What she wears is her choice.": "Что он носит — его выбор.",
+  "She is already wearing it.": "Он уже это носит.",
+  "Your appearance (she sees it; later also for pictures)": "Твоя внешность (её видит он; позже — и для картинок)",
+  "she puts on {item}": "он надевает: {item}",
+  "Her adult side (18+): what she likes (+) and her limits (never)": "Его взрослая сторона (18+): что ему нравится (+) и его границы (никогда)",
+  "{name} gave it back: {item} — past her limits ({l}).": "{name} вернул: {item} — это за его границами ({l}).",
+  "{name}: that is past her limits ({l}) — no": "{name}: это за его границами ({l}) — нет",
+  "{name} changed into {list}.": "{name} переоделся: {list}.",
+  "her cabin": "его каюта",
+  "Her cabin": "Его каюта",
+  "Fix her drones together": "Чинить его дронов вместе",
+  "fix her drones together": "чинить его дронов",
+  "Time together: it costs game time; she can say no": "Время вместе: стоит игрового времени; он может отказаться",
+  "{#p} she joins": "{p} что он согласится",
+  "she loves this": "он это любит",
+  "{name} went along, half-hearted": "{name} согласился без особого желания",
+  "Her space: only when she invites you.": "Его пространство: только когда он пригласит.",
+  "@@(loves it)": "(он это любит)",
+  "Tend her wound": "Обработать его рану",
+  "tend her wound": "забота о его ране",
+  "her injury heals twice as fast; tend her wound": "его рана заживает вдвое быстрее; забота о ране",
+  "She is not hurt.": "Он не ранен.",
+  "{name} won": "{name} выиграл",
+  "Score {#a}:{#b} (you : her)": "Счёт {a}:{b} (ты : он)",
+  "Her drone skill": "Его навык дронов",
+  "left in the middle: her win": "брошено посреди игры: его победа",
+  "Not with her wound.": "Не с его раной.",
+  "She is asleep.": "Он спит.",
+  "She says you have had enough for now.": "Он говорит, что тебе на сегодня хватит.",
+  "her own drone (her help +0.03 for good)": "его собственный дрон (его помощь +0.03 навсегда)",
+  "{name} is merry": "{name} весел",
+  "{name} is drunk": "{name} пьян",
+  "{name} is wasted": "{name} совсем пьян",
+  "merry": "весел",
+  "drunk": "пьян",
+  "very drunk": "совсем пьян",
+  "🎲 {what}: not like this — she has had too much to drink (no roll)": "🎲 {what}: не так — он слишком много выпил (без броска)",
+  "Give her a massage": "Сделать ему массаж",
+  "Her cabin: only when she invites you in.": "Его каюта: только когда он пригласит.",
+  "Past her limits ({t}): always a no.": "За его границами ({t}): всегда нет.",
+  "She is hurt: not now.": "Он ранен: не сейчас.",
+  "Her cabin is open to you.": "Его каюта открыта для тебя.",
+  "{name} asks you to share her cabin": "{name} зовёт тебя жить в его каюте",
+  "{name} moved back into her own cabin": "{name} вернулся в свою каюту",
+  "the first time she let you into her cabin": "первый раз, когда он впустил тебя в свою каюту",
+  "come to her cabin": "прийти к нём в каюту",
+  "She invited you in: open until the end of the day.": "Он пригласил тебя: открыто до конца дня.",
+  "Closed: her space.": "Закрыто: его пространство.",
+  "her own wish: no roll": "его собственное желание: без броска",
+  "{#p} she says yes": "{p} что он согласится",
+  "she decides (dice)": "решает он (кубик)",
+  "{name} asks you to move into her cabin (Interior → her cabin).": "{name} зовёт тебя жить в его каюте (Интерьер → его каюта).",
+  "{name} moved back into her own cabin.": "{name} вернулся в свою каюту.",
+  "Sets trust, affinity and intimacy to 100 (devoted), rests her and opens her cabin for today. The save is marked as a test save for good.": "Ставит доверие, симпатию и близость на 100 («преданные»), даёт ему отдохнуть и открывает его каюту на сегодня. Сейв навсегда помечается как тестовый.",
+  "Told you it came out well.": "Говорил же, вышло хорошо.",
+  "She refuses to fly to a cracked rock right now; you can fly there yourself.": "Он сейчас отказывается лететь к треснувшей скале; туда можно полететь самому.",
+  "Something at the edge of sensor range. Her drone can try to identify it from here, or fly closer.": "Что-то на границе действия сенсоров. Его дрон может попробовать распознать это отсюда, или подлетите ближе.",
+  "Ask her to probe it": "Попросить его исследовать",
+  "Send her drones in first": "Сначала послать его дронов",
+  "Her drone is probing the signature": "Его дрон исследует сигнатуру",
+  "Her drones are inside the wreck": "Его дроны внутри обломков",
+  "🎲 Her drone identified it (d20 {#a} + {#b} vs {#c}): a wreck, the {x}.": "🎲 Его дрон распознал (d20 {a} + {b} против {c}): обломки корабля «{x}».",
+  "🎲 Her drone identified it (d20 {#a} + {#b} vs {#c}): a debris field.": "🎲 Его дрон распознал (d20 {a} + {b} против {c}): поле обломков.",
+  "🎲 Her drone lost the signal: d20 {#a} + {#b} vs {#c}.": "🎲 Его дрон потерял сигнал: d20 {a} + {b} против {c}.",
+  "Her drones went through the wreck: the reactor holds a power cell.": "Его дроны прошли обломки: в реакторе есть силовой элемент.",
+  "Her drones went through the wreck: the reactor is a melted shell.": "Его дроны прошли обломки: реактор — оплавленная оболочка.",
+  "Her drones went through the wreck: the reactor holds a power cell; the bridge has charts.": "Его дроны прошли обломки: в реакторе есть силовой элемент; на мостике есть карты.",
+  "Her drones went through the wreck: the reactor is a melted shell; the bridge has charts.": "Его дроны прошли обломки: реактор — оплавленная оболочка; на мостике есть карты.",
+  "Her drones have been through it already.": "Его дроны уже всё здесь прошли.",
+  "🎲 {what}: her own idea — no roll": "🎲 {what}: его собственная идея — без броска",
+  "🎲 {what}: what she wanted — no roll": "🎲 {what}: то, чего он хотел — без броска",
+  "her idea: she joins": "его идея: он с радостью",
+  "what she wants: she joins": "он этого хочет: согласится",
+  "she steers through a nebula: {#n}% clean": "он ведёт через туманность: {n}% без повреждений",
+  "🎲 Her drone identified it (d20 {#a} + {#b} vs {#c}): an outpost, {x}.": "🎲 Его дрон опознал (d20 {a} + {b} против {c}): аванпост «{x}».",
+  "🎲 She steers through the nebula (d20 {#a} + {#b} vs {#c}): clean.": "🎲 Он ведёт через туманность (d20 {a} + {b} против {c}): чисто.",
+  "🎲 She steers through the nebula (d20 {#a} + {#b} vs {#c}): a discharge hits, hull −{#d}.": "🎲 Он ведёт через туманность (d20 {a} + {b} против {c}): разряд попал, корпус −{d}.",
+  "Her drone identified it: a wreck, the {x}.": "Его дрон распознал: обломки корабля «{x}».",
+  "Her drone identified it: a nebula, {x}.": "Его дрон распознал: туманность «{x}».",
+  "Her drone identified it: an outpost, {x}.": "Его дрон распознал: аванпост «{x}».",
+  "Her drone identified it: a debris field.": "Его дрон распознал: поле обломков.",
+  "Her drone lost the signal.": "Его дрон потерял сигнал.",
+  "@@(her drone)": "(его дрон)",
+  "🎲 {what}: she said no a moment ago — no roll": "🎲 {what}: он только что сказал «нет» — без броска",
+  "your shot and her drones on one spot": "твой выстрел и его дроны в одну точку",
+  "@@(her scan)": "(его скан)",
+  "@@(her drones)": "(его дроны)",
+  "{name} got better in this fight: Drones {#n}.": "{name} стал ловчее в этом бою: Дроны {n}.",
+  "{name} got better in this fight: Tech {#n}.": "{name} стал ловчее в этом бою: Техника {n}.",
+  "Her: cut the panel": "Он: обесточить панель",
+  "Her: find a safe way": "Он: найти безопасный путь",
+  "Her: cross the breach": "Он: проскочить пробоину",
+  "Her: smother the fire": "Он: потушить огонь",
+  "Her: force the door": "Он: выломать дверь",
+  "she takes the risk": "рискует он",
+  "she comes to you": "он приходит к тебе",
+  "Carry her": "Нести его",
+  "you carry her": "ты несёшь его",
+  "she is down": "он без сознания",
+  "Her drone maps the rooms next door: {list}.": "Его дрон осматривает соседние помещения: {list}.",
+  "Her drone loses its way in the dark.": "Его дрон теряется в темноте.",
+  "she carried you out": "он вынес тебя",
+  "you carried her out": "ты выносишь его на руках",
+  "Her air runs short on the way.": "По дороге ему не хватает воздуха.",
+  "{name} is hurt.": "{name} ранен.",
+  "her drones mask you": "его дроны маскируют вас",
+  "Her drone identified it: a pirate lair, {x}.": "Его дрон опознал: пиратское логово «{x}».",
+  "her idea: no roll": "его идея: без броска",
+  "Autopilot (her idea): {x}": "Автопилот (его идея): {x}",
+  "Her idea is no longer on the table.": "Его идея уже неактуальна.",
+  "Come with her: {x}": "Пойти с нём: {x}",
+  "her invitation: no roll": "его приглашение: без броска",
+  "Her invitation is no longer on the table.": "Его приглашение уже неактуально.",
+  "Nothing she suggested is on the table.": "Сейчас он ничего не предлагал.",
+  "She tries things on for you": "Он примеряет для тебя",
+  "She has nothing like that to try on (a gift, or something you made her).": "Ему нечего примерить (нужен подарок или что-то, сделанное тобой для него).",
+  "she tries on: {x}": "он примеряет: {x}",
+  "the first time she tried things on for you": "первый раз, когда он примерял для тебя",
+  "her boots": "его ботинки",
+  "her top": "его верх",
+  "her trousers": "его брюки",
+  "her underwear": "его бельё",
+  "Her look": "Его облик",
+  "Looks: her body and face (for her pictures, and she knows it)": "Внешность: тело и лицо (для его картинок, и он это знает)",
+  "Her built-in picture.": "Его встроенная картинка.",
+  "Her picture, made in this browser.": "Его картинка, сделанная в этом браузере.",
+  "All her pictures start from it. Edit her looks and make new variants any time; older ones stay in the archive. Pictures stay in this browser, never in the save.": "Все его картинки начинаются с него. Меняй внешность и делай новые варианты когда угодно; старые остаются в архиве. Картинки хранятся в этом браузере, никогда в сейве.",
+  "Picked. This is her picture now.": "Выбрано. Теперь это его картинка.",
+  "This picture is hers again.": "Эта картинка снова его.",
+  "Describe her looks first.": "Сначала опиши его внешность.",
+  "Her looks must describe an adult.": "Внешность должен описывать взрослую.",
+  "Picture model (her avatar)": "Модель картинок (его аватар)",
+  "Drawing her outfit…": "Рисую его образ…",
+  "Her outfit is drawn when it changes.": "Образ рисуется, когда он переодевается.",
+  "Shown in her reference picture.": "Показано на его эталонной картинке.",
+  "Her pictures": "Его картинки",
+  "Free, drawn by your PC's video card: a picture takes from seconds to minutes. To keep her face in new clothes the model must take a reference picture (Flux Kontext, Qwen Image Edit); a plain model draws only the four variants, not her outfits. From the website on a phone use KoboldCpp's https tunnel address (Remote Tunnel): a browser does not let an https page reach a plain http address.": "Бесплатно, рисует видеокарта твоего ПК: картинка занимает от секунд до минут. Чтобы в новой одежде оставалось его лицо, модель должен принимать картинку-образец (Flux Kontext, Qwen Image Edit); обычная модель рисует только четыре варианта, но не образы. С сайта на телефоне укажи https-адрес туннеля KoboldCpp (Remote Tunnel): браузер не пускает https-страницу на обычный http-адрес.",
+  "Pictures need OpenRouter or KoboldCpp (Settings → Companion AI → Her pictures).": "Для картинок нужен OpenRouter или KoboldCpp (Настройки → ИИ компаньона → Его картинки).",
+  "Her outfit is not drawn: see Settings → Companion AI → Her pictures.": "Образ не нарисован: см. Настройки → ИИ компаньона → Его картинки.",
+  "Pictures need OpenRouter, ComfyUI or KoboldCpp (Settings → Companion AI → Her pictures).": "Для картинок нужен OpenRouter, ComfyUI или KoboldCpp (Настройки → ИИ компаньона → Его картинки).",
+  "Her reference picture could not be read.": "Не удалось прочитать его эталонную картинку.",
+  "18+ · drawn on your PC from her picture · not kept": "18+ · рисует твой ПК с его картинки · не сохраняется",
+  "Her card needs an adult age.": "В его карточке должен быть взрослый возраст.",
+  "🎲 {what}: she already said yes — no roll": "🎲 {what}: он уже сказал «да» — без броска",
+  "Dressing her in the bikini on your PC…": "Одеваю его в бикини на твоём ПК…",
+  "Is it the same woman? Use this face, or dress her again.": "Это тот же мужчина? Возьми это лицо или одень ещё раз.",
+  "her picture": "его картинка",
+  "‹ Back to her look": "‹ Назад к его виду",
+  "No looks yet: they are drawn when she wears something new and her window shows it.": "Образов пока нет: они рисуются, когда он надевает что-то новое и его окно это показывает.",
+  "While the game is open, your PC draws the looks she is likely to wear next. Any picture you ask for goes first.": "Пока игра открыта, твой ПК рисует образы, которые он, вероятно, наденет дальше. Любая картинка, которую ты просишь сам, идёт первой.",
+  "A picture of what is going on now: the place, the time, her clothes and mood come from the game. The photo changes nothing in the game.": "Снимок того, что происходит сейчас: место, время, его одежда и настроение берутся из игры. Фото ничего не меняет в игре.",
+  "only her": "только он",
+  "her and the captain": "он и капитан",
+  "only what the game has now (her clothes, strip Speed, an intimate moment); drawn on your PC only": "только то, что сейчас есть в игре (его одежда, стрип-Спид, интимный момент); рисует только твой ПК",
+  "Her pictures are still loading.": "Его картинки ещё загружаются.",
+  "She has no picture yet: make one first (Comms → Character → Her picture).": "У него ещё нет картинки: сначала сделай её (Связь → Персонаж → Его картинка).",
+  "This KoboldCpp preset cannot keep her face: pick one that takes a reference.": "Этот пресет KoboldCpp не удержит его лицо: выбери тот, что берёт референс.",
+  "She said no a moment ago.": "Он только что сказал «нет».",
+  "Not like this: she has had too much to drink.": "Не так: он слишком много выпил.",
+  "she already said yes — no roll": "он уже сказал «да» — без броска",
+  "her bra": "его бра",
+  "her panties": "его трусики",
+  "She is wearing it now.": "Он сейчас это носит.",
+  "In danger: her work suit shows.": "Опасность: виден его рабочий костюм.",
+  "Thrown away: {x}. She changed back into her usual clothes.": "Выброшено: {x}. Он переоделся в своё обычное.",
+  "Thrown away: {x}. She changed into {y}.": "Выброшено: {x}. Он переоделся в {y}.",
+  "Thrown away: {x}. She changed out of it.": "Выброшено: {x}. Он это снял.",
+  "She is not wearing that.": "Он этого не носит.",
+  "{line} · she takes off {item}": "{line} · он снимает: {item}",
+  "{name}: undressing is past her limits — no": "{name}: раздеваться — за его пределами, нет",
+  "hold {#a}/{#b} · mine {#c} · hers {#d}": "трюм {a}/{b} · моё {c} · его {d}",
+  "you {#a} on · her {#b} on": "на тебе {a} · на нём {b}",
+  "{x} put on {y}.": "{x} надел: {y}.",
+  "{x} took off {y}.": "{x} снял: {y}.",
+  "the workbench, repairs (cheaper at a station, the patch and her repairs in a ship fight), wrecks, consoles, medkits and grenades": "верстак, ремонт (дешевле на станции, заплатка и его ремонт в бою кораблей), обломки, пульты, аптечки и гранаты",
+  "Her skills": "Его навыки",
+  "{name} got better: Drones {#n}.": "{name} стал искуснее: Дроны {n}.",
+  "{name} got better: Tech {#n}.": "{name} стал искуснее: Техника {n}.",
+  "Load the model with a context length of {#c} or more: the game sends about 4000 tokens to her each time. With less, or on a slow PC, she does not answer (after {#n} minutes the game gives up and says why).": "Загружай модель с длиной контекста {c} или больше: игра каждый раз шлёт ему около 4000 токенов. С меньшим контекстом или на медленном ПК он не ответит (через {n} мин игра сдастся и скажет почему).",
+  "Up to +12 health in a fight or a wreck; aboard, it halves the time a wound needs, yours or hers.": "До +12 здоровья в бою или на обломке; на борту вдвое сокращает время, нужное ране, твоей или его.",
+  "Medkit on her": "Аптечка ему",
+  "Medkit: her wound is dressed, about {#n} min to heal.": "Аптечка: его рана перевязана, заживёт примерно за {n} мин.",
+  "her energy, best in the morning": "его энергия, лучше всего утром",
+  "eases her stress the most": "сильнее всего снимает его стресс",
+  "a story she keeps in memory": "история, которую он запомнит",
+  "her pace at cards": "его темп в картах",
+  "her energy": "его энергия",
+  "her trust and her Drones": "его доверие и Дроны",
+  "heals her": "лечит его",
+  "her own workplace for her trade: her role skills count +10 in use; work there together to train them": "его собственное рабочее место по специальности: навыки его роли в деле +10; работайте там вместе, чтобы их тренировать",
+  "Work in her bay together": "Поработать вместе в его боксе",
+  "trains her role skills": "тренирует навыки его роли",
+  "{x} loaded into the form. Tap Save to keep her. Her picture: draw a new face below. For a fresh start, clear the memory after saving.": "{x} — в форме. Нажми «Сохранить», чтобы оставить. Его портрет: нарисуй новое лицо ниже. Для чистого старта после сохранения очисти память.",
+  "{x} loaded into the form. Tap Save to keep her: her picture comes with her. For a fresh start, clear the memory after saving.": "{x} — в форме. Нажми «Сохранить», чтобы оставить: его портрет добавится вместе с нём. Для чистого старта после сохранения очисти память.",
+  "Saved. Her picture is in use.": "Сохранено. Его портрет уже в игре.",
+});
+
+// 0.17.8 (step 3): a male companion and womenswear
+I18N.add('ru', {
+  "{x}: that is cut for a woman — he does not wear such things": "{x}: это женская одежда — он такое не носит",
+  "{name} gave it back: {item} — it is cut for a woman.": "{name} вернул: {item} — это женское.",
+  "No one aboard wears that.": "На борту такое никто не носит.",
+});
+// 0.17.8 (step 3b): the male presets
+I18N.add('ru', {
+  "Dex · witty charmer (man)": "Декс · остроумный обаяшка (мужчина)",
+  "Aurel · gentle romantic (man)": "Аурел · нежный романтик (мужчина)",
+  "Viktor · tough protector (man)": "Виктор · жёсткий защитник (мужчина)",
+});
+I18N.add('ru', {
+  "Or describe your own (empty = the bikini)": "Или опиши свой (пусто = бикини)",
+  "Top, e.g. a black sports crop top": "Верх, напр. чёрный спортивный кроп-топ",
+  "Bottom, e.g. grey high-waisted shorts": "Низ, напр. серые шорты с высокой талией",
+  "The reference outfit must be ordinary clothing.": "Одежда для референса должна быть обычной одеждой."
+});
+I18N.add('ru', {
+  "shared moments {#a}/{#b}": "общие моменты {a}/{b}",
+  "moment|danger": "опасность",
+  "moment|care": "забота",
+  "moment|quiet time": "тихое время",
+  "moment|new places": "новые места",
+  "moment|being heard": "услышана",
+  "moment|work together": "общая работа",
+  "moment|closeness": "близость",
+  "moment|open talks": "откровенные разговоры"
+});
+I18N.add('ru@m', {
+  "moment|being heard": "услышан"
+});
+I18N.add('ru', {
+  "today's limit: {x}": "дневной лимит: {x}",
+  "shared moment: {m@moment}": "общий момент: {m}"
+});
+
+I18N.add('ru', {"Go on: listen without a word": "Дальше: молча слушать"});
+
+I18N.add('ru', {"Changes here save by themselves. Only turning 18+ on needs the button.": "Изменения здесь сохраняются сами. Только включение 18+ требует кнопки.", "Adult content: tap Save AI settings to confirm you are 18 or older.": "Контент 18+: нажми «Сохранить настройки ИИ», чтобы подтвердить, что тебе есть 18."});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -4566,3 +5134,514 @@ I18N.add('uk', {
 
 // 0.16.3: her outfit picture at full size
 I18N.add('uk', { "tap outside the picture or ✕ to close": "торкнись поза картинкою або ✕, щоб закрити" });
+
+// 0.17.0: hull classes, room slots, live time
+I18N.add('uk', {
+"New hull: {x} ({x}). Systems up to level {#n}, room for {#n} fitted rooms; your rooms, things and levels moved aboard.": "Новий корпус: {x} ({x}). Системи до рівня {n}, місце для {n} кімнат; кімнати, речі й рівні переїхали з тобою.",
+"Taken down: {x}, {#n} cr back.": "Демонтовано: {x}, повернуто {n} кр.",
+"Hull: {x} ({x}) · systems up to level {#n} · rooms {#n}/{#n}": "Корпус: {x} ({x}) · системи до рівня {n} · кімнати {n}/{n}",
+"Buy a {x} hull ({x})": "Купити корпус {x} ({x})",
+"{#n} cr (old hull counts {#n}) · levels up to {#n} · {#n} rooms · hull +{#n} · hold +{#n}": "{n} кр (старий корпус зараховано за {n}) · рівні до {n} · кімнат: {n} · корпус +{n} · трюм +{n}",
+"Fitted here, paid in credits.": "Встановлюють тут, за кредити.",
+"a bigger hull is needed": "потрібен більший корпус",
+"slots {#n}/{#n} on the {x}": "слоти {n}/{n} на кораблі {x}",
+"Take a room down": "Демонтувати кімнату",
+"(half the price back)": "(повертають половину ціни)",
+"Sure? {x}": "Точно? {x}",
+"tap again to take it down": "торкнись ще раз, щоб демонтувати",
+"{#n} cr back": "повернуть {n} кр",
+"Hull class": "Клас корпусу",
+"Time played (live)": "Зіграно (реальний час)",
+"{#n} h {#n} min": "{n} год {n} хв",
+"Scout": "Розвідник",
+"Prospector": "Старатель",
+"Hauler": "Вантажник",
+"Frigate": "Фрегат",
+"Cruiser": "Крейсер",
+"The {x} takes {#n} levels: a bigger hull is needed for more.": "{x} тримає {n} рівнів: для більшого потрібен більший корпус.",
+"No free room on the {x} ({#n}/{#n}): take a room down or move to a bigger hull.": "На кораблі {x} немає вільного місця ({n}/{n}): демонтуй кімнату або перейди на більший корпус.",
+"You already fly the biggest hull.": "У тебе вже найбільший корпус.",
+"Hulls are sold at a station.": "Корпуси продають на станції.",
+"Rooms are refitted at a station.": "Кімнати переобладнують на станції.",
+"Not while you are using it.": "Не поки ви нею користуєтесь.",
+"That room is not on board.": "Такої кімнати на борту немає."
+});
+I18N.add('uk', {
+"next gun: {x}, {#n} damage": "наступна гармата: {x}, шкода {n}",
+"faster drilling each level; +1 ore per cycle from level 3, +2 from level 7": "швидше буріння з кожним рівнем; +1 руди за цикл з рівня 3, +2 з рівня 7",
+"{#n} cr · levels up to {#n} · {#n} rooms · hull +{#n} · hold +{#n}": "{n} кр · рівні до {n} · кімнат: {n} · корпус +{n} · трюм +{n}"
+});
+I18N.add('uk', {
+"twin plasma lance": "подвійний плазмовий спис",
+"rail driver": "рейкотрон",
+"heavy rail driver": "важкий рейкотрон",
+"ion cannon": "іонна гармата",
+"heavy ion cannon": "важка іонна гармата",
+"fusion lance": "термоядерний спис",
+"nova lance": "спис «Нова»"
+});
+
+// 0.17.1: threat, difficulty, the danger warning
+I18N.add('uk', {
+"⚠ {x}: ~{#n}% of fights lost": "⚠ {x}: ~{n}% боїв програно",
+"risky": "ризиковано",
+"dangerous": "небезпечно",
+"deadly": "смертельно",
+"⚠ Pirates here are {x} for this ship: about {#n}% of fights lost.": "⚠ Пірати тут для цього корабля — {x}: приблизно {n}% боїв програно.",
+"Difficulty": "Складність",
+"Easy": "Легка",
+"Normal": "Нормальна",
+"Hard": "Важка",
+"pirates are softer: ~5% of fights lost": "пірати слабші: ~5% боїв програно",
+"about 1 fight in 8 lost at your level": "на своєму рівні програєш приблизно 1 бій із 8",
+"about half lost to the auto-fight; your choices decide": "автобій програє приблизно половину; вирішують твої рішення",
+"Only how strong pirates are. Change it any time (not mid-fight).": "Змінює лише силу піратів. Можна міняти будь-коли (не посеред бою).",
+"Not in the middle of a fight.": "Не посеред бою.",
+"Unknown difficulty.": "Невідома складність."
+});
+I18N.add('uk', {"company quota {#n} cr a week": "квота компанії {n} кр на тиждень"});
+
+// 0.17.0a: the specialist bay, the refinery, the armoury
+I18N.add('uk', {
+"Specialist bay": "Бокс спеціаліста",
+"her own workplace for her trade: her role skills count +10 in use; work there together to train them": "її власне робоче місце за фахом: навички її ролі в ділі +10; працюйте там разом, щоб їх тренувати",
+"Ore refinery": "Переробка руди",
+"ore is cleaned aboard before it is sold: every ore sells 15% higher": "руду очищують на борту перед продажем: будь-яка руда дорожча на 15%",
+"Armoury": "Збройова",
+"racks and a suit locker: one more kit pocket on foot, kits cost a fifth less": "стійки й шафа для скафандрів: ще одна кишеня для наборів у бою пішки, набори на п'яту дешевші",
+"Work in her bay together": "Попрацювати разом у її боксі",
+"trains her role skills": "тренує навички її ролі",
+"specialist bay": "бокс спеціаліста",
+"ore refinery": "переробка руди",
+"armoury": "збройова"
+});
+
+// 0.17.3: the ambush and the hunter
+I18N.add('uk', {
+"⚠ A pirate hunter, {x}, has put a price on your ship. They hunt in the deeper sectors.": "⚠ Піратський мисливець {x} призначив ціну за твій корабель. Полює в глибших секторах.",
+"The hunter {x} is beaten: +{#n} cr bounty.": "Мисливця {x} переможено: нагорода +{n} кр.",
+"{x}, the hunter who put a price on our ship, comes out of the dark while we drill ({x}).": "{x}, мисливець, що призначив ціну за наш корабель, виринає з темряви, поки ми буримо ({x}).",
+"{x}, the hunter who put a price on our ship, comes out of the dark ({x}).": "{x}, мисливець, що призначив ціну за наш корабель, виринає з темряви ({x}).",
+"They remember every time we got away.": "Вони пам'ятають кожен раз, коли ми втекли.",
+"The drilling gave us away: a {x} comes in fast while we are clamped to the rock ({x}).": "Буріння нас видало: {x} швидко заходить, поки ми зачеплені за скелю ({x}).",
+"{x} is beaten. The bounty on them: +{#n} credits.": "{x} переможено. Нагорода за голову: +{n} кредитів.",
+"{x} breaks off, hurt and angry: they will be back.": "{x} відступає, поранений і злий: ще повернеться.",
+"{x} will be back for more.": "{x} ще повернеться.",
+"{x}'s ship": "корабель {x}"
+});
+I18N.add('uk', {"The hunter {x} lost your trail.": "Мисливець {x} загубив твій слід."});
+
+// 0.17.4: loot — rarity, compare, break down
+I18N.add('uk', {
+ "▲ better": "▲ краще",
+ "▼ worse": "▼ гірше",
+ "⇅ mixed": "⇅ по-різному",
+ "Break down": "Розібрати",
+ "Tap again to break down": "Ще раз — розібрати",
+ "+{#n} scrap": "+{n} брухту",
+ "✦ A {x} find ({x}): {x}": "✦ Знахідка, {x} ({x}): {x}",
+ "Broken down: {x} → {#n} scrap.": "Розібрано: {x} → {n} брухту.",
+ "That is not something to break down.": "Це не те, що можна розібрати.",
+ "No room in the hold for the scrap.": "У трюмі немає місця для брухту.",
+ "Armour +{#n}": "Броня +{n}",
+ "Armour −{#n}": "Броня −{n}",
+ "Power +{#n}": "Сила +{n}",
+ "Power −{#n}": "Сила −{n}",
+ "Dodge +{#n}": "Ухилення +{n}",
+ "Dodge −{#n}": "Ухилення −{n}",
+ "Air +{#n}": "Повітря +{n}",
+ "Air −{#n}": "Повітря −{n}",
+ "Piloting +{#n}": "Пілотування +{n}",
+ "Piloting −{#n}": "Пілотування −{n}",
+ "Combat +{#n}": "Бій +{n}",
+ "Combat −{#n}": "Бій −{n}",
+ "Engineering +{#n}": "Інженерія +{n}",
+ "Engineering −{#n}": "Інженерія −{n}",
+ "Survey +{#n}": "Розвідка +{n}",
+ "Survey −{#n}": "Розвідка −{n}",
+ "Speechcraft +{#n}": "Красномовство +{n}",
+ "Speechcraft −{#n}": "Красномовство −{n}"
+});
+
+// 0.17.4b: ship modules
+I18N.add('uk', {
+ "Modules": "Модулі",
+ "No ship modules yet. They turn up in wrecks and on pirate ships beyond the home sector.": "Модулів для корабля поки немає. Вони трапляються в уламках і на піратських кораблях за межами рідного сектора.",
+ "Module slots by hull class: {x} has {#n}.": "Слоти модулів залежать від класу корпусу: у «{x}» їх {n}.",
+ "fitted": "встановлено",
+ "Remove": "Зняти",
+ "Fit": "Встановити",
+ "✦ a new effect": "✦ новий ефект",
+ "Module fitted: {x}": "Модуль встановлено: {x}",
+ "Module removed: {x}": "Модуль знято: {x}",
+ "Shield booster": "Підсилювач щитів",
+ "Armour plating": "Бронеплити",
+ "Weapon coupler": "Зброярний з'єднувач",
+ "Efficient thruster": "Ощадливий двигун",
+ "Drill governor": "Регулятор бура",
+ "Sensor array": "Сенсорна решітка",
+ "Stronger shields in a ship fight.": "Міцніші щити в бою кораблів.",
+ "More hull.": "Більше корпусу.",
+ "More damage from the ship gun.": "Більше шкоди від гармати корабля.",
+ "Less fuel for every flight.": "Менше палива на кожен політ.",
+ "Faster drilling.": "Швидше буріння.",
+ "The fog lifts further around the ship.": "Туман розсіюється далі навколо корабля.",
+ "Shields +{#n}": "Щити +{n}",
+ "Hull +{#n}": "Корпус +{n}",
+ "Weapon damage +{#n}": "Шкода зброї +{n}",
+ "Fuel use −{#n}%": "Витрата палива −{n}%",
+ "Drill time −{#n}%": "Час буріння −{n}%",
+ "Sensor range +{#n}": "Дальність сенсорів +{n}",
+ "No such module.": "Такого модуля немає.",
+ "No such module fitted.": "Такий модуль не встановлено.",
+ "All {#n} module slots are taken: remove one first (a bigger hull has more).": "Усі слоти модулів ({n}) зайняті: спершу зніми один (у більшого корпусу їх більше).",
+ "A ship module is for the ship.": "Модуль — для корабля."
+});
+I18N.add('uk', {"Spare modules: {#n}/{#n}.": "Запасних модулів: {n}/{n}.", "The module rack is full ({#n}): fit, sell or break one down first.": "Стійка для модулів повна ({n}): спершу встанови, продай або розбери один."});
+
+// 0.17.5: the dream account (owner 06.12: not a pension)
+I18N.add('uk', {
+ "free of the company": "вільний від компанії",
+ "{#n}/{#n} cr · {#n}%": "{n}/{n} кр · {n}%",
+ "Saved {#n} of {#n} cr.": "Відкладено {n} з {n} кр.",
+ "Taking credits back early costs a {#n}% fee.": "Забрати кредити раніше — комісія {n}%.",
+ "Put {#n} cr aside": "Відкласти {n} кр",
+ "Put all spare aside": "Відкласти все вільне",
+ "{#n} cr spare": "{n} кр вільно",
+ "Take 1000 cr back": "Забрати 1000 кр",
+ "you get {#n} cr": "отримаєш {n} кр",
+ "tap again: leave the company for good": "ще раз — піти з компанії назавжди",
+ "the goal is saved": "ціль набрана",
+ "{#n} credits still to put aside.": "Ще треба відкласти {n} кредитів.",
+ "Clear the quota debt first.": "Спершу погаси борг за квотою.",
+ "At a station.": "На станції.",
+ "The account is empty.": "Рахунок порожній.",
+ "Nothing to spare: the account keeps {#n} credits for fuel and what the quota is owed.": "Немає вільних: на рахунку лишаються {n} кредитів на пальне і те, що винен за квотою.",
+ "{#n} game days, {#n} cr earned, {#n} trips, a {x} under you.": "{n} ігрових днів, зароблено {n} кр, {n} рейсів, під тобою — {x}.",
+ "The company has no more claim on you; the ship flies on.": "Компанія більше не має на тебе прав; корабель летить далі.",
+ "Dream account": "Рахунок на свою мрію",
+ "Living the dream": "Живеш своєю мрією",
+ "You left the company's books for good to go after your own dream.": "Ти назавжди вийшов із книг компанії, щоб іти за своєю мрією.",
+ "The ship is still yours: fly where you like, for yourselves now.": "Корабель і далі твій: літайте куди хочете — тепер для себе.",
+ "With the goal saved and no quota debt you can leave the company for your dream: the game goes on afterwards.": "Коли сума набрана й боргу за квотою немає, можна піти з компанії за своєю мрією: гра після цього триває.",
+ "Leave for your dream": "Піти за мрією",
+ "You already left the company.": "Ти вже пішов із компанії.",
+ "Put aside {#n} cr for your dream: {#n}% of the goal.": "Відкладено {n} кр на мрію: {n}% цілі.",
+ "Took {#n} cr back from the dream account: you got {#n} cr, the company kept {#n}.": "Забрано {n} кр із рахунку на мрію: отримано {n} кр, компанія залишила собі {n}.",
+ "Dream account: {#n}% of the goal.": "Рахунок на мрію: {n}% цілі.",
+ "The dream account is full: you can leave the company for your dream whenever you choose (Station → Dream account).": "Рахунок на мрію повний: можеш піти з компанії за своєю мрією, коли захочеш (Станція → Рахунок на свою мрію).",
+ "You left the company for your dream.": "Ти пішов із компанії за своєю мрією."
+});
+I18N.add('uk', {"No credits for repairs: the company patched {#n} hull points and booked {#n} cr on your quota debt.": "Немає кредитів на ремонт: компанія залатала {n} од. корпусу й записала {n} кр у твій борг за квотою."});
+// 0.17.6 time together
+I18N.add('uk', {
+  'Next stage:': 'Наступна стадія:',
+  'trust {a}/{c}': 'довіра {a}/{c}',
+  'needs ~{n} h more of time together': 'ще ~{n} год разом',
+  'needs ~{n} min more of time together': 'ще ~{n} хв разом',
+});
+// 0.17.7 companion presets
+I18N.add('uk', {
+  "Ready companions (load one into the form, then Save)": "Готові компаньйони (завантаж у форму, потім «Зберегти»)",
+  "Load into the form": "Завантажити у форму",
+  "{x} loaded into the form. Tap Save to keep her. Her picture: draw a new face below. For a fresh start, clear the memory after saving.": "{x} — у формі. Натисни «Зберегти», щоб залишити. Її портрет: намалюй нове обличчя нижче. Для чистого старту після збереження очисти пам'ять.",
+  "Lyra · curious geek": "Ліра · допитлива ґікиня",
+  "Zoya · chaotic sunshine (18)": "Зоя · хаотичне сонечко (18)",
+  "Vera · stoic ex-soldier": "Віра · стримана колишня військова",
+  "Mira · warm medic": "Міра · тепла медикиня",
+  "Rin · cynical fixer": "Рін · цинічна ділкиня",
+});
+I18N.add('uk', {
+  "{x} loaded into the form. Tap Save to keep her: her picture comes with her. For a fresh start, clear the memory after saving.": "{x} — у формі. Натисни «Зберегти», щоб залишити: її портрет додасться разом із нею. Для чистого старту після збереження очисти пам'ять.",
+  "Saved. Her picture is in use.": "Збережено. Її портрет уже в грі.",
+});
+I18N.add('uk', {"The companion is": "Компаньйон —"});
+
+// 0.17.8: lines for a male companion (the key is the usual English line, written for her); laid over the lines above when the companion is a man
+I18N.add('uk@m', {
+  "Her looks must describe an adult.": "Зовнішність має описувати дорослого.",
+  "{name} refused this risk: overrules her": "{name} відмовився від цього ризику: це піти проти нього",
+  "Toys for her drones.": "Іграшки для його дронів.",
+  "Rare record. She would love it.": "Рідкісна платівка. Йому би сподобався.",
+  "Her help grows with trust and energy and drops with stress. Rest and gifts help; hazards and tows hurt.": "Його допомога росте з довірою та енергією і падає від стресу. Відпочинок і подарунки допомагають; небезпеки й буксир шкодять.",
+  "her idea": "його ідея",
+  "{name} would choose this": "{name} обрав б це",
+  "real numbers since the last report, and what she makes of them": "реальні цифри від минулого звіту і що він про них думає",
+  "{w} (asked)": "{w} (просив)",
+  "Refused: {what}": "Відмовив: {what}",
+  "drilling a cracked rock now overrules her: no drone cover, trust drops": "бурити тріснуту скелю зараз — піти проти нього: без прикриття дронів, довіра падає",
+  "Say hi to {name}. She sees the ship's state and remembers what you talk about.": "Привітайся з {name}. Він бачить стан корабля і пам'ятає, про що ви говорите.",
+  "ore:crystal — for her drone prototype": "ore:crystal — для його прототипу дрона",
+  "Let her react to big events on her own (costs a little)": "Хай сам реагує на великі події (коштує трохи)",
+  "Show dice rolls in chat (🎲 line when she decides on your attempt)": "Показувати кидки кубика в чаті (рядок 🎲, коли він вирішує щодо твоєї спроби)",
+  "you relied on her drones and they saved the ship": "його дрони врятували корабель",
+  "you appreciated what she did": "вдячність за його роботу",
+  "you took her advice and said so": "його пораду прийнято, і це сказано вголос",
+  "{name} wanted: {opt}": "{name} хотів: {opt}",
+  "a gift for her": "подарунок для нього",
+  "You overruled {name}: no drone cover": "{name}: рішення всупереч його відмові, без прикриття дронів",
+  "{name} warned you": "{name} попереджав",
+  "You gave {name}: {item} — what she asked for.": "Подарунок для {name}: {item} — саме те, що він просив.",
+  "{name} would choose: {opt}.": "{name} обрав б: {opt}.",
+  "{name} would choose: {opt} (insists).": "{name} обрав б: {opt} (наполягає).",
+  "hull damage; win: loot; lose ~{#p}: boarded, cargo and credits, {name} gets hurt; otherwise both ships pull apart": "шкода корпусу; перемога: здобич; поразка ~{p}: абордаж, вантаж і кредити, {name} поранений; інакше кораблі розходяться",
+  "{name}'s drones find salvage: +{#n} credits.": "{name} та його дрони знаходять здобич: +{n} кр.",
+  "{name} wanted: {opt}.": "{name} хотів: {opt}.",
+  "{name} wanted: {opt}. affinity {#d}": "{name} хотів: {opt}. симпатія {d}",
+  "{name} is hurt: her energy stays low for a while.": "{name} поранений: його енергія якийсь час лишатиметься низькою.",
+  "her next scan finds a deeper weak spot (×2)": "його наступний скан знайде глибше вразливе місце (×2)",
+  "Patched! Hold her steady.": "Залатав! Тримай рівно.",
+  "Opening! Got them again!": "Є шанс! Дістав їх ще раз!",
+  "Her wishes: done {#a}, ignored {#b}, said no {#c}": "Його бажання: виконано {a}, проігноровано {b}, відмовлено {c}",
+  "Overruled her refusal: {#n}": "Рішень всупереч його відмові: {n}",
+  "Hers": "Його",
+  "Nothing of hers yet. Gifts she keeps show up here.": "Його речей поки немає. Подарунки, які він залишає собі, з'являться тут.",
+  "What she was given and kept. Her things are hers: they cannot be sold.": "Що йому подарували і що він залишив собі. Його речі — його: продати їх не можна.",
+  "That is hers. It cannot be sold.": "Це його річ. Продати не можна.",
+  "e.g. a glowing pendant for her": "напр. кулон, що світиться, для нього",
+  "@@(her help)": "(його допомога)",
+  "{name} gave it back: {item} — too intimate for now.": "{name} повернув: {item} — поки що надто інтимно.",
+  "She gave it back: {item}.": "Він повернув: {item}.",
+  "not her style": "не його стиль",
+  "She has nothing to wear from you yet. What you give her, she decides about herself.": "Від тебе він ще нічого не носить. Що вдягати з подарованого — вирішує сам.",
+  "in danger: her work suit shows": "у небезпеці: видно його робочий костюм",
+  "her work suit": "його робочий костюм",
+  "{name} put on {item}.": "{name} вдягнув: {item}.",
+  "She put it on.": "Він одразу вдягнув.",
+  "She kept it for later.": "Він залишив на потім.",
+  "She kept it, not her style.": "Він залишив собі, але це не його стиль.",
+  "{line} · she puts on {item}": "{line} · він вдягає: {item}",
+  "What she wears is her choice.": "Що він носить — його вибір.",
+  "She is already wearing it.": "Він вже це носить.",
+  "Your appearance (she sees it; later also for pictures)": "Твоя зовнішність (її бачить він; згодом — і для картинок)",
+  "she puts on {item}": "він вдягає: {item}",
+  "Her adult side (18+): what she likes (+) and her limits (never)": "Його доросла сторона (18+): що йому подобається (+) і його межі (ніколи)",
+  "{name} gave it back: {item} — past her limits ({l}).": "{name} повернув: {item} — це за його межами ({l}).",
+  "{name}: that is past her limits ({l}) — no": "{name}: це за його межами ({l}) — ні",
+  "{name} changed into {list}.": "{name} перевдягнувся: {list}.",
+  "her cabin": "його каюта",
+  "Her cabin": "Його каюта",
+  "Fix her drones together": "Лагодити його дронів разом",
+  "fix her drones together": "лагодити його дронів",
+  "Time together: it costs game time; she can say no": "Час разом: коштує ігрового часу; він може відмовитись",
+  "{#p} she joins": "{p} що він погодиться",
+  "she loves this": "він це любить",
+  "{name} went along, half-hearted": "{name} погодився без особого бажання",
+  "Her space: only when she invites you.": "Його простір: лише коли він запросить.",
+  "@@(loves it)": "(він це любить)",
+  "Tend her wound": "Доглянути його рану",
+  "tend her wound": "догляд за його раною",
+  "her injury heals twice as fast; tend her wound": "його рана гоїться вдвічі швидше; догляд за раною",
+  "She is not hurt.": "Він не поранений.",
+  "{name} won": "{name} виграв",
+  "Score {#a}:{#b} (you : her)": "Рахунок {a}:{b} (ти : він)",
+  "Her drone skill": "Його навичка дронів",
+  "left in the middle: her win": "кинуто посеред гри: його перемога",
+  "Not with her wound.": "Не з його раною.",
+  "She is asleep.": "Він спить.",
+  "She says you have had enough for now.": "Він каже, що тобі на сьогодні досить.",
+  "her own drone (her help +0.03 for good)": "його власний дрон (його допомога +0.03 назавжди)",
+  "{name} is drunk": "{name} п'яний",
+  "{name} is wasted": "{name} зовсім п'яний",
+  "drunk": "п'яний",
+  "very drunk": "зовсім п'яний",
+  "🎲 {what}: not like this — she has had too much to drink (no roll)": "🎲 {what}: не так — він забагато випив (без кидка)",
+  "Give her a massage": "Зробити йому масаж",
+  "Her cabin: only when she invites you in.": "Його каюта: лише коли він запросить.",
+  "Past her limits ({t}): always a no.": "За його межами ({t}): завжди ні.",
+  "She is hurt: not now.": "Він поранений: не зараз.",
+  "Her cabin is open to you.": "Його каюта відкрита для тебе.",
+  "{name} asks you to share her cabin": "{name} кличе тебе жити в його каюті",
+  "{name} moved back into her own cabin": "{name} повернувся у свою каюту",
+  "the first time she let you into her cabin": "перший раз, коли він впустив тебе в свою каюту",
+  "come to her cabin": "прийти до нього в каюту",
+  "She invited you in: open until the end of the day.": "Він запросив тебе: відкрито до кінця дня.",
+  "Closed: her space.": "Зачинено: його простір.",
+  "her own wish: no roll": "його власне бажання: без кидка",
+  "{#p} she says yes": "{p} що він погодиться",
+  "she decides (dice)": "вирішує він (кубик)",
+  "{name} asks you to move into her cabin (Interior → her cabin).": "{name} кличе тебе жити в його каюті (Інтер'єр → його каюта).",
+  "{name} moved back into her own cabin.": "{name} повернувся у свою каюту.",
+  "Sets trust, affinity and intimacy to 100 (devoted), rests her and opens her cabin for today. The save is marked as a test save for good.": "Ставить довіру, симпатію й близькість на 100 («віддані»), дає йому відпочити й відкриває його каюту на сьогодні. Сейв назавжди позначається як тестовий.",
+  "Told you it came out well.": "Казав ж, вийшло добре.",
+  "She refuses to fly to a cracked rock right now; you can fly there yourself.": "Він зараз відмовляється летіти до тріснутої скелі; туди можна полетіти самому.",
+  "Something at the edge of sensor range. Her drone can try to identify it from here, or fly closer.": "Щось на межі дії сенсорів. Його дрон може спробувати розпізнати це звідси, або підлетіть ближче.",
+  "Ask her to probe it": "Попросити його дослідити",
+  "Send her drones in first": "Спершу послати його дронів",
+  "Her drone is probing the signature": "Його дрон досліджує сигнатуру",
+  "Her drones are inside the wreck": "Його дрони всередині уламків",
+  "🎲 Her drone identified it (d20 {#a} + {#b} vs {#c}): a wreck, the {x}.": "🎲 Його дрон розпізнав (d20 {a} + {b} проти {c}): уламки корабля «{x}».",
+  "🎲 Her drone identified it (d20 {#a} + {#b} vs {#c}): a debris field.": "🎲 Його дрон розпізнав (d20 {a} + {b} проти {c}): поле уламків.",
+  "🎲 Her drone lost the signal: d20 {#a} + {#b} vs {#c}.": "🎲 Його дрон загубив сигнал: d20 {a} + {b} проти {c}.",
+  "Her drones went through the wreck: the reactor holds a power cell.": "Його дрони пройшли уламки: у реакторі є силовий елемент.",
+  "Her drones went through the wreck: the reactor is a melted shell.": "Його дрони пройшли уламки: реактор — оплавлена оболонка.",
+  "Her drones went through the wreck: the reactor holds a power cell; the bridge has charts.": "Його дрони пройшли уламки: у реакторі є силовий елемент; на містку є карти.",
+  "Her drones went through the wreck: the reactor is a melted shell; the bridge has charts.": "Його дрони пройшли уламки: реактор — оплавлена оболонка; на містку є карти.",
+  "Her drones have been through it already.": "Його дрони вже все тут пройшли.",
+  "🎲 {what}: her own idea — no roll": "🎲 {what}: його власна ідея — без кидка",
+  "🎲 {what}: what she wanted — no roll": "🎲 {what}: те, чого він хотів — без кидка",
+  "her idea: she joins": "його ідея: він з радістю",
+  "what she wants: she joins": "він цього хоче: погодиться",
+  "she steers through a nebula: {#n}% clean": "він веде крізь туманність: {n}% без ушкоджень",
+  "🎲 Her drone identified it (d20 {#a} + {#b} vs {#c}): an outpost, {x}.": "🎲 Його дрон розпізнав (d20 {a} + {b} проти {c}): аванпост «{x}».",
+  "🎲 She steers through the nebula (d20 {#a} + {#b} vs {#c}): clean.": "🎲 Він веде крізь туманність (d20 {a} + {b} проти {c}): чисто.",
+  "🎲 She steers through the nebula (d20 {#a} + {#b} vs {#c}): a discharge hits, hull −{#d}.": "🎲 Він веде крізь туманність (d20 {a} + {b} проти {c}): розряд влучив, корпус −{d}.",
+  "Her drone identified it: a wreck, the {x}.": "Його дрон розпізнав: уламки корабля «{x}».",
+  "Her drone identified it: a nebula, {x}.": "Його дрон розпізнав: туманність «{x}».",
+  "Her drone identified it: an outpost, {x}.": "Його дрон розпізнав: аванпост «{x}».",
+  "Her drone identified it: a debris field.": "Його дрон розпізнав: поле уламків.",
+  "Her drone lost the signal.": "Його дрон загубив сигнал.",
+  "@@(her drone)": "(його дрон)",
+  "🎲 {what}: she said no a moment ago — no roll": "🎲 {what}: він щойно сказав «ні» — без кидка",
+  "your shot and her drones on one spot": "твій постріл і його дрони в одну точку",
+  "@@(her scan)": "(його скан)",
+  "@@(her drones)": "(його дрони)",
+  "{name} got better in this fight: Drones {#n}.": "{name} став вправнішим в цьому бою: Дрони {n}.",
+  "{name} got better in this fight: Tech {#n}.": "{name} став вправнішим в цьому бою: Техніка {n}.",
+  "Her: cut the panel": "Він: вимкнути панель",
+  "Her: find a safe way": "Він: знайти безпечний шлях",
+  "Her: cross the breach": "Він: проскочити пробоїну",
+  "Her: smother the fire": "Він: загасити вогонь",
+  "Her: force the door": "Він: виламати двері",
+  "she takes the risk": "ризикує він",
+  "she comes to you": "він приходить до тебе",
+  "Carry her": "Нести його",
+  "you carry her": "ти несеш його",
+  "she is down": "він непритомний",
+  "Her drone maps the rooms next door: {list}.": "Його дрон оглядає сусідні приміщення: {list}.",
+  "Her drone loses its way in the dark.": "Його дрон губиться в темряві.",
+  "she carried you out": "він виніс тебе",
+  "you carried her out": "ти виносиш його на руках",
+  "Her air runs short on the way.": "Дорогою йому бракує повітря.",
+  "{name} is hurt.": "{name} поранений.",
+  "her drones mask you": "його дрони маскують вас",
+  "Her drone identified it: a pirate lair, {x}.": "Його дрон розпізнав: піратське лігво «{x}».",
+  "her idea: no roll": "його ідея: без кидка",
+  "Autopilot (her idea): {x}": "Автопілот (його ідея): {x}",
+  "Her idea is no longer on the table.": "Його ідея вже неактуальна.",
+  "Come with her: {x}": "Піти з ним: {x}",
+  "her invitation: no roll": "його запрошення: без кидка",
+  "Her invitation is no longer on the table.": "Його запрошення вже неактуальне.",
+  "Nothing she suggested is on the table.": "Зараз він нічого не пропонував.",
+  "She tries things on for you": "Він приміряє для тебе",
+  "She has nothing like that to try on (a gift, or something you made her).": "Йому нема чого приміряти (потрібен подарунок або щось, зроблене тобою для нього).",
+  "she tries on: {x}": "він приміряє: {x}",
+  "the first time she tried things on for you": "перший раз, коли він приміряв для тебе",
+  "her boots": "його черевики",
+  "her top": "його верх",
+  "her trousers": "його штани",
+  "her underwear": "його білизна",
+  "Her look": "Його вигляд",
+  "Looks: her body and face (for her pictures, and she knows it)": "Зовнішність: тіло й обличчя (для його картинок, і він це знає)",
+  "Her built-in picture.": "Його вбудована картинка.",
+  "Her picture, made in this browser.": "Його картинка, зроблена в цьому браузері.",
+  "All her pictures start from it. Edit her looks and make new variants any time; older ones stay in the archive. Pictures stay in this browser, never in the save.": "Усі його картинки починаються з нього. Змінюй зовнішність і роби нові варіанти будь-коли; старі лишаються в архіві. Картинки зберігаються в цьому браузері, ніколи в сейві.",
+  "Picked. This is her picture now.": "Обрано. Тепер це його картинка.",
+  "This picture is hers again.": "Ця картинка знову його.",
+  "Describe her looks first.": "Спершу опиши його зовнішність.",
+  "Picture model (her avatar)": "Модель картинок (його аватар)",
+  "Drawing her outfit…": "Малюю його образ…",
+  "Her outfit is drawn when it changes.": "Образ малюється, коли він перевдягається.",
+  "Shown in her reference picture.": "Показано на його еталонній картинці.",
+  "Her pictures": "Його картинки",
+  "Free, drawn by your PC's video card: a picture takes from seconds to minutes. To keep her face in new clothes the model must take a reference picture (Flux Kontext, Qwen Image Edit); a plain model draws only the four variants, not her outfits. From the website on a phone use KoboldCpp's https tunnel address (Remote Tunnel): a browser does not let an https page reach a plain http address.": "Безкоштовно, малює відеокарта твого ПК: картинка займає від секунд до хвилин. Щоб у новому одязі лишалося його обличчя, модель має приймати картинку-зразок (Flux Kontext, Qwen Image Edit); звичайна модель малює лише чотири варіанти, але не образи. З сайту на телефоні вкажи https-адресу тунелю KoboldCpp (Remote Tunnel): браузер не пускає https-сторінку на звичайну http-адресу.",
+  "Pictures need OpenRouter or KoboldCpp (Settings → Companion AI → Her pictures).": "Для картинок потрібен OpenRouter або KoboldCpp (Налаштування → ШІ компаньйона → Його картинки).",
+  "Her outfit is not drawn: see Settings → Companion AI → Her pictures.": "Образ не намальовано: див. Налаштування → ШІ компаньйона → Його картинки.",
+  "Pictures need OpenRouter, ComfyUI or KoboldCpp (Settings → Companion AI → Her pictures).": "Для картинок потрібен OpenRouter, ComfyUI або KoboldCpp (Налаштування → ШІ компаньйона → Його картинки).",
+  "Her reference picture could not be read.": "Не вдалося прочитати його еталонну картинку.",
+  "18+ · drawn on your PC from her picture · not kept": "18+ · малює твій ПК з його картинки · не зберігається",
+  "Her card needs an adult age.": "У його картці має бути дорослий вік.",
+  "🎲 {what}: she already said yes — no roll": "🎲 {what}: він вже сказав «так» — без кидка",
+  "Dressing her in the bikini on your PC…": "Вдягаю його в бікіні на твоєму ПК…",
+  "Is it the same woman? Use this face, or dress her again.": "Це той самий чоловік? Візьми це обличчя або вдягни ще раз.",
+  "her picture": "його картинка",
+  "‹ Back to her look": "‹ Назад до його вигляду",
+  "No looks yet: they are drawn when she wears something new and her window shows it.": "Образів поки немає: вони малюються, коли він вдягає щось нове і його вікно це показує.",
+  "While the game is open, your PC draws the looks she is likely to wear next. Any picture you ask for goes first.": "Поки гра відкрита, твій ПК малює образи, які він, ймовірно, вдягне далі. Будь-яка картинка, яку ти просиш сам, іде першою.",
+  "A picture of what is going on now: the place, the time, her clothes and mood come from the game. The photo changes nothing in the game.": "Знімок того, що відбувається зараз: місце, час, його одяг і настрій беруться з гри. Фото нічого не змінює в грі.",
+  "only her": "тільки він",
+  "her and the captain": "він й капітан",
+  "only what the game has now (her clothes, strip Speed, an intimate moment); drawn on your PC only": "лише те, що зараз є в грі (його одяг, стрип-Спід, інтимний момент); малює тільки твій ПК",
+  "Her pictures are still loading.": "Його картинки ще завантажуються.",
+  "She has no picture yet: make one first (Comms → Character → Her picture).": "У нього ще немає картинки: спершу зроби її (Зв'язок → Персонаж → Його картинка).",
+  "This KoboldCpp preset cannot keep her face: pick one that takes a reference.": "Цей пресет KoboldCpp не втримає його обличчя: обери той, що бере референс.",
+  "She said no a moment ago.": "Він щойно сказав «ні».",
+  "Not like this: she has had too much to drink.": "Не так: він забагато випив.",
+  "she already said yes — no roll": "він вже сказав «так» — без кидка",
+  "her bra": "його бра",
+  "her panties": "його трусики",
+  "She is wearing it now.": "Він зараз це носить.",
+  "In danger: her work suit shows.": "Небезпека: видно його робочий костюм.",
+  "Thrown away: {x}. She changed back into her usual clothes.": "Викинуто: {x}. Він перевдягнувся у своє звичне.",
+  "Thrown away: {x}. She changed into {y}.": "Викинуто: {x}. Він перевдягнувся в {y}.",
+  "Thrown away: {x}. She changed out of it.": "Викинуто: {x}. Він це зняв.",
+  "She is not wearing that.": "Він цього не носить.",
+  "{line} · she takes off {item}": "{line} · він знімає: {item}",
+  "{name}: undressing is past her limits — no": "{name}: роздягатися — за його межами, ні",
+  "hold {#a}/{#b} · mine {#c} · hers {#d}": "трюм {a}/{b} · моє {c} · його {d}",
+  "you {#a} on · her {#b} on": "на тобі {a} · на ньому {b}",
+  "{x} put on {y}.": "{x} вдягнув: {y}.",
+  "{x} took off {y}.": "{x} зняв: {y}.",
+  "the workbench, repairs (cheaper at a station, the patch and her repairs in a ship fight), wrecks, consoles, medkits and grenades": "верстак, ремонт (дешевший на станції, латка і його ремонт у бою кораблів), уламки, пульти, аптечки й гранати",
+  "Her skills": "Його навички",
+  "{name} got better: Drones {#n}.": "{name} став вправнішим: Дрони {n}.",
+  "{name} got better: Tech {#n}.": "{name} став вправнішим: Техніка {n}.",
+  "Load the model with a context length of {#c} or more: the game sends about 4000 tokens to her each time. With less, or on a slow PC, she does not answer (after {#n} minutes the game gives up and says why).": "Завантажуй модель із довжиною контексту {c} або більше: гра щоразу шле йому близько 4000 токенів. З меншим контекстом чи на повільному ПК він не відповість (за {n} хв гра здасться й скаже чому).",
+  "Up to +12 health in a fight or a wreck; aboard, it halves the time a wound needs, yours or hers.": "До +12 здоровʼя в бою чи на уламку; на борту вдвічі скорочує час, потрібний рані, твоїй чи його.",
+  "Medkit on her": "Аптечка йому",
+  "Medkit: her wound is dressed, about {#n} min to heal.": "Аптечка: його рану перевʼязано, загоїться приблизно за {n} хв.",
+  "her energy, best in the morning": "його енергія, найкраще зранку",
+  "eases her stress the most": "найбільше знімає його стрес",
+  "a story she keeps in memory": "історія, яку він запам'ятає",
+  "her pace at cards": "його темп у картах",
+  "her energy": "його енергія",
+  "her trust and her Drones": "його довіра і Дрони",
+  "heals her": "лікує його",
+  "her own workplace for her trade: her role skills count +10 in use; work there together to train them": "його власне робоче місце за фахом: навички його ролі в ділі +10; працюйте там разом, щоб їх тренувати",
+  "Work in her bay together": "Попрацювати разом у його боксі",
+  "trains her role skills": "тренує навички його ролі",
+  "{x} loaded into the form. Tap Save to keep her. Her picture: draw a new face below. For a fresh start, clear the memory after saving.": "{x} — у формі. Натисни «Зберегти», щоб залишити. Його портрет: намалюй нове обличчя нижче. Для чистого старту після збереження очисти пам'ять.",
+  "{x} loaded into the form. Tap Save to keep her: her picture comes with her. For a fresh start, clear the memory after saving.": "{x} — у формі. Натисни «Зберегти», щоб залишити: його портрет додасться разом із ним. Для чистого старту після збереження очисти пам'ять.",
+  "Saved. Her picture is in use.": "Збережено. Його портрет уже в грі.",
+});
+
+// 0.17.8 (step 3): a male companion and womenswear
+I18N.add('uk', {
+  "{x}: that is cut for a woman — he does not wear such things": "{x}: це жіночий одяг — він таке не вдягає",
+  "{name} gave it back: {item} — it is cut for a woman.": "{name} повернув: {item} — це жіноче.",
+  "No one aboard wears that.": "На борту таке ніхто не носить.",
+});
+// 0.17.8 (step 3b): the male presets
+I18N.add('uk', {
+  "Dex · witty charmer (man)": "Декс · дотепний шармер (чоловік)",
+  "Aurel · gentle romantic (man)": "Аурел · ніжний романтик (чоловік)",
+  "Viktor · tough protector (man)": "Віктор · жорсткий захисник (чоловік)",
+});
+I18N.add('uk', {
+  "Or describe your own (empty = the bikini)": "Або опиши свій (порожньо = бікіні)",
+  "Top, e.g. a black sports crop top": "Верх, напр. чорний спортивний кроп-топ",
+  "Bottom, e.g. grey high-waisted shorts": "Низ, напр. сірі шорти з високою талією",
+  "The reference outfit must be ordinary clothing.": "Одяг для референсу має бути звичайним одягом."
+});
+I18N.add('uk', {
+  "shared moments {#a}/{#b}": "спільні моменти {a}/{b}",
+  "moment|danger": "небезпека",
+  "moment|care": "турбота",
+  "moment|quiet time": "тихий час",
+  "moment|new places": "нові місця",
+  "moment|being heard": "почута",
+  "moment|work together": "спільна праця",
+  "moment|closeness": "близькість",
+  "moment|open talks": "щирі розмови"
+});
+I18N.add('uk@m', {
+  "moment|being heard": "почутий"
+});
+I18N.add('uk', {
+  "today's limit: {x}": "денний ліміт: {x}",
+  "shared moment: {m@moment}": "спільний момент: {m}"
+});
+
+I18N.add('uk', {"Go on: listen without a word": "Далі: мовчки слухати"});
+
+I18N.add('uk', {"Changes here save by themselves. Only turning 18+ on needs the button.": "Зміни тут зберігаються самі. Лише увімкнення 18+ потребує кнопки.", "Adult content: tap Save AI settings to confirm you are 18 or older.": "Вміст 18+: натисни «Зберегти налаштування ШІ», щоб підтвердити, що тобі є 18."});

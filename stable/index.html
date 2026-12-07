@@ -119,6 +119,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .chatlog{max-height:52vh;min-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px}
 .msg{padding:8px 10px;border-radius:10px;font-size:14px;max-width:88%;white-space:pre-wrap;word-wrap:break-word}
 .msg.me{align-self:flex-end;background:#16413f}
+.msg .ma{color:var(--dim)}.msg.me .ma{color:#9fbcb8}.msg .sp{color:var(--text)}.msg.me .sp{color:#fff}
 /* 0.13.20: a photo of the moment: the preview in the journal, the sheet, the full view and the gallery */
 .chatin .cam{flex:none;min-width:46px;font-size:20px;padding:0}
 .msg.photo{padding:6px;max-width:48%;width:48%;align-self:flex-start;background:var(--panel2);cursor:pointer}
@@ -269,6 +270,7 @@ input[type=range]{padding:0}
 .item.inv .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .item.inv .qty{color:var(--accent)}
 .item.inv .t2{font-size:12px;color:var(--dim)}
+.item.inv .cmp.better{color:#6fcf8f}.item.inv .cmp.worse{color:#e07a6a}.item.inv .cmp.mixed{color:#d9b860}
 .item.inv .act{display:flex;flex-direction:column;gap:6px}
 .item.inv .act button{min-width:96px}
 .ward .zh button.zbtn{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:8px;font-weight:600}
@@ -343,7 +345,7 @@ td,th{padding:4px 3px}
     <div class="jhead" id="jhead"><div class="ava" id="ava" data-notr>K</div><div style="flex:1;min-width:0"><b id="jname" data-notr></b><div id="jstat" class="jstat"></div><div id="jwear" class="jwear"></div></div><button id="jclose" aria-label="Close">▾</button></div>
     <div id="chatlog" class="chatlog jfeed"></div>
     <div class="hint" id="hint"></div>
-    <div class="chatin"><textarea id="chatin" rows="1" maxlength="2000" placeholder="Reply…"></textarea><button id="chatcam" class="cam" title="Photo of the moment">📷</button><button id="chatsend" class="primary">Send</button></div>
+    <div class="chatin"><textarea id="chatin" rows="1" maxlength="2000" placeholder="Reply…"></textarea><button id="chatcam" class="cam" title="Photo of the moment">📷</button><button id="chatgo" class="cam" title="Go on: listen without a word">▶</button><button id="chatsend" class="primary">Send</button></div>
     <div id="chatstatus" class="jstatus"></div>
   </section>
   <div id="photosheet" hidden></div><div id="photoview" hidden></div>
@@ -357,10 +359,10 @@ td,th{padding:4px 3px}
     <button data-view="settings">Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.16.3.256"></script>
-<script src="logic.js?v=0.16.3.256"></script>
-<script src="companion.js?v=0.16.3.256"></script>
-<script src="avatar.js?v=0.16.3.256"></script>
+<script src="i18n.js?v=0.17.13.300"></script>
+<script src="logic.js?v=0.17.13.300"></script>
+<script src="companion.js?v=0.17.13.300"></script>
+<script src="avatar.js?v=0.17.13.300"></script>
 <script>
 (function () {
 'use strict';
@@ -512,7 +514,13 @@ function handle(events) {
       case 'quotaMet': sys(`The company drew its weekly quota: ${e.took} cr. Week ${e.week} is covered.`); break;
       case 'quotaMissed': sys(`Quota short by ${e.short} cr: the company booked a debt of ${e.debt} cr with the fine.` + (e.locked ? ' Your licence is frozen: no upgrades or rooms until the debt is paid.' : '')); break;
       case 'quotaSeized': sys(`The company took back one level of your ${e.name} against the debt (${e.back} cr).`); break;
+      case 'repairAdvance': sys(`No credits for repairs: the company patched ${e.pts} hull points and booked ${e.cost} cr on your quota debt.`); break;   // 0.17.5b
       case 'quotaSoon': sys(`Company quota in ${e.days} days: ${e.owed} cr owed, ${e.have} cr to spare in the account.`); break;
+      case 'retireSaved': sys(`Put aside ${e.n} cr for your dream: ${e.pct}% of the goal.`); break;   // 0.17.5
+      case 'retireTaken': sys(`Took ${e.n} cr back from the dream account: you got ${e.got} cr, the company kept ${e.fee}.`); break;
+      case 'retireStep': sys(`Dream account: ${e.pct}% of the goal.`); break;
+      case 'retireReady': sys('The dream account is full: you can leave the company for your dream whenever you choose (Station → Dream account).'); break;
+      case 'retired': sys(`You left the company for your dream. ${e.days} game days, ${e.earned} cr earned, ${e.trips} trips, a ${e.cls} under you. The company has no more claim on you; the ship flies on.`); break;
       case 'quotaPaid': sys(`Paid ${e.pay} cr to the company.` + (e.left ? ` Still owed: ${e.left} cr.` : ' Nothing owed this week.')); break;
       case 'mined':
         sys(`+${e.units} ${SD.ORES[e.ore].name} (${e.left} left in rock)`);
@@ -524,6 +532,11 @@ function handle(events) {
       case 'askWear': case 'askOff': if (!e.chat || e.limit) sys(e.line); break;   // 0.14.5: in chat the roll line comes with her answer
       case 'togetherStart': sys(e.line + (e.used ? ` · uses ${e.used}` : '') + (e.tried ? ` · she tries on: ${e.tried.join(', ')}` : '') + (e.wore ? ` · she keeps on: ${e.wore}` : '') + (e.read ? ` · ${e.read.name}` : '')); if (e.scene && !e.speed && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;   // 0.11.7: the scene plays as it begins
       case 'roomBuilt': sys(`Fitted: ${e.name}.`); break;
+      case 'hunterOut': sys(`⚠ A pirate hunter, ${e.name}, has put a price on your ship. They hunt in the deeper sectors.`); break;   // 0.17.3
+      case 'hunterGone': sys(`The hunter ${e.name} lost your trail.`); break;
+      case 'hunterBeaten': sys(`The hunter ${e.name} is beaten: +${e.bounty} cr bounty.`); break;
+      case 'hullBought': sys(`New hull: ${e.name} (${e.tier}). Systems up to level ${e.cap}, room for ${e.rooms} fitted rooms; your rooms, things and levels moved aboard.`); break;   // 0.17.0
+      case 'roomRemoved': sys(`Taken down: ${e.name}, ${e.back} cr back.`); break;
       case 'togetherNo': sys(e.line); break;
       case 'stripDeal': break;   // 0.12.9: a new hand (the journal has the hands themselves from her memory)
       case 'cabinAsk': sys(e.line); if (typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
@@ -533,6 +546,10 @@ function handle(events) {
       case 'together': sys(`Time together: ${e.name}.`); if (e.scene && typeof maybeReact === 'function') setTimeout(() => maybeReact(true), 0); break;
       case 'herDressed': sys(`${cs().character ? cs().character.name : 'She'} changed into ${e.names.join(', ')}.`); break;
       case 'dressed': sys(`You put on ${e.name}.`); break;
+      case 'rareThing': sys(`✦ A ${e.rarity} find (${e.tier}): ${e.name}` + (e.stats && e.stats.length ? ' · ' + e.stats.join(' · ') : '')); break;   // 0.17.4
+      case 'modFitted': sys(`Module fitted: ${e.name} · ${e.line}`); break;   // 0.17.4b
+      case 'modRemoved': sys(`Module removed: ${e.name}`); break;
+      case 'scrapped': sys(`Broken down: ${e.name} → ${e.scrap} scrap.`); break;
       case 'discarded': sys(e.worn ? `Thrown away: ${e.name}. She changed ${e.into === 'usual' ? 'back into her usual clothes' : e.into ? 'into ' + e.into : 'out of it'}.` : `Thrown away: ${e.name}.`); break;
       case 'undressed': sys(`You took off ${e.name}.`); break;
       case 'decor': sys(e.placed ? `On display: ${e.name}.` : `Taken down: ${e.name}.`); break;
@@ -550,7 +567,7 @@ function handle(events) {
       case 'assistBonus': sys('+1 ore from the drone assist.'); break;
       case 'restStart': line(LINES.restStart); break;
       case 'rested': line(LINES.rested); sys('Rested. Crew energy restored.'); break;
-      case 'jumped': line(LINES.jumped); sys('Arrived in sector ' + e.name + '.'); sel = null; mapKey = ''; break;
+      case 'jumped': line(LINES.jumped); sys('Arrived in sector ' + e.name + '.'); if (e.danger >= 2) sys(`⚠ Pirates here are ${SD.THREAT.words[e.danger]} for this ship: about ${e.lose}% of fights lost.`); sel = null; mapKey = ''; break;
       case 'towed': line(LINES.towed); sys(`Towed (${e.reason}). Lost ${e.lost} units, fee ${e.fee} cr.`); sel = null; break;
       case 'lowO2': line(LINES.lowO2); sys('Warning: oxygen below 30%.'); break;
       case 'lowFuel': line(LINES.lowFuel); sys('Warning: fuel below 20%.'); break;
@@ -565,7 +582,7 @@ function mode() {
   if (state && (state.sortie || sortieDone)) return 'sortie';   // 0.12.4: inside a wreck (and its result)
   return interiorOpen ? 'interior' : 'main';
 }
-let interiorOpen = false, interiorKey = '', pendingAct = null;   // 0.9.0: the ship interior (opened by the player, left any time)
+let interiorOpen = false, interiorKey = '', pendingAct = null, roomArm = null;   // 0.9.0: the ship interior (opened by the player, left any time)
 let lastMode = 'main', combatKey = '', barksBusy = false;
 function applyMode() {
   const m = mode();
@@ -917,15 +934,19 @@ function renderInterior() {
     return `<div class="room${v.her === r.key ? ' here' : ''}"><h4>${esc(r.name[0].toUpperCase() + r.name.slice(1))}</h4>` + (v.her === r.key ? `<div class="who"><span data-notr>${esc(her)}</span> is here${v.you === r.key ? ' · <span>you too</span>' : ''}</div>` : '') +
       (acts.length ? `<div class="btns">` + acts.map(x => {
         if (pendingAct === x.key) return button('Play it as a scene', () => doActivity(x.key, true), null, { primary: true, sub: 'the AI plays the moment' }) + button('Just do it', () => doActivity(x.key, false), null, { sub: 'a short note, no AI call' });
-        const sub = [x.effect || '', `~${x.time}s`, x.price ? `${x.price} cr` : '', x.idea === 'offer' ? 'her idea: she joins' : x.idea === 'wish' ? 'what she wants: she joins' : x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.best ? 'a good time for it' : '',
+        const g = x.gain || { gain: {}, capped: [] };   // 0.17.11: what it may raise, as it would land now
+        const sub = [x.effect || '', ...['trust', 'affinity', 'intimacy'].filter(k => g.gain[k]).map(k => `${k} +${g.gain[k]}`), ...g.capped.map(k => `today's limit: ${k}`), g.moment ? `shared moment: ${g.momentLabel}` : '', `~${x.time}s`, x.price ? `${x.price} cr` : '', x.idea === 'offer' ? 'her idea: she joins' : x.idea === 'wish' ? 'what she wants: she joins' : x.chance != null ? `${Math.round(x.chance * 100)}% she joins` : '', x.loves ? 'she loves this' : '', x.best ? 'a good time for it' : '',
           x.project ? (x.project.done ? 'finished' : `project ${x.project.n}/${x.project.of} → ${x.project.result}`) : '', x.today ? `done today ×${x.today}` : ''].filter(Boolean).join(' · ');
         return button(esc(x.name), () => { if (mode === 'ask' && live()) { pendingAct = x.key; interiorKey = ''; render(); } else doActivity(x.key, mode !== 'short'); }, x.reason, { sub: esc(sub) });
-      }).join('') + `</div>` : r.key === 'hers' ? `<p class="t2">Her space: only when she invites you.</p>` : '') + (r.key === 'hers' ? cabinBlock(v.cabin) : '') + `</div>`;
+      }).join('') + `</div>` : r.key === 'hers' ? `<p class="t2">Her space: only when she invites you.</p>` : (v.upgrades.find(u => u.key === r.key) ? `<p class="t2">${esc(v.upgrades.find(u => u.key === r.key).what)}</p>` : '')) + (r.key === 'hers' ? cabinBlock(v.cabin) : '') + `</div>`;
   }).join('') + `</div>`;
   if (v.moments.length) h += `<p style="margin-top:10px"><b>Moments you keep</b></p>` + v.moments.map(m => `<p class="t2">✦ Day ${m.day}: ${esc(m.text)}</p>`).join('');
   // rooms to fit at a station
-  const fit = v.upgrades.filter(u => !u.have);
-  if (fit.length) h += `<p style="margin-top:10px"><b>Rooms to fit</b> (at a station)</p><div class="btns">` + fit.map(u => button(esc(u.name), () => { act('buyRoom', u.key); interiorKey = ''; render(); }, why('buyRoom', u.key), { sub: `${u.price} cr · ${esc(u.what)}` })).join('') + `</div>`;
+  const fit = v.upgrades.filter(u => !u.have), had = v.upgrades.filter(u => u.have), hv = SD.hullView(state);
+  if (fit.length) h += `<p style="margin-top:10px"><b>Rooms to fit</b> <span>(at a station)</span> · <span>slots ${hv.rooms.used}/${hv.rooms.slots} on the ${esc(hv.name)}</span></p><div class="btns">` + fit.map(u => button(esc(u.name), () => { act('buyRoom', u.key); interiorKey = ''; render(); }, why('buyRoom', u.key), { sub: `${u.price} cr · ${esc(u.what)}` })).join('') + `</div>`;
+  if (had.length && SD.docked(state)) h += `<p style="margin-top:10px"><b>Take a room down</b> <span>(half the price back)</span></p><div class="btns">` + had.map(u => button(roomArm === u.key ? `Sure? ${esc(u.name)}` : esc(u.name), () => {
+    if (roomArm !== u.key) { roomArm = u.key; interiorKey = ''; render(); return; }
+    roomArm = null; act('removeRoom', u.key); interiorKey = ''; render(); }, why('removeRoom', u.key), { sub: roomArm === u.key ? 'tap again to take it down' : `${Math.round(u.price / 2)} cr back` })).join('') + `</div>`;   // 0.17.0
   h += `<div class="why"></div>`;
   $('screen-interior').innerHTML = h;
 }
@@ -1253,7 +1274,7 @@ function renderPanel() {
       button('Refuel', () => act('refuel'), why('refuel'), { sub: sv.fuelNeed ? `${sv.fuelCost} cr` : 'full' }) +
       button('Repair hull', () => act('repair'), why('repair'), { sub: sv.hullNeed ? `${sv.hullCost} cr` : 'intact' }) +
       (SD.scrapRepairView(state).have ? scrapBtn(act) : '') +
-      quotaBtn() +
+      quotaBtn() + retireBtn() +
       button('FTL jump', () => { jumpMenu = !jumpMenu; shopMenu = false; panelKey = ''; render(); }, null, { sub: `${SD.CFG.jumpFuel} fuel` }) +
       button('Contracts', () => { conMenu = !conMenu; shopMenu = false; jumpMenu = false; upMenu = false; panelKey = ''; render(); }, null, { sub: conSub() }) +
       button('Shop', () => { shopMenu = !shopMenu; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: 'goods and gifts' }) +
@@ -1261,10 +1282,15 @@ function renderPanel() {
       button('Rest in quarters', () => act('startRest'), why('startRest'), { sub: `${SD.REST.price} cr · restores ${esc(cs().character ? cs().character.name : 'crew')}` }) +
       `</div>`;
     if (conMenu) h += contractsMenu();
+    if (retMenu) h += retireMenu();
     if (upMenu) {
-      h += `<p style="margin-top:10px">Fitted here, paid in credits. Each system has 3 levels.</p><div class="btns">` +
-        SD.upgradeView(state).map(u => button(`${esc(u.name)} ${'●'.repeat(u.level)}${'○'.repeat(u.max - u.level)}`, () => act('buyUpgrade', u.key), why('buyUpgrade', u.key),
-          { sub: u.next != null ? `${u.next} cr · ${esc(u.what)}` : 'max level' })).join('') + `</div>`;
+      const hv = SD.hullView(state);   // 0.17.0: the hull class sets how far each system goes
+      h += `<p style="margin-top:10px">Hull: ${esc(hv.name)} (${hv.tier}) · systems up to level ${hv.cap} · rooms ${hv.rooms.used}/${hv.rooms.slots}</p>` +
+        (hv.next ? `<div class="btns one">` + button(`Buy a ${esc(hv.next.name)} hull (${hv.next.tier})`, () => act('buyHull'), why('buyHull'),
+          { sub: `${hv.next.cost} cr ${hv.next.tradeIn ? `(old hull counts ${hv.next.tradeIn}) ` : ''}· levels up to ${hv.next.cap} · ${hv.next.rooms} rooms · hull +${hv.next.hull} · hold +${hv.next.cargo} · company quota ${hv.next.quota} cr a week` }) + `</div>` : '') +
+        `<p style="margin-top:10px">Fitted here, paid in credits.</p><div class="btns">` +
+        SD.upgradeView(state).map(u => button(`<span>${esc(u.name)}</span> ${u.level}/${u.max}`, () => act('buyUpgrade', u.key), why('buyUpgrade', u.key),
+          { sub: u.next != null ? `${u.next} cr · ${esc(u.what)}` : u.top ? 'max level' : 'a bigger hull is needed' })).join('') + `</div>`;
     }
     if (shopMenu) {
       h += `<p style="margin-top:10px">Trade goods: they go to the hold. Next delivery in ~${Math.max(1, Math.ceil(mv.nextDelivery / 60))} min of play.</p>` +
@@ -1275,15 +1301,16 @@ function renderPanel() {
           { sub: `${it.price} cr · ${esc(it.desc)}${SD.countItem(state, 'gift.' + id, 'captain') ? ' · have ' + SD.countItem(state, 'gift.' + id, 'captain') : ''}` })).join('') + `</div>` +
         `<p style="margin-top:10px">For your belt (a fight on foot uses as many as it has pockets):</p><div class="btns">` +
         Object.entries(SD.KIT).map(([k, it]) => { const n = SD.countItem(state, 'kit.' + k, 'captain'); return button(esc(it.name), () => act('buyKit', k), why('buyKit', k),
-          { sub: `${it.price} cr · ${esc(it.desc)}${n ? ' · have ' + n : ''}` }); }).join('') + `</div>`;
+          { sub: `${SD.kitPrice(state, k)} cr · ${esc(it.desc)}${n ? ' · have ' + n : ''}` }); }).join('') + `</div>`;
     }
     if (jumpMenu) {
       const prev = state.sector > 0 ? SD.genSector(state.seed, state.sector - 1) : null;
       const next = SD.genSector(state.seed, state.sector + 1);
+      const dz = SD.dangerView(state, next.depth), warn = dz.level ? ` · ⚠ ${dz.word}: ~${dz.lose}% of fights lost` : '';   // 0.17.1: a warning, never a gate
       const lead = d => { const n = SD.contracts(state).active.filter(a => Math.sign(a.dest - state.sector) === d).length; return n ? ` · 📋 ${n} contract${n === 1 ? '' : 's'} that way` : ''; };
       h += `<p style="margin-top:10px">Deeper sectors: richer ore, more hazards.</p><div class="btns">` +
         button('◀ Inward', () => { jumpMenu = false; act('startJump', -1); }, why('startJump', -1), { sub: (prev ? prev.name + ` · depth ${prev.depth} · ${SD.STATIONS[SD.stationType(state, prev.id)].name}` : 'home sector') + lead(-1), primary: !!lead(-1) }) +
-        button('Outward ▶', () => { jumpMenu = false; act('startJump', 1); }, why('startJump', 1), { sub: next.name + ` · depth ${next.depth} · ${SD.STATIONS[SD.stationType(state, next.id)].name}` + lead(1), primary: !!lead(1) }) + `</div>`;
+        button('Outward ▶', () => { jumpMenu = false; act('startJump', 1); }, why('startJump', 1), { sub: next.name + ` · depth ${next.depth} · ${SD.STATIONS[SD.stationType(state, next.id)].name}` + warn + lead(1), primary: !!lead(1) }) + `</div>`;
     }
     h += `<div class="why"></div></div>`;
   } else if (state.loc.kind === 'space') {
@@ -1352,7 +1379,7 @@ function renderPanel() {
   $('panel').innerHTML = h;
   updateProgress();
 }
-let jumpMenu = false, shopMenu = false, upMenu = false, conMenu = false, dropArm = null;
+let jumpMenu = false, shopMenu = false, upMenu = false, conMenu = false, retMenu = false, dropArm = null;
 // 0.11.4: a flight across a known debris field offers a choice: through it (a hull roll) or around it (more fuel)
 const pctOf = x => Math.round(x * 100) + '%';
 function flyButtons(t, label, primary) {
@@ -1423,9 +1450,23 @@ function crewCard() {
 }
 // ---------- inventory (0.6.0): one screen, three tabs; things find their place by themselves ----------
 let invTab = 'hold', invKind = 'all';
-const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo', other: 'Other' };
+const KIND_LABEL = { ore: 'Ore', gift: 'Gifts', consumable: 'Food & drink', cargo: 'Contract cargo', other: 'Other', module: 'Modules' };
 function invAct(fn, ...args) { act(fn, ...args); renderShip(); }
 // 0.11.1: what "sell everything" leaves in the hold
+// 0.17.5: the dream account — put credits aside, take them back for a fee, leave the company for your dream when it is full (an optional end)
+function retireBtn() { const r = SD.retireView(state); return button(r.done ? 'Living the dream' : 'Dream account', () => { retMenu = !retMenu; shopMenu = false; jumpMenu = false; upMenu = false; conMenu = false; panelKey = ''; render(); }, null, { sub: r.done ? 'free of the company' : `${r.saved}/${r.goal} cr · ${r.pct}%` }); }
+function retireMenu() {
+  const r = SD.retireView(state), put = n => () => { act('retireSave', n); };
+  if (r.done) return `<div class="card"><h3>Living the dream</h3><p>You left the company's books for good to go after your own dream. The ship is still yours: fly where you like, for yourselves now.</p></div>`;
+  let h = `<div class="card"><h3>Dream account · ${r.pct}%</h3><p class="t2">Saved ${r.saved} of ${r.goal} cr. Taking credits back early costs a ${Math.round(r.fee * 100)}% fee. With the goal saved and no quota debt you can leave the company for your dream: the game goes on afterwards.</p>` +
+    `<div class="btns">` + [500, 2000, 10000].filter(n => n <= r.spare).map(n => button(`Put ${n} cr aside`, put(n), why('retireSave', n))).join('') +
+    button('Put all spare aside', put(r.spare), why('retireSave', r.spare), { sub: `${r.spare} cr spare` }) +
+    (r.saved ? button('Take 1000 cr back', () => act('retireTake', Math.min(1000, r.saved)), why('retireTake', 1000), { sub: `you get ${Math.floor(Math.min(1000, r.saved) * (1 - r.fee))} cr` }) : '') + `</div>`;
+  h += `<div class="btns one">` + button('Leave for your dream', () => { if (confirmRetire) { confirmRetire = false; act('retireNow'); } else { confirmRetire = true; panelKey = ''; render(); } }, r.can ? null : r.why,
+    { primary: r.can, cls: confirmRetire ? 'danger' : '', sub: confirmRetire ? 'tap again: leave the company for good' : r.can ? 'the goal is saved' : r.why }) + `</div>`;
+  return h + `<div class="why"></div></div>`;
+}
+let confirmRetire = false;
 function quotaBtn() { const q = SD.quotaView(state); return button('Company quota', () => act('payQuota'), why('payQuota'), { sub: q.owed ? `${q.owed} cr owed · ${q.days} days left` + (q.debt ? ` · debt ${q.debt}` : '') + (q.locked ? ' · licence frozen' : '') : `week ${q.week} paid · next ${q.next} cr` }); }   // 0.16.0
 function scrapBtn(run) { const v = SD.scrapRepairView(state); return button('Patch hull with scrap', () => run('scrapRepair'), why('scrapRepair'), { sub: v.n ? `+${v.pts} hull · ${v.n} scrap` : 'hull intact' }); }   // 0.15.4
 function keptSub() { const k = SD.keptView(state); return k.length ? ' · keeping ' + k.map(x => `${x.name} ×${x.n}`).join(' · ') : ''; }
@@ -1445,7 +1486,7 @@ function inventoryCard() {
     `<button class="chip${invKind === k ? ' on' : ''}" data-h="${(() => { const id = 'k' + Math.random().toString(36).slice(2, 8); handlers[id] = pick(invTab, k); return id; })()}">${esc(k === 'all' ? 'All' : KIND_LABEL[k] || k)}</button>`).join('') + `</div>`;
   if (!shown.length) h += `<p style="margin-top:8px">${invTab === 'hold' ? 'The hold is empty.' : invTab === 'mine' ? 'Your locker is empty. Station → Shop.' : 'Nothing of hers yet. Gifts she keeps show up here.'}</p>`;
   for (const x of shown) {
-    const info = [x.rarityName].concat(x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.origin === 'found' ? ['found'] : [], x.crafted ? ['handmade'] : [], x.placed ? ['on display'] : [],
+    const info = [x.rarityName].concat(x.tier ? [x.tier] : [], x.stats && x.stats.length && x.origin === 'found' ? x.stats : [], x.q === 1 ? ['rough'] : x.q >= 3 ? ['fine'] : [], x.origin === 'found' ? ['found'] : [], x.crafted ? ['handmade'] : [], x.placed ? ['on display'] : [],
       x.keepsake ? ['keepsake'] : docked ? [`${x.value} cr/unit here`] : []).join(' · ');
     let btn = '';
     if (x.contract) { h += `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b> <span class="qty">×${x.qty}</span><div class="t2">under contract · Station → Contracts</div><div class="t2">${esc(x.desc || '')}</div></div></div></div>`; continue; }   // 0.10.0: someone else's crate
@@ -1563,6 +1604,24 @@ const statsSpan = list => list && list.length ? `<div class="t2">${list.map(x =>
 const WEAR_LABEL = { wearing: 'wearing it', later: 'for later', kept: 'not her style' };
 // 0.14.2: throw a thing away — a second tap within a few seconds confirms
 let discardArm = null;
+// 0.17.4: a spare thing against what is worn there, and break it down for scrap (double tap)
+const CMP_MARK = { better: '▲ better', worse: '▼ worse', mixed: '⇅ mixed', same: '= same' };
+const cmpSpan = x => x.cmp && x.cmp !== 'same' ? `<div class="t2 cmp ${x.cmp}"><span>${CMP_MARK[x.cmp]}</span>${x.diff.length ? ': ' + x.diff.map(d => `<span>${esc(d)}</span>`).join(' · ') : ''}</div>` : '';
+let scrapArm = null;
+function scrapThingBtn(x) {
+  const armed = scrapArm && scrapArm.id === x.id && Date.now() - scrapArm.t < 5000;
+  return button(armed ? 'Tap again to break down' : 'Break down', () => { if (armed) { scrapArm = null; invAct('scrapThing', x.id); } else { scrapArm = { id: x.id, t: Date.now() }; renderShip(); } }, why('scrapThing', x.id), { cls: armed ? 'danger' : 'ghost', sub: `+${x.scrap} scrap` });
+}
+// 0.17.4b: ship modules — fitted in slots by hull class; spares compared with the weakest fitted of their kind
+function modulesCard() {
+  const v = SD.modulesView(state);
+  if (!v.used && !v.spare.length) return `<div class="card"><h3>Modules</h3><p class="t2">No ship modules yet. They turn up in wrecks and on pirate ships beyond the home sector.</p></div>`;
+  const row = (x, sub, acts) => `<div class="item inv"><div class="row"><div><b>${esc(x.name)}</b><div class="t2">${sub}</div><div class="t2"><span>${esc(x.line)}</span></div>${x.cmp && x.cmp !== 'same' ? `<div class="t2 cmp ${x.cmp === 'new' ? 'better' : x.cmp}"><span>${x.cmp === 'new' ? '✦ a new effect' : CMP_MARK[x.cmp]}</span></div>` : ''}</div><div class="act">${acts}</div></div></div>`;
+  let h = `<div class="card"><h3>Modules · ${v.used}/${v.slots}</h3><p class="t2">Module slots by hull class: ${esc(v.cls)} has ${v.slots}. Spare modules: ${v.spare.length}/${v.rack}.</p>`;
+  for (const x of v.fitted) h += row(x, `${x.tier} · ${esc(x.rarityName)} · fitted`, button('Remove', () => invAct('removeModule', x.id), why('removeModule', x.id)));
+  for (const x of v.spare) h += row(x, `${x.tier} · ${esc(x.rarityName)}`, button('Fit', () => invAct('fitModule', x.id), why('fitModule', x.id)) + scrapThingBtn(x));
+  return h + `<div class="why"></div></div>`;
+}
 function discardBtn(x) {
   if (x.wearing || (x.wear === 'wearing' && !x.her)) return '';   // 0.14.4: her worn things can go too
   const armed = discardArm && discardArm.id === x.id && Date.now() - discardArm.t < 5000;
@@ -1585,8 +1644,9 @@ function wardrobeCard() {
     button(`<span data-notr>${her}</span>`, () => { wardSide = 'her'; renderShip(); }, null, { primary: isHer }) + `</div>`;
   if (isHer && o.danger) h += `<p class="t2">In danger: her work suit shows.</p>`;
   if (gear.length) h += `<p class="t2">Gear in all: ${gear.map(x => `<span>${esc(x)}</span>`).join(' · ')}</p>`;
-  const row = (x, sub, acts) => `<div class="item inv${x.slots && x.slots.length > 1 ? ' two' : ''}"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${sub}</div>${statsSpan(x.stats)}</div><div class="act">${acts}</div></div></div>`;
+  const row = (x, sub, acts) => `<div class="item inv${x.slots && x.slots.length > 1 ? ' two' : ''}"><div class="row"><div><b data-notr>${esc(x.name)}</b><div class="t2">${sub}</div>${statsSpan(x.stats)}${cmpSpan(x)}</div><div class="act">${acts}</div></div></div>`;
   let any = false;
+  const scrapOf = new Map(SD.inventoryView(state).mine.stacks.filter(x => x.scrap).map(x => [x.id, x.scrap]));
   for (const z of zones) {
     if (!z.on && !z.more && !z.empty.length) continue;
     any = true;
@@ -1601,7 +1661,7 @@ function wardrobeCard() {
     if (z.spare.length) h += `<div class="more">`;
     for (const x of sp) h += row(x, esc(slotLabel(x)) + (isHer ? ' · ' + esc(WEAR_LABEL[x.wear] || x.wear) : ''),
       (isHer ? button('Ask her to wear it', () => { invAct('askToWear', x.id); if (typeof maybeReact === 'function') maybeReact(true); }, why('askToWear', x.id), { sub: x.intimate ? 'an intimate ask: dice' : 'a request: dice' })
-        : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id))) + discardBtn(x));
+        : button('Wear', () => invAct('wearItem', x.id), why('wearItem', x.id)) + (scrapOf.get(x.id) ? scrapThingBtn({ id: x.id, scrap: scrapOf.get(x.id) }) : '')) + discardBtn(x));
     if (z.spare.length > 3) h += button(wardAll[k] ? 'Show less ▴' : `+${z.spare.length - 3} more ▾`, () => { wardAll[k] = !wardAll[k]; renderShip(); }, null, { cls: 'ghost' });
     if (z.spare.length) h += `</div>`;
   }
@@ -1651,12 +1711,14 @@ function renderShip() {
   $('view-ship').innerHTML =
     `<div class="btns one" style="margin-bottom:8px">${button('Ship interior', openInterior, null, { primary: true, sub: 'rooms and time together' })}</div>` +
     (SD.skillsView(state).some(k => k.offer.length) ? skillsCard() : '') +   // 0.12.0: a knack to choose comes first
-    inventoryCard() + workbenchCard() + wardrobeCard() +
+    inventoryCard() + modulesCard() + workbenchCard() + wardrobeCard() +
     (SD.skillsView(state).some(k => k.offer.length) ? '' : skillsCard()) +
     `<div class="card"><h3>Ship</h3><table>
+      <tr><td>Hull class</td><td class="n"><span>${esc(SD.hullView(state).name)}</span> ${SD.hullView(state).tier}</td></tr>
       <tr><td>Hold capacity</td><td class="n">${state.ship.cargoMax}</td></tr>
       <tr><td>Max hull</td><td class="n">${SD.hullMax(state)}</td></tr>
-      ${SD.upgradeView(state).map(u => `<tr><td>${esc(u.name)}</td><td class="n">${'●'.repeat(u.level)}${'○'.repeat(u.max - u.level)}</td></tr>`).join('')}</table>
+      ${SD.upgradeView(state).map(u => `<tr><td>${esc(u.name)}</td><td class="n">${u.level}/${u.max}</td></tr>`).join('')}
+      <tr><td>Time played (live)</td><td class="n">${Math.floor(((state.stats && state.stats.real) || 0) / 3600)} h ${Math.floor(((state.stats && state.stats.real) || 0) % 3600 / 60)} min</td></tr></table>
       <p style="margin-top:8px">Upgrades are fitted at a station (Upgrades).</p></div>
      ${crewCard()}
      <div class="card"><h3>Log</h3><table>
@@ -1673,6 +1735,9 @@ function renderSettings() {
     `<div class="card"><h3>Language</h3><select id="ui-lang" data-notr>${I18N.langs().map(l => `<option value="${l}" ${l === I18N.lang ? 'selected' : ''}>${esc(I18N.NAMES[l] || l)}</option>`).join('')}</select>
       <p style="margin-top:6px">Interface language. The game is written in English; parts without a translation stay in English.</p></div>` +
     aiSettingsHTML() +
+    `<div class="card"><h3>Difficulty</h3><div class="btns">` + Object.keys(SD.THREAT.diff).map(k => button(SD.THREAT.names[k], () => { const r = SD.setDifficulty(state, k); if (!r.ok) { sys(r.reason); return; } save(); renderSettings(); },
+      null, { primary: SD.difficulty(state) === k, sub: { easy: 'pirates are softer: ~5% of fights lost', normal: 'about 1 fight in 8 lost at your level', hard: 'about half lost to the auto-fight; your choices decide' }[k] })).join('') +
+      `</div><p style="margin-top:6px">Only how strong pirates are. Change it any time (not mid-fight).</p></div>` +
     `     <div class="card"><h3>Save</h3><p>The game autosaves after every action. Export a save file to back it up or move it between PC and phone.</p>
       <div class="btns">${button('Export save file', exportFile, null, { sub: 'downloads .sdsave' })}${button('Import save file', () => $('file').click(), null, { sub: 'pick a .sdsave' })}</div>
       <input type="file" id="file" accept=".sdsave,.json,.txt,text/plain,application/json" hidden>
@@ -1718,6 +1783,7 @@ function newGame() {
 }
 
 function render() {
+  if (state.companion) { const sx = Companion.compSex(cs().character); if (sx !== I18N.sex) { I18N.setSex(sx); mapKey = panelKey = ''; } }   // 0.17.8: the screens speak of him
   const md = applyMode();
   $('credits').textContent = Math.floor(state.credits) + ' cr';   // the header shows in the interior too: keep it current in every mode
   if (state.companion) { journalSync(); if (!journalOpen) renderJBar(); }   // the journal follows everything, in every mode
@@ -1778,7 +1844,7 @@ function renderAvatar() {
   avBusyMode = busy;
   const name = cs().character ? cs().character.name : 'Crew', ini = name.slice(0, 1).toUpperCase(), wear = avWear();
   const pic = typeof herPic === 'function' && herPic(), hl = pic && herLook(), picId = hl ? hl.key + (hl.missing ? '?' : '') + '|' + lookBusy + '|' + (lookFail[hl.key] || '') : '';
-  const key = JSON.stringify([name, wear, picId, av, busy, journalOpen, avTyping, innerWidth, innerHeight, I18N.lang]);
+  const key = JSON.stringify([name, wear, picId, av, busy, journalOpen, avTyping, innerWidth, innerHeight, I18N.lang, I18N.sex]);
   if (key === avKey) return;
   avKey = key;
   // the journal header: a small portrait, tap for a tall one with what she wears
@@ -1860,7 +1926,17 @@ let comp = null, lastUsage = null, lastCheckTokens = null, pending = false, last
 const HINT_TEXT = { return_to_station: 'head back to the station', refuel: 'refuel', repair: 'repair the hull', sell_cargo: 'sell the cargo', avoid_hazard: 'stay away from cracked rocks', explore: 'explore further out', rest: 'take a break' };
 
 function cs() { return state.companion; }
-function fmt(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<i style="color:var(--dim)">$1</i>').replace(/\*/g, ''); }
+// Chat text: *an action* (or **an action**) is grey italic, "speech" / «speech» / “speech” is bright; the rest as written.
+function fmt(t) {
+  const re = /\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|("[^"\n]+"|«[^»\n]+»|“[^”\n]+”)/g;
+  let out = '', last = 0, m; t = String(t == null ? '' : t);
+  while ((m = re.exec(t))) {
+    out += esc(t.slice(last, m.index)).replace(/\*/g, '');
+    out += m[3] ? `<span class="sp">${esc(m[3])}</span>` : `<i class="ma">${esc(m[1] || m[2])}</i>`;
+    last = re.lastIndex;
+  }
+  return out + esc(t.slice(last)).replace(/\*/g, '');
+}
 function ensureCompanion() {
   const c = cs();
   if (!c.character) c.character = Companion.defaultCharacter();
@@ -1871,6 +1947,15 @@ function ensureCompanion() {
   if (/^(укр|ukr)/i.test(L)) c.settings.lang = 'Ukrainian';
   else if (/^(рус|рос|russ)/i.test(L)) c.settings.lang = 'Russian';
   else if (/^(eng|англ)/i.test(L)) c.settings.lang = 'English';
+  langFollow();
+}
+// 0.17.9 (fix, owner 07.12: Ukrainian speech, English *actions*): a new game's conversation language was 'English',
+// so the prompt told the model to narrate in English while the player wrote Ukrainian. Until the player picks a
+// language that differs from the interface, the conversation follows the interface language.
+function langFollow() {
+  const st = cs().settings;
+  if (!st.langV) { st.langV = 2; if (st.lang === 'English') st.langSet = false; }   // older saves: the default English was never a choice
+  if (!st.langSet && I18N.CHAT[I18N.lang]) st.lang = I18N.CHAT[I18N.lang];
 }
 function getKey() { try { return localStorage.getItem(KEY_KEY) || ''; } catch (e) { return ''; } }
 let localModelList = [];   // what the PC server offered at the last check
@@ -1988,6 +2073,24 @@ async function sendChat(text, inputEl) {
   }
 }
 
+// 0.17.13 (owner): ▶ — the captain says nothing and listens; she goes on from her last reply (no roll, no relationship change)
+async function listenOn() {
+  if (pending) return;
+  if (live() && !canSpend()) { note('Daily AI spending limit reached. Raise it in Settings or switch to the test stub.', 'bad'); return; }
+  if (!comp) buildComp();
+  pending = true; notes = []; renderAllChat();
+  const seen0 = state.companion.seen;
+  try {
+    const r = await comp.goOn(SD.getState(state), SD.drainEvents(state), SD.relView(state), { intimate: SD.intimateNow(state) });
+    addSpend(r.cost, r.kind || 'chat');
+    trackUsage(r);
+    if (r.error) { note('No reply: ' + r.error, 'bad'); state.companion.seen = seen0; }
+    else { const res = SD.applyCompanionMeta(state, r.meta); showHint(res.hint); ideaShown(res); }
+    save();
+  } catch (e) { note('Comms down: ' + e.message, 'bad'); state.companion.seen = seen0; save(); }
+  finally { pending = false; renderAllChat(); runQueuedReact(); }
+}
+
 let reactQueued = false;
 async function maybeReact(force) {
   const c = cs();
@@ -2066,7 +2169,7 @@ function renderRel() {
   el.innerHTML = `<div style="font-size:12px;color:var(--dim)"><span>Mood: ${esc(r.mood)}</span> · <span data-ctx="stage">${esc(r.stage)}</span></div><div class="mini">${relBar('Trust', r.trust)}${relBar('Affinity', r.affinity)}${relBar('Intimacy', r.intimacy)}</div>` +
     `<div class="mini" style="grid-template-columns:1fr 1fr">${condBar('Energy', k.energy, lvlColor(k.energy))}${condBar('Stress', k.stress, k.stress > 60 ? 'var(--bad)' : k.stress > 35 ? 'var(--warn)' : 'var(--good)')}</div>` +
     (SD.injured(state) ? `<div style="font-size:12px;color:var(--bad);margin-top:6px">Injured in a fight · energy stays at 50 or less · ~${Math.max(1, Math.ceil((state.companion.injury.until - state.time) / 60))} min of play</div>` : '') +
-    outfitLine() + wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
+    bondLine() + outfitLine() + wantsLine() + promisesLine() + refusalLine() + pressureLine() + todayLine();
   const g = $('giftbox'); if (!g) return;
   const have = SD.inventoryView(state).mine.stacks;
   g.innerHTML = have.length
@@ -2086,6 +2189,15 @@ function wantsLine() {
   if (!w.length) return '';
   const list = w.map(x => `${esc(x.short)}${x.level ? ' (' + ['', 'asked', 'insists'][x.level] + ')' : ''} · ~${Math.max(1, Math.ceil(x.left / 60))} min`).join('; ');
   return `<div id="wants" style="font-size:12px;color:#ffd27a;margin-top:6px">${esc(cs().character.name)} wants: ${list}</div>`;
+}
+// 0.17.6: what stands between her and the next stage — scales still short, and the time together still to come.
+function bondLine() {
+  const b = SD.bondView(state); if (!b.next) return '';
+  const parts = b.short.map(x => `<span>${x.k} ${x.have}/${x.need}</span>`);
+  // 0.17.10: shared moments of different kinds — the count and what she already holds, never a list of what is missing
+  const m = b.moments; if (m && m.need) parts.push(`<span>shared moments ${Math.min(m.have, m.need)}/${m.need}</span>` + (m.labels.length ? ' (' + m.labels.map(l => `<span data-ctx="moment">${l}</span>`).join(', ') + ')' : ''));
+  if (b.wait > 0) parts.push(`<span>${b.wait >= 3600 ? `needs ~${Math.ceil(b.wait / 3600)} h more of time together` : `needs ~${Math.max(1, Math.ceil(b.wait / 60))} min more of time together`}</span>`);
+  return `<div id="bond" style="font-size:12px;color:var(--dim);margin-top:6px"><span>Next stage:</span> <span data-ctx="stage">${esc(b.next)}</span>${parts.length ? ' · ' + parts.join(' · ') : ''}</div>`;
 }
 // The daily limit on relationship gains: what is used today and when it resets (game time).
 function todayLine() {
@@ -2212,6 +2324,7 @@ function journalSync() {
     const i = m.role === 'event' && m.note ? jfromEvents.indexOf(m.note) : -1;
     if (i >= 0) { jfromEvents.splice(i, 1); continue; }
     if (m.role === 'event' && !m.note) continue;   // model-side text without a line for the player
+    if (m.silent) continue;   // 0.17.13: the captain only listened (▶)
     jpush(k, t);
   }
   for (const e of c.events.filter(e => e.seq > c.seen && e.note && !e.jshown)) { e.jshown = true; jfromEvents.push(e.note); jpush(e.noteKind || 'plain', e.note); }
@@ -2233,7 +2346,7 @@ function renderJHead() {
 let jbarKey = '';
 function renderJBar() {
   const bar = $('jbar'); if (!bar) return;
-  const key = journal.length + '|' + (journal.length ? journal[journal.length - 1].text : '') + '|' + unread.her + '|' + unread.other + '|' + I18N.lang;
+  const key = journal.length + '|' + (journal.length ? journal[journal.length - 1].text : '') + '|' + unread.her + '|' + unread.other + '|' + I18N.lang + I18N.sex;
   if (key === jbarKey) return;
   jbarKey = key;
   const lastE = [...journal].reverse().find(x => !(x.k === 'roll' && cs().settings.showRolls === false));
@@ -2578,6 +2691,7 @@ function picCanPay() { const st = cs().settings; return spent() < (Number(st.dai
 function picGen(o) {
   const st = cs().settings;
   o = Object.assign({ nude: picAdult() }, o);
+  if (o.male == null && Companion.compSex(cs().character) === 'man') { o.male = true; o.solo = true; }   // 0.17.8: his 18+ pictures take the male LoRA alone
   if (picProv() === 'kobold') return Companion.koboldImageGen(Object.assign({ url: st.picUrl || st.koboldUrl || '', preset: st.picPreset || 'kontext' }, o));
   if (picProv() === 'comfy') return Companion.comfyImageGen(Object.assign({ url: st.comfyUrl }, o));
   return Companion.imageGen(Object.assign({ key: getKey(), model: st.imageModel || Companion.PIC.model }, o));
@@ -2713,7 +2827,7 @@ async function picGenerate() {
   const why = picWhyNot(); if (why) { picPick.note = why; renderPicBox(); return; }
   const looks = $('ce-looks') ? $('ce-looks').value : cs().character.looks, age = $('ce-age') ? Number($('ce-age').value) : cs().character.age;
   const nudeFirst = picAdult() && picPick.nudeFirst;   // 0.13.14: nude variants first, the picked one is dressed after
-  const pr = nudeFirst ? Companion.nudePicPrompt({ looks, age }) : Companion.picPrompt({ looks, age }, picPick.color);
+  const pr = nudeFirst ? Companion.nudePicPrompt({ looks, age }) : Companion.picPrompt({ looks, age, refTop: cs().character.refTop, refBottom: cs().character.refBottom }, picPick.color);
   if (!pr.ok) { picPick.note = pr.why; renderPicBox(); return; }
   picPick.busy = true; picPick.note = ''; picPick.err = ''; picPick.list = []; picPick.sel = -1; picPick.pair = null; picPick.nudeList = nudeFirst; renderPicBox();
   const gen = seed => picGen(nudeFirst ? { prompt: pr.prompt, seed, nude: true, anatomy: true } : { prompt: pr.prompt, seed });
@@ -2772,7 +2886,7 @@ async function picKeep(o) {
 // 0.13.14: the picked nude variant is dressed in the chosen bikini on the player's PC (again: a new try, the nude one stays)
 async function picDress() {
   const P = picPick, pr = P.pair; if (!pr || P.dressing || !picAdult()) return;
-  const d = Companion.dressPrompt({ age: cs().character.age }, pr.color);
+  const d = Companion.dressPrompt({ age: cs().character.age, refTop: cs().character.refTop, refBottom: cs().character.refBottom }, pr.color);
   if (!d.ok) { P.note = d.why; renderPicBox(); return; }
   P.dressing = true; pr.dressed = ''; P.err = ''; P.note = 'Dressing her in the bikini on your PC…'; renderPicBox();
   try { const raw = (await picGen({ prompt: d.prompt, refs: [pr.nude], seed: 1 + Math.floor(Math.random() * 999999), nude: false, anatomy: false })).src; pr.dressed = await picShrink(raw); pr.dressedFull = await picFull(raw); P.note = 'Is it the same woman? Use this face, or dress her again.'; }
@@ -2956,6 +3070,9 @@ function renderPicBox() {
   if (picAdult()) h += `<button class="tog${P.nudeFirst ? ' on' : ''}" data-pnf="1"><b>Start nude (18+)<small>Variants are drawn nude; the one you pick is then dressed in the bikini. Both are kept as one face.</small></b><span class="sw2"></span></button>`;
   const nudeFirst = picAdult() && P.nudeFirst;
   h += `<div class="f">Bikini for the reference</div><div class="chips">${PIC_COLORS.map(([k, l, col]) => `<button data-pc="${k}" class="${P.color === k ? 'on' : ''}"><span class="sw" style="background:${col}"></span>${l}</button>`).join('')}</div>`;
+  // 0.17.9 (fix, a player's ask): her own top and bottom for the reference instead of the bikini pieces (empty = the bikini piece)
+  h += `<div class="f">Or describe your own (empty = the bikini)</div><input id="pic-top" maxlength="120" placeholder="Top, e.g. a black sports crop top" value="${esc(cs().character.refTop || '')}">` +
+    `<input id="pic-bottom" style="margin-top:6px" maxlength="120" placeholder="Bottom, e.g. grey high-waisted shorts" value="${esc(cs().character.refBottom || '')}">`;
   h += `<div class="btns one" style="margin-top:8px">${button(P.busy ? 'Drawing…' : `Make ${Companion.PIC.variants} variants`, picGenerate, why || null, { primary: true, sub: why ? '' : nudeFirst ? '18+ · nude first · drawn on your PC, one by one' : picLocal() ? 'free · drawn on your PC, one by one' : `about $${(0.018 * Companion.PIC.variants).toFixed(2)} · counts toward the daily limit` })}</div>`;
   if (P.busy) h += `<div class="vgrid">${'<div class="v busy"></div>'.repeat(Companion.PIC.variants)}</div>`;
   if (P.pair) {   // 0.13.14: the nude base and her in the bikini, side by side
@@ -2989,6 +3106,7 @@ function renderPicBox() {
     if (any && packAdult(pk)) h += `<p class="picnote">The file holds 18+ pictures (nude bases, explicit looks or photos). Keep it private. The game save never holds pictures.</p>`;
   }
   el.innerHTML = h;
+  el.oninput = e => { const k = e.target.id === 'pic-top' ? 'refTop' : e.target.id === 'pic-bottom' ? 'refBottom' : ''; if (k) { cs().character[k] = e.target.value.slice(0, 120); save(); } };
   el.onclick = e => {
     const c = e.target.closest('[data-pc]'); if (c) { P.color = c.dataset.pc; if (P.pair && !P.dressing) P.pair.color = P.color; renderPicBox(); return; }
     if (e.target.closest('[data-ahead]')) { ahead.on = !ahead.on; ahead.err = ''; aheadKeep(); renderPicBox(); return; }
@@ -3027,6 +3145,7 @@ function renderCharacter(v) {
      ${ta('example', 'Example message', c.example, L.example, 3)}
      ${ta('player', 'Who you are (player persona)', c.player, L.player, 3)}
      ${ta('playerLooks', 'Your appearance (she sees it; later also for pictures)', c.playerLooks, L.playerLooks, 2)}
+     <div class="f">The companion is</div><select id="ce-sex">${[['woman', 'a woman'], ['man', 'a man']].map(([v, t]) => `<option value="${v}" ${Companion.compSex(c) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
      <div class="f">The captain is</div><select id="ce-psex">${[['man', 'a man'], ['woman', 'a woman']].map(([v, t]) => `<option value="${v}" ${(c.playerSex === 'woman' ? 'woman' : 'man') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
      ${sld('sarcasm', 'Sarcasm', sl.sarcasm ?? 5)}${sld('openness', 'Openness', sl.openness ?? 5)}${sld('jealousy', 'Jealousy', sl.jealousy ?? 2)}${sld('initiative', 'Initiative (0 = follows your lead, 10 = acts first)', sl.initiative ?? 5)}
      ${cs().settings.adult ? `<div class="f">Her adult side (18+): what she likes (+) and her limits (never)</div>` + SD.ADULT_TAGS.map(t => `<div class="adultrow"><span>${t}</span><label><input type="checkbox" data-like="${t}" ${(c.likes || []).includes(t) ? 'checked' : ''}>likes</label><label><input type="checkbox" data-limit="${t}" ${(c.limits || []).includes(t) ? 'checked' : ''}>limit</label></div>`).join('') : ''}
@@ -3037,15 +3156,49 @@ function renderCharacter(v) {
      <select id="ce-stage" data-ctx="stage">${['acquaintances', 'friends', 'close', 'devoted'].map(x => `<option value="${x}" ${c.startStage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
      <div class="why"></div>
      <div class="btns" style="margin-top:12px">${button('Save character', saveCharacter, null, { primary: true })}${button('Back', () => { commsSub = 'chat'; renderComms(); })}</div>
-     <div class="btns one" style="margin-top:8px">${button('Load default character (Lyra)', () => { fillForm(Object.assign(Companion.defaultCharacter(), { keyMemories: Companion.DEFAULT_KEY_MEMORIES })); $('ce-stage').value = 'acquaintances'; whyEl().textContent = 'Lyra loaded into the form. Tap Save to keep her.'; })}</div></div>`;
+     <label class="f" for="ce-preset">Ready companions (load one into the form, then Save)</label>
+     <select id="ce-preset">${Companion.PRESET_LIST.map(p => `<option value="${p.key}">${esc(p.label)}</option>`).join('')}</select>
+     <div class="btns one" style="margin-top:8px">${button('Load into the form', loadPreset)}</div></div>`;
   renderPicBox();
 }
 function ceCount(el) { const n = el && document.getElementById(el.id + '-n'); if (n) n.textContent = el.value.length; }   // the live character count of a form field
 window.ceCount = ceCount;
+// 0.17.7: a ready companion into the form (nothing changes until Save).
+let presetKey = '';   // the ready companion last loaded into the form (her picture comes with her on Save)
+function loadPreset() {
+  presetKey = $('ce-preset').value;
+  const c = Companion.presetCharacter(presetKey);
+  fillForm(c); $('ce-stage').value = c.startStage || 'acquaintances';
+  whyEl().textContent = c.name === 'Lyra' ? `${c.name} loaded into the form. Tap Save to keep her.` : presetFaceOf(presetKey) ? `${c.name} loaded into the form. Tap Save to keep her: her picture comes with her. For a fresh start, clear the memory after saving.` : `${c.name} loaded into the form. Tap Save to keep her. Her picture: draw a new face below. For a fresh start, clear the memory after saving.`;
+}
+window.loadPreset = loadPreset;
+function presetFaceOf(key) { return typeof AVATAR_PRESETS !== 'undefined' && AVATAR_PRESETS[key] || null; }
+// Her built-in face goes into the archive as an ordinary face (with her usual clothes as its first look) and is put to use.
+// Only when her looks were kept as the preset has them: a changed face needs a picture of its own.
+async function presetFace(key) {
+  const a = presetFaceOf(key), c = cs().character;
+  if (!a || c.looks !== Companion.presetCharacter(key).looks) return false;
+  const id = 'preset-' + key + '-' + a.seed;   // a redrawn preset comes as a new face
+  let ref = picRefs.find(r => r.id === id);
+  if (!ref) {
+    ref = { id, src: a.src, full: a.full, seed: a.seed, color: a.color, looks: c.looks, model: 'built in', name: c.name, created: Date.now() };
+    try { await picStore(st => st.put(ref)); } catch (e) {}
+    picRefs.unshift(ref);
+  }
+  const lk = id + '#@usual#' + (c.appearance || '');
+  if (a.usual && c.appearance === Companion.presetCharacter(key).appearance && !lookCache[lk]) {
+    const rec = { id: lk, src: a.usual, created: Date.now(), label: 'her usual clothes', explicit: false, old: [] };
+    lookCache[lk] = rec;
+    try { await picStore(st => st.put(rec), 'looks'); } catch (e) {}
+  }
+  picUse(ref);
+  return true;
+}
 function fillForm(o) {
   for (const k of ['name', 'age', 'role', 'appearance', 'looks', 'backstory', 'keyMemories', 'directive', 'example', 'player', 'playerLooks']) {
     if (o[k] != null && $('ce-' + k)) { $('ce-' + k).value = o[k]; ceCount($('ce-' + k)); }
   }
+  if ($('ce-sex')) $('ce-sex').value = o.sex === 'man' ? 'man' : 'woman';
   if (Array.isArray(o.interests) && $('ce-interests')) $('ce-interests').value = Companion.interestsToText(o.interests);
   if (o.sliders) for (const k of ['sarcasm', 'openness', 'jealousy', 'initiative']) { if (o.sliders[k] == null) continue; $('ce-' + k).value = o.sliders[k]; $('ce-' + k + '-v').textContent = o.sliders[k]; }
 }
@@ -3059,7 +3212,7 @@ function saveCharacter() {
   const c = cs().character, val = id => $('ce-' + id).value;
   const next = {
     name: val('name').trim(), age: Number(val('age')), role: val('role').trim(), appearance: val('appearance'), looks: val('looks'), backstory: val('backstory'),
-    directive: val('directive'), example: val('example'), player: val('player'), playerLooks: val('playerLooks'), playerSex: $('ce-psex').value === 'woman' ? 'woman' : 'man',
+    directive: val('directive'), example: val('example'), player: val('player'), playerLooks: val('playerLooks'), playerSex: $('ce-psex').value === 'woman' ? 'woman' : 'man', sex: $('ce-sex').value === 'man' ? 'man' : 'woman',
     sliders: { sarcasm: +val('sarcasm'), openness: +val('openness'), jealousy: +val('jealousy'), initiative: +val('initiative') }, startStage: val('stage'),
   };
   // 0.8.1: her adult side (shown only with 18+ on; kept as it was otherwise). A limit wins over a like.
@@ -3080,7 +3233,11 @@ function saveCharacter() {
   if (stageChanged) SD.setStartStage(state, next.startStage);
   save(); buildComp();
   whyEl().textContent = 'Saved.';
-  avKey = '';   // the avatar window and the journal portrait follow the new name and picture
+  avKey = '';
+  if (presetKey && next.name === Companion.presetCharacter(presetKey).name) {   // 0.17.7: a ready companion brings her picture
+    const k = presetKey; presetKey = '';
+    picLoad().then(() => presetFace(k)).then(ok => { if (ok) { whyEl().textContent = 'Saved. Her picture is in use.'; if (typeof render === 'function') render(); } }).catch(() => {});
+  }   // the avatar window and the journal portrait follow the new name and picture
 }
 
 // ---------- memory screen ----------
@@ -3201,6 +3358,7 @@ function aiSettingsHTML() {
     <label class="f"><input type="checkbox" id="ai-rolls" ${st.showRolls !== false ? 'checked' : ''}>Show dice rolls in chat (🎲 line when she decides on your attempt)</label>
     <label class="f"><input type="checkbox" id="ai-adult" ${st.adult ? 'checked' : ''}>Adult content (18+)</label>
     <p>All characters are adults. Minors, bestiality, incest, non-consent and real people are always blocked, in any mode.</p>
+    <p style="margin-top:6px;opacity:.75">Changes here save by themselves. Only turning 18+ on needs the button.</p>
     <div class="why"></div>
     <div class="btns" style="margin-top:8px">${button('Save AI settings', saveAISettings, null, { primary: true })}${button('Test connection', testConnection)}</div></div>`;
 }
@@ -3213,8 +3371,13 @@ function readAIForm() {
     picProvider: $('ai-pprov') ? $('ai-pprov').value : picProv(), comfyUrl: $('ai-curl') ? $('ai-curl').value.trim() || 'http://127.0.0.1:8188' : 'http://127.0.0.1:8188', picUrl: $('ai-purl') ? $('ai-purl').value.trim() : '', picPreset: $('ai-pset') ? $('ai-pset').value : 'kontext',
   };
 }
-function saveAISettings() {
+// 0.17.13 (players: «settings are not saved»): every field saves itself on change; only turning 18+ on still waits for
+// the Save button and its confirming second tap
+let aiAutoT = 0;
+function aiAutoSave() { clearTimeout(aiAutoT); aiAutoT = setTimeout(() => { if ($('ai-prov')) saveAISettings(true); }, 400); }
+function saveAISettings(auto) {
   const st = cs().settings, next = readAIForm();
+  if (auto === true) next.adult = st.adult && next.adult;   // never turned on by itself; turning it off saves at once
   if (next.adult && !st.adult && !adultConfirm) {
     adultConfirm = true;
     whyEl().textContent = 'Adult content: tap Save again to confirm you are 18 or older.';
@@ -3223,10 +3386,11 @@ function saveAISettings() {
   }
   adultConfirm = false;
   if (next.localApp === 'kobold' && next.localUrl) next.koboldUrl = next.localUrl;   // KoboldCpp's pictures default to it
+  next.langSet = !!st.langSet && next.lang === st.lang || next.lang !== I18N.CHAT[I18N.lang];   // a language other than the interface's is a choice
   Object.assign(st, next);
   setKey($('ai-key').value.trim()); setLocalToken($('ai-ltok').value.trim());
   save(); buildComp();
-  whyEl().textContent = 'Saved.';
+  if (auto !== true) whyEl().textContent = 'Saved.';   // the automatic save is quiet: it must not hide a check's answer
 }
 async function testConnection() {
   const st = cs().settings, tmp = Object.assign({}, st, readAIForm());
@@ -3275,6 +3439,7 @@ async function loadModels() {
 // ---------- companion input wiring ----------
 document.addEventListener('click', e => {
   if (e.target.id === 'chatsend') sendChat($('chatin').value, $('chatin'));
+  if (e.target.id === 'chatgo') listenOn();
   if (e.target.id === 'chatcam') photoSheet(true);
   photoClick(e);   // 0.13.20
   { const px = e.target.closest && e.target.closest('[data-phx]'); if (px) photoCancel(px.dataset.phx); }   // 0.15.3 fix
@@ -3291,8 +3456,12 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey) return;
   if (e.target.id === 'chatin') { e.preventDefault(); sendChat(e.target.value, e.target); }
 });
+document.addEventListener('input', e => { if (/^ai-/.test(e.target.id || '') && e.target.id !== 'ai-adult') aiAutoSave(); });
 document.addEventListener('change', e => {
+  if (/^ai-/.test(e.target.id || '') && e.target.id !== 'ai-adult') aiAutoSave();
+  if (e.target.id === 'ai-adult' && !e.target.checked) aiAutoSave();
   if (e.target.id === 'ai-lang') $('ai-lang-other').hidden = e.target.value !== 'other';
+  if (e.target.id === 'ai-adult' && e.target.checked && !cs().settings.adult) whyEl().textContent = 'Adult content: tap Save AI settings to confirm you are 18 or older.';
   if (e.target.id === 'ai-prov' || e.target.id === 'ai-pprov') {
     const tp = $('ai-prov').value, pp = $('ai-pprov').value;
     $('ai-or').hidden = tp !== 'openrouter'; $('ai-kb').hidden = tp !== 'kobold'; $('ai-keyw').hidden = tp !== 'openrouter' && pp !== 'openrouter';
@@ -3332,6 +3501,7 @@ setInterval(() => {
   render();
 }, 100);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); last = performance.now(); });
+setInterval(() => { if (!document.hidden) SD.realTime(state, 15); }, 15000);   // 0.17.0: live play time, to compare with game time
 renderLegend();
 setView('map');
 })();

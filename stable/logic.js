@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.16.3.256';      // game build, shown in-game and in the file name
+  const BUILD = '0.17.13.300';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -179,7 +179,7 @@
 
   // ---------- 0.11.0: the fog — what you have seen of a sector stays seen (kept in the save) ----------
   const DOME_SENSE = 1.1;
-  function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * up(state, 'scanner')) * (state.pos && inNebula(state) ? NEB.senseMul : 1)
+  function senseRadius(state) { return (CFG.sense + CFG.sensePerScanner * softLv(up(state, 'scanner')) + modBonus(state, 'scanner')) * (state.pos && inNebula(state) ? NEB.senseMul : 1)
     * (1 + 0.002 * skillEff(state, 'survey')) * (hasPerk(state, 'survey', 'farsight') ? 1.15 : 1) * (hasRoom(state, 'dome') ? DOME_SENSE : 1); }   // 0.15.6: the dome's second use   // 0.12.0: Perception   // 0.11.6: nearly blind in a nebula
   function fogOf(state, sectorId) {
     if (!state.fog) state.fog = {};
@@ -267,7 +267,7 @@
   function inDebris(state, pos) { pos = pos || state.pos; return poisOf(state).find(p => p.kind === 'debris' && Math.hypot(p.x - pos.x, p.y - pos.y) <= p.rad) || null; }
   // a flight line through a debris field: the chance of a hit grows with the part of the field you cross
   function debrisHitChance(state, p, chord) {
-    const base = POI.debris.hit + POI.debris.perDepth * sectorOf(state).depth - POI.debris.perShield * up(state, 'shields') - POI.debris.perEngine * up(state, 'engine');
+    const base = POI.debris.hit + POI.debris.perDepth * sectorOf(state).depth - POI.debris.perShield * softLv(up(state, 'shields')) - POI.debris.perEngine * softLv(up(state, 'engine'));
     return Math.max(0.05, Math.min(0.8, base)) * Math.min(1, chord / (2 * p.rad) + 0.25);
   }
   function segCross(a, b, p) {   // where the segment a→b passes the circle p: { t (0..1 of the segment, middle of the chord), chord, close } or null
@@ -534,17 +534,17 @@
     if (!p) return null;
     const m = poiMem(state, p), need = Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9);
     return { id: p.id, name: p.name, keeper: p.keeper, trait: p.trait, say: OUTPOST_SAY[p.trait], need: outpostNeed(state, p),
-      fuel: { price: CFG.fuelPrice * OUTPOST.fuelMul, need: Math.max(0, need) }, air: { price: airPrice(state), need: state.ship.o2 < CFG.o2Max - 0.5 },
+      fuel: { price: fuelPriceOf(state) * OUTPOST.fuelMul, need: Math.max(0, need) }, air: { price: airPrice(state), need: state.ship.o2 < CFG.o2Max - 0.5 },
       charts: { price: chartsPrice(state), bought: !!m.charts }, rumour: { price: OUTPOST.rumour, heard: m.rumourP === outPeriod(state) } };
   }
   function outpostFuel(state) {
     if (!atOutpost(state)) return fail('Dock at an outpost first.');
-    const pr = CFG.fuelPrice * OUTPOST.fuelMul, need = Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9);
+    const pr = fuelPriceOf(state) * OUTPOST.fuelMul, need = Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9);
     if (need <= 0) return fail('Tank is already full.');
     const units = Math.min(need, Math.floor(state.credits / pr));
     if (units <= 0) return fail('Not enough credits.');
-    state.ship.fuel = units === need ? CFG.fuelMax : Math.min(CFG.fuelMax, state.ship.fuel + units); state.credits -= units * pr;
-    return { ok: true, events: [{ type: 'outpostFuel', units, cost: units * pr }] };
+    state.ship.fuel = units === need ? CFG.fuelMax : Math.min(CFG.fuelMax, state.ship.fuel + units); const cost = Math.ceil(units * pr); state.credits -= cost;
+    return { ok: true, events: [{ type: 'outpostFuel', units, cost }] };
   }
   function outpostAir(state) {
     if (!atOutpost(state)) return fail('Dock at an outpost first.');
@@ -627,7 +627,7 @@
     const state = {
       v: VERSION, seed, rng: 0, time: 0,
       credits: 100,
-      ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {}, rooms: {} },
+      ship: { fuel: CFG.fuelMax, o2: CFG.o2Max, hull: CFG.hullMax, cargoMax: CFG.cargoMax, up: {}, rooms: {}, cls: 1 },
       items: [], itemSeq: 0,              // 0.6.0: everything material (ore, gifts…) — see ITEM_DEFS
       skills: { craft: { xp: 0, recent: [] } },
       wardrobe: { captain: {}, her: {} },   // 0.8.0: slot -> item id, for each of you
@@ -677,6 +677,7 @@
     r.trust = v[0]; r.affinity = v[1]; r.intimacy = v[2];
     r.gained = { trust: 0, affinity: 0, intimacy: 0 };
     state.companion.stage = relStage(r);
+    state.companion.stageAt = state.time || 0;   // 0.17.6
   }
   // 0.5.5: stages by meaning, not by the average — friendship does not need flirting; closeness does.
   const STAGE_NEEDS = {
@@ -695,6 +696,108 @@
     return st;
   }
   const STAGES = ['strangers', 'acquaintances', 'friends', 'close', 'devoted'];
+  // 0.17.6: closeness takes time. A stage up needs the scales AND this much game time together since the last stage up
+  // (time moves only while the ship works). The scales say «she is ready», the time sets the pace (~20 game hours to devoted).
+  const BOND = { acquaintances: 0, friends: 1800, close: 3 * 3600, devoted: 6 * 3600 };
+  function bondWait(state, stage) {
+    const c = state.companion;
+    return Math.max(0, (BOND[stage] || 0) - (state.time - (c.stageAt || 0)));
+  }
+  // 0.17.10 (owner 07.12: «relationships are not predictable, but nothing should race ahead»): closeness grows from
+  // shared moments. A stage up needs the scales, a short floor of time together, and moments of several DIFFERENT kinds
+  // since the last stage up. Each kind is filled by many things from many systems (never one required act), and her card
+  // weighs them (her hooks, her sliders), so no walkthrough fits every companion. The old BOND time stays as the slow
+  // insurance: enough time together opens the stage even with few moments. Hurts (an ignored wish, a broken promise,
+  // being overruled) take a moment back. Target: devoted in ~12-15 real hours (~3-3.5 game hours) for an attentive captain.
+  const MOMENT = {
+    kinds: ['danger', 'care', 'rest', 'discovery', 'heard', 'work', 'close', 'open'],
+    need: { acquaintances: 0, friends: 2, close: 3, devoted: 4 },   // distinct kinds since the last stage up
+    full: 2,   // points that make a kind count
+    floor: { acquaintances: 0, friends: 1200, close: 3600, devoted: 7200 },   // game seconds at least (× her openness pace)
+    openGap: 600, log: 12,
+    words: { danger: 'danger we went through together', care: 'care for each other', rest: 'quiet time together', discovery: 'new places we saw together',
+      heard: 'being heard', work: 'work we did together', close: 'closeness', open: 'talks where we opened up' },
+    label: { danger: 'danger', care: 'care', rest: 'quiet time', discovery: 'new places', heard: 'being heard', work: 'work together', close: 'closeness', open: 'open talks' },
+  };
+  function moments(state) {
+    const c = state.companion;
+    if (!c.moments) c.moments = { pts: {}, log: [] };
+    return c.moments;
+  }
+  const slider = (state, k) => { const v = Number((((state.companion.character || {}).sliders) || {})[k]); return Number.isFinite(v) ? v : 5; };
+  // How much a kind of moment means to her: her hooks and sliders (0.5 a little, 1 usual, 1.5 a lot).
+  function momentWeight(state, k) {
+    const hooks = interests(state).map(x => x.hook), has = re => hooks.some(h => re.test(h));
+    let w = 1;
+    if (k === 'danger' && has(/^act:risk/)) w = 1.5;
+    if (k === 'discovery' && has(/^place:/)) w = 1.5;
+    if (k === 'rest' && has(/^(tag:(music|books|food)|act:rest)/)) w = 1.5;
+    if (k === 'work' && has(/^(ore:|act:drill|tag:tech)/)) w = 1.5;
+    if (k === 'care' && slider(state, 'jealousy') >= 7) w = 1.5;
+    if (k === 'heard' && slider(state, 'initiative') >= 7) w = 1.5;
+    if (k === 'open') w = slider(state, 'openness') >= 7 ? 1.5 : slider(state, 'openness') <= 3 ? 0.75 : 1;
+    return w;
+  }
+  // Her pace: an open companion lets you in sooner, a closed one later and asks for one more kind.
+  const momentPace = state => 1.3 - 0.06 * Math.max(0, Math.min(10, slider(state, 'openness')));
+  const momentNeed = (state, stage) => (MOMENT.need[stage] || 0) + (MOMENT.need[stage] && slider(state, 'openness') <= 2 ? 1 : 0);
+  function addMoment(state, k, pts, what) {
+    if (!state.companion || !MOMENT.kinds.includes(k) || !(pts > 0)) return;
+    const m = moments(state), was = m.pts[k] || 0;
+    m.pts[k] = Math.round((was + pts * momentWeight(state, k)) * 100) / 100;
+    if (was < MOMENT.full && m.pts[k] >= MOMENT.full) {   // a kind just counted: she keeps it
+      m.log.push({ k, t: Math.floor(state.time), what: what || MOMENT.words[k] });
+      if (m.log.length > MOMENT.log) m.log.splice(0, m.log.length - MOMENT.log);
+    }
+  }
+  function hurtMoment(state, what) {
+    if (!state.companion) return;
+    const m = moments(state), k = Object.keys(m.pts).sort((a, b) => m.pts[b] - m.pts[a])[0];
+    if (k && m.pts[k] > 0) m.pts[k] = Math.max(0, Math.round((m.pts[k] - 1) * 100) / 100);
+    m.hurt = { t: Math.floor(state.time), what };
+  }
+  // What a game event means as a shared moment (kind, points), or null. Only facts the game made.
+  function momentOf(state, e, newSector) {
+    switch (e.type) {
+      case 'encounterEnd': return e.fight ? ['danger', 1] : null;
+      case 'boardEnd': case 'sortieEnd': return ['danger', 1];
+      case 'hunterBeaten': case 'leaderBeaten': return ['danger', 2];
+      case 'hazard': case 'nebulaSteer': case 'debrisHit': return ['danger', 0.5];
+      case 'gift': return e.returned ? null : ['care', e.repeat ? 0.25 : e.wanted || e.handmade ? 1.5 : 1];
+      case 'medkit': return e.who === 'her' ? ['care', 1] : null;
+      case 'together': return e.outcome === 'fail' || e.outcome === 'fumble' ? null : ACTIVITIES[e.key] && (ACTIVITIES[e.key].intimate || isClose(e.key)) ? ['close', 1] : ['rest', 1];
+      case 'cabinAsk': case 'cabinShare': return e.yes ? ['close', 1] : null;
+      case 'inviteGo': return ['close', 0.5];
+      case 'jumped': return newSector ? ['discovery', 1] : null;
+      case 'poiFound': case 'rareFind': case 'rareThing': case 'skimmed': return ['discovery', 0.5];
+      case 'courseSet': return e.her ? ['heard', 1] : null;
+      case 'assistAvoid': case 'assistBonus': case 'contractDone': return ['work', 0.5];
+      case 'quotaMet': case 'quotaPaid': case 'hullBought': case 'retireStep': return ['work', 1];
+      default: return null;
+    }
+  }
+  function momentsReady(state, stage) {
+    const m = moments(state);
+    return MOMENT.kinds.filter(k => (m.pts[k] || 0) >= MOMENT.full).length >= momentNeed(state, stage);
+  }
+  // The floor of time, then moments; or the old long wait alone (the insurance).
+  function bondReady(state, stage) {
+    const since = state.time - (state.companion.stageAt || 0);
+    if (since >= (BOND[stage] || 0)) return true;
+    return since >= (MOMENT.floor[stage] || 0) * momentPace(state) && momentsReady(state, stage);
+  }
+  // What stands between her and the next stage: the scales that are short, the moments, or the time still to spend together.
+  function bondView(state) {
+    const c = state.companion, r = c.rel, i = STAGES.indexOf(c.stage || relStage(r)), next = STAGES[i + 1];
+    if (!next) return { stage: c.stage, next: null };
+    const n = STAGE_NEEDS[next], short = Object.keys(n).filter(k => r[k] < n[k]).map(k => ({ k, need: n[k], have: Math.round(r[k]) }));
+    const m = moments(state), since = state.time - (c.stageAt || 0);
+    const kinds = MOMENT.kinds.filter(k => (m.pts[k] || 0) >= MOMENT.full);
+    const floor = Math.max(0, Math.ceil((MOMENT.floor[next] || 0) * momentPace(state) - since)), open = bondReady(state, next);
+    // wait = the floor of time still to go (the long insurance is never shown: moments are the way)
+    return { stage: c.stage, next, short, wait: open ? 0 : floor, ready: !short.length, open,
+      moments: { have: kinds.length, need: momentNeed(state, next), kinds, labels: kinds.map(k => MOMENT.label[k]), floor, log: m.log.slice(-4), hurt: m.hurt || null } };
+  }
   const STAGE_SLACK = 3;   // a stage is lost only when the average falls 2 below its threshold: no flicker at the edge
   const STAGE_FACT = {
     strangers: 'The captain and I are strangers again; whatever we had is gone.',
@@ -704,16 +807,19 @@
     devoted: 'The captain and I are deeply bonded, together in all but name.',
   };
   // Re-check the stage after any relationship change. A change is an event she reacts to and remembers.
-  function updateStage(state) {
+  function updateStage(state, force) {
     const c = state.companion, r = c.rel;
     let i = STAGES.indexOf(c.stage || relStage(r));
     if (i < 0) i = STAGES.indexOf(relStage(r));
     const from = STAGES[i];
-    while (i < STAGES.length - 1 && meets(r, STAGES[i + 1])) i++;
-    while (i > 0 && !meets(r, STAGES[i], STAGE_SLACK)) i--;   // lost only when clearly below (no flicker at the edge)
+    let up = false;
+    if (i < STAGES.length - 1 && meets(r, STAGES[i + 1]) && (force || bondReady(state, STAGES[i + 1]))) { i++; up = true; }   // 0.17.6: one stage at a time; 0.17.10: moments
+    if (force) while (i < STAGES.length - 1 && meets(r, STAGES[i + 1])) i++;
+    if (!up) while (i > 0 && !meets(r, STAGES[i], STAGE_SLACK)) i--;   // lost only when clearly below (no flicker at the edge)
     c.stage = STAGES[i];
     if (c.stage !== from) {
-      const up = STAGES.indexOf(c.stage) > STAGES.indexOf(from);
+      up = STAGES.indexOf(c.stage) > STAGES.indexOf(from);
+      if (up) { c.stageAt = state.time; moments(state).pts = {}; }   // 0.17.6: the clock to the next stage starts now; 0.17.10: fresh moments
       if (up) celebrate(state, 'the two of you growing closer');
       pushCompanionEvent(state, 'stage', 3, `Your relationship with the captain has changed: ${up ? 'you grew closer and are now' : 'you drifted apart and are now'} ${c.stage} (before: ${from}).`, { from, to: c.stage, fact: STAGE_FACT[c.stage], close: true });
     }
@@ -829,6 +935,9 @@
     const go = meta && typeof meta.go === 'string' ? setGo(state, meta.go) : null;   // 0.12.6: the same for a flight
     const invite = meta && typeof meta.invite === 'string' ? setInvite(state, meta.invite) : null;   // 0.12.6: and for a room
     const change = meta && typeof meta.wear === 'string' ? herChange(state, meta.wear) : null;   // 0.14.8: she changes on her own (checked)
+    // 0.17.10: a talk that landed well (she gave +3 or more in all) is a moment of opening up, at most one each MOMENT.openGap
+    const warm = Object.values(applied).reduce((t, d) => t + Math.max(0, d), 0), mo = moments(state);
+    if (warm >= 3 && !(state.time - (mo.openAt ?? -1e9) < MOMENT.openGap)) { mo.openAt = Math.floor(state.time); addMoment(state, 'open', 1); }
     if (Object.keys(applied).length) {
       pushCompanionEvent(state, 'rel', 1, 'Relationship: ' + Object.entries(applied).map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ') + ' (how the talk went)');
       updateStage(state);
@@ -967,21 +1076,49 @@
       return { def, qty: 1 };
     }
     const adult = !!(state.companion && state.companion.settings && state.companion.settings.adult) && source !== 'debris' && rnd() < FOUND.adult;
-    const pool = (adult ? FOUND.adultThings : FOUND.things).filter(t => (!t.from || t.from.includes(source)) && (t.depth || 0) <= depth);
+    const pool = (adult ? FOUND.adultThings : FOUND.things).filter(t => (!t.from || t.from.includes(source)) && (t.depth || 0) <= depth
+      && !(noWoman(state) && (FEM.cats.includes(t.cat) || FEM.words.test(t.name + ' ' + t.looks))));
     if (!pool.length) return null;
     const t = pool[Math.floor(rnd() * pool.length)], C = CRAFT.cats[t.cat];
     const qr = rnd(), q = lootQ(qr, L.cond[0] + Math.floor(rnd() * (L.cond[1] - L.cond[0] + 1)));
-    const value = Math.max(3, Math.round((FOUND.value[0] + rnd() * (FOUND.value[1] - FOUND.value[0]) + depth * 2) * [0, 0.7, 1, 1.3][q]));
+    const rr = mulberry32(hash32(state.seed, 'rare', state.rng || 0)), tier = tierOf(depth);   // 0.17.4: own stream, the old rolls stay as they were
+    const rarity = C.slot ? rollRarity(rr, depth) : 0, props = rarity ? rollProps(rr, t.cat, rarity, tier) : null;
+    const value = Math.max(3, Math.round((FOUND.value[0] + rnd() * (FOUND.value[1] - FOUND.value[0]) + depth * 2) * [0, 0.7, 1, 1.3][q] * (1 + RARE.value * rarity) * (1 + RARE.tierValue * (tier - 1))));
     const def = 'craft.' + t.cat;
     if (full) return { def, qty: 1, name: t.name, left: true };
     const desc = source === 'pirates' ? 'Taken from a pirate ship.' : source === 'distress' ? 'Given by the crew you helped.' : 'Found in a wreck.';
-    addItem(state, def, 1, { unique: true, origin: 'found', owner: 'captain', q, rarity: 0, value, name: t.name, desc, looks: t.looks,
-      tags: C.tags.concat(t.tags), named: true, en: { name: t.name, desc, looks: t.looks } });
-    return { def, qty: 1, name: t.name };
+    const it = addItem(state, def, 1, Object.assign({ unique: true, origin: 'found', owner: 'captain', q, rarity, tier, value, name: t.name, desc, looks: t.looks,
+      tags: C.tags.concat(t.tags), named: true, en: { name: t.name, desc, looks: t.looks } }, props ? { props } : {}));
+    if (rarity >= RARE.react && it) prog(state).news.push({ type: 'rareThing', id: it.id, name: t.name, rarity: RARITY[rarity], tier: TIER.names[tier - 1],
+      stats: statsText(itemStats(it)), fact: `We found a ${RARITY[rarity]} ${t.name} out there.` });
+    return { def, qty: 1, name: t.name, rarity };
   }
   // 0.15.3: condition folded into quality — a find in poor shape (the source's wear roll under WORN_Q) is a step rougher
   const WORN_Q = 75;
   const lootQ = (qr, wear) => Math.max(1, (qr < LOOT_Q[0] ? 1 : qr < LOOT_Q[1] ? 2 : 3) - (wear < WORN_Q ? 1 : 0));
+  // 0.17.4: a thing found in the depths — a tier from where it was found (home T1, then a step every LOOT_TIER sectors),
+  // a rarity rolled on its own stream (deeper → rarer), and one random property per rarity step, from what its kind can carry.
+  // Only the code rolls it; she hears of a rare one (news rareThing).
+  const LOOT_TIER = 3;
+  const tierOf = depth => depth <= 0 ? 1 : Math.min(5, 1 + Math.ceil(depth / LOOT_TIER));
+  const RARE = { up: [0.25, 0.05, 0.6], rare: [0.05, 0.025], epic: [0.008, 0.01, 3], legend: [0.004, 7], react: 2, value: 0.5, tierValue: 0.25, chanceDepth: 0.1, chanceMax: 2, scrap: 1 };
+  function rollRarity(rnd, depth) {
+    const d = Math.max(0, depth), r = rnd();
+    const odds = [d >= RARE.legend[1] ? RARE.legend[0] * d : 0, d >= RARE.epic[2] ? RARE.epic[0] + RARE.epic[1] * d : 0, RARE.rare[0] + RARE.rare[1] * d, Math.min(RARE.up[2], RARE.up[0] + RARE.up[1] * d)];
+    let acc = 0;
+    for (let i = 0; i < odds.length; i++) { acc += odds[i]; if (r < acc) return 4 - i; }
+    return 0;
+  }
+  const PROP_POOL = ['speechcraft', 'dodge'];   // a kind that carries no stats of its own (a top, a dress) can still have a lucky property
+  function rollProps(rnd, cat, rarity, tier) {
+    const C = CRAFT.cats[cat] || {}, pool = C.takes && C.takes.length ? C.takes : PROP_POOL, out = {};
+    for (let i = 0; i < rarity; i++) {
+      const k = pool[Math.floor(rnd() * pool.length)];
+      const v = STAT[k] ? (k === 'air' ? 3 : 1) * (1 + Math.floor(tier / 2)) : Math.round(2 + tier * 1.5 * (0.7 + rnd() * 0.6));
+      out[k] = (out[k] || 0) + v;
+    }
+    return out;
+  }
   // Roll the finds of one source into the ship (hold / locker by template). What does not fit stays behind, and says so.
   function rollLoot(state, source, depth, picksScale) {
     const L = LOOT[source], rnd = () => roll(state), found = [], left = [];
@@ -1001,7 +1138,8 @@
       if (n - take) left.push({ def: e.def, qty: n - take });
     }
     const fc = FOUND.chance[source];   // 0.14.10: sometimes a ready-made thing
-    if (fc && rnd() < fc * Math.min(1.5, picksScale || 1)) { const t = foundThing(state, source, depth); if (t) (t.left ? left : found).push({ def: t.def, qty: 1, name: t.name }); }
+    const fm = foundModule(state, source, depth); if (fm) (fm.left ? left : found).push({ def: fm.def, qty: 1, name: fm.name });   // 0.17.4b
+    if (fc && rnd() < fc * Math.min(1.5, picksScale || 1) * Math.min(RARE.chanceMax, 1 + RARE.chanceDepth * Math.max(0, depth))) { const t = foundThing(state, source, depth); if (t) (t.left ? left : found).push({ def: t.def, qty: 1, name: t.name }); }
     return { found: mergeFinds(found), left: mergeFinds(left) };
   }
   // a find by template merges with the same template; a unique thing (0.14.10) keeps its own name
@@ -1168,7 +1306,8 @@
   const footwork = state => Math.floor(skillEff(state, 'piloting') / SKILL.footwork);
   const speechMod = state => Math.floor((Math.min(SKILL.max, skillEff(state, 'speechcraft')) - SKILL.start) / SKILL.per);
   const haggleMul = state => 1 - 0.003 * (Math.min(SKILL.max, skillEff(state, 'speechcraft')) - SKILL.start);   // a toll: up to −28%
-  const repairPrice = state => CFG.repairPrice * (1 - 0.003 * (Math.min(SKILL.max, skillEff(state, 'engineering')) - SKILL.start));   // up to −28%
+  const fuelPriceOf = state => CFG.fuelPrice * hullClass(state).upkeep;   // 0.17.0: upkeep by hull class
+  const repairPrice = state => CFG.repairPrice * Math.pow(hullClass(state).upkeep, HULL.repairUp) * (1 - 0.003 * (Math.min(SKILL.max, skillEff(state, 'engineering')) - SKILL.start));   // up to −28%
   const hasPerk = (state, k, perk) => prog(state).perks[k].includes(perk);
   // the bonus a skill gives a roll: +1 per 10, and Focus
   function skillMods(state, k) {
@@ -1294,6 +1433,7 @@
   function craftPlanView(state, plan) {
     const C = CRAFT.cats[plan && plan.cat];
     if (!C) return { ok: false, reason: 'Not something the workbench can make.' };
+    if (noWoman(state) && FEM.cats.includes(plan.cat)) return { ok: false, reason: 'No one aboard wears that.' };   // 0.17.8
     if (C.adult && !(state.companion && state.companion.settings && state.companion.settings.adult)) return { ok: false, reason: 'That needs adult content (18+) switched on.' };
     const m = matchCraft(state, plan.cat, plan.stackIds);
     if (!m.stacks.length) return { ok: false, reason: 'Put something on the bench first.' };
@@ -1403,7 +1543,7 @@
   }
   function craftView(state) {
     const a = state.act && state.act.type === 'craft' ? state.act : null;
-    return { level: craftLevel(state), skill: skillLv(state, 'engineering'), xp: Math.round(((prog(state).sum || {}).engineering || 0) * 100) / 100, cats: Object.entries(CRAFT.cats).filter(([, C]) => !C.adult || (state.companion && state.companion.settings.adult)).map(([k, C]) => ({ key: k, name: C.name, kind: C.kind, need: C.need, alt: C.alt || null, dc: C.dc })),
+    return { level: craftLevel(state), skill: skillLv(state, 'engineering'), xp: Math.round(((prog(state).sum || {}).engineering || 0) * 100) / 100, cats: Object.entries(CRAFT.cats).filter(([k, C]) => (!C.adult || (state.companion && state.companion.settings.adult)) && !(noWoman(state) && FEM.cats.includes(k))).map(([k, C]) => ({ key: k, name: C.name, kind: C.kind, need: C.need, alt: C.alt || null, dc: C.dc })),
       busy: a ? { cat: a.job.cat, catName: CRAFT.cats[a.job.cat].name, left: Math.ceil(a.duration - a.elapsed) } : null,
       bench: items(state).filter(x => x.owner !== 'her').map(x => ({ id: x.id, name: itemName(x), qty: x.qty, tags: itemTagsOf(x), rarity: itemRarity(x), owner: x.owner })) };
   }
@@ -1461,7 +1601,7 @@
   }
   function countItem(state, def, owner) { return items(state).reduce((t, x) => t + (x.def === def && x.owner === owner ? x.qty : 0), 0); }
   function holdOre(state) { const m = {}; for (const k of ORE_KEYS) { const n = countItem(state, 'ore.' + k, 'ship'); if (n) m[k] = n; } return m; }
-  function lockerUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'captain' ? x.qty : 0), 0); }
+  function lockerUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'captain' && !x.mod ? x.qty : 0), 0); }   // 0.17.4b: spare modules have their own rack (MOD.spare)
   function itemTags(def) { return (ITEM_DEFS[def] && ITEM_DEFS[def].tags) || []; }
   // Her wish hooks name a kind of thing by its tag ("tag:music"): anything with that tag fits — a shop gift, a record
   // found in a wreck, later a crafted thing. (Before 0.6.2 the hooks were called "item:music"; saves are renamed.)
@@ -1472,7 +1612,7 @@
     const stack = x => {
       const D = ITEM_DEFS[x.def] || {};
       return { id: x.id, def: x.def, name: itemName(x), desc: x.desc || D.desc || null, looks: x.looks || null, kind: D.kind, qty: x.qty, q: x.q, origin: x.origin, tags: itemTagsOf(x),
-        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x), other: (ITEM_DEFS[x.def] || {}).kind === 'other',
+        rarity: itemRarity(x), rarityName: RARITY[itemRarity(x)], tier: x.tier ? TIER.names[x.tier - 1] : null, scrap: x.owner === 'captain' && (slotOf(x) || x.mod) && !x.contract && !x.keepsake ? scrapOf(x) : 0, stats: x.mod ? [modText(x.mod)] : statsText(itemStats(x)), keepsake: !!x.keepsake, t: x.t || 0, crafted: !!x.unique && !x.contract, contract: x.contract || null, named: x.named !== false, placed: !!x.placed, decor: isDecor(x), other: (ITEM_DEFS[x.def] || {}).kind === 'other',
         value: D.ore ? price(state, D.ore) : itemPrice(state, x, 0), shop: D.shop || null, ore: D.ore || null, keep: D.ore ? keepOf(state, D.ore) : 0 };
     };
     const of = o => items(state).filter(x => x.owner === o).map(stack);
@@ -1554,6 +1694,7 @@
     const D = ITEM_DEFS[it.def] || {};
     if (D.ore) return fail('Ore is for the market.');
     if (it.def === 'cargo.crate') return fail('A contract crate is not yours to give.');
+    if (it.mod) return fail('A ship module is for the ship.');
     if (D.shop && !it.unique) return giveItem(state, D.shop);
     const c = state.companion, tags = itemTagsOf(it), name = itemName(it), rar = itemRarity(it);
     const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel)), at = k => CHECK.stages.indexOf(k);
@@ -1608,7 +1749,23 @@
   function herLimits(state) { return herTagList(state, 'limits'); }   // limits hold even with 18+ off
   // the lace material has no "lace" tag of its own: its id tells; everything else by tags
   function adultTagsOf(x) { const t = itemTagsOf(x).slice(); if (x.def === 'mat.lace' || /lace/i.test(x.idea || '')) t.push('lace'); return t; }
-  const hitsLimit = (state, x) => herLimits(state).find(l => adultTagsOf(x).includes(l)) || null;
+  // 0.17.8 (step 3): a male companion and clearly female things — a dress, a bra, stockings, lingerie: not his, like a limit
+  // (no roll: he does not wear it, a gift of it comes back); with no woman aboard the workbench and the finds do not offer them
+  const herSex = state => (state.companion && state.companion.character && state.companion.character.sex) === 'man' ? 'man' : 'woman';
+  const captainSex = state => (state.companion && state.companion.character && state.companion.character.playerSex) === 'woman' ? 'woman' : 'man';
+  const noWoman = state => herSex(state) === 'man' && captainSex(state) === 'man';
+  const FEM = {
+    cats: ['dress', 'lingerie', 'bra', 'legwear'], slots: ['bra', 'legs'],
+    words: /\b(dress(es)?|skirts?|gowns?|bikinis?|lingerie|negligees?|nighties?|bras?|bralettes?|stockings|tights|heels|stilettos?|garters?|corsets?|blouses?|panties|thongs?)\b|сукн|плаття|платья|платье|спідниц|юбк|бікін|бикин|білизн[аиу] жіноч|панчох|чулк|колготк|ліфчик|лифчик|бюстгальтер|корсет|пеньюар|підв'язк|подвязк|каблук|блуз|трусик/i,
+  };
+  function femOnly(x) {
+    if (!x) return false;
+    const D = ITEM_DEFS[x.def] || {};
+    if (D.craft && FEM.cats.includes(D.craft) && !x.unique) return true;
+    if (!slotOf(x)) return false;
+    return slotsOf(x).some(sl => FEM.slots.includes(sl)) || (D.craft && ['dress', 'lingerie', 'bra'].includes(D.craft)) || FEM.words.test(thingText(x));
+  }
+  const hitsLimit = (state, x) => (herSex(state) === 'man' && femOnly(x) ? 'womenswear' : null) || herLimits(state).find(l => adultTagsOf(x).includes(l)) || null;
   const hitsLike = (state, x) => herLikes(state).some(l => adultTagsOf(x).includes(l));
 
   // ---------- 0.8.0: equipment — what each of you wears ----------
@@ -1786,7 +1943,7 @@
     if (!it || !slotOf(it)) return fail('That is not something to wear.');
     if (isWorn(state, 'her', it)) return fail('She is already wearing it.');
     const lim = hitsLimit(state, it);
-    if (lim) return { ok: true, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: 'refused', line: `${companionName(state)}: that is past her limits (${lim}) — no`, yes: false, limit: lim }] };
+    if (lim) return { ok: true, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: 'refused', line: lim === 'womenswear' ? `${companionName(state)}: that is cut for a woman — he does not wear such things` : `${companionName(state)}: that is past her limits (${lim}) — no`, yes: false, limit: lim }] };
     const intimate = itemTagsOf(it).some(t => t === 'explicit' || t === 'lingerie');
     const ck = resolveAttempt(state, { attempt: true, type: intimate ? 'intimacy' : 'request', size: intimate ? 2 : 1, goal: 'wear_' + slotOf(it) });
     commitAttempt(state);
@@ -1883,11 +2040,12 @@
   const Q_MUL = [0, 0.75, 1, 1.25];
   function itemStats(x) {
     const D = ITEM_DEFS[x.def] || {}, C = D.craft ? CRAFT.cats[D.craft] : null;
-    if (!C || !C.takes) return {};
-    const tags = itemTagsOf(x), raw = Object.assign({}, C.base || {});
-    for (const t of tags) for (const [k, v] of Object.entries(TAG_STAT[t] || {})) if (C.takes.includes(k)) raw[k] = (raw[k] || 0) + v;
+    if (!C || (!C.takes && !x.props)) return {};
+    const tags = itemTagsOf(x), raw = Object.assign({}, C.takes ? C.base || {} : {});
+    for (const t of tags) for (const [k, v] of Object.entries(TAG_STAT[t] || {})) if (C.takes && C.takes.includes(k)) raw[k] = (raw[k] || 0) + v;
     const mul = (Q_MUL[x.q || 2] + (x.master ? 0.25 : 0)) * (1 + 0.1 * itemRarity(x)), out = {};
     for (const [k, v] of Object.entries(raw)) { const n = Math.round(v * mul); if (n) out[k] = n; }
+    for (const [k, v] of Object.entries(x.props || {})) out[k] = (out[k] || 0) + v;   // 0.17.4: a find's own properties, flat
     if (C.pockets) out.pockets = C.pockets;
     return out;
   }
@@ -1965,11 +2123,36 @@
     { key: 'gear', name: 'Gear', slots: ['suit', 'helmet', 'hands', 'back', 'belt', 'weapon', 'offhand', 'tool'] },
   ];
   const zoneOf = sl => (WARD_ZONES.find(z => z.slots.includes(sl)) || WARD_ZONES[WARD_ZONES.length - 1]).key;
+  // 0.17.4: a spare thing against what is worn in its place(s): better / worse / mixed / same, and the difference per stat
+  function compareWorn(state, who, id) {
+    const it = items(state).find(x => x.id === id); if (!it) return {};
+    const W = wardrobe(state)[who] || {}, mine = itemStats(it), on = {};
+    for (const wid of new Set(slotsOf(it).map(sl => W[sl]).filter(Boolean))) {
+      const w = items(state).find(x => x.id === wid); if (w) for (const [k, v] of Object.entries(itemStats(w))) if (k !== 'pockets') on[k] = (on[k] || 0) + v;
+    }
+    const keys = Object.keys(STAT).concat(SKILL.list), diff = [];
+    let up = 0, down = 0;
+    for (const k of keys) { const d = (mine[k] || 0) - (on[k] || 0); if (!d) continue; d > 0 ? up++ : down++; diff.push(`${STAT[k] || SKILL.names[k]} ${d > 0 ? '+' : '−'}${Math.abs(d)}`); }
+    return { cmp: up && down ? 'mixed' : up ? 'better' : down ? 'worse' : 'same', diff };
+  }
+  // 0.17.4: break a thing of yours down for scrap (the hold takes it); never a worn thing, a keepsake or a crate
+  function scrapThing(state, itemId) {
+    const it = items(state).find(x => x.id === itemId && x.owner === 'captain');
+    if (!it || !(slotOf(it) || it.mod) || it.contract || it.keepsake) return fail('That is not something to break down.');
+    if (isWorn(state, 'captain', it)) return fail('Take it off first.');
+    if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
+    const n = scrapOf(it), D = ITEM_DEFS['mat.scrap'];
+    if (D.mass && state.ship.cargoMax - cargoUsed(state) < n * D.mass) return fail('No room in the hold for the scrap.');
+    state.items = items(state).filter(x => x !== it);
+    addItem(state, 'mat.scrap', n, { origin: 'found' });
+    return { ok: true, events: [{ type: 'scrapped', name: itemName(it), scrap: n }] };
+  }
+  const scrapOf = it => RARE.scrap + itemRarity(it) + ((it.q || 2) >= 3 ? 1 : 0) + Math.floor(((it.tier || 1) - 1) / 2);
   function wardrobeZones(state, who) {
     const o = outfitView(state), her = who === 'her', own = her ? o.hers : o.mine, byId = new Map(own.map(x => [x.id, x]));
     const worn = (her ? o.her : o.captain).map(x => { const m = byId.get(x.id) || {};
       return { id: x.id, name: x.name, slot: x.slot, slots: x.slots, stats: m.stats || statsText(itemStats(items(state).find(i => i.id === x.id) || {})), intimate: !!m.intimate, mine: byId.has(x.id) }; });
-    const spare = own.filter(x => her ? x.wear !== 'wearing' : !x.wearing);
+    const spare = own.filter(x => her ? x.wear !== 'wearing' : !x.wearing).map(x => Object.assign({}, x, compareWorn(state, who, x.id)));
     const used = new Set(); worn.forEach(x => x.slots.forEach(s => used.add(s)));
     return WARD_ZONES.map(z => {
       const w = worn.filter(x => zoneOf(x.slot) === z.key), sp = spare.filter(x => zoneOf(x.slot) === z.key);
@@ -2111,7 +2294,7 @@
   // An activity is a proposal: she agrees, joins without much mood, or says no (the usual dice and pressure of a request).
   // It costs game time (an act, like a rest) and sometimes a thing; what it gives is computed by the game, with the daily
   // cap, less for the same activity again within a game day, more when it is something she loves (her interests by tags).
-  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop', dome: 'observation dome', greenhouse: 'greenhouse', music: 'music corner', medbay: 'med bay', bar: 'bar', shower: 'shower room', zerog: 'zero-g bay', gym: 'gym' };
+  const ROOMS = { bridge: 'bridge', galley: 'galley', cabin: 'your cabin', hers: 'her cabin', workshop: 'workshop', dome: 'observation dome', greenhouse: 'greenhouse', music: 'music corner', medbay: 'med bay', bar: 'bar', shower: 'shower room', zerog: 'zero-g bay', gym: 'gym', bay: 'specialist bay', refinery: 'ore refinery', armory: 'armoury' };
   const hasRoom = (state, k) => !!(state.ship.rooms && state.ship.rooms[k]);
   function buyRoom(state, k) {
     const R = ROOM_UPGRADES[k];
@@ -2120,6 +2303,7 @@
     if (R.adult && !(state.companion && state.companion.settings && state.companion.settings.adult)) return fail('Only with 18+ on (Settings).');
     if (!docked(state)) return fail('Upgrades are fitted at a station.');
     if (hasRoom(state, k)) return fail('Already fitted.');
+    { const H = hullClass(state); if (roomsUsed(state) >= H.rooms) return fail(`No free room on the ${H.name} (${roomsUsed(state)}/${H.rooms}): take a room down or move to a bigger hull.`); }   // 0.17.0
     if (state.credits < R.price) return fail(`Not enough credits (${R.price} needed).`);
     state.credits -= R.price;
     if (!state.ship.rooms) state.ship.rooms = {};
@@ -2131,6 +2315,7 @@
     coffee: { name: 'Coffee and a talk', room: 'galley', time: 30, ease: 3, tags: ['food'], fx: { energy: 5, stress: -6, affinity: 1 }, wants: ['attention', 'calm', 'together'] },
     cook:   { name: 'Cook together', room: 'galley', time: 60, ease: 2, tags: ['food'], uses: ['food'], fx: { energy: 10, stress: -4, affinity: 2 }, wants: ['attention', 'together', 'date'] },
     music:  { name: 'Listen to music', room: 'cabin', time: 45, ease: 1, tags: ['music'], needs: ['music'], fx: { stress: -10, affinity: 1, intimacyFrom: 'friends' }, wants: ['calm', 'together', 'date'] },
+    bay:    { name: 'Work in her bay together', room: 'bay', time: 60, ease: 1, tags: ['tech'], needsRoom: 'bay', fx: { trust: 2, stress: -1 }, wants: ['attention', 'together'] },   // 0.17.0a: her role's work
     drones: { name: 'Fix her drones together', room: 'workshop', time: 60, ease: 1, tags: ['tech'], uses: ['metal', 'tech'], fx: { trust: 2, stress: -2 }, wants: ['attention', 'together'] },
     stars:  { name: 'Watch the sky from the bridge', room: 'bridge', time: 45, tags: ['stars'], from: 'friends', notDocked: true, sky: true,   // 0.15.6: the stars and the nebula are one act; a nebula or the dome makes it stronger
             fx: { stress: -6, affinity: 1, intimacy: 1 }, wants: ['calm', 'together', 'date'] },
@@ -2169,7 +2354,7 @@
     ACTIVITIES['love_' + room] = Object.assign({}, ACTIVITIES.love, { name: 'Make love here', room, invite: false, anywhere: true, wants: ['date'] }, ['dome', 'greenhouse', 'music', 'medbay', 'bar'].includes(room) ? { needsRoom: room } : {});
   // 0.15.6 (shake-up): each calm act says its one clear effect on its card
   const ACT_EFFECT = { coffee: 'her energy, best in the morning', music: 'eases her stress the most', read: 'a story she keeps in memory', stars: 'closeness and calm; stronger by a nebula or with the dome',
-    drink: 'tipsy together', dance: 'closeness', cards: 'her pace at cards', cook: 'her energy', drones: 'her trust and her Drones', garden: 'spices from the greenhouse', tend: 'heals her', train: 'Combat, and the next rest restores more' };
+    drink: 'tipsy together', dance: 'closeness', cards: 'her pace at cards', cook: 'her energy', drones: 'her trust and her Drones', bay: 'trains her role skills', garden: 'spices from the greenhouse', tend: 'heals her', train: 'Combat, and the next rest restores more' };
   ACTIVITIES.coffee.best = ['morning']; ACTIVITIES.stars.best = ['evening', 'night']; ACTIVITIES.music.best = ['evening', 'night']; ACTIVITIES.dance.best = ['evening', 'night'];
   // 0.9.1: rooms bought at a station; some open activities, some make others stronger
   const ROOM_UPGRADES = {
@@ -2179,6 +2364,10 @@
     medbay:     { name: 'Med bay', price: 350, what: 'her injury heals twice as fast; tend her wound' },
     bar:        { name: 'Drinks machine «Abyss Kiss»', price: 200, what: 'have a drink together, celebrate; being tipsy changes things' },
     gym:        { name: 'Gym', price: 300, what: 'train together: stress down; tired now, a better rest after; your melee grows' },   // 0.12.11
+    // 0.17.0a (owner 06.12): late rooms, universal in function; more rooms than slots, so a hull class is a real choice
+    bay:        { name: 'Specialist bay', price: 900, what: 'her own workplace for her trade: her role skills count +10 in use; work there together to train them', role: true },
+    refinery:   { name: 'Ore refinery', price: 1200, what: 'ore is cleaned aboard before it is sold: every ore sells 15% higher' },
+    armory:     { name: 'Armoury', price: 800, what: 'racks and a suit locker: one more kit pocket on foot, kits cost a fifth less' },
     // 0.9.3 (18+)
     shower:     { name: 'Shower room', price: 300, what: 'hot water from your own ice; a shower together (18+, from "close")', adult: true },
     zerog:      { name: 'Zero-g bay', price: 450, what: 'gravity off in a padded bay: something only space can give (18+, from "close")', adult: true },
@@ -2276,7 +2465,7 @@
         if (idea) chance = 1;
         else if (!activityCheck(state, key)) { const t = JSON.parse(JSON.stringify(state)); const ck = resolveAttempt(t, askOf(state, key)); chance = ck && (ck.held || ck.consent || ck.gated) ? 0 : ck && ck.yes ? 1 : ck ? Math.max(0.05, Math.min(0.95, (21 - (ck.dc - ck.mods.reduce((a, m) => a + m.v, 0))) / 20)) : null; }
         const pr = A.project ? (projects(state)[A.project] || { n: 0, done: false }) : null;
-        return { key, name: A.name, room: A.room, time: A.time, effect: ACT_EFFECT[key] || null, reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance, idea,
+        return { key, name: A.name, room: A.room, time: A.time, effect: ACT_EFFECT[key] || null, gain: actGain(state, key), reason: activityCheck(state, key), loves: lovesIt(state, key), today: used(key), chance, idea,
           price: A.price || 0, best: A.best ? A.best.includes(watchOf(state)) : false, project: pr ? { n: pr.n, of: PROJECTS[A.project].sessions, done: pr.done, result: PROJECTS[A.project].result } : null };
       }), watch: watchView(state), moments: (together(state).moments || []).slice(),
       tipsy: { her: tipsyStage(state, 'her'), captain: tipsyStage(state, 'captain'), hangover: hungover(state, 'her') || hungover(state, 'captain') },
@@ -2540,7 +2729,7 @@
     const c = state.companion;
     if (!c) return fail('Nobody aboard.');
     c.rel.trust = c.rel.affinity = c.rel.intimacy = 100;
-    updateStage(state);
+    updateStage(state, true);
     c.cond = Object.assign(cond(state), { energy: 100, stress: 0 });
     c.mood = 'happy'; c.injury = null;
     if (c.checks) c.checks.goals = {};
@@ -2587,7 +2776,7 @@
   // 0.15.2: her skills are one system — Drones and Tech 1-100 (`herProg`). What used to be a separate 0-5 drone counter is now
   // read from Drones: a drone level every `step` past the start (at most `max`), for probes, steering and her help.
   const HER_SKILL = { per: 3, max: 5, step: 4, helpPerLevel: 0.01, use: 0.6, fix: 0 };
-  const herDroneLevel = state => { const P = state.companion && herProg(state); return P ? Math.max(0, Math.min(HER_SKILL.max, Math.floor((P.lv.drones - SHIPCHK.start) / HER_SKILL.step))) : 0; };
+  const herDroneLevel = state => { const P = state.companion && herProg(state); return P ? Math.max(0, Math.min(HER_SKILL.max, Math.floor((herSkillEff(state, 'drones') - SHIPCHK.start) / HER_SKILL.step))) : 0; };
   // her pace at the card game: not a skill, the game's hidden setting (0-10), a little quicker with every game
   const herPace = state => together(state).pace || 0;
   const paceUp = state => { const T = together(state); T.pace = Math.min(10, (T.pace || 0) + 0.5); };
@@ -2673,7 +2862,7 @@
   const STRIP = { order: ['ears', 'wrist', 'neck', 'ring', 'ring2', 'head', 'face', 'feet', 'outer', 'top', 'bottom', 'legs', 'bra', 'panties'],
     basic: { you: { feet: 'boots', top: 'top', bottom: 'trousers', panties: 'underwear' }, her: { feet: 'boots', top: 'top', bottom: 'trousers', bra: 'bra', panties: 'panties' } }, forgive: 0.5, likeEase: 2 };
   function stripPieces(state, who) {
-    const W = wardrobe(state)[who === 'you' ? 'captain' : 'her'], seen = new Set(), B = STRIP.basic[who === 'you' ? 'you' : 'her'];
+    const W = wardrobe(state)[who === 'you' ? 'captain' : 'her'], seen = new Set(), B = STRIP.basic[who === 'you' || herSex(state) === 'man' ? 'you' : 'her'];   // 0.17.8: a man has no bra
     return STRIP.order.map(sl => { const it = W[sl] && items(state).find(x => x.id === W[sl]);
       if (it) { if (seen.has(it.id)) return null; seen.add(it.id); return { slot: sl, name: itemName(it) }; }
       return B[sl] && !W[sl] ? { slot: sl, name: (who === 'you' ? 'your ' : 'her ') + B[sl] } : null; }).filter(Boolean);
@@ -2723,17 +2912,42 @@
     return finishActivity(state, { key: 'strip', outcome: 'success', scene: S.scene, strip: { hands: S.hand, why: why || 'enough', you: v.you.off, her: v.her.off }, speed: { won: T.speed.captain >= T.speed.her, score: [T.speed.captain, T.speed.her] } });
   }
   function stopStrip(state) { const S = together(state).strip; return S ? { ok: true, events: stripEnd(state, S.why || 'enough') } : fail('No game.'); }
+  // 0.17.11 (owner 07.12: «time is money; show what an action may raise»): the relationship gains of an activity before
+  // any cap, the one formula finishActivity also uses, so the card's hint never lies. No side effects.
+  function actGainRaw(state, key, outcome) {
+    const A = ACTIVITIES[key], c = state.companion, T = together(state);
+    const day = Math.floor(state.time / REL.gameDay);
+    const again = T.recent.filter(r => r.key === key && Math.floor(r.t / REL.gameDay) === day).length;
+    const loves = lovesIt(state, key);
+    const mult = Math.pow(TOGETHER.again, again) * (outcome === 'partial' ? TOGETHER.partial : 1);
+    const fx = A.fx || {};
+    const ritual = isRitual(state, key);
+    const roomBoost = (key === 'stars' && (hasRoom(state, 'dome') || nearNebula(state))) || (key === 'music' && hasRoom(state, 'music')) ? 1 : 0;
+    const watchBoost = A.best && A.best.includes(watchOf(state)) ? 1 : 0;   // 0.9.2: the right time of the day
+    const cel = key === 'drink' && T.celebrate && state.time - T.celebrate.t < REL.gameDay ? T.celebrate.what : null;   // a toast
+    const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel));
+    const n = mult >= 0.5 || again === 0 ? {
+      affinity: (fx.affinity || 0) + (loves ? TOGETHER.love : 0) + roomBoost + watchBoost + (cel ? 1 : 0) + (ritual && again === 0 ? RITUAL.bonusAff : 0),
+      trust: fx.trust || 0,
+      intimacy: fx.intimacy || (fx.intimacyFrom && stage >= CHECK.stages.indexOf(fx.intimacyFrom)) ? fx.intimacy || 1 : 0,
+    } : { affinity: 0, trust: 0, intimacy: 0 };
+    for (const k of REL_KEYS) n[k] = n[k] ? Math.max(1, Math.round(n[k] * mult)) : 0;
+    return { n, again, loves, mult, ritual, roomBoost, watchBoost, cel };
+  }
+  // What the card shows: the gains as they would land now (the daily cap counted), and the kind of shared moment.
+  function actGain(state, key) {
+    const raw = actGainRaw(state, key), r = state.companion.rel, day = Math.floor(state.time / REL.gameDay);
+    const used = r.day === day ? r.gained : { trust: 0, affinity: 0, intimacy: 0 };
+    const gain = {}, capped = [];
+    for (const k of REL_KEYS) if (raw.n[k]) { const d = Math.min(raw.n[k], Math.max(0, REL.dayCap - used[k])); if (d) gain[k] = d; else capped.push(k); }
+    const mo = momentOf(state, { type: 'together', key, outcome: 'success' });
+    return { gain, capped, again: raw.again, moment: mo ? mo[0] : null, momentLabel: mo ? MOMENT.label[mo[0]] : null };
+  }
   function finishActivity(state, act) {
     const A = ACTIVITIES[act.key], c = state.companion, T = together(state);
     const day = Math.floor(state.time / REL.gameDay);
-    const again = T.recent.filter(r => r.key === act.key && Math.floor(r.t / REL.gameDay) === day).length;
-    const loves = lovesIt(state, act.key);
-    const mult = Math.pow(TOGETHER.again, again) * (act.outcome === 'partial' ? TOGETHER.partial : 1);
+    const raw = actGainRaw(state, act.key, act.outcome), { again, loves, mult, ritual, roomBoost, watchBoost, cel } = raw;
     const fx = A.fx, ch = [];
-    const ritual = isRitual(state, act.key);
-    const roomBoost = (act.key === 'stars' && (hasRoom(state, 'dome') || nearNebula(state))) || (act.key === 'music' && hasRoom(state, 'music')) ? 1 : 0;
-    const watchBoost = A.best && A.best.includes(watchOf(state)) ? 1 : 0;   // 0.9.2: the right time of the day
-    const cel = act.key === 'drink' && T.celebrate && state.time - T.celebrate.t < REL.gameDay ? T.celebrate.what : null;   // a toast
     if (act.key === 'drink') { const tp = tipsy(state); tp.her = Math.min(100, tp.her + TIPSY.perDrink); tp.captain = Math.min(100, tp.captain + TIPSY.perDrink); if (cel) T.celebrate = null; }
     if (ritual) stressAdd(state, RITUAL.bonusStress);
     if (fx.stress) stressAdd(state, fx.stress * mult * (loves ? 1.5 : 1) * (roomBoost ? 1.5 : 1));
@@ -2741,20 +2955,16 @@
     if (healed) state.companion.injury.tended = true;   // 0.11.5: a dressed wound: the energy cap rises
     if (fx.energy) energyAdd(state, fx.energy * mult);
     if (healed) healed.energy = Math.round(cond(state).energy - healed.e0);
-    const gain = (k, n) => { if (!n) return; const d = gainCapped(state, k, Math.max(1, Math.round(n * mult))); if (d) ch.push(`${k} +${d}`); };
-    if (mult >= 0.5 || again === 0) {
-      gain('affinity', (fx.affinity || 0) + (loves ? TOGETHER.love : 0) + roomBoost + watchBoost + (cel ? 1 : 0) + (ritual && again === 0 ? RITUAL.bonusAff : 0));
-      gain('trust', fx.trust || 0);
-      const stage = CHECK.stages.indexOf(c.stage || relStage(c.rel));
-      if (fx.intimacy || (fx.intimacyFrom && stage >= CHECK.stages.indexOf(fx.intimacyFrom))) gain('intimacy', fx.intimacy || 1);
-    }
+    const gain = (k, n) => { if (!n) return; const d = gainCapped(state, k, n); if (d) ch.push(`${k} +${d}`); };
+    gain('affinity', raw.n.affinity); gain('trust', raw.n.trust); gain('intimacy', raw.n.intimacy);   // 0.17.11: one formula with the card
     // variety: the third different activity of the day is worth a little more
     const kinds = new Set(T.recent.filter(r => Math.floor(r.t / REL.gameDay) === day).map(r => r.key));
     const variety = !kinds.has(act.key) && kinds.size + 1 >= RITUAL.varietyAt && !T.recent.some(r => r.variety && Math.floor(r.t / REL.gameDay) === day);
     if (variety) gain('affinity', 1);
     T.recent = T.recent.concat({ key: act.key, t: Math.floor(state.time), variety: variety || undefined }).slice(-60);
     T.n++;
-    if (act.key === 'drones') for (let i = 0; i < 2; i++) herLearn(state, 'drones', HER_SKILL.fix);   // 0.15.2: fixing them together teaches her Drones (about a level a session)
+    if (act.key === 'drones') for (let i = 0; i < 2; i++) herLearn(state, 'drones', HER_SKILL.fix);
+    if (act.key === 'bay') for (const k of herRole(state).skills) for (let i = 0; i < 2; i++) herLearn(state, k, HER_SKILL.fix);   // 0.17.0a   // 0.15.2: fixing them together teaches her Drones (about a level a session)
     if (A.harvest) addItem(state, A.harvest, 1, { origin: 'crafted', owner: 'ship', q: 2 });
     if (A.heal && state.companion.injury && state.time < state.companion.injury.until) state.companion.injury.until = state.time + (state.companion.injury.until - state.time) * A.heal;
     const nowRitual = !ritual && isRitual(state, act.key);
@@ -3215,6 +3425,7 @@
     stressAdd(state, -10);
     if (c.mood === 'sad' || c.mood === 'annoyed') c.mood = 'happy';
     const capW = limitTag(state, ['affinity'].concat(w.kind === 'together' || w.kind === 'date' || w.hook === 'act:rest' ? ['intimacy'] : []));
+    addMoment(state, 'heard', 1);   // 0.17.10
     pushCompanionEvent(state, 'want', 2, `The captain did what you wanted: ${wantDesc(w)}. You are glad, and it means something to you.`, { stage: 'done', note: `Done: ${wantShort(w)}` + (ch.length ? ` · ${ch.join(', ')}` : '') + (capW ? ` · ${capW}` : '') });
     if (ch.length) updateStage(state);
   }
@@ -3315,6 +3526,7 @@
       const d = c.rel.trust - before;
       c.mood = 'sad';
       stressAdd(state, 6);
+      hurtMoment(state, 'broken');   // 0.17.10
       pushCompanionEvent(state, 'promise', 3, `The captain broke a promise to you: ${promiseDesc(p)}. It did not happen. You are hurt; it is about their word, not the thing.`,
         { stage: 'broken', note: `Promise broken: ${promiseShort(p)}` + (d ? ` · trust −${-d}` : ''), fact: `The captain promised me ${promiseDesc(p)} and broke that promise.` });
       updateStage(state);
@@ -3324,6 +3536,7 @@
     const P = promises(state);
     P.active.splice(P.active.indexOf(p), 1);
     const d = gainCapped(state, 'trust', PROMISE.kept);
+    addMoment(state, 'heard', 1);   // 0.17.10
     pushCompanionEvent(state, 'promise', 2, `The captain kept a promise to you: ${promiseDesc(p)}. They kept their word.`,
       { stage: 'kept', note: `Promise kept: ${promiseShort(p)}` + (d ? ` · trust +${d}` : '') + (d < PROMISE.kept && capFull(state, 'trust') ? ` · trust: ${LIMIT}` : ''), fact: `The captain promised me ${promiseDesc(p)} and kept their word.` });
     if (d) updateStage(state);
@@ -3371,26 +3584,88 @@
     weapon:  { name: 'Weapon',      price: [150, 350, 750], what: ['a stronger gun: 9 / 10 / 12 damage'] },
     armor:   { name: 'Hull armor',  price: [120, 300, 600], what: ['+20 max hull'] },
     hold:    { name: 'Cargo hold',  price: [100, 250, 500], what: ['+10 cargo space'] },
-    drill:   { name: 'Drill',       price: [120, 300, 650], what: ['−12% drill time; level 3: +1 ore per cycle'] },
+    drill:   { name: 'Drill',       price: [120, 300, 650], what: ['faster drilling each level; +1 ore per cycle from level 3, +2 from level 7'] },
     scanner: { name: 'Scanner',     price: [80, 200, 450],  what: ['level 1: −25% scan time; level 2: no fuel; level 3: scans each rock on arrival'] },
   };
-  const WEAPONS = [{ name: 'mining laser', dmg: 8 }, { name: 'pulse laser', dmg: 9 }, { name: 'heavy laser', dmg: 10 }, { name: 'plasma lance', dmg: 12 }];
+  const WEAPONS = [{ name: 'mining laser', dmg: 8 }, { name: 'pulse laser', dmg: 9 }, { name: 'heavy laser', dmg: 10 }, { name: 'plasma lance', dmg: 12 },
+    { name: 'twin plasma lance', dmg: 13 }, { name: 'rail driver', dmg: 14 }, { name: 'heavy rail driver', dmg: 16 }, { name: 'ion cannon', dmg: 17 }, { name: 'heavy ion cannon', dmg: 19 }, { name: 'fusion lance', dmg: 21 }, { name: 'nova lance', dmg: 23 }];   // 0.17.0: ten levels
   function up(state, k) { return (state.ship.up && state.ship.up[k]) || 0; }
-  function hullMax(state) { return CFG.hullMax + 20 * up(state, 'armor'); }
+  function hullMax(state) { return CFG.hullMax + 20 * up(state, 'armor') + hullClass(state).hull + modBonus(state, 'plating'); }
+  // ---------- 0.17.0 (owner 06.12): tiers, hull classes and the long ladder ----------
+  // One tier T1-T5 per stage of the game (docs/PROGRESS.md). The hull class is the ship's tier: it sets how far each system can be
+  // upgraded (2 levels a class, 10 at the top), how many rooms fit on board, and what the ship costs to run (fuel, repairs).
+  // A new hull is bought at a station with the old one taken in part-exchange; rooms, things and levels move with you.
+  const TIER = { names: ['T1', 'T2', 'T3', 'T4', 'T5'], priceMul: [1, 2, 4, 7, 12] };
+  const HULL = {
+    classes: [
+      { name: 'Scout',      price: 0,     cap: 2,  rooms: 1, hull: 0,   cargo: 0,  upkeep: 1 },
+      { name: 'Prospector', price: 800,   cap: 4,  rooms: 2, hull: 20,  cargo: 10, upkeep: 1.3 },
+      { name: 'Hauler',     price: 1800,  cap: 6,  rooms: 4, hull: 40,  cargo: 25, upkeep: 1.7 },
+      { name: 'Frigate',    price: 4000,  cap: 8,  rooms: 5, hull: 70,  cargo: 40, upkeep: 2.2 },
+      { name: 'Cruiser',    price: 9000,  cap: 10, rooms: 7, hull: 100, cargo: 60, upkeep: 3 },
+    ],
+    tradeIn: 0.5,    // the old hull counts for half its price
+    roomBack: 0.5,   // a room taken down returns half its price
+    repairUp: 0.5,   // 0.17.5b: repairs follow the upkeep more gently (its square root): late repairs ate half the income
+    advanceTo: 0.6, advanceMul: 1.5,   // 0.17.5b: broke at a station, the company patches the hull to 60 % on the quota debt
+  };
+  const UP_MAX = 10, UP_GROWTH = 1.15;   // past level 3 each level costs ×1.15 the one before (0.17.9: was ×1.6; the main arc in ~15 real hours)
+  const shipCls = state => Math.max(1, Math.min(HULL.classes.length, (state.ship && state.ship.cls) || 1));
+  function hullClass(state) { return HULL.classes[shipCls(state) - 1]; }
+  function upCap(state) { return hullClass(state).cap; }
+  function upPrice(k, lvl) { const p = UPGRADES[k].price; return lvl < p.length ? p[lvl] : Math.round(p[p.length - 1] * Math.pow(UP_GROWTH, lvl - p.length + 1) / 10) * 10; }
+  // the effect curves: the first three levels as before, then a gentler step each level
+  const engFuelMul = e => e <= 3 ? 1 - 0.1 * e : 0.7 * Math.pow(0.94, e - 3);
+  const drillMul = l => l <= 3 ? 1 - 0.12 * l : 0.64 * Math.pow(0.93, l - 3);
+  const softLv = l => l <= 3 ? l : 3 + 0.5 * (l - 3);   // the scanner's reach, debris risk
+  const fightEngine = e => 2 + (e <= 3 ? e : 3 + Math.floor((e - 3) / 2));
+  const roomsUsed = state => Object.keys(state.ship.rooms || {}).filter(k => state.ship.rooms[k] && ROOM_UPGRADES[k]).length;
+  function hullView(state) {
+    const c = shipCls(state), H = hullClass(state), nx = HULL.classes[c];
+    return { cls: c, tier: TIER.names[c - 1], name: H.name, cap: H.cap, rooms: { used: roomsUsed(state), slots: H.rooms }, upkeep: H.upkeep,
+      next: nx ? { cls: c + 1, tier: TIER.names[c], name: nx.name, price: nx.price, tradeIn: Math.round(H.price * HULL.tradeIn), cost: nx.price - Math.round(H.price * HULL.tradeIn), cap: nx.cap, rooms: nx.rooms, quota: QUOTA.byClass[c], hull: nx.hull - H.hull, cargo: nx.cargo - H.cargo } : null };
+  }
+  function buyHull(state) {
+    const v = hullView(state);
+    if (!v.next) return fail('You already fly the biggest hull.');
+    if (!docked(state)) return fail('Hulls are sold at a station.');
+    if (quotaView(state).locked) return fail('The company froze your licence: clear the quota debt first.');
+    if (state.credits < v.next.cost) return fail(`Not enough credits (${v.next.cost} needed).`);
+    state.credits -= v.next.cost;
+    state.ship.cls = v.next.cls;
+    state.ship.cargoMax += v.next.cargo;
+    state.ship.hull = Math.min(hullMax(state), state.ship.hull + v.next.hull);
+    return { ok: true, events: [{ type: 'hullBought', cls: v.next.cls, tier: v.next.tier, name: v.next.name, cost: v.next.cost, cap: v.next.cap, rooms: v.next.rooms }] };
+  }
+  function removeRoom(state, k) {
+    const R = ROOM_UPGRADES[k];
+    if (!R || !hasRoom(state, k)) return fail('That room is not on board.');
+    if (!docked(state)) return fail('Rooms are refitted at a station.');
+    if (state.act && state.act.type === 'together' && ACTIVITIES[state.act.key] && ACTIVITIES[state.act.key].room === k) return fail('Not while you are using it.');
+    const back = Math.round(R.price * HULL.roomBack);
+    delete state.ship.rooms[k];
+    state.credits += back;
+    return { ok: true, events: [{ type: 'roomRemoved', room: k, name: R.name, back }] };
+  }
+  // 0.17.0: the real time of play, counted by the page while it is open and shown (to compare live hours with game hours)
+  function realTime(state, secs) { const n = Math.max(0, Math.min(60, Number(secs) || 0)); if (!state.stats) state.stats = {}; state.stats.real = (state.stats.real || 0) + n; return state.stats.real; }
   function upgradeView(state) {
+    const cap = upCap(state);
     return Object.entries(UPGRADES).map(([k, u]) => {
-      const lvl = up(state, k), max = u.price.length;
-      return { key: k, name: u.name, level: lvl, max, next: lvl < max ? u.price[lvl] : null, what: u.what[0] };
+      const lvl = up(state, k), max = Math.max(cap, lvl);   // 0.17.0: the hull class caps the levels (an old save may stand above it)
+      return { key: k, name: u.name, level: lvl, max, top: lvl >= UP_MAX, capped: lvl >= cap && lvl < UP_MAX, next: lvl < max ? upPrice(k, lvl) : null, nextAny: lvl < UP_MAX ? upPrice(k, lvl) : null,
+        what: k === 'weapon' && WEAPONS[lvl + 1] ? `next gun: ${WEAPONS[lvl + 1].name}, ${WEAPONS[lvl + 1].dmg} damage` : u.what[0] };
     });
   }
   // ---------- 0.16.0 (owner 06.12): the corporation's weekly quota — the ship works for a company ----------
   // Each game week the company draws its quota from the account, wherever the ship is. Paid early at any station.
   // Short: the rest becomes a debt with a fine. Two short weeks in a row freeze the licence (no upgrades or rooms) until the debt is
   // cleared; three take back one upgrade level. Only the code counts it; she only reacts.
-  const QUOTA = { week: 7 * REL.gameDay, first: 800, base: 2500, step: 500, perLevel: 0, fine: 0.25, lockAt: 2, seizeAt: 3, seizeBack: 0.5, warnDays: 2, keep: 150 };   // keep: the company never draws the last credits (a tank of fuel)
+  const QUOTA = { week: 7 * REL.gameDay, first: 800, byClass: [800, 1100, 1500, 2100, 2800], fine: 0.25, lockAt: 2, seizeAt: 3, seizeBack: 0.5, warnDays: 2, keep: 150, diff: { easy: 1, normal: 1, hard: 0.7 } };   // 0.17.5: a hazard allowance on hard (repairs eat the income)   // keep: the company never draws the last credits (a tank of fuel)
   function quota(state) { if (!state.quota) state.quota = { week: Math.floor(state.time / QUOTA.week) + 1, paid: 0, debt: 0, strikes: 0, log: [] }; return state.quota; }
   const shipLevels = state => Object.keys(UPGRADES).reduce((t, k) => t + up(state, k), 0);
-  const quotaDue = (state, week) => week <= 1 ? QUOTA.first : QUOTA.base + QUOTA.step * (week - 2) + QUOTA.perLevel * shipLevels(state);   // the company's gear on lease raises it
+  // 0.17.1 (power plan, pulled forward from 0.17.4): the quota follows the hull class by the tier price table, not the week number
+  const quotaDue = (state, week) => Math.round((week <= 1 ? QUOTA.first : QUOTA.byClass[shipCls(state) - 1]) * (QUOTA.diff[difficulty(state)] || 1) / 10) * 10;   // about a quarter of what a ship of that class earns (docs/PROGRESS.md: income ×1 / 1.6 / 2.5 / 4 / 6)
   function quotaView(state) {
     const q = quota(state), due = quotaDue(state, q.week), left = Math.max(0, due - q.paid);
     const end = q.week * QUOTA.week, days = Math.max(0, (end - state.time) / REL.gameDay);
@@ -3421,9 +3696,9 @@
         q.log.push({ week: q.week, due, ok: false, short });
         events.push({ type: 'quotaMissed', week: q.week, due, short, debt: q.debt, strikes: q.strikes, locked: q.strikes >= QUOTA.lockAt });
         if (q.strikes >= QUOTA.seizeAt) {
-          const k = Object.keys(UPGRADES).filter(x => up(state, x) > 0).sort((a, b) => UPGRADES[b].price[up(state, b) - 1] - UPGRADES[a].price[up(state, a) - 1])[0];
+          const k = Object.keys(UPGRADES).filter(x => up(state, x) > 0).sort((a, b) => upPrice(b, up(state, b) - 1) - upPrice(a, up(state, a) - 1))[0];
           if (k) {
-            const lvl = up(state, k) - 1, back = Math.round(UPGRADES[k].price[lvl] * QUOTA.seizeBack);
+            const lvl = up(state, k) - 1, back = Math.round(upPrice(k, lvl) * QUOTA.seizeBack);
             state.ship.up[k] = lvl;
             if (k === 'hold') state.ship.cargoMax = Math.max(0, state.ship.cargoMax - 10);
             if (k === 'armor') state.ship.hull = Math.min(state.ship.hull, hullMax(state));
@@ -3440,14 +3715,59 @@
     if (!q.warned && v.owed > 0 && v.days <= QUOTA.warnDays && state.credits - QUOTA.keep < v.owed) { q.warned = true; events.push({ type: 'quotaSoon', owed: v.owed, days: v.days, have: Math.max(0, state.credits - QUOTA.keep) }); }
     return events;
   }
+  // ---------- 0.17.5: the dream account — the sum to leave the company for the captain's own dream, an optional end ----------
+  // (owner 06.12: not a pension; what the dream is stays the captain's and hers to talk about, the code only keeps the sum)
+  // Credits put aside at any station; taking them back early costs the company's fee. With the goal saved and no quota debt
+  // the captain may retire: the game says how it went and goes on (the ship stays yours). Nothing else reads the account.
+  const RETIRE = { goal: 30000, fee: 0.2, steps: [0.25, 0.5, 0.75] };
+  function retireAcc(state) { if (!state.retire) state.retire = { saved: 0, done: false, at: null, said: 0 }; return state.retire; }
+  function retireView(state) {
+    const r = retireAcc(state), q = quotaView(state), spare = Math.max(0, state.credits - QUOTA.keep - q.owed);
+    const why = r.done ? 'You already left the company.' : r.saved < RETIRE.goal ? `${RETIRE.goal - r.saved} credits still to put aside.` : q.debt > 0 ? 'Clear the quota debt first.' : !docked(state) ? 'At a station.' : null;
+    return { saved: r.saved, goal: RETIRE.goal, pct: Math.min(100, Math.floor(r.saved / RETIRE.goal * 100)), spare, fee: RETIRE.fee, can: !why, why, done: r.done, at: r.at };
+  }
+  function retireSave(state, amount) {
+    if (!docked(state)) return fail('The company office is at any station: dock first.');
+    const r = retireAcc(state), v = retireView(state);
+    if (r.done) return fail('You already left the company.');
+    const n = Math.floor(Math.min(Number(amount) || 0, v.spare));
+    if (n <= 0) return fail(`Nothing to spare: the account keeps ${QUOTA.keep} credits for fuel and what the quota is owed.`);
+    state.credits -= n; r.saved += n;
+    const ev = [{ type: 'retireSaved', n, saved: r.saved, pct: retireView(state).pct }];
+    const step = RETIRE.steps.filter(x => r.saved >= x * RETIRE.goal).length;
+    if (step > (r.said || 0)) { r.said = step; prog(state).news.push({ type: 'retireStep', pct: Math.round(RETIRE.steps[step - 1] * 100), fact: `The captain's dream account passed ${Math.round(RETIRE.steps[step - 1] * 100)}% of the goal.` }); }
+    if (r.saved >= RETIRE.goal && !r.ready) { r.ready = true; prog(state).news.push({ type: 'retireReady', fact: 'The captain saved enough to leave the company and go after their dream.' }); }
+    return { ok: true, events: ev };
+  }
+  function retireTake(state, amount) {
+    if (!docked(state)) return fail('The company office is at any station: dock first.');
+    const r = retireAcc(state);
+    if (r.done) return fail('You already left the company.');
+    const n = Math.floor(Math.min(Number(amount) || 0, r.saved));
+    if (n <= 0) return fail('The account is empty.');
+    const got = Math.floor(n * (1 - RETIRE.fee));
+    r.saved -= n; state.credits += got;
+    return { ok: true, events: [{ type: 'retireTaken', n, got, fee: n - got, saved: r.saved }] };
+  }
+  function retireNow(state) {
+    const v = retireView(state);
+    if (!v.can) return fail(v.why);
+    if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
+    const r = retireAcc(state);
+    r.saved -= RETIRE.goal; r.done = true; r.at = Math.floor(state.time);
+    const st = state.stats || {}, c = state.companion || {};
+    return { ok: true, events: [{ type: 'retired', hours: Math.round((st.real || 0) / 360) / 10, days: Math.floor(state.time / REL.gameDay), earned: st.earned || 0,
+      trips: st.trips || 0, cls: hullClass(state).name, stage: c.stage || null, fact: 'The captain left the company for good to go after their own dream.' }] };
+  }
   function buyUpgrade(state, k) {
     const u = UPGRADES[k];
     if (!u) return fail('Unknown upgrade.');
     if (!docked(state)) return fail('Upgrades are fitted at a station.');
     if (quotaView(state).locked) return fail('The company froze your licence: clear the quota debt first.');
     const lvl = up(state, k);
-    if (lvl >= u.price.length) return fail(`${u.name} is fully upgraded.`);
-    const price = u.price[lvl];
+    if (lvl >= UP_MAX) return fail(`${u.name} is fully upgraded.`);
+    if (lvl >= upCap(state)) return fail(`The ${hullClass(state).name} takes ${upCap(state)} levels: a bigger hull is needed for more.`);
+    const price = upPrice(k, lvl);
     if (state.credits < price) return fail(`Not enough credits (${price} needed).`);
     state.credits -= price;
     if (!state.ship.up) state.ship.up = {};
@@ -3473,9 +3793,9 @@
   const BANDS = ['far', 'mid', 'close'];
   // The fighting ship: base + upgrades. `gear` decides which abilities exist.
   function shipCombat(state) {
-    const sh = 10 + 5 * up(state, 'shields'), w = WEAPONS[up(state, 'weapon')];
-    return { hull: state.ship.hull, hullMax: hullMax(state), shields: sh, shieldMax: sh, engine: 2 + up(state, 'engine'),
-      weapon: { name: w.name, dmg: w.dmg, band: 1 },
+    const sh = 10 + 5 * up(state, 'shields') + modBonus(state, 'shield'), w = WEAPONS[Math.min(WEAPONS.length - 1, up(state, 'weapon'))];
+    return { hull: state.ship.hull, hullMax: hullMax(state), shields: sh, shieldMax: sh, engine: fightEngine(up(state, 'engine')),
+      weapon: { name: w.name, dmg: w.dmg + modBonus(state, 'gun'), band: 1 },
       gear: { engine: up(state, 'engine'), shields: up(state, 'shields'), weapon: up(state, 'weapon'), armor: up(state, 'armor'), drill: up(state, 'drill'), scanner: up(state, 'scanner'),
         scrap: Math.min(SCRAP.patches, Math.floor(countItem(state, 'mat.scrap', 'ship') / SCRAP.patch)) } };   // 0.15.4
   }
@@ -3486,7 +3806,34 @@
     brute:  { name: 'Pirate brute',   hull: 1.0, engine: -1, weapon: { name: 'heavy cannon', band: 2, dmg: 0 }, flee: 0.2,  charge: 0.15, ram: true, desc: 'wants to close in and ram' },
     gunner: { name: 'Pirate gunship', hull: 1.0, engine: 0,  weapon: { name: 'missiles',     band: 0, dmg: 0 }, flee: 0.3,  charge: 0.35, desc: 'missiles from afar; charges heavy volleys' },
   };
-  function pirate(depth, kind) {
+  // ---------- 0.17.1 (owner 06.12): sector threat without a cap, three difficulties, the danger warning ----------
+  // Pirates grow with depth for good (a gentle ×1.08 a sector past depth 14); `THREAT.near` / `deep` were fitted with
+  // the auto-fight (tools: docs/sim-0.17.1.txt) so a ship of the class meant for a depth loses ~12% there on normal,
+  // ~5% on easy and about half on hard (a player's own choices in the fight do better than the auto-fight).
+  const THREAT = { near: [1.1, 1.25, 1.45, 1.6], deep: 1.75, from: 5, grow: 1.08, past: 14,
+    diff: { easy: 0.85, normal: 1, hard: 1.7 }, diffRamp: 4, names: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
+    warn: [0.15, 0.35, 0.6], words: ['calm', 'risky', 'dangerous', 'deadly'] };
+  const threatMul = depth => depth <= 0 ? 1 : depth < THREAT.from ? THREAT.near[depth - 1] : THREAT.deep * Math.pow(THREAT.grow, Math.max(0, depth - THREAT.past));
+  function difficulty(state) { return THREAT.diff[state.difficulty] ? state.difficulty : 'normal'; }
+  function setDifficulty(state, k) {
+    if (!THREAT.diff[k]) return fail('Unknown difficulty.');
+    if (state.encounter && state.encounter.stage === 'fight') return fail('Not in the middle of a fight.');
+    state.difficulty = k;
+    return { ok: true, events: [{ type: 'difficulty', key: k, name: THREAT.names[k] }] };
+  }
+  // 0.17.5: the difficulty grows in over the first sectors (full from THREAT.diffRamp): on hard the way out of home stays open
+  function foeMul(state, depth) { const D = THREAT.diff[difficulty(state)]; return depth <= 0 ? 1 : threatMul(depth) * (1 + (D - 1) * Math.min(1, depth / THREAT.diffRamp)); }   // home stays home on any difficulty
+  // what a pirate of that depth does to this ship today, averaged over the three kinds (the same auto-fight as the Fight button)
+  function dangerView(state, depth) {
+    let lose = 0;
+    const kinds = Object.keys(PIRATE_KINDS);
+    for (const k of kinds) lose += fightOdds(state, pirate(depth, k, foeMul(state, depth)), 1, 'danger' + depth + k).lose;
+    lose /= kinds.length;
+    const level = THREAT.warn.filter(w => lose >= w).length;
+    return { depth, lose: Math.round(100 * lose), level, word: THREAT.words[level], difficulty: difficulty(state) };
+  }
+  function pirate(depth, kind, mul) {
+    if (mul && mul !== 1) { const p = pirate(depth, kind); p.hull = p.hullMax = Math.round(p.hull * mul); p.shields = p.shieldMax = Math.round(p.shields * mul); p.weapon.dmg = Math.round(p.weapon.dmg * mul); return p; }
     if (depth <= 0) {   // near home: a weak scavenger, a fight a stock ship can take
       const p = pirate(1, kind);
       p.name = 'Scavenger'; p.hull = p.hullMax = Math.round(p.hull * 0.7); p.shields = p.shieldMax = 0;
@@ -3596,6 +3943,16 @@
   const SHIPCHK = { shotDc: 3, moveDc: 2, req: 8, herDc: 13, helpMod: 4, grumble: 2, start: 10, fromDrone: 4, dayCap: 2,
     pincer: { trust: 50, mul: 1.6, mod: 2, drones: 4 }, exposed: 1.2, scanMul: [1, 1.25, 1.5, 2], scanMod: [0, 1, 2, 3] };
   const HER_SKILL_NAMES = { drones: 'Drones', tech: 'Tech' };
+  // ---------- 0.17.0a (owner 06.12): the companion's role, read by «container» content ----------
+  // A room, an activity or an event whose function comes from her role, never from one companion's tastes. Today there is one
+  // role (Technician: Lyra's Drones and Tech, as before); later roles must each bring play no other has (docs/PROGRESS.md).
+  const ROLES = {
+    technician: { name: 'Technician', skills: ['drones', 'tech'], work: 'calibrating her drones and tools' },
+  };
+  const BAY = { bonus: 10 };
+  function herRole(state) { const k = state.companion && state.companion.role; return ROLES[k] || ROLES.technician; }
+  // her skill as it works: what she learnt plus her bay (progress and practice read the learnt value)
+  function herSkillEff(state, k) { const P = herProg(state); if (!P) return 0; return P.lv[k] + (hasRoom(state, 'bay') && herRole(state).skills.includes(k) ? BAY.bonus : 0); }
   const HER_ACT_SKILL = { scan: 'tech', repair: 'tech', jam: 'drones', drones: 'drones' };
   function herProg(state) {
     const c = state.companion;
@@ -3627,7 +3984,7 @@
     if (!state.companion) return null;
     const P = herProg(state), r = state.companion.rel, k = cond(state);
     const req = [{ v: Math.round((r.trust - 50) / 10), label: 'trust' }, { v: -Math.floor(Math.max(0, k.stress - 40) / 20), label: 'stress' }];
-    return { name: companionName(state), lv: Object.assign({}, P.lv), trust: r.trust, req, help: crewHelp(state) };
+    return { name: companionName(state), lv: { drones: herSkillEff(state, 'drones'), tech: herSkillEff(state, 'tech') }, trust: r.trust, req, help: crewHelp(state) };   // 0.17.0a: the bay counts
   }
   function capSkill(state, k) {
     return { who: 'cap', k, name: SKILL.names[k], lv: skillLv(state, k), mod: skillMods(state, k), critAt: critAtOf(state, k),
@@ -3878,17 +4235,18 @@
   // ---------- encounters ----------
   function injured(state) { const c = state.companion; return !!(c && c.injury && state.time < c.injury.until); }
   function companionName(state) { return (state.companion && state.companion.character && state.companion.character.name) || 'Your crewmate'; }
-  function maybeEncounter(state) {
+  function maybeEncounter(state, force) {
     const depth = sectorOf(state).depth;
     const p = ENC.chance[Math.min(depth, ENC.chance.length - 1)];
-    if (!p || state.time - (state.lastEncounter == null ? -1e9 : state.lastEncounter) < ENC.gap) return null;
-    if ((state.stats && state.stats.trips || 0) < ENC.grace) return null;
-    if (roll(state) >= p) return null;
+    if (!force && (!p || state.time - (state.lastEncounter == null ? -1e9 : state.lastEncounter) < ENC.gap)) return null;
+    if (!force && (state.stats && state.stats.trips || 0) < ENC.grace) return null;
+    if (!force && roll(state) >= p) return null;
     const di = Math.min(depth, 3);
     const types = Object.keys(ENC.weights).filter(t => ENC.weights[t][di] > 0);
     const total = types.reduce((t, k) => t + ENC.weights[k][di], 0);
     let x = roll(state) * total, type = types[0];
     for (const k of types) { x -= ENC.weights[k][di]; if (x < 0) { type = k; break; } }
+    if (force) type = force;
     // 0.12.5: near a lair its crews are out hunting; a paid toll lets you pass; a grudge makes them harder to deal with
     const L = lairHere(state), nearL = L && state.pos && Math.hypot(L.x - state.pos.x, L.y - state.pos.y) <= LAIR.near;
     if (nearL && type !== 'pirates' && roll(state) < LAIR.pull) type = 'pirates';
@@ -3896,8 +4254,10 @@
     if (type === 'pirates' && L && tollActive(state, L)) { state.lastEncounter = state.time; return { type: 'tollPass', name: L.name, boss: bossName(state, L) }; }
     state.lastEncounterSeq = (state.lastEncounterSeq || 0) + 1;
     const enc = { id: state.lastEncounterSeq, type, depth, stage: 'open' };
-    if (type === 'pirates') enc.foe = pirate(depth, Object.keys(PIRATE_KINDS)[Math.floor(roll(state) * 3)]);
+    if (type === 'pirates') enc.foe = pirate(depth, Object.keys(PIRATE_KINDS)[Math.floor(roll(state) * 3)], foeMul(state, depth));
     if (type === 'pirates' && L) { enc.boss = bossName(state, L); enc.lairName = L.name; enc.grudge = bossOf(state, L).grudge; }
+    if (type === 'pirates' && !L) huntMeet(state, enc);   // 0.17.3: the hunter on your trail
+    if (force === 'pirates') enc.ambush = true;
     if (type === 'distress') enc.trap = roll(state) < 0.15 + 0.08 * depth;
     state.encounter = enc;
     state.lastEncounter = state.time;
@@ -3905,7 +4265,66 @@
     enc.pref = pref.id; enc.insist = pref.insist;
     return { type: 'encounter', kind: type, desc: encounterDesc(enc), prefer: optionLabel(enc, pref.id), insist: pref.insist };
   }
+  // ---------- 0.17.3 (owner 06.12): more fights — an ambush while drilling, and a named hunter ----------
+  // Long work on one rock makes noise (drill cycles on it in a row), a hold near full of ore tempts them: each cycle may draw
+  // pirates to you. Never at home, never more often than ENC.gap. Winning fights gets you noticed: a named hunter goes out
+  // after you, stronger than the sector's crews and remembering every time you got away; beating them pays a bounty.
+  const AMBUSH = { base: 0.03, noise: 0.025, noiseMax: 6, full: 0.05, fullAt: 0.7, cap: 0.25 };
+  const HUNT = { after: 6, minDepth: 2, meet: 0.25, mul: 1.15, grudge: 0.05, grudgeMax: 3, giveUp: 5, bounty: [150, 80] };   // giveUp: meetings before they lose the trail
+  function ambushChance(state) {
+    if (sectorOf(state).depth <= 0 || !state.noise) return 0;
+    const full = cargoUsed(state) >= state.ship.cargoMax * AMBUSH.fullAt ? AMBUSH.full : 0;
+    return Math.min(AMBUSH.cap, AMBUSH.base + AMBUSH.noise * Math.min(AMBUSH.noiseMax, state.noise.n - 1) + full);
+  }
+  function maybeAmbush(state, rockKey) {
+    if (!state.noise || state.noise.rock !== rockKey) state.noise = { rock: rockKey, n: 0 };
+    state.noise.n++;
+    if (state.encounter || state.time - (state.lastEncounter == null ? -1e9 : state.lastEncounter) < ENC.gap) return null;
+    const ch = ambushChance(state);   // its own random stream: the drill's rolls stay as they were
+    if (!ch || mulberry32(hash32(state.seed, 'ambush', Math.floor(state.time * 10)))() >= ch) return null;
+    state.noise.n = 0;
+    return maybeEncounter(state, 'pirates');
+  }
+  function hunt(state) { if (!state.hunt) state.hunt = { wins: 0, n: 0, cur: null }; return state.hunt; }
+  function huntMeet(state, enc) {
+    const H = hunt(state);
+    if (!H.cur || enc.depth < HUNT.minDepth || roll(state) >= HUNT.meet) return;
+    if (H.cur.met >= HUNT.giveUp) {   // never a hunter that follows you for good: they lose the trail, a new one may come later
+      prog(state).news.push({ type: 'hunterGone', name: H.cur.name, fact: `The pirate hunter ${H.cur.name} lost our trail.` });
+      H.cur = null; H.wins = 0; return;
+    }
+    const m = HUNT.mul + HUNT.grudge * Math.min(HUNT.grudgeMax, H.cur.grudge);
+    const f = enc.foe;
+    f.hull = f.hullMax = Math.round(f.hull * m); f.shields = f.shieldMax = Math.round(f.shields * m); f.weapon.dmg = Math.round(f.weapon.dmg * m);
+    f.flee = Math.min(f.flee, 0.15); f.name = `${H.cur.name}'s ship`;
+    enc.hunter = H.cur.name; enc.hunterGrudge = H.cur.grudge; H.cur.met++;
+  }
+  function huntAfterFight(state, enc, res) {
+    const H = hunt(state), won = res.fight === 'won' || res.fight === 'foeFled';
+    if (!enc.hunter) {
+      if (res.fight === 'won' && enc.type === 'pirates' && !enc.lair && enc.depth >= HUNT.minDepth) H.wins++;
+      if (!H.cur && H.wins >= HUNT.after) {
+        const g = bossGen(state.seed, 'hunter', H.n);
+        H.cur = { name: `${g.boss} ${g.epithet}`, met: 0, grudge: 0, since: Math.floor(state.time) };
+        prog(state).news.push({ type: 'hunterOut', name: H.cur.name, fact: `A pirate hunter, ${H.cur.name}, has put a price on our ship.` });
+      }
+      return;
+    }
+    if (res.fight === 'won') {
+      const bounty = HUNT.bounty[0] + HUNT.bounty[1] * enc.depth;
+      state.credits += bounty;
+      res.lines.push(`${enc.hunter} is beaten. The bounty on them: +${bounty} credits.`);
+      prog(state).news.push({ type: 'hunterBeaten', name: enc.hunter, bounty, fact: `We beat the pirate hunter ${enc.hunter}.` });
+      H.cur = null; H.wins = 0; H.n++;
+    } else if (H.cur) {
+      H.cur.grudge++;
+      res.lines.push(won ? `${enc.hunter} breaks off, hurt and angry: they will be back.` : `${enc.hunter} will be back for more.`);
+    }
+  }
+  function huntView(state) { const H = hunt(state); return { wins: H.wins, after: HUNT.after, cur: H.cur ? { name: H.cur.name, met: H.cur.met, grudge: H.cur.grudge } : null, beaten: H.n }; }
   function encounterDesc(enc) {
+    if (enc.type === 'pirates' && enc.hunter) return `${enc.hunter}, the hunter who put a price on our ship, comes out of ${enc.ambush ? 'the dark while we drill' : 'the dark'} (${enc.foe.desc || 'armed'}).` + (enc.hunterGrudge ? ' They remember every time we got away.' : '');
+    if (enc.type === 'pirates' && enc.ambush && !enc.boss) return `The drilling gave us away: a ${enc.foe.name} comes in fast while we are clamped to the rock (${enc.foe.desc || 'armed'}).`;
     if (enc.type === 'pirates' && enc.lair) return `The guard ship of the pirate lair ${enc.lairName || ''} (${enc.boss}).`.replace(' ()', '');
     if (enc.type === 'pirates' && enc.boss) return `A ${enc.foe.name} of ${enc.boss}'s crew cuts across our course and demands cargo (${enc.foe.desc || 'armed'}).` + (enc.grudge ? ` ${enc.boss} has not forgotten you: they ask more and listen less.` : '');
     if (enc.type === 'pirates') return `A ${enc.foe.name} cuts across our course and demands cargo (${enc.foe.desc || 'armed'}).`;
@@ -4000,7 +4419,7 @@
     const c = state.companion;
     if (c) { stressAdd(state, 8 * armorMul(state, 'her')); energyAdd(state, -10); }
     if (cb.over === 'won' || cb.over === 'foeFled') {
-      const loot = Math.round((30 + 25 * enc.depth) * (cb.over === 'won' ? 1 : 0.5));
+      const loot = Math.round((40 + 35 * enc.depth) * foeMul(state, enc.depth) * (cb.over === 'won' ? 1 : 0.5));   // 0.17.1: a stronger foe pays more
       state.credits += loot;
       res.lines.push(cb.over === 'won' ? `You won. Salvage: +${loot} credits.` : `They ran. You pick up +${loot} credits of scrap.`);
       lootLines(res, rollLoot(state, 'pirates', enc.depth, cb.over === 'won' ? 1 : 0.5));
@@ -4037,6 +4456,7 @@
     const enc = state.encounter, cb = enc.combat, f = fightResult(state, enc, cb);
     const res = { lines: enc.pre.lines.concat(f.lines), log: f.log, fight: f.fight, fact: enc.pre.fact, mode: cb.auto ? 'auto' : 'manual', bark: barkKey(cb), barks: cb.barks || null, loot: f.loot || [] };
     if (enc.lair) lairAfterFight(state, enc, res);   // 0.12.5
+    if (enc.type === 'pirates' && !enc.lair) huntAfterFight(state, enc, res);   // 0.17.3
     return finishEncounter(state, enc, enc.pre.id, res);
   }
   // Your turn on the combat screen: a ship action (or ability) and her action.
@@ -4139,13 +4559,82 @@
     stim:    { name: 'Combat stim', price: 35, desc: '+2 to every roll for three turns, in a fight or a wreck.', bonus: 2, turns: 3 },
   };
   for (const [k, it] of Object.entries(KIT)) ITEM_DEFS['kit.' + k] = { kind: 'consumable', name: it.name, desc: it.desc, tags: ['kit'], rarity: 0, mass: 0, value: it.price, store: 'captain', kit: k };
+  // ---------- 0.17.4b: ship modules — found in the depths, fitted into slots by hull class ----------
+  // A module is a unique thing with one effect, its size by tier and rarity (the same rolls as a found thing). A fitted
+  // module leaves the locker for `state.ship.mods`; fitting and removing work anywhere but in a fight or an operation.
+  const MOD = {
+    slots: [1, 2, 3, 4, 5], spare: 6, chance: { pirates: 0.1, wreck: 0.08, distress: 0.04 }, price: 60, pctCap: 30,
+    kinds: {
+      shield:   { name: 'Shield booster',     base: 3,  desc: 'Stronger shields in a ship fight.' },
+      plating:  { name: 'Armour plating',     base: 10, desc: 'More hull.' },
+      gun:      { name: 'Weapon coupler',     base: 2,  desc: 'More damage from the ship gun.' },
+      thruster: { name: 'Efficient thruster', base: 4,  desc: 'Less fuel for every flight.', pct: true },
+      drill:    { name: 'Drill governor',     base: 4,  desc: 'Faster drilling.', pct: true },
+      scanner:  { name: 'Sensor array',       base: 30, desc: 'The fog lifts further around the ship.' },
+    },
+  };
+  for (const [k, m] of Object.entries(MOD.kinds)) ITEM_DEFS['mod.' + k] = { kind: 'module', name: m.name, desc: m.desc, tags: ['module'], rarity: 0, mass: 0, value: MOD.price, store: 'captain' };
+  const modValue = (k, tier, rarity) => Math.round(MOD.kinds[k].base * (1 + 0.5 * (tier - 1)) * (1 + 0.25 * rarity));
+  const MOD_WORD = { shield: 'Shields +{v}', plating: 'Hull +{v}', gun: 'Weapon damage +{v}', thruster: 'Fuel use −{v}%', drill: 'Drill time −{v}%', scanner: 'Sensor range +{v}' };
+  const modText = m => m ? MOD_WORD[m.k].replace('{v}', m.v) : '';
+  const spareMods = state => items(state).filter(x => x.owner === 'captain' && x.mod).length;
+  const fittedMods = state => (state.ship && state.ship.mods) || [];
+  const modSlots = state => MOD.slots[shipCls(state) - 1];
+  function modBonus(state, k) {
+    const v = fittedMods(state).reduce((t, x) => t + (x.mod && x.mod.k === k ? x.mod.v : 0), 0);
+    return MOD.kinds[k].pct ? Math.min(MOD.pctCap, v) : v;
+  }
+  // a module among the finds (own stream, from depth 1): { def, qty, name } or with left when the locker is full
+  function foundModule(state, source, depth) {
+    const r = mulberry32(hash32(state.seed, 'mod', state.rng || 0, depth, Math.floor((state.time || 0) * 10))); r();
+    if (depth < 1 || r() >= (MOD.chance[source] || 0) * Math.min(RARE.chanceMax, 1 + RARE.chanceDepth * depth)) return null;
+    const keys = Object.keys(MOD.kinds), k = keys[Math.floor(r() * keys.length)], tier = tierOf(depth), rarity = rollRarity(r, depth), K = MOD.kinds[k];
+    const def = 'mod.' + k;
+    if (spareMods(state) >= MOD.spare) return { def, qty: 1, name: K.name, left: true };
+    const mod = { k, v: modValue(k, tier, rarity) };
+    const it = addItem(state, def, 1, { unique: true, origin: 'found', owner: 'captain', q: 2, rarity, tier, mod, value: Math.round(MOD.price * (1 + 0.5 * (tier - 1)) * (1 + 0.5 * rarity)), name: K.name, named: true });
+    if (rarity >= RARE.react && it) prog(state).news.push({ type: 'rareThing', id: it.id, name: K.name, rarity: RARITY[rarity], tier: TIER.names[tier - 1], stats: [modText(mod)], fact: `We found a ${RARITY[rarity]} ${K.name} for the ship.` });
+    return { def, qty: 1, name: K.name, rarity };
+  }
+  function modulesView(state) {
+    const fitted = fittedMods(state).map(x => ({ id: x.id, name: itemName(x), k: x.mod.k, v: x.mod.v, tier: TIER.names[(x.tier || 1) - 1], rarityName: RARITY[itemRarity(x)], line: modText(x.mod) }));
+    const slots = modSlots(state), full = fitted.length >= slots;
+    const spare = items(state).filter(x => x.owner === 'captain' && x.mod).map(x => {
+      const same = fitted.filter(f => f.k === x.mod.k), weak = same.length ? Math.min(...same.map(f => f.v)) : null;
+      return { id: x.id, name: itemName(x), k: x.mod.k, v: x.mod.v, tier: TIER.names[(x.tier || 1) - 1], rarityName: RARITY[itemRarity(x)], line: modText(x.mod),
+        cmp: weak == null ? 'new' : x.mod.v > weak ? 'better' : x.mod.v < weak ? 'worse' : 'same', scrap: scrapOf(x) };
+    }).sort((a, b) => b.v - a.v);
+    return { slots, used: fitted.length, full, fitted, spare, cls: hullClass(state).name, rack: MOD.spare };
+  }
+  function fitModule(state, itemId) {
+    const it = items(state).find(x => x.id === itemId && x.owner === 'captain' && x.mod);
+    if (!it) return fail('No such module.');
+    if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
+    if (fittedMods(state).length >= modSlots(state)) return fail(`All ${modSlots(state)} module slots are taken: remove one first (a bigger hull has more).`);
+    state.items = items(state).filter(x => x !== it);
+    (state.ship.mods = fittedMods(state).slice()).push(it);
+    if (it.mod.k === 'plating') state.ship.hull = Math.min(hullMax(state), state.ship.hull + it.mod.v);   // the new plates come whole
+    return { ok: true, events: [{ type: 'modFitted', name: itemName(it), line: modText(it.mod) }] };
+  }
+  function removeModule(state, itemId) {
+    const it = fittedMods(state).find(x => x.id === itemId);
+    if (!it) return fail('No such module fitted.');
+    if (state.act || state.encounter) return fail('Busy: finish the current operation first.');
+    if (spareMods(state) >= MOD.spare) return fail(`The module rack is full (${MOD.spare}): fit, sell or break one down first.`);
+    state.ship.mods = fittedMods(state).filter(x => x !== it);
+    items(state).push(it);
+    state.ship.hull = Math.min(hullMax(state), state.ship.hull);
+    return { ok: true, events: [{ type: 'modRemoved', name: itemName(it) }] };
+  }
+  const kitPrice = (state, k) => Math.round(KIT[k].price * (hasRoom(state, 'armory') ? 0.8 : 1));   // 0.17.0a: the armoury
   function buyKit(state, k) {
     const it = KIT[k];
     if (!it) return fail('Unknown item.');
     if (!docked(state)) return fail('Dock at a station to shop.');
-    if (state.credits < it.price) return fail(`Not enough credits (${it.price} needed).`);
+    const price = kitPrice(state, k);
+    if (state.credits < price) return fail(`Not enough credits (${price} needed).`);
     if (lockerUsed(state) >= STORE.captainMax) return fail(`Your locker is full (${STORE.captainMax} things).`);
-    state.credits -= it.price;
+    state.credits -= price;
     addItem(state, 'kit.' + k, 1, { origin: 'bought', owner: 'captain' });
     return { ok: true, events: [{ type: 'bought', item: 'kit.' + k }] };
   }
@@ -4166,7 +4655,7 @@
     const was = b.hp; b.hp = Math.min(bodyMax(state), b.hp + KIT.medkit.heal);
     return { ok: true, events: [{ type: 'medkit', who: 'captain', heal: Math.round(b.hp - was), left: wounded(state) ? Math.ceil((b.wound.until - state.time) / 60) : 0 }] };
   }
-  const pocketsOf = state => Math.max(1, gearStats(state, 'captain').pockets || 0);
+  const pocketsOf = state => Math.max(1, gearStats(state, 'captain').pockets || 0) + (hasRoom(state, 'armory') ? 1 : 0);   // 0.17.0a: the armoury
 
   // The fight on foot: your side (you, and her if she is aboard and not hurt) against 1-4 of them, in two rows each.
   // Melee reaches only the front row; shots reach either, the back row is harder to hit. Every attack is a d20 check;
@@ -5123,7 +5612,7 @@
   const guardUp = (state, p) => !bossOf(state, p).gone && bossOf(state, p).guardDown <= state.time;
   function tollPrice(state, p) { const b = bossOf(state, p), d = sectorOf(state).depth; return Math.round((LAIR.toll.base + LAIR.toll.perDepth * d) * (b.grudge ? LAIR.grudge.pay : 1) * haggleMul(state)); }   // 0.15.1: Speechcraft
   function lairGuard(state) {
-    const f = pirate(sectorOf(state).depth + 1, 'brute');
+    const f = pirate(sectorOf(state).depth + 1, 'brute', foeMul(state, sectorOf(state).depth + 1));
     f.name = 'Lair guard ship'; f.desc = 'the guard ship of a pirate lair; heavy, slow, will not run';
     f.flee = 0;
     return f;
@@ -5287,7 +5776,7 @@
         state.ship.fuel = Math.max(0, state.ship.fuel - ENC.helpFuel);
         state.ship.o2 = Math.max(1, state.ship.o2 - ENC.helpO2);
         if (enc.trap) {
-          enc.foe = pirate(enc.depth, 'brute');
+          enc.foe = pirate(enc.depth, 'brute', foeMul(state, enc.depth));
           res.lines.push('It was a trap: pirates jump you at close range.');
           return startFight(state, enc, 2, res, id);
         } else {
@@ -5955,6 +6444,8 @@
       bareKeep: bareMoment(state) ? wornIds(wardrobe(state).her).filter(id => bareStays(state, id)).map(id => { const it = items(state).find(i => i.id === id); return it ? itemName(it) : ''; }).filter(Boolean) : [],
       outfit: (() => { const o = outfitView(state); return { her: o.shown.map(x => x.looks || x.name), captain: o.captain.map(x => x.looks || x.name), danger: o.danger }; })(),
       quota: (v => ({ due: v.due, left: v.left, debt: v.debt, days: v.days, strikes: v.strikes, locked: v.locked }))(quotaView(state)),   // 0.16.0
+      retire: (v => ({ pct: v.pct, done: v.done }))(retireView(state)),   // 0.17.5
+      bond: (b => b.next && b.ready && !b.open ? { next: b.next, hours: Math.ceil(b.wait / 3600), moments: b.moments.have < b.moments.need, kept: b.moments.kinds.map(k => MOMENT.words[k]) } : null)(bondView(state)),   // 0.17.6: ready, but still early; 0.17.10: moments
       contracts: state.contracts ? state.contracts.active.map(a => { const r = routeOf(state, a); return { title: contractTitle(state, a), pay: a.pay, minutesLeft: Math.ceil(Math.max(0, a.due - state.time) / 60), from: npcOf(state, npcIdFor(a)).name,
         route: r.here ? 'in this very sector' + (a.type === 'survey' ? ' (scan rocks here)' : ' (hand over at this station)') : `sector ${r.destName} at depth ${r.depth}: ${r.jumps} FTL jump${r.jumps === 1 ? '' : 's'} ${r.dir > 0 ? 'outward (deeper)' : 'inward (shallower)'} from here; jumps start at a station`,
         ready: contractReady(state, a) }; }) : [],
@@ -5971,7 +6462,7 @@
       arrived: state.arrived && state.arrived.sector === state.sector && state.time - state.arrived.at < CFG.arrivedFresh ? (state.arrived.desc || 'the jump') : null,   // 0.15.3 fix
       promises: promisesView(state).map(p => ({ desc: p.desc, minutesLeft: Math.ceil(p.left / 60) })),
       refusal: refusalView(state) ? refusalView(state).what : null,
-      upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`),
+      upgrades: upgradeView(state).filter(u => u.level).map(u => `${u.name} ${u.level}`), hullClass: `${hullClass(state).name} (${TIER.names[shipCls(state) - 1]})`,
       injured: injured(state), tended: injured(state) && !!state.companion.injury.tended,
       gear: statsText(gearStats(state, 'captain')),   // 0.12.1
       herFight: state.companion ? (P => `Drones ${P.lv.drones}, Tech ${P.lv.tech}`)(herProg(state)) : null,   // 0.12.3
@@ -6049,19 +6540,34 @@
       case 'quotaMet': return [1, `The company drew its weekly quota (${e.due} credits) from the account. Week ${e.week} is covered.`];
       case 'quotaMissed': return [2, `The weekly quota came short: ${e.short} credits missing. The company booked a debt of ${e.debt} with the fine` + (e.locked ? '; the licence is frozen: no upgrades or rooms until it is cleared.' : '.')];
       case 'quotaSeized': return [2, `The company took back the ship's ${e.name} (one level) against the debt.`];
+      case 'retireSaved': return [0, `The captain put ${e.n} credits into the dream account (${e.pct}% of the goal).`];
+      case 'retireTaken': return [1, `The captain took ${e.n} credits out of the dream account early; the company kept ${e.fee} as its fee.`];
+      case 'retireStep': return [2, `The dream account passed ${e.pct}% of the goal. Leaving the company for the captain's own dream is starting to look real.`];
+      case 'retireReady': return [3, `The dream account is full: the captain could leave the company now and go after their dream. It is the captain's choice when.`];
+      case 'retired': return [3, `The captain left the company for good to go after their own dream. ${e.days} game days, ${e.earned} credits earned along the way.`];
       case 'quotaPaid': return [0, `Paid ${e.pay} credits to the company.`];
       case 'quotaSoon': return [1, `The company draws its quota in ${e.days} game days: ${e.owed} credits, and the account holds only ${e.have} to spare.`];
+      case 'repairAdvance': return [1, `Broke at the station: the company patched ${e.pts} hull and booked ${e.cost} credits on the quota debt.`];
       case 'fuelAdvance': return [1, `Broke at the station: the company advanced ${e.units} fuel and booked ${e.cost} credits on the quota debt.`];
       case 'refuel': return [0, 'Refuelled at the station.'];
       case 'repair': return [1, 'Repaired the hull at the station.'];
       case 'jumpCharge': return [1, 'The captain started an FTL jump.'];
-      case 'jumped': return [2, `FTL jump complete: we arrived in sector ${e.name}.`];
+      case 'jumped': return [e.danger >= 2 ? 3 : 2, `FTL jump complete: we arrived in sector ${e.name}.` + (e.danger >= 2 ? ` The pirates out here are ${THREAT.words[e.danger]} for a ship like ours: about ${e.lose}% of fights against them would be lost.` : '')];
+      case 'difficulty': return [0, 'difficulty'];
+      case 'rareThing': return [2, `We found something good out there: a ${e.rarity} ${e.name} (${e.tier})${e.stats && e.stats.length ? ' — ' + e.stats.join(', ') : ''}.`];
+      case 'modFitted': return [1, `The captain fitted a module to the ship: ${e.name} (${e.line}).`];
+      case 'modRemoved': return [1, `The captain took a module off the ship: ${e.name}.`];
+      case 'scrapped': return [1, `The captain broke down ${e.name} for ${e.scrap} scrap.`];
+      case 'hunterOut': return [3, `Word on the channels: a pirate hunter, ${e.name}, has put a price on our ship. They will come for us out in the deeper sectors.`];
+      case 'hunterGone': return [2, `The pirate hunter ${e.name} lost our trail and gave up.`];
+      case 'hunterBeaten': return [3, `We beat the pirate hunter ${e.name}. The bounty paid ${e.bounty} cr.`];
       case 'contractTaken': return [1, `We took a contract: ${e.title}, for ${e.pay} credits` + (e.npc ? `, from ${e.npc.name} (${e.npc.role}).` : '.')];
       case 'contractDone': return [2, `Contract done: ${e.title}. Paid ${e.pay} credits` + (e.gave ? ` for "${e.gave}", made by hand at the workbench` + (e.bonus ? `, better than they asked (${e.bonus} of it a bonus)` : '') : '') + (e.npc ? `; ${e.npc.name} is ${e.npc.attName} to us now.` : '.')];
       case 'contractFailed': return [2, `Contract failed (${CONTRACT_FAIL[e.why]}): ${e.title}. Fine ${e.fine} credits` + (e.npc ? `; ${e.npc.name} is ${e.npc.attName} to us now.` : '.')];
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
       case 'gift': {
         if (!e.item) {   // 0.7.1: any thing — handmade, found, a material
+          if (e.returned && e.limit === 'womenswear') return [2, `The captain gave you ${e.name}. It is cut for a woman and you do not wear such things; you gave it back, lightly — a joke if it suits you, no offence taken.`];
           if (e.returned && e.limit) return [3, `The captain offered you ${e.name}. That is past your limits (${e.limit}); you gave it back, calmly and clearly. No hard feelings, but no.`];
           if (e.returned) return [3, `The captain offered you ${e.name}. It is too intimate for where the two of you are right now: you gave it back. Say so in your own way.`];
           const what = e.handmade ? ` The captain made it by hand for you (it is ${e.tags.filter(t => t !== 'handmade').slice(0, 4).join(', ')}).` : '';
@@ -6115,7 +6621,7 @@
       case 'discarded': return [0, e.who === 'her' ? (e.worn ? `The captain threw away ${e.name}, the thing you were wearing; you changed ${e.into === 'usual' ? 'back into your usual clothes' : e.into ? 'into ' + e.into : 'out of it'}.` : `The captain cleared ${e.name} out of your things.`) : `The captain threw away ${e.name}.`];
       case 'undressed': return [0, `The captain took off ${e.name}.`];
       case 'decor': return [1, e.placed ? `The captain put ${e.name} on display aboard.` : `The captain took ${e.name} down.`];
-      case 'bought': return [0, `Bought ${ITEMS[e.item].name}.`];
+      case 'bought': return [0, `Bought ${(ITEMS[e.item] || ITEM_DEFS[e.item] || { name: e.item }).name}.`];   // 0.17.10 (fix): a belt kit is not in ITEMS
       case 'assistAvoid': return [2, 'Your drone spotted a fracture in time; the drill stopped before it burst. No damage.'];
       case 'assistBonus': return [1, 'Your drone recovered an extra unit of ore.'];
       case 'restStart': return [1, 'You both went to the station quarters to rest.'];
@@ -6148,6 +6654,8 @@
         return [2, `The captain and ${e.her ? 'you' : 'nobody else'} go inside the wreck ${e.name} (a ${e.cls}, ${e.rooms} rooms) in suits.`];
       case 'sortieEnd': return [3, `The sortie into ${e.lair ? 'the pirate lair' : 'the wreck'} ${e.name} is over. What happened: ${e.summary}`];
       case 'upgrade': return [2, `The captain had the ship upgraded: ${e.name} level ${e.level}.`];
+      case 'hullBought': return [3, `The captain bought a bigger ship: a ${e.name}-class hull (${e.tier}), with room for ${e.rooms} fitted rooms; the old ship went in part-exchange. Your things and rooms moved aboard with you.`];   // 0.17.0
+      case 'roomRemoved': return [1, `The captain had a room taken down to free the space: ${e.name}.`];
       case 'charity': return [1, 'We were broke with an empty tank; the station gave us a little fuel on credit.'];
       case 'lowO2': return [2, 'Oxygen dropped below 30%.'];
       case 'lowFuel': return [2, 'Fuel dropped below 20%.'];
@@ -6216,6 +6724,7 @@
       case 'encounterScan': return `Scan: ${e.desc}` + pref(e.prefer, e.insist);
       case 'encounterEnd': return (e.lines || []).filter(l => !STAT_CHANGE.test(l)).join(' ') || `Encounter over: ${e.choice}.`;
       case 'gift': {
+        if (e.returned && e.limit === 'womenswear') return `${name} gave it back: ${e.name} — it is cut for a woman.`;
         if (e.returned && e.limit) return `${name} gave it back: ${e.name} — past her limits (${e.limit}).`;
         if (e.returned) return `${name} gave it back: ${e.name} — too intimate for now.`;
         const nm = e.item ? ITEMS[e.item].name : e.name;
@@ -6281,6 +6790,8 @@
       const newSector = e.type === 'jumped' && !(c.sectorsSeen || [0]).includes(state.sector);
       if (newSector) wants(state).lastNew = state.time;
       lifeEffect(state, e);
+      { const mo = momentOf(state, e, newSector); if (mo) addMoment(state, mo[0], mo[1]); }   // 0.17.10
+      if ((e.type === 'want' && e.stage === 'ignored') || e.type === 'overruled' || e.type === 'overruledHit') hurtMoment(state, e.type === 'want' ? 'ignored' : 'overruled');
       if (e.type !== 'want') { wantsOnEvent(state, e, { newSector }); promisesOnEvent(state, e, { newSector }); }
     }
   }
@@ -6342,8 +6853,9 @@
     const D = ITEM_DEFS[def];
     const sat = (market(state)[marketKey(def)] || 0) + (satShift || 0);
     const base = D.shop ? D.value * TRADE.giftSell : unitValue(def, q) * demand(state, def);
-    return Math.max(1, Math.round(base * Math.pow(CFG.marketDecay, sat) * sellMul(state)));
+    return Math.max(1, Math.round(base * Math.pow(CFG.marketDecay, sat) * sellMul(state) * (D.kind === 'ore' && hasRoom(state, 'refinery') ? REFINERY : 1)));
   }
+  const REFINERY = 1.15;   // 0.17.0a
   // What the station asks for one unit: the sell price plus the spread; a hub's spread is smaller.
   function buyPrice(state, def, satShift) {
     const D = ITEM_DEFS[def];
@@ -6449,7 +6961,7 @@
     const p = targetPos(state, target);
     if (!p) return null;
     const e = up(state, 'engine');
-    const cost = path => { const dist = pathLen(path); return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * (1 - 0.1 * e) * (1 - 0.001 * Math.min(SKILL.max, skillEff(state, 'piloting'))) * (hasPerk(state, 'piloting', 'thrifty') ? 0.9 : 1)), time: dist / (CFG.speed * (1 + 0.15 * e)) }; };
+    const cost = path => { const dist = pathLen(path); return { dist, fuel: Math.ceil(dist * CFG.fuelPerUnit * engFuelMul(e) * (1 - 0.001 * Math.min(SKILL.max, skillEff(state, 'piloting'))) * (hasPerk(state, 'piloting', 'thrifty') ? 0.9 : 1) * (1 - modBonus(state, 'thruster') / 100)), time: dist / (CFG.speed * (1 + 0.15 * e)) }; };
     const from = { x: state.pos.x, y: state.pos.y }, direct = [from, p];
     const debris = debrisOnPath(state, direct);   // 0.11.4: known debris fields on the straight line
     const risk = list => list.length ? 1 - list.reduce((q, d) => q * checkChance(state, 'piloting', dcFor(d.chance)).ok, 1) : 0;   // 0.12.0: a Piloting roll per field
@@ -6514,7 +7026,7 @@
     if (cargoUsed(state) >= state.ship.cargoMax) return fail('Cargo hold is full.');
     if (state.ship.fuel < M.fuel) return fail(`Not enough fuel to run the drill (${M.fuel} needed).`);
     state.ship.fuel -= M.fuel;
-    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * (1 - 0.12 * up(state, 'drill')) * (wears(state, 'captain', 'work') ? GEAR.drillTime : 1) * toolSpeed(state) };
+    state.act = { type: 'drill', astId: a.id, mode, elapsed: 0, duration: M.time * drillMul(up(state, 'drill')) * (wears(state, 'captain', 'work') ? GEAR.drillTime : 1) * toolSpeed(state) * (1 - modBonus(state, 'drill') / 100) };
     const events = [];
     if (a.hazard && state.companion && refusalActive(state)) { state.act.overruled = true; events.push(overrule(state)); }
     return { ok: true, events };
@@ -6593,7 +7105,7 @@
     // fuel burns in fractions (99.4 is possible): round the need up, or the tank could never be topped up to 100
     const need = Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9);
     if (need <= 0) return fail('Tank is already full.');
-    const units = Math.min(need, Math.floor(state.credits / CFG.fuelPrice));
+    const fp = fuelPriceOf(state), units = Math.min(need, Math.floor(state.credits / fp));   // 0.17.0: a bigger hull drinks dearer fuel
     if (units <= 0) {
       // safety net: broke with an empty tank at a station = no way to earn again; the station helps once per game day
       const day = Math.floor(state.time / REL.gameDay);
@@ -6603,14 +7115,14 @@
         return { ok: true, events: [{ type: 'charity', units: got }] };
       }
       if (state.ship.fuel < CFG.charityFuel) {   // 0.16.0: past that, the company advances the fuel and books it on the quota debt (no strike)
-        const got = Math.ceil(CFG.charityFuel - state.ship.fuel), cost = got * CFG.fuelPrice * 2;
+        const got = Math.ceil(CFG.charityFuel - state.ship.fuel), cost = Math.ceil(got * fp * 2);
         state.ship.fuel = CFG.charityFuel; quota(state).debt += cost;
         return { ok: true, events: [{ type: 'fuelAdvance', units: got, cost }] };
       }
       return fail('Not enough credits.');
     }
     state.ship.fuel = Math.min(CFG.fuelMax, state.ship.fuel + units);
-    state.credits -= units * CFG.fuelPrice;
+    state.credits -= Math.ceil(units * fp);
     return { ok: true, events: [{ type: 'refuel', units }] };
   }
 
@@ -6649,17 +7161,21 @@
   }
   function serviceView(state) {
     const fuelNeed = Math.max(0, Math.ceil(CFG.fuelMax - state.ship.fuel - 1e-9)), hullNeed = Math.max(0, Math.ceil(hullMax(state) - state.ship.hull - 1e-9));
-    return { fuelNeed, fuelCost: fuelNeed * CFG.fuelPrice, hullNeed, hullCost: Math.round(hullNeed * repairPrice(state)) };
+    return { fuelNeed, fuelCost: Math.ceil(fuelNeed * fuelPriceOf(state)), hullNeed, hullCost: Math.round(hullNeed * repairPrice(state)) };
   }
   function repair(state) {
     if (!docked(state)) return fail('Dock at a station to repair.');
     const need = Math.ceil(hullMax(state) - state.ship.hull - 1e-9);
     if (need <= 0) return fail('Hull is intact.');
     const each = repairPrice(state), pts = Math.min(need, Math.floor(state.credits / each));
-    if (pts <= 0) return fail('Not enough credits.');
+    // 0.17.5b: broke with a hull too weak to work, the company patches it up to HULL.advanceTo on the quota debt (no strike), as it does fuel
+    const floor = Math.ceil(hullMax(state) * HULL.advanceTo - state.ship.hull - pts - 1e-9);
+    if (pts <= 0 && floor <= 0) return fail('Not enough credits.');
     state.ship.hull = Math.min(hullMax(state), state.ship.hull + pts);
     state.credits -= Math.round(pts * each);
-    return { ok: true, events: [{ type: 'repair', pts }] };
+    const events = pts > 0 ? [{ type: 'repair', pts }] : [];
+    if (floor > 0) { const cost = Math.ceil(floor * each * HULL.advanceMul); state.ship.hull += floor; quota(state).debt += cost; events.push({ type: 'repairAdvance', pts: floor, cost }); }
+    return { ok: true, events };
   }
 
   // Stranded = cannot get back to the station on own fuel.
@@ -6702,7 +7218,8 @@
     if (state.encounter) return events;   // an open encounter stops time (Space Rangers rule)
     if (state.together && state.together.scene) { if (state.act.type === 'together') state.together.scene.room = ACTIVITIES[state.act.key].room; else if (!QUIET_ACTS.includes(state.act.type)) state.together.scene = null; }   // 0.12.6: back to work, or on to the next room together; 0.13.21: a craft runs on its own
     state.time += dt;
-    bodyTick(state, dt);   // 0.12.2: the captain heals while time moves
+    bodyTick(state, dt);
+    if (state.companion && state.companion.rel) { const bv = bondView(state); if (bv.ready && bv.wait <= 0) updateStage(state); }   // 0.17.6: the time together ran out while she was ready   // 0.12.2: the captain heals while time moves
 
     state.regrowT = (state.regrowT || 0) + dt;
     while (state.regrowT >= CFG.regrow) {   // asteroid fields slowly refill: mined counters shrink
@@ -6759,7 +7276,7 @@
       if (act.elapsed >= act.duration) {
         state.act = null;
         if (act.type === 'travel') {
-          state.pos = { ...act.to };
+          state.pos = { ...act.to }; state.noise = null;   // 0.17.3: the noise stays behind
           state.loc = act.target.kind === 'point' ? { kind: 'space' } : { kind: act.target.kind, id: act.target.id };
           { const charted = chartAround(state, true); if (charted) events.push({ type: 'charted', rocks: charted }); }
           events.push(...spotPois(state));
@@ -6777,6 +7294,7 @@
           if (ev.newScan) events.push(...contractsOnScan(state));
         } else if (act.type === 'drill') {
           events.push(...finishDrill(state, act.astId, act.mode));
+          { const amb = maybeAmbush(state, rockKey(sectorOf(state), { id: act.astId })); if (amb) events.push(amb); }   // 0.17.3
         } else if (act.type === 'scan') {
           events.push(...finishScan(state, act.astId));
         } else if (act.type === 'probe') {
@@ -6804,7 +7322,8 @@
           revealHome(state);
           dockRefill(state);
           practice(state, 'piloting', 2);   // 0.12.0
-          events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name });
+          const dz = dangerView(state, sectorOf(state).depth);   // 0.17.1: only a warning, never a gate
+          events.push({ type: 'jumped', sector: state.sector, name: sectorOf(state).name, danger: dz.level, lose: dz.lose });
           state.arrived = { at: state.time, sector: state.sector };   // 0.15.3 fix: she is told they just got here
           spotPois(state);   // what the station's charts cover is known on arrival (quietly)
         }
@@ -6865,7 +7384,7 @@
     return { base, withHelp: base * (1 - 0.6 * help) };
   }
   function drillYield(state, sec, a, mode) {
-    return Math.max(1, CFG.drillYield + veinBonus(state, sec, a) + DRILL.stabBonus[a.stability || 0] + DRILL.modes[mode].bonus + (up(state, 'drill') >= 3 ? 1 : 0));
+    return Math.max(1, CFG.drillYield + veinBonus(state, sec, a) + DRILL.stabBonus[a.stability || 0] + DRILL.modes[mode].bonus + (up(state, 'drill') >= 7 ? 2 : up(state, 'drill') >= 3 ? 1 : 0));
   }
   // What the panel shows: everything after a scan, only the ore type before.
   function rockView(state, sec, a) {
@@ -7044,6 +7563,10 @@
     }
     if (!state.scanned) state.scanned = {};
     if (!state.ship.up) state.ship.up = {};
+    if (!state.ship.cls) {   // 0.17.0: an older save gets the hull class its levels need (and that class's hull and hold); rooms above its slots stay until a bigger hull
+      const top = Math.max(0, ...Object.values(state.ship.up)), c = Math.max(1, Math.min(HULL.classes.length, Math.ceil(top / 2)));
+      state.ship.cls = c; state.ship.cargoMax += HULL.classes[c - 1].cargo;
+    }
     if (state.map !== 2) {   // 0.11.0: the sectors were rebuilt — rocks moved, so what was mined and scanned starts afresh; the ship waits at the station
       state.map = 2; state.mined = {}; state.scanned = {}; state.fog = {};
       if (state.act && ['travel', 'drill', 'scan'].includes(state.act.type)) state.act = null;
@@ -7078,7 +7601,7 @@
   const api = {
     VERSION, BUILD, ORES, ORE_KEYS, CFG,
     STAT, TAG_STAT, itemStats, gearStats, statsText, skillEff, slotFor,
-    BODY, KIT, FOOT, FOES, ROOM_FX, body, bodyView, wounded, buyKit, canBoard, boardShip, footAct, footActions, footView, newFoot, captainArms,
+    BODY, KIT, kitPrice, ROLES, BAY, herRole, herSkillEff, REFINERY, FOOT, FOES, ROOM_FX, body, bodyView, wounded, buyKit, canBoard, boardShip, footAct, footActions, footView, newFoot, captainArms,
     SKILL, PERK, PERK_POOL, OUTCOME_WORD, prog, check, checkChance, critAtOf, footwork, engHands, speechMod, repairPrice, scrapRepair, scrapRepairView, SCRAP, QUOTA, quota, quotaView, payQuota, quotaTick, quotaDue, serviceView, chatHooks, ACT_EFFECT, DOME_SENSE, CAT_FOLD, foldCats, foldTags, TAG_FOLD, demandDc, talkChance, practice, perkOffer, takePerk, skillsView, skillLv, hasPerk, dcFor, grade, gradeDmg,
     hash32, mulberry32, sectorName, POI, NEB, OUTPOST, inNebula, nearNebula, steerChance, steerBonus, nebulaOnPath, skimNebula, atOutpost, outpostView, outpostNeed, outpostFuel, outpostAir, outpostCharts, outpostRumour, outpostGive, rumourOf, probeBonus, poisView, wreckView, probeSignature, scoutWreck, salvage, pickDebris, inDebris, poiKnown, poiSignal, spotPois, debrisOnPath, segCross, alongPath, COURSE, planCourse, orderCourse, cancelCourse, courseView, routeOf, trackedContract, setTrack, navView, KEEP_MAX, keepOf, setKeep, keptView, genSector, newGame, sectorOf, stationPos, mapView, reveal, seen, rockSeen, senseRadius, fogOf, chartAround, asteroidLeft, cargoUsed, docked,
     testMaxRelationship, CABIN, cabin, cabinOpen, cabinView, askCabin, askShare, answerShare, cabinTick, cabinAskCheck, shareCheck, wantCandidates,
@@ -7099,13 +7622,13 @@
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
-    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, LIFE,
+    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, actGain, actGainRaw, MOMENT, moments, addMoment, hurtMoment, momentOf, momentWeight, bondReady, updateStage, BOND, bondWait, bondView, LIFE, herSex, captainSex, noWoman, femOnly, FEM,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
-    UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel,
+    UPGRADES, WEAPONS, upgradeView, buyUpgrade, hullMax, scanFuel, TIER, HULL, UP_MAX, upPrice, upCap, hullClass, hullView, buyHull, removeRoom, realTime, fuelPriceOf, THREAT, threatMul, difficulty, setDifficulty, foeMul, dangerView, AMBUSH, HUNT, ambushChance, maybeAmbush, hunt, huntView,
     DRILL, rockView, startScan, drillRisk, drillYield, veinBonus,
-    FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir,
+    FOOT_HER, footHerOpts, LAIR, BOSS_SAY, BOSS_FIRST, BOSS_EPITHET, bossOf, bossName, lairView, atLair, payToll, attackLair, sneakLair, lairHere, tollActive, guardUp, footHerIdea, SORTIE, DECK, HAZARD, wreckPlan, deckMem, sortieCan, startSortie, sortieAct, sortieActions, sortieHerOpts, sortieView, sortieEnd, sortieIdea, scavChance, backCost, suitAir, RETIRE, retireView, retireSave, retireTake, retireNow, MOD, modBonus, modValue, modText, foundModule, modulesView, fitModule, removeModule, tierOf, rollRarity, rollProps, RARE, compareWorn, scrapThing, scrapOf,
     SHIPCHK, HER_SKILL_NAMES, herProg, herPractice, herCrew, d20Odds, learnFrom, pincerState, drainPractice,
     ENC, PIRATE, PIRATE_KINDS, ABILITIES, BANDS, YOU_ACTIONS, COMP_ACTIONS, shipCombat, pirate, newCombat, combatStep, autoChoice, autoFight, fightOdds,
     abilitiesOf, abilityState, nextIntent, intentView, combatAct, combatAuto, combatView, POWER, setPower, autoPower, BARK_KEYS, barkKey,

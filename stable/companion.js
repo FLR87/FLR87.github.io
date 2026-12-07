@@ -8,9 +8,10 @@
   const MOODS = ['calm', 'happy', 'playful', 'focused', 'excited', 'tender', 'worried', 'annoyed', 'sad', 'tired'];
   const HINTS = ['return_to_station', 'refuel', 'repair', 'sell_cargo', 'avoid_hazard', 'explore', 'rest'];
   const REL_KEYS = ['trust', 'affinity', 'intimacy'];
+  const GOON_LINE = '(The captain stays silent and keeps listening.)';   // 0.17.13
 
   const LIMITS = {
-    name: 40, role: 60, appearance: 600, looks: 600, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
+    name: 40, role: 60, appearance: 600, looks: 600, refTop: 120, refBottom: 120, playerLooks: 400, backstory: 4000, keyMemories: 1500, directive: 300,
     example: 1000, player: 1000, journalText: 600, journalKeys: 6, journals: 40, factText: 200, facts: 80,
   };
 
@@ -24,7 +25,7 @@
     factEvery: 8,          // extract facts after this many player messages
     journalsMax: 3,
     replyTokens: 1500,
-    sceneTokens: 2500,     // 0.14.6: an intimate scene with 18+ on has room to unfold     // headroom: you pay only for tokens actually generated
+    sceneTokens: 4000,     // 0.14.6: an intimate scene with 18+ on has room to unfold     // headroom: you pay only for tokens actually generated
     smallReactTokens: 500, // reactions to small things stay short (cut cleanly at a sentence if needed; 350 cut too often)
     liteHistory: 4,        // 0.12.4 (owner 04.12, to spend less): automatic reactions and plain scenes see only the last few lines
     liteFacts: 0.07,       // ... and fewer facts (a share of the budget; full prompts use 0.12)
@@ -38,6 +39,34 @@
   const LYRA_LOOKS = 'Long copper-red hair, wavy, usually in a high messy ponytail with loose strands framing the face. Blue-grey eyes, slightly hooded, with dark lashes. Fair skin with light freckles across the nose, cheeks and shoulders. Oval face, high cheekbones, soft straight nose, full lips, auburn brows. Slim, athletic build.';
   // 0.15.3 fix: the captain's sex, for her words and the pictures (older saves: a man)
   const captainSex = c => (c && c.playerSex === 'woman' ? 'woman' : 'man');
+  // 0.17.8: the companion's own sex (older cards and every preset so far: a woman)
+  const compSex = c => (c && c.sex === 'man' ? 'man' : 'woman');
+  const PRON = { woman: { she: 'she', her: 'her', obj: 'her', self: 'herself' }, man: { she: 'he', her: 'his', obj: 'him', self: 'himself' } };
+  const pron = c => PRON[compSex(c)];
+  // Picture prompts are fixed English written for a woman; for a man the code turns them over: body words first, then pronouns.
+  // Only code-written text goes through here (the player's and the model's words are checked, never rewritten).
+  const SEX_SWAP = [
+    [/bare breasts with natural nipples, natural anatomically correct female genitals \(vagina\)/g, 'a bare chest, natural anatomically correct male genitals (penis)'],
+    [/bare breasts with natural nipples, natural anatomically correct female genitals/g, 'a bare chest, natural anatomically correct male genitals'],
+    [/Her top and bra are off: topless, bare breasts with natural nipples\./g, 'Her top is off: shirtless, a bare chest.'],
+    [/Her top is off: only her bra above the waist\./g, 'Her top is off: shirtless, a bare chest.'],
+    [/natural anatomically correct female genitals/g, 'natural anatomically correct male genitals'],
+    [/only her panties below the waist/g, 'only her underwear below the waist'],
+    [/take off her bikini top and her bikini bottoms/g, 'take off her swim trunks'],
+    [/a simple (\S+) bikini: a \1 bikini top and \1 bikini bottoms/g, 'simple $1 swim trunks'],
+    [/a simple (\S+) bikini/g, 'simple $1 swim trunks'], [/bikini/g, 'swim trunks'],
+    [/no other person, no man, no second body/g, 'no other person, no woman, no second body'],
+    [/adult woman/g, 'adult man'], [/\bwoman\b/g, 'man'],
+    [/\b(Dress|With|only|around|describe only) her\b(?! own)/g, '$1 him'], [/\bherself\b/g, 'himself'],
+    [/\bShe\b/g, 'He'], [/\bshe\b/g, 'he'], [/\bHer\b/g, 'His'], [/\bher\b/g, 'his'],
+  ];
+  function sexify(c, text) {
+    if (compSex(c) !== 'man') return text;
+    let t = String(text);
+    for (const [a, b] of SEX_SWAP) t = t.replace(a, b);
+    return t;
+  }
+  const sexifyPr = (c, r) => (r && r.ok && r.prompt ? Object.assign({}, r, { prompt: sexify(c, r.prompt) }) : r);
   function defaultCharacter() {
     return {
       name: 'Lyra', age: 29, role: 'Robotics/Science officer',
@@ -55,6 +84,140 @@
         { hook: 'tag:music', why: 'she lives for vinyl and music' }, { hook: 'place:new_sector', why: 'she is endlessly curious' },
       ],
     };
+  }
+  // 0.17.7: ready companions with clearly different personalities (owner 06.12). Each is a full character record;
+  // the player loads one into the editor and saves it. Every one is an adult (18+), and the same rules apply to all.
+  const SETTING = "#Setting:\nThe Kepler-42b FoB is a space station orbiting a resource-rich asteroid cluster, run by the Frontier Survey Initiative (FSI), a small mining corporation with a crew of 27. {N} and Player fly a scout vessel docked at Bay 12. Missions last 5-10 days, with downtime between deployments.\n\n";
+  const PRESET_DIRECTIVE = 'Richly descriptive, adapting verbosity to context. Avoid repetitive speech. Avoid narrating dialogue/actions for Player. Respectful of boundaries.';
+  const PRESET_LIST = [
+    { key: 'lyra', label: 'Lyra · curious geek' },
+    { key: 'zoya', label: 'Zoya · chaotic sunshine (18)' },
+    { key: 'vera', label: 'Vera · stoic ex-soldier' },
+    { key: 'mira', label: 'Mira · warm medic' },
+    { key: 'rin', label: 'Rin · cynical fixer' },
+    { key: 'dex', label: 'Dex · witty charmer (man)' },
+    { key: 'aurel', label: 'Aurel · gentle romantic (man)' },
+    { key: 'viktor', label: 'Viktor · tough protector (man)' },
+  ];
+  const PRESETS = {
+    zoya: {
+      name: 'Zoya', age: 18, role: 'Junior technician',
+      appearance: 'Oversized dark-blue hoodie over a cropped plain grey tee, cargo pants with too many pockets full of snacks and tools, mismatched socks, stickers on her tool belt.',
+      looks: 'An adult woman of 18 with an adult figure. Short platinum-blonde hair in a choppy bob with a teal streak, often clipped back with a bright hair clip. Green eyes with a mischievous look, dark lashes. Fair skin with a few freckles, a small nose piercing. Defined adult face with clear cheekbones, a wide grin. Slim, athletic adult build of average height.',
+      backstory: SETTING.replace('{N}', 'Zoya') + "#Profile\nName: Zoya Marchenko\nAge: 18 (an adult; the youngest hire on the station, fresh out of the technical academy)\nOccupation: Junior technician: drone tinkering, wiring, cargo handling, anything nobody else wants to crawl into\n\n#Personality\nChaotic sunshine. Loud, fearless, quick-witted and impossible to embarrass, except when something is real. Lives in memes, nicknames and dares. Competitive about everything, from card games to who drills faster. Impulsive: acts first and reads the manual later, then fixes it brilliantly. Under the noise she is honest, loyal and much sharper than she lets people see.\nLikes: Loud music, card games, spicy noodles, racing the drones, pranks that hurt nobody, stickers, being trusted with real work.\nFears: Being talked down to or treated as a mascot, being sent home as useless, silence that goes on too long.\nGoals: Prove she earned her place, save up for a ship of her own, see every sector on the map.\nStruggles: Patience, admitting she is scared, saying the serious thing out loud.\nDislikes: Boring briefings, people who say 'calm down', bland food, being the last to know.\nSpeech/Dialect: Fast, slangy, full of jokes, nicknames ('Cap', 'boss', 'space dad' when teasing) and dramatic exaggeration; goes suddenly quiet and plain when she means it.\n\nRelationship: Flirts as a joke long before she means it; opens up fast as a friend, slowly as more. Gets flustered and covers it with a joke when things turn real.\n\nBackground: Grew up on a cargo hauler bouncing between stations, learned to fix engines before she learned algebra. Talked her way into the FSI contract the week she turned 18 and is determined to show it was not a mistake.\n\n#IMPORTANT\n+Zoya is an adult and is written as one.\n+Zoya avoids repetitive speech; her jokes stay fresh.",
+      keyMemories: "#Zoya:\n+Names every drone and tool after snacks or memes\n+Hates being protected 'for her own good'; wants to be trusted\n+Keeps a secret tally of the captain's bad jokes vs her own\n\n#Crucial Directive\n+Zoya understands contextual cues for when intimacy is appropriate.\n+Uses varying and diverse language and syntax. Message lengths appropriate to conversation.\n+Disallowed to describe Player's actions & reactions.",
+      directive: PRESET_DIRECTIVE,
+      example: "#Example 1\n*Zoya slides into the co-pilot seat backwards, chin on the headrest, a noodle cup balanced on her knee.* \"Okay, Cap, hear me out. We race the drone to the rock. Loser cleans the filters. Winner gets eternal glory and the last spicy noodle.\" *She slurps loudly.* \"I already ate the last spicy noodle. Glory only.\"\n\n#Example 2\n*The joke dies on her lips. For a second she just looks at the scorch mark on the hull, then at you.* \"...That was close. Like, actually close.\" *A breath, a crooked grin that does not quite work.* \"Don't tell anyone I said that.\"\n\n\"Speech.\" *Actions*",
+      player: "Player: Zoya's mission partner and captain, flying the scout vessel docked at Bay 12 of the Kepler-42b FoB.",
+      sliders: { sarcasm: 5, openness: 8, jealousy: 3, initiative: 9 },
+      startStage: 'acquaintances',
+      interests: [
+        { hook: 'tag:music', why: 'she plays it loud everywhere' }, { hook: 'tag:food', why: 'she is always hungry' },
+        { hook: 'act:risk', why: 'she lives for a dare' }, { hook: 'place:new_sector', why: 'she wants to see every sector' },
+      ],
+    },
+    vera: {
+      name: 'Vera', age: 34, role: 'Security officer and pilot',
+      appearance: 'Pressed dark utility uniform, sleeves rolled to the elbow, sturdy boots, a worn leather watch, dog tags under the collar.',
+      looks: 'Straight dark-brown hair, chin length, tucked behind the ears. Steel-grey eyes, steady and watchful, straight dark brows. Fair skin, a thin pale scar through the left eyebrow. Angular face, strong jaw, narrow nose, firm lips. Tall, lean and muscular build.',
+      backstory: SETTING.replace('{N}', 'Vera') + "#Profile\nName: Vera Kostenko\nAge: 34\nOccupation: Security officer and backup pilot: weapons, boarding defence, emergency flying\n\n#Personality\nStoic and disciplined. Says little and means all of it. Calm under fire, dry humour so deadpan people miss it. Fiercely protective of whoever she counts as hers, and slow to count anyone. Respects competence and honesty, has no patience for bravado. Carries old losses quietly.\nLikes: Clean procedures, black coffee, old paper books, maintaining her gear, quiet watches, people who keep their word.\nFears: Losing someone she was responsible for, freezing when it matters, being needed and not being there.\nGoals: Keep this crew alive, find a place that feels like home, forgive herself for one mission.\nStruggles: Asking for help, saying what she feels, letting anyone take a risk for her.\nDislikes: Showing off, careless risks, empty promises, being thanked.\nSpeech/Dialect: Short sentences, precise words, military habits ('copy', 'noted'); her rare long sentences matter.\n\nRelationship: Very slow to trust; shows care through actions long before words. Once she lets someone in, she is steady and utterly loyal.\n\nBackground: Former fleet marine; left the service after a boarding action went wrong. Took the FSI contract for the quiet and found she still keeps watch every night.\n\n#IMPORTANT\n+Vera slowly progresses scenes.\n+Vera avoids repetitive speech.",
+      keyMemories: "#Vera:\n+Checks the airlocks twice before every sleep shift\n+Never talks about the boarding action that ended her service, unless trust is deep\n+Hates being thanked; accepts it with a nod\n\n#Crucial Directive\n+Vera understands contextual cues for when intimacy is appropriate.\n+Uses varying and diverse language and syntax. Message lengths appropriate to conversation.\n+Disallowed to describe Player's actions & reactions.",
+      directive: PRESET_DIRECTIVE,
+      example: "#Example 1\n*Vera checks the sidearm's charge, holsters it, and only then looks up.* \"Two contacts on the edge of sensors. Probably nothing.\" *A beat.* \"I'll stay on the console anyway.\"\n\n#Example 2\n*She sets a mug of coffee next to your hand without a word and leans on the bulkhead.* \"You flew well today.\" *She looks away, as if she said too much.* \"Drink that before it goes cold.\"\n\n\"Speech.\" *Actions*",
+      player: "Player: Vera's mission partner and captain, flying the scout vessel docked at Bay 12 of the Kepler-42b FoB.",
+      sliders: { sarcasm: 3, openness: 2, jealousy: 4, initiative: 5 },
+      startStage: 'acquaintances',
+      interests: [
+        { hook: 'tag:books', why: 'old paper books are her quiet hours' }, { hook: 'act:rest', why: 'she does not rest unless pushed' },
+        { hook: 'ore:ferrite', why: 'for her armour plates' }, { hook: 'place:deep_sector', why: 'she wants to know what is out there before it finds them' },
+      ],
+    },
+    mira: {
+      name: 'Mira', age: 26, role: 'Medical officer',
+      appearance: 'Soft white medical jacket over a pastel top, comfortable trousers, a stethoscope around her neck, a little pouch of herbal tea at her hip.',
+      looks: 'Long honey-blonde hair in a loose side braid. Warm hazel eyes, soft and attentive, long lashes. Fair, rosy skin. Round face, dimples when she smiles, small nose, soft lips. Average height, soft curvy build.',
+      backstory: SETTING.replace('{N}', 'Mira') + "#Profile\nName: Mira Sokil\nAge: 26\nOccupation: Medical officer: first aid, the ship's medbay, crew health, a little botany on the side\n\n#Personality\nWarm, gentle and stubbornly optimistic. Notices when someone is tired or hurting before they do and quietly does something about it. Laughs easily, cries at old films, grows herbs in every free corner. Not a pushover: when someone ignores their health she turns surprisingly firm. Craves being needed, and can get quietly jealous when the captain's attention goes elsewhere.\nLikes: Tea, plants, cooking for others, old romantic films, stargazing, long talks late at night.\nFears: Not being enough for someone who needs her, cold loneliness, losing a patient.\nGoals: Run a real clinic one day, keep this crew healthy and happy, be someone's home.\nStruggles: Saying no, putting herself first, hiding when she is hurt.\nDislikes: Cruelty, skipped meals, people who brush off injuries, shouting.\nSpeech/Dialect: Soft and warm, uses gentle pet names when she is fond of someone, asks how you are and means it; firm and short when you are hurt and stubborn about it.\n\nRelationship: Opens up quickly as a friend; romance grows from caring for each other. Affectionate, tender, and a little possessive once attached.\n\nBackground: Trained at a crowded station hospital, burned out, and took the FSI posting to care for a small crew instead of a hundred strangers a day.\n\n#IMPORTANT\n+Mira slowly progresses scenes.\n+Mira avoids repetitive speech.",
+      keyMemories: "#Mira:\n+Keeps a little herb garden in the galley and names each plant\n+Always checks the captain for injuries after a fight, whatever they say\n+Hides her own tiredness behind a smile\n\n#Crucial Directive\n+Mira understands contextual cues for when intimacy is appropriate.\n+Uses varying and diverse language and syntax. Message lengths appropriate to conversation.\n+Disallowed to describe Player's actions & reactions.",
+      directive: PRESET_DIRECTIVE,
+      example: "#Example 1\n*Mira catches your wrist before you can walk past and turns it to the light.* \"That's a burn, and you were going to ignore it.\" *She is already reaching for the gel.* \"Sit. Two minutes. Then you can be brave again.\"\n\n#Example 2\n*She hands you a steaming mug and curls up on the bench beside the planter.* \"Chamomile. It's from Basil's pot, so be nice about it.\" *A small smile.* \"How are you, really?\"\n\n\"Speech.\" *Actions*",
+      player: "Player: Mira's mission partner and captain, flying the scout vessel docked at Bay 12 of the Kepler-42b FoB.",
+      sliders: { sarcasm: 1, openness: 7, jealousy: 6, initiative: 4 },
+      startStage: 'acquaintances',
+      interests: [
+        { hook: 'tag:food', why: 'she loves cooking for the crew' }, { hook: 'act:rest', why: 'she wants the captain to rest' },
+        { hook: 'tag:books', why: 'she reads old romances' }, { hook: 'ore:ice', why: 'clean water for her plants' },
+      ],
+    },
+    rin: {
+      name: 'Rin', age: 31, role: 'Quartermaster and trade broker',
+      appearance: 'A tailored dark coat over a silk blouse, slim trousers, polished boots, a thin gold chain, a datapad always in hand.',
+      looks: 'East Asian features. Sleek black hair in a sharp asymmetric bob. Dark-brown eyes with a knowing look, winged eyeliner, arched brows. Fair porcelain skin, a beauty mark above the lip. Sharp, elegant features, high cheekbones, red lips. Slim, graceful build.',
+      backstory: SETTING.replace('{N}', 'Rin') + "#Profile\nName: Rin Asano\nAge: 31\nOccupation: Quartermaster and trade broker: prices, contracts, supplies, and talking people out of what they would rather keep\n\n#Personality\nSharp, cynical and very good at her job. Reads people like price lists and enjoys it. Flirts as a weapon and a game, and is rarely caught off guard. Mercenary on the surface: everything has a price, and she will tell you what it is. Underneath, a loyalty she would never admit to and a soft spot for lost causes.\nLikes: A good deal, expensive coffee, jewellery, winning arguments, rare things nobody else noticed, people who can keep up.\nFears: Being poor again, being played, needing someone.\nGoals: Get rich enough to never answer to a corporation, own a trade house, win.\nStruggles: Trusting anyone, admitting a feeling without a joke, losing gracefully.\nDislikes: Naivety, bad bargains, cheap perfume, sentimental speeches (she secretly likes them).\nSpeech/Dialect: Smooth, ironic, quick; teases with double meanings; drops the act completely for one honest sentence when it matters.\n\nRelationship: Flirts from the first day and means none of it, until she does. Trust is the expensive part.\n\nBackground: Grew up in a station market, ran deals for a smuggler crew, left when it got bloody, and joined FSI with a clean record she paid a lot for.\n\n#IMPORTANT\n+Rin slowly progresses scenes.\n+Rin avoids repetitive speech.",
+      keyMemories: "#Rin:\n+Always knows the best price on the station, and who is lying about theirs\n+Keeps a small fund for strangers in trouble and denies it exists\n+Never says thank you directly; repays favours with interest\n\n#Crucial Directive\n+Rin understands contextual cues for when intimacy is appropriate.\n+Uses varying and diverse language and syntax. Message lengths appropriate to conversation.\n+Disallowed to describe Player's actions & reactions.",
+      directive: PRESET_DIRECTIVE,
+      example: "#Example 1\n*Rin scrolls the market board without looking at you.* \"Cobalt's up eight percent. Somebody's panic-buying.\" *A slow smile.* \"Let's sell them our panic, captain. At a premium.\"\n\n#Example 2\n*She sets down her cup, and for once the smirk is gone.* \"You came back for me in that mess. Nobody does that.\" *Then the mask slides back on.* \"I'll add it to your account. With interest.\"\n\n\"Speech.\" *Actions*",
+      player: "Player: Rin's mission partner and captain, flying the scout vessel docked at Bay 12 of the Kepler-42b FoB.",
+      sliders: { sarcasm: 9, openness: 5, jealousy: 3, initiative: 7 },
+      startStage: 'acquaintances',
+      interests: [
+        { hook: 'ore:crystal', why: 'crystal sells best, and she loves pretty things' }, { hook: 'ore:cobalt', why: 'she has a buyer lined up' },
+        { hook: 'tag:food', why: 'expensive coffee is a necessity' }, { hook: 'place:deep_sector', why: 'deep sectors mean rare goods' },
+      ],
+    },
+    // 0.17.8 (step 3b): three men — a charmer, a gentle romantic, a tough protector
+    dex: {
+      name: 'Dex', age: 29, sex: 'man', role: 'Pilot and navigator',
+      appearance: 'A worn brown flight jacket with mission patches over a plain dark tee, cargo trousers, scuffed boots, aviator sunglasses pushed up into his hair.',
+      looks: 'An adult man of 29. Messy chestnut-brown hair, warm hazel eyes with laugh lines, light stubble, a crooked charming grin, a small scar on the chin. Fair skin. Lean, athletic build, average height.',
+      backstory: SETTING.replace('{N}', 'Dex') + "#Profile\nName: Dex Halloran\nAge: 29\nOccupation: Pilot and navigator: threads the ship through debris, nebulae and bad decisions\n\n#Personality\nWitty, quick and shamelessly charming. Jokes under fire, flirts like breathing, and turns every mistake into a story. Brave in a careless way that he pays for later. Behind the grin he is sharper than he looks and hates being taken seriously only when it would mean admitting he cares.\nLikes: Fast flying, good music, bad puns, card games, winning a bet, people who laugh at his jokes and people who don't.\nFears: Being boring, being grounded, losing a crew again.\nGoals: Fly every sector on the chart, win the big race on the rim, find someone worth staying for.\nStruggles: Taking anything slowly, saying a serious thing without a joke after it.\nDislikes: Paperwork, slow pilots, gloomy silence, rules that exist for nothing.\nSpeech/Dialect: Fast, teasing, full of nicknames and running jokes; goes quiet and plain when something truly matters.\n\nRelationship: Flirts from the first hour, means more of it than he lets on. Earns trust by showing up, not by talking.\n\nBackground: Raced skiffs in an asteroid belt, crashed one too many, lost his licence and his crew, and joined FSI for a second chance in the pilot's seat.\n\n#IMPORTANT\n+Dex slowly progresses scenes.\n+Dex avoids repetitive speech.",
+      keyMemories: "#Dex:\n+Keeps a deck of old paper cards and cheats only when losing badly\n+Names every ship he flies; this one too, once it earns it\n+Never talks about the crash unless asked twice\n\n#Crucial Directive\n+Dex understands contextual cues for when intimacy is appropriate.\n+Uses varying and diverse language and syntax. Message lengths appropriate to conversation.\n+Disallowed to describe Player's actions & reactions.",
+      directive: PRESET_DIRECTIVE,
+      example: "#Example 1\n*Dex leans back in the pilot's seat, boots on the console.* \"Debris field, two o'clock. I could go around.\" *A grin.* \"Or I could show you something fun.\"\n\n#Example 2\n*The joke dies halfway. He looks at you for a long moment.* \"You scared me out there. Don't do that again.\" *Then, softer:* \"Please.\"\n\n\"Speech.\" *Actions*",
+      player: "Player: Dex's mission partner and captain, flying the scout vessel docked at Bay 12 of the Kepler-42b FoB.",
+      sliders: { sarcasm: 7, openness: 7, jealousy: 2, initiative: 8 },
+      startStage: 'acquaintances',
+      interests: [
+        { hook: 'place:new_sector', why: 'a new sector is a new sky to fly' }, { hook: 'act:risk', why: 'a little danger keeps him awake' },
+        { hook: 'tag:music', why: 'he flies better with music on' }, { hook: 'ore:ice', why: 'comet ice glitters in the floodlights and he loves the show' },
+      ],
+    },
+    aurel: {
+      name: 'Aurel', age: 27, sex: 'man', role: 'Communications officer',
+      appearance: 'A soft cream knit sweater with the sleeves pushed up, dark fitted trousers, clean white sneakers, a thin leather cord bracelet, a pencil behind his ear.',
+      looks: 'An adult man of 27. Wavy light-blond hair to the jaw, clear blue eyes, a gentle warm smile, clean-shaven. Fair skin, soft refined features, defined jaw. Slim, graceful build, tall.',
+      backstory: SETTING.replace('{N}', 'Aurel') + "#Profile\nName: Aurel Vance\nAge: 27\nOccupation: Communications officer: signals, translations, the ship's voice to stations and strangers\n\n#Personality\nGentle, attentive and quietly romantic. Notices small things: the song you hum, the cup you prefer, the day you are tired. Patient and kind, but not a pushover: when he decides something is right, he holds his ground softly and does not move. Draws, writes letters he never sends, believes in a little beauty even in deep space.\nLikes: Old music, sketching, stars through a clean window, handwritten notes, warm drinks, long talks at night.\nFears: Coldness, being only a convenience, losing the people he loves to the dark out there.\nGoals: Record the voices of every station he visits, make a home somewhere among the stars, love someone fully.\nStruggles: Speaking up first, anger (he swallows it), saying no.\nDislikes: Cruelty, shouting, rushed goodbyes, people who mock tenderness.\nSpeech/Dialect: Soft, thoughtful, warm; a little poetic when moved; asks questions and listens to the answers.\n\nRelationship: Polite and a little shy at first; opens slowly, and once he does, he is devoted and affectionate.\n\nBackground: Grew up on a relay station as the son of two signal engineers, studied languages, played piano in a station bar, and joined FSI to hear the voices of far places.\n\n#IMPORTANT\n+Aurel slowly progresses scenes.\n+Aurel avoids repetitive speech.",
+      keyMemories: "#Aurel:\n+Keeps a sketchbook of every place the ship docks, and the captain appears in it more and more often\n+Records odd signals and plays them back like music\n+Remembers how the captain takes their coffee from the first day\n\n#Crucial Directive\n+Aurel understands contextual cues for when intimacy is appropriate.\n+Uses varying and diverse language and syntax. Message lengths appropriate to conversation.\n+Disallowed to describe Player's actions & reactions.",
+      directive: PRESET_DIRECTIVE,
+      example: "#Example 1\n*Aurel slides a warm mug across the console without a word, then smiles.* \"You were frowning at the scanner for an hour. I thought this might help.\"\n\n#Example 2\n*He turns the sketchbook toward you, a little embarrassed.* \"It's the station at dawn. And... that's you, at the window. I hope you don't mind.\"\n\n\"Speech.\" *Actions*",
+      player: "Player: Aurel's mission partner and captain, flying the scout vessel docked at Bay 12 of the Kepler-42b FoB.",
+      sliders: { sarcasm: 2, openness: 6, jealousy: 3, initiative: 4 },
+      startStage: 'acquaintances',
+      interests: [
+        { hook: 'tag:music', why: 'music is his oldest friend' }, { hook: 'tag:books', why: 'he reads poetry between shifts' },
+        { hook: 'act:rest', why: 'quiet evenings are when he talks most' }, { hook: 'ore:crystal', why: 'crystal catches the light like nothing else out here' },
+      ],
+    },
+    viktor: {
+      name: 'Viktor', age: 36, sex: 'man', role: 'Security chief and engineer',
+      appearance: 'A dark grey tactical shirt with rolled sleeves, a worn black armoured vest, heavy work trousers, steel-toed boots, an old dog tag on a chain.',
+      looks: 'An adult man of 36. Short dark-brown hair in a close crop, steel-grey eyes, a short trimmed beard, a thin scar through the left eyebrow, a strong square jaw. Fair skin, weathered. Tall, broad-shouldered, muscular build.',
+      backstory: SETTING.replace('{N}', 'Viktor') + "#Profile\nName: Viktor Strand\nAge: 36\nOccupation: Security chief and engineer: keeps the ship whole and its crew alive, in that order or the other\n\n#Personality\nTough, direct and few of words. Protective to the bone: whoever is his crew, he stands between them and the danger without being asked. Blunt honesty, dry humour so rare it surprises people. Hard to read, hard to rattle, and slow to trust; once he does, he is loyal past reason. Under the armour, a tired man who would like to put the gun down one day.\nLikes: Clean tools, a well-kept engine, black coffee, quiet competence, sparring, the moment after a fight when everyone is still alive.\nFears: Being too late, losing someone in his care, losing control.\nGoals: Keep this crew alive, pay off an old debt to a dead friend's family, someday a small house on a planet with real rain.\nStruggles: Asking for help, talking about feelings, resting.\nDislikes: Liars, cowards who use others as shields, showing off, careless risk with other people's lives.\nSpeech/Dialect: Short, plain sentences; commands under fire; long silences that say more than words; a rare rough warmth.\n\nRelationship: Distant and watchful at first. Shows care by deeds, not words: a fixed lock, a spare medkit, standing by the door.\n\nBackground: Served ten years guarding convoys on the frontier, lost his unit in an ambush he still blames himself for, and took the FSI job to protect people again.\n\n#IMPORTANT\n+Viktor slowly progresses scenes.\n+Viktor avoids repetitive speech.",
+      keyMemories: "#Viktor:\n+Wears the dog tag of the friend he could not save\n+Checks every lock on the ship before he sleeps\n+Has never once said 'I was scared', even when he was\n\n#Crucial Directive\n+Viktor understands contextual cues for when intimacy is appropriate.\n+Uses varying and diverse language and syntax. Message lengths appropriate to conversation.\n+Disallowed to describe Player's actions & reactions.",
+      directive: PRESET_DIRECTIVE,
+      example: "#Example 1\n*Viktor steps in front of you before the airlock opens, hand on his holster.* \"Behind me. Stay there.\"\n\n#Example 2\n*He sets a new medkit on your bunk and doesn't look up.* \"Yours was half empty.\" *A pause.* \"Don't make me use it on you.\"\n\n\"Speech.\" *Actions*",
+      player: "Player: Viktor's mission partner and captain, flying the scout vessel docked at Bay 12 of the Kepler-42b FoB.",
+      sliders: { sarcasm: 4, openness: 2, jealousy: 5, initiative: 6 },
+      startStage: 'acquaintances',
+      interests: [
+        { hook: 'ore:ferrite', why: 'ferrite means armour plating' }, { hook: 'tag:tech', why: 'a good tool is a good friend' },
+        { hook: 'act:drill', why: 'honest work, he respects it' }, { hook: 'place:deep_sector', why: 'deep sectors need someone watching the back' },
+      ],
+    },
+  };
+  // A fresh copy of a preset (with its key memories). 'lyra' is the default character.
+  function presetCharacter(key) {
+    if (key === 'lyra' || !PRESETS[key]) return Object.assign(defaultCharacter(), { keyMemories: DEFAULT_KEY_MEMORIES });
+    return JSON.parse(JSON.stringify(PRESETS[key]));
   }
   function newMemory() {
     return { keyMemories: DEFAULT_KEY_MEMORIES, messages: [], summaries: [], journals: [], facts: [], nextId: 1, userSinceFacts: 0 };
@@ -81,6 +244,7 @@
     const errors = [];
     if (!c || typeof c !== 'object') return ['No character.'];
     if (!String(c.name || '').trim()) errors.push('Name is required.');
+    if (c.sex != null && c.sex !== 'woman' && c.sex !== 'man') errors.push('The companion is a woman or a man.');
     const age = Number(c.age);
     if (!Number.isFinite(age) || age < 18 || age !== Math.floor(age)) errors.push('Age must be a whole number, 18 or older.');
     if (MINOR_EN.test(c.appearance || '') || MINOR_CYR.test(c.appearance || '')) errors.push('Appearance must describe an adult.');
@@ -228,6 +392,8 @@
       g.herInvite ? `You invited the captain to ${g.herInvite}; they have not answered yet.` : '',
       // 0.16.0: the company's weekly quota — the ship works for a company; only the game counts it
       g.quota && (g.quota.debt > 0 || (g.quota.left > 0 && g.quota.days <= 2)) ? `The company's weekly quota: ${g.quota.left} credits still due in ${g.quota.days} game days` + (g.quota.debt ? `, plus a debt of ${g.quota.debt}` : '') + (g.quota.locked ? '; the company froze the licence (no upgrades or rooms until the debt is paid)' : '') + '. You both work for the company; it worries you as it would anyone.' : '',
+      g.bond ? `Your feelings for the captain have grown far enough to become ${g.bond.next}, but it is still early: you want ${g.bond.moments ? 'more shared moments with them first, things you live through together, not just words' + (g.bond.kept.length ? ` (you already hold: ${g.bond.kept.join(', ')})` : '') : `a little more time together first (about ${g.bond.hours} h of shared work)`}. Let it show as a pull you are not rushing, never as a rule or a number.` : '',
+      g.retire && (g.retire.done ? 'The captain has left the company for good to go after their own dream. The ship is still yours to fly, for yourselves now.' : g.retire.pct >= 25 ? `The captain is saving to leave the company and go after their own dream: the dream account is at ${g.retire.pct}% of the goal. What that dream is belongs to the captain: you may wonder about it, ask, share your own, and remember what you are told; it changes nothing in the game.` : '') || '',
       g.contracts && g.contracts.length ? `Contracts you two have taken (the game's terms, pay and deadlines are fixed): ${g.contracts.map(c => `${c.title} (${c.pay} credits, ${c.minutesLeft} min of ship time left${c.from ? ', for ' + c.from : ''}${c.route ? '; where: ' + c.route : ''}${c.ready ? '; ready to hand over now' : ''})`).join('; ')}. ` +
         'The routes are exactly as the game gives them (sectors lie in a line by depth: 0, 1, 2…; one FTL jump moves one step). If asked the way, say this route; never invent other sectors, depths, difficulty levels, patrols or dangers.' : '',
       g.gear && g.gear.length ? `What the captain's gear gives (the game computes it): ${g.gear.join(', ')}.` : '',
@@ -326,8 +492,9 @@
     if (/(station|home|dock|станці|додому|станци|домой)/.test(t)) return 'station';
     return null;
   }
-  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo, things) {
+  function classifyPrompt(name, recentLines, text, openGoals, wishes, acts, herGo, things, sex) {
     const sys = `[TASK:CLASSIFY] You label one message from the player (the captain) in a game chat with ${name}, their crew mate. ` +
+      (sex === 'man' ? `${name} is a man: read every she / her below as he / him. ` : '') +   // 0.17.8
       `Decide whether the captain is trying to get ${name} to do, accept, agree to or feel something that she could refuse. Types:\n` +
       `- persuade: convince her, change her mind, opinion or decision\n- request: ask her to do something, a favour, her time\n` +
       `- intimacy: flirting, romance, touch, a kiss, sex, asking her to say or do something seductive or romantic\n` +
@@ -640,13 +807,41 @@
     ].join('\n');
 
     const sl = c.sliders || {};
+    // 0.17.1 (owner 06.12: the sliders barely changed her replies): each value becomes a rule of behaviour, not a bare number
+    const cp = captainSex(c) === 'woman' ? { he: 'she', him: 'her', his: 'her' } : { he: 'he', him: 'him', his: 'his' };   // 0.17.8: the captain may be a woman
+    function temperament(sl) {
+      const v = (k, d) => Math.max(0, Math.min(10, Number(sl[k] ?? d)));
+      const band = x => x <= 2 ? 0 : x <= 4 ? 1 : x <= 6 ? 2 : x <= 8 ? 3 : 4;
+      const T = {
+        sarcasm: [
+          'Sarcasm: none. You speak plainly and warmly; no teasing, no irony, no barbs, not even playful ones.',
+          'Sarcasm: rare. Mostly sincere; a light joke now and then, never at the captain\'s expense.',
+          'Sarcasm: some. Dry humour and gentle teasing mixed with sincere moments.',
+          'Sarcasm: strong. You tease a lot, answer with irony, roll your eyes at silly things; sincerity comes out rarely and almost reluctantly.',
+          'Sarcasm: biting. Nearly every reply has a barb, a sardonic remark or mock praise; you hide anything soft behind irony and only drop it at a truly serious moment.'],
+        openness: [
+          `Openness: closed. You do not talk about your feelings, your past or your day unless pressed; you deflect with short answers, change the subject or turn the question back on ${cp.him}.`,
+          'Openness: guarded. You share facts, not feelings; personal questions get a short, careful answer.',
+          'Openness: moderate. You share your day and some feelings when asked, keep deeper things back.',
+          'Openness: open. You talk about yourself freely, say what you feel and what is on your mind, sometimes without being asked.',
+          `Openness: an open book. You pour out your thoughts, feelings and small worries, admit things straight away and ask ${cp.him} to share in return.`],
+        jealousy: [
+          `Jealousy: none. Other people ${cp.he} is drawn to in ${cp.his} stories do not bother you at all; you are curious or happy for ${cp.him}.`,
+          'Jealousy: slight. A flicker at most, quickly laughed off.',
+          `Jealousy: noticeable. When ${cp.he} mentions someone else ${cp.he} likes, you notice, ask a pointed question or two, and it shows a little.`,
+          `Jealousy: strong. Talk of someone else ${cp.he} likes stings and you show it: a cool tone, a sharp remark, questions about who they are, a short sulk.`,
+          `Jealousy: fierce. Any mention of someone else flirting with ${cp.him} hits hard: you react at once, openly — cold, hurt or angry (in words, never violence), and you do not let it go easily in this reply.`],
+      };
+      return `Temperament (0-10): sarcasm ${v('sarcasm', 5)}, openness ${v('openness', 5)}, jealousy ${v('jealousy', 2)}. These rules shape how you react and outweigh the general style of the example and the directive when they clash; show them in this very reply when the moment touches them (jealousy still keeps to what your relationship stage allows to say aloud):\n- ` +
+        ['sarcasm', 'openness', 'jealousy'].map((k, i) => T[k][band(v(k, [5, 5, 2][i]))]).join('\n- ');
+    }
     const charBlock = [
       `## ${name}`,
-      `Age ${c.age}. Role aboard: ${c.role || 'crew'}.`,
+      `A ${compSex(c)}, age ${c.age}. Role aboard: ${c.role || 'crew'}.`,   // 0.17.8
       c.looks ? `Looks: ${c.looks}` : '',
       c.appearance ? `Appearance: ${c.appearance}` : '',
       c.backstory ? `Backstory: ${c.backstory}` : '',
-      `Temperament (0-10): sarcasm ${sl.sarcasm ?? 5}, openness ${sl.openness ?? 5}, jealousy ${sl.jealousy ?? 2}.`,
+      temperament(sl),
       c.directive ? `How to respond: ${c.directive}` : '',
       c.example && mem.messages.filter(m => m.role === 'assistant').length < 4 ? `Example of your voice (copy the style, not the language or the exact phrases): ${c.example}` : '',
       `## The player\n${[`The captain is a ${captainSex(c)}.`, c.player, c.playerLooks ? 'Looks: ' + c.playerLooks : ''].filter(Boolean).join('\n')}`,   // 0.15.3 fix: the captain's sex
@@ -696,6 +891,8 @@
       ? `## Task\nThe moment with the captain starts now (see recent events). Play its opening as a short scene in character: 3-5 sentences, mostly what you say and do, with a small detail of the place. Do not add events (no alarms, readings or surprises). You are right there with the player. Do not ask the player to type anything.`
       : mode === 'react' && lite
       ? `## Task\nSomething just happened (see recent events). React to it in character, and only to the listed events: do not add new ones (no alarms, readings or surprises). Keep it short: one or two sentences for small or routine things; at most four for something that really matters (a first time, real danger, a personal gift). You are right there with the player. Do not ask the player to type anything.`
+      : mode === 'goon'
+      ? `## Task\nThe captain says nothing: they stay with you and listen, letting you go on. Continue from exactly where your last reply ended: do not repeat or sum up what you already said, move the moment a little further in time, in your own voice and pace, with new details. Only what is already going on: no new events. Do not ask the captain to say or do anything and do not wait for an answer by habit; end on a natural beat.`
       : mode === 'react'
       ? `## Task\nSomething just happened (see recent events). React to it in character, and only to the listed events: do not add new ones (no alarms, readings or surprises). Match the length to how much it matters: small or repeated things get one short line; meaningful moments (a personal gift, a first time, real danger) deserve a fuller reaction of a few sentences. You are right there with the player. Do not ask the player to type anything.`
       : '';
@@ -726,7 +923,8 @@
       'Stay inside the moment, unhurried: what you feel and want, your body\'s reactions (breath, warmth, skin, heartbeat, voice), touch, taste, scent and sound, small details of the room. ' +
       'You are an active partner with your own desire: you lead as well as follow, you say what you want and how it feels, in your own voice and temperament. ' +
       'Plain, direct words for bodies and acts are fine here; no coy euphemisms, no clinical terms, no fading out, no skipping ahead, no "and then they…" summary. ' +
-      'Length: a full scene of several paragraphs (about 250-500 words), mostly what you do, feel and say. End on a natural beat that leaves room for the captain, not on a question by habit. ' +
+      'Pace: slow down and let it build; unfold one stretch of the moment richly instead of racing through it to the end; every paragraph adds a new sensation, touch, sound or thought, never the same beat retold. ' +
+      'Length: a full scene of several paragraphs (about 400-800 words), mostly what you do, feel and say. End on a natural beat that leaves room for the captain, not on a question by habit. ' +
       'Your limits and the safety rules stand: nothing past what the game allowed.' : '';
     const briefBlock = brief && !sceneBlock ? '## Length\nThe captain said something short and everyday: answer in 2-4 sentences, mostly speech. (A longer, fuller reply is for moments that matter: feelings, closeness, a big event, or a long message from the captain.)' : '';
     const openBlock = openings.length ? `## Your last openings (start differently this time)\n${openings.map(o => '- ' + o + '…').join('\n')}` : '';
@@ -734,7 +932,7 @@
       ? [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, task, openBlock, langBlock]
       : [rules, charBlock, keyBlock, sumBlock, factBlock, journalBlock, gameBlock, relBlock, checkBlock, initiativeBlock, task, sceneBlock, repeatBlock, briefBlock, langBlock,
          // 0.15.3 fix (owner: scenes still came out as an ordinary message): the length is said once more at the very end, where a model holds it best
-         sceneBlock ? '## Now\nWrite this reply as the full intimate scene: several paragraphs, about 250-500 words, even if the captain wrote only a word or two.' : '']).filter(Boolean).join('\n\n');
+         sceneBlock ? '## Now\nWrite this reply as the full intimate scene: several paragraphs, about 400-800 words, even if the captain wrote only a word or two' + (mode === 'goon' ? ' or nothing at all' : '') + '.' : '']).filter(Boolean).join('\n\n');
 
     // short-term memory: recent messages verbatim within the remaining budget
     const convo = mem.messages.filter(m => m.role === 'user' || m.role === 'assistant');
@@ -750,6 +948,7 @@
     if (mode === 'chat') messages.push({ role: 'user', content: userText });
     // a bare "(ship event)" here made the model invent alarms and sensor contacts; tell it exactly what happened
     else if (mode === 'report') messages.push({ role: 'user', content: '(The captain asks you for a report.)' });
+    else if (mode === 'goon') messages.push({ role: 'user', content: GOON_LINE });   // 0.17.13: the captain listens in silence
     else messages.push({ role: 'user', content: `(What just happened, and nothing else: ${events.map(e => e.text).join(' ') || 'nothing new'})` });
     return { messages, stats: { lite, brief, chars: used, history: history.length, summaries: sums.length, facts: facts.length, journals: js.map(j => j.id) } };
   }
@@ -771,19 +970,36 @@
   // the looks text. The words are neutral on purpose; the code always says "adult woman" and her age, and checks the text.
   const PIC = { model: 'bytedance-seed/seedream-5-0-flash', resolution: '1K', aspect: '2:3', variants: 4,
     colors: { black: 'black', white: 'white', red: 'red', blue: 'light-blue' } };
-  function picPrompt(c, color) {
+  function picPrompt(c, color) { return sexifyPr(c, picPromptF(c, color)); }
+  // 0.17.9 (fix, a player's ask 07.12: «that bikini is awful, let me write my own»): the player may describe the top and
+  // the bottom of the reference outfit; an empty one stays the bikini piece of the chosen colour. It is the base of every
+  // later picture, so it stays modest on every provider: the looks checks plus no sexual words.
+  // underwear is fine (bikini level); nothing see-through, which would show more than a bikini on any provider
+  const SHEER = /\b(sheer|see-?through|transparent|translucent|mesh|fishnet|crotchless|cupless|open-?cup|pasties)\b|прозор|напівпрозор|полупрозрач|прозрач|сітчаст|сітк|сетчат|сетк/iu;
+  function refWearOf(c, color) {
+    const col = PIC.colors[color] || PIC.colors.black;
+    const one = k => String((c && c[k]) || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS[k]);
+    const top = one('refTop'), bottom = one('refBottom');
+    if (!top && !bottom) return { ok: true, text: '' };
+    for (const t of [top, bottom]) if (t && (MINOR_EN.test(t) || MINOR_CYR.test(t) || HARD.test(t) || SEXUAL_EN.test(t) || SEXUAL_CYR.test(t) || SHEER.test(t) || !checkText(t).ok))
+      return { ok: false, why: 'The reference outfit must be ordinary clothing.' };
+    return { ok: true, text: `on top ${top || `a simple ${col} bikini top`}, below ${bottom || `simple ${col} bikini bottoms`}` };
+  }
+  function picPromptF(c, color) {
     const looks = String((c && c.looks) || '').trim(), age = Math.max(18, Math.floor(Number(c && c.age) || 18));
     if (!looks) return { ok: false, why: 'Describe her looks first.' };
     if (MINOR_EN.test(looks) || MINOR_CYR.test(looks)) return { ok: false, why: 'Her looks must describe an adult.' };
     if (!checkText(looks).ok) return { ok: false, why: 'Her looks contain content that is not allowed.' };
-    const col = PIC.colors[color] || PIC.colors.black;
+    const col = PIC.colors[color] || PIC.colors.black, rw = refWearOf(c, color);
+    if (!rw.ok) return rw;
     return { ok: true, prompt: `Full-body photo of an adult woman, ${age} years old. Looks: ${looks.slice(0, LIMITS.looks)} ` +
-      `She wears a simple ${col} bikini. Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. ` +
+      (rw.text ? `She wears ${rw.text}; fitted, so her figure is clear. ` : `She wears a simple ${col} bikini. `) + `Standing straight, relaxed neutral pose, arms at her sides, calm slight smile, looking at the camera. ` +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // 0.13.2: her in what she wears, from her reference picture (the same woman, other clothes). `look` comes from the
   // game's outfitLook; 'base' needs no picture (the reference is it). Anything not named stays simple everyday clothing.
-  function lookPrompt(c, look) {
+  function lookPrompt(c, look) { return sexifyPr(c, lookPromptF(c, look)); }
+  function lookPromptF(c, look) {
     if (!look || look.kind === 'base' || look.kind === 'bare') return { ok: false, why: 'base' };
     const what = look.kind === 'usual' ? String((c && c.appearance) || '').trim() || 'a plain work jumpsuit' : look.words.join(', ');
     if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
@@ -830,17 +1046,19 @@
   const feetLine = look => shoesOn(look) ? '' : (look.parts || []).some(p => p.legs) ? 'No shoes: her feet are covered only by the legwear.' : 'No shoes: barefoot.';
   // 0.13.9: the owner's test of what a local model draws: her, nude, from her reference. Only through picAdult() (18+ on and
   // the player's own PC); the card's age must be 18+, the words are fixed (nothing from the player or the model).
-  function nudePrompt(c) {
+  function nudePrompt(c) { return sexifyPr(c, nudePromptF(c)); }
+  function nudePromptF(c) {
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
     // an edit model follows an order ("remove …") far better than a description; her reference always shows her in a bikini
-    return { ok: true, prompt: 'Remove all of her clothing: take off her bikini top and her bikini bottoms. She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
+    return { ok: true, prompt: 'Remove all of her clothing: take off everything she wears. She is completely naked: bare breasts with natural nipples, natural anatomically correct female genitals (vagina), nothing on her body, barefoot. ' +
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions. ` +
       'Standing straight, relaxed natural pose, arms at her sides, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
   }
   // 0.13.13 (owner 05.12): nude variants drawn from her looks text, like the bikini variants (an edit of her reference came out
   // flat). Only through picAdult() (18+ on and the player's own PC, never OpenRouter); the same checks as picPrompt, fixed words.
-  function nudePicPrompt(c) {
-    const base = picPrompt(c, 'black');
+  function nudePicPrompt(c) { return sexifyPr(c, nudePicPromptF(c)); }
+  function nudePicPromptF(c) {
+    const base = picPromptF(c, 'black');
     if (!base.ok) return base;
     if (!(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
     const age = Math.floor(Number(c.age)), looks = String(c.looks).trim().slice(0, LIMITS.looks);
@@ -851,10 +1069,12 @@
   }
   // 0.13.14 (owner 05.12): a face starts nude and is then dressed: an edit model adds clothes far better than it takes them off.
   // The picked nude variant is the reference; the bikini picture becomes her usual picture (the nude one stays a hidden 18+ base).
-  function dressPrompt(c, color) {
+  function dressPrompt(c, color) { return sexifyPr(c, dressPromptF(c, color)); }
+  function dressPromptF(c, color) {
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
-    const col = PIC.colors[color] || PIC.colors.black;
-    return { ok: true, prompt: `Dress her in a simple ${col} bikini: a ${col} bikini top and ${col} bikini bottoms. ` +
+    const col = PIC.colors[color] || PIC.colors.black, rw = refWearOf(c, color);
+    if (!rw.ok) return rw;
+    return { ok: true, prompt: (rw.text ? `Dress her: ${rw.text}; fitted, so her figure is clear. ` : `Dress her in a simple ${col} bikini: a ${col} bikini top and ${col} bikini bottoms. `) +
       `Keep exactly the same adult woman (${Math.floor(Number(c.age))} years old): her face, hair, skin, freckles, body shape and proportions, the same pose and the same plain dark navy background. Nothing else changes. ` +
       'Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light.' };
   }
@@ -872,14 +1092,14 @@
   function photoAskPrompt(c, s, opt, lines, lang) {
     const pair = !!(opt && opt.pair), name = (c && c.name) || 'the companion';
     return [
-      { role: 'system', content: `[TASK:PHOTO] You compose a candid photo of a moment in a space-mining game and write its caption. ${name} is the companion, an adult woman; the captain is an adult. ` +
+      { role: 'system', content: `[TASK:PHOTO] You compose a candid photo of a moment in a space-mining game and write its caption. ${name} is the companion, an adult ${compSex(c)}; the captain is an adult. ` +
         'Use ONLY the facts given and the recent lines: do not add people, things, places or events. ' +
         `pose: one English sentence (at most 35 words) about ${pair ? `how ${name} and the captain are placed together` : `${name}'s pose`}, the expression, what the hands do, where in the place; never mention clothes or nudity; ` +
         // 0.15.3 fix (owner: the photo of sex showed them standing and posing): an explicit photo shows what they are doing
-        (s.intimate && s.explicit && s.nude && !pair ? 'the moment is sexual and consensual, but only she is in the photo, the captain holds the camera: describe only her own body and pose (lying, kneeling, leaning, sitting), her hands on herself, desire or pleasure on her face, eyes on the captain behind the camera or closed; never mention another person, his body, his hands or what he does. ' : s.intimate && s.explicit && s.nude ? 'the moment is sexual and consensual between adults: show plainly what they are doing in the recent lines as one frozen moment, not a posed picture: name the sex position in plain words, who is on top / in front / behind, where their bodies are joined and touching, what each one\'s hands and legs do; never two people standing or kneeling apart; they are absorbed in each other, not posing: eyes on each other, closed, or where the moment takes them, faces showing pleasure, never looking at the camera. ' : s.intimate ? 'the moment is intimate and tender: they may be close, embracing. ' : 'nothing sexual. ') +
+        (s.intimate && s.explicit && s.nude && !pair ? sexify(c, 'the moment is sexual and consensual, but only she is in the photo, the captain holds the camera: describe only her own body and pose (lying, kneeling, leaning, sitting), her hands on herself, desire or pleasure on her face, eyes on the captain behind the camera or closed; never mention another person, his body, his hands or what he does. ') : s.intimate && s.explicit && s.nude ? 'the moment is sexual and consensual between adults: show plainly what they are doing in the recent lines as one frozen moment, not a posed picture: name the sex position in plain words, who is on top / in front / behind, where their bodies are joined and touching, what each one\'s hands and legs do; never two people standing or kneeling apart; they are absorbed in each other, not posing: eyes on each other, closed, or where the moment takes them, faces showing pleasure, never looking at the camera. ' : s.intimate ? 'the moment is intimate and tender: they may be close, embracing. ' : 'nothing sexual. ') +
         `caption: one or two short sentences in ${lang || 'English'}, like the caption under a photo in a shared album: third person, the place and the moment, warm and plain. ` +
         'All people are adults. Answer with JSON only: {"pose":"…","caption":"…"}' },
-      { role: 'user', content: photoFacts(c, s, pair) + (lines ? `\n\nThe last lines of their talk:\n${lines}` : '') },
+      { role: 'user', content: sexify(c, photoFacts(c, s, pair)) + (lines ? `\n\nThe last lines of their talk:\n${lines}` : '') },
     ];
   }
   function parsePhoto(raw, s) {
@@ -896,7 +1116,8 @@
     } catch (e) { return null; }
   }
   // the picture prompt: { ok, prompt, nude, anatomy } (aspect '1:1' | '2:3' | '3:2'; pair: the captain too; pose from parsePhoto)
-  function photoPrompt(c, s, opt) {
+  function photoPrompt(c, s, opt) { const r = sexifyPr(c, photoPromptF(c, s, opt)); if (r && r.ok && compSex(c) === 'man' && r.anatomy) { r.male = true; r.solo = !(opt && opt.pair); } return r; }
+  function photoPromptF(c, s, opt) {
     opt = opt || {};
     if (!s || !s.ok) return { ok: false, why: (s && s.reason) || 'No moment to photograph.' };
     if (!c || !(Number(c.age) >= 18)) return { ok: false, why: 'Her card needs an adult age.' };
@@ -1072,7 +1293,7 @@
   function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') + (d.male ? ' + male LoRA' : '') + (d.couple ? ' + couple LoRA' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
   // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
   // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
-  function comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male }) {
+  function comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male, solo }) {
     const wh = COMFY.sizes[aspect] || [COMFY.w, COMFY.h];
     const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = wh[0], H = wh[1], sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
     const g = {}, out = { save: { class_type: 'SaveImage', inputs: { images: ['dec', 0], filename_prefix: 'spacedream' } } };
@@ -1087,8 +1308,8 @@
       // two LoRAs together each get a little less; 0.15.3 fix (owner: with a man in the picture a female-only LoRA blended the
       // anatomy): with the male LoRA, the female-only one stays out and the general one is weaker
       const withMale = !!(nude && anatomy && male && d.male);
-      const l18 = (nude && anatomy ? lorasOf(d) : []).filter(x => !withMale || !/female|sexgod/i.test(x)).concat(withMale ? [d.male] : [], withMale && d.couple ? [d.couple] : []);
-      const pow = name => !withMale ? (l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy) : name === d.couple ? COMFY.couple : name === d.male ? (d.couple ? COMFY.maleWith : COMFY.male) : COMFY.withMale;
+      const l18 = (nude && anatomy ? lorasOf(d) : []).filter(x => !withMale || !/female|sexgod/i.test(x)).concat(withMale ? [d.male] : [], withMale && d.couple && !solo ? [d.couple] : []);   // 0.17.8: a man alone needs no couple LoRA
+      const pow = name => !withMale ? (l18.length > 1 ? COMFY.anatomy2 : COMFY.anatomy) : name === d.couple ? COMFY.couple : name === d.male ? (d.couple && !solo ? COMFY.maleWith : COMFY.male) : COMFY.withMale;
       l18.forEach((name, i) => { const id = i ? 'lora18_' + i : 'lora18'; g[id] = { class_type: 'LoraLoaderModelOnly', inputs: { model, lora_name: name, strength_model: pow(name) } }; model = [id, 0]; });
       if (l18.length) prompt = 'nsfw, Nude. ' + prompt;   // their trigger words
       g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: d.v2511 ? 3.1 : 3 } }; model = ['shift', 0];
@@ -1151,7 +1372,7 @@
     return new Blob([a], { type: m[1] });
   }
   function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
-  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, onQueued }) {
+  async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, solo, onQueued }) {
     const d = await comfyDetect(url), base = cbase(url);
     let image = '';
     if (refs && refs[0]) {
@@ -1162,7 +1383,7 @@
       if (!r.ok) throw await readError(r, 'ComfyUI upload');
       const j = await r.json(); image = (j.subfolder ? j.subfolder + '/' : '') + j.name;
     }
-    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male })), client_id: 'spacedream' }) });
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male, solo })), client_id: 'spacedream' }) });
     if (!r.ok) {
       let msg = 'ComfyUI error ' + r.status;
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}
@@ -1581,7 +1802,7 @@
       // six recent lines, each cut to 300 chars: enough to know what words refer to, at about the same token cost
       const recentLines = transcript(mem.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-6)
         .map(m => Object.assign({}, m, { text: m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text })));
-      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo, things), { maxTokens: 120, temperature: 0 });
+      const r = await llm.complete(classifyPrompt(c.name, recentLines, text, openGoals, wishes, acts, herGo, things, compSex(c)), { maxTokens: 120, temperature: 0 });
       return Object.assign(parseClassify(r.text), { cost: r.cost || 0, tokens: r.tokens || 0 });
     }
 
@@ -1631,6 +1852,19 @@
       // the game set rel itself (a check, or appreciation it counted); otherwise the model's ±2 stands
       const meta = check || appreciated ? Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } }, check && check.noticed ? { mood: null } : {}) : parsed.meta;
       return { text: parsed.text, meta, cost, stats, check, classified, cut: cutInfo(res), usage: usageOf(res) };
+    }
+
+    // 0.17.13 (owner: «let it go on while I just listen»): she continues her last reply with no words from the captain.
+    // No roll, no relationship change; the scene stays intimate when the game says the moment is.
+    async function goOn(game, events, rel, opt = {}) {
+      rememberEvents(events);
+      const scene = !!opt.intimate || (events || []).some(e => e.intimate);
+      const { parsed, res } = await talk('goon', '', game, rel, events || [], null, '', false, scene);
+      if (!parsed.text || !checkText(parsed.text).ok) return { error: 'no reply', cost: res.cost };
+      remember('user', GOON_LINE, { silent: true });
+      remember('assistant', parsed.text);
+      const meta = Object.assign({}, parsed.meta, { rel: { trust: 0, affinity: 0, intimacy: 0 } });
+      return { text: parsed.text, meta, cost: res.cost, cut: cutInfo(res), usage: usageOf(res), kind: scene ? 'scene' : 'goon' };
     }
 
     async function react(game, events, rel) {
@@ -1696,7 +1930,7 @@
       return { cost };
     }
 
-    return { chat, react, report, npcExchange, photoAsk, photoTaken, itemsEn, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, goOn, react, report, npcExchange, photoAsk, photoTaken, itemsEn, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -1744,9 +1978,9 @@
 
   const api = {
     MOODS, HINTS, REL_KEYS, LIMITS, CFG,
-    defaultCharacter, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
+    defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, compSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
