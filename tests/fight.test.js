@@ -82,6 +82,56 @@ t('deeper enemies are tougher, half a tier between two', () => {
   const a = FX.newFight({ seed: 1, ship: 'T2', tier: 1 }), b = FX.newFight({ seed: 1, ship: 'T2', tier: 3 });
   assert.ok(b.hm > a.hm && b.dm > a.dm);
 });
+t('deeper groups come in by tier', () => {
+  assert.ok(!FX.groupsAt(1).includes('iron') && FX.groupsAt(2).includes('iron') && FX.groupsAt(3).includes('mines') && FX.groupsAt(4).includes('hunt'));
+  for (let s = 1; s < 40; s++) assert.ok(FX.groupsAt(1).includes(FX.newFight({ seed: s, ship: 'T1' }).group));
+});
+t('armour takes a part of every hit; piercing goes through it', () => {
+  const f = FX.newFight({ seed: 2, group: 'iron', ship: 'T3', trait: null });
+  const h = f.foes.find(x => x.kind === 'hulk'); assert.ok(h.armor > 0);
+  f.S.crit = 0; f.cards = Object.assign({}, f.cards, { plain: { name: 'P', cost: 0, dmg: 10, heat: 0, aim: true }, pierce: { name: 'Q', cost: 0, dmg: 10, heat: 0, aim: true, pierce: 99 } });
+  h.block = 0; let a = h.hull; f.hand = ['plain']; FX.play(f, 0, h.id); assert.strictEqual(a - h.hull, 10 - h.armor);
+  a = h.hull; f.hand = ['pierce']; FX.play(f, 0, h.id); assert.strictEqual(a - h.hull, 10);
+});
+t('a cloaked ship cannot be aimed at until a scan finds it; a hit then breaks its strike', () => {
+  const f = FX.newFight({ seed: 5, group: 'ghost', ship: 'T3' });
+  const p = f.foes.find(x => x.kind === 'phantom');
+  p.intent = { k: 'fade', name: 'Cloaking', hits: [], block: 0 }; p.cloaked = true; p.next = { k: 'strike', name: 'Strike', hits: [{ dmg: 30 }], block: 0 };
+  f.hand = ['gun', 'scan']; f.you.energy = 3;
+  assert.ok(!FX.cardState(f, 0, p.id).ok);
+  FX.play(f, 1); assert.ok(FX.cardState(f, 0, p.id).ok);
+  FX.play(f, 0, p.id); assert.ok(FX.view(f).foes.find(x => x.id === p.id).broken);
+});
+t('a mine blows through shields, then is gone', () => {
+  const f = FX.newFight({ seed: 3, group: 'mines', ship: 'T3' });
+  f.foes.forEach(x => { x.intent = mv([]); x.next = mv([]); });
+  const m = FX.FOES.mine; f.foes.length = 1; const mine = { id: 99, kind: 'mine', name: 'Mine', junk: true, hull: 5, hullMax: 5, block: 0, armor: 0, intent: { k: 'blast', name: 'Blast', hits: [{ dmg: 20, t: true }], block: 0 } };
+  f.foes.push(mine); f.you.block = 50;
+  assert.strictEqual(FX.incoming(f).hull, 20 - f.S.plate);
+  FX.endTurn(f); assert.ok(!f.foes.includes(mine)); assert.ok(m.blast > 0);
+});
+t('a pod that latches on puts two breaches in our deck; a breach hurts in hand, sealing removes it', () => {
+  const f = FX.newFight({ seed: 4, group: 'board', ship: 'T3' });
+  const pod = f.foes.find(x => x.kind === 'pod'); f.foes.forEach(x => { x.intent = mv([]); }); pod.intent = { k: 'latch', name: 'Latching on', hits: [], block: 0 };
+  f.hand = []; FX.endTurn(f);
+  const all = f.draw.concat(f.discard, f.hand); assert.strictEqual(all.filter(k => k === 'breach').length, 2);
+  f.hand = ['breach']; f.foes.forEach(x => { x.intent = mv([]); });
+  assert.strictEqual(FX.incoming(f).hull, f.cards.breach.breach);
+  f.you.energy = 3; const n = f.draw.length + f.discard.length; FX.play(f, 0);
+  assert.strictEqual(f.draw.length + f.discard.length, n); assert.strictEqual(FX.incoming(f).hull, 0);
+});
+t('an EMP costs one energy and one card next turn unless broken', () => {
+  const f = FX.newFight({ seed: 6, group: 'disrupt', ship: 'T4' });
+  f.foes.forEach(x => { x.intent = mv([]); x.next = mv([]); });
+  const e = f.foes.find(x => x.kind === 'emp'); e.intent = mv([], { k: 'emp', emp: 1 });
+  f.hand = []; FX.endTurn(f);
+  assert.strictEqual(f.you.energy, f.S.energy - 1); assert.strictEqual(f.hand.length, f.S.hand - 1);
+});
+t('a leader carries a trait; a commander makes its friends hit harder', () => {
+  const f = FX.newFight({ seed: 8, group: 'pair', ship: 'T5', trait: 'commander' });
+  const lead = f.foes.find(x => x.trait); assert.ok(lead && /commander/.test(lead.name));
+  assert.ok(!FX.newFight({ seed: 8, group: 'pair', ship: 'T1' }).foes.some(x => x.trait));
+});
 t('spamming guns loses far more than half of the fights (normal)', () => {
   let lost = 0;
   for (let s = 1; s <= 200; s++) {

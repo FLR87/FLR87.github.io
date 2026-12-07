@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.11.328** · fight test 1d (the deck from the ship, tiers) at /beta/fight.html; stable = 0.18.6.319 · 2026-12-07
+Build: **0.18.11.331** · fight test 1e (enemies by depth) at /beta/fight.html; stable = 0.18.6.319 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 2026-12-07 — fight prototype 1e: enemies by depth (owner: big numbers are fine if every tier changes the play)
+- Six new ship types, each a new problem: Ironclad (armour takes a part of every hit: few big hits, rail pierces, plasma burns through; small multi-hit cards get worse), Phantom (cloaks: no target until a scan finds it, a hit then breaks its strike from the dark), Minelayer + mines (💣 blasts through shields: kill the mine or dodge), boarding pods (latched on → two Hull breach cards in our deck: they hurt while in hand until sealed for good), Disruptor (EMP: −1 energy and −1 card unless broken or jammed). Leaders at T4-T5 (`TRAITS`: commander +20 % to its friends' hits, iron-plated, veteran).
+- Groups by tier (`GROUPS[k].from`, `groupsAt(tier)`): Ironclad / Phantom raid from T2, Minefield / Boarders from T3, Disruptor wing / Hunting pack from T4. Armour grows with the tier (×1…×2.5), not with the hull.
+- Sim (`docs/fight-sim-1e.txt`, ablation per group with `GROUP=`): own tier 73-95 %, half a tier deeper 25-47 %, a tier deeper 0-30 %; spam 0-10 %; every ship card played 18-93 %. Key cards differ by group: Phantom → heavy gun, scan, jam, evasive; Hunting pack → evasive, scan, lattice; Boarders → jam; Ironclad → removing small-hit cards helps (a deck to tailor in 1f). Known: Ironclad at T2 is the hardest first meeting (53 %).
+- Test page: badges (armour, cloaked, found, ★ leader), 💣 hits through shields, breach cards in the hand. `tests/fight.test.js` 20 tests.
+- Next: 1f the workbench for cards.
 
 ## 2026-12-07 — fight prototype 1d: the deck is the ship
 - `src/fight.js`: the gun model sets the family (laser / plasma / rail / ion / fusion; `GUNS`: basic, heavy, special each), upgrade levels set the numbers and open card variants (Shield lattice from shields 4, Evasive pattern from engine 4, Drill ram from drill 2, plating per hit from armour 3/6/9), the hull class sets energy 3-5 and hand 5-7 (`CLASSES`), modules act all fight long like relics, the captain's skills (combat → crit, engineering → heat, piloting → guns while burning, survey → scan) and her role skills scale cards. `PRESETS` T1-T5, `randomShip(tier, seed)`, `shipDeck(ship)`.

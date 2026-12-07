@@ -1,7 +1,7 @@
 // node tools/fight-sim.js [fights per group] [diff] — the new ship fight (src/fight.js) played by bots, per enemy group.
 // SHIP=T1..T5 (default T1) or rand (a random ship of TIER each fight); TIER=enemy tier (default the ship's).
 // LADDER=1: think only, every ship tier against enemies one tier below / the same / one above (all groups mixed).
-// ABLATE=1: think only, the win rate with each card type taken out of the deck (a card nobody misses is a rudiment).
+// ABLATE=1 (GROUP=key for one enemy group): think only, the win rate with each card type taken out of the deck (a card nobody misses is a rudiment).
 //   spam   — only guns, at a random ship              random — any playable card, random target
 //   blind  — thinks about cards, but shoots a random ship    think — searches the turn's plays (beam), picks targets
 // Spam must lose; think must clearly beat blind (the target matters); every card must be played sometimes, none always.
@@ -25,7 +25,7 @@ function plays(f, randomAim) {
   });
   return out;
 }
-const THREAT = { fighter: 6, bomber: 8, tender: 8, repair: 8, carrier: 14, raider: 12, brute: 12, gunship: 12 };
+const THREAT = { fighter: 6, bomber: 8, tender: 8, repair: 8, carrier: 14, raider: 12, brute: 12, gunship: 12, hulk: 14, phantom: 12, layer: 12, mine: 8, pod: 10, emp: 12 };
 function score(g) {
   if (g.result === 'won') return 1000 + g.you.hull - 30 * g.fled;
   if (g.result === 'lost') return -1000;
@@ -34,6 +34,8 @@ function score(g) {
   let s = 1.3 * g.you.hull - 30 * g.fled;
   for (const x of g.foes) { s -= x.hull + THREAT[x.kind]; s -= 0.5 * x.intent.hits.reduce((a, h) => a + h.dmg, 0); }
   if (g.you.overheat) s -= 5;
+  if (g.you.emp) s -= 8;
+  const br = g.draw.concat(g.discard, g.hand).filter(k => k === 'breach').length; s -= br * 1.5 * g.cards.breach.breach;
   return s;
 }
 function think(f, randomAim) {
@@ -93,10 +95,10 @@ if (process.env.LADDER) {
     console.log(line.join(' |'));
   }
 } else if (process.env.ABLATE) {
-  const mk = (s, deck) => ({ seed: s * 7919 + 17, diff: DIFF, ship: shipFor(s, TIER), tier: TIER || undefined, deck, quiet: true });
+  const mk = (s, deck) => ({ seed: s * 7919 + 17, diff: DIFF, ship: shipFor(s, TIER), tier: TIER || undefined, group: process.env.GROUP, deck, quiet: true });
   const S = FX.shipDeck(SHIP === 'rand' ? FX.randomShip(TIER || 1, 5) : SHIP);
   const base = batch('think', s => mk(s), N);
-  console.log(`ablation, ship ${SHIP}, difficulty ${DIFF}: full deck won ${pc(base.won, N)}`);
+  console.log(`ablation, ship ${SHIP}, group ${process.env.GROUP || 'any'}, difficulty ${DIFF}: full deck won ${pc(base.won, N)}`);
   for (const k of [...new Set(S.deck)]) {
     const deck = S.deck.filter(c => c !== k);
     const r = batch('think', s => mk(s, deck), N);
@@ -104,7 +106,8 @@ if (process.env.LADDER) {
   }
 } else {
   const rows = [];
-  for (const gk of Object.keys(FX.GROUPS)) {
+  const shipTier = TIER || (SHIP === 'rand' ? 1 : +SHIP.slice(1));
+  for (const gk of FX.groupsAt(shipTier)) {
     const line = [gk.padEnd(7)];
     for (const name of only) {
       const r = batch(name, s => ({ seed: s * 7919 + gk.length * 31, group: gk, diff: DIFF, ship: shipFor(s, TIER), tier: TIER || undefined }), N);

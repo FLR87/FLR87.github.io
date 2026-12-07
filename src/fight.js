@@ -17,7 +17,7 @@
     breakAt: 10, maxFoes: 4, rage: 1.3, hideAt: 10, foeHull: 1.2, foeDmg: 1.3,
     diff: { easy: 0.85, normal: 1, hard: 1.1 },
     // enemies by tier (T1-T5): hull and damage multipliers
-    tierHull: [0.68, 1.31, 1.72, 2.9, 5.1], tierDmg: [1.58, 1.92, 3.6, 4.17, 7.7],
+    tierHull: [0.68, 1.31, 1.53, 2.32, 4.51], tierDmg: [1.58, 2.23, 3.68, 4.6, 7.0],
   };
   // ---------------- the ship (the same keys as the game: up levels 0-10, hull class 1-5, modules { k, v }) ----------------
   const WEAPONS = [{ name: 'mining laser', dmg: 8 }, { name: 'pulse laser', dmg: 9 }, { name: 'heavy laser', dmg: 10 }, { name: 'plasma lance', dmg: 12 },
@@ -159,6 +159,23 @@
     gunship: { name: 'Pirate gunship', hull: 42, desc: 'missiles; charges heavy volleys', main: true, fleeAt: 0.25, heavy: 26,
       moves: [['missiles', 3, 'Missiles', [[6, 'm'], [6, 'm']]], ['torpedo', 1, 'Torpedo', [[12, 'm']]], ['mixed', 2, 'Volley and missile', [[7], [5, 'm']]],
         ['charge', 2, 'Charging', [[4, 'm']]]] },
+    // deeper (1e): each brings a new problem, not just bigger numbers
+    hulk:    { name: 'Ironclad', hull: 44, desc: 'armour: every hit on it loses some; few big hits or piercing', main: true, armor: 2,
+      moves: [['broadside', 2, 'Broadside', [[8], [8]]], ['slam', 2, 'Heavy cannon', [[17]]], ['brace', 1, 'Shields up', [], 10]] },
+    phantom: { name: 'Phantom', hull: 34, desc: 'cloaks, then strikes from the dark', main: true,
+      moves: [['fade', 2, 'Cloaking', []], ['shot', 2, 'Shot', [[7]]], ['twin', 1, 'Twin shot', [[5], [5]]]], strike: 18 },
+    layer:   { name: 'Minelayer', hull: 34, desc: 'lays mines that blow through shields', main: true,
+      moves: [['lay', 3, 'Laying a mine', [], 0, { launch: 1, spawn: 'mine' }], ['shot', 2, 'Shot', [[6], [6]]], ['brace', 1, 'Shields up', [], 10]] },
+    mine:    { name: 'Mine', hull: 6, desc: 'blows next turn, through shields', junk: true, moves: [], blast: 14 },
+    pod:     { name: 'Boarding pod', hull: 14, desc: 'latches on: hull breaches in our deck', junk: true, moves: [] },
+    emp:     { name: 'Disruptor', hull: 36, desc: 'EMP: less energy and fewer cards', main: true,
+      moves: [['emp', 2, 'EMP charge', [], 0, { emp: 1 }], ['shot', 2, 'Shot', [[8]]], ['pulse', 1, 'Pulse', [[5], [5], [5]]]] },
+  };
+  // leaders (T4+): one main ship of the group carries a trait
+  const TRAITS = {
+    commander: { name: 'commander', desc: 'its friends hit 20% harder while it lives' },
+    iron:      { name: 'iron-plated', desc: 'thick armour', armor: 1.5 },
+    veteran:   { name: 'veteran', desc: 'a tough old hull', hull: 1.3 },
   };
   // Groups (one is picked per fight). `w`: how often, `mul`: its own strength.
   const GROUPS = {
@@ -170,7 +187,15 @@
     swarm:   { name: 'Swarm', foes: ['fighter', 'fighter', 'fighter', 'bomber'], w: 2 },
     crew:    { name: 'Raider crew', foes: ['raider', 'repair', 'fighter'], w: 2, mul: 0.84 },
     strike:  { name: 'Bomber strike', foes: ['bomber', 'bomber', 'tender', 'fighter'], w: 2, mul: 1.1 },
+    // `from`: the first tier they appear at
+    iron:    { name: 'Ironclad', foes: ['hulk', 'fighter'], w: 3, from: 2, mul: 1.1 },
+    ghost:   { name: 'Phantom raid', foes: ['phantom', 'fighter', 'fighter'], w: 3, from: 2 },
+    mines:   { name: 'Minefield', foes: ['layer', 'raider'], w: 3, from: 3, mul: 0.95 },
+    board:   { name: 'Boarders', foes: ['brute', 'pod', 'pod'], w: 3, from: 3, mul: 1.15 },
+    disrupt: { name: 'Disruptor wing', foes: ['emp', 'raider'], w: 3, from: 4, mul: 0.8 },
+    hunt:    { name: 'Hunting pack', foes: ['hulk', 'phantom', 'tender'], w: 3, from: 4, mul: 0.7 },
   };
+  const groupsAt = tier => Object.keys(GROUPS).filter(k => (GROUPS[k].from || 1) <= Math.floor(tier));
 
   function rng(f) {   // mulberry32, the state lives in the fight (so a fight replays the same)
     let t = (f.r = (f.r + 0x6D2B79F5) | 0);
@@ -196,35 +221,51 @@
     const tier = Math.max(1, Math.min(5, +o.tier || (typeof o.ship === 'string' ? +o.ship.slice(1) : (o.ship && o.ship.cls) || 1)));
     const D = FIGHT.diff[o.diff] || 1;
     const f = { r: (o.seed >>> 0) || 1, turn: 0, diff: FIGHT.diff[o.diff] ? o.diff : 'normal', tier, uid: 0, S, cards: S.cards,
-      hm: D * tierMul(FIGHT.tierHull, tier), dm: D * tierMul(FIGHT.tierDmg, tier),
+      hm: D * tierMul(FIGHT.tierHull, tier), dm: D * tierMul(FIGHT.tierDmg, tier), leader: 0,
       you: { hull: S.hull, hullMax: S.hull, block: 0, blockNext: 0, heat: 0, overheat: false, energy: 0, dodge: 0, drones: 0, weak: 0, fired: false, spool: false, lastBlock: 0, burns: 0 },
       foes: [], gone: [], killed: 0, fled: 0, draw: [], discard: [], hand: [], seen: false, log: [], result: null };
     rng(f);
-    const gk = GROUPS[o.group] ? o.group : weighted(f, Object.keys(GROUPS), k => GROUPS[k].w);
+    const gk = GROUPS[o.group] ? o.group : weighted(f, groupsAt(tier), k => GROUPS[k].w);
     f.group = gk; f.groupName = GROUPS[gk].name; f.hm *= GROUPS[gk].mul || 1; f.dm *= GROUPS[gk].mul || 1;
-    for (const k of GROUPS[gk].foes) addFoe(f, k);
+    f.cards = Object.assign({}, S.cards, { breach: breachCard(f) });
+    const lead = o.trait !== undefined ? o.trait : (tier >= 4 && rng(f) < (tier >= 5 ? 0.75 : 0.4) ? weighted(f, Object.keys(TRAITS), () => 1) : null);
+    for (const k of GROUPS[gk].foes) {
+      const foe = addFoe(f, k, lead && FOES[k].main && !f.foes.some(x => x.trait) ? lead : null);
+      if (foe.trait) f.leader = foe.id;
+    }
     f.draw = shuffle(f, (o.deck || S.deck).slice());
     startTurn(f);
     if (S.scanFirst) f.seen = true;
     return f;
   }
   const breakAt = f => Math.round(FIGHT.breakAt * f.hm);
-  function addFoe(f, kind) {
-    const F = FOES[kind], hull = Math.round(F.hull * f.hm * FIGHT.foeHull);
+  // a hull breach (from a boarding pod): a card that hurts while it sits in the hand; playing it seals it for good
+  function breachCard(f) {
+    const dmg = Math.round(4 * f.dm * FIGHT.foeDmg);
+    return { name: 'Hull breach', cost: 1, exhaust: true, breach: dmg, junk: true,
+      text: `Seal it: the card is gone for good. Still in hand at the end of the turn: ${dmg} damage to us.` };
+  }
+  function addFoe(f, kind, trait) {
+    const F = FOES[kind], T = trait ? TRAITS[trait] : {};
+    const hull = Math.round(F.hull * f.hm * FIGHT.foeHull * (T.hull || 1));
     const same = f.foes.concat(f.gone).filter(x => x.kind === kind).length;
-    const foe = { id: ++f.uid, kind, name: F.name + (same ? ' ' + String.fromCharCode(65 + same) : ''), desc: F.desc, main: !!F.main, support: !!F.support,
+    const armor = (F.armor || 0) + (T.armor || 0);
+    const foe = { id: ++f.uid, kind, name: F.name + (same ? ' ' + String.fromCharCode(65 + same) : '') + (trait ? ', ' + T.name : ''),
+      desc: F.desc + (trait ? '; ' + T.desc : ''), main: !!F.main, support: !!F.support, junk: !!F.junk, trait: trait || null,
+      armor: armor ? Math.max(1, Math.round(armor * Math.max(1, 1 + 0.5 * (f.tier - 2)))) : 0, cloaked: false, seen: false,
       hull, hullMax: hull, block: 0, given: 0, guardTo: 0, taken: 0, jammed: false, shock: false, dot: 0, dotTurns: 0, close: false, triedFlee: false, rage: 0, intent: null, next: null };
     f.foes.push(foe);
     foe.next = pickMove(f, foe, null);
     return foe;
   }
   function move(f, foe, k, name, hits, block, extra) {
-    const D = n => Math.round(n * f.dm * FIGHT.foeDmg * (foe.rage ? FIGHT.rage : 1));
+    const led = f.foes.some(x => x.trait === 'commander' && x !== foe) ? 1.2 : 1;
+    const D = n => Math.round(n * f.dm * FIGHT.foeDmg * (foe.rage ? FIGHT.rage : 1) * led);
     const x = Object.assign({}, extra || {});
     if (x.guard) x.guard = Math.round(x.guard * f.hm);
     if (x.fix) x.fix = Math.round(x.fix * f.hm);
     return Object.assign({ k, name: (foe.rage && hits && hits.length ? 'Furious ' + name.toLowerCase() : name),
-      hits: (hits || []).map(h => ({ dmg: D(h[0]), m: h[1] === 'm' })), block: block ? Math.round(block * f.hm) : 0 }, x);
+      hits: (hits || []).map(h => ({ dmg: D(h[0]), m: h[1] === 'm', t: h[1] === 't' })), block: block ? Math.round(block * f.hm) : 0 }, x);
   }
   const others = (f, foe) => f.foes.filter(x => x !== foe && x.hull > 0);
   // The move after `prev` (prev = the one the foe is doing now), from the fight as it stands.
@@ -233,6 +274,9 @@
     if (prev && prev.k === 'charge') return move(f, foe, 'heavy', 'Heavy shot', [[F.heavy]]);
     if (prev && prev.k === 'close') return rng(f) < 0.75 ? move(f, foe, 'ram', 'Ram', [[F.ram]]) : move(f, foe, 'broadside', 'Broadside', [[7], [7]]);
     if (prev && prev.k === 'arm') return move(f, foe, 'bomb', 'Bomb', [[F.bomb, 'm']]);
+    if (prev && prev.k === 'fade') return move(f, foe, 'strike', 'Strike from the dark', [[F.strike]]);
+    if (foe.kind === 'mine') return prev ? move(f, foe, 'blast', 'Blast', [[F.blast, 't']]) : move(f, foe, 'tick', 'Ticking', []);
+    if (foe.kind === 'pod') return prev && prev.k === 'approach' ? move(f, foe, 'latch', 'Latching on', []) : move(f, foe, 'approach', 'Closing in', []);
     if (F.fleeAt && !foe.triedFlee && foe.hull <= foe.hullMax * F.fleeAt) { foe.triedFlee = true; return move(f, foe, 'flee', 'Breaking off', []); }
     if (foe.support && !others(f, foe).length) return move(f, foe, 'flee', 'Breaking off', []);   // a tender alone runs
     const mates = others(f, foe);
@@ -262,10 +306,11 @@
     f.turn++;
     if (y.spool) { f.result = 'escaped'; return; }
     y.lastBlock = y.block;
-    y.energy = f.S.energy - (y.overheat ? 1 : 0); y.overheat = false;
+    y.energy = f.S.energy - (y.overheat ? 1 : 0) - (y.emp ? 1 : 0); y.overheat = false;
+    const handN = f.S.hand - (y.emp ? 1 : 0); y.emp = 0;
     y.block = y.blockNext; y.blockNext = 0; y.dodge = 0; y.drones = 0; y.weak = 0; y.fired = false; f.seen = false;
-    for (const foe of f.foes) { foe.jammed = false; foe.shock = false; foe.taken = 0; foe.block = 0; foe.given = 0; foe.guardTo = 0; }
-    for (const foe of f.foes) { foe.intent = foe.next; foe.next = pickMove(f, foe, foe.intent); }
+    for (const foe of f.foes) { foe.jammed = false; foe.shock = false; foe.taken = 0; foe.block = 0; foe.given = 0; foe.guardTo = 0; foe.seen = false; }
+    for (const foe of f.foes) { foe.intent = foe.next; foe.next = pickMove(f, foe, foe.intent); foe.cloaked = foe.intent.k === 'fade'; }
     // what goes up as the move is shown: its own shields, a tender's shields on a friend (the biggest one)
     for (const foe of f.foes) {
       const it = foe.intent;
@@ -275,7 +320,7 @@
         if (to) { to.block += it.guard; foe.given = it.guard; foe.guardTo = to.id; }
       }
     }
-    drawCards(f, f.S.hand);
+    drawCards(f, handN);
   }
   function log(f, s) { f.log.push(s); if (f.log.length > 40) f.log.shift(); }
   const foeById = (f, id) => f.foes.find(x => x.id === id);
@@ -294,24 +339,26 @@
       const use = Math.min(reach, dmg * k);
       foe.block -= use; b = use; dmg -= use / k;
     }
+    let ar = 0;
+    if (foe.armor && !o.pierce && !o.melt) { ar = Math.min(dmg, foe.armor); dmg -= ar; }
     const h = Math.min(foe.hull, Math.round(dmg));
     foe.hull -= h; foe.taken += h;
     if (foe.hull <= 0) kill(f, foe);
-    return { blocked: Math.round(b), hull: h };
+    return { blocked: Math.round(b), hull: h, armor: ar };
   }
   function kill(f, foe) {
     if (!f.foes.includes(foe)) return;
     dropGuard(f, foe);
     f.foes = f.foes.filter(x => x !== foe); f.gone.push(foe); f.killed++;
     log(f, `${foe.name} breaks apart.`);
-    for (const x of f.foes) if (x.main || foe.main) x.rage = 1;   // a friend died: the next real hit is harder
+    if (!foe.junk) for (const x of f.foes) if (x.main || foe.main) x.rage = 1;   // a friend died: the next real hit is harder
     for (const x of f.foes) x.next = pickMove(f, x, x.intent);
     checkEnd(f);
   }
   function checkEnd(f) {
     if (f.result) return;
     if (f.you.hull <= 0) { f.result = 'lost'; log(f, 'The hull gives. We are crippled.'); return; }
-    if (!f.foes.length) f.result = f.killed ? 'won' : 'fled';
+    if (!f.foes.some(x => !x.junk)) { f.foes = []; f.result = f.killed ? 'won' : 'fled'; }
   }
   const missilesNow = f => f.foes.some(x => x.intent && x.intent.hits.some(h => h.m));
   // what a gun card does per hit now (weak spots add, a burn lowers)
@@ -329,8 +376,11 @@
     if (C.dodge && f.you.dodge) return { ok: false, reason: 'Already burning.' };
     if (C.scan && f.you.weak) return { ok: false, reason: 'Already scanned.' };
     if (C.jam && t != null && foeById(f, t) && foeById(f, t).jammed) return { ok: false, reason: 'Already jammed.' };
+    if (t != null && hidden(foeById(f, t)) && needsAim(f, k)) return { ok: false, reason: 'Cloaked: scan to find it.' };
+    if (t == null && needsAim(f, k) && f.foes.length && f.foes.every(hidden)) return { ok: false, reason: 'Cloaked: scan to find it.' };
     return { ok: true, aim: needsAim(f, k), cost };
   }
+  const hidden = foe => !!(foe && foe.cloaked && !foe.seen);
   const costOf = (f, k) => f.cards[k].dodge && f.S.freeBurn && !f.you.burns ? 0 : f.cards[k].cost;
   // does this card need a target right now (drones only when no missiles are coming)
   function needsAim(f, k) { const C = f.cards[k]; return C.aim === true || (C.aim === 'free' && !missilesNow(f)); }
@@ -340,10 +390,12 @@
     const k = f.hand[i], C = f.cards[k], y = f.you;
     let foe = null;
     if (st.aim) {
-      foe = t != null ? foeById(f, t) : (f.foes.length === 1 ? f.foes[0] : null);
+      const vis = f.foes.filter(x => !hidden(x));
+      foe = t != null ? foeById(f, t) : (vis.length === 1 ? vis[0] : null);
       if (!foe) return { ok: false, reason: 'Pick a target.', aim: true };
     }
-    y.energy -= st.cost; f.hand.splice(i, 1); f.discard.push(k);
+    y.energy -= st.cost; f.hand.splice(i, 1); if (!C.exhaust) f.discard.push(k);
+    if (C.breach) log(f, 'Breach sealed.');
     if (isGun(C) || C.self) {
       const crit = f.S.crit && rng(f) < f.S.crit, mul = crit ? 1.5 : 1;
       if (C.heat) y.heat += C.heat;
@@ -355,13 +407,13 @@
         log(f, `${C.name}${crit ? ' (critical)' : ''} → ${name}: ${tot}` + (blk ? ` (${blk} on shields)` : '') + '.');
         if (C.dot && f.foes.includes(foe)) { foe.dot = Math.max(foe.dot, C.dot); foe.dotTurns = 2; }
         if (C.shock && f.foes.includes(foe)) foe.shock = true;
-        if (C.splash) { let s2 = 0; for (const x of f.foes.slice()) if (x !== foe) s2 += hitFoe(f, x, Math.round(C.splash * mul)).hull; if (s2) log(f, `Splash: ${s2} to the others.`); }
+        if (C.splash) { let s2 = 0; for (const x of f.foes.slice()) if (x !== foe && !hidden(x)) s2 += hitFoe(f, x, Math.round(C.splash * mul)).hull; if (s2) log(f, `Splash: ${s2} to the others.`); }
         if (C.self) { y.hull = Math.max(0, y.hull - C.self); log(f, `The ram costs us ${C.self}.`); }
       }
       if (C.all) {
-        if (C.strip) for (const x of f.foes) { x.block = 0; dropGuard(f, x); }
+        if (C.strip) for (const x of f.foes) if (!hidden(x)) { x.block = 0; dropGuard(f, x); }
         const d = Math.round(gunDmg(f, C) * mul); let tot = 0;
-        for (const x of f.foes.slice()) tot += hitFoe(f, x, d).hull;
+        for (const x of f.foes.slice()) if (!hidden(x)) tot += hitFoe(f, x, d).hull;
         log(f, `${C.name}${crit ? ' (critical)' : ''}: ${tot} damage in all` + (C.strip ? ', their shields are down.' : '.'));
       }
     }
@@ -372,7 +424,8 @@
       else { const name = foe.name, r = hitFoe(f, foe, C.dmg, { through: true }); log(f, `Drones → ${name}: ${r.hull} through shields.`); }
     }
     if (C.jam) { foe.jammed = true; foe.block = 0; dropGuard(f, foe); log(f, `Jammed: ${foe.name} stutters.`); }
-    if (C.scan) { f.seen = true; y.weak = C.weak; drawCards(f, C.draw); log(f, `Scan: their next moves are on the screen; weak spots, guns +${C.weak}.`); }
+    if (C.scan) { for (const x of f.foes) if (x.cloaked) { x.seen = true; log(f, `Scan: ${x.name} found in the dark.`); }
+      f.seen = true; y.weak = C.weak; drawCards(f, C.draw); log(f, `Scan: their next moves are on the screen; weak spots, guns +${C.weak}.`); }
     if (C.heal) { const h = Math.min(C.heal, y.hullMax - y.hull); y.hull += h; log(f, `Patch: +${h} hull.`); }
     checkEnd(f);
     return { ok: true };
@@ -391,7 +444,7 @@
       const big = foe.shock && foe.intent.hits.length ? foe.intent.hits.reduce((a, h, n) => h.dmg > foe.intent.hits[a].dmg ? n : a, 0) : -1;
       foe.intent.hits.forEach((h, n) => {
         let d = h.dmg; if (foe.jammed) d = Math.round(d / 2); if (n === big) d = Math.round(d / 2);
-        out.hits.push({ foe: foe.id, n, dmg: d, m: h.m, fate: 'hull', left: 0 });
+        out.hits.push({ foe: foe.id, n, dmg: d, m: h.m, t: h.t, fate: 'hull', left: 0 });
       });
     }
     const hits = out.hits;
@@ -402,12 +455,13 @@
     for (const h of hits) {
       if (h.fate !== 'hull') continue;
       let d = Math.max(0, h.dmg - f.S.plate); out.plated += h.dmg - d;
-      if (!h.m) { const b = Math.min(block, d); block -= b; d -= b; out.blocked += b; }
+      if (!h.m && !h.t) { const b = Math.min(block, d); block -= b; d -= b; out.blocked += b; }
       h.left = d; out.hull += d;
     }
+    out.breach = f.hand.reduce((a, k) => a + (f.cards[k].breach || 0), 0); out.hull += out.breach;
     return out;
   }
-  const broken = (f, foe, it) => foe.jammed || (it.k === 'charge' && foe.taken >= breakAt(f));
+  const broken = (f, foe, it) => foe.jammed || ((it.k === 'charge' || it.k === 'emp') && foe.taken >= breakAt(f)) || (it.k === 'fade' && foe.taken > 0);
   function endTurn(f) {
     if (f.result) return { ok: false, reason: 'The fight is over.' };
     const y = f.you, inc = incoming(f);
@@ -417,10 +471,12 @@
         const d = mine.reduce((a, h) => a + h.left, 0), why = [];
         if (mine.some(h => h.fate === 'dodged')) why.push('dodged');
         if (mine.some(h => h.fate === 'shot')) why.push('shot down');
-        if (mine.some(h => h.fate === 'hull' && h.left < h.dmg)) why.push('on shields');
+        if (mine.some(h => h.fate === 'hull' && h.left < h.dmg - f.S.plate)) why.push('on shields');
+        if (f.S.plate && mine.some(h => h.fate === 'hull')) why.push('plating');
         log(f, `${foe.name}, ${it.name.toLowerCase()}: ${d} to the hull` + (why.length ? ` (${why.join(', ')}).` : '.'));
       }
     }
+    if (inc.breach) log(f, `Hull breaches: ${inc.breach} to the hull.`);
     y.hull = Math.max(0, y.hull - inc.hull);
     for (const foe of f.foes.slice()) {
       const it = foe.intent;
@@ -432,6 +488,19 @@
         if (foe.jammed) log(f, `${foe.name}: the drive is jammed, it cannot break off.`);
         else { dropGuard(f, foe); f.foes = f.foes.filter(x => x !== foe); f.gone.push(foe); f.fled++; log(f, `${foe.name} breaks off and is gone.`); continue; }
       }
+      if (it.k === 'fade') {
+        if (broken(f, foe, it)) { log(f, `${foe.name}: hit in the dark, the strike is lost.`); foe.next = pickMove(f, foe, null); }
+        else log(f, `${foe.name} is somewhere in the dark: a strike is coming.`);
+      }
+      if (it.k === 'emp') {
+        if (broken(f, foe, it)) log(f, `${foe.name}: the EMP is broken.`);
+        else { y.emp = 1; log(f, `${foe.name}: EMP hits us. −1 energy and −1 card next turn.`); }
+      }
+      if (it.k === 'blast') { f.foes = f.foes.filter(x => x !== foe); f.gone.push(foe); continue; }
+      if (it.k === 'latch') {
+        if (foe.jammed) { log(f, `${foe.name}: jammed, it cannot latch on.`); foe.next = pickMove(f, foe, null); }
+        else { f.foes = f.foes.filter(x => x !== foe); f.gone.push(foe); f.discard.push('breach', 'breach'); log(f, `${foe.name} latches on: two hull breaches in our deck.`); continue; }
+      }
       if (it.k === 'close') foe.close = true;
       if (it.k === 'ram') { foe.close = false; if (!inc.hits.some(h => h.foe === foe.id && h.fate === 'dodged')) { const r = hitFoe(f, foe, Math.round(4 * f.hm), { through: true }); log(f, `The ram costs ${foe.name} ${r.hull} too.`); } }
       if (it.fix && foe.hull > 0 && f.foes.includes(foe)) {
@@ -441,11 +510,11 @@
       }
       if (it.launch && foe.hull > 0 && f.foes.includes(foe)) {
         if (foe.jammed) log(f, `${foe.name}: the launch fails.`);
-        else if (f.foes.length < FIGHT.maxFoes) { const n = addFoe(f, 'fighter'); log(f, `${foe.name} launches ${n.name}.`); }
+        else if (f.foes.length < FIGHT.maxFoes) { const n = addFoe(f, it.spawn || 'fighter'); log(f, `${foe.name} ${it.spawn === 'mine' ? 'lays' : 'launches'} ${n.name}.`); }
       }
     }
     // plasma burns (through shields)
-    for (const foe of f.foes.slice()) if (foe.dotTurns > 0) { const name = foe.name, r = hitFoe(f, foe, foe.dot, { through: true }); foe.dotTurns--; log(f, `${name} burns: ${r.hull}.`); }
+    for (const foe of f.foes.slice()) if (foe.dotTurns > 0) { const name = foe.name, r = hitFoe(f, foe, foe.dot, { through: true, melt: true }); foe.dotTurns--; log(f, `${name} burns: ${r.hull}.`); }
     checkEnd(f);
     // heat: too much shooting overheats the guns
     if (y.heat >= f.S.heatMax) { y.overheat = true; y.heat = 0; log(f, 'The guns overheat: −1 energy next turn.'); }
@@ -463,16 +532,23 @@
     if (it.k === 'arm') hint.push('Next: a heavy bomb (a missile).');
     if (it.k === 'flee') hint.push('Finish it or jam it.');
     if (it.k === 'close') hint.push('Next: likely a ram.');
+    if (it.k === 'fade') hint.push(foe.seen ? 'Found by the scan: hit it now and its strike is lost.' : 'Cloaked: no target. A scan finds it; a hit then breaks the strike.');
+    if (it.k === 'tick') hint.push('Blows next turn, through shields: kill it or dodge.');
+    if (it.k === 'blast') hint.push('Through shields: dodge it.');
+    if (it.spawn === 'mine') hint.push('A mine at the end of the turn. Jam stops it.');
+    if (it.k === 'approach') hint.push('Kill it before it latches on.');
+    if (it.k === 'latch') hint.push('Latches on at the end of the turn: two hull breaches in our deck. Kill or jam it.');
+    if (it.emp) hint.push(`EMP: −1 energy and −1 card next turn. Deal ${breakAt(f)} to it or jam it.`);
     if (it.guard) { const to = foeById(f, foe.guardTo); hint.push(`Shields on ${to ? to.name : 'a friend'}: kill or jam it to drop them.`); }
     if (it.fix) hint.push('Repairs the most hurt friend at the end of the turn. Jam stops it.');
-    if (it.launch) hint.push('A new fighter at the end of the turn. Jam stops it.');
+    if (it.launch && !it.spawn) hint.push('A new fighter at the end of the turn. Jam stops it.');
     if (it.block) hint.push('Its shields are up: jam, pierce or hold fire.');
     if (mis.length) hint.push('Missiles: drones.');
     if (shots.length) hint.push('Shots: shields.');
     if (it.hits.length === 1 && it.hits[0].dmg >= 12 * f.dm) hint.push('One big hit: a burn.');
-    const icon = { charge: 'charge', flee: 'flee', close: 'close', ram: 'ram', heavy: 'heavy', brace: 'shield', guard: 'shield', fix: 'fix', launch: 'launch', arm: 'charge', bomb: 'heavy' }[it.k]
+    const icon = { fade: 'cloak', strike: 'heavy', tick: 'mine', blast: 'heavy', approach: 'close', latch: 'board', emp: 'emp', charge: 'charge', flee: 'flee', close: 'close', ram: 'ram', heavy: 'heavy', brace: 'shield', guard: 'shield', fix: 'fix', launch: 'launch', arm: 'charge', bomb: 'heavy' }[it.k]
       || (mis.length && !shots.length ? 'missile' : 'gun');
-    return { k: it.k, icon, title: it.name, hits: it.hits.map(h => ({ dmg: h.dmg, m: h.m })), block: it.block || 0, hint: hint.join(' ') };
+    return { k: it.k, icon, title: it.name, hits: it.hits.map(h => ({ dmg: h.dmg, m: h.m, t: h.t })), block: it.block || 0, hint: hint.join(' ') };
   }
   function view(f) {
     const inc = incoming(f);
@@ -480,18 +556,18 @@
       turn: f.turn, result: f.result, diff: f.diff, tier: f.tier, group: f.groupName, killed: f.killed, fled: f.fled,
       ship: { cls: f.S.cls, gun: f.S.gun, family: f.S.family, relics: f.S.relics, energy: f.S.energy, deck: f.S.deck.map(k => f.cards[k].name) },
       you: Object.assign({}, f.you, { heatMax: f.S.heatMax, energyMax: f.S.energy }),
-      foes: f.foes.map(foe => ({ id: foe.id, name: foe.name, desc: foe.desc, hull: foe.hull, hullMax: foe.hullMax, block: foe.block, jammed: foe.jammed, shock: foe.shock, burning: foe.dotTurns > 0, rage: !!foe.rage,
+      foes: f.foes.map(foe => ({ id: foe.id, kind: foe.kind, name: foe.name, desc: foe.desc, armor: foe.armor, cloaked: hidden(foe), found: foe.cloaked && foe.seen, trait: foe.trait, hull: foe.hull, hullMax: foe.hullMax, block: foe.block, jammed: foe.jammed, shock: foe.shock, burning: foe.dotTurns > 0, rage: !!foe.rage,
         move: moveText(f, foe, foe.intent), next: f.seen ? moveText(f, foe, foe.next) : null,
         hits: inc.hits.filter(h => h.foe === foe.id),
-        broken: (foe.intent.k === 'charge' || foe.intent.k === 'flee' || foe.intent.fix || foe.intent.launch) && broken(f, foe, foe.intent),
-        breakAt: foe.intent.k === 'charge' ? { need: breakAt(f), done: foe.taken } : null })),
+        broken: (foe.intent.k === 'charge' || foe.intent.k === 'emp' || foe.intent.k === 'fade' || foe.intent.k === 'latch' || foe.intent.k === 'flee' || foe.intent.fix || foe.intent.launch) && broken(f, foe, foe.intent),
+        breakAt: foe.intent.k === 'charge' || foe.intent.k === 'emp' ? { need: breakAt(f), done: foe.taken } : null })),
       incoming: inc,
       hand: f.hand.map((k, i) => Object.assign({ k, i }, f.cards[k], cardState(f, i), { cost: costOf(f, k) }, isGun(f.cards[k]) ? { now: gunDmg(f, f.cards[k]) } : {})),
       draw: f.draw.length, discard: f.discard.length, canSpool: !f.result && f.you.energy >= 2,
       log: f.log.slice(-7),
     };
   }
-  const api = { FIGHT, WEAPONS, CLASSES, PRESETS, GUNS, FOES, GROUPS, shipDeck, randomShip, familyOf, newFight, play, endTurn, spool, incoming, view, moveText, cardState, needsAim, gunDmg, breakAt, tierMul };
+  const api = { FIGHT, WEAPONS, CLASSES, PRESETS, GUNS, FOES, GROUPS, TRAITS, groupsAt, shipDeck, randomShip, familyOf, newFight, play, endTurn, spool, incoming, view, moveText, cardState, needsAim, gunDmg, breakAt, tierMul };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FX = api;
 })(typeof window !== 'undefined' ? window : globalThis);

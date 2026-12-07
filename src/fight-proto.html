@@ -36,6 +36,7 @@ main{max-width:480px;margin:0 auto;padding:10px 12px 24px}
 .card .who{position:absolute;top:3px;right:6px;font-size:10px;color:var(--her);font-weight:600}
 .card b{font-size:13px}.card small{font-size:11px;color:var(--dim);margin-top:3px;line-height:1.25}
 .card.her{border-color:#4b3b78;background:#1e1a33}
+.card.junk{border-color:#7a3b2b;background:#2a1712}.fc.ghost{opacity:.55;border-style:dashed}
 .card.off{opacity:.4;cursor:default}
 .card:not(.off):active{transform:scale(.97)}
 .acts{display:grid;grid-template-columns:2fr 1fr;gap:6px;margin-bottom:8px}
@@ -52,7 +53,7 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
 .foes{display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:8px}.foes.many{grid-template-columns:1fr 1fr}
 .fc{background:var(--panel);border:1px solid #5a2b35;border-radius:11px;padding:7px 8px;position:relative;text-align:left;color:var(--text);font:inherit;width:100%}
 .fc .nm{font-size:13px}.fc .bar{height:12px;margin-top:4px}.fc .bar span{font-size:10px;line-height:11px}
-.fc .bd{position:absolute;top:6px;right:7px;display:flex;gap:4px}.fc .bd span{font-size:10.5px;font-weight:700;padding:0 5px;border-radius:7px;background:#0d1120;border:1px solid var(--line)}
+.fc .bd{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.fc .bd:empty{display:none}.fc .bd span{font-size:10.5px;font-weight:700;padding:0 5px;border-radius:7px;background:#0d1120;border:1px solid var(--line)}
 .fc .bd .sh{color:var(--accent);border-color:var(--accent)}.fc .bd .jm{color:var(--her);border-color:var(--her)}.fc .bd .fu{color:var(--bad);border-color:var(--bad)}
 .fc .mv{margin-top:6px;border-left:3px solid var(--warn);padding-left:6px}.fc .mv b{font-size:13px}.fc .mv .ic{margin-right:3px}
 .fc .mv small{display:block;color:#d8c49a;font-size:11px;line-height:1.25;margin-top:2px}
@@ -72,7 +73,8 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
 <script>
 (function () {
   const $ = s => document.querySelector(s), app = $('#app');
-  const ICON = { gun: '💥', shield: '🛡️', missile: '🚀', charge: '⚡', heavy: '☄️', close: '➡️', ram: '💢', flee: '💨', fix: '🔧', launch: '🛩️', '?': '❔' };
+  const ICON = { gun: '💥', shield: '🛡️', missile: '🚀', charge: '⚡', heavy: '☄️', close: '➡️', ram: '💢', flee: '💨', fix: '🔧', launch: '🛩️', cloak: '👻', mine: '💣', board: '🪝', emp: '🌀', '?': '❔' };
+  const HIT = h => h.m ? '🚀' : h.t ? '💣' : '💥';
   const RES = { won: ['Won', 'The last of them is gone.'], lost: ['Crippled', 'The hull gives. In the game this is where they board us and take the hold.'],
     fled: ['They got away', 'They broke off: no loot this time.'], escaped: ['We jumped out', 'Alive, but nothing gained.'] };
   let opt = { group: 'random', diff: 'normal', ship: 'T1', depth: 0 };
@@ -98,19 +100,19 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
       const cls = (h.m ? 'm ' : '') + (fate === 'hull' ? (x.left ? 'hull' : 'blk') : fate);
       const num = x && x.dmg !== h.dmg ? `<s>${h.dmg}</s> ${x.dmg}` : h.dmg;
       const tail = fate === 'dodged' ? ' dodged' : fate === 'shot' ? ' shot' : fate === 'hull' && x.left < x.dmg ? (x.left ? ` → ${x.left}` : ' blocked') : '';
-      return `<span class="${cls}">${h.m ? '🚀' : '💥'} ${num}${tail}</span>`; });
+      return `<span class="${cls}">${HIT(h)} ${num}${tail}</span>`; });
     if (mv.block) out.push(`<span class="blk">🛡️ ${mv.block}</span>`);
     return out.length ? `<div class="hits">${out.join('')}</div>` : '';
   }
   function foeHtml(x) {
     const mv = x.move, aim = aiming != null;
-    return `<button class="fc${aim ? ' aim' : ''}" data-foe="${x.id}">
-      <div class="nm">${x.name}</div><div class="bd">${x.block ? `<span class="sh">🛡️${x.block}</span>` : ''}${x.jammed ? '<span class="jm">jammed</span>' : ''}${x.rage ? '<span class="fu">furious</span>' : ''}</div>
+    return `<button class="fc${aim ? ' aim' : ''}${x.cloaked ? ' ghost' : ''}" data-foe="${x.id}">
+      <div class="nm">${x.trait ? '★ ' : ''}${x.name}</div><div class="bd">${x.armor ? `<span class="sh">armour ${x.armor}</span>` : ''}${x.cloaked ? '<span class="jm">cloaked</span>' : ''}${x.found ? '<span class="fu">found</span>' : ''}${x.block ? `<span class="sh">🛡️${x.block}</span>` : ''}${x.jammed ? '<span class="jm">jammed</span>' : ''}${x.rage ? '<span class="fu">furious</span>' : ''}</div>
       ${bar(x.hull, x.hullMax)}
       <div class="mv${x.broken ? ' broken' : ''}"><b><span class="ic">${ICON[mv.icon] || '❔'}</span>${mv.title}</b>${chips(mv, x.hits)}
         <small>${x.broken ? 'Stopped: it will not happen.' : mv.hint}</small>
         ${x.breakAt && !x.broken ? `<small style="color:var(--warn)">Dealt to it: ${x.breakAt.done} / ${x.breakAt.need}</small>` : ''}</div>
-      ${x.next ? `<div class="nx">Next: ${ICON[x.next.icon] || ''} ${x.next.title}${x.next.hits.length ? ' ' + x.next.hits.map(h => (h.m ? '🚀' : '💥') + h.dmg).join(' ') : ''}</div>` : ''}
+      ${x.next ? `<div class="nx">Next: ${ICON[x.next.icon] || ''} ${x.next.title}${x.next.hits.length ? ' ' + x.next.hits.map(h => HIT(h) + h.dmg).join(' ') : ''}</div>` : ''}
     </button>`;
   }
   function render() {
@@ -127,7 +129,7 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
         <div class="stats"><div class="pips">Energy ${pips(y.energy, Math.max(y.energy, y.energyMax))}</div><div class="pips heat">Heat ${pips(y.heat, y.heatMax, y.heat >= y.heatMax - 1 ? 'hot' : 'on')}</div></div>
         <div class="inc">${incTxt}</div>
       </div>
-      <div class="hand">${v.hand.map(c => `<button class="card${c.her ? ' her' : ''}${c.ok ? '' : ' off'}${c.i === aiming ? ' sel' : ''}" data-i="${c.i}" title="${c.ok ? '' : c.reason}"><span class="c">${c.cost}</span>${c.her ? '<span class="who">Lyra</span>' : ''}<b>${c.name}${c.now != null && c.now !== (c.dmg || c.all) ? ` <span style="color:var(--warn)">${c.now}</span>` : ''}</b><small>${c.text}</small></button>`).join('')}</div>
+      <div class="hand">${v.hand.map(c => `<button class="card${c.her ? ' her' : ''}${c.junk ? ' junk' : ''}${c.ok ? '' : ' off'}${c.i === aiming ? ' sel' : ''}" data-i="${c.i}" title="${c.ok ? '' : c.reason}"><span class="c">${c.cost}</span>${c.her ? '<span class="who">Lyra</span>' : ''}<b>${c.name}${c.now != null && c.now !== (c.dmg || c.all) ? ` <span style="color:var(--warn)">${c.now}</span>` : ''}</b><small>${c.text}</small></button>`).join('')}</div>
       <div class="deck">draw ${v.draw} · discard ${v.discard}</div>
       <div class="acts"><button class="b primary" id="end">End turn</button><button class="b" id="spool" ${v.canSpool ? '' : 'disabled'}>Jump out (2)</button></div>
       <div class="box log">${v.log.map(l => `<div>${l}</div>`).join('')}</div>
@@ -139,6 +141,7 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
         <li>💥 shots: shields. 🚀 missiles go through shields: drones shoot down two. A burn dodges the biggest hit (Evasive pattern: the two biggest), only before you fire (the guns then do less).</li>
         <li>Charging: deal ${FX.breakAt(f)} to that ship this turn or jam it. Shields on a ship: jam it, or kill the tender that gave them. Tenders repair and shield, carriers launch fighters: jam stops it. A ship breaking off: finish it or jam it.</li>
         <li>They answer you: after a turn behind big shields they favour missiles; when a friend dies they get furious (the next hits are harder); a tender left alone runs.</li>
+        <li>Deeper enemies bring new problems: armour (every hit on it loses some: few big hits, rail pierces, plasma burns through), cloaking (no target until a scan finds it; a hit then breaks its strike), mines (💣 through shields: kill them or dodge), boarding pods (if one latches on, hull breaches go into our deck: they hurt while in hand until sealed), EMP (−1 energy and −1 card), leaders ★ with a trait.</li>
         <li>Guns heat up. At ${y.heatMax} heat they overheat: −1 energy next turn. Heat drops by 1 each turn.</li>
       </ul></details>
       <details class="box"><summary>Our ship: deck and modules</summary><div class="ds">${v.ship.relics.length ? v.ship.relics.join('<br>') : 'No modules.'}</div><div class="ds" style="margin-top:6px">${Object.entries(v.ship.deck.reduce((a, k) => (a[k] = (a[k] || 0) + 1, a), {})).map(([k, n]) => n > 1 ? k + ' ×' + n : k).join(' · ')}</div></details>
