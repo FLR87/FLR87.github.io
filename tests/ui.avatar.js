@@ -28,6 +28,14 @@ function game() {
   if (!(await p.locator('#avatar').isVisible())) errors.push('no bubble on the map');
   let b = await box();
   if (!(b.x < 20)) errors.push('bubble should start on the left: ' + b.x);
+  // 0.18.0: left alone she waits behind the edge; a tap on the handle shows her, the next tap opens the window
+  if (!(await p.evaluate(() => document.getElementById('avatar').classList.contains('peek')))) errors.push('she should start behind the edge');
+  { const hb = await p.locator('#avatar .avb').boundingBox(); await p.mouse.move(hb.x + hb.width - 6, hb.y + 29); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(250); }
+  if (await p.evaluate(() => document.getElementById('avatar').classList.contains('peek'))) errors.push('a tap on the handle did not show her');
+  if (await p.locator('#avatarx').isVisible()) errors.push('the handle tap should not open the window yet');
+  await p.waitForTimeout(8600);
+  if (!(await p.evaluate(() => document.getElementById('avatar').classList.contains('peek')))) errors.push('left alone, she did not slip back behind the edge');
+  { const hb = await p.locator('#avatar .avb').boundingBox(); await p.mouse.move(hb.x + hb.width - 6, hb.y + 29); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(250); }
   await tap();
   if (!(await p.locator('#avatarx').isVisible())) errors.push('tap did not open her full height');
   else if (!/Everyday clothes/.test(await p.locator('#avatarx').innerText())) errors.push('open window does not say what she wears');

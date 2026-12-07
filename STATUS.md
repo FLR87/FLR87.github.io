@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.13.301** · stable = 0.17.13.300 (promoted: moments, gain hints, ▶ listen, fuller scenes, AI settings autosave) · 2026-12-07
+Build: **0.18.0.306** · icons on the buttons, the avatar waits behind the edge, active station actions first (beta); stable = 0.17.13.300 · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.18.0 · the shop window: icons, a quiet avatar, active first · 2026-12-07
+Owner: icons make the UX much better. Lucide line icons (lucide-static 0.468.0, ISC; inner SVG in `ICONS`, ~10 KB, offline) beside the words, which stay: the tabs (icon above the word), `ICON_OF` by exact label, `ACT_ICON` by activity key, `ICON_RX` by words in the English label for the rest (combat, foot, sortie, encounter, shop, settings; none for Back / Cancel), `iconFor` / `icon()` in `button()`. The avatar bubble covered buttons on every screen: now it waits behind the edge with a thin handle (`av.peek` default, `avRest` 8 s after a tap or fold), a tap shows her, the next opens the window. The station card puts what can be done now first (`activeFirst`: greyed buttons sink). Browser test ui.avatar updated (+ the idle peek); all browser tests pass; logic 275, companion 120, i18n 16.
 
 ## Promote 0.17.13.300 to stable · 2026-12-07
 Owner played the beta: fine; the old easy relationship farm is gone (as meant by 0.17.10). The live game now has 0.17.10-0.17.13.
