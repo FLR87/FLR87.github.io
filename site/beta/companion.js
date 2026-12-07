@@ -1004,8 +1004,10 @@
   }
   // 0.18.7 (owner 07.12: the camera looked down at her and the stance was stiff): an eye-level camera from a distance and an
   // easy stance. Look edits keep the reference's pose, so all her looks of one face stand the same way.
-  const PIC_POSE = 'Relaxed casual stance: weight on one leg, hips slightly turned, one hand resting lightly on her hip, the other arm loose at her side, calm slight smile, looking at the camera. ';
-  const PIC_CAM = 'Eye-level camera at her chest height, straight-on, shot from a few metres away with a normal 50mm lens: no high angle, no shot from above, no wide-angle distortion, natural proportions. ';
+  // 0.18.8 (owner 07.12: 0.18.7 came out even more from above, with bent knees): with the fast model (cfg 1) there is no real
+  // negative prompt, so «no high angle» only put the angle in; the words are now positive only, and both legs stay straight.
+  const PIC_POSE = 'She stands upright on both straight legs, feet slightly apart, relaxed and at ease: one hip slightly out, one hand resting lightly on her hip, the other arm hanging loosely, calm slight smile, looking at the camera. ';
+  const PIC_CAM = 'Full-length studio portrait taken from about five metres away with a telephoto lens, the camera level with her eyes, straight-on; her whole body in natural proportions, legs long. ';
   function picPromptF(c, color) {
     const looks = String((c && c.looks) || '').trim(), age = Math.max(18, Math.floor(Number(c && c.age) || 18));
     if (!looks) return { ok: false, why: 'Describe her looks first.' };
