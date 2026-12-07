@@ -2656,3 +2656,10 @@ I18N.add('uk@m', {
   "{x} loaded into the form. Tap Save to keep her: her picture comes with her. For a fresh start, clear the memory after saving.": "{x} — у формі. Натисни «Зберегти», щоб залишити: його портрет додасться разом із ним. Для чистого старту після збереження очисти пам'ять.",
   "Saved. Her picture is in use.": "Збережено. Його портрет уже в грі.",
 });
+
+// 0.17.8 (step 3): a male companion and womenswear
+I18N.add('uk', {
+  "{x}: that is cut for a woman — he does not wear such things": "{x}: це жіночий одяг — він таке не вдягає",
+  "{name} gave it back: {item} — it is cut for a woman.": "{name} повернув: {item} — це жіноче.",
+  "No one aboard wears that.": "На борту таке ніхто не носить.",
+});

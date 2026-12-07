@@ -2905,6 +2905,13 @@ I18N.add('ru@m', {
   "Saved. Her picture is in use.": "Сохранено. Его портрет уже в игре.",
 });
 
+// 0.17.8 (step 3): a male companion and womenswear
+I18N.add('ru', {
+  "{x}: that is cut for a woman — he does not wear such things": "{x}: это женская одежда — он такое не носит",
+  "{name} gave it back: {item} — it is cut for a woman.": "{name} вернул: {item} — это женское.",
+  "No one aboard wears that.": "На борту такое никто не носит.",
+});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -5562,4 +5569,11 @@ I18N.add('uk@m', {
   "{x} loaded into the form. Tap Save to keep her. Her picture: draw a new face below. For a fresh start, clear the memory after saving.": "{x} — у формі. Натисни «Зберегти», щоб залишити. Його портрет: намалюй нове обличчя нижче. Для чистого старту після збереження очисти пам'ять.",
   "{x} loaded into the form. Tap Save to keep her: her picture comes with her. For a fresh start, clear the memory after saving.": "{x} — у формі. Натисни «Зберегти», щоб залишити: його портрет додасться разом із ним. Для чистого старту після збереження очисти пам'ять.",
   "Saved. Her picture is in use.": "Збережено. Його портрет уже в грі.",
+});
+
+// 0.17.8 (step 3): a male companion and womenswear
+I18N.add('uk', {
+  "{x}: that is cut for a woman — he does not wear such things": "{x}: це жіночий одяг — він таке не вдягає",
+  "{name} gave it back: {item} — it is cut for a woman.": "{name} повернув: {item} — це жіноче.",
+  "No one aboard wears that.": "На борту таке ніхто не носить.",
 });

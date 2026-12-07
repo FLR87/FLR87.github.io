@@ -5248,6 +5248,30 @@ test('0.17.6: closeness takes time — a stage up needs the scales and time toge
   assert.strictEqual(SD.bondView(s2).next, 'devoted');
 });
 
+test('0.17.8: a male companion — womenswear is not his (no roll, a gift comes back); with no woman aboard the bench and finds skip it', () => {
+  const C = require('../src/companion.js');
+  const s = SD.newGame(3); s.companion.character = Object.assign(C.presetCharacter('rin'), { sex: 'man' }); s.companion.memory = C.newMemory();
+  const mk = (cat, name, looks, owner) => SD.addItem(s, 'craft.' + cat, 1, { unique: true, owner: owner || 'her', q: 2, name, looks, tags: ['clothing'], named: true });
+  const dress = mk('dress', 'Blue dress', 'a blue dress'), hoodie = mk('top', 'Grey hoodie', 'a grey hoodie'), skirt = mk('bottom', 'Pleated skirt', 'a short pleated skirt');
+  assert.ok(SD.femOnly(dress) && SD.femOnly(skirt) && !SD.femOnly(hoodie));
+  const r = SD.askToWear(s, dress.id);
+  assert.ok(r.ok && !r.check && r.events[0].limit === 'womenswear' && /cut for a woman/.test(r.events[0].line));
+  assert.ok(!SD.wearKeys(s).some(k => k.id === dress.id || k.id === skirt.id));
+  const gift = mk('dress', 'Red dress', 'a red dress', 'captain');
+  const g = SD.giveThing(s, gift.id);
+  assert.ok(g.ok && g.events[0].returned && g.events[0].limit === 'womenswear');
+  assert.ok(!SD.stripPieces(s, 'her').some(p => p.slot === 'bra'));
+  assert.ok(!SD.craftView(s).cats.some(c => ['dress', 'bra', 'legwear', 'lingerie'].includes(c.key)));
+  assert.strictEqual(SD.craftPlanView(s, { cat: 'dress', stackIds: [] }).reason, 'No one aboard wears that.');
+  s.companion.character.playerSex = 'woman';   // a woman captain: the bench makes dresses again (for her)
+  assert.ok(SD.craftView(s).cats.some(c => c.key === 'dress'));
+  // a woman companion is unchanged
+  const w = SD.newGame(3); w.companion.character = C.presetCharacter('rin'); w.companion.memory = C.newMemory();
+  const d2 = SD.addItem(w, 'craft.dress', 1, { unique: true, owner: 'her', q: 2, name: 'Blue dress', looks: 'a blue dress', tags: ['clothing'], named: true });
+  assert.notStrictEqual((SD.askToWear(w, d2.id).events[0] || {}).limit, 'womenswear');
+  assert.ok(SD.stripPieces(w, 'her').some(p => p.slot === 'bra'));
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

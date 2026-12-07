@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.17.8.285** · male companions, step 2: the screens and translations speak of him (beta) · 2026-12-07
+Build: **0.17.8.286** · male companions, step 3a: womenswear is not his (beta) · 2026-12-07
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,12 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.17.8 step 3a — womenswear and a male companion (2026-12-07)
+- `herSex` / `captainSex` / `noWoman`, `FEM` + `femOnly(x)` (a dress, bra, legwear, lingerie by category or slot; skirt, bikini, stockings, heels… in the thing's text, uk / ru words too). For a man `hitsLimit` returns `womenswear`: he never wears it (no roll), a gift of it comes back, `wearKeys` / try-on / `dressFor` / draw-ahead skip it; strip Speed has no bra for him (`STRIP.basic.you`).
+- With no woman aboard (a male companion and a male captain) the workbench lists no dress / bra / legwear / lingerie (`craftPlanView`: «No one aboard wears that.») and the finds skip them.
+- Tests: logic 273 (+1), companion 118, i18n 16. Browser: ui.wardrobe, ui.craft, ui.strip, ui.tryon, ui.i18n pass.
+- Next: step 3b — three male presets with ComfyUI portraits (needs a fresh tunnel URL).
 
 ## 0.17.8 step 2 — the screens speak of him (2026-12-07)
 - `I18N.setSex('man')` (set in `render()` from `Companion.compSex`): English lines about her turn to him (`enMale`: she / her → he / his / him by the next word, herself, hers, woman → man; exact fixes in `en@m`); Ukrainian and Russian get male lines `I18N.add('uk@m' / 'ru@m', …)` laid over the usual ones (243 / 246 lines: every line with she / her, the {name} lines with her verbs, drunk / merry, her own barks). The lines were made by word rules and checked by hand (a pronoun that means a picture or her looks stays feminine).

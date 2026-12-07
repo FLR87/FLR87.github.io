@@ -985,7 +985,8 @@
       return { def, qty: 1 };
     }
     const adult = !!(state.companion && state.companion.settings && state.companion.settings.adult) && source !== 'debris' && rnd() < FOUND.adult;
-    const pool = (adult ? FOUND.adultThings : FOUND.things).filter(t => (!t.from || t.from.includes(source)) && (t.depth || 0) <= depth);
+    const pool = (adult ? FOUND.adultThings : FOUND.things).filter(t => (!t.from || t.from.includes(source)) && (t.depth || 0) <= depth
+      && !(noWoman(state) && (FEM.cats.includes(t.cat) || FEM.words.test(t.name + ' ' + t.looks))));
     if (!pool.length) return null;
     const t = pool[Math.floor(rnd() * pool.length)], C = CRAFT.cats[t.cat];
     const qr = rnd(), q = lootQ(qr, L.cond[0] + Math.floor(rnd() * (L.cond[1] - L.cond[0] + 1)));
@@ -1341,6 +1342,7 @@
   function craftPlanView(state, plan) {
     const C = CRAFT.cats[plan && plan.cat];
     if (!C) return { ok: false, reason: 'Not something the workbench can make.' };
+    if (noWoman(state) && FEM.cats.includes(plan.cat)) return { ok: false, reason: 'No one aboard wears that.' };   // 0.17.8
     if (C.adult && !(state.companion && state.companion.settings && state.companion.settings.adult)) return { ok: false, reason: 'That needs adult content (18+) switched on.' };
     const m = matchCraft(state, plan.cat, plan.stackIds);
     if (!m.stacks.length) return { ok: false, reason: 'Put something on the bench first.' };
@@ -1450,7 +1452,7 @@
   }
   function craftView(state) {
     const a = state.act && state.act.type === 'craft' ? state.act : null;
-    return { level: craftLevel(state), skill: skillLv(state, 'engineering'), xp: Math.round(((prog(state).sum || {}).engineering || 0) * 100) / 100, cats: Object.entries(CRAFT.cats).filter(([, C]) => !C.adult || (state.companion && state.companion.settings.adult)).map(([k, C]) => ({ key: k, name: C.name, kind: C.kind, need: C.need, alt: C.alt || null, dc: C.dc })),
+    return { level: craftLevel(state), skill: skillLv(state, 'engineering'), xp: Math.round(((prog(state).sum || {}).engineering || 0) * 100) / 100, cats: Object.entries(CRAFT.cats).filter(([k, C]) => (!C.adult || (state.companion && state.companion.settings.adult)) && !(noWoman(state) && FEM.cats.includes(k))).map(([k, C]) => ({ key: k, name: C.name, kind: C.kind, need: C.need, alt: C.alt || null, dc: C.dc })),
       busy: a ? { cat: a.job.cat, catName: CRAFT.cats[a.job.cat].name, left: Math.ceil(a.duration - a.elapsed) } : null,
       bench: items(state).filter(x => x.owner !== 'her').map(x => ({ id: x.id, name: itemName(x), qty: x.qty, tags: itemTagsOf(x), rarity: itemRarity(x), owner: x.owner })) };
   }
@@ -1656,7 +1658,23 @@
   function herLimits(state) { return herTagList(state, 'limits'); }   // limits hold even with 18+ off
   // the lace material has no "lace" tag of its own: its id tells; everything else by tags
   function adultTagsOf(x) { const t = itemTagsOf(x).slice(); if (x.def === 'mat.lace' || /lace/i.test(x.idea || '')) t.push('lace'); return t; }
-  const hitsLimit = (state, x) => herLimits(state).find(l => adultTagsOf(x).includes(l)) || null;
+  // 0.17.8 (step 3): a male companion and clearly female things — a dress, a bra, stockings, lingerie: not his, like a limit
+  // (no roll: he does not wear it, a gift of it comes back); with no woman aboard the workbench and the finds do not offer them
+  const herSex = state => (state.companion && state.companion.character && state.companion.character.sex) === 'man' ? 'man' : 'woman';
+  const captainSex = state => (state.companion && state.companion.character && state.companion.character.playerSex) === 'woman' ? 'woman' : 'man';
+  const noWoman = state => herSex(state) === 'man' && captainSex(state) === 'man';
+  const FEM = {
+    cats: ['dress', 'lingerie', 'bra', 'legwear'], slots: ['bra', 'legs'],
+    words: /\b(dress(es)?|skirts?|gowns?|bikinis?|lingerie|negligees?|nighties?|bras?|bralettes?|stockings|tights|heels|stilettos?|garters?|corsets?|blouses?|panties|thongs?)\b|сукн|плаття|платья|платье|спідниц|юбк|бікін|бикин|білизн[аиу] жіноч|панчох|чулк|колготк|ліфчик|лифчик|бюстгальтер|корсет|пеньюар|підв'язк|подвязк|каблук|блуз|трусик/i,
+  };
+  function femOnly(x) {
+    if (!x) return false;
+    const D = ITEM_DEFS[x.def] || {};
+    if (D.craft && FEM.cats.includes(D.craft) && !x.unique) return true;
+    if (!slotOf(x)) return false;
+    return slotsOf(x).some(sl => FEM.slots.includes(sl)) || (D.craft && ['dress', 'lingerie', 'bra'].includes(D.craft)) || FEM.words.test(thingText(x));
+  }
+  const hitsLimit = (state, x) => (herSex(state) === 'man' && femOnly(x) ? 'womenswear' : null) || herLimits(state).find(l => adultTagsOf(x).includes(l)) || null;
   const hitsLike = (state, x) => herLikes(state).some(l => adultTagsOf(x).includes(l));
 
   // ---------- 0.8.0: equipment — what each of you wears ----------
@@ -1834,7 +1852,7 @@
     if (!it || !slotOf(it)) return fail('That is not something to wear.');
     if (isWorn(state, 'her', it)) return fail('She is already wearing it.');
     const lim = hitsLimit(state, it);
-    if (lim) return { ok: true, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: 'refused', line: `${companionName(state)}: that is past her limits (${lim}) — no`, yes: false, limit: lim }] };
+    if (lim) return { ok: true, events: [{ type: 'askWear', itemId, name: itemName(it), outcome: 'refused', line: lim === 'womenswear' ? `${companionName(state)}: that is cut for a woman — he does not wear such things` : `${companionName(state)}: that is past her limits (${lim}) — no`, yes: false, limit: lim }] };
     const intimate = itemTagsOf(it).some(t => t === 'explicit' || t === 'lingerie');
     const ck = resolveAttempt(state, { attempt: true, type: intimate ? 'intimacy' : 'request', size: intimate ? 2 : 1, goal: 'wear_' + slotOf(it) });
     commitAttempt(state);
@@ -2753,7 +2771,7 @@
   const STRIP = { order: ['ears', 'wrist', 'neck', 'ring', 'ring2', 'head', 'face', 'feet', 'outer', 'top', 'bottom', 'legs', 'bra', 'panties'],
     basic: { you: { feet: 'boots', top: 'top', bottom: 'trousers', panties: 'underwear' }, her: { feet: 'boots', top: 'top', bottom: 'trousers', bra: 'bra', panties: 'panties' } }, forgive: 0.5, likeEase: 2 };
   function stripPieces(state, who) {
-    const W = wardrobe(state)[who === 'you' ? 'captain' : 'her'], seen = new Set(), B = STRIP.basic[who === 'you' ? 'you' : 'her'];
+    const W = wardrobe(state)[who === 'you' ? 'captain' : 'her'], seen = new Set(), B = STRIP.basic[who === 'you' || herSex(state) === 'man' ? 'you' : 'her'];   // 0.17.8: a man has no bra
     return STRIP.order.map(sl => { const it = W[sl] && items(state).find(x => x.id === W[sl]);
       if (it) { if (seen.has(it.id)) return null; seen.add(it.id); return { slot: sl, name: itemName(it) }; }
       return B[sl] && !W[sl] ? { slot: sl, name: (who === 'you' ? 'your ' : 'her ') + B[sl] } : null; }).filter(Boolean);
@@ -6435,6 +6453,7 @@
       case 'towed': return [3, `We ran into trouble (${e.reason}) and were towed back; lost ${e.lost} units of cargo and paid ${e.fee} credits.`];
       case 'gift': {
         if (!e.item) {   // 0.7.1: any thing — handmade, found, a material
+          if (e.returned && e.limit === 'womenswear') return [2, `The captain gave you ${e.name}. It is cut for a woman and you do not wear such things; you gave it back, lightly — a joke if it suits you, no offence taken.`];
           if (e.returned && e.limit) return [3, `The captain offered you ${e.name}. That is past your limits (${e.limit}); you gave it back, calmly and clearly. No hard feelings, but no.`];
           if (e.returned) return [3, `The captain offered you ${e.name}. It is too intimate for where the two of you are right now: you gave it back. Say so in your own way.`];
           const what = e.handmade ? ` The captain made it by hand for you (it is ${e.tags.filter(t => t !== 'handmade').slice(0, 4).join(', ')}).` : '';
@@ -6591,6 +6610,7 @@
       case 'encounterScan': return `Scan: ${e.desc}` + pref(e.prefer, e.insist);
       case 'encounterEnd': return (e.lines || []).filter(l => !STAT_CHANGE.test(l)).join(' ') || `Encounter over: ${e.choice}.`;
       case 'gift': {
+        if (e.returned && e.limit === 'womenswear') return `${name} gave it back: ${e.name} — it is cut for a woman.`;
         if (e.returned && e.limit) return `${name} gave it back: ${e.name} — past her limits (${e.limit}).`;
         if (e.returned) return `${name} gave it back: ${e.name} — too intimate for now.`;
         const nm = e.item ? ITEMS[e.item].name : e.name;
@@ -7486,7 +7506,7 @@
     serialize, deserialize,
     ITEMS, REST, buyItem, giveItem, startRest, crewHelp, crewEffects,
     CHECK, resolveAttempt, commitAttempt, pressureView, relaxPressure,
-    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, BOND, bondWait, bondView, LIFE,
+    getState, eventInfo, recordEvents, drainEvents, peekEvents, applyCompanionMeta, relView, todayView, capFull, relStage, setStartStage, REL, STAGE_NEEDS, updateStage, BOND, bondWait, bondView, LIFE, herSex, captainSex, noWoman, femOnly, FEM,
     WANT, HOOKS, HOOK_KEYS, wantsTick, wantsView, recentWish, noteTalk, declineWant, wants,
     PROMISE, makePromise, promisesView, promises,
     REFUSAL, refusalActive, refusalView,
