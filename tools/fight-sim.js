@@ -2,6 +2,8 @@
 // SHIP=T1..T5 (default T1) or rand (a random ship of TIER each fight); TIER=enemy tier (default the ship's).
 // LADDER=1: think only, every ship tier against enemies one tier below / the same / one above (all groups mixed).
 // BENCH=1: think only, ship SHIP vs enemies TIER (default ship tier + 0.5): each workbench property (quality 2) on up to two fitting cards, a card dropped, a found card added.
+// MOODS=1: think only, ship SHIP vs enemies TIER (default ship tier + 0.5), each of her moods held from the start (and her out) against none.
+// HER=1 (LEN=8): series of fights with her stress carried, trust 30 / 60 / 90: breaking points, held / broke / out, rests.
 // ABLATE=1 (GROUP=key for one enemy group): think only, the win rate with each card type taken out of the deck (a card nobody misses is a rudiment).
 //   spam   — only guns, at a random ship              random — any playable card, random target
 //   blind  — thinks about cards, but shoots a random ship    think — searches the turn's plays (beam), picks targets
@@ -27,12 +29,14 @@ function plays(f, randomAim) {
   return out;
 }
 const THREAT = { fighter: 6, bomber: 8, tender: 8, repair: 8, carrier: 14, raider: 12, brute: 12, gunship: 12, hulk: 14, phantom: 12, layer: 12, mine: 8, pod: 10, emp: 12 };
+// her state: stress costs, an affliction costs more, out costs most, a virtue is worth something
+const herScore = h => -0.4 * h.stress - (h.out ? 80 : 0) - (h.mood === 'panic' || h.mood === 'stubborn' || h.mood === 'reckless' ? 40 : 0) + (h.mood === 'steady' || h.mood === 'fierce' ? 25 : 0);
 function score(g) {
-  if (g.result === 'won') return 1000 + g.you.hull - 30 * g.fled;
+  if (g.result === 'won') return 1000 + g.you.hull - 30 * g.fled + herScore(g.her) / 2;
   if (g.result === 'lost') return -1000;
   if (g.result === 'fled') return -150 + g.you.hull;
   if (g.result === 'escaped') return -200 + g.you.hull;
-  let s = 1.3 * g.you.hull - 30 * g.fled;
+  let s = 1.3 * g.you.hull - 30 * g.fled + herScore(g.her);
   for (const x of g.foes) { s -= x.hull + THREAT[x.kind]; s -= 0.5 * x.intent.hits.reduce((a, h) => a + h.dmg, 0); }
   if (g.you.overheat) s -= 5;
   if (g.you.emp) s -= 8;
@@ -83,8 +87,36 @@ function batch(name, mk, n) {
   for (let s = 1; s <= n; s++) { const f = fight(name, mk(s)); r[f.result || 'lost']++; r.turns += f.turn; r.away += f.fled; if (f.result === 'won') { r.hull += f.you.hull; r.max += f.you.hullMax; } }
   return r;
 }
+function herSeries(trust, n, len) {   // series of `len` fights, her stress carried, a rest at the bench when it is high
+  const r = { won: 0, lost: 0, fights: 0, crisis: 0, broke: 0, held: 0, out: 0, rests: 0, peak: 0 };
+  for (let s = 1; s <= n; s++) {
+    const run = FX.newRun(SHIP === 'rand' ? FX.randomShip(TIER || 3, s * 13) : SHIP); run.trust = trust;
+    for (let i = 0; i < len; i++) {
+      const st = +(String(SHIP).slice(1)) || 3, f = fight('think', { seed: s * 7919 + i * 131 + trust, diff: DIFF, ship: FX.runShip(run), tier: TIER || st, stress: run.stress, trust, quiet: false });
+      r.fights++; r[f.result === 'won' ? 'won' : f.result === 'lost' ? 'lost' : 'won']++;
+      r.broke += f.her.broke; r.held += f.her.held; r.out += f.her.out ? 1 : 0; r.crisis += f.her.broke + f.her.held + (f.her.out ? 1 : 0);
+      FX.runAfter(run, f, Math.random); r.peak = Math.max(r.peak, f.her.stress);
+      if (run.stress >= 50 && FX.benchRest(run).ok) r.rests++;
+    }
+  }
+  return r;
+}
 const pc = (a, n) => (100 * a / n).toFixed(0).padStart(3) + '%';
-if (process.env.LADDER) {
+if (process.env.MOODS) {   // each mood held from the start of the fight (and her out), against none
+  const st = +(String(SHIP).slice(1)) || 2, et = TIER || st + 0.5;
+  const run = o => batch('think', s => Object.assign({ seed: s * 7919 + 29, diff: DIFF, ship: SHIP, tier: et, quiet: true }, o), N);
+  const b = run({}); console.log(`moods, ship ${SHIP} vs enemy T${et}: none won ${pc(b.won, N)} hull ${Math.round(100 * b.hull / Math.max(1, b.max))}%`);
+  for (const m of Object.keys(FX.HER.moods).concat(['out'])) { const r = run(m === 'out' ? { out: true } : { mood: m });
+    console.log(`  ${m.padEnd(9)} won ${pc(r.won, N)} (${r.won - b.won >= 0 ? '+' : ''}${(100 * (r.won - b.won) / N).toFixed(0)}) hull ${Math.round(100 * r.hull / Math.max(1, r.max))}%`); }
+} else if (process.env.HER) {
+  const len = +process.env.LEN || 8;
+  console.log(`her stress, ship ${SHIP} vs enemy tier ${TIER || 'same'}, ${N} series of ${len} fights, difficulty ${DIFF} (think; stress carried, rest at 50+ when scrap allows)`);
+  for (const tr of [30, 60, 90]) {
+    const r = herSeries(tr, N, len), F = r.fights;
+    console.log(`  trust ${tr}: won ${pc(r.won, F)} | breaking points ${(100 * r.crisis / F).toFixed(0)} per 100 fights: held ${r.held}, broke ${r.broke}, out ${r.out} | rests ${(r.rests / N).toFixed(1)} a series`);
+  }
+  console.log('think: how often a card in hand is played:', Object.keys(HELD).map(k => `${k} ${(100 * (PLAYS[k] || 0) / (HELD[k] || 1)).toFixed(0)}%`).join('  '));
+} else if (process.env.LADDER) {
   console.log('ladder, difficulty', DIFF, '(think; rows = our ship, columns = enemy tier)');
   for (let t = 1; t <= 5; t++) {
     const line = ['T' + t + (SHIP === 'rand' ? ' rand' : '')];

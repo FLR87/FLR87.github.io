@@ -1,0 +1,42 @@
+# fight prototype step 2: her stress and afflictions (2026-12-08)
+
+## moods held from the start (150 fights each, ship vs enemy half a tier deeper)
+moods, ship T2 vs enemy T2.5: none won  27% hull 31%
+  panic     won  22% (-5) hull 28%
+  stubborn  won  15% (-11) hull 27%
+  reckless  won  21% (-6) hull 31%
+  steady    won  43% (+17) hull 40%
+  fierce    won  41% (+15) hull 33%
+  out       won   6% (-21) hull 15%
+moods, ship T4 vs enemy T4.5: none won  37% hull 47%
+  panic     won  26% (-11) hull 43%
+  stubborn  won  22% (-15) hull 47%
+  reckless  won  21% (-17) hull 37%
+  steady    won  53% (+15) hull 56%
+  fierce    won  43% (+6) hull 46%
+  out       won   4% (-33) hull 10%
+
+## series of 8 fights, stress carried (50 series)
+her stress, ship T1 vs enemy tier same, 50 series of 8 fights, difficulty normal (think; stress carried, rest at 50+ when scrap allows)
+  trust 30: won  78% | breaking points 13 per 100 fights: held 15, broke 33, out 2 | rests 2.2 a series
+  trust 60: won  76% | breaking points 19 per 100 fights: held 36, broke 31, out 7 | rests 2.2 a series
+  trust 90: won  77% | breaking points 11 per 100 fights: held 28, broke 16, out 1 | rests 2.0 a series
+think: how often a card in hand is played: Jam 63%  Talk to her 50%  Hard burn 58%  Scan 30%  Patch 45%  Sweep 38%  Laser 42%  Drones 68%  Raise shields 41%  Focused beam 63%  Panic 52%
+her stress, ship T3 vs enemy tier same, 50 series of 8 fights, difficulty normal (think; stress carried, rest at 50+ when scrap allows)
+  trust 30: won  85% | breaking points 7 per 100 fights: held 7, broke 16, out 4 | rests 1.2 a series
+  trust 60: won  82% | breaking points 5 per 100 fights: held 12, broke 8, out 1 | rests 1.5 a series
+  trust 90: won  88% | breaking points 5 per 100 fights: held 8, broke 10, out 1 | rests 1.2 a series
+think: how often a card in hand is played: Jam 62%  Drill ram 28%  Drones 52%  Patch 56%  Shrapnel round 43%  Rail slug 48%  Raise shields 47%  Talk to her 40%  Shield lattice 37%  Scan 33%  Overcharged rail 80%  Evasive pattern 72%  Hull breach 98%  Panic 33%
+her stress, ship T5 vs enemy tier same, 50 series of 8 fights, difficulty normal (think; stress carried, rest at 50+ when scrap allows)
+  trust 30: won  81% | breaking points 11 per 100 fights: held 12, broke 28, out 2 | rests 2.1 a series
+  trust 60: won  84% | breaking points 10 per 100 fights: held 19, broke 20, out 2 | rests 1.6 a series
+  trust 90: won  80% | breaking points 13 per 100 fights: held 31, broke 17, out 4 | rests 1.9 a series
+think: how often a card in hand is played: Jam 67%  Drones 37%  Raise shields 42%  Fusion sweep 31%  Fusion bolt 55%  Nova burst 82%  Evasive pattern 72%  Shield lattice 31%  Drill ram 41%  Talk to her 29%  Patch 62%  Scan 42%  Hull breach 96%  Panic 53%
+
+## ladder (think)
+ladder, difficulty normal (think; rows = our ship, columns = enemy tier)
+T1 |  enemy T0 — |  enemy T1 won  83% hull left 42% t6.4 |  enemy T1.5 won  23% hull left 39% t6.4 |  enemy T2 won   0% hull left -% t3.5
+T2 |  enemy T1 won 100% hull left 80% t3.5 |  enemy T2 won  70% hull left 37% t7.1 |  enemy T2.5 won  28% hull left 28% t5.8 |  enemy T3 won   1% hull left 6% t3.7
+T3 |  enemy T2 won 100% hull left 87% t5.6 |  enemy T3 won  94% hull left 56% t7.7 |  enemy T3.5 won  48% hull left 53% t7.5 |  enemy T4 won  19% hull left 52% t6.5
+T4 |  enemy T3 won 100% hull left 82% t4.1 |  enemy T4 won  91% hull left 58% t6.7 |  enemy T4.5 won  30% hull left 44% t6.6 |  enemy T5 won   3% hull left 65% t4.7
+T5 |  enemy T4 won 100% hull left 90% t3.5 |  enemy T5 won  86% hull left 57% t7.2 |  enemy T5.5 — |  enemy T6 —

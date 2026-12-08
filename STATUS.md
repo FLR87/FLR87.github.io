@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.12.334** · fight test 1f (the workbench for cards) at /beta/fight.html; stable = 0.18.6.319 · 2026-12-07
+Build: **0.18.12.335** · fight test 2 (her stress and afflictions) at /beta/fight.html; stable = 0.18.6.319 · 2026-12-08
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 2026-12-08 — fight prototype 2: her stress and afflictions
+- `HER` in `src/fight.js`: her stress 0-100 in the fight (`f.her`: stress, trust, mood, out, roll). It grows from the hull we lose (40 × the lost share) and every big hit (≥ 15 % of the hull, +5), an EMP (+5) and boarders latching on (+6); a kill eases it (−3 a warship, −1 a small one). `incoming().stress` forecasts the turn, shown on her box.
+- At 100: a resolve roll d20 + trust/10 vs 19 (own random stream `f.hr`, so what we play never changes it). Holds → a virtue, stress 50: steady (breaks the worst charge / EMP / boarding herself each turn, or downs a missile) or fierce (guns +10 %). Breaks → an affliction, stress 70: panic (two Panic cards in the deck: +8 stress while in hand, play to calm −8), stubborn (her cards +1 cost), reckless (she plays one of her cards herself, on our energy, at a random target; our shields −25 %). A second 100 while afflicted: she is out (her cards dead).
+- The captain's card «Talk to her» (cost 1, −15 − Speechcraft/5; dead when she is calm); at 30 or less an affliction lifts. `PRESETS` got `speechcraft`.
+- The run: her stress carries to the next fight (`run.stress`; a win eases 10); the workbench has «Rest with her» (−30 for 2 scrap, `benchRest`); the test page has a trust choice 30 / 60 / 90.
+- Sim `MOODS=1` (a mood from the start, half a tier deeper): afflictions −5…−17 % wins, virtues +6…+17 %, out −21…−33 %; `HER=1` (series of 8 fights, stress carried): 5-19 breaking points per 100 fights at the own tier, trust moves held / broke (30: ~1 in 3 holds; 90: ~2 in 3) more than the win rate. «Talk to her» is played 32-50 % of the time it is in hand, Panic 33-52 %. `docs/fight-sim-2.txt`. Tests: fight 29.
 
 ## 2026-12-07 — fight prototype 1f: the workbench for cards
 - The test page is a run now: fight → loot (a win: scrap, a material, 35 % a gun card of another family; a loss: the hold is lost — materials and half the scrap — the ship's cards stay) → the workbench → the next fight. Localstorage `spacedream.fighttest.run`; a new ship or «New run» starts over.

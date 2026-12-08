@@ -65,6 +65,8 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
 .aimbar button{min-height:32px;padding:0 12px}
 .card.sel{border-color:var(--accent);box-shadow:0 0 0 2px #4fd1c555}
 .seg.g{grid-template-columns:repeat(3,1fr)}
+.box.her{border-color:#4b3b78;padding:8px 10px}.box.her .bar i{background:var(--her)}.box.her .bar.hi i{background:var(--warn)}.box.her .bar.crit i{background:var(--bad)}
+.mood{margin-top:6px;font-size:12px;padding:5px 8px;border-radius:8px;border:1px solid var(--line)}.mood b{margin-right:4px}.mood.aff{border-color:var(--bad);background:#2a1216}.mood.vir{border-color:var(--good);background:#10261a}.mood.out{border-color:var(--bad);background:#1d0d10;color:#f2b2b2}
 </style>
 </head>
 <body>
@@ -79,11 +81,12 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
   const HIT = h => h.m ? '🚀' : h.t ? '💣' : '💥';
   const RES = { won: ['Won', 'The last of them is gone.'], lost: ['Crippled', 'The hull gives. In the game this is where they board us and take the hold.'],
     fled: ['They got away', 'They broke off: no loot this time.'], escaped: ['We jumped out', 'Alive, but nothing gained.'] };
-  let opt = { group: 'random', diff: 'normal', ship: 'T1', depth: 0 };
+  let opt = { group: 'random', diff: 'normal', ship: 'T1', depth: 0, trust: 60 };
   try { Object.assign(opt, JSON.parse(localStorage.getItem('spacedream.fighttest') || '{}')); } catch (e) {}
   if (opt.group !== 'random' && !FX.GROUPS[opt.group]) opt.group = 'random';
   if (!FX.PRESETS[opt.ship] && !/^R[1-5]$/.test(opt.ship)) opt.ship = 'T1';
   if (![-1, 0, 0.5, 1].includes(opt.depth)) opt.depth = 0;
+  if (![30, 60, 90].includes(opt.trust)) opt.trust = 60;
   const stats = { won: 0, lost: 0, fled: 0, escaped: 0 };
   try { Object.assign(stats, JSON.parse(localStorage.getItem('spacedream.fighttest.stats') || '{}')); } catch (e) {}
   let f, lastHull, aiming = null, bench = false, note = '';   // aiming: the hand index of a card waiting for a target
@@ -96,7 +99,7 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
     const seed = (Math.random() * 4294967295) >>> 0, tier = +opt.ship.slice(1);
     if (!run || run.key !== opt.ship) run = newRun();
     const ship = FX.runShip(run); bench = false; note = '';
-    f = FX.newFight({ seed, group: opt.group === 'random' ? null : opt.group, diff: opt.diff, ship, tier: Math.max(1, Math.min(5, tier + opt.depth)) });
+    f = FX.newFight({ seed, group: opt.group === 'random' ? null : opt.group, diff: opt.diff, ship, tier: Math.max(1, Math.min(5, tier + opt.depth)), stress: run.stress || 0, trust: opt.trust });
     lastHull = f.you.hull; aiming = null; render();
   }
   function save() { try { localStorage.setItem('spacedream.fighttest.run', JSON.stringify(run)); localStorage.setItem('spacedream.fighttest', JSON.stringify(opt)); localStorage.setItem('spacedream.fighttest.stats', JSON.stringify(stats)); } catch (e) {} }
@@ -137,6 +140,7 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
         <div class="stats"><div class="pips">Energy ${pips(y.energy, Math.max(y.energy, y.energyMax))}</div><div class="pips heat">Heat ${pips(y.heat, y.heatMax, y.heat >= y.heatMax - 1 ? 'hot' : 'on')}</div></div>
         <div class="inc">${incTxt}</div>
       </div>
+      ${herHtml(v.her)}
       <div class="hand">${v.hand.map(c => `<button class="card${c.her ? ' her' : ''}${c.junk ? ' junk' : ''}${c.ok ? '' : ' off'}${c.i === aiming ? ' sel' : ''}" data-i="${c.i}" title="${c.ok ? '' : c.reason}"><span class="c">${c.cost}</span>${c.her ? '<span class="who">Lyra</span>' : ''}<b>${c.name}${c.now != null && c.now !== (c.dmg || c.all) ? ` <span style="color:var(--warn)">${c.now}</span>` : ''}</b><small>${c.text}</small></button>`).join('')}</div>
       <div class="deck">draw ${v.draw} · discard ${v.discard}</div>
       <div class="acts"><button class="b primary" id="end">End turn</button><button class="b" id="spool" ${v.canSpool ? '' : 'disabled'}>Jump out (2)</button></div>
@@ -150,12 +154,21 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
         <li>Charging: deal ${FX.breakAt(f)} to that ship this turn or jam it. Shields on a ship: jam it, or kill the tender that gave them. Tenders repair and shield, carriers launch fighters: jam stops it. A ship breaking off: finish it or jam it.</li>
         <li>They answer you: after a turn behind big shields they favour missiles; when a friend dies they get furious (the next hits are harder); a tender left alone runs.</li>
         <li>Deeper enemies bring new problems: armour (every hit on it loses some: few big hits, rail pierces, plasma burns through), cloaking (no target until a scan finds it; a hit then breaks its strike), mines (💣 through shields: kill them or dodge), boarding pods (if one latches on, hull breaches go into our deck: they hurt while in hand until sealed), EMP (−1 energy and −1 card), leaders ★ with a trait.</li>
+        <li>Her stress: the hull we lose and every big hit push it up (an EMP and boarders too); kills ease it. The line on her box says what this turn will add. At 100 she rolls resolve (d20 + trust/10 vs ${FX.HER.dc}): she holds (steady: breaks the worst threat herself; fierce: guns +10%) or breaks (panic: Panic cards in the deck; stubborn: her cards cost more; reckless: she plays her cards herself, our shields weaker). Breaking a second time puts her out of the fight. «Talk to her» calms her; low enough, an affliction lifts. Her stress carries to the next fight: a win eases it, time with her at the workbench eases more.</li>
         <li>Guns heat up. At ${y.heatMax} heat they overheat: −1 energy next turn. Heat drops by 1 each turn.</li>
       </ul></details>
       <details class="box"><summary>Our ship: deck and modules</summary><div class="ds">${v.ship.relics.length ? v.ship.relics.join('<br>') : 'No modules.'}</div><div class="ds" style="margin-top:6px">${Object.entries(v.ship.deck.reduce((a, k) => (a[k] = (a[k] || 0) + 1, a), {})).map(([k, n]) => n > 1 ? k + ' ×' + n : k).join(' · ')}</div></details>
       ${v.result ? resultHtml(v) : ''}`;
     if (y.hull < lastHull) { const el = $('#you'); el && el.classList.add('flash'); }
     lastHull = y.hull;
+  }
+  function herHtml(h) {
+    const cls = h.stress >= 80 ? ' crit' : h.stress >= 50 ? ' hi' : '';
+    const mood = h.out ? `<div class="mood out"><b>Out of the fight.</b>She broke twice: her cards are dead until the fight ends.</div>`
+      : h.mood ? `<div class="mood ${h.mood.aff ? 'aff' : 'vir'}"><b>${h.mood.name}.</b>${h.mood.text}${h.mood.aff ? ` Talk her down to ${h.calmAt} to lift it.` : ''}</div>` : '';
+    const at = h.out ? '' : h.mood && h.mood.aff ? ' At 100 she is out.' : ` At 100: resolve roll, ${h.chance}% to hold (trust ${h.trust}).`;
+    return `<div class="box her" id="her"><div class="row"><div class="nm" style="flex:1">${h.name} · stress</div>${h.gain ? `<div class="blk" style="color:var(--warn)">+${h.gain} this turn</div>` : ''}</div>
+      <div class="bar${cls}"><i style="width:${h.stress}%"></i><span>${h.stress} / ${h.crisis}</span></div>${mood}<div class="ds" style="margin-top:3px">${at}</div></div>`;
   }
   function resultHtml(v) {
     const r = RES[v.result];
@@ -167,6 +180,7 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
       : L.result === 'lost' ? `They took the hold: ${L.lostMats} materials and ${L.lostScrap} scrap lost. The ship keeps its cards.` : 'No loot.';
     return `<div class="over"><div class="box"><h2>${r[0]}</h2><div class="ds">${r[1]}</div><div class="ds" style="margin-top:6px">Turns: ${v.turn} · hull left: ${v.you.hull} · destroyed ${v.killed}${v.fled ? ` · got away ${v.fled}` : ''}</div>
       <div class="ds loot">${loot}</div>
+      <div class="ds">${v.her.name}: stress ${L.stress0 || 0} → ${L.stress}${L.result === 'won' ? ` (a win eases ${FX.HER.winEase})` : ''}${L.held ? ` · held ${L.held}×` : ''}${L.broke ? ` · broke ${L.broke}×` : ''}${L.out ? ' · out' : ''}</div>
       <div class="ds">Hold: ${B.scrap} scrap${Object.entries(B.mats).filter(e => e[1]).map(([k, n]) => ` · ${k} ${n}`).join('')} · run: ${B.wins} won, ${B.lost} lost</div>
       <div class="acts" style="margin-top:10px;grid-template-columns:1fr 1fr"><button class="b" id="bench">Workbench${B.offer ? ' ●' : ''}</button><button class="b primary" id="again">Next fight</button></div>
       <details style="margin-top:8px"><summary class="ds">Enemies, difficulty, ship</summary>
@@ -176,6 +190,8 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
       <div class="seg g">${['T1', 'T2', 'T3', 'T4', 'T5', 'R1', 'R2', 'R3', 'R4', 'R5'].map(k => `<button class="b${opt.ship === k ? ' on' : ''}" data-ship="${k}">${k}</button>`).join('')}</div>
       <div class="ds" style="margin-top:8px">Enemies</div>
       <div class="seg g">${[[-1, 'a tier weaker'], [0, 'our tier'], [0.5, 'half a tier deeper'], [1, 'a tier deeper']].map(([d, l]) => `<button class="b${opt.depth === d ? ' on' : ''}" data-depth="${d}">${l}</button>`).join('')}</div>
+      <div class="ds" style="margin-top:8px">Her trust in you (adds to her resolve roll)</div>
+      <div class="seg d3">${[30, 60, 90].map(k => `<button class="b${opt.trust === k ? ' on' : ''}" data-trust="${k}">${k}</button>`).join('')}</div>
       <div class="ds" style="margin-top:8px">A new ship or «New run» starts the run over (cards, scrap, materials).</div><button class="b" id="newrun" style="width:100%;margin-top:6px">New run</button></details>
       <div class="ds" style="margin-top:8px">All: won ${stats.won} · lost ${stats.lost} · they fled ${stats.fled} · we ran ${stats.escaped}</div></div></div>`;
   }
@@ -190,6 +206,8 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
       <div class="ds">Scrap ${B.scrap} · ${mats}</div>
       <div class="ds">A property costs a material of its kind and ${B.price.mod} scrap; the Engineering roll (d20 + ${B.roll.bonus}) sets the quality: ${B.roll.q2}+ good, ${B.roll.q3}+ fine. One property a card. Dropping a card: ${B.price.drop} scrap; the deck keeps ${B.min}+ cards (now ${B.size}).</div>
       ${note ? `<div class="ds loot">${note}</div>` : ''}
+      <div class="bc her"><div class="row"><b style="flex:1">Time with her</b><span class="ds">stress ${B.her.stress}</span></div><small>A few quiet hours together: stress −${B.her.rest} for ${B.her.restCost} scrap. Her stress goes with her into the next fight.</small>
+        <div class="bb"><button class="b sm" id="rest" ${B.her.canRest ? '' : 'disabled'}>Rest with her (${B.her.restCost})</button></div></div>
       ${B.offer ? `<div class="bc found"><div class="row"><b style="flex:1">Found: ${B.offer.name}</b><span class="ds">${B.offer.cost}⚡ · ${B.offer.fam}</span></div><small>${B.offer.text}</small>
         <div class="bb"><button class="b sm primary" id="take">Fit it into the deck</button><button class="b sm" id="skip">Scrap it (+1)</button></div></div>` : ''}
       <details class="ds"><summary>What the properties do</summary>${Object.values(FX.PROPS).map(P => `<div><b>${P.name}</b> (${P.tag}): ${P.desc}.</div>`).join('')}</details>
@@ -222,6 +240,8 @@ details{font-size:12.5px;color:var(--dim)}details summary{cursor:pointer;color:v
     else if (t.dataset.group) { opt.group = t.dataset.group; save(); render(); }
     else if (t.dataset.diff) { opt.diff = t.dataset.diff; save(); render(); }
     else if (t.dataset.ship) { opt.ship = t.dataset.ship; run = newRun(); save(); render(); }
+    else if (t.id === 'rest') { const r = FX.benchRest(run); note = r.ok ? `You spend the hours with her: stress ${r.stress}.` : r.reason; save(); render(); }
+    else if (t.dataset.trust) { opt.trust = +t.dataset.trust; save(); render(); }
     else if (t.dataset.depth != null) { opt.depth = +t.dataset.depth; save(); render(); }
   });
   start();

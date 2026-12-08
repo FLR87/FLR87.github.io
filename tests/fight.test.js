@@ -173,4 +173,47 @@ t('spamming guns loses far more than half of the fights (normal)', () => {
   }
   assert.ok(lost > 140, 'spam lost ' + lost);
 });
+// ---- step 2: her stress ----
+t('hits raise her stress; the forecast matches what the turn does', () => {
+  const f = FX.newFight({ seed: 5, ship: 'T1', group: 'pair' }); f.hand = [];
+  const inc = FX.incoming(f), before = f.her.stress; FX.endTurn(f);
+  assert.ok(inc.hull > 0); assert.ok(inc.stress > 0); assert.strictEqual(f.her.stress - before, inc.stress);
+});
+t('a kill eases her; talking calms her, not when she is calm', () => {
+  const f = FX.newFight({ seed: 5, ship: 'T2', stress: 40 }); const i0 = () => { f.hand = ['talk']; f.you.energy = 3; };
+  i0(); assert.ok(FX.cardState(f, 0).ok); FX.play(f, 0); assert.strictEqual(f.her.stress, 40 - f.cards.talk.calm);
+  f.her.stress = 5; i0(); assert.strictEqual(FX.cardState(f, 0).ok, false);
+  const g = FX.newFight({ seed: 5, ship: 'T2', stress: 40, group: 'pair' }); const foe = g.foes[0]; foe.hull = 1; foe.block = 0; foe.armor = 0;
+  g.hand = ['gun']; g.you.energy = 3; FX.play(g, 0, foe.id); assert.strictEqual(g.her.stress, 40 - FX.HER.kill);
+});
+t('the breaking point: a resolve roll gives a virtue or an affliction; a second break puts her out', () => {
+  const seen = { vir: 0, aff: 0 };
+  for (let s = 1; s <= 60; s++) {
+    const f = FX.newFight({ seed: s, ship: 'T2', stress: 99, trust: 50 }); f.hand = []; f.you.hull = 9999; f.you.hullMax = 9999;
+    f.her.stress = 99; f.foes[0].intent.hits = [{ dmg: 3000, m: false, t: true }]; FX.endTurn(f);
+    assert.ok(f.her.mood && f.her.roll, 'a mood after 100'); assert.strictEqual(f.her.roll.ok, f.her.roll.tot >= FX.HER.dc);
+    const M = FX.HER.moods[f.her.mood]; seen[M.vir ? 'vir' : 'aff']++;
+    assert.strictEqual(f.her.stress, M.vir ? FX.HER.vir : FX.HER.aff);
+    if (M.aff) { f.her.stress = 99; f.foes[0].intent.hits = [{ dmg: 3000, m: false, t: true }]; f.hand = []; FX.endTurn(f); assert.ok(f.her.out); }
+  }
+  assert.ok(seen.vir > 5 && seen.aff > 5, JSON.stringify(seen));
+});
+t('trust raises the chance to hold', () => {
+  const held = tr => { let n = 0; for (let s = 1; s <= 200; s++) { const f = FX.newFight({ seed: s, ship: 'T2', trust: tr }); f.her.stress = 99; f.hand = []; f.you.hull = f.you.hullMax = 9999;
+    f.foes[0].intent.hits = [{ dmg: 3000, m: false, t: true }]; FX.endTurn(f); if (f.her.roll && f.her.roll.ok) n++; } return n; };
+  assert.ok(held(90) > held(20) + 30);
+});
+t('afflictions: panic cards, stubborn costs, out kills her cards; calm lifts an affliction', () => {
+  const f = FX.newFight({ seed: 4, ship: 'T2', mood: 'panic' }); assert.strictEqual(f.draw.concat(f.discard, f.hand).filter(k => k === 'panic').length, 2);
+  f.hand = ['panic']; f.you.energy = 3; const st = f.her.stress = 50; FX.play(f, 0); assert.strictEqual(f.her.stress, st - 8);
+  const g = FX.newFight({ seed: 4, ship: 'T2', mood: 'stubborn' }); g.hand = ['scan']; assert.strictEqual(FX.view(g).hand[0].cost, g.cards.scan.cost + 1);
+  g.her.stress = 35; g.hand = ['talk']; g.you.energy = 3; FX.play(g, 0); assert.strictEqual(g.her.mood, null);
+  const h = FX.newFight({ seed: 4, ship: 'T2', out: true }); h.hand = ['scan']; h.you.energy = 3; assert.strictEqual(FX.cardState(h, 0).ok, false);
+});
+t('her stress carries through a run; resting at the bench lowers it', () => {
+  const r = FX.newRun('T2'); const f = FX.newFight({ seed: 2, ship: 'T2', stress: 60 }); f.result = 'won'; f.her.stress = 60;
+  FX.runAfter(r, f, () => 0.9); assert.strictEqual(r.stress, 60 - FX.HER.winEase);
+  r.scrap = 5; assert.ok(FX.benchRest(r).ok); assert.strictEqual(r.stress, 50 - FX.HER.rest); assert.strictEqual(r.scrap, 5 - FX.HER.restCost);
+  assert.strictEqual(FX.benchView(r).her.stress, r.stress);
+});
 console.log(`fight tests: ${n} passed`);

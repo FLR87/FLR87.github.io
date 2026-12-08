@@ -19,6 +19,19 @@
     // enemies by tier (T1-T5): hull and damage multipliers
     tierHull: [0.68, 1.31, 1.53, 2.32, 4.51], tierDmg: [1.58, 2.23, 3.68, 4.6, 7.0],
   };
+  // ---------------- her in the fight (2): stress, the breaking point, afflictions and virtues ----------------
+  // Stress comes from what the fight does to the ship (the hull lost, big hits, an EMP, a boarder on the hull) and eases with kills.
+  // At 100: a resolve roll d20 + trust/10 vs dc. Success: a virtue (she acts on her own, for us); failure: an affliction
+  // (she acts on her own, against the plan). A second 100 while afflicted: she is out for the fight (her cards dead).
+  const HER = { crisis: 100, dc: 19, hull: 40, big: 0.15, bigS: 5, emp: 5, latch: 6, kill: 3, killSmall: 1, calmAt: 30, vir: 50, aff: 70,
+    steady: 15, rest: 30, restCost: 2, winEase: 10,
+    moods: {
+      panic:    { aff: true, name: 'Panicking', text: 'Two Panic cards in the deck: in hand at the end of the turn, +8 stress each; play one to calm her a little.' },
+      stubborn: { aff: true, name: 'Stubborn', text: 'She argues every order: her cards cost 1 more.' },
+      reckless: { aff: true, name: 'Reckless', text: 'She plays one of her cards herself at the start of the turn, on our energy, at a random target; our shields −25%.' },
+      steady:   { vir: true, name: 'Steady', text: 'She breaks the worst charge, EMP or boarding herself each turn (or downs a missile).' },
+      fierce:   { vir: true, name: 'Fierce', text: 'Her calm lifts the crew: guns +10%.' },
+    } };
   // ---------------- the ship (the same keys as the game: up levels 0-10, hull class 1-5, modules { k, v }) ----------------
   const WEAPONS = [{ name: 'mining laser', dmg: 8 }, { name: 'pulse laser', dmg: 9 }, { name: 'heavy laser', dmg: 10 }, { name: 'plasma lance', dmg: 12 },
     { name: 'twin plasma lance', dmg: 13 }, { name: 'rail driver', dmg: 14 }, { name: 'heavy rail driver', dmg: 16 }, { name: 'ion cannon', dmg: 17 },
@@ -30,11 +43,11 @@
   const MODS = { shield: 'Shield booster', plating: 'Armour plating', gun: 'Weapon coupler', thruster: 'Efficient thruster', drill: 'Drill governor', scanner: 'Sensor array' };
   // a stock ship for each tier (what a captain who keeps up usually flies)
   const PRESETS = {
-    T1: { cls: 1, up: { weapon: 1, shields: 1, engine: 1, armor: 1, drill: 1, scanner: 1 }, mods: [], her: { drones: 20, tech: 20 }, sk: { piloting: 15, combat: 15, engineering: 15, survey: 15 } },
-    T2: { cls: 2, up: { weapon: 3, shields: 3, engine: 2, armor: 3, drill: 2, scanner: 2 }, mods: [{ k: 'gun', v: 3 }], her: { drones: 35, tech: 35 }, sk: { piloting: 30, combat: 30, engineering: 30, survey: 30 } },
-    T3: { cls: 3, up: { weapon: 5, shields: 5, engine: 4, armor: 5, drill: 3, scanner: 3 }, mods: [{ k: 'shield', v: 6 }, { k: 'plating', v: 20 }], her: { drones: 50, tech: 50 }, sk: { piloting: 45, combat: 45, engineering: 45, survey: 45 } },
-    T4: { cls: 4, up: { weapon: 7, shields: 7, engine: 6, armor: 7, drill: 4, scanner: 4 }, mods: [{ k: 'gun', v: 6 }, { k: 'shield', v: 8 }, { k: 'thruster', v: 8 }], her: { drones: 65, tech: 65 }, sk: { piloting: 60, combat: 60, engineering: 60, survey: 60 } },
-    T5: { cls: 5, up: { weapon: 9, shields: 9, engine: 8, armor: 9, drill: 5, scanner: 5 }, mods: [{ k: 'gun', v: 8 }, { k: 'shield', v: 10 }, { k: 'plating', v: 40 }, { k: 'scanner', v: 60 }, { k: 'thruster', v: 10 }], her: { drones: 80, tech: 80 }, sk: { piloting: 75, combat: 75, engineering: 75, survey: 75 } },
+    T1: { cls: 1, up: { weapon: 1, shields: 1, engine: 1, armor: 1, drill: 1, scanner: 1 }, mods: [], her: { drones: 20, tech: 20 }, sk: { piloting: 15, combat: 15, engineering: 15, survey: 15, speechcraft: 15 } },
+    T2: { cls: 2, up: { weapon: 3, shields: 3, engine: 2, armor: 3, drill: 2, scanner: 2 }, mods: [{ k: 'gun', v: 3 }], her: { drones: 35, tech: 35 }, sk: { piloting: 30, combat: 30, engineering: 30, survey: 30, speechcraft: 30 } },
+    T3: { cls: 3, up: { weapon: 5, shields: 5, engine: 4, armor: 5, drill: 3, scanner: 3 }, mods: [{ k: 'shield', v: 6 }, { k: 'plating', v: 20 }], her: { drones: 50, tech: 50 }, sk: { piloting: 45, combat: 45, engineering: 45, survey: 45, speechcraft: 45 } },
+    T4: { cls: 4, up: { weapon: 7, shields: 7, engine: 6, armor: 7, drill: 4, scanner: 4 }, mods: [{ k: 'gun', v: 6 }, { k: 'shield', v: 8 }, { k: 'thruster', v: 8 }], her: { drones: 65, tech: 65 }, sk: { piloting: 60, combat: 60, engineering: 60, survey: 60, speechcraft: 60 } },
+    T5: { cls: 5, up: { weapon: 9, shields: 9, engine: 8, armor: 9, drill: 5, scanner: 5 }, mods: [{ k: 'gun', v: 8 }, { k: 'shield', v: 10 }, { k: 'plating', v: 40 }, { k: 'scanner', v: 60 }, { k: 'thruster', v: 10 }], her: { drones: 80, tech: 80 }, sk: { piloting: 75, combat: 75, engineering: 75, survey: 75, speechcraft: 75 } },
   };
   // a random ship of a tier (the same budget, another mix: another gun family, other modules)
   function randomShip(tier, seed) {
@@ -123,13 +136,14 @@
     cards.jam = { name: 'Jam', cost: 1, her: true, aim: true, jam: true };
     cards.scan = { name: 'Scan', cost: 1, her: true, scan: true, weak: 2 + scn + Math.round(0.1 * d), draw: 1 + (skill(s, 'survey') >= 60 ? 1 : 0) };
     cards.patch = { name: 'Patch', cost: 2, her: true, heal: Math.round(0.15 * hull + ht / 10) };
+    cards.talk = { name: 'Talk to her', cost: 1, calm: HER.steady + Math.floor(skill(s, 'speechcraft') / 5) };
     // the deck: the gun (basic ×3-4, heavy, special ×1-2), shields ×3 (one lattice from level 4), the burn, the ram, her four
     const deck = [];
     const add = (k, n) => { for (let i = 0; i < n; i++) deck.push(k); };
     add('gun', 3 + (C.extra >= 2 ? 1 : 0)); add('heavy', 1); add('special', 1 + (C.extra >= 3 ? 1 : 0));
     add('shield', cards.lattice ? 2 : 3); if (cards.lattice) add('lattice', 1 + (C.extra >= 4 ? 1 : 0));
     add('burn', 1); if (cards.ram) add('ram', 1);
-    add('drones', 1); add('jam', 1); add('scan', 1); add('patch', 1);
+    add('drones', 1); add('jam', 1); add('scan', 1); add('patch', 1); add('talk', 1);
     if (s.edits) applyEdits(cards, deck, s.edits, d, w);
     const relics = [];
     const plate = armor >= 9 ? 3 : armor >= 6 ? 2 : armor >= 3 ? 1 : 0;
@@ -166,6 +180,7 @@
     if (c.jam) t.push('one ship: hits −50%, shields drop, its charge, escape, repair, launch or shield fails');
     if (c.scan) t.push(`see their next moves; weak spots, guns +${c.weak} this turn; draw ${c.draw}`);
     if (c.heal) t.push(`repair ${c.heal} hull`);
+    if (c.calm) t.push(`her stress −${c.calm}; low enough (${HER.calmAt}), an affliction lifts`);
     if (c.weakTo) t.push(`guns +${c.weakTo} against it this turn`);
     if (c.heat) t.push(`heat +${c.heat}`);
     if (c.note) t.push(c.note);
@@ -173,7 +188,7 @@
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
   // ---------------- a run of fights with the workbench between them (the test page; the game will use its own items) ----------------
-  function newRun(ship) { return { ship: typeof ship === 'string' ? ship : JSON.parse(JSON.stringify(ship)), scrap: 0, mats: {}, edits: { add: [], mods: [], drop: [] }, offer: null, wins: 0, lost: 0, last: null }; }
+  function newRun(ship) { return { ship: typeof ship === 'string' ? ship : JSON.parse(JSON.stringify(ship)), scrap: 0, mats: {}, edits: { add: [], mods: [], drop: [] }, offer: null, wins: 0, lost: 0, last: null, stress: 0, trust: 50 }; }
   function runShip(run) {
     const b = JSON.parse(JSON.stringify(typeof run.ship === 'string' ? PRESETS[run.ship] || PRESETS.T1 : run.ship));
     b.edits = run.edits; return b;
@@ -194,6 +209,11 @@
       run.lost++; out.lostMats = Object.values(run.mats).reduce((a, b) => a + b, 0); run.mats = {};
       out.lostScrap = Math.ceil(run.scrap / 2); run.scrap -= out.lostScrap; run.offer = null;
     }
+    // her stress goes with her into the next fight (a win eases it a little; a mood ends with the fight)
+    out.stress0 = run.stress || 0;
+    const H = f.her || { stress: out.stress0, broke: 0, held: 0, out: false };
+    run.stress = Math.max(0, Math.min(HER.crisis - 1, H.stress - (f.result === 'won' ? HER.winEase : 0)));
+    out.stress = run.stress; out.broke = H.broke; out.held = H.held; out.out = H.out;
     run.last = out; return out;
   }
   function benchView(run) {
@@ -209,7 +229,8 @@
       offer = { fam: run.offer.fam, kind: run.offer.kind, name: c.name, text: cardText(c, { burnMul: S.burnMul, heatMax: S.heatMax }), cost: c.cost }; }
     const eng = skill(sh, 'engineering'), tech = (sh.her && sh.her.tech) || 0;
     return { scrap: run.scrap, mats: run.mats, wins: run.wins, lost: run.lost, size: S.deck.length, min: BENCH.minDeck, price: { drop: BENCH.drop, mod: BENCH.mod }, list, offer,
-      roll: { bonus: Math.floor(eng / 10 + tech / 20), q2: 14, q3: 22 }, last: run.last };
+      roll: { bonus: Math.floor(eng / 10 + tech / 20), q2: 14, q3: 22 }, last: run.last,
+      her: { stress: run.stress || 0, trust: run.trust == null ? 50 : run.trust, rest: HER.rest, restCost: HER.restCost, canRest: (run.stress || 0) > 0 && run.scrap >= HER.restCost } };
   }
   function benchDrop(run, k) {
     const v = benchView(run), c = v.list.find(x => x.k === k);
@@ -225,6 +246,12 @@
     const die = 1 + Math.floor(rnd() * 20), tot = die + v.roll.bonus, q = tot >= v.roll.q3 ? 3 : tot >= v.roll.q2 ? 2 : 1;
     run.mats[P.tag]--; run.scrap -= BENCH.mod; run.edits.mods.push({ k, p, q });
     return { ok: true, q, die, tot };
+  }
+  // time with her between fights: stress −30 for 2 scrap (the scrap buys the hours)
+  function benchRest(run) {
+    if (!(run.stress > 0)) return { ok: false, reason: 'She is calm.' };
+    if (run.scrap < HER.restCost) return { ok: false, reason: `Needs ${HER.restCost} scrap.` };
+    run.scrap -= HER.restCost; run.stress = Math.max(0, run.stress - HER.rest); return { ok: true, stress: run.stress };
   }
   function benchTake(run) { if (!run.offer) return { ok: false }; run.edits.add.push(run.offer); run.offer = null; return { ok: true }; }
   function benchSkip(run) { if (!run.offer) return { ok: false }; run.offer = null; run.scrap += 1; return { ok: true }; }
@@ -311,16 +338,20 @@
     const f = { r: (o.seed >>> 0) || 1, turn: 0, diff: FIGHT.diff[o.diff] ? o.diff : 'normal', tier, uid: 0, S, cards: S.cards,
       hm: D * tierMul(FIGHT.tierHull, tier), dm: D * tierMul(FIGHT.tierDmg, tier), leader: 0,
       you: { hull: S.hull, hullMax: S.hull, block: 0, blockNext: 0, heat: 0, overheat: false, energy: 0, dodge: 0, drones: 0, weak: 0, fired: false, spool: false, lastBlock: 0, burns: 0 },
+      her: { name: o.herName || 'Lyra', stress: Math.max(0, Math.min(99, +o.stress || 0)), trust: o.trust == null ? 50 : Math.max(0, Math.min(100, +o.trust)), mood: null, out: false, roll: null, broke: 0, held: 0 },
       foes: [], gone: [], killed: 0, fled: 0, draw: [], discard: [], hand: [], seen: false, log: [], result: null };
-    rng(f);
+    rng(f); f.hr = ((o.seed >>> 0) ^ 0x5bd1e995) >>> 0 || 3;
     const gk = GROUPS[o.group] ? o.group : weighted(f, groupsAt(tier), k => GROUPS[k].w);
     f.group = gk; f.groupName = GROUPS[gk].name; f.hm *= GROUPS[gk].mul || 1; f.dm *= GROUPS[gk].mul || 1;
-    f.cards = Object.assign({}, S.cards, { breach: breachCard(f) });
+    f.cards = Object.assign({}, S.cards, { breach: breachCard(f), panic: { name: 'Panic', cost: 1, exhaust: true, junk: true, panic: 8,
+      text: 'She is panicking. Play it: talk her through it (stress −8, the card is gone). Still in hand at the end of the turn: her stress +8.' } });
     const lead = o.trait !== undefined ? o.trait : (tier >= 4 && rng(f) < (tier >= 5 ? 0.75 : 0.4) ? weighted(f, Object.keys(TRAITS), () => 1) : null);
     for (const k of GROUPS[gk].foes) {
       const foe = addFoe(f, k, lead && FOES[k].main && !f.foes.some(x => x.trait) ? lead : null);
       if (foe.trait) f.leader = foe.id;
     }
+    if (o.mood && HER.moods[o.mood]) { f.her.mood = o.mood; if (o.mood === 'panic') f.discard.push('panic', 'panic'); }
+    if (o.out) f.her.out = true;
     f.draw = shuffle(f, (o.deck || S.deck).slice());
     startTurn(f);
     if (S.scanFirst) f.seen = true;
@@ -389,6 +420,57 @@
       f.hand.push(f.draw.pop());
     }
   }
+  // ---- her stress ----
+  function stressAdd(f, n, why) {
+    const h = f.her; if (!n || h.out) return;
+    h.stress = Math.max(0, Math.min(HER.crisis, h.stress + n));
+    if (n > 0 && h.stress >= HER.crisis) crisis(f, why);
+  }
+  function setMood(f, k) {
+    const h = f.her; h.mood = k;
+    if (k === 'panic') f.discard.push('panic', 'panic');
+  }
+  // the breaking point: a resolve roll, or out if she breaks a second time
+  // her rolls have their own stream: what we play never changes how she takes the breaking point
+  function herRng(f) { const g = { r: f.hr }; const x = rng(g); f.hr = g.r; return x; }
+  function crisis(f, why) {
+    const h = f.her;
+    if (h.mood && HER.moods[h.mood].aff) { h.out = true; h.mood = null; log(f, `${h.name} breaks down${why ? ' (' + why + ')' : ''}: she is out of this fight. Her cards are dead.`); return; }
+    const die = 1 + Math.floor(herRng(f) * 20), bonus = Math.floor(h.trust / 10), tot = die + bonus, ok = tot >= HER.dc;
+    h.roll = { die, bonus, tot, dc: HER.dc, ok };
+    const pool = ok ? ['steady', 'fierce'] : ['panic', 'stubborn', 'reckless'];
+    const k = pool[Math.floor(herRng(f) * pool.length)];
+    if (ok) h.held++; else h.broke++;
+    h.stress = ok ? HER.vir : HER.aff;
+    setMood(f, k);
+    log(f, `${h.name} at breaking point: resolve ${die}+${bonus} = ${tot} vs ${HER.dc}. ` + (ok ? `She holds: ${HER.moods[k].name.toLowerCase()}.` : `She breaks: ${HER.moods[k].name.toLowerCase()}.`));
+  }
+  // what the turn's hits will do to her: the hull lost and every big hit
+  function stressOf(f, inc) {
+    const hm = f.you.hullMax;
+    let n = Math.round(HER.hull * inc.hull / hm);
+    for (const h of inc.hits) if (h.left >= HER.big * hm) n += HER.bigS;
+    return n;
+  }
+  const herCost = f => f.her.mood === 'stubborn' ? 1 : 0;
+  // a mood acts at the start of the turn
+  function moodAct(f) {
+    const h = f.her, vis = f.foes.filter(x => !hidden(x));
+    if (h.mood === 'steady') {
+      const rank = foe => { const it = foe.intent; return foe.jammed ? -1 : it.k === 'charge' || it.k === 'emp' || it.k === 'latch' ? 1 : -1; };
+      const t = vis.slice().sort((a, b) => rank(b) - rank(a))[0];
+      if (t && rank(t) >= 0) { t.jammed = true; t.block = 0; dropGuard(f, t); log(f, `${h.name} jams ${t.name} on her own.`); }
+      else if (missilesNow(f)) { f.you.drones += 1; log(f, `${h.name} sends a drone at the missiles on her own.`); }
+    }
+    if (h.mood === 'reckless') {
+      const i = f.hand.findIndex(k => f.cards[k].her);
+      if (i >= 0) {
+        const k = f.hand[i], t = vis.length ? vis[Math.floor(rng(f) * vis.length)].id : null;
+        const r = play(f, i, t);
+        if (r.ok) log(f, `${h.name} plays ${f.cards[k].name.toLowerCase()} herself, without asking.`);
+      }
+    }
+  }
   function startTurn(f) {
     const y = f.you;
     f.turn++;
@@ -409,6 +491,7 @@
       }
     }
     drawCards(f, handN);
+    if (f.her.mood) moodAct(f);
   }
   function log(f, s) { f.log.push(s); if (f.log.length > 40) f.log.shift(); }
   const foeById = (f, id) => f.foes.find(x => x.id === id);
@@ -438,6 +521,7 @@
     if (!f.foes.includes(foe)) return;
     dropGuard(f, foe);
     f.foes = f.foes.filter(x => x !== foe); f.gone.push(foe); f.killed++;
+    if (!foe.junk) stressAdd(f, -(foe.main ? HER.kill : HER.killSmall));
     log(f, `${foe.name} breaks apart.`);
     if (!foe.junk) for (const x of f.foes) if (x.main || foe.main) x.rage = 1;   // a friend died: the next real hit is harder
     for (const x of f.foes) x.next = pickMove(f, x, x.intent);
@@ -450,7 +534,7 @@
   }
   const missilesNow = f => f.foes.some(x => x.intent && x.intent.hits.some(h => h.m));
   // what a gun card does per hit now (weak spots add, a burn lowers)
-  function gunDmg(f, C) { const base = C.dmg || C.all || 0; return Math.round((base + f.you.weak) * (f.you.dodge ? f.S.burnMul : 1)); }
+  function gunDmg(f, C) { const base = C.dmg || C.all || 0; return Math.round((base + f.you.weak) * (f.you.dodge ? f.S.burnMul : 1) * (f.her.mood === 'fierce' ? 1.1 : 1)); }
   const isGun = C => !!(C.heat != null && (C.dmg || C.all));
   // Can card i be played now (on target t, a foe id, when it aims)?
   function cardState(f, i, t) {
@@ -458,6 +542,8 @@
     if (!C) return { ok: false, reason: 'No card.' };
     if (f.result) return { ok: false, reason: 'The fight is over.' };
     const cost = costOf(f, k);
+    if (C.her && f.her.out) return { ok: false, reason: `${f.her.name} is out of the fight.` };
+    if (C.calm && (f.her.out || (f.her.stress < 10 && !f.her.mood))) return { ok: false, reason: f.her.out ? `${f.her.name} cannot hear you now.` : 'She is calm.' };
     if (f.you.energy < cost) return { ok: false, reason: 'Not enough energy.' };
     if (C.heal && f.you.hull >= f.you.hullMax) return { ok: false, reason: 'The hull is whole.' };
     if (C.dodge && f.you.fired) return { ok: false, reason: 'Not after firing: the guns are locked on.' };
@@ -469,7 +555,7 @@
     return { ok: true, aim: needsAim(f, k), cost };
   }
   const hidden = foe => !!(foe && foe.cloaked && !foe.seen);
-  const costOf = (f, k) => f.cards[k].dodge && f.S.freeBurn && !f.you.burns ? 0 : f.cards[k].cost;
+  const costOf = (f, k) => f.cards[k].dodge && f.S.freeBurn && !f.you.burns ? 0 : Math.max(0, f.cards[k].cost + (f.cards[k].her ? herCost(f) : 0));
   // does this card need a target right now (drones only when no missiles are coming)
   function needsAim(f, k) { const C = f.cards[k]; return C.aim === true || (C.aim === 'free' && !missilesNow(f)); }
   function play(f, i, t) {
@@ -508,7 +594,7 @@
         log(f, `${C.name}${crit ? ' (critical)' : ''}: ${tot} damage in all` + (C.strip ? ', their shields are down.' : '.'));
       }
     }
-    if (C.block) { if (C.keep) y.blockNext += C.block; y.block += C.block; log(f, `${C.name}: block ${y.block}${C.keep ? ', it holds next turn too' : ''}.`); }
+    if (C.block) { const b = Math.round(C.block * (f.her.mood === 'reckless' ? 0.75 : 1)); if (C.keep) y.blockNext += b; y.block += b; log(f, `${C.name}: block ${y.block}${C.keep ? ', it holds next turn too' : ''}.`); }
     if (C.dodge) { y.dodge = C.dodge; y.burns++; log(f, `${C.name}: their ${C.dodge > 1 ? C.dodge + ' biggest hits' : 'biggest hit'} will miss. Our guns are weaker now.`); }
     if (C.down) {
       if (!foe) { y.drones += C.down; log(f, 'Drones out: they will meet the missiles.'); }
@@ -519,6 +605,11 @@
     if (C.scan) { for (const x of f.foes) if (x.cloaked) { x.seen = true; log(f, `Scan: ${x.name} found in the dark.`); }
       f.seen = true; y.weak = C.weak; drawCards(f, C.draw); log(f, `Scan: their next moves are on the screen; weak spots, guns +${C.weak}.`); }
     if (C.heal) { const h = Math.min(C.heal, y.hullMax - y.hull); y.hull += h; log(f, `Patch: +${h} hull.`); }
+    if (C.calm || C.panic) {
+      const H = f.her; H.stress = Math.max(0, H.stress - (C.calm || C.panic));
+      if (H.mood && HER.moods[H.mood].aff && H.stress <= HER.calmAt) { log(f, `${H.name} steadies: no longer ${HER.moods[H.mood].name.toLowerCase()}.`); H.mood = null; f.draw = f.draw.filter(x => x !== 'panic'); f.discard = f.discard.filter(x => x !== 'panic'); }
+      else log(f, `${C.calm ? 'You talk to her' : 'You talk her through the panic'}: stress ${H.stress}.`);
+    }
     checkEnd(f);
     return { ok: true };
   }
@@ -551,6 +642,8 @@
       h.left = d; out.hull += d;
     }
     out.breach = f.hand.reduce((a, k) => a + (f.cards[k].breach || 0), 0); out.hull += out.breach;
+    out.stress = f.her.out ? 0 : stressOf(f, out) + 8 * f.hand.filter(k => k === 'panic').length
+      + f.foes.reduce((a, foe) => a + (!broken(f, foe, foe.intent) && foe.intent.k === 'emp' ? HER.emp : 0) + (!foe.jammed && foe.intent.k === 'latch' ? HER.latch : 0), 0);
     return out;
   }
   const broken = (f, foe, it) => foe.jammed || ((it.k === 'charge' || it.k === 'emp') && foe.taken >= breakAt(f)) || (it.k === 'fade' && foe.taken > 0);
@@ -570,6 +663,9 @@
     }
     if (inc.breach) log(f, `Hull breaches: ${inc.breach} to the hull.`);
     y.hull = Math.max(0, y.hull - inc.hull);
+    const pan = 8 * f.hand.filter(k => k === 'panic').length;
+    if (pan) log(f, `${f.her.name}'s panic grows: stress +${pan}.`);
+    stressAdd(f, stressOf(f, inc) + pan, 'the hits');
     for (const foe of f.foes.slice()) {
       const it = foe.intent;
       if (it.k === 'charge') {
@@ -586,12 +682,12 @@
       }
       if (it.k === 'emp') {
         if (broken(f, foe, it)) log(f, `${foe.name}: the EMP is broken.`);
-        else { y.emp = 1; log(f, `${foe.name}: EMP hits us. −1 energy and −1 card next turn.`); }
+        else { y.emp = 1; log(f, `${foe.name}: EMP hits us. −1 energy and −1 card next turn.`); stressAdd(f, HER.emp, 'the EMP'); }
       }
       if (it.k === 'blast') { f.foes = f.foes.filter(x => x !== foe); f.gone.push(foe); continue; }
       if (it.k === 'latch') {
         if (foe.jammed) { log(f, `${foe.name}: jammed, it cannot latch on.`); foe.next = pickMove(f, foe, null); }
-        else { f.foes = f.foes.filter(x => x !== foe); f.gone.push(foe); f.discard.push('breach', 'breach'); log(f, `${foe.name} latches on: two hull breaches in our deck.`); continue; }
+        else { f.foes = f.foes.filter(x => x !== foe); f.gone.push(foe); f.discard.push('breach', 'breach'); log(f, `${foe.name} latches on: two hull breaches in our deck.`); stressAdd(f, HER.latch, 'boarders on the hull'); continue; }
       }
       if (it.k === 'close') foe.close = true;
       if (it.k === 'ram') { foe.close = false; if (!inc.hits.some(h => h.foe === foe.id && h.fate === 'dodged')) { const r = hitFoe(f, foe, Math.round(4 * f.hm), { through: true }); log(f, `The ram costs ${foe.name} ${r.hull} too.`); } }
@@ -654,12 +750,14 @@
         broken: (foe.intent.k === 'charge' || foe.intent.k === 'emp' || foe.intent.k === 'fade' || foe.intent.k === 'latch' || foe.intent.k === 'flee' || foe.intent.fix || foe.intent.launch) && broken(f, foe, foe.intent),
         breakAt: foe.intent.k === 'charge' || foe.intent.k === 'emp' ? { need: breakAt(f), done: foe.taken } : null })),
       incoming: inc,
+      her: Object.assign({}, f.her, { crisis: HER.crisis, calmAt: HER.calmAt, gain: inc.stress, mood: f.her.mood ? Object.assign({ k: f.her.mood }, HER.moods[f.her.mood]) : null,
+        chance: Math.max(0, Math.min(100, Math.round(100 * (21 - (HER.dc - Math.floor(f.her.trust / 10))) / 20))) }),
       hand: f.hand.map((k, i) => Object.assign({ k, i }, f.cards[k], cardState(f, i), { cost: costOf(f, k) }, isGun(f.cards[k]) ? { now: gunDmg(f, f.cards[k]) } : {})),
       draw: f.draw.length, discard: f.discard.length, canSpool: !f.result && f.you.energy >= 2,
       log: f.log.slice(-7),
     };
   }
-  const api = { FIGHT, WEAPONS, CLASSES, PRESETS, GUNS, FOES, GROUPS, TRAITS, groupsAt, PROPS, BENCH, newRun, runShip, runAfter, benchView, benchDrop, benchMod, benchTake, benchSkip, shipDeck, randomShip, familyOf, newFight, play, endTurn, spool, incoming, view, moveText, cardState, needsAim, gunDmg, breakAt, tierMul };
+  const api = { FIGHT, HER, WEAPONS, CLASSES, PRESETS, GUNS, FOES, GROUPS, TRAITS, groupsAt, PROPS, BENCH, newRun, runShip, runAfter, benchView, benchDrop, benchMod, benchRest, benchTake, benchSkip, shipDeck, randomShip, familyOf, newFight, play, endTurn, spool, incoming, view, moveText, cardState, needsAim, gunDmg, breakAt, tierMul };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FX = api;
 })(typeof window !== 'undefined' ? window : globalThis);
