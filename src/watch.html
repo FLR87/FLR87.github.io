@@ -211,7 +211,10 @@ function addMsg(kind, text, t) {
   $('log').appendChild(d); $('log').scrollTop = 1e9;
   return d;
 }
+let lastNote = '';
 function note(text, act) {
+  if (!act && text === lastNote) return;
+  lastNote = text;
   const d = addMsg('sys', text);
   if (act) { const b = document.createElement('button'); b.textContent = 'Resume'; b.style.marginLeft = '6px'; b.onclick = () => { act(); b.remove(); }; d.appendChild(b); }
 }
@@ -437,7 +440,7 @@ async function elLoad() {   // your ElevenLabs voices into the voice list
   }
 }
 $('el-load').onclick = elLoad;
-$('el-key').addEventListener('change', () => { const k = $('el-key').value.trim(); if (k) { try { localStorage.setItem(EL_KEY, k); } catch (e) {} elLoad(); } });
+$('el-key').addEventListener('change', () => { const k = $('el-key').value.trim(); if (k && !/^sk_/.test(k)) { opts.el.err = 'this is not the key itself (the key starts with sk_): on elevenlabs.io open API Keys, press Create API Key and copy the long sk_… text it shows once'; $('el-key').value = ''; elFill(); return; } if (k) { try { localStorage.setItem(EL_KEY, k); } catch (e) {} elLoad(); } });
 $('el-model').addEventListener('change', () => { opts.el.model = $('el-model').value; saveOpts(); });
 function aiSave() {
   const k = $('ai-key').value.trim();
