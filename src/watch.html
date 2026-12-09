@@ -94,6 +94,9 @@
       <label>ElevenLabs key (voice, optional) <input id="el-key" type="password" autocomplete="off" placeholder="paste it to use your ElevenLabs voices"></label>
       <label>ElevenLabs model <select id="el-model"></select></label>
       <div class="row"><small id="el-info" style="flex:1"></small><button id="el-load">Load my voices</button></div>
+      <label>Voice on your PC (free) — address <input id="pc-url" placeholder="empty = off · e.g. http://localhost:7851" data-notr></label>
+      <label>PC voice name <input id="pc-voice" placeholder="as your voice server names it (e.g. female_01.wav)" data-notr></label>
+      <small>Any server with the OpenAI speech route /v1/audio/speech: AllTalk (XTTS), Chatterbox, KoboldCpp… It must allow this page (CORS).</small>
       <div class="row"><label><input type="checkbox" id="ai-adult"> 18+ (adult content)</label><button id="ai-reset" style="margin-left:auto">Use the game's</button><button id="ai-close">Done</button></div>
       <small>The key stays in this browser only (the same place the game keeps it), never in a save.</small>
     </div>
@@ -140,7 +143,7 @@ for (const p of Companion.PRESET_LIST) {
   sources.push({ id: 'preset:' + p.key, label: p.label, who: { character: ch, memory: { keyMemories: ch.keyMemories || '', facts: [] }, settings: base,
     rel: { stage: ch.startStage || 'friends', mood: 'calm' } } });
 }
-const opts = Object.assign({ who: sources[0].id, lang: '', ai: {}, el: { model: Companion.ELEVEN.models[0][0], voices: [] }, stage: '', pace: 'normal', look: 'normal', onPause: true, voiceOn: false, voice: '', subsOn: true, shift: 0 }, ls.get(OPTS_KEY, {}));
+const opts = Object.assign({ who: sources[0].id, lang: '', ai: {}, el: { model: Companion.ELEVEN.models[0][0], voices: [] }, pc: { url: '', voice: '' }, stage: '', pace: 'normal', look: 'normal', onPause: true, voiceOn: false, voice: '', subsOn: true, shift: 0 }, ls.get(OPTS_KEY, {}));
 $('who-sel').innerHTML = sources.map(x => `<option value="${esc(x.id)}" data-notr>${esc(x.label)}</option>`).join('');
 if (sources.some(x => x.id === opts.who)) $('who-sel').value = opts.who;
 $('lang').value = opts.lang || ''; $('stage').value = opts.stage || ''; $('pace').value = opts.pace; $('look').value = opts.look || 'normal'; $('on-pause').checked = opts.onPause; $('voice-on').checked = opts.voiceOn; $('subs-on').checked = opts.subsOn; $('shift').value = opts.shift;
@@ -327,12 +330,13 @@ function loadVoices() {
   const group = (label, list) => list.length ? `<optgroup label="${esc(label)}">` + list.map(x => `<option value="${esc(x.name)}" data-notr>${esc(x.name)}</option>`).join('') + '</optgroup>' : '';
   const own = (opts.el && opts.el.voices) || [], std = ls.raw(EL_KEY) ? Companion.ELEVEN.standard.filter(([id]) => !own.some(x => x.id === id)).map(([id, name, gender]) => ({ id, name, gender })) : [];
   const el = own.concat(std), elSorted = el.slice().sort((a, b) => ((a.gender === (man ? 'male' : 'female')) ? 0 : 1) - ((b.gender === (man ? 'male' : 'female')) ? 0 : 1));
-  $('voice').innerHTML = (elSorted.length ? '<optgroup label="ElevenLabs">' + elSorted.map(x => `<option value="el:${esc(x.id)}" data-notr>${esc(x.name)}${x.gender ? ' · ' + esc(x.gender) : ''}</option>`).join('') + '</optgroup>' : '') +
+  const pc = opts.pc && opts.pc.url ? `<optgroup label="Your PC (free)"><option value="pc:" data-notr>${esc(opts.pc.voice || 'default voice')} · ${esc(opts.pc.url)}</option></optgroup>` : '';
+  $('voice').innerHTML = pc + (elSorted.length ? '<optgroup label="ElevenLabs">' + elSorted.map(x => `<option value="el:${esc(x.id)}" data-notr>${esc(x.name)}${x.gender ? ' · ' + esc(x.gender) : ''}</option>`).join('') + '</optgroup>' : '') +
     `<optgroup label="Natural, through OpenRouter (~$0.001 a line; will not swear)">` +
     orList.map(n => `<option value="or:${n}" data-notr>${n}${V.women.includes(n) ? ' · female' : V.men.includes(n) ? ' · male' : ''}</option>`).join('') + '</optgroup>' +
     group('Browser: this language', mine) + group('Browser: multilingual', multi) + group('Browser: other voices', rest);
   const keep = opts.voice && [...$('voice').options].some(o => o.value === opts.voice);
-  $('voice').value = keep ? opts.voice : elSorted.length ? 'el:' + elSorted[0].id : ls.raw(KEY_KEY) || !(mine[0] || multi[0]) ? 'or:' + orList[0] : (mine[0] || multi[0]).name;
+  $('voice').value = keep ? opts.voice : pc ? 'pc:' : elSorted.length ? 'el:' + elSorted[0].id : ls.raw(KEY_KEY) || !(mine[0] || multi[0]) ? 'or:' + orList[0] : (mine[0] || multi[0]).name;
 }
 loadVoices();
 if (synth) synth.onvoiceschanged = loadVoices;
@@ -353,6 +357,14 @@ function browserSay(text) {   // the fallback: the best browser voice for this l
 }
 async function speak(text) {
   if (!$('voice-on').checked) return;
+  if ($('voice').value.startsWith('pc:')) {
+    try {
+      const res = await Companion.pcVoice({ url: opts.pc.url }).speak(text, { voice: opts.pc.voice, lang: Watch.langCode((who().settings || {}).lang) });
+      if (!res) return;
+      queue.push({ mp3: res.audio }); if (queue.length === 1) queuedAt = Date.now();
+    } catch (e) { note('Voice: ' + e.message); browserSay(text); }
+    return;
+  }
   if ($('voice').value.startsWith('el:')) {
     try {
       const res = await Companion.elevenVoice({ key: ls.raw(EL_KEY) || '' }).speak(text, { voice: $('voice').value.slice(3), model: opts.el.model, lang: (who().settings || {}).lang });
@@ -455,6 +467,7 @@ function aiFill() {
   $('ai-model').value = st.model || '';
   $('ai-app').value = L.app; $('ai-url').value = st.localUrl || ''; $('ai-url').placeholder = Companion.LOCAL.apps[L.app].url; $('ai-lmodel').value = st.localModel || '';
   $('ai-adult').checked = !!st.adult;
+  $('pc-url').value = (opts.pc && opts.pc.url) || ''; $('pc-voice').value = (opts.pc && opts.pc.voice) || '';
   $('ai-or').hidden = $('ai-prov').value !== 'openrouter'; $('ai-pc').hidden = !$('ai-or').hidden;
 }
 $('el-model').innerHTML = Companion.ELEVEN.models.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('');
@@ -483,6 +496,13 @@ async function elLoad() {   // your ElevenLabs voices into the voice list
 $('el-load').onclick = elLoad;
 $('el-key').addEventListener('change', () => { const k = $('el-key').value.trim(); if (k && !/^sk_/.test(k)) { opts.el.err = 'this is not the key itself (the key starts with sk_): on elevenlabs.io open API Keys, press Create API Key and copy the long sk_… text it shows once'; $('el-key').value = ''; elFill(); return; } if (k) { try { localStorage.setItem(EL_KEY, k); } catch (e) {} elLoad(); } });
 $('el-model').addEventListener('change', () => { opts.el.model = $('el-model').value; saveOpts(); });
+for (const id of ['pc-url', 'pc-voice']) $(id).addEventListener('change', () => {
+  const had = opts.pc && opts.pc.url;
+  opts.pc = { url: $('pc-url').value.trim(), voice: $('pc-voice').value.trim() };
+  saveOpts();
+  if (opts.pc.url && !had) { opts.voice = 'pc:'; ls.set(OPTS_KEY, opts); }
+  loadVoices();
+});
 function aiSave() {
   const k = $('ai-key').value.trim();
   if (k && !/^sk-or-/.test(k)) { $('ai-key').value = ''; note(/^sk_/.test(k) ? 'This is an ElevenLabs key: it goes into «ElevenLabs key» below. The OpenRouter key starts with sk-or-.' : 'This is not an OpenRouter key: it starts with sk-or- (openrouter.ai → Keys).'); return; }

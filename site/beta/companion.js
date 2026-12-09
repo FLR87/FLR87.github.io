@@ -1664,6 +1664,31 @@
       },
     };
   }
+  // A voice on the player's own PC: any server with the OpenAI speech route (POST /v1/audio/speech) — AllTalk (XTTS),
+  // a Chatterbox / openedai-speech server, KoboldCpp. Free, reads what it is given (swearing too); *actions* are dropped.
+  const PCVOICE = { url: 'http://localhost:7851', path: '/v1/audio/speech', model: 'tts-1', format: 'wav' };
+  function pcVoiceBody(text, o = {}) {
+    const words = String(text || '').replace(/\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!/[\p{L}\p{N}]/u.test(words)) return null;
+    const b = { model: o.model || PCVOICE.model, input: words, voice: String(o.voice || '').trim() || 'nova', response_format: PCVOICE.format };
+    if (o.lang) b.language = o.lang;
+    return b;
+  }
+  function pcVoice({ url }) {
+    const base = fixUrl(url, PCVOICE.url);
+    return {
+      base,
+      async speak(text, o = {}) {
+        const body = pcVoiceBody(text, o);
+        if (!body) return null;
+        let r;
+        try { r = await fetch(base + PCVOICE.path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+        catch (e) { throw new Error(`the voice server on your PC does not answer at ${base} (is it running? does it allow this page — CORS?)`); }
+        if (!r.ok) { let m = `voice server error ${r.status}`; try { m += ': ' + (await r.text()).slice(0, 200); } catch (e) {} throw new Error(m); }
+        return { audio: await r.arrayBuffer(), chars: body.input.length, ok: true };
+      },
+    };
+  }
   // The audio model may answer instead of reading (owner 09.12: on swearing it said «I can't assist with that»):
   // what it said must match what was asked, or the clip is not played.
   function voiceRead(text, transcript) {
@@ -2190,7 +2215,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG, chatTone,
     defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, temperamentText, STAGE_GUIDE, compSex, captainSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, VOICE, voiceMessages, parseVoiceSse, openRouterVoice, voiceRead, ELEVEN, elevenText, elevenBody, elevenVoice, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, EYES, eyesPrompt, parseEyes, eyesOk, picLine, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, VOICE, voiceMessages, parseVoiceSse, openRouterVoice, voiceRead, ELEVEN, elevenText, elevenBody, elevenVoice, PCVOICE, pcVoiceBody, pcVoice, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, EYES, eyesPrompt, parseEyes, eyesOk, picLine, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

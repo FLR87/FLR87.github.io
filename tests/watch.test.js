@@ -180,6 +180,13 @@ test('eyes: code safety on a frame — a minor is never kept, an explicit frame 
   assert.strictEqual(W.frameOf(C, 'I cannot see', true).drop, 'unread');
 });
 
+test('PC voice: the OpenAI speech route, words only (swearing kept), nothing to say → no call', () => {
+  const b = C.pcVoiceBody('*сміється* Бля, ну й кошик.', { voice: 'female_01.wav', lang: 'uk' });
+  assert.deepStrictEqual(b, { model: 'tts-1', input: 'Бля, ну й кошик.', voice: 'female_01.wav', response_format: 'wav', language: 'uk' });
+  assert.strictEqual(C.pcVoiceBody('*киває*', {}), null);
+  assert.strictEqual(C.pcVoice({ url: 'localhost:7851/' }).base, 'http://localhost:7851');
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {
