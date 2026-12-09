@@ -141,6 +141,16 @@ test('voice: a clip that answers instead of reading is refused (it would not swe
   assert.strictEqual(C.voiceRead('*сміється* Ну й кошик. Він що, справді дихає?', '*сміється* Ну й кошик. Він що, справді дихає?'), true);
 });
 
+test('ElevenLabs: the text goes as written (swearing too); v3 turns *actions* into tags, the others drop them', () => {
+  const v3 = C.elevenBody('*сміється* Бля, ну й кошик.', { model: 'eleven_v3' });
+  assert.strictEqual(v3.text, '[сміється] Бля, ну й кошик.');
+  const v2 = C.elevenBody('*сміється* Бля, ну й кошик.', { model: 'eleven_multilingual_v2', lang: 'Ukrainian' });
+  assert.strictEqual(v2.text, 'Бля, ну й кошик.');
+  assert.strictEqual(v2.language_code, undefined);
+  assert.strictEqual(C.elevenBody('Ну.', { model: 'eleven_flash_v2_5', lang: 'Ukrainian' }).language_code, 'uk');
+  assert.strictEqual(C.elevenBody('*киває*', { model: 'eleven_v3' }), null);   // nothing to say aloud
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

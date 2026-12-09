@@ -6129,7 +6129,7 @@ I18N.add('uk', {"Leave {#n}": "Лишити {#n}", "just enough room": "рівн
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.19.4.355';      // game build, shown in-game and in the file name
+  const BUILD = '0.19.4.356';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -15494,6 +15494,45 @@ I18N.add('uk', {"Leave {#n}": "Лишити {#n}", "just enough room": "рівн
     }
     return out;
   }
+  // Watch page (09.12, owner: the OpenRouter voices will not swear): ElevenLabs reads the text as written.
+  // The key lives in the browser only (localStorage), never in a save. v3 performs *actions* as audio tags, the others drop them.
+  const ELEVEN = { api: 'https://api.elevenlabs.io/v1', format: 'mp3_44100_128',
+    models: [['eleven_multilingual_v2', 'Multilingual v2: the most natural'], ['eleven_v3', 'v3: most expressive (*actions* as emotions)'], ['eleven_flash_v2_5', 'Flash v2.5: fast, half the credits']],
+    langCode: { ukrainian: 'uk', russian: 'ru', english: 'en' } };
+  function elevenText(text, model) {
+    const t = String(text || '');
+    if (model === 'eleven_v3') return t.replace(/\*([^*]+)\*/g, (m, a) => ' [' + a.trim().slice(0, 40) + '] ').replace(/\s+/g, ' ').trim();
+    return t.replace(/\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function elevenBody(text, o) {
+    o = o || {};
+    const model = o.model || ELEVEN.models[0][0], words = elevenText(text, model);
+    if (!words || !/[\p{L}\p{N}]/u.test(words.replace(/\[[^\]]*\]/g, ''))) return null;
+    const lc = ELEVEN.langCode[String(o.lang || '').toLowerCase()];
+    return Object.assign({ text: words, model_id: model, voice_settings: { stability: model === 'eleven_v3' ? 0.5 : 0.45, similarity_boost: 0.8, style: 0.25, use_speaker_boost: true } },
+      lc && model === 'eleven_flash_v2_5' ? { language_code: lc } : {});
+  }
+  function elevenVoice({ key }) {
+    const head = () => ({ 'xi-api-key': key, 'Content-Type': 'application/json' });
+    const fail = async r => { let m = `ElevenLabs error ${r.status}`; try { const j = await r.json(); const d = j.detail; m += ': ' + (d && (d.message || d.status) || JSON.stringify(j)); } catch (e) {} return new Error(m); };
+    return {
+      async voices() {
+        if (!key) throw new Error('No ElevenLabs key set.');
+        const r = await fetch(ELEVEN.api + '/voices', { headers: head() });
+        if (!r.ok) throw await fail(r);
+        const j = await r.json();
+        return (j.voices || []).map(v => ({ id: v.voice_id, name: v.name, gender: (v.labels && v.labels.gender) || '', accent: (v.labels && v.labels.accent) || '' }));
+      },
+      async speak(text, o) {
+        if (!key) throw new Error('No ElevenLabs key set.');
+        const body = elevenBody(text, o);
+        if (!body) return null;
+        const r = await fetch(`${ELEVEN.api}/text-to-speech/${encodeURIComponent(o.voice)}?output_format=${ELEVEN.format}`, { method: 'POST', headers: head(), body: JSON.stringify(body) });
+        if (!r.ok) throw await fail(r);
+        return { audio: await r.arrayBuffer(), chars: body.text.length, ok: true };
+      },
+    };
+  }
   // The audio model may answer instead of reading (owner 09.12: on swearing it said «I can't assist with that»):
   // what it said must match what was asked, or the clip is not played.
   function voiceRead(text, transcript) {
@@ -16020,7 +16059,7 @@ I18N.add('uk', {"Leave {#n}": "Лишити {#n}", "just enough room": "рівн
     MOODS, HINTS, REL_KEYS, LIMITS, CFG, chatTone,
     defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, temperamentText, STAGE_GUIDE, compSex, captainSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, VOICE, voiceMessages, parseVoiceSse, openRouterVoice, voiceRead, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, EYES, eyesPrompt, parseEyes, eyesOk, picLine, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, VOICE, voiceMessages, parseVoiceSse, openRouterVoice, voiceRead, ELEVEN, elevenText, elevenBody, elevenVoice, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, EYES, eyesPrompt, parseEyes, eyesOk, picLine, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

@@ -88,6 +88,9 @@
         <label>Address <input id="ai-url" placeholder="http://localhost:5001" data-notr></label>
         <label>Model <input id="ai-lmodel" placeholder="(the one loaded)" data-notr></label>
       </div>
+      <label>ElevenLabs key (voice, optional) <input id="el-key" type="password" autocomplete="off" placeholder="paste it to use your ElevenLabs voices"></label>
+      <label>ElevenLabs model <select id="el-model"></select></label>
+      <small id="el-info"></small>
       <div class="row"><label><input type="checkbox" id="ai-adult"> 18+ (adult content)</label><button id="ai-reset" style="margin-left:auto">Use the game's</button><button id="ai-close">Done</button></div>
       <small>The key stays in this browser only (the same place the game keeps it), never in a save.</small>
     </div>
@@ -111,7 +114,7 @@
 const $ = id => document.getElementById(id);
 const v = $('v');
 const OPTS_KEY = 'spacedream.watch.opts', SESS_KEY = 'spacedream.watch';
-const KEY_KEY = 'spacedream.apikey', LTOKEN_KEY = 'spacedream.localtoken';
+const KEY_KEY = 'spacedream.apikey', LTOKEN_KEY = 'spacedream.localtoken', EL_KEY = 'spacedream.elevenkey';
 const SAVES = [['spacedream-beta.save', 'Beta game'], ['spacedream.save', 'Game']];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = s => esc(s).replace(/\*([^*\n]+)\*/g, '<i>*$1*</i>');
@@ -134,7 +137,7 @@ for (const p of Companion.PRESET_LIST) {
   sources.push({ id: 'preset:' + p.key, label: p.label, who: { character: ch, memory: { keyMemories: ch.keyMemories || '', facts: [] }, settings: base,
     rel: { stage: ch.startStage || 'friends', mood: 'calm' } } });
 }
-const opts = Object.assign({ who: sources[0].id, lang: '', ai: {}, pace: 'normal', onPause: true, voiceOn: false, voice: '', subsOn: true, shift: 0 }, ls.get(OPTS_KEY, {}));
+const opts = Object.assign({ who: sources[0].id, lang: '', ai: {}, el: { model: Companion.ELEVEN.models[0][0], voices: [] }, pace: 'normal', onPause: true, voiceOn: false, voice: '', subsOn: true, shift: 0 }, ls.get(OPTS_KEY, {}));
 $('who-sel').innerHTML = sources.map(x => `<option value="${esc(x.id)}" data-notr>${esc(x.label)}</option>`).join('');
 if (sources.some(x => x.id === opts.who)) $('who-sel').value = opts.who;
 $('lang').value = opts.lang || ''; $('pace').value = opts.pace; $('on-pause').checked = opts.onPause; $('voice-on').checked = opts.voiceOn; $('subs-on').checked = opts.subsOn; $('shift').value = opts.shift;
@@ -217,7 +220,7 @@ function bubble(text) {
   $('bubble').innerHTML = fmt(text); $('bubble').classList.add('on');
   clearTimeout(bubbleT); bubbleT = setTimeout(() => $('bubble').classList.remove('on'), 9000);
 }
-function showCost() { $('cost').textContent = sess && sess.cost ? '$' + sess.cost.toFixed(3) : ''; }
+function showCost() { $('cost').textContent = sess ? [sess.cost ? '$' + sess.cost.toFixed(3) : '', sess.elChars ? sess.elChars + ' ElevenLabs chars' : ''].filter(Boolean).join(' · ') : ''; }
 
 // ---------- talking ----------
 const filmT = () => (v.currentTime || 0) - (Number($('shift').value) || 0);   // the subtitle clock
@@ -279,11 +282,13 @@ function loadVoices() {
   const man = Companion.compSex(who().character) === 'man', V = Companion.VOICE;
   const orList = (man ? V.men.concat(V.women) : V.women.concat(V.men)).concat(V.other);
   const group = (label, list) => list.length ? `<optgroup label="${esc(label)}">` + list.map(x => `<option value="${esc(x.name)}" data-notr>${esc(x.name)}</option>`).join('') + '</optgroup>' : '';
-  $('voice').innerHTML = `<optgroup label="Natural, through OpenRouter (~$0.001 a line)">` +
+  const el = (opts.el && opts.el.voices) || [], elSorted = el.slice().sort((a, b) => ((a.gender === (man ? 'male' : 'female')) ? 0 : 1) - ((b.gender === (man ? 'male' : 'female')) ? 0 : 1));
+  $('voice').innerHTML = (elSorted.length ? '<optgroup label="ElevenLabs: your voices">' + elSorted.map(x => `<option value="el:${esc(x.id)}" data-notr>${esc(x.name)}${x.gender ? ' · ' + esc(x.gender) : ''}</option>`).join('') + '</optgroup>' : '') +
+    `<optgroup label="Natural, through OpenRouter (~$0.001 a line; will not swear)">` +
     orList.map(n => `<option value="or:${n}" data-notr>${n}${V.women.includes(n) ? ' · female' : V.men.includes(n) ? ' · male' : ''}</option>`).join('') + '</optgroup>' +
     group('Browser: this language', mine) + group('Browser: multilingual', multi) + group('Browser: other voices', rest);
   const keep = opts.voice && [...$('voice').options].some(o => o.value === opts.voice);
-  $('voice').value = keep ? opts.voice : ls.raw(KEY_KEY) || !(mine[0] || multi[0]) ? 'or:' + orList[0] : (mine[0] || multi[0]).name;
+  $('voice').value = keep ? opts.voice : elSorted.length ? 'el:' + elSorted[0].id : ls.raw(KEY_KEY) || !(mine[0] || multi[0]) ? 'or:' + orList[0] : (mine[0] || multi[0]).name;
 }
 loadVoices();
 if (synth) synth.onvoiceschanged = loadVoices;
@@ -297,8 +302,22 @@ $('voice-test').onclick = e => {   // hear the voice now, whatever the film does
   $('voice-on').checked = on;
 };
 function audio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; }
+function browserSay(text) {   // the fallback: the best browser voice for this language
+  const words = Watch.speechOf(text), code = Watch.langCode((who().settings || {}).lang);
+  const b = voices.find(x => /natural|online/i.test(x.name) && x.lang.toLowerCase().startsWith(code)) || voices.find(x => x.lang.toLowerCase().startsWith(code)) || voices[0];
+  if (words && synth && b) { queue.push({ words, voice: b }); if (queue.length === 1) queuedAt = Date.now(); }
+}
 async function speak(text) {
   if (!$('voice-on').checked) return;
+  if ($('voice').value.startsWith('el:')) {
+    try {
+      const res = await Companion.elevenVoice({ key: ls.raw(EL_KEY) || '' }).speak(text, { voice: $('voice').value.slice(3), model: opts.el.model, lang: (who().settings || {}).lang });
+      if (!res) return;
+      if (sess) { sess.elChars = (sess.elChars || 0) + res.chars; showCost(); }
+      queue.push({ mp3: res.audio }); if (queue.length === 1) queuedAt = Date.now();
+    } catch (e) { note('Voice: ' + e.message); browserSay(text); }
+    return;
+  }
   if (!isOr()) {
     const words = Watch.speechOf(text);
     if (words && synth) { queue.push({ words }); if (queue.length === 1) queuedAt = Date.now(); }
@@ -329,6 +348,13 @@ function voiceTick() {
   if (!v.paused && !Watch.gapAt(cues, filmT()) && Date.now() - queuedAt < 8000) return;   // wait for a pause in the dialogue (8 s at most)
   const item = queue.shift(), done = () => { speaking = false; v.volume = vol; queuedAt = Date.now(); };
   speaking = true; vol = v.volume; v.volume = vol * 0.35;
+  if (item.mp3) {
+    audio().decodeAudioData(item.mp3.slice(0)).then(buf => {
+      const src = audio().createBufferSource();
+      src.buffer = buf; src.connect(audio().destination); src.onended = done; src.start();
+    }).catch(done);
+    return;
+  }
   if (item.pcm) {
     const src = audio().createBufferSource();
     src.buffer = pcmBuffer(item.pcm, item.rate); src.connect(audio().destination); src.onended = done; src.start();
@@ -386,6 +412,25 @@ function aiFill() {
   $('ai-adult').checked = !!st.adult;
   $('ai-or').hidden = $('ai-prov').value !== 'openrouter'; $('ai-pc').hidden = !$('ai-or').hidden;
 }
+$('el-model').innerHTML = Companion.ELEVEN.models.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('');
+function elFill() {
+  $('el-key').value = ''; $('el-key').placeholder = ls.raw(EL_KEY) ? 'saved (type to replace)' : 'paste it to use your ElevenLabs voices';
+  $('el-model').value = opts.el.model;
+  $('el-info').textContent = opts.el.voices.length ? `${opts.el.voices.length} ElevenLabs voices in the voice list.` : ls.raw(EL_KEY) ? '' : 'Free tier: about 10 000 characters a month.';
+}
+async function elLoad() {   // your ElevenLabs voices into the voice list
+  if (!ls.raw(EL_KEY)) return;
+  $('el-info').textContent = 'Loading your voices…';
+  try {
+    opts.el.voices = await Companion.elevenVoice({ key: ls.raw(EL_KEY) }).voices();
+    saveOpts(); loadVoices();
+    const first = opts.el.voices.length && $('voice').querySelector('option[value^="el:"]');
+    if (first && !$('voice').value.startsWith('el:')) { $('voice').value = first.value; saveOpts(); }
+    elFill();
+  } catch (e) { $('el-info').textContent = e.message; }
+}
+$('el-key').addEventListener('change', () => { const k = $('el-key').value.trim(); if (k) { try { localStorage.setItem(EL_KEY, k); } catch (e) {} elLoad(); } });
+$('el-model').addEventListener('change', () => { opts.el.model = $('el-model').value; saveOpts(); });
 function aiSave() {
   const k = $('ai-key').value.trim();
   if (k) { try { localStorage.setItem(KEY_KEY, k); } catch (e) {} }
@@ -397,7 +442,7 @@ $('ai-adult').addEventListener('change', () => {
   if ($('ai-adult').checked && !confirm('18+ content: confirm that you are an adult (18 or older).')) { $('ai-adult').checked = false; return; }
   opts.ai = Object.assign({}, opts.ai, { adult: $('ai-adult').checked }); saveOpts(); showWho();
 });
-$('ai-open').onclick = () => { $('aibox').hidden = !$('aibox').hidden; if (!$('aibox').hidden) aiFill(); };
+$('ai-open').onclick = () => { $('aibox').hidden = !$('aibox').hidden; if (!$('aibox').hidden) { aiFill(); elFill(); } };
 $('ai-close').onclick = () => { $('aibox').hidden = true; };
 $('ai-reset').onclick = () => { opts.ai = {}; saveOpts(); aiFill(); showWho(); };
 let modelsAsked = false;
@@ -410,7 +455,8 @@ $('ai-model').addEventListener('focus', async () => {   // OpenRouter's model li
 });
 function aiReady() { const st = who().settings || {}; return st.provider === 'kobold' || (st.provider === 'openrouter' && st.model && ls.raw(KEY_KEY)); }
 showWho(); hint();
-if (!aiReady()) { $('aibox').hidden = false; aiFill(); note('Set up the AI first (⚙ AI): an OpenRouter key and a model, or your PC.'); }
+if (ls.raw(EL_KEY) && !opts.el.voices.length) elLoad();
+if (!aiReady()) { $('aibox').hidden = false; aiFill(); elFill(); note('Set up the AI first (⚙ AI): an OpenRouter key and a model, or your PC.'); }
 if (!sources.some(x => x.id.startsWith('save:'))) note('No saved game here: pick a ready companion. The AI settings come from the game on this site.');
 </script>
 </body>
