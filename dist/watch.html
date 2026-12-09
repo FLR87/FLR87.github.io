@@ -105,7 +105,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.19.4.358';      // game build, shown in-game and in the file name
+  const BUILD = '0.19.4.359';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -10543,7 +10543,7 @@ document.addEventListener('fullscreenchange', () => {
 function aiFill() {
   const st = who().settings || {}, L = Companion.localOf(st);
   $('ai-prov').value = st.provider === 'kobold' ? 'kobold' : 'openrouter';
-  $('ai-key').value = ''; $('ai-key').placeholder = ls.raw(KEY_KEY) ? 'saved (type to replace)' : 'sk-or-…';
+  $('ai-key').value = ''; $('ai-key').placeholder = ls.raw(KEY_KEY) ? 'saved …' + ls.raw(KEY_KEY).slice(-4) + (/^sk-or-/.test(ls.raw(KEY_KEY)) ? '' : ' (not an OpenRouter key! paste the sk-or-… one)') + ' (type to replace)' : 'sk-or-…';
   $('ai-model').value = st.model || '';
   $('ai-app').value = L.app; $('ai-url').value = st.localUrl || ''; $('ai-url').placeholder = Companion.LOCAL.apps[L.app].url; $('ai-lmodel').value = st.localModel || '';
   $('ai-adult').checked = !!st.adult;
@@ -10551,7 +10551,7 @@ function aiFill() {
 }
 $('el-model').innerHTML = Companion.ELEVEN.models.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('');
 function elFill() {
-  $('el-key').value = ''; $('el-key').placeholder = ls.raw(EL_KEY) ? 'saved (type to replace)' : 'paste it to use your ElevenLabs voices';
+  $('el-key').value = ''; $('el-key').placeholder = ls.raw(EL_KEY) ? 'saved …' + ls.raw(EL_KEY).slice(-4) + ' (type to replace)' : 'paste it to use your ElevenLabs voices';
   $('el-model').value = opts.el.model;
   $('el-info').textContent = opts.el.err ? 'Your voices: ' + opts.el.err + ' (the standard ElevenLabs voices are in the list anyway)' : opts.el.voices.length ? `${opts.el.voices.length} of your voices + the standard ones are in the voice list.` : ls.raw(EL_KEY) ? 'The standard ElevenLabs voices are in the voice list.' : 'Free tier: about 10 000 characters a month.';
 }
@@ -10577,6 +10577,7 @@ $('el-key').addEventListener('change', () => { const k = $('el-key').value.trim(
 $('el-model').addEventListener('change', () => { opts.el.model = $('el-model').value; saveOpts(); });
 function aiSave() {
   const k = $('ai-key').value.trim();
+  if (k && !/^sk-or-/.test(k)) { $('ai-key').value = ''; note(/^sk_/.test(k) ? 'This is an ElevenLabs key: it goes into «ElevenLabs key» below. The OpenRouter key starts with sk-or-.' : 'This is not an OpenRouter key: it starts with sk-or- (openrouter.ai → Keys).'); return; }
   if (k) { try { localStorage.setItem(KEY_KEY, k); } catch (e) {} }
   opts.ai = Object.assign({}, opts.ai, { provider: $('ai-prov').value, model: $('ai-model').value.trim(), localApp: $('ai-app').value, localUrl: $('ai-url').value.trim(), localModel: $('ai-lmodel').value.trim() });
   saveOpts(); aiFill(); showWho(); loadVoices();
