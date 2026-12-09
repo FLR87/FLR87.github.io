@@ -105,6 +105,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
 
 ## Known issues / to watch
+- **Loot with a full hold (owner 09.12):** after a fight (and boarding), what does not fit is left behind automatically («No room aboard: left behind …»); the player cannot choose what to take and what to drop (e.g. keep Electronics, leave Scrap). Wanted: a pick-up screen — take / leave per find, drop something from the hold to make room. Must hold for the card fight too (step 3c, loot → cards); one shared «what to take» step for fights, wrecks and sorties.
 - **The late game** — fixed in 0.17.5b (see History). Still: every bot stops at class IV (the Cruiser, 28 000, is not bought while it saves for the dream), and the longest stretch with nothing new is ~5 h late in the game (levels capped, nothing left to buy): later content.
 - **Hard (sim 0.17.5):** the auto-fight bot loses 27 % on hard and stays at class II by 13 h; the owner's target is up to ~50 % depending on the player's own choices, so the bot is a floor, not the measure.
 - 0.11.0 moved every rock: an older save loses what was mined and scanned (the ship waits at the station, a journal notice says why). Balance of the bigger sector to watch in play: more rocks per sector (9-20, was 6-9), far fields cost up to ~30 fuel one way.
