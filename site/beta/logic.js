@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.19.2.345';      // game build, shown in-game and in the file name
+  const BUILD = '0.19.3.346';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1559,6 +1559,7 @@
       bench: items(state).filter(x => x.owner !== 'her').map(x => ({ id: x.id, name: itemName(x), qty: x.qty, tags: itemTagsOf(x), rarity: itemRarity(x), owner: x.owner })) };
   }
   const TRADE = { makes: 0.8, needs: 1.25, stock: [3, 8], rareStock: [1, 2], restock: 600, giftSell: 0.5,
+    always: { synthcloth: [1, 3] },   // 0.19.3: a little plain cloth at every station (dearer where it is not made): the workbench is never stuck
     quality: [0.6, 0.8, 1, 1.3, 1.7] };
   const OLD_COND = c => 0.3 + 0.7 * Math.max(0, Math.min(100, c)) / 100;   // the price of a pre-0.15.3 condition, for migration
   // A station's type comes from the seed: the home sector is always a mining station, so 0.5 runs stay as they were.
@@ -6921,6 +6922,7 @@
         if (D.rarity >= 2 && type !== 'hub' && r() < 0.5) continue;   // rare goods are not always in
         left['mat.' + k] = a + Math.floor(r() * (b - a + 1));
       }
+      for (const [k, [a, b]] of Object.entries(TRADE.always)) if (!left['mat.' + k]) left['mat.' + k] = a + Math.floor(r() * (b - a + 1));   // drawn after: the old stock is unchanged
       st = state.stock[key] = { delivery, left };
     }
     return st;

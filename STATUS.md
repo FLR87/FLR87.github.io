@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.19.2.345** · a thing's picture as a reference for her outfit pictures; craft from a picture; show her a picture (📎) + the album; stable = 0.18.6.319 · 2026-12-09
+Build: **0.19.3.346** · cloth at every station; a thing's picture as a reference; craft from a picture; show her a picture (📎) + the album; stable = 0.18.6.319 · 2026-12-09
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.19.3 — a little cloth at every station (2026-12-09)
+- Owner's beta: no fabric anywhere near home (the home station is always mining; agri / hub stations can be 3-4 jumps away). `TRADE.always` { synthcloth: [1, 3] }: every station keeps 1-3 rolls of synthetic fabric (dearer where it is not made: `demand` 1 vs 0.8). Silk and lace stay at agri / hub stations. Drawn after the old stock, so other goods are unchanged. Tests: logic 283.
 
 ## 0.19.2 — a thing's own picture as a reference (2026-12-09)
 - A worn thing made from a picture carries its album id in `outfitLook` parts (`pic`; a modest stand-in never does). When her outfit picture is drawn, UI `lookRefs` adds up to 2 such pictures from the album (explicit ones only with 18+ drawn locally) after her own reference; the prompt says picture 1 is her, pictures 2-3 only clothing (copy cut, colour, fabric, details; ignore any person in them), and the thing's line ends «exactly as in picture N».

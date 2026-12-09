@@ -1511,7 +1511,7 @@ test('0.6.1: each station sells what it makes; stock is fixed per delivery and r
   const s = SD.newGame(5); s.credits = 5000;
   dockAt(s, sectorOfType(s, 'tech'));
   const v = SD.marketView(s);
-  assert.ok(v.goods.length && v.goods.every(g => SD.STATIONS.tech.makes.includes(g.def.split('.')[1])), 'a tech station sells tech goods');
+  assert.ok(v.goods.length && v.goods.every(g => SD.STATIONS.tech.makes.concat(Object.keys(SD.TRADE.always)).includes(g.def.split('.')[1])), 'a tech station sells tech goods');
   assert.deepStrictEqual(SD.marketView(SD.deserialize(SD.serialize(s))).goods.map(g => [g.def, g.left]), v.goods.map(g => [g.def, g.left]), 'a reload changes nothing');
   const g = v.goods[0];
   const r = SD.buyGoods(s, g.def, g.left);
@@ -5400,6 +5400,19 @@ test('0.19.2: a worn thing made from a picture names it in her look (its album i
   const lace = SD.addItem(s, 'craft.lingerie', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, rarity: 1, value: 40, name: 'Lace', tags: SD.CRAFT.cats.lingerie.tags.concat(['handmade']), named: true, pic: { id: 'sh1123456789abcdef', desc: 'Lace.' } });
   s.wardrobe.her = {}; s.wardrobe.her.underwear = lace.id;
   assert.ok(SD.outfitLook(s).parts.every(p => !p.pic), 'an explicit thing drawn modest sends no picture');
+});
+
+test('0.19.3: every station sells a little synthetic fabric, dearer than where it is made; other goods are as before', () => {
+  for (let sd = 1; sd < 40; sd++) {
+    const s = SD.newGame(sd);
+    const g = SD.marketView(s).goods.find(x => x.def === 'mat.synthcloth');
+    assert.ok(g && g.left >= 1 && g.left <= 3, 'home (mining) station sells cloth');
+    assert.ok(SD.marketView(s).goods.some(x => x.def === 'mat.scrap'));
+  }
+  const s = SD.newGame(3); let agri = null;
+  for (let k = 1; k < 12 && agri == null; k++) if (SD.stationType(s, k) === 'agri') agri = k;
+  const home = SD.buyPrice(s, 'mat.synthcloth'); s.sector = agri; s.stock = {};
+  assert.ok(SD.buyPrice(s, 'mat.synthcloth') < home, 'cheaper at an agri station');
 });
 
 for (const [name, fn] of tests) {
