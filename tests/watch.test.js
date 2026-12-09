@@ -113,6 +113,26 @@ test('speech reads the words, not the *actions*; language codes', () => {
   assert.strictEqual(W.langCode('Klingon'), 'en');
 });
 
+test('voice: the words are read word for word, *actions* become a manner, never read', () => {
+  const m = C.voiceMessages('*laughs* Look at him. *whispers*', { lang: 'Ukrainian', sex: 'woman' });
+  assert.strictEqual(m[1].content, '<read>Look at him.</read>');
+  assert.ok(/only read aloud, word for word/.test(m[0].content));
+  assert.ok(/manner \(do not read these words\): laughs; whispers/.test(m[0].content));
+  assert.ok(/a warm young woman/.test(m[0].content) && /in Ukrainian/.test(m[0].content));
+  assert.ok(/a warm young man/.test(C.voiceMessages('Hi.', { sex: 'man' })[0].content));
+  assert.strictEqual(C.voiceMessages('*nods*'), null);   // nothing to say aloud
+});
+test('voice: the streamed answer gives pcm chunks, the transcript and the cost', () => {
+  const sse = 'data: {"choices":[{"delta":{"audio":{"transcript":"Hi","data":"AAAA"}}}]}\n\n' +
+    'data: {"choices":[{"delta":{"audio":{"transcript":" there","data":"BBBB"}}}]}\n\n' +
+    'data: {"choices":[],"usage":{"cost":0.0004}}\n\ndata: [DONE]\n';
+  const r = C.parseVoiceSse(sse);
+  assert.deepStrictEqual(r.chunks, ['AAAA', 'BBBB']);
+  assert.strictEqual(r.transcript, 'Hi there');
+  assert.strictEqual(r.cost, 0.0004);
+  assert.throws(() => C.parseVoiceSse('data: {"error":{"message":"no credits"}}\n'), /no credits/);
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

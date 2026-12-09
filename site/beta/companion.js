@@ -1589,6 +1589,52 @@
       },
     };
   }
+  // Watch page (09.12, owner: «a real, pleasant, feminine voice, not a robot»): speech through OpenRouter's audio model.
+  // A chat model with audio output used as a voice: it reads the text word for word; *actions* become hints, never read.
+  const VOICE = { model: 'openai/gpt-audio-mini', rate: 24000,
+    women: ['marin', 'coral', 'shimmer', 'sage', 'nova'], men: ['cedar', 'ash', 'verse', 'echo', 'onyx'], other: ['alloy', 'ballad', 'fable'] };
+  function voiceMessages(text, o) {
+    o = o || {};
+    const words = String(text || '').replace(/\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').trim();
+    const acts = (String(text || '').match(/\*([^*]+)\*/g) || []).map(a => a.slice(1, -1).trim()).filter(Boolean).slice(0, 3);
+    const who = o.sex === 'man' ? 'a warm young man' : 'a warm young woman';
+    const sys = 'You are a text-to-speech voice. You never answer, comment or add words: you only read aloud, word for word, the text between <read> and </read>' +
+      (o.lang ? ` (it is in ${o.lang})` : '') + `. Voice: ${who} with a light playful smile, natural and unhurried, like talking to a close friend on the couch during a film.` +
+      (acts.length ? ` Perform it with this manner (do not read these words): ${acts.join('; ')}.` : '');
+    return words ? [{ role: 'system', content: sys }, { role: 'user', content: '<read>' + words + '</read>' }] : null;
+  }
+  // The streamed answer (SSE) → base64 pcm16 chunks, the transcript and the cost.
+  function parseVoiceSse(raw) {
+    const out = { chunks: [], transcript: '', cost: 0 };
+    for (const line of String(raw || '').split('\n')) {
+      if (!line.startsWith('data: ') || line.includes('[DONE]')) continue;
+      let j; try { j = JSON.parse(line.slice(6)); } catch (e) { continue; }
+      if (j.error) throw new Error('OpenRouter voice: ' + (j.error.message || 'error'));
+      if (j.usage) out.cost = Number(j.usage.cost) || out.cost;
+      for (const c of j.choices || []) {
+        const a = (c.delta && c.delta.audio) || {};
+        if (a.transcript) out.transcript += a.transcript;
+        if (a.data) out.chunks.push(a.data);
+      }
+    }
+    return out;
+  }
+  function openRouterVoice({ key }) {
+    return {
+      async speak(text, o) {
+        if (!key) throw new Error('No OpenRouter API key set.');
+        const messages = voiceMessages(text, o);
+        if (!messages) return null;
+        const r = await fetch(OPENROUTER + '/chat/completions', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'X-Title': 'SpaceDream' },
+          body: JSON.stringify({ model: VOICE.model, modalities: ['text', 'audio'], audio: { voice: (o && o.voice) || 'marin', format: 'pcm16' }, stream: true, messages, usage: { include: true } }),
+        });
+        if (!r.ok) throw await readError(r, 'OpenRouter voice');
+        return Object.assign(parseVoiceSse(await r.text()), { rate: VOICE.rate });
+      },
+    };
+  }
   // 0.15.1: the companion's AI on the player's own PC — any server that speaks the OpenAI chat format.
   // `cors` says what the app needs before a page from the web may talk to it (the usual cause of «not reachable»).
   const LOCAL = {
@@ -2092,7 +2138,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG, chatTone,
     defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, temperamentText, STAGE_GUIDE, compSex, captainSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, EYES, eyesPrompt, parseEyes, eyesOk, picLine, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, VOICE, voiceMessages, parseVoiceSse, openRouterVoice, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, EYES, eyesPrompt, parseEyes, eyesOk, picLine, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

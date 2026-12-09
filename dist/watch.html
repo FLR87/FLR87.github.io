@@ -61,7 +61,7 @@
     <label>Speaks <select id="lang"><option value="">as in the game</option><option value="Ukrainian">Ukrainian</option><option value="Russian">Russian</option><option value="English">English</option></select></label>
     <label>Talks <select id="pace"><option value="quiet">only when asked</option><option value="rare">rarely</option><option value="normal" selected>sometimes</option><option value="often">often</option></select></label>
     <label><input type="checkbox" id="on-pause" checked> on pause</label>
-    <label><input type="checkbox" id="voice-on"> voice <select id="voice"></select></label>
+    <label><input type="checkbox" id="voice-on"> voice <select id="voice"></select><button id="voice-test" title="Listen">▶</button></label>
     <label><input type="checkbox" id="subs-on" checked> subtitles</label>
     <label>shift, s <input type="number" id="shift" step="0.5" value="0"></label>
     <button id="ai-open">⚙ AI</button>
@@ -102,7 +102,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.19.4.353';      // game build, shown in-game and in the file name
+  const BUILD = '0.19.4.354';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -9437,6 +9437,52 @@
       },
     };
   }
+  // Watch page (09.12, owner: «a real, pleasant, feminine voice, not a robot»): speech through OpenRouter's audio model.
+  // A chat model with audio output used as a voice: it reads the text word for word; *actions* become hints, never read.
+  const VOICE = { model: 'openai/gpt-audio-mini', rate: 24000,
+    women: ['marin', 'coral', 'shimmer', 'sage', 'nova'], men: ['cedar', 'ash', 'verse', 'echo', 'onyx'], other: ['alloy', 'ballad', 'fable'] };
+  function voiceMessages(text, o) {
+    o = o || {};
+    const words = String(text || '').replace(/\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').trim();
+    const acts = (String(text || '').match(/\*([^*]+)\*/g) || []).map(a => a.slice(1, -1).trim()).filter(Boolean).slice(0, 3);
+    const who = o.sex === 'man' ? 'a warm young man' : 'a warm young woman';
+    const sys = 'You are a text-to-speech voice. You never answer, comment or add words: you only read aloud, word for word, the text between <read> and </read>' +
+      (o.lang ? ` (it is in ${o.lang})` : '') + `. Voice: ${who} with a light playful smile, natural and unhurried, like talking to a close friend on the couch during a film.` +
+      (acts.length ? ` Perform it with this manner (do not read these words): ${acts.join('; ')}.` : '');
+    return words ? [{ role: 'system', content: sys }, { role: 'user', content: '<read>' + words + '</read>' }] : null;
+  }
+  // The streamed answer (SSE) → base64 pcm16 chunks, the transcript and the cost.
+  function parseVoiceSse(raw) {
+    const out = { chunks: [], transcript: '', cost: 0 };
+    for (const line of String(raw || '').split('\n')) {
+      if (!line.startsWith('data: ') || line.includes('[DONE]')) continue;
+      let j; try { j = JSON.parse(line.slice(6)); } catch (e) { continue; }
+      if (j.error) throw new Error('OpenRouter voice: ' + (j.error.message || 'error'));
+      if (j.usage) out.cost = Number(j.usage.cost) || out.cost;
+      for (const c of j.choices || []) {
+        const a = (c.delta && c.delta.audio) || {};
+        if (a.transcript) out.transcript += a.transcript;
+        if (a.data) out.chunks.push(a.data);
+      }
+    }
+    return out;
+  }
+  function openRouterVoice({ key }) {
+    return {
+      async speak(text, o) {
+        if (!key) throw new Error('No OpenRouter API key set.');
+        const messages = voiceMessages(text, o);
+        if (!messages) return null;
+        const r = await fetch(OPENROUTER + '/chat/completions', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'X-Title': 'SpaceDream' },
+          body: JSON.stringify({ model: VOICE.model, modalities: ['text', 'audio'], audio: { voice: (o && o.voice) || 'marin', format: 'pcm16' }, stream: true, messages, usage: { include: true } }),
+        });
+        if (!r.ok) throw await readError(r, 'OpenRouter voice');
+        return Object.assign(parseVoiceSse(await r.text()), { rate: VOICE.rate });
+      },
+    };
+  }
   // 0.15.1: the companion's AI on the player's own PC — any server that speaks the OpenAI chat format.
   // `cors` says what the app needs before a page from the web may talk to it (the usual cause of «not reachable»).
   const LOCAL = {
@@ -9940,7 +9986,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG, chatTone,
     defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, temperamentText, STAGE_GUIDE, compSex, captainSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, EYES, eyesPrompt, parseEyes, eyesOk, picLine, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, VOICE, voiceMessages, parseVoiceSse, openRouterVoice, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, EYES, eyesPrompt, parseEyes, eyesOk, picLine, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;
@@ -10299,39 +10345,76 @@ function send() {
 $('send').onclick = send;
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
 
-// ---------- voice: browser speech, only in the film's quiet moments (the film is turned down while she speaks) ----------
+// ---------- voice: OpenRouter's natural voices (paid, ~$0.001 a line) or the browser's own; only in the film's quiet moments ----------
+// (the film is turned down while she speaks)
 const synth = window.speechSynthesis;
-let voices = [], queue = [], speaking = false, queuedAt = 0, vol = 1;
-// every voice, grouped: the speaking language first, then the multilingual ones (Edge: they read any language), then the rest
+let voices = [], queue = [], speaking = false, queuedAt = 0, vol = 1, actx = null;
+const isOr = () => $('voice').value.startsWith('or:');
 function loadVoices() {
-  if (!synth) return;
-  const code = Watch.langCode((who().settings || {}).lang), all = synth.getVoices();
+  const code = Watch.langCode((who().settings || {}).lang), all = synth ? synth.getVoices() : [];
   const nat = x => /natural|online/i.test(x.name) ? 0 : 1, byNat = (a, b) => nat(a) - nat(b) || a.name.localeCompare(b.name);
   const mine = all.filter(x => (x.lang || '').toLowerCase().startsWith(code)).sort(byNat);
   const multi = all.filter(x => !mine.includes(x) && /multilingual/i.test(x.name)).sort(byNat);
   const rest = all.filter(x => !mine.includes(x) && !multi.includes(x)).sort(byNat);
   voices = mine.concat(multi, rest);
+  const man = Companion.compSex(who().character) === 'man', V = Companion.VOICE;
+  const orList = (man ? V.men.concat(V.women) : V.women.concat(V.men)).concat(V.other);
   const group = (label, list) => list.length ? `<optgroup label="${esc(label)}">` + list.map(x => `<option value="${esc(x.name)}" data-notr>${esc(x.name)}</option>`).join('') + '</optgroup>' : '';
-  $('voice').innerHTML = voices.length ? group('This language', mine) + group('Multilingual: read any language', multi) + group('Other voices', rest) : '<option value="">no voices in this browser</option>';
-  const keep = voices.find(x => x.name === opts.voice);
-  $('voice').value = keep ? keep.name : (mine[0] || multi[0] || voices[0] || {}).name || '';
+  $('voice').innerHTML = `<optgroup label="Natural, through OpenRouter (~$0.001 a line)">` +
+    orList.map(n => `<option value="or:${n}" data-notr>${n}${V.women.includes(n) ? ' · female' : V.men.includes(n) ? ' · male' : ''}</option>`).join('') + '</optgroup>' +
+    group('Browser: this language', mine) + group('Browser: multilingual', multi) + group('Browser: other voices', rest);
+  const keep = opts.voice && [...$('voice').options].some(o => o.value === opts.voice);
+  $('voice').value = keep ? opts.voice : ls.raw(KEY_KEY) || !(mine[0] || multi[0]) ? 'or:' + orList[0] : (mine[0] || multi[0]).name;
 }
-if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
+loadVoices();
+if (synth) synth.onvoiceschanged = loadVoices;
 $('who-sel').addEventListener('change', loadVoices); $('lang').addEventListener('change', loadVoices);
-function speak(text) {
-  if (!$('voice-on').checked || !synth) return;
-  const words = Watch.speechOf(text);
-  if (words) { queue.push(words); if (queue.length === 1) queuedAt = Date.now(); }
+$('voice-on').addEventListener('change', () => { if ($('voice-on').checked) audio(); });
+const SAMPLE = { uk: 'Привіт! *усміхається* Ось так я звучу. Ну що, дивимось?', ru: 'Привет! *улыбается* Вот так я звучу. Ну что, смотрим?', en: 'Hi! *smiles* This is how I sound. Shall we watch?' };
+$('voice-test').onclick = e => {   // hear the voice now, whatever the film does
+  e.preventDefault(); audio();
+  const on = $('voice-on').checked; $('voice-on').checked = true;
+  speak(SAMPLE[Watch.langCode((who().settings || {}).lang)] || SAMPLE.en).then(() => { queuedAt = 0; });
+  $('voice-on').checked = on;
+};
+function audio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; }
+async function speak(text) {
+  if (!$('voice-on').checked) return;
+  if (!isOr()) {
+    const words = Watch.speechOf(text);
+    if (words && synth) { queue.push({ words }); if (queue.length === 1) queuedAt = Date.now(); }
+    return;
+  }
+  const w = who(), st = w.settings || {};
+  try {
+    const res = await Companion.openRouterVoice({ key: ls.raw(KEY_KEY) || '' }).speak(text, { voice: $('voice').value.slice(3), lang: st.lang, sex: Companion.compSex(w.character) });
+    if (!res || !res.chunks.length) return;
+    if (sess) { sess.cost += res.cost || 0; showCost(); }
+    queue.push({ pcm: res.chunks, rate: res.rate }); if (queue.length === 1) queuedAt = Date.now();
+  } catch (e) { note('Voice: ' + e.message); }
+}
+function pcmBuffer(chunks, rate) {   // base64 pcm16 mono → an AudioBuffer
+  const bytes = chunks.map(c => Uint8Array.from(atob(c), ch => ch.charCodeAt(0)));
+  const n = bytes.reduce((a, b) => a + (b.length >> 1), 0), buf = audio().createBuffer(1, n, rate), out = buf.getChannelData(0);
+  let k = 0;
+  for (const b of bytes) { const d = new DataView(b.buffer); for (let i = 0; i + 1 < b.length; i += 2) out[k++] = d.getInt16(i, true) / 32768; }
+  return buf;
 }
 function voiceTick() {
-  if (speaking || !queue.length || !synth) return;
+  if (speaking || !queue.length) return;
   if (!v.paused && !Watch.gapAt(cues, filmT()) && Date.now() - queuedAt < 8000) return;   // wait for a pause in the dialogue (8 s at most)
-  const u = new SpeechSynthesisUtterance(queue.shift());
+  const item = queue.shift(), done = () => { speaking = false; v.volume = vol; queuedAt = Date.now(); };
+  speaking = true; vol = v.volume; v.volume = vol * 0.35;
+  if (item.pcm) {
+    const src = audio().createBufferSource();
+    src.buffer = pcmBuffer(item.pcm, item.rate); src.connect(audio().destination); src.onended = done; src.start();
+    return;
+  }
+  const u = new SpeechSynthesisUtterance(item.words);
   const pick = voices.find(x => x.name === $('voice').value) || voices[0];
   if (pick) { u.voice = pick; u.lang = /multilingual/i.test(pick.name) ? Watch.langCode((who().settings || {}).lang) : pick.lang; }
   u.rate = 1.05;
-  speaking = true; vol = v.volume; v.volume = vol * 0.35;
-  u.onend = u.onerror = () => { speaking = false; v.volume = vol; queuedAt = Date.now(); };
+  u.onend = u.onerror = done;
   synth.speak(u);
 }
 
