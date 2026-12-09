@@ -76,3 +76,11 @@ const fightOut = fightPage.replace('/*FIGHT*/', () => fs.readFileSync(path.join(
 fs.writeFileSync(path.join(__dirname, 'dist/fight.html'), fightOut);
 fs.writeFileSync(path.join(fs.existsSync(stable) ? path.join(site, 'beta') : site, 'fight.html'), fightOut);
 console.log('fight test: dist/fight.html, site/' + (fs.existsSync(stable) ? 'beta/' : '') + 'fight.html');
+// 0.19 (side page): watch a film together with the companion (src/watch.js + src/watch.html). It reads the game save, never writes it.
+const watchPage = fs.readFileSync(path.join(__dirname, 'src/watch.html'), 'utf8');
+for (const ph of ['/*LOGIC*/', '/*COMPANION*/', '/*WATCH*/']) if (!watchPage.includes(ph)) throw new Error('watch placeholder missing ' + ph);
+const watchOut = watchPage.replace('/*LOGIC*/', () => logicStamped).replace('/*COMPANION*/', () => companion)
+  .replace('/*WATCH*/', () => fs.readFileSync(path.join(__dirname, 'src/watch.js'), 'utf8'));
+fs.writeFileSync(path.join(__dirname, 'dist/watch.html'), watchOut);
+fs.writeFileSync(path.join(fs.existsSync(stable) ? path.join(site, 'beta') : site, 'watch.html'), watchOut);
+console.log('watch together: dist/watch.html, site/' + (fs.existsSync(stable) ? 'beta/' : '') + 'watch.html');

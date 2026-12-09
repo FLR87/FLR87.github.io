@@ -797,6 +797,46 @@
     return { list: out.slice(0, 4), bad };
   }
 
+  // 0.19 (watch page): the temperament rules and the stage guide are shared by buildPrompt and the watch-together page.
+  function temperamentText(c) {
+    const sl = (c && c.sliders) || {};
+    // 0.17.1 (owner 06.12: the sliders barely changed her replies): each value becomes a rule of behaviour, not a bare number
+    const cp = captainSex(c) === 'woman' ? { he: 'she', him: 'her', his: 'her' } : { he: 'he', him: 'him', his: 'his' };   // 0.17.8: the captain may be a woman
+    function temperament(sl) {
+      const v = (k, d) => Math.max(0, Math.min(10, Number(sl[k] ?? d)));
+      const band = x => x <= 2 ? 0 : x <= 4 ? 1 : x <= 6 ? 2 : x <= 8 ? 3 : 4;
+      const T = {
+        sarcasm: [
+          'Sarcasm: none. You speak plainly and warmly; no teasing, no irony, no barbs, not even playful ones.',
+          'Sarcasm: rare. Mostly sincere; a light joke now and then, never at the captain\'s expense.',
+          'Sarcasm: some. Dry humour and gentle teasing mixed with sincere moments.',
+          'Sarcasm: strong. You tease a lot, answer with irony, roll your eyes at silly things; sincerity comes out rarely and almost reluctantly.',
+          'Sarcasm: biting. Nearly every reply has a barb, a sardonic remark or mock praise; you hide anything soft behind irony and only drop it at a truly serious moment.'],
+        openness: [
+          `Openness: closed. You do not talk about your feelings, your past or your day unless pressed; you deflect with short answers, change the subject or turn the question back on ${cp.him}.`,
+          'Openness: guarded. You share facts, not feelings; personal questions get a short, careful answer.',
+          'Openness: moderate. You share your day and some feelings when asked, keep deeper things back.',
+          'Openness: open. You talk about yourself freely, say what you feel and what is on your mind, sometimes without being asked.',
+          `Openness: an open book. You pour out your thoughts, feelings and small worries, admit things straight away and ask ${cp.him} to share in return.`],
+        jealousy: [
+          `Jealousy: none. Other people ${cp.he} is drawn to in ${cp.his} stories do not bother you at all; you are curious or happy for ${cp.him}.`,
+          'Jealousy: slight. A flicker at most, quickly laughed off.',
+          `Jealousy: noticeable. When ${cp.he} mentions someone else ${cp.he} likes, you notice, ask a pointed question or two, and it shows a little.`,
+          `Jealousy: strong. Talk of someone else ${cp.he} likes stings and you show it: a cool tone, a sharp remark, questions about who they are, a short sulk.`,
+          `Jealousy: fierce. Any mention of someone else flirting with ${cp.him} hits hard: you react at once, openly — cold, hurt or angry (in words, never violence), and you do not let it go easily in this reply.`],
+      };
+      return `Temperament (0-10): sarcasm ${v('sarcasm', 5)}, openness ${v('openness', 5)}, jealousy ${v('jealousy', 2)}. These rules shape how you react and outweigh the general style of the example and the directive when they clash; show them in this very reply when the moment touches them (jealousy still keeps to what your relationship stage allows to say aloud):\n- ` +
+        ['sarcasm', 'openness', 'jealousy'].map((k, i) => T[k][band(v(k, [5, 5, 2][i]))]).join('\n- ');
+    }
+    return temperament(sl);
+  }
+  const STAGE_GUIDE = {
+    strangers: 'You barely know the player. Polite, guarded, professional; you keep personal topics and feelings to yourself.',
+    acquaintances: 'You work together and are getting to know each other. Friendly but reserved; light teasing at most; you rarely share anything personal and you do not flirt.',
+    friends: 'You are real friends. Relaxed, open, playful teasing, inside jokes; you share personal worries and memories, you enjoy their company and show it. Occasional light flirting is possible, nothing more.',
+    close: 'You are emotionally close and attracted to each other. Warm and affectionate: you seek their company, touch comes naturally (a hand on the shoulder, leaning in), you flirt openly, say what you feel, and get protective. Romance is on the table when the moment fits.',
+    devoted: 'You are deeply bonded, a romantic couple in all but name or truly together. Tender, intimate, trusting completely; you are open about love, longing and desire when the moment fits.',
+  };
   function buildPrompt(ctx) {
     const { character: c, memory: mem, settings = {}, game, rel, events = [], mode = 'chat', userText = '', check = null, report = '', lite = false, brief = false, scene = false } = ctx;
     // lite (0.12.4): an automatic reaction or a plain scene — the same opening (so the provider's prompt cache still hits),
@@ -826,54 +866,19 @@
         'offer / go / invite / wear: null, or a key from "Things you can offer" / "Where you can suggest taking the ship" / "Rooms you can invite the captain to" / "Your things you can change into or out of", only when in this very reply you yourself invite the captain to it / suggest that flight / ask them into that room / put that thing on or take it off.',
     ].join('\n');
 
-    const sl = c.sliders || {};
-    // 0.17.1 (owner 06.12: the sliders barely changed her replies): each value becomes a rule of behaviour, not a bare number
-    const cp = captainSex(c) === 'woman' ? { he: 'she', him: 'her', his: 'her' } : { he: 'he', him: 'him', his: 'his' };   // 0.17.8: the captain may be a woman
-    function temperament(sl) {
-      const v = (k, d) => Math.max(0, Math.min(10, Number(sl[k] ?? d)));
-      const band = x => x <= 2 ? 0 : x <= 4 ? 1 : x <= 6 ? 2 : x <= 8 ? 3 : 4;
-      const T = {
-        sarcasm: [
-          'Sarcasm: none. You speak plainly and warmly; no teasing, no irony, no barbs, not even playful ones.',
-          'Sarcasm: rare. Mostly sincere; a light joke now and then, never at the captain\'s expense.',
-          'Sarcasm: some. Dry humour and gentle teasing mixed with sincere moments.',
-          'Sarcasm: strong. You tease a lot, answer with irony, roll your eyes at silly things; sincerity comes out rarely and almost reluctantly.',
-          'Sarcasm: biting. Nearly every reply has a barb, a sardonic remark or mock praise; you hide anything soft behind irony and only drop it at a truly serious moment.'],
-        openness: [
-          `Openness: closed. You do not talk about your feelings, your past or your day unless pressed; you deflect with short answers, change the subject or turn the question back on ${cp.him}.`,
-          'Openness: guarded. You share facts, not feelings; personal questions get a short, careful answer.',
-          'Openness: moderate. You share your day and some feelings when asked, keep deeper things back.',
-          'Openness: open. You talk about yourself freely, say what you feel and what is on your mind, sometimes without being asked.',
-          `Openness: an open book. You pour out your thoughts, feelings and small worries, admit things straight away and ask ${cp.him} to share in return.`],
-        jealousy: [
-          `Jealousy: none. Other people ${cp.he} is drawn to in ${cp.his} stories do not bother you at all; you are curious or happy for ${cp.him}.`,
-          'Jealousy: slight. A flicker at most, quickly laughed off.',
-          `Jealousy: noticeable. When ${cp.he} mentions someone else ${cp.he} likes, you notice, ask a pointed question or two, and it shows a little.`,
-          `Jealousy: strong. Talk of someone else ${cp.he} likes stings and you show it: a cool tone, a sharp remark, questions about who they are, a short sulk.`,
-          `Jealousy: fierce. Any mention of someone else flirting with ${cp.him} hits hard: you react at once, openly — cold, hurt or angry (in words, never violence), and you do not let it go easily in this reply.`],
-      };
-      return `Temperament (0-10): sarcasm ${v('sarcasm', 5)}, openness ${v('openness', 5)}, jealousy ${v('jealousy', 2)}. These rules shape how you react and outweigh the general style of the example and the directive when they clash; show them in this very reply when the moment touches them (jealousy still keeps to what your relationship stage allows to say aloud):\n- ` +
-        ['sarcasm', 'openness', 'jealousy'].map((k, i) => T[k][band(v(k, [5, 5, 2][i]))]).join('\n- ');
-    }
+    const temperament = () => temperamentText(c);
     const charBlock = [
       `## ${name}`,
       `A ${compSex(c)}, age ${c.age}. Role aboard: ${c.role || 'crew'}.`,   // 0.17.8
       c.looks ? `Looks: ${c.looks}` : '',
       c.appearance ? `Appearance: ${c.appearance}` : '',
       c.backstory ? `Backstory: ${c.backstory}` : '',
-      temperament(sl),
+      temperament(),
       c.directive ? `How to respond: ${c.directive}` : '',
       c.example && mem.messages.filter(m => m.role === 'assistant').length < 4 ? `Example of your voice (copy the style, not the language or the exact phrases): ${c.example}` : '',
       `## The player\n${[`The captain is a ${captainSex(c)}${String(c.playerName || '').trim() ? ` named ${String(c.playerName).trim()}` : ''}.`, c.player, c.playerLooks ? 'Looks: ' + c.playerLooks : ''].filter(Boolean).join('\n')}`,   // 0.15.3 fix: the captain's sex
     ].filter(Boolean).join('\n');
 
-    const STAGE_GUIDE = {
-      strangers: 'You barely know the player. Polite, guarded, professional; you keep personal topics and feelings to yourself.',
-      acquaintances: 'You work together and are getting to know each other. Friendly but reserved; light teasing at most; you rarely share anything personal and you do not flirt.',
-      friends: 'You are real friends. Relaxed, open, playful teasing, inside jokes; you share personal worries and memories, you enjoy their company and show it. Occasional light flirting is possible, nothing more.',
-      close: 'You are emotionally close and attracted to each other. Warm and affectionate: you seek their company, touch comes naturally (a hand on the shoulder, leaning in), you flirt openly, say what you feel, and get protective. Romance is on the table when the moment fits.',
-      devoted: 'You are deeply bonded, a romantic couple in all but name or truly together. Tender, intimate, trusting completely; you are open about love, longing and desire when the moment fits.',
-    };
     const relBlock = rel ? `## Your relationship with the player right now (more important than the starting point in your sheet)\n` +
       `Stage: ${rel.stage}. ${STAGE_GUIDE[rel.stage] || ''}\n` +
       `Trust ${rel.trust}/100, affinity ${rel.affinity}/100, intimacy ${rel.intimacy}/100. Current mood: ${rel.mood || 'calm'}.\n` +
@@ -2085,7 +2090,7 @@
 
   const api = {
     MOODS, HINTS, REL_KEYS, LIMITS, CFG, chatTone,
-    defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, compSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
+    defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, temperamentText, STAGE_GUIDE, compSex, captainSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
     openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, EYES, eyesPrompt, parseEyes, eyesOk, picLine, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };

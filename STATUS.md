@@ -121,6 +121,7 @@ Commit and `git push` to main. GitHub Actions runs `node tests/logic.test.js`, `
 node tests/logic.test.js      # logic tests (232)
 node tests/companion.test.js  # companion + contract tests (96)
 node tests/i18n.test.js       # translation engine + dictionaries (13)
+node tests/watch.test.js      # the watch-together page's rules (11)
 node tests/i18n.coverage.js   # report: every player-facing line still in English (uk; add "ru" for Russian)
 node build.js                 # -> dist/spacedream-v<BUILD>.html, dist/spacedream.html, site/
 node tests/ui.smoke.js        # optional browser tests (Playwright): game loop
@@ -151,9 +152,17 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `build.js` — makes the single playable HTML file and the split site
 - `tests/` — automated tests and the translation coverage report
 - `dist/` — playable builds (one file per version), `site/` — what Pages serves
+- `src/watch.js`, `src/watch.html` — the watch-together side page (`dist/watch.html`, `site/beta/watch.html`)
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## Watch together — a side page (2026-12-09)
+- Owner's idea: watch a film with the companion. `src/watch.js` (rules, no DOM) + `src/watch.html` (UI), built by build.js into `dist/watch.html` and `site/beta/watch.html` (https://flr87.github.io/beta/watch.html once on main). Not part of the game: it reads the save (beta first, then main) through `SD.deserialize`, never writes it.
+- The film plays in the page's player (a local file, never uploaded); the .srt tells the model what was on screen. No spoilers by construction: only cues that played while the film ran (`markSeen`; a seek marks nothing). Her own remarks by pace (`WATCH.pace`), on pause, and answers; "…" = silence. Old cues fold into short notes (`foldPrompt`). Browser voice only in the film's silences (`gapAt`), the film turned down meanwhile. Session per subtitles file in localStorage `spacedream.watch` (last 3), options in `spacedream.watch.opts`.
+- companion.js: `temperamentText(c)` and `STAGE_GUIDE` moved out of `buildPrompt` (shared), `captainSex` exported.
+- Tests: `node tests/watch.test.js` 11 (not in CI yet); logic 284, companion 127 unchanged; a browser check with a mocked OpenRouter (auto remark, a reply, no leak past a seek).
+- The browser plays AC3 / DTS audio as silence: remux with ffmpeg (`-c:v copy -c:a aac`).
 
 ## 0.19.4 — what does not fit waits on the spot (2026-12-09)
 - Owner's beta: after a fight the finds that did not fit were left at once. Now they go to `state.pile` (`toPile` from `rollLoot`, `foundThing`, `foundModule`: the full item record, a unique thing too). The map panel's «Waiting here» card (`pileCard`, `pileView`): take each find as room allows (`pileTake`), or leave something of the hold / locker on the pile (`pileDrop`, «Leave N — just enough room», never a worn thing or a contract crate); what you left can be taken back. Flying on or jumping leaves the rest for good (`pileLeave` in `startTravel` / `startJump`, event `pileLeft`, she hears of it). The line now says «… wait here. Make room and take them before you fly on.»

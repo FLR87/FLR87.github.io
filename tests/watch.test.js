@@ -1,0 +1,123 @@
+// Run: node tests/watch.test.js  — the watch-together page's rules (src/watch.js)
+const assert = require('assert');
+const SD = require('../src/logic.js');
+const C = require('../src/companion.js');
+const W = require('../src/watch.js');
+
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+const SRT = '﻿1\r\n00:00:01,000 --> 00:00:03,500\r\n<i>Hello there.</i>\r\n\r\n' +
+  '2\r\n00:00:05,000 --> 00:00:06,000\r\n[door creaks]\r\n\r\n' +
+  '3\r\n00:00:10,200 --> 00:00:12,000\r\n{\\an8}Who is it?\r\nOpen up!\r\n\r\n' +
+  '4\r\n00:01:00,000 --> 00:01:02,000\r\nLater line.\r\n';
+
+test('parseSrt reads SRT with BOM, CRLF, tags and two-line cues', () => {
+  const cues = W.parseSrt(SRT);
+  assert.strictEqual(cues.length, 4);
+  assert.strictEqual(cues[0].text, 'Hello there.');
+  assert.strictEqual(cues[0].start, 1);
+  assert.strictEqual(cues[0].end, 3.5);
+  assert.strictEqual(cues[2].text, 'Who is it? / Open up!');
+  assert.strictEqual(cues[2].start, 10.2);
+  assert.deepStrictEqual(cues.map(c => c.i), [0, 1, 2, 3]);
+});
+test('parseSrt reads WebVTT too', () => {
+  const cues = W.parseSrt('WEBVTT\n\n00:01.000 --> 00:02.000\nHi\n\n01:00:00.500 --> 01:00:01.000 align:start\nBye\n');
+  assert.deepStrictEqual(cues.map(c => [c.start, c.text]), [[1, 'Hi'], [3600.5, 'Bye']]);
+});
+test('sdhShare tells SDH subtitles by the sound cues', () => {
+  assert.ok(W.sdhShare(W.parseSrt(SRT)) > 0.2);
+  assert.strictEqual(W.sdhShare(W.parseSrt('1\n00:00:01,000 --> 00:00:02,000\nHi\n')), 0);
+});
+test('gapAt: silence only between cues and with room before the next one', () => {
+  const cues = W.parseSrt(SRT);
+  assert.strictEqual(W.gapAt(cues, 2), false);          // inside cue 1
+  assert.strictEqual(W.gapAt(cues, 4.5), false);        // cue 2 starts in 0.5 s
+  assert.strictEqual(W.gapAt(cues, 7), true);           // 3.2 s to cue 3
+  assert.strictEqual(W.gapAt(cues, 90), true);          // after the last cue
+});
+test('no spoilers: only cues that played are seen; a seek forward sees nothing', () => {
+  const cues = W.parseSrt(SRT), s = W.newSession('x', cues.length);
+  W.markSeen(s, cues, 0, 1.5, true);
+  W.markSeen(s, cues, 1.5, 3, true);
+  assert.deepStrictEqual(s.seen, [0]);
+  W.markSeen(s, cues, 3, 61, true);                    // a jump: nothing
+  assert.deepStrictEqual(s.seen, [0]);
+  W.markSeen(s, cues, 61, 61.5, false);                 // paused: nothing
+  assert.deepStrictEqual(s.seen, [0]);
+  W.markSeen(s, cues, 61, 61.5, true);
+  assert.deepStrictEqual(s.seen, [0, 3]);
+  assert.deepStrictEqual(W.fresh(s), [0, 3]);
+  W.give(s, [0]);
+  assert.deepStrictEqual(W.fresh(s), [3]);
+});
+test('the prompt carries only seen cues, the no-spoiler rule, her language and her temperament', () => {
+  const st = SD.newGame(5);
+  st.companion.character = C.presetCharacter('rin');
+  st.companion.memory = C.newMemory();
+  st.companion.settings.lang = 'Ukrainian';
+  const who = W.companionFromState(st);
+  assert.strictEqual(who.rel.stage, st.companion.stage);
+  const cues = W.parseSrt(SRT), s = W.newSession('x', cues.length);
+  W.markSeen(s, cues, 0.5, 1.5, true);
+  const lines = W.fresh(s).map(i => W.lineOf(cues[i]));
+  const msgs = W.watchPrompt(C, who, s, cues, { kind: 'auto', lines, t: 2 });
+  const all = msgs.map(m => m.content).join('\n');
+  assert.ok(/know nothing about it beyond what has been on screen/.test(all));
+  assert.ok(/in Ukrainian/.test(all));
+  assert.ok(/Sarcasm: biting/.test(all), 'Rin is sarcastic');
+  assert.ok(/Hello there\./.test(all));
+  assert.ok(!/Later line|Who is it/.test(all), 'unseen cues never reach the model');
+  assert.ok(/Never write sexual content involving minors/.test(all));
+});
+test('a reply prompt quotes the captain; the chat stays in the prompt', () => {
+  const st = SD.newGame(6);
+  st.companion.character = C.defaultCharacter(); st.companion.memory = C.newMemory();
+  const who = W.companionFromState(st), cues = W.parseSrt(SRT), s = W.newSession('x', cues.length);
+  s.log.push({ who: 'her', text: 'Creepy door.' });
+  const all = W.watchPrompt(C, who, s, cues, { kind: 'reply', userText: 'Do you like it?', t: 8 }).map(m => m.content).join('\n');
+  assert.ok(/The captain says to you now: "Do you like it\?"/.test(all));
+  assert.ok(/Lyra: Creepy door\./.test(all));
+});
+test('cleanReply: silence, name prefix, meta, and the code-level safety filter', () => {
+  assert.strictEqual(W.cleanReply(C, '…', 'Lyra'), null);
+  assert.strictEqual(W.cleanReply(C, ' ... ', 'Lyra'), null);
+  assert.strictEqual(W.cleanReply(C, 'Lyra: *grins* Nice.', 'Lyra'), '*grins* Nice.');
+  assert.strictEqual(W.cleanReply(C, 'Wow.\n<meta>{"mood":"happy"}</meta>', 'Lyra'), 'Wow.');
+  assert.strictEqual(W.cleanReply(C, 'a naked schoolgirl', 'Lyra'), null);
+});
+test('pace: she speaks on her own only after time and enough new lines; quiet never', () => {
+  const cues = W.parseSrt(SRT), s = W.newSession('x', cues.length);
+  s.seen = [0, 1];
+  assert.strictEqual(W.wantsToTalk(s, cues, 20, 'normal'), false);   // 2 new lines < 3
+  s.seen = [0, 1, 2];
+  assert.strictEqual(W.wantsToTalk(s, cues, 20, 'normal'), true);
+  assert.strictEqual(W.wantsToTalk(s, cues, 20, 'quiet'), false);
+  W.spoke(s, 20, 'normal', 0.5);
+  assert.strictEqual(s.nextAt, 20 + 120);
+  assert.strictEqual(W.wantsToTalk(s, cues, 100, 'normal'), false);
+});
+test('folding: old given cues go into the notes in chunks', () => {
+  const s = W.newSession('x', 200);
+  for (let i = 0; i < 95; i++) s.given.push(i);
+  assert.ok(W.needFold(s));
+  assert.strictEqual(W.foldIds(s).length, W.WATCH.foldN);
+  s.folded += W.WATCH.foldN;
+  assert.ok(!W.needFold(s));
+  assert.ok(/only the subtitles given; never add outside knowledge/.test(W.foldPrompt('', ['a'])[0].content));
+});
+test('speech reads the words, not the *actions*; language codes', () => {
+  assert.strictEqual(W.speechOf('*leans in* Look at him. *laughs*'), 'Look at him.');
+  assert.strictEqual(W.langCode('Ukrainian'), 'uk');
+  assert.strictEqual(W.langCode('Klingon'), 'en');
+});
+
+(async () => {
+  let passed = 0;
+  for (const [name, fn] of tests) {
+    try { await fn(); passed++; console.log('  ok  ' + name); }
+    catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
+  }
+  console.log(`\n${passed}/${tests.length} passed`);
+})();
