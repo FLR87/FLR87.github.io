@@ -90,7 +90,7 @@
       </div>
       <label>ElevenLabs key (voice, optional) <input id="el-key" type="password" autocomplete="off" placeholder="paste it to use your ElevenLabs voices"></label>
       <label>ElevenLabs model <select id="el-model"></select></label>
-      <small id="el-info"></small>
+      <div class="row"><small id="el-info" style="flex:1"></small><button id="el-load">Load my voices</button></div>
       <div class="row"><label><input type="checkbox" id="ai-adult"> 18+ (adult content)</label><button id="ai-reset" style="margin-left:auto">Use the game's</button><button id="ai-close">Done</button></div>
       <small>The key stays in this browser only (the same place the game keeps it), never in a save.</small>
     </div>
@@ -282,8 +282,9 @@ function loadVoices() {
   const man = Companion.compSex(who().character) === 'man', V = Companion.VOICE;
   const orList = (man ? V.men.concat(V.women) : V.women.concat(V.men)).concat(V.other);
   const group = (label, list) => list.length ? `<optgroup label="${esc(label)}">` + list.map(x => `<option value="${esc(x.name)}" data-notr>${esc(x.name)}</option>`).join('') + '</optgroup>' : '';
-  const el = (opts.el && opts.el.voices) || [], elSorted = el.slice().sort((a, b) => ((a.gender === (man ? 'male' : 'female')) ? 0 : 1) - ((b.gender === (man ? 'male' : 'female')) ? 0 : 1));
-  $('voice').innerHTML = (elSorted.length ? '<optgroup label="ElevenLabs: your voices">' + elSorted.map(x => `<option value="el:${esc(x.id)}" data-notr>${esc(x.name)}${x.gender ? ' · ' + esc(x.gender) : ''}</option>`).join('') + '</optgroup>' : '') +
+  const own = (opts.el && opts.el.voices) || [], std = ls.raw(EL_KEY) ? Companion.ELEVEN.standard.filter(([id]) => !own.some(x => x.id === id)).map(([id, name, gender]) => ({ id, name, gender })) : [];
+  const el = own.concat(std), elSorted = el.slice().sort((a, b) => ((a.gender === (man ? 'male' : 'female')) ? 0 : 1) - ((b.gender === (man ? 'male' : 'female')) ? 0 : 1));
+  $('voice').innerHTML = (elSorted.length ? '<optgroup label="ElevenLabs">' + elSorted.map(x => `<option value="el:${esc(x.id)}" data-notr>${esc(x.name)}${x.gender ? ' · ' + esc(x.gender) : ''}</option>`).join('') + '</optgroup>' : '') +
     `<optgroup label="Natural, through OpenRouter (~$0.001 a line; will not swear)">` +
     orList.map(n => `<option value="or:${n}" data-notr>${n}${V.women.includes(n) ? ' · female' : V.men.includes(n) ? ' · male' : ''}</option>`).join('') + '</optgroup>' +
     group('Browser: this language', mine) + group('Browser: multilingual', multi) + group('Browser: other voices', rest);
@@ -416,19 +417,26 @@ $('el-model').innerHTML = Companion.ELEVEN.models.map(([k, l]) => `<option value
 function elFill() {
   $('el-key').value = ''; $('el-key').placeholder = ls.raw(EL_KEY) ? 'saved (type to replace)' : 'paste it to use your ElevenLabs voices';
   $('el-model').value = opts.el.model;
-  $('el-info').textContent = opts.el.voices.length ? `${opts.el.voices.length} ElevenLabs voices in the voice list.` : ls.raw(EL_KEY) ? '' : 'Free tier: about 10 000 characters a month.';
+  $('el-info').textContent = opts.el.err ? 'Your voices: ' + opts.el.err + ' (the standard ElevenLabs voices are in the list anyway)' : opts.el.voices.length ? `${opts.el.voices.length} of your voices + the standard ones are in the voice list.` : ls.raw(EL_KEY) ? 'The standard ElevenLabs voices are in the voice list.' : 'Free tier: about 10 000 characters a month.';
 }
 async function elLoad() {   // your ElevenLabs voices into the voice list
   if (!ls.raw(EL_KEY)) return;
   $('el-info').textContent = 'Loading your voices…';
   try {
     opts.el.voices = await Companion.elevenVoice({ key: ls.raw(EL_KEY) }).voices();
-    saveOpts(); loadVoices();
+    opts.el.err = ''; saveOpts(); loadVoices();
     const first = opts.el.voices.length && $('voice').querySelector('option[value^="el:"]');
     if (first && !$('voice').value.startsWith('el:')) { $('voice').value = first.value; saveOpts(); }
     elFill();
-  } catch (e) { $('el-info').textContent = e.message; }
+  } catch (e) {
+    opts.el.err = /failed to fetch|networkerror|load failed/i.test(e.message) ? 'the browser could not reach ElevenLabs (' + e.message + ')' : e.message;
+    saveOpts(); loadVoices();
+    const first = $('voice').querySelector('option[value^="el:"]');
+    if (first && !$('voice').value.startsWith('el:')) { $('voice').value = first.value; saveOpts(); }
+    elFill(); note('ElevenLabs: ' + opts.el.err);
+  }
 }
+$('el-load').onclick = elLoad;
 $('el-key').addEventListener('change', () => { const k = $('el-key').value.trim(); if (k) { try { localStorage.setItem(EL_KEY, k); } catch (e) {} elLoad(); } });
 $('el-model').addEventListener('change', () => { opts.el.model = $('el-model').value; saveOpts(); });
 function aiSave() {

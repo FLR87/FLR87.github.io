@@ -1623,7 +1623,13 @@
   // The key lives in the browser only (localStorage), never in a save. v3 performs *actions* as audio tags, the others drop them.
   const ELEVEN = { api: 'https://api.elevenlabs.io/v1', format: 'mp3_44100_128',
     models: [['eleven_multilingual_v2', 'Multilingual v2: the most natural'], ['eleven_v3', 'v3: most expressive (*actions* as emotions)'], ['eleven_flash_v2_5', 'Flash v2.5: fast, half the credits']],
-    langCode: { ukrainian: 'uk', russian: 'ru', english: 'en' } };
+    langCode: { ukrainian: 'uk', russian: 'ru', english: 'en' },
+    // ElevenLabs' standard voices: in every account, so they work even when the voice list cannot be read (a key without Voices permission)
+    standard: [['21m00Tcm4TlvDq8ikWAM', 'Rachel', 'female'], ['EXAVITQu4vr4xnSDxMaL', 'Sarah', 'female'], ['FGY2WhTYpPnrIDTdsKH5', 'Laura', 'female'],
+      ['Xb7hH8MSUJpSbSDYk0k2', 'Alice', 'female'], ['XrExE9yKIg1WjnnlVkGX', 'Matilda', 'female'], ['cgSgspJ2msm6clMCkdW9', 'Jessica', 'female'],
+      ['pFZP5JQG7iQjIQuC4Bku', 'Lily', 'female'], ['XB0fDUnXU5powFXDhCwa', 'Charlotte', 'female'], ['9BWtsMINqrJLrRacOk9x', 'Aria', 'female'],
+      ['JBFqnCBsd6RMkjVDRZzb', 'George', 'male'], ['nPczCjzI2devNBz1zQrb', 'Brian', 'male'], ['onwK4e9ZLuTAKqWW03F9', 'Daniel', 'male'],
+      ['cjVigY5qzO86Huf0OWal', 'Eric', 'male'], ['TX3LPaxmHKxFdv7VOQHJ', 'Liam', 'male'], ['N2lVS1w4EtoT3dr4eOWO', 'Callum', 'male']] };
   function elevenText(text, model) {
     const t = String(text || '');
     if (model === 'eleven_v3') return t.replace(/\*([^*]+)\*/g, (m, a) => ' [' + a.trim().slice(0, 40) + '] ').replace(/\s+/g, ' ').trim();
