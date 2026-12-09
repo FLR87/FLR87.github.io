@@ -1078,6 +1078,45 @@ test('0.12.4: a short everyday line gets a short answer; a long one, an attempt 
   assert.ok(!/answer in 2-4 sentences/.test(sys()), 'a big event: full');
 });
 
+// ---------- 0.19.0: her eyes ----------
+test('eyes: the reply is parsed, the safety rules decide what she may be shown', async () => {
+  const e = C.parseEyes('```json\n{"desc":"A red silk dress.","kind":"garment","person":false,"explicit":false,"minor":false}\n```');
+  assert.strictEqual(e.desc, 'A red silk dress.'); assert.strictEqual(e.kind, 'garment');
+  assert.strictEqual(C.parseEyes('no json'), null);
+  assert.strictEqual(C.parseEyes('{"desc":"x","kind":"weird"}').kind, 'other');
+  assert.ok(C.eyesOk(e, false).ok);
+  assert.strictEqual(C.eyesOk(Object.assign({}, e, { minor: true }), true).why, 'blocked');
+  assert.strictEqual(C.eyesOk(Object.assign({}, e, { explicit: true }), false).why, 'adult');
+  assert.ok(C.eyesOk(Object.assign({}, e, { explicit: true }), true).ok);
+  assert.strictEqual(C.eyesOk({ desc: '' }, true).ok, false);
+});
+test('eyes: see() sends the picture to the eyes model (OpenRouter: the cheap vision model unless set)', async () => {
+  const llm = fakeLLM('{"desc":"A blue lamp.","kind":"object"}');
+  const { s, comp } = setup(llm); s.companion.settings.provider = 'openrouter';
+  const comp2 = C.create({ character: s.companion.character, memory: s.companion.memory, settings: s.companion.settings, llm, now: () => s.time });
+  const r = await comp2.see('data:image/jpeg;base64,AAAA');
+  assert.strictEqual(r.desc, 'A blue lamp.');
+  const call = llm.calls[0]; assert.ok(call.messages[0].content.startsWith('[TASK:EYES]'));
+  assert.strictEqual(call.messages[1].content[1].image_url.url, 'data:image/jpeg;base64,AAAA');
+  assert.strictEqual(call.opt.model, C.EYES.model);
+  assert.ok((await comp.see('data:image/png;base64,AA')).desc);   // the stub sees too
+});
+test('eyes: a shown picture is remembered; shown again, she is told she has seen it and what she said', async () => {
+  const llm = fakeLLM(m => 'Oh, that is lovely.');
+  const { s, comp } = setup(llm);
+  const pic = { id: 'h1', desc: 'A long dark-red silk dress with an open back.', kind: 'garment' };
+  const g = SD.getState(s);
+  await comp.chat('Look at this', g, [], SD.relView(s), { picture: pic });
+  const sent = llm.calls[llm.calls.length - 1].messages; assert.ok(/shows you a picture: A long dark-red/.test(sent[sent.length - 1].content));
+  assert.ok(comp.shownOf('h1')); assert.strictEqual(comp.shownOf('h1').said, 'Oh, that is lovely.');
+  assert.ok(s.companion.memory.facts.some(f => /showed me a picture/.test(f.text)));
+  const um = s.companion.memory.messages.find(m => m.role === 'user'); assert.strictEqual(um.text, 'Look at this'); assert.strictEqual(um.pic, 'h1');
+  await comp.chat('', g, [], SD.relView(s), { picture: pic });
+  const sent2 = llm.calls[llm.calls.length - 1].messages, last = sent2[sent2.length - 1].content;
+  assert.ok(/seen before/.test(last) && /Back then you said: "Oh, that is lovely\."/.test(last));
+  assert.ok(sent2.some(m => m.role === 'user' && /shows you a picture: A long/.test(m.content)), 'the history keeps the picture line');
+  assert.strictEqual(comp.shownOf('h1').n, 2);
+});
 (async () => {
   let passed = 0;
   test('0.12.6: she can suggest where to fly — "go" in meta; the captain\'s "yes" in chat sets the course she named', async () => {

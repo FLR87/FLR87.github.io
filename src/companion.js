@@ -959,8 +959,9 @@
       const m = convo[i];
       if (lite && history.length >= CFG.liteHistory) break;
       if (!lite && history.length >= CFG.minHistory && used + m.text.length > budget) break;
-      history.unshift({ role: m.role, content: m.text });
-      used += m.text.length;
+      const tx = m.text + (m.picLine ? '\n' + m.picLine : '');   // 0.19.0: a picture the captain showed stays in the line
+      history.unshift({ role: m.role, content: tx });
+      used += tx.length;
     }
     const messages = [{ role: 'system', content: system }, ...history];
     if (mode === 'chat') messages.push({ role: 'user', content: userText });
@@ -1452,6 +1453,39 @@
     return running;
   }
 
+  // ---------- 0.19.0: her eyes — a picture the captain shows her, read once into words ----------
+  // The picture itself never goes into the save or the prompt; only these words do. A vision model reads it (OpenRouter: EYES.model
+  // unless the settings name another; on the PC: the loaded model, if it can see). The safety rules stand: no one under 18, no named
+  // person, explicit pictures only with 18+ on.
+  const EYES = { model: 'google/gemma-4-26b-a4b-it', tokens: 300, side: 768, desc: 420, said: 200, keep: 80,
+    kinds: ['garment', 'object', 'place', 'person', 'art', 'other'] };
+  function eyesPrompt() {
+    return '[TASK:EYES] Look at the picture and describe it for a story game. Answer only JSON: ' +
+      '{"desc": one to three sentences in English, concrete: what it is, colours, materials, cut and details (for a garment its exact style, so it could be made again), ' +
+      '"kind": "garment" | "object" | "place" | "person" | "art" | "other", "person": true if a real-looking person is shown, ' +
+      '"explicit": true if it shows nudity or sexual content, "minor": true if anyone in it may be under 18}. ' +
+      'Never name or identify any person, even a famous one: say "a woman", "a man". If you cannot see a picture, answer {"desc": ""}.';
+  }
+  function parseEyes(text) {
+    const m = String(text || '').match(/\{[\s\S]*\}/); if (!m) return null;
+    let j; try { j = JSON.parse(m[0]); } catch (e) { return null; }
+    const desc = String(j.desc || '').replace(/\s+/g, ' ').trim().slice(0, EYES.desc);
+    return { desc, kind: EYES.kinds.includes(j.kind) ? j.kind : 'other', person: !!j.person, explicit: !!j.explicit, minor: !!j.minor };
+  }
+  // may she be shown this? { ok } or { ok: false, why: 'blocked' | 'adult' }
+  function eyesOk(e, adult) {
+    if (!e || !e.desc) return { ok: false, why: 'unread' };
+    if (e.minor || !checkText(e.desc).ok) return { ok: false, why: 'blocked' };
+    if (e.explicit && !adult) return { ok: false, why: 'adult' };
+    return { ok: true };
+  }
+  // the line the model reads with the captain's words: the picture, and what she said about it before (when she has seen it)
+  function picLine(p, seen) {
+    if (!p || !p.desc) return '';
+    if (!seen) return `[The captain shows you a picture: ${p.desc}]`;
+    return `[The captain shows you a picture you have seen before${seen.day ? ' (on day ' + seen.day + ')' : ''}: ${p.desc}` + (seen.said ? ` Back then you said: "${seen.said}"` : '') + ' Remember it; do not react as if it were new.]';
+  }
+
   // ---------- LLM providers ----------
   const OPENROUTER = 'https://openrouter.ai/api/v1';
   async function readError(r, label) {
@@ -1631,6 +1665,7 @@
       name: 'stub',
       async complete(messages) {
         const sys = messages[0].content;
+        if (sys.startsWith('[TASK:EYES]')) return { text: JSON.stringify({ desc: 'A long dark-red evening dress of soft silk with thin straps and an open back.', kind: 'garment', person: false, explicit: false, minor: false }), cost: 0, tokens: 0 };
         const last = messages[messages.length - 1].content;
         if (sys.startsWith('[TASK:SUMMARIZE]')) {
           const n = (last.match(/\n/g) || []).length + 1;
@@ -1836,9 +1871,22 @@
     }
 
     // opt.decide(attempt) -> { check, rel }: the game resolves an attempt (dice) before she answers.
+    // 0.19.0: read a picture (a data URL) into words: { desc, kind, person, explicit, minor, cost } or { error }
+    async function see(src) {
+      const msgs = [{ role: 'system', content: eyesPrompt() }, { role: 'user', content: [{ type: 'text', text: 'The picture:' }, { type: 'image_url', image_url: { url: src } }] }];
+      const opt = { maxTokens: EYES.tokens, temperature: 0.2 };
+      if (settings.provider === 'openrouter') opt.model = settings.eyesModel || EYES.model;
+      const res = await llm.complete(msgs, opt);
+      const e = parseEyes(res.text);
+      if (!e || !e.desc) return { error: 'The picture could not be read. ' + (settings.provider === 'openrouter' ? 'Try again, or pick another model for her eyes.' : 'The model on your PC may not see pictures.'), cost: res.cost || 0 };
+      return Object.assign(e, { cost: res.cost || 0 });
+    }
+    // has she seen this picture in this game? { desc, day, said, n } or null
+    const shownOf = id => (mem.shown && mem.shown[id]) || null;
     async function chat(text, game, events, rel, opt = {}) {
       text = String(text || '').trim().slice(0, 2000);
-      if (!text) return { error: 'empty' };
+      const pic = opt.picture && opt.picture.desc ? opt.picture : null;   // 0.19.0: a picture shown with the words
+      if (!text && !pic) return { error: 'empty' };
       const inCheck = checkText(text);
       if (!inCheck.ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}) };
       let check = null, cls = null, extraCost = 0, appreciated = null;
@@ -1861,18 +1909,28 @@
       }
       rememberEvents(events);
       // 0.12.4: a short everyday line gets a short answer; an attempt, closeness, a long message or a big event keeps the full reply
-      const brief = !check && !(cls && cls.activity) && !opt.full && text.length < CFG.shortChat && !(events || []).some(e => e.importance >= 3 || e.close);
+      const brief = !pic && !check && !(cls && cls.activity) && !opt.full && text.length < CFG.shortChat && !(events || []).some(e => e.importance >= 3 || e.close);
       // 0.14.6: the scene is intimate when the game says so: her yes to an intimate ask of size 2+, or the moment it holds
       // 0.15.3 fix (owner: «undress fully», the roll fell short, yet an older yes made it a full scene): this very ask decides
       const failedNow = !!(check && check.type === 'intimacy' && !(check.outcome === 'success' || check.yes));
       const scene = !failedNow && (!!(check && check.type === 'intimacy' && check.size >= 2) || !!opt.intimate || (events || []).some(e => e.intimate));
-      const { parsed, res, stats } = await talk('chat', text, game, rel, events || [], check, '', brief, scene);
+      if (!mem.shown) mem.shown = {};
+      const seenPic = pic && pic.id ? mem.shown[pic.id] || null : null, pline = pic ? picLine(pic, seenPic) : '';
+      const { parsed, res, stats } = await talk('chat', (text || '(shows you a picture)') + (pline ? '\n' + pline : ''), game, rel, events || [], check, '', brief, scene);
       const cost = (res.cost || 0) + extraCost;
       const classified = cls ? { attempt: cls.attempt, tokens: cls.tokens, cost: cls.cost } : null;
       if (!parsed.text) return { error: 'The model returned an empty reply.', cost, check, classified, cut: cutInfo(res), usage: usageOf(res) };
       if (!checkText(parsed.text).ok) return { blocked: true, text: blockedLine(), meta: sanitizeMeta({}), cost, check, classified };
       const tone = chatTone(check, scene, events);
-      remember('user', text, tone.me ? { tone: tone.me } : null);
+      remember('user', text, Object.assign({}, tone.me ? { tone: tone.me } : {}, pic ? { pic: pic.id || '', picLine: pline } : {}));
+      if (pic && pic.id) {   // 0.19.0: what she saw and said, so the next time it is a memory, not a new sight
+        if (seenPic) { seenPic.n = (seenPic.n || 1) + 1; seenPic.last = game && game.gameDay || 0; }
+        else {
+          mem.shown[pic.id] = { desc: pic.desc, kind: pic.kind || 'other', day: game && game.gameDay || 0, said: String(parsed.text).replace(/\*[^*]*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, EYES.said), n: 1 };
+          addFact(mem, ('The captain showed me a picture: ' + pic.desc).slice(0, LIMITS.factText));
+          const ids = Object.keys(mem.shown); if (ids.length > EYES.keep) delete mem.shown[ids[0]];
+        }
+      }
       if (check) remember('roll', check.line, { check: check.id, outcome: check.outcome });
       remember('assistant', parsed.text, tone.her ? { tone: tone.her } : null);
       mem.userSinceFacts++;
@@ -1912,7 +1970,7 @@
     }
 
     function transcript(list) {
-      return list.map(m => m.role === 'user' ? `Player: ${m.text}` : m.role === 'assistant' ? `${c.name}: ${m.text}` : m.role === 'roll' ? `[check] ${m.text}` : m.role === 'report' ? `[report] ${m.text.split('\n').slice(0, 3).join(' · ')}` : `[event] ${m.text}`).join('\n');
+      return list.map(m => m.role === 'user' ? `Player: ${m.text}${m.picLine ? ' ' + m.picLine : ''}` : m.role === 'assistant' ? `${c.name}: ${m.text}` : m.role === 'roll' ? `[check] ${m.text}` : m.role === 'report' ? `[report] ${m.text.split('\n').slice(0, 3).join(' · ')}` : `[event] ${m.text}`).join('\n');
     }
 
     // Cascading summaries + fact extraction. Safe to call often; does work only when needed.
@@ -1962,7 +2020,7 @@
       return { cost };
     }
 
-    return { chat, goOn, react, report, npcExchange, photoAsk, photoTaken, itemsEn, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
+    return { chat, see, shownOf, goOn, react, report, npcExchange, photoAsk, photoTaken, itemsEn, combatBarks, craftPlan, craftName, extractInterests, maintain, get busy() { return busy; } };
   }
 
   function parseFacts(text) {
@@ -2012,7 +2070,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG, chatTone,
     defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, compSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, EYES, eyesPrompt, parseEyes, eyesOk, picLine, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

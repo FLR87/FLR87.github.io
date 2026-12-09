@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.18.12.335** · fight test 2 (her stress and afflictions) at /beta/fight.html; stable = 0.18.6.319 · 2026-12-08
+Build: **0.19.0.337** · show her a picture (📎) + the album; fight test 2 at /beta/fight.html; stable = 0.18.6.319 · 2026-12-09
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,13 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.19.0 — her eyes + the album (2026-12-09)
+- 📎 in the journal: pick a picture (or one from the album), it goes with the message. A vision model (OpenRouter default `google/gemma-4-26b-a4b-it`, about $0.00006 a picture; a local provider uses the loaded model) describes it once: `[TASK:EYES]` JSON desc / kind / person / explicit / minor.
+- Safety: a minor or a failed text check → blocked and deleted; explicit without 18+ → refused; people are never named.
+- Her memory keeps only text (`memory.shown[id]` desc / kind / day / what she said / n, plus a fact); the picture stays in IndexedDB `spacedream-pictures` v4 store `shown` (the album, across games), never in the save.
+- Showing it again: no AI call; the prompt says she saw it before, on which day, and what she said.
+- The album goes into the pictures file export / import. Tests: companion 125, browser `ui.eyes`.
 
 ## 2026-12-08 — fight prototype 2: her stress and afflictions
 - `HER` in `src/fight.js`: her stress 0-100 in the fight (`f.her`: stress, trust, mood, out, roll). It grows from the hull we lose (40 × the lost share) and every big hit (≥ 15 % of the hull, +5), an EMP (+5) and boarders latching on (+6); a kill eases it (−3 a warship, −1 a small one). `incoming().stress` forecasts the turn, shown on her box.

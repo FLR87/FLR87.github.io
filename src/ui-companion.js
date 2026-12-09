@@ -54,7 +54,7 @@ function ideaShown(res) {
 function spendDay() { try { const j = JSON.parse(localStorage.getItem(SPEND_KEY) || '{}'); return j.date === today() ? j : { date: today(), usd: 0 }; } catch (e) { return { date: today(), usd: 0 }; } }
 function spent() { return Number(spendDay().usd) || 0; }
 // 0.12.4: today's spend by kind: chat (the captain's messages, reports), react (automatic reactions), scene (time together), memory (upkeep), other
-const SPEND_KINDS = [['chat', 'chat'], ['react', 'reactions'], ['scene', 'scenes'], ['memory', 'memory'], ['picture', 'pictures'], ['other', 'other']];
+const SPEND_KINDS = [['chat', 'chat'], ['react', 'reactions'], ['scene', 'scenes'], ['memory', 'memory'], ['picture', 'pictures'], ['eyes', 'pictures shown'], ['other', 'other']];
 function addSpend(c, kind) { if (!c) return; try { const j = spendDay(), by = Object.assign({}, j.by); const k = SPEND_KINDS.some(x => x[0] === kind) ? kind : 'other'; by[k] = (Number(by[k]) || 0) + c; localStorage.setItem(SPEND_KEY, JSON.stringify({ date: today(), usd: spent() + c, by })); } catch (e) {} }
 function spendByKind() { const by = spendDay().by || {}; return SPEND_KINDS.filter(([k]) => by[k] > 0).map(([k, label]) => `${label} $${by[k].toFixed(4)}`).join(' · '); }
 function live() { return !!(state && state.companion && state.companion.settings.provider !== 'stub'); }
@@ -101,11 +101,12 @@ function showHint(h) { $('hint').textContent = h ? `${cs().character.name} sugge
 
 async function sendChat(text, inputEl) {
   text = String(text || '').trim();
-  if (!text || pending) return;
+  const pick = showPick;   // 0.19.0: a picture attached to these words
+  if ((!text && !pick) || pending) return;
   if (live() && !canSpend()) { note('Daily AI spending limit reached. Raise it in Settings or switch to the test stub.', 'bad'); return; }
   if (!comp) buildComp();
   if (inputEl) inputEl.value = '';
-  pending = true; notes = []; optimistic = text; renderAllChat();
+  pending = true; notes = []; optimistic = text; optimisticPic = pick ? pick.id : null; showPick = null; renderShowChip(); renderAllChat();
   let failed = false, courseEvents = null, actEvents = null, seen0 = null;   // 0.11.3: course lines go to the journal after the captain's words and her answer
   try {
     // dice: the companion module asks whether this is an attempt; the game rolls and saves before she answers
@@ -120,10 +121,16 @@ async function sendChat(text, inputEl) {
     // 0.14.5: «put it on / take it off» — the game's own ask about her own thing (dice, her limits); the result goes to her
     const wearList = Hk.wearList;
     const onWear = w => { const v = Hk.onWear(w); if (v) { actEvents = Hk.out.act; save(); } return v; };
+    let picture = null;
+    if (pick) {   // 0.19.0: her eyes read it once (or the album remembers the words); the safety rules decide before she sees it
+      const r = await showRead(pick);
+      if (!r.ok) { note(r.why, 'bad'); failed = true; showPick = pick; renderShowChip(); return; }
+      picture = { id: r.rec.id, desc: r.rec.desc, kind: r.rec.kind };
+    }
     SD.noteTalk(state);   // talking to her is the "attention" she may want
     seen0 = state.companion.seen;   // if the line fails, the events she has not heard wait for the next call
     const r = await comp.chat(text, SD.getState(state), SD.drainEvents(state), SD.relView(state),
-      { decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, onWear, intimate: SD.intimateNow(state), things: wearList.map(x => `${x.n} = ${x.name} (${x.worn ? 'wearing' : 'in her things'})`), acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), agreed: SD.agreedGoals(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: (p => !p ? null : p.what === 'go' ? 'suggested flying ' + p.desc : 'invited the captain to ' + p.desc.replace(/^the /, 'the '))(SD.pendingIdea(state)) });
+      { picture, decide, onDecline, onPromise, onAppreciate, onCourse, onActivity, onWear, intimate: SD.intimateNow(state), things: wearList.map(x => `${x.n} = ${x.name} (${x.worn ? 'wearing' : 'in her things'})`), acts: SD.offerKeys(state).map(k => `${k} = ${SD.ACTIVITIES[k].name.toLowerCase()}`), openGoals: SD.pressureView(state), agreed: SD.agreedGoals(state), wishes: SD.wantsView(state).map(w => ({ id: w.id, desc: w.desc })), full: SD.closeNow(state), herGo: (p => !p ? null : p.what === 'go' ? 'suggested flying ' + p.desc : 'invited the captain to ' + p.desc.replace(/^the /, 'the '))(SD.pendingIdea(state)) });
     addSpend(r.cost, 'chat');
     trackUsage(r);
     if (r.blocked) note(r.text, 'bad');
@@ -144,7 +151,7 @@ async function sendChat(text, inputEl) {
       if (sp && typeof startSpeedUI === 'function') { if (typeof closeJournal === 'function') closeJournal(); interiorOpen = true; startSpeedUI(sp); }
       else if (typeof render === 'function') render();
     }
-    pending = false; optimistic = null;
+    pending = false; optimistic = null; optimisticPic = null;
     if (failed && inputEl && !inputEl.value) inputEl.value = text;
     renderAllChat();
     runQueuedReact();
@@ -371,21 +378,21 @@ function journalLoad() {
 }
 function journalReset() { journal = []; jfromEvents = []; unread = { her: 0, other: 0 }; jseen = cs().memory.messages.reduce((t, m) => Math.max(t, m.id || 0), 0); journalSave(); }
 function jentry(m) {
-  if (m.role === 'user') return ['me', m.text];
+  if (m.role === 'user') return ['me', m.text, m.pic];
   if (m.role === 'assistant') return ['her', m.text];
   if (m.role === 'event') return [m.note ? (m.noteKind || 'plain') : (/^Relationship:/.test(m.text) ? 'rel' : 'plain'), m.note || cleanOld(m.text)];
   if (m.role === 'report') return ['report', m.text];
   if (m.role === 'roll') return ['roll', m.text];
   return ['plain', m.text];
 }
-function jpush(k, text, quiet, game, who, tone) {
-  if (!text) return;
+function jpush(k, text, quiet, game, who, tone, pic) {
+  if (!text && !pic) return;
   // the same thing told twice (a short game line, then its fuller note): keep the fuller one
   if (k !== 'sys') for (let i = journal.length - 1; i >= Math.max(0, journal.length - 4); i--) {
     const s = journal[i];
     if (s.k === 'sys' && String(text).startsWith(s.text.replace(/\.$/, ''))) { journal.splice(i, 1); if (!journalOpen && unread.other) unread.other--; break; }
   }
-  journal.push(Object.assign({ k, text: String(text) }, game ? { g: 1 } : {}, who ? { who: String(who) } : {}, tone ? { tone: String(tone) } : {}));
+  journal.push(Object.assign({ k, text: String(text || '') }, game ? { g: 1 } : {}, who ? { who: String(who) } : {}, tone ? { tone: String(tone) } : {}, pic ? { pic: String(pic) } : {}));
   if (journal.length > JOURNAL_MAX) journal.splice(0, journal.length - JOURNAL_MAX);
   if (!quiet && !journalOpen && k !== 'me' && !(k === 'roll' && cs().settings.showRolls === false)) unread[k === 'her' ? 'her' : 'other']++;
   journalSave();
@@ -398,12 +405,12 @@ function journalSync() {
   for (const m of c.memory.messages) {
     if (!(m.id > jseen)) continue;
     jseen = m.id;
-    const [k, t] = jentry(m);
+    const [k, t, pic] = jentry(m);
     const i = m.role === 'event' && m.note ? jfromEvents.indexOf(m.note) : -1;
     if (i >= 0) { jfromEvents.splice(i, 1); continue; }
     if (m.role === 'event' && !m.note) continue;   // model-side text without a line for the player
     if (m.silent) continue;   // 0.17.13: the captain only listened (▶)
-    jpush(k, t, false, false, null, (m.role === 'user' || m.role === 'assistant') && m.tone);
+    jpush(k, t, false, false, null, (m.role === 'user' || m.role === 'assistant') && m.tone, pic);
   }
   for (const e of c.events.filter(e => e.seq > c.seen && e.note && !e.jshown)) { e.jshown = true; jfromEvents.push(e.note); jpush(e.noteKind || 'plain', e.note); }
 }
@@ -446,7 +453,7 @@ function renderChatLog() {
   if (mem.summaries.length) h += `<div class="note">Older conversations are kept in long-term memory (${mem.summaries.length} summaries, see Memory).</div>`;
   if (!mem.messages.length && !optimistic) h += `<div class="note">Say hi to ${esc(c.name)}. She sees the ship's state and remembers what you talk about.</div>`;
   for (const x of journal) {
-    if (x.k === 'me') h += `<div class="msg me${tint(x)}" data-notr>${fmt(x.text)}</div>`;
+    if (x.k === 'me') h += `<div class="msg me${tint(x)}"${x.pic ? '' : ''} data-notr>${x.pic ? shownThumb(x.pic) : ''}${fmt(x.text)}</div>`;
     else if (x.k === 'her') h += `<div class="msg her${tint(x)}"><b data-notr>${esc(c.name)}</b> <span${x.g ? ' data-tr' : ' data-notr'}>${x.g ? esc(x.text) : fmt(x.text)}</span></div>`;
     else if (x.k === 'npc') h += `<div class="msg npc"><b data-notr>${esc(x.who || '')}</b> <span${x.g ? ' data-tr' : ' data-notr'}>${esc(x.text)}</span></div>`;
     else if (x.k === 'photo') h += photoMsg(x);   // 0.13.20
@@ -455,7 +462,7 @@ function renderChatLog() {
     else if (x.k === 'sys') h += `<div class="note sys">${esc(x.text)}</div>`;
     else h += eventLine(x.text, x.k);
   }
-  if (optimistic) h += `<div class="msg me">${esc(optimistic)}</div>`;
+  if (optimistic) h += `<div class="msg me" data-notr>${optimisticPic ? shownThumb(optimisticPic) : ''}${esc(optimistic)}</div>`;
   for (const n of notes) h += `<div class="note ${n.cls || ''}">${esc(n.text)}</div>`;
   if (pending) h += `<div class="msg her typing"><b>${esc(c.name)}</b> is typing…</div>`;
   el.innerHTML = h;
@@ -749,8 +756,8 @@ try { picPick.nudeFirst = localStorage.getItem('spacedream.avatar.nudefirst') ==
 function picDB() {
   return new Promise((ok, no) => {
     try {
-      const r = indexedDB.open('spacedream-pictures', 3);   // 2 (0.13.2): + 'looks', her pictures in what she wears; 3 (0.13.20): + 'photos'
-      r.onupgradeneeded = () => { for (const n of ['refs', 'looks', 'photos']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
+      const r = indexedDB.open('spacedream-pictures', 4);   // 2 (0.13.2): + 'looks', her pictures in what she wears; 3 (0.13.20): + 'photos'; 4 (0.19.0): + 'shown'
+      r.onupgradeneeded = () => { for (const n of ['refs', 'looks', 'photos', 'shown']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
       r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
     } catch (e) { no(e); }
   });
@@ -765,6 +772,7 @@ async function picLoad() {
   picCur = picRefs.find(x => x.id === id) || null;
   try { for (const l of (await picStore(st => st.getAll(), 'looks')) || []) lookCache[l.id] = l; } catch (e) {}
   try { for (const p of (await picStore(st => st.getAll(), 'photos')) || []) photoCache[p.id] = p; } catch (e) {}
+  try { for (const x of (await picStore(st => st.getAll(), 'shown')) || []) shownCache[x.id] = x; } catch (e) {}   // 0.19.0
   // 0.18.1: photos from before the albums belong to the game open now (once: then they carry its id)
   const g = photoGame();
   if (g) for (const p of Object.values(photoCache)) if (!p.game) { p.game = g; picStore(st => st.put(p), 'photos').catch(() => {}); }
@@ -1038,22 +1046,107 @@ async function faceDrop(f) {
   if (picCur === f) picUse(null);
   if (typeof render === 'function') render();
 }
+// ---------- 0.19.0: show her a picture; the album of shown pictures ----------
+// The album lives in this browser (IndexedDB 'shown', every game here): the picture, made small, and the words her eyes read
+// from it — read once, so showing it again (in any game) costs nothing. Whether she has seen it is her memory, per game
+// (Companion: memory.shown). Only her words about it go into the save; the picture never does.
+let shownCache = {}, showPick = null, showSheetOpen = false, showNote = '', optimisticPic = null;
+const SHOW = { side: 768, q: 0.85 };
+function picHash(src) {   // two FNV-1a passes over the data URL: the same picture, the same id
+  let a = 0x811c9dc5, b = 0x01000193 ^ src.length;
+  for (let i = 0; i < src.length; i++) { const c = src.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x5bd1e995) >>> 0; }
+  return 'sh' + a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+}
+// a file → a small jpeg data URL (her eyes need no more; the album stays light)
+function showShrink(file) {
+  return new Promise((ok, no) => {
+    if (!file || !/^image\//.test(file.type)) { no(new Error('This file is not a picture.')); return; }
+    const fr = new FileReader();
+    fr.onload = () => { const im = new Image(); im.onload = () => {
+      const k = Math.min(1, SHOW.side / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', SHOW.q)); };
+      im.onerror = () => no(new Error('This file is not a picture.')); im.src = fr.result; };
+    fr.onerror = () => no(new Error('This file is not a picture.')); fr.readAsDataURL(file);
+  });
+}
+const shownSeen = id => !!(cs().memory.shown && cs().memory.shown[id]);
+const shownVisible = x => !x.explicit || !!cs().settings.adult;
+function shownList() { return Object.values(shownCache).filter(shownVisible).sort((a, b) => (b.used || b.created) - (a.used || a.created)); }
+function shownThumb(id) { const x = shownCache[id]; return `<span class="shimg">${x && shownVisible(x) ? `<img src="${x.src}" alt="">` : '🖼'}</span>`; }
+// read a picked picture into words (once), keep it in the album, and check it may be shown: { ok, rec } or { ok: false, why }
+async function showRead(p) {
+  let rec = shownCache[p.id];
+  if (!rec || !rec.desc) {
+    if (live() && !canSpend()) return { ok: false, why: 'Daily AI spending limit reached. Raise it in Settings or switch to the test stub.' };
+    if (!comp) buildComp();
+    const r = await comp.see(p.src);
+    addSpend(r.cost, 'eyes');
+    if (r.error) return { ok: false, why: r.error };
+    rec = { id: p.id, src: p.src, desc: r.desc, kind: r.kind, person: r.person, explicit: r.explicit, minor: r.minor, created: Date.now() };
+  }
+  const ok = Companion.eyesOk(rec, !!cs().settings.adult);
+  if (!ok.ok && ok.why === 'blocked') { delete shownCache[rec.id]; picStore(st => st.delete(rec.id), 'shown').catch(() => {}); return { ok: false, why: 'She will not look at that: the safety rules forbid it.' }; }
+  rec.used = Date.now(); rec.games = Array.from(new Set((rec.games || []).concat(photoGame() ? [photoGame()] : [])));
+  shownCache[rec.id] = rec; picStore(st => st.put(rec), 'shown').catch(() => {});
+  if (!ok.ok) return { ok: false, why: ok.why === 'adult' ? 'That picture is 18+: turn 18+ on in the AI settings to show it.' : 'The picture could not be read.' };
+  return { ok: true, rec };
+}
+function showSheet(open) {
+  showSheetOpen = !!open; showNote = '';
+  const el = $('showsheet'); if (!el) return;
+  el.hidden = !open; if (open) renderShowSheet(); else el.innerHTML = '';
+}
+function renderShowSheet() {
+  const el = $('showsheet'); if (!el || !showSheetOpen) return;
+  const list = shownList(), sel = showPick && shownCache[showPick.id];
+  let h = `<div class="pdim" data-sh="close"></div><div class="sheet"><h3><span>📎 Show her a picture</span><button data-sh="close">✕</button></h3>` +
+    `<div class="sub">She sees it once and remembers it in this game. The picture stays in this browser; only her words about it go into the save.</div>` +
+    `<button class="primary go" data-sh="file">Choose a picture</button><input type="file" id="showfile" accept="image/*" hidden>`;
+  if (showNote) h += `<p class="picnote">${esc(showNote)}</p>`;
+  h += `<div class="f">Album</div><div class="sub">Pictures you have shown, in every game here. One she has seen in this game is marked ✓.</div>`;
+  h += list.length ? `<div class="shgrid">${list.map(x => `<button class="sht${showPick && showPick.id === x.id ? ' on' : ''}" data-shp="${esc(x.id)}"><img src="${x.src}" alt="">${shownSeen(x.id) ? '<b>✓</b>' : ''}</button>`).join('')}</div>` : `<p class="picnote">Nothing shown yet.</p>`;
+  if (sel) h += `<p class="picnote" data-notr>${esc(sel.desc || '')}</p><div class="seg two"><button data-sh="use" class="on">Show it</button><button data-sh="drop">Remove from the album</button></div>`;
+  h += '</div>';
+  el.innerHTML = h;
+}
+// the picture waiting above the reply box
+function renderShowChip() {
+  const el = $('showchip'); if (!el) return;
+  el.hidden = !showPick;
+  el.innerHTML = showPick ? `<img src="${showPick.src}" alt=""><span>${shownCache[showPick.id] && shownSeen(showPick.id) ? '✓ ' : ''}${tr('Picture attached')}</span><button data-sh="unpick">✕</button>` : '';
+}
+async function showClick(t) {
+  const a = t.dataset.sh;
+  if (t.dataset.shp) { const x = shownCache[t.dataset.shp]; if (x) { showPick = { id: x.id, src: x.src }; renderShowSheet(); } return; }
+  if (a === 'close') showSheet(false);
+  else if (a === 'file') { const f = $('showfile'); if (f) f.click(); }
+  else if (a === 'use') { showSheet(false); renderShowChip(); const ci = $('chatin'); if (ci) ci.focus(); }
+  else if (a === 'unpick') { showPick = null; renderShowChip(); }
+  else if (a === 'drop' && showPick) { const id = showPick.id; delete shownCache[id]; picStore(st => st.delete(id), 'shown').catch(() => {}); showPick = null; renderShowSheet(); renderShowChip(); }
+}
+async function showFile(input) {
+  const file = input.files && input.files[0]; input.value = '';
+  try { const src = await showShrink(file), id = picHash(src); showPick = { id, src }; showSheet(false); renderShowChip(); const ci = $('chatin'); if (ci) ci.focus(); }
+  catch (e) { showNote = e.message; renderShowSheet(); }
+}
 // ---------- 0.13.17: export / import of faces to one file (the «prefab» for the phone) ----------
 // One JSON file: { format, v, made, faces: [refs records], looks: [looks records] }. Never the save, keys or settings.
 // Import adds and never replaces: a known face keeps its name, a known look gets the new versions as older ones.
 const PICFILE = { format: 'spacedream-pics', v: 1, ext: '.spacedream-pics' };
 // 0.14.9: photos of the moment go in too (an older file without them still imports)
-function picPack(faces, looks, photos) { return { format: PICFILE.format, v: PICFILE.v, made: Date.now(), faces: faces.filter(f => !f.builtin), looks, photos: photos || [] }; }
+function picPack(faces, looks, photos, shown) { return Object.assign({ format: PICFILE.format, v: PICFILE.v, made: Date.now(), faces: faces.filter(f => !f.builtin), looks, photos: photos || [] }, shown ? { shown } : {}); }
 // the size without building the file (it can be tens of MB): the pictures are almost all of it
 function packMB(pack) {
   let n = 0; const add = x => { for (const k of ['src', 'full', 'nude']) if (typeof x[k] === 'string') n += x[k].length; };
   for (const f of pack.faces) add(f);
   for (const l of pack.looks) { add(l); for (const v of l.old || []) add(v); }
   for (const p of pack.photos || []) add(p);
+  for (const x of pack.shown || []) add(x);
   return Math.max(0.1, Math.round(n / 1048576 * 10) / 10);
 }
-function packAdult(pack) { return pack.faces.some(f => f.nude) || pack.looks.some(l => lookExplicit(l)) || (pack.photos || []).some(p => p.explicit); }
-function allPack() { return picPack(picRefs, Object.values(lookCache), Object.values(photoCache)); }
+function packAdult(pack) { return pack.faces.some(f => f.nude) || pack.looks.some(l => lookExplicit(l)) || (pack.photos || []).some(p => p.explicit) || (pack.shown || []).some(x => x.explicit); }
+function allPack() { return picPack(picRefs, Object.values(lookCache), Object.values(photoCache), Object.values(shownCache)); }   // 0.19.0: + the album
 function facePack(f) { return picPack([f], faceLooks(f), Object.values(photoCache).filter(p => p.face === (f.builtin ? 'builtin' : f.id))); }
 function picExport(pack, name) {
   const d = new Date(), stamp = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -1103,6 +1196,13 @@ async function picImport(text) {
       day: Number(x.day) || 0, clock: str(x.clock, 12), room: str(x.room, 60), sector: str(x.sector, 60), aspect: PHOTO_SIZES[x.aspect] ? x.aspect : '2:3',
       pair: !!x.pair, explicit: !!x.explicit, face: okId(x.face) ? x.face : 'builtin', model: str(x.model, 80), game: /^[\w-]{1,40}$/.test(String(x.game)) ? x.game : photoGame() };
     photoCache[rec.id] = rec; picStore(st => st.put(rec), 'photos').catch(() => {}); out.photos++; out.pics++;
+  }
+  for (const x of Array.isArray(pack.shown) ? pack.shown : []) {   // 0.19.0: the album of shown pictures — the picture and the words read from it
+    if (!x || !/^sh[0-9a-f]{16}$/.test(String(x.id)) || !isPic(x.src) || typeof x.desc !== 'string' || x.minor) continue;
+    if (shownCache[x.id]) { out.dup++; continue; }
+    const rec = { id: x.id, src: x.src, desc: x.desc.slice(0, Companion.EYES.desc), kind: Companion.EYES.kinds.includes(x.kind) ? x.kind : 'other', person: !!x.person, explicit: !!x.explicit, created: Number(x.created) || Date.now() };
+    if (!Companion.eyesOk(rec, true).ok) continue;
+    shownCache[rec.id] = rec; picStore(st => st.put(rec), 'shown').catch(() => {}); out.shown = (out.shown || 0) + 1; out.pics++;
   }
   lookShow(); if (typeof render === 'function') render();
   return out;
@@ -1535,6 +1635,8 @@ document.addEventListener('click', e => {
   if (e.target.id === 'chatsend') sendChat($('chatin').value, $('chatin'));
   if (e.target.id === 'chatgo') listenOn();
   if (e.target.id === 'chatcam') photoSheet(true);
+  if (e.target.id === 'chatpic') { showSheet(true); return; }   // 0.19.0
+  { const sh = e.target.closest('[data-sh],[data-shp]'); if (sh) { showClick(sh); return; } }
   photoClick(e);   // 0.13.20
   { const px = e.target.closest && e.target.closest('[data-phx]'); if (px) photoCancel(px.dataset.phx); }   // 0.15.3 fix
   if (e.target.id === 'ai-keyshow') { const k = $('ai-key'); k.type = k.type === 'password' ? 'text' : 'password'; e.target.textContent = k.type === 'password' ? 'Show' : 'Hide'; }
@@ -1552,6 +1654,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('input', e => { if (/^ai-/.test(e.target.id || '') && e.target.id !== 'ai-adult') aiAutoSave(); });
 document.addEventListener('change', e => {
+  if (e.target.id === 'showfile') showFile(e.target);   // 0.19.0
   if (/^ai-/.test(e.target.id || '') && e.target.id !== 'ai-adult') aiAutoSave();
   if (e.target.id === 'ai-adult' && !e.target.checked) aiAutoSave();
   if (e.target.id === 'ai-lang') $('ai-lang-other').hidden = e.target.value !== 'other';

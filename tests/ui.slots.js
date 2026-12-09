@@ -44,14 +44,14 @@ const SD = require('../src/logic.js');
   if (await slots() !== 1 || !/100 cr/.test(await page.locator('.slot[data-slot]').innerText())) errors.push('the new game is not kept in the list');
   // Delete asks twice; a photo of that game stays
   const other = await page.locator('.slot[data-slot]').getAttribute('data-slot');
-  await page.evaluate(g => new Promise(ok => { const r = indexedDB.open('spacedream-pictures', 3); r.onupgradeneeded = () => { for (const n of ['refs', 'looks', 'photos']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
+  await page.evaluate(g => new Promise(ok => { const r = indexedDB.open('spacedream-pictures', 4); r.onupgradeneeded = () => { for (const n of ['refs', 'looks', 'photos', 'shown']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
     r.onsuccess = () => { const tx = r.result.transaction('photos', 'readwrite'); tx.objectStore('photos').put({ id: 'phslot1', src: 'data:image/png;base64,iVBORw0KGgo=', created: 1, caption: 'x', day: 1, clock: '01:00', aspect: '2:3', game: g }); tx.oncomplete = () => ok(); }; }), other);
   await page.click('.slot[data-slot] button:has-text("Delete")'); await page.waitForTimeout(150);
   if (await slots() !== 1) errors.push('Delete did not ask first');
   await page.click('.slot[data-slot] button:has-text("Tap again to delete")'); await page.waitForTimeout(200);
   if (await slots() !== 0) errors.push('the game is not deleted');
   if (await page.evaluate(g => localStorage.getItem('spacedream.slot.' + g), other)) errors.push('the deleted save is still stored');
-  const ph = await page.evaluate(() => new Promise(ok => { const r = indexedDB.open('spacedream-pictures', 3); r.onsuccess = () => { const g = r.result.transaction('photos').objectStore('photos').get('phslot1'); g.onsuccess = () => ok(!!g.result); }; }));
+  const ph = await page.evaluate(() => new Promise(ok => { const r = indexedDB.open('spacedream-pictures', 4); r.onsuccess = () => { const g = r.result.transaction('photos').objectStore('photos').get('phslot1'); g.onsuccess = () => ok(!!g.result); }; }));
   if (!ph) errors.push('deleting a game deleted its photo');
   // import another game's save: this one goes into the list
   const t = SD.newGame(12); t.credits = 333;
