@@ -57,6 +57,7 @@
   <header>
     <b>Watch together</b>
     <label>With <select id="who-sel"></select></label>
+    <label title="Where the two of you are: as in the game (or the preset), or pick one for this film">Stage <select id="stage"><option value="">as in the game</option><option value="acquaintances">acquaintances</option><option value="friends">friends</option><option value="close">close</option><option value="devoted">devoted</option></select></label>
     <label class="file" id="f-film">🎬 Film<input type="file" id="in-film" accept="video/*,.mkv,.mp4,.webm"></label>
     <label class="file" id="f-subs">💬 Subtitles<input type="file" id="in-subs" accept=".srt,.vtt"></label>
     <label>Speaks <select id="lang"><option value="">as in the game</option><option value="Ukrainian">Ukrainian</option><option value="Russian">Russian</option><option value="English">English</option></select></label>
@@ -139,20 +140,21 @@ for (const p of Companion.PRESET_LIST) {
   sources.push({ id: 'preset:' + p.key, label: p.label, who: { character: ch, memory: { keyMemories: ch.keyMemories || '', facts: [] }, settings: base,
     rel: { stage: ch.startStage || 'friends', mood: 'calm' } } });
 }
-const opts = Object.assign({ who: sources[0].id, lang: '', ai: {}, el: { model: Companion.ELEVEN.models[0][0], voices: [] }, pace: 'normal', look: 'normal', onPause: true, voiceOn: false, voice: '', subsOn: true, shift: 0 }, ls.get(OPTS_KEY, {}));
+const opts = Object.assign({ who: sources[0].id, lang: '', ai: {}, el: { model: Companion.ELEVEN.models[0][0], voices: [] }, stage: '', pace: 'normal', look: 'normal', onPause: true, voiceOn: false, voice: '', subsOn: true, shift: 0 }, ls.get(OPTS_KEY, {}));
 $('who-sel').innerHTML = sources.map(x => `<option value="${esc(x.id)}" data-notr>${esc(x.label)}</option>`).join('');
 if (sources.some(x => x.id === opts.who)) $('who-sel').value = opts.who;
-$('lang').value = opts.lang || ''; $('pace').value = opts.pace; $('look').value = opts.look || 'normal'; $('on-pause').checked = opts.onPause; $('voice-on').checked = opts.voiceOn; $('subs-on').checked = opts.subsOn; $('shift').value = opts.shift;
+$('lang').value = opts.lang || ''; $('stage').value = opts.stage || ''; $('pace').value = opts.pace; $('look').value = opts.look || 'normal'; $('on-pause').checked = opts.onPause; $('voice-on').checked = opts.voiceOn; $('subs-on').checked = opts.subsOn; $('shift').value = opts.shift;
 // the language picked on this page wins over the game's AI settings (the game save is never changed)
 function who() {
   const w = (sources.find(x => x.id === $('who-sel').value) || sources[0]).who, lang = $('lang').value;
-  return Object.assign({}, w, { settings: Object.assign({}, w.settings, opts.ai || {}, lang ? { lang } : {}) });
+  const stage = $('stage').value;
+  return Object.assign({}, w, stage ? { rel: Object.assign({}, w.rel || {}, { stage }) } : {}, { settings: Object.assign({}, w.settings, opts.ai || {}, lang ? { lang } : {}) });
 }
 function saveOpts() {
-  Object.assign(opts, { who: $('who-sel').value, lang: $('lang').value, pace: $('pace').value, look: $('look').value, onPause: $('on-pause').checked, voiceOn: $('voice-on').checked, voice: $('voice').value, subsOn: $('subs-on').checked, shift: Number($('shift').value) || 0 });
+  Object.assign(opts, { who: $('who-sel').value, lang: $('lang').value, stage: $('stage').value, pace: $('pace').value, look: $('look').value, onPause: $('on-pause').checked, voiceOn: $('voice-on').checked, voice: $('voice').value, subsOn: $('subs-on').checked, shift: Number($('shift').value) || 0 });
   ls.set(OPTS_KEY, opts);
 }
-for (const id of ['who-sel', 'lang', 'pace', 'look', 'on-pause', 'voice-on', 'voice', 'subs-on', 'shift']) $(id).addEventListener('change', () => { saveOpts(); showWho(); });
+for (const id of ['who-sel', 'lang', 'stage', 'pace', 'look', 'on-pause', 'voice-on', 'voice', 'subs-on', 'shift']) $(id).addEventListener('change', () => { saveOpts(); showWho(); });
 
 function llm() {
   const st = who().settings || {};
