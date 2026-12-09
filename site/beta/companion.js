@@ -1591,7 +1591,7 @@
   }
   // Watch page (09.12, owner: «a real, pleasant, feminine voice, not a robot»): speech through OpenRouter's audio model.
   // A chat model with audio output used as a voice: it reads the text word for word; *actions* become hints, never read.
-  const VOICE = { model: 'openai/gpt-audio-mini', rate: 24000,
+  const VOICE = { model: 'openai/gpt-audio-mini', rate: 24000, match: 0.6,
     women: ['marin', 'coral', 'shimmer', 'sage', 'nova'], men: ['cedar', 'ash', 'verse', 'echo', 'onyx'], other: ['alloy', 'ballad', 'fable'] };
   function voiceMessages(text, o) {
     o = o || {};
@@ -1619,6 +1619,12 @@
     }
     return out;
   }
+  // The audio model may answer instead of reading (owner 09.12: on swearing it said «I can't assist with that»):
+  // what it said must match what was asked, or the clip is not played.
+  function voiceRead(text, transcript) {
+    const asked = String(text || '').replace(/\*[^*]*\*/g, ' ');
+    return similarity(asked, transcript) >= VOICE.match;
+  }
   function openRouterVoice({ key }) {
     return {
       async speak(text, o) {
@@ -1631,7 +1637,8 @@
           body: JSON.stringify({ model: VOICE.model, modalities: ['text', 'audio'], audio: { voice: (o && o.voice) || 'marin', format: 'pcm16' }, stream: true, messages, usage: { include: true } }),
         });
         if (!r.ok) throw await readError(r, 'OpenRouter voice');
-        return Object.assign(parseVoiceSse(await r.text()), { rate: VOICE.rate });
+        const res = parseVoiceSse(await r.text());
+        return Object.assign(res, { rate: VOICE.rate, ok: voiceRead(text, res.transcript) });
       },
     };
   }
@@ -2138,7 +2145,7 @@
     MOODS, HINTS, REL_KEYS, LIMITS, CFG, chatTone,
     defaultCharacter, PRESETS, PRESET_LIST, presetCharacter, temperamentText, STAGE_GUIDE, compSex, captainSex, sexify, newMemory, DEFAULT_KEY_MEMORIES, validateCharacter, checkText, parseReply, sanitizeMeta,
     buildPrompt, repeatsOpening, overusedPhrases, triggeredJournals, selectFacts, similarity, addFact, addJournal, parseFacts, parseKindroidText,
-    openRouterLLM, VOICE, voiceMessages, parseVoiceSse, openRouterVoice, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, EYES, eyesPrompt, parseEyes, eyesOk, picLine, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
+    openRouterLLM, VOICE, voiceMessages, parseVoiceSse, openRouterVoice, voiceRead, koboldLLM, LOCAL, localLLM, localModels, localBase, localOf, stubLLM, PIC, picPrompt, refWearOf, lookPrompt, nudePrompt, nudePicPrompt, dressPrompt, photoFacts, photoAskPrompt, parsePhoto, photoPrompt, imageGen, KPIC, koboldImageGen, koboldImageModel, EYES, eyesPrompt, parseEyes, eyesOk, picLine, COMFY, comfyDetect, comfyWorkflow, comfyFill, comfyImageGen, comfyResult, comfyCancel, fixUrl, comfyName, LYRA_LOOKS, trimCut, inventsEvent, npcPrompt, parseNpc, DEFAULT_BARKS, shortText, craftMapPrompt, parseCraftMap, craftNamePrompt, parseCraftName, itemEn, itemsEnPrompt, parseItemsEn, stubCraftMap, barksPrompt, parseBarks, interestsPrompt, parseInterests, interestsToText, interestsFromText, checkPrompt, classifyPrompt, parseClassify, courseKeywords, COURSE_TO, CHECK_TYPES, usageInfo, cutInfo, usageOf, listOpenRouterModels, create, blockedLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Companion = api;

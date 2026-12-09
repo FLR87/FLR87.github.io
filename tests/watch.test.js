@@ -133,6 +133,14 @@ test('voice: the streamed answer gives pcm chunks, the transcript and the cost',
   assert.throws(() => C.parseVoiceSse('data: {"error":{"message":"no credits"}}\n'), /no credits/);
 });
 
+test('voice: a clip that answers instead of reading is refused (it would not swear)', () => {
+  const asked = 'Бля, ну нахуй такие кошики. Охуеть, он что, дышит?';
+  assert.strictEqual(C.voiceRead(asked, 'Привет. Я понимаю, что ты раздражён. Может быть, имеет смысл сделать паузу.'), false);
+  assert.strictEqual(C.voiceRead(asked, "I'm sorry, but I can't assist with that."), false);
+  assert.strictEqual(C.voiceRead(asked, 'Ну такие кошики. Он что, дышит?'), false);   // the swearing dropped
+  assert.strictEqual(C.voiceRead('*сміється* Ну й кошик. Він що, справді дихає?', '*сміється* Ну й кошик. Він що, справді дихає?'), true);
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {
