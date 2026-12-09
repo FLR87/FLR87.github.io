@@ -163,6 +163,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - companion.js: `temperamentText(c)` and `STAGE_GUIDE` moved out of `buildPrompt` (shared), `captainSex` exported.
 - Tests: `node tests/watch.test.js` 11 (not in CI yet); logic 284, companion 127 unchanged; a browser check with a mocked OpenRouter (auto remark, a reply, no leak past a seek).
 - The browser plays AC3 / DTS audio as silence: remux with ffmpeg (`-c:v copy -c:a aac`).
+- Fix (owner: only English voices listed): «Speaks» picks the language on the page (wins over the game's AI settings, the save is untouched); the voice list shows every voice grouped — this language / Multilingual (Edge's neural voices read any language; spoken with the text's language code) / other.
 
 ## 0.19.4 — what does not fit waits on the spot (2026-12-09)
 - Owner's beta: after a fight the finds that did not fit were left at once. Now they go to `state.pile` (`toPile` from `rollLoot`, `foundThing`, `foundModule`: the full item record, a unique thing too). The map panel's «Waiting here» card (`pileCard`, `pileView`): take each find as room allows (`pileTake`), or leave something of the hold / locker on the pile (`pileDrop`, «Leave N — just enough room», never a worn thing or a contract crate); what you left can be taken back. Flying on or jumping leaves the rest for good (`pileLeave` in `startTravel` / `startJump`, event `pileLeft`, she hears of it). The line now says «… wait here. Make room and take them before you fly on.»
