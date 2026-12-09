@@ -473,7 +473,7 @@ function renderAllChat() {
   if (journalOpen) { renderChatLog(); renderChatStatus(); renderJHead(); }
   if (view === 'comms' && commsSub === 'chat') renderRel();
   renderJBar();
-  const qs = $('chatsend'); if (qs) qs.textContent = pending ? '…' : 'Send';
+  const qs = $('chatsend'); if (qs) { qs.classList.toggle('busy', !!pending); }
 }
 function localLine(st) { const L = Companion.localOf(st); return `${Companion.LOCAL.apps[L.app].name} · ${L.model ? L.model + ' · ' : ''}${L.url}`; }
 function renderChatStatus() {

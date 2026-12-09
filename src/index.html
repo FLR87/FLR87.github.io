@@ -128,7 +128,11 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 .msg.me{align-self:flex-end;background:#16413f}
 .msg .ma{color:var(--dim)}.msg.me .ma{color:#9fbcb8}.msg .sp{color:var(--text)}.msg.me .sp{color:#fff}
 /* 0.13.20: a photo of the moment: the preview in the journal, the sheet, the full view and the gallery */
-.chatin .cam{flex:none;min-width:46px;font-size:20px;padding:0}
+.chatin .cam{flex:none;min-width:40px;width:40px;padding:0;display:flex;align-items:center;justify-content:center}
+.chatin .cam svg.ic{pointer-events:none;margin:0;width:20px;height:20px;opacity:.9}
+.chatin{gap:6px}
+#chatsend.busy svg{animation:busy 1s ease-in-out infinite}
+@keyframes busy{50%{opacity:.25}}
 .msg.photo{padding:6px;max-width:48%;width:48%;align-self:flex-start;background:var(--panel2);cursor:pointer}
 .msg.photo .ph{position:relative;border-radius:8px;overflow:hidden;background:#0b0e17}
 .msg.photo .ph img{display:block;width:100%;height:auto}
@@ -411,7 +415,7 @@ td,th{padding:4px 3px}
     <div class="jhead" id="jhead"><div class="ava" id="ava" data-notr>K</div><div style="flex:1;min-width:0"><b id="jname" data-notr></b><div id="jstat" class="jstat"></div><div id="jwear" class="jwear"></div></div><button id="jclose" aria-label="Close">▾</button></div>
     <div id="chatlog" class="chatlog jfeed"></div>
     <div class="hint" id="hint"></div>
-    <div id="showchip" hidden></div><div class="chatin"><textarea id="chatin" rows="1" maxlength="2000" placeholder="Reply…"></textarea><button id="chatpic" class="cam" title="Show her a picture">📎</button><button id="chatcam" class="cam" title="Photo of the moment">📷</button><button id="chatgo" class="cam" title="Go on: listen without a word">▶</button><button id="chatsend" class="primary">Send</button></div>
+    <div id="showchip" hidden></div><div class="chatin"><textarea id="chatin" rows="1" maxlength="2000" placeholder="Reply…"></textarea><button id="chatpic" class="cam" title="Show her a picture"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></svg></button><button id="chatcam" class="cam" title="Photo of the moment"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg></button><button id="chatgo" class="cam" title="Go on: listen without a word"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg></button><button id="chatsend" class="primary cam" title="Send"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg></button></div>
     <div id="chatstatus" class="jstatus"></div>
   </section>
   <div id="photosheet" hidden></div><div id="showsheet" hidden></div><div id="photoview" hidden></div><div id="newgame" hidden></div>

@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.19.0.337** · show her a picture (📎) + the album; fight test 2 at /beta/fight.html; stable = 0.18.6.319 · 2026-12-09
+Build: **0.19.0.340** · show her a picture (📎) + the album, compact chat buttons; fight test 2 at /beta/fight.html; stable = 0.18.6.319 · 2026-12-09
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,9 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.19.0 (fix) — compact chat buttons (2026-12-09)
+- The buttons by the chat box are 40 px icons (Lucide paperclip / camera / play / send; Send keeps its title and pulses while she answers), so the text box is wider on a phone.
 
 ## 0.19.0 — her eyes + the album (2026-12-09)
 - 📎 in the journal: pick a picture (or one from the album), it goes with the message. A vision model (OpenRouter default `google/gemma-4-26b-a4b-it`, about $0.00006 a picture; a local provider uses the loaded model) describes it once: `[TASK:EYES]` JSON desc / kind / person / explicit / minor.
