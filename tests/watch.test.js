@@ -151,6 +151,35 @@ test('ElevenLabs: the text goes as written (swearing too); v3 turns *actions* in
   assert.strictEqual(C.elevenBody('*киває*', { model: 'eleven_v3' }), null);   // nothing to say aloud
 });
 
+test('eyes: a look now and then; only the words of a frame reach her, the newest one as "right now"', () => {
+  const st = SD.newGame(7); st.companion.character = C.presetCharacter('mira'); st.companion.memory = C.newMemory(); st.companion.settings.adult = false;
+  const who = W.companionFromState(st), cues = W.parseSrt(SRT), s = W.newSession('x', cues.length);
+  assert.strictEqual(W.wantsToLook(s, 1, 'off'), false);
+  assert.strictEqual(W.wantsToLook(s, 1, 'normal'), false);
+  assert.strictEqual(W.wantsToLook(s, W.WATCH.look.every.normal / 2, 'normal'), true);
+  W.sawFrame(s, 10, 'A woman in a red coat stands by a wicker basket in the rain.', 'normal', 0.5);
+  assert.strictEqual(s.lookAt, 10 + W.WATCH.look.every.normal);
+  assert.strictEqual(W.wantsToLook(s, 100, 'normal'), false);
+  const msgs = W.watchPrompt(C, who, s, cues, { kind: 'look', t: 11, lines: [] });
+  assert.ok(/see on the screen right now\nA woman in a red coat/.test(msgs[1].content));
+  assert.ok(/asks you to look at the screen/.test(msgs[1].content));
+  const later = W.watchPrompt(C, who, s, cues, { kind: 'auto', t: 60, lines: [] });
+  assert.ok(/glimpsed on screen earlier\n\[0:10\] A woman/.test(later[1].content) && !/right now\n/.test(later[1].content));
+  for (let i = 0; i < 10; i++) W.sawFrame(s, 20 + i * 10, 'frame ' + i, 'normal', 0);
+  assert.strictEqual(s.frames.length, W.WATCH.look.keep);
+  const fp = W.framePrompt('data:image/jpeg;base64,xx');
+  assert.ok(/never name or identify/.test(fp[0].content) && fp[1].content[1].image_url.url.startsWith('data:image'));
+});
+
+test('eyes: code safety on a frame — a minor is never kept, an explicit frame only with 18+', () => {
+  const j = o => JSON.stringify(Object.assign({ desc: 'Two people in bed.', kind: 'person', person: true, explicit: false, minor: false }, o));
+  assert.deepStrictEqual(W.frameOf(C, j({}), false), { desc: 'Two people in bed.' });
+  assert.strictEqual(W.frameOf(C, j({ minor: true }), true).drop, 'blocked');
+  assert.ok(/no details/.test(W.frameOf(C, j({ explicit: true }), false).desc));
+  assert.strictEqual(W.frameOf(C, j({ explicit: true }), true).desc, 'Two people in bed.');
+  assert.strictEqual(W.frameOf(C, 'I cannot see', true).drop, 'unread');
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

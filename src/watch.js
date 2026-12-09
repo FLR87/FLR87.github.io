@@ -18,6 +18,9 @@
     pace: { quiet: 0, rare: 240, normal: 120, often: 60 },   // seconds of film between her own remarks (quiet = only when spoken to)
     minLines: 3,            // she comments on her own only after at least this many new cues
     skip: /^[\s.…·-]*$/,    // a reply of just "…" means she keeps quiet
+    // her eyes: now and then a frame of the film is read into words by a vision model; only the words reach her
+    look: { every: { off: 0, rare: 900, normal: 420, often: 180 }, side: 640, keep: 6, tokens: 260, fresh: 4,
+      ask: /(look|see|screen|глян|дивис|бачиш|бачила|подивис|екран|смотри|видишь|видела|посмотри|экран)/i },
   };
 
   // ---------- subtitles ----------
@@ -71,7 +74,7 @@
 
   // ---------- the session (what she has seen, what she said) ----------
   function newSession(key, count) {
-    return { key: String(key || ''), count: count || 0, seen: [], given: [], folded: 0, story: '', log: [], nextAt: 0, pos: 0, cost: 0 };
+    return { key: String(key || ''), count: count || 0, seen: [], given: [], folded: 0, story: '', log: [], nextAt: 0, pos: 0, cost: 0, frames: [], lookAt: 0 };
   }
   // Mark the cues that played between prevT and t. Only real playback counts: a jump (seek) marks nothing.
   function markSeen(s, cues, prevT, t, playing) {
@@ -102,6 +105,39 @@
   function spoke(s, t, pace, rnd) {
     const every = WATCH.pace[pace] || WATCH.pace.normal;
     s.nextAt = t + every * (0.7 + 0.6 * (rnd == null ? Math.random() : rnd));
+  }
+
+  // ---------- her eyes ----------
+  // Time for a look at the screen? (film seconds since the last look, by the chosen rate)
+  function wantsToLook(s, t, rate) {
+    const every = WATCH.look.every[rate] || 0;
+    if (!every) return false;
+    return t >= (s.lookAt || every / 2);   // the first look not on the opening logos
+  }
+  // A frame read into words: keep the description (never the picture), set the next look.
+  function sawFrame(s, t, desc, rate, rnd) {
+    s.frames = (s.frames || []).filter(f => Math.abs(f.t - t) > 2);
+    s.frames.push({ t, desc: String(desc || '').slice(0, 420) });
+    s.frames.sort((a, b) => a.t - b.t);
+    if (s.frames.length > WATCH.look.keep) s.frames = s.frames.slice(-WATCH.look.keep);
+    const every = WATCH.look.every[rate] || WATCH.look.every.normal;
+    s.lookAt = t + every * (0.7 + 0.6 * (rnd == null ? Math.random() : rnd));
+  }
+  function framePrompt(src) {
+    return [
+      { role: 'system', content: '[TASK:FRAME] This is a frame from a film someone is watching. Describe what is visible for a friend who cannot see the screen. Answer only JSON: ' +
+        '{"desc": one or two sentences in English, concrete: who is in the shot (never name or identify anyone, even a famous actor: say "a woman in a red coat", "an old man"), where, what they are doing, the mood, light and colours, any text on screen; ' +
+        '"explicit": true if it shows nudity or sexual content, "minor": true if anyone in it may be under 18}. Describe only what is in this frame; never guess what film it is. If you cannot see a picture, answer {"desc": ""}.' },
+      { role: 'user', content: [{ type: 'text', text: 'The frame:' }, { type: 'image_url', image_url: { url: src } }] },
+    ];
+  }
+  // The vision model's answer → { desc } to keep, or { drop: why }. Code-level safety, as for any picture.
+  function frameOf(C, text, adult) {
+    const e = C.parseEyes(text);
+    if (!e || !e.desc) return { drop: 'unread' };
+    if (e.minor || (C.checkText && !C.checkText(e.desc).ok)) return { drop: 'blocked' };
+    if (e.explicit && !adult) return { desc: 'An adult, intimate scene (you looked away; no details).' };
+    return { desc: e.desc };
   }
 
   // ---------- who watches ----------
@@ -146,6 +182,7 @@
       'If nothing on screen is worth a word right now and nobody spoke to you, reply with just "…".',
       'All characters you talk about are adults in your eyes. Never write sexual content involving minors, animals, incest or non-consent. ' +
         (adult ? 'Adult mode is on: you may react to adult scenes frankly, as yourself.' : 'Adult mode is off: you may react to adult scenes, but keep your own words non-explicit.'),
+      'You see the picture only through the short notes of what is on the screen (when there are any); never invent visual details beyond them.',
       `Language: write your whole reply (speech and *actions*) in ${lang}.`,
     ].join('\n');
     const sys = rules + '\n\n' + charSheet(C, who);
@@ -154,12 +191,18 @@
     if (s.story) parts.push(`## The film so far (your own notes)\n${s.story}`);
     const before = recentLines(s, cues);
     if (before.length) parts.push(`## Earlier on screen (you already reacted to these)\n${before.join('\n')}`);
+    const frames = s.frames || [], newest = frames[frames.length - 1];
+    const live = newest && Math.abs((o.t || 0) - newest.t) <= WATCH.look.fresh ? newest : null;
+    const older = frames.filter(f => f !== live && f.t <= (o.t || 0) + 2).slice(-3);
+    if (older.length) parts.push(`## What you glimpsed on screen earlier\n${older.map(f => `[${clock(f.t)}] ${f.desc}`).join('\n')}`);
+    if (live) parts.push(`## What you see on the screen right now\n${live.desc}`);
     parts.push(now.length ? `## Just now on screen (since your last remark)\n${now.join('\n')}` : '## Just now on screen\n(nothing new was said)');
     const chat = s.log.slice(-WATCH.chatMax).map(m => `${m.who === 'me' ? 'Captain' : name}: ${m.text}`);
     if (chat.length) parts.push(`## What you two said while watching (oldest first)\n${chat.join('\n')}`);
     parts.push(`Film time: ${clock(o.t || 0)}.`);
     if (o.kind === 'reply') parts.push(`The captain says to you now: "${String(o.userText || '').slice(0, 600)}"\nAnswer the captain in character.`);
     else if (o.kind === 'pause') parts.push('The captain has just paused the film. Say something if you feel like it (about the film, or ask why they paused), or reply "…".');
+    else if (o.kind === 'look') parts.push('The captain asks you to look at the screen. React to what you see right now, in character.');
     else parts.push('Say something about what just happened on screen if it moves you, or reply "…".');
     return [{ role: 'system', content: sys }, { role: 'user', content: parts.join('\n\n') }];
   }
@@ -183,7 +226,7 @@
   const LANG_CODE = { english: 'en', ukrainian: 'uk', russian: 'ru', polish: 'pl', german: 'de', french: 'fr', spanish: 'es', italian: 'it', portuguese: 'pt', czech: 'cs', japanese: 'ja' };
   function langCode(lang) { return LANG_CODE[String(lang || '').trim().toLowerCase()] || 'en'; }
 
-  const api = { WATCH, parseSrt, sdhShare, cueAt, gapAt, clock, newSession, markSeen, fresh, give, recentLines, needFold, foldIds, lineOf, wantsToTalk, spoke,
+  const api = { WATCH, parseSrt, sdhShare, cueAt, gapAt, clock, newSession, markSeen, fresh, give, recentLines, needFold, foldIds, lineOf, wantsToTalk, spoke, wantsToLook, sawFrame, framePrompt, frameOf,
     companionFromState, watchPrompt, foldPrompt, cleanReply, speechOf, langCode };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Watch = api;

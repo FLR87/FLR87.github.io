@@ -43,6 +43,7 @@
   #aibox .row input { width: auto; }
   #aibox small { color: var(--dim); }
   #say { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
+  #eye.on { border-color: var(--acc); }
   #say input { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; font-size: 14px; }
   #busy { height: 2px; background: var(--acc); width: 0; transition: width .3s; }
   #busy.on { width: 100%; animation: pulse 1s infinite alternate; }
@@ -61,6 +62,7 @@
     <label>Speaks <select id="lang"><option value="">as in the game</option><option value="Ukrainian">Ukrainian</option><option value="Russian">Russian</option><option value="English">English</option></select></label>
     <label>Talks <select id="pace"><option value="quiet">only when asked</option><option value="rare">rarely</option><option value="normal" selected>sometimes</option><option value="often">often</option></select></label>
     <label><input type="checkbox" id="on-pause" checked> on pause</label>
+    <label title="Now and then a frame of the film is read into words for her (a small vision model, ~$0.0002 a look)">Looks <select id="look"><option value="off">never</option><option value="rare">rarely</option><option value="normal" selected>sometimes</option><option value="often">often</option></select></label>
     <label><input type="checkbox" id="voice-on"> voice <select id="voice"></select><button id="voice-test" title="Listen">▶</button></label>
     <label><input type="checkbox" id="subs-on" checked> subtitles</label>
     <label>shift, s <input type="number" id="shift" step="0.5" value="0"></label>
@@ -96,7 +98,7 @@
     </div>
     <div id="busy"></div>
     <div id="log"></div>
-    <div id="say"><input id="txt" placeholder="Say something… (Enter)" autocomplete="off" data-notr><button id="send">Send</button></div>
+    <div id="say"><input id="txt" placeholder="Say something… (Enter)" autocomplete="off" data-notr><button id="eye" title="Look at the screen with me">👁</button><button id="send">Send</button></div>
   </div>
 </div>
 <script>
@@ -137,20 +139,20 @@ for (const p of Companion.PRESET_LIST) {
   sources.push({ id: 'preset:' + p.key, label: p.label, who: { character: ch, memory: { keyMemories: ch.keyMemories || '', facts: [] }, settings: base,
     rel: { stage: ch.startStage || 'friends', mood: 'calm' } } });
 }
-const opts = Object.assign({ who: sources[0].id, lang: '', ai: {}, el: { model: Companion.ELEVEN.models[0][0], voices: [] }, pace: 'normal', onPause: true, voiceOn: false, voice: '', subsOn: true, shift: 0 }, ls.get(OPTS_KEY, {}));
+const opts = Object.assign({ who: sources[0].id, lang: '', ai: {}, el: { model: Companion.ELEVEN.models[0][0], voices: [] }, pace: 'normal', look: 'normal', onPause: true, voiceOn: false, voice: '', subsOn: true, shift: 0 }, ls.get(OPTS_KEY, {}));
 $('who-sel').innerHTML = sources.map(x => `<option value="${esc(x.id)}" data-notr>${esc(x.label)}</option>`).join('');
 if (sources.some(x => x.id === opts.who)) $('who-sel').value = opts.who;
-$('lang').value = opts.lang || ''; $('pace').value = opts.pace; $('on-pause').checked = opts.onPause; $('voice-on').checked = opts.voiceOn; $('subs-on').checked = opts.subsOn; $('shift').value = opts.shift;
+$('lang').value = opts.lang || ''; $('pace').value = opts.pace; $('look').value = opts.look || 'normal'; $('on-pause').checked = opts.onPause; $('voice-on').checked = opts.voiceOn; $('subs-on').checked = opts.subsOn; $('shift').value = opts.shift;
 // the language picked on this page wins over the game's AI settings (the game save is never changed)
 function who() {
   const w = (sources.find(x => x.id === $('who-sel').value) || sources[0]).who, lang = $('lang').value;
   return Object.assign({}, w, { settings: Object.assign({}, w.settings, opts.ai || {}, lang ? { lang } : {}) });
 }
 function saveOpts() {
-  Object.assign(opts, { who: $('who-sel').value, lang: $('lang').value, pace: $('pace').value, onPause: $('on-pause').checked, voiceOn: $('voice-on').checked, voice: $('voice').value, subsOn: $('subs-on').checked, shift: Number($('shift').value) || 0 });
+  Object.assign(opts, { who: $('who-sel').value, lang: $('lang').value, pace: $('pace').value, look: $('look').value, onPause: $('on-pause').checked, voiceOn: $('voice-on').checked, voice: $('voice').value, subsOn: $('subs-on').checked, shift: Number($('shift').value) || 0 });
   ls.set(OPTS_KEY, opts);
 }
-for (const id of ['who-sel', 'lang', 'pace', 'on-pause', 'voice-on', 'voice', 'subs-on', 'shift']) $(id).addEventListener('change', () => { saveOpts(); showWho(); });
+for (const id of ['who-sel', 'lang', 'pace', 'look', 'on-pause', 'voice-on', 'voice', 'subs-on', 'shift']) $(id).addEventListener('change', () => { saveOpts(); showWho(); });
 
 function llm() {
   const st = who().settings || {};
@@ -259,12 +261,48 @@ async function fold() {   // older lines become short notes, so a long film stil
   } catch (e) {}
   folding = false;
 }
-function send() {
+// ---------- her eyes: a frame → words (a vision model); the picture itself is never kept ----------
+let looking = false;
+function grab() {
+  if (!v.videoWidth) return null;
+  const w = Math.min(Watch.WATCH.look.side, v.videoWidth), h = Math.round(v.videoHeight * w / v.videoWidth);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  try { cv.getContext('2d').drawImage(v, 0, 0, w, h); return cv.toDataURL('image/jpeg', 0.7); } catch (e) { return null; }
+}
+function eyes() {
+  const st = who().settings || {};
+  if (st.provider === 'openrouter') return ls.raw(KEY_KEY) ? Companion.openRouterLLM({ key: ls.raw(KEY_KEY), model: Companion.EYES.model }) : null;
+  return llm();   // on the PC: the loaded model, if it can see
+}
+async function look(loud) {   // true when she saw something; loud: the captain asked, so say why not
+  if (!sess || looking) return false;
+  const src = grab(), model = eyes(), t = filmT();
+  if (!src || !model) { if (loud) note(src ? 'No AI is set for her eyes (⚙ AI).' : 'Nothing to look at yet.'); return false; }
+  looking = true; $('eye').classList.add('on');
+  let ok = false;
+  try {
+    const res = await model.complete(Watch.framePrompt(src), { maxTokens: Watch.WATCH.look.tokens, temperature: 0.2, model: (who().settings || {}).provider === 'openrouter' ? Companion.EYES.model : undefined });
+    sess.cost += Number(res.cost) || 0;
+    const f = Watch.frameOf(Companion, res.text, !!(who().settings || {}).adult);
+    if (f.desc) { Watch.sawFrame(sess, t, f.desc, $('look').value === 'off' ? 'normal' : $('look').value); ok = true; }
+    else { sess.lookAt = t + 60; if (loud) note(f.drop === 'blocked' ? 'She looked away (this frame is not for her).' : 'She could not make out the frame' + ((who().settings || {}).provider === 'kobold' ? ' (the model on your PC may not see pictures).' : '.')); }
+  } catch (e) { sess.lookAt = t + 120; if (loud) note('Eyes: ' + e.message); }
+  looking = false; $('eye').classList.remove('on'); showCost();
+  return ok;
+}
+$('eye').onclick = async () => {
+  if (!sess) return;
+  const t = filmT();
+  sess.log.push({ who: 'me', text: '👁', t }); addMsg('me', '👁', t);
+  if (await look(true)) ask('look');
+};
+async function send() {
   const u = $('txt').value.trim();
   if (!u || !sess) return;
   $('txt').value = '';
   const t = filmT();
   sess.log.push({ who: 'me', text: u, t }); addMsg('me', u, t);
+  if (Watch.WATCH.look.ask.test(u) && $('look').value !== 'off') await look(false);
   ask('reply', u);
 }
 $('send').onclick = send;
@@ -385,10 +423,11 @@ setInterval(() => {
     const c = $('subs-on').checked ? Watch.cueAt(cues, t) : null;
     $('subs').textContent = c ? c.text.split(' / ').join('\n') : '';
     if (!v.paused && Watch.wantsToTalk(sess, cues, t, $('pace').value)) ask('auto');
+    else if (!v.paused && !busy && !looking && Watch.wantsToLook(sess, t, $('look').value)) look(false).then(ok => { if (ok && $('pace').value !== 'quiet' && filmT() >= sess.nextAt) ask('auto'); });
     if (v.paused && pausedAt && !pauseTold && $('on-pause').checked && $('pace').value !== 'quiet' && Date.now() - pausedAt > Watch.WATCH.pause * 1000 && v.currentTime > 5) {
       pauseTold = true;
       const last = sess.log.length ? sess.log[sess.log.length - 1].t : -1e9;
-      if (t - last > 20) ask('pause');
+      if (t - last > 20) ($('look').value !== 'off' ? look(false) : Promise.resolve()).then(() => ask('pause'));
     }
     if (Date.now() - lastStore > 10000) { lastStore = Date.now(); store(); }
   }
