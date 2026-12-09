@@ -616,7 +616,9 @@
         (/^en/i.test(lang || 'English') ? '' : `Also give "en": the same three in natural English (the game keeps the English record for pictures). `) +   // 0.13.22
         `All people involved are adults. Answer with JSON only: {"name":"…","desc":"…","looks":"…"${/^en/i.test(lang || 'English') ? '' : ',"en":{"name":"…","desc":"…","looks":"…"}'}}` },
       { role: 'user', content: `Kind: ${info.catName}. Made from: ${info.materials.join(', ')}. Quality: ${['', 'rough', 'decent', 'fine'][info.q] || 'decent'}. Tags: ${info.tags.join(', ')}.` +
-        (info.idea ? ` The captain's idea: ${String(info.idea).slice(0, 200)}` : '') },
+        (info.idea ? ` The captain's idea: ${String(info.idea).slice(0, 200)}` : '') +
+        (info.picture ? ` The captain showed a picture of what they want; it looks like this: ${String(info.picture).slice(0, 420)} ` +
+          `Make looks follow the picture closely (shape, cut, colour, pattern, details; up to 45 words), only in the given materials, and name it after it.` : '') },
     ];
   }
   function parseCraftName(raw) {
@@ -625,7 +627,7 @@
     try {
       const j = JSON.parse(m[0]);
       const clean = (t, n) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').replace(/^["«]|["»]$/g, '').trim().slice(0, n) : '');
-      const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 160) };
+      const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 280) };
       if (!r.name) return null;
       for (const k of ['name', 'desc', 'looks']) if (r[k] && !checkText(r[k]).ok) return null;   // the safety filter checks all three
       const en = itemEn(j.en);   // 0.13.22: the English record (for pictures); a bad one is just left out
@@ -637,7 +639,7 @@
   function itemEn(j) {
     if (!j || typeof j !== 'object') return null;
     const clean = (t, n) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').replace(/^["«]|["»]$/g, '').trim().slice(0, n) : '');
-    const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 160) };
+    const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 280) };
     if (!r.name && !r.looks) return null;
     for (const k of ['name', 'desc', 'looks']) if (r[k] && (!checkText(r[k]).ok || MINOR_EN.test(r[k]))) return null;
     return r;
@@ -1851,7 +1853,7 @@
     // 0.7.0: a name, a line about how it is made and a line about how it looks, in the conversation language
     async function craftName(info) {
       try {
-        const r = await llm.complete(craftNamePrompt(info, settings.lang), { maxTokens: 220, temperature: 0.8 });
+        const r = await llm.complete(craftNamePrompt(info, settings.lang), { maxTokens: info.picture ? 360 : 220, temperature: 0.8 });
         return { result: parseCraftName(r.text), cost: r.cost || 0 };
       } catch (e) { return { result: null, cost: 0, error: e.message }; }
     }

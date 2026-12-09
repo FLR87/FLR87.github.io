@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.19.0';      // game build, shown in-game and in the file name
+  const BUILD = '0.19.1';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1178,7 +1178,7 @@
   // save), spends game time, and makes the thing. The model then names and describes it from what it is made of.
   // need: [{ tags, mode: 'any' | 'all', n }] (tags null = anything); alt: another way to meet the need.
   const CRAFT = {
-    max: 4, nameMax: 40, descMax: 160, looksMax: 160,
+    max: 4, nameMax: 40, descMax: 160, looksMax: 280, picMax: 420,   // 0.19.1: a look from a picture is longer
     timeMul: 0.2,   // 0.18.12 (owner): a usual thing takes about half an hour on the game clock (a game second = 2.4 clock minutes)
     cats: {
       top:        { name: 'top',            kind: 'clothing',  slot: 'top',       dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
@@ -1465,6 +1465,13 @@
       stats: statsText(itemStats({ def: 'craft.' + plan.cat, tags, q, rarity })),   // 0.12.1: what it will give at this quality
       dc, mods, extra, chance: p / 20, time, q, rarity, rarityName: RARITY[rarity], tags, value: Math.max(1, Math.round(matValue * CRAFT.valueByQ[q])), matValue: Math.round(matValue), level: lvl };
   }
+  // 0.19.1: a picture of the thing (the album's id and the words read from it); it only shapes the name and the look
+  // the model writes later; category, materials, roll and quality stay the game's
+  function craftPic(p) {
+    if (!p || typeof p !== 'object' || !/^sh[0-9a-f]{16}$/.test(String(p.id || ''))) return undefined;
+    const desc = String(p.desc || '').replace(/\s+/g, ' ').trim().slice(0, CRAFT.picMax);
+    return desc ? { id: p.id, desc } : undefined;
+  }
   function startCraft(state, plan) {
     if (state.act) return fail('Busy: finish the current operation first.');
     if (state.encounter) return fail('Finish the encounter first.');
@@ -1486,7 +1493,7 @@
     }
     state.items = items(state).filter(x => x.qty > 0);
     const job = { cat: v.cat, used, d20, first: ck.first, mods: ck.mods, total, dc: v.dc, outcome, q, rarity: v.rarity, tags: v.tags, value: Math.max(1, Math.round(v.matValue * CRAFT.valueByQ[q])),
-      idea: String(plan.idea || '').replace(/\s+/g, ' ').slice(0, 200), help: v.mods.some(x => x.label === 'her help') };
+      idea: String(plan.idea || '').replace(/\s+/g, ' ').slice(0, 200), help: v.mods.some(x => x.label === 'her help'), pic: craftPic(plan.pic) };
     state.act = { type: 'craft', elapsed: 0, duration, job };
     return { ok: true, events: [{ type: 'craftStart', cat: v.cat }] };
   }
@@ -1514,7 +1521,7 @@
     const main = job.used.slice().sort((a, b) => b.qty - a.qty)[0];
     const it = addItem(state, 'craft.' + job.cat, 1, { unique: true, origin: 'crafted', owner: 'captain', q: job.q, rarity: job.rarity, tags: job.tags, value: job.value,
       name: `Handmade ${C.name}`, desc: `Made at the workbench from ${job.used.map(u => u.unique ? u.unique.name : ITEM_DEFS[u.def].name).join(', ')}.`, looks: null,
-      madeBy: 'captain', helped: !!job.help, idea: job.idea, named: false, mainMat: main ? main.def : null, master: job.outcome === 'crit' || undefined });
+      madeBy: 'captain', helped: !!job.help, idea: job.idea, pic: job.pic, named: false, mainMat: main ? main.def : null, master: job.outcome === 'crit' || undefined });
     events.push({ type: 'crafted', outcome: job.outcome, cat: job.cat, itemId: it.id, line: craftLine(job), q: job.q, help: job.help });
     return events;
   }
@@ -7652,7 +7659,7 @@
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears, fightResult, useMedkit, toolSpeed, dodgeMul, forceMod, armorMul, foldCond,
     OUTFIT, wardrobe, discardThing, wardrobeZones, WARD_ZONES, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, askTakeOff, wearKeys, herChange, HER_CHANGE, offSize, wearChoices, askWearChat, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
-    CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
+    CRAFT, craftPic, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, FOUND, foundThing, findName, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
     ITEM_DEFS, RARITY, STORE, items, addItem, takeItem, countItem, holdOre, lockerUsed, hookFits, inventoryView, sellOre, migrateItems,
     price, sellPreview, travelCost, stranded,

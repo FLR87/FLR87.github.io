@@ -1751,6 +1751,14 @@ test('0.17.6: ready but still early — the prompt says she wants more time toge
   assert.ok(/become close, but it is still early: you want a little more time together first \(about \d h/.test(sys(p)), sys(p).match(/become close[^.]*/));
 });
 
+test('0.19.1: the craft name prompt follows a picture; a longer look is kept', () => {
+  const sys = C.craftNamePrompt({ catName: 'dress', materials: ['fabric'], q: 2, tags: [], picture: 'A long dark-red silk dress.' }, 'English');
+  assert.ok(/dark-red silk dress/.test(sys[1].content) && /follow the picture closely/.test(sys[1].content));
+  assert.ok(!/picture/.test(C.craftNamePrompt({ catName: 'dress', materials: ['fabric'], q: 2, tags: [] }, 'English')[1].content));
+  const r = C.parseCraftName(JSON.stringify({ name: 'Red dress', desc: 'Sewn.', looks: 'a '.repeat(120) + 'end' }));
+  assert.ok(r.looks.length > 160 && r.looks.length <= 280);
+});
+
 test('0.17.7: ready companions — each valid, adult, within limits, with known hooks and a distinct temperament; a load is a copy', () => {
   const keys = C.PRESET_LIST.map(p => p.key);
   assert.ok(keys.length >= 5 && keys[0] === 'lyra');

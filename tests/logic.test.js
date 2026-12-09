@@ -5368,6 +5368,30 @@ test('0.18.3: the new-game screen sets the ship name, the difficulty and the sta
   assert.strictEqual(t.companion.stage, 'acquaintances', 'devoted is not a start'); assert.strictEqual(SD.difficulty(t), 'normal');
   assert.strictEqual(SD.setShipName(t, 'x'.repeat(80)).length, SD.SHIP_NAME_MAX);
 });
+test('0.19.1: a craft from a picture keeps the picture (id + words) on the thing; the roll and the rest stay the game\'s', () => {
+  assert.strictEqual(SD.craftPic({ id: 'bad', desc: 'x' }), undefined);
+  assert.strictEqual(SD.craftPic({ id: 'sh0123456789abcdef', desc: '  ' }), undefined);
+  assert.strictEqual(SD.craftPic({ id: 'sh0123456789abcdef', desc: 'y'.repeat(900) }).desc.length, SD.CRAFT.picMax);
+  let done = false;
+  for (let sd = 1; sd < 200 && !done; sd++) {
+    const s = benchAt(sd), t = benchAt(sd);
+    const a = mat(s, 'electronics', 1), b = mat(s, 'scrap', 2), a2 = mat(t, 'electronics', 1), b2 = mat(t, 'scrap', 2);
+    const pic = { id: 'sh0123456789abcdef', desc: 'A long dark-red silk dress with thin straps.' };
+    assert.ok(SD.startCraft(s, { cat: 'droneparts', stackIds: [a.id, b.id], idea: 'x', pic }).ok);
+    assert.ok(SD.startCraft(t, { cat: 'droneparts', stackIds: [a2.id, b2.id], idea: 'x' }).ok);
+    const ev = craftUntil(s), ev2 = craftUntil(t);
+    assert.deepStrictEqual([ev.outcome, ev.q], [ev2.outcome, ev2.q], 'the picture changes no roll');
+    if (ev.outcome === 'fail') continue;
+    const it = s.items.find(x => x.id === ev.itemId);
+    assert.deepStrictEqual(it.pic, pic);
+    assert.ok(!JSON.stringify(SD.serialize(s)).includes('data:image'));
+    assert.ok(SD.nameCrafted(s, it.id, { name: 'Red silk', desc: 'd', looks: 'z'.repeat(300) }).ok);
+    assert.strictEqual(it.looks.length, SD.CRAFT.looksMax);
+    done = true;
+  }
+  assert.ok(done);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

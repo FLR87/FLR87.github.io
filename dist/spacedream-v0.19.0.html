@@ -146,6 +146,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 #photosheet .pdim,#showsheet .pdim{position:fixed;inset:0;background:#0009;z-index:79}
 /* 0.19.0: show her a picture */
 .shgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}.sht{position:relative;padding:0;aspect-ratio:1;overflow:hidden;border-radius:8px;border:1px solid var(--line);background:#0d1120}.sht img{width:100%;height:100%;object-fit:cover;display:block}.sht.on{border-color:var(--accent);box-shadow:0 0 0 2px #4fd1c555}.sht b{position:absolute;right:3px;bottom:2px;font-size:12px;color:#fff;background:#16413fcc;border-radius:6px;padding:0 4px}
+.benchpic{display:flex;align-items:center;gap:8px;margin-top:6px}.benchpic .shimg{margin:0;flex:none}.benchpic .shimg img{width:48px;height:48px;object-fit:cover}.benchpic span{flex:1;font-size:12px}.benchpic button{min-width:32px;padding:2px 8px}
 #showchip{display:flex;align-items:center;gap:8px;padding:4px 8px;font-size:12px;color:var(--dim)}#showchip[hidden]{display:none}#showchip img{width:38px;height:38px;object-fit:cover;border-radius:6px}#showchip span{flex:1}#showchip button{min-width:32px;padding:2px 8px}
 .shimg{display:block;margin:0 0 4px}.shimg img{max-width:160px;max-height:160px;border-radius:8px;display:block}
 .sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;z-index:80;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:12px 14px 18px;box-shadow:0 -10px 30px #000a;max-height:92vh;overflow:auto}
@@ -3392,6 +3393,9 @@ I18N.add('ru', {"Variants are drawn nude; the one you pick is then dressed in th
 I18N.add('ru', {"Show her a picture": "Показать ей картинку", "📎 Show her a picture": "📎 Показать ей картинку", "She sees it once and remembers it in this game. The picture stays in this browser; only her words about it go into the save.": "Она видит её один раз и помнит в этой игре. Картинка остаётся в этом браузере; в сохранение идёт только то, что она о ней знает.", "Choose a picture": "Выбрать картинку", "Album": "Альбом", "Pictures you have shown, in every game here. One she has seen in this game is marked ✓.": "Картинки, которые ты показывал, из всех игр здесь. Ту, что она видела в этой игре, отмечено ✓.", "Nothing shown yet.": "Ещё ничего не показано.", "Show it": "Показать", "Remove from the album": "Убрать из альбома", "Picture attached": "Картинка прикреплена", "pictures shown": "показанные картинки", "She will not look at that: the safety rules forbid it.": "На это она смотреть не будет: правила безопасности запрещают.", "That picture is 18+: turn 18+ on in the AI settings to show it.": "Эта картинка 18+: включи 18+ в настройках ИИ, чтобы её показать.", "The picture could not be read.": "Картинку не удалось прочитать.", "The picture could not be read. Try again, or pick another model for her eyes.": "Картинку не удалось прочитать. Попробуй ещё раз или выбери другую модель для её глаз.", "The picture could not be read. The model on your PC may not see pictures.": "Картинку не удалось прочитать. Возможно, модель на твоём ПК не видит картинок.", "This file is not a picture.": "Этот файл — не картинка."});
 I18N.add('ru@m', {"Show her a picture": "Показать ему картинку", "📎 Show her a picture": "📎 Показать ему картинку", "She sees it once and remembers it in this game. The picture stays in this browser; only her words about it go into the save.": "Он видит её один раз и помнит в этой игре. Картинка остаётся в этом браузере; в сохранение идёт только то, что он о ней знает.", "Pictures you have shown, in every game here. One she has seen in this game is marked ✓.": "Картинки, которые ты показывал, из всех игр здесь. Ту, что он видел в этой игре, отмечено ✓.", "She will not look at that: the safety rules forbid it.": "На это он смотреть не будет: правила безопасности запрещают.", "The picture could not be read. Try again, or pick another model for her eyes.": "Картинку не удалось прочитать. Попробуй ещё раз или выбери другую модель для его глаз."});
 
+// 0.19.1: craft from a picture
+I18N.add('ru', {"From a picture": "По картинке", "the thing will look like it": "вещь будет похожа на неё", "📎 A picture of the thing": "📎 Картинка вещи", "What you make will look like it: the name and the look follow the picture. Materials, the roll and quality stay the game's.": "То, что ты сделаешь, будет похоже на неё: название и вид идут за картинкой. Материалы, бросок и качество — за игрой.", "Use it": "Взять", "Reading the picture…": "Читаю картинку…", "Remove the picture": "Убрать картинку"});
+
 // Ukrainian over English. Keys are the English lines exactly as the game shows them; see src/i18n.js.
 I18N.add('uk', {
   // ---- tabs, header, map ----
@@ -6106,6 +6110,9 @@ I18N.add('uk', {"Variants are drawn nude; the one you pick is then dressed in th
 I18N.add('uk', {"Show her a picture": "Показати їй картинку", "📎 Show her a picture": "📎 Показати їй картинку", "She sees it once and remembers it in this game. The picture stays in this browser; only her words about it go into the save.": "Вона бачить її один раз і пам'ятає в цій грі. Картинка лишається в цьому браузері; у сейв іде лише те, що вона про неї знає.", "Choose a picture": "Вибрати картинку", "Album": "Альбом", "Pictures you have shown, in every game here. One she has seen in this game is marked ✓.": "Картинки, які ти показував, з усіх ігор тут. Ту, яку вона бачила в цій грі, позначено ✓.", "Nothing shown yet.": "Ще нічого не показано.", "Show it": "Показати", "Remove from the album": "Прибрати з альбому", "Picture attached": "Картинку прикріплено", "pictures shown": "показані картинки", "She will not look at that: the safety rules forbid it.": "На це вона не дивитиметься: правила безпеки забороняють.", "That picture is 18+: turn 18+ on in the AI settings to show it.": "Ця картинка 18+: увімкни 18+ у налаштуваннях ШІ, щоб її показати.", "The picture could not be read.": "Картинку не вдалося прочитати.", "The picture could not be read. Try again, or pick another model for her eyes.": "Картинку не вдалося прочитати. Спробуй ще раз або вибери іншу модель для її очей.", "The picture could not be read. The model on your PC may not see pictures.": "Картинку не вдалося прочитати. Можливо, модель на твоєму ПК не бачить картинок.", "This file is not a picture.": "Цей файл — не картинка."});
 I18N.add('uk@m', {"Show her a picture": "Показати йому картинку", "📎 Show her a picture": "📎 Показати йому картинку", "She sees it once and remembers it in this game. The picture stays in this browser; only her words about it go into the save.": "Він бачить її один раз і пам'ятає в цій грі. Картинка лишається в цьому браузері; у сейв іде лише те, що він про неї знає.", "Pictures you have shown, in every game here. One she has seen in this game is marked ✓.": "Картинки, які ти показував, з усіх ігор тут. Ту, яку він бачив у цій грі, позначено ✓.", "She will not look at that: the safety rules forbid it.": "На це він не дивитиметься: правила безпеки забороняють.", "The picture could not be read. Try again, or pick another model for her eyes.": "Картинку не вдалося прочитати. Спробуй ще раз або вибери іншу модель для його очей."});
 
+// 0.19.1: craft from a picture
+I18N.add('uk', {"From a picture": "За картинкою", "the thing will look like it": "річ буде схожа на неї", "📎 A picture of the thing": "📎 Картинка речі", "What you make will look like it: the name and the look follow the picture. Materials, the roll and quality stay the game's.": "Те, що ти зробиш, буде схоже на неї: назва й вигляд ідуть за картинкою. Матеріали, кидок і якість — за грою.", "Use it": "Взяти", "Reading the picture…": "Читаю картинку…", "Remove the picture": "Прибрати картинку"});
+
 </script>
 <script>
 /* SpaceDream - core game logic (no UI, no AI). Pure functions over a plain state object. */
@@ -6113,7 +6120,7 @@ I18N.add('uk@m', {"Show her a picture": "Показати йому картин�
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.19.0.340';      // game build, shown in-game and in the file name
+  const BUILD = '0.19.0.342';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -7288,7 +7295,7 @@ I18N.add('uk@m', {"Show her a picture": "Показати йому картин�
   // save), spends game time, and makes the thing. The model then names and describes it from what it is made of.
   // need: [{ tags, mode: 'any' | 'all', n }] (tags null = anything); alt: another way to meet the need.
   const CRAFT = {
-    max: 4, nameMax: 40, descMax: 160, looksMax: 160,
+    max: 4, nameMax: 40, descMax: 160, looksMax: 280, picMax: 420,   // 0.19.1: a look from a picture is longer
     timeMul: 0.2,   // 0.18.12 (owner): a usual thing takes about half an hour on the game clock (a game second = 2.4 clock minutes)
     cats: {
       top:        { name: 'top',            kind: 'clothing',  slot: 'top',       dc: 11, time: 70, need: [{ tags: ['fabric', 'leather'], n: 2 }], tags: ['clothing'] },
@@ -7575,6 +7582,13 @@ I18N.add('uk@m', {"Show her a picture": "Показати йому картин�
       stats: statsText(itemStats({ def: 'craft.' + plan.cat, tags, q, rarity })),   // 0.12.1: what it will give at this quality
       dc, mods, extra, chance: p / 20, time, q, rarity, rarityName: RARITY[rarity], tags, value: Math.max(1, Math.round(matValue * CRAFT.valueByQ[q])), matValue: Math.round(matValue), level: lvl };
   }
+  // 0.19.1: a picture of the thing (the album's id and the words read from it); it only shapes the name and the look
+  // the model writes later; category, materials, roll and quality stay the game's
+  function craftPic(p) {
+    if (!p || typeof p !== 'object' || !/^sh[0-9a-f]{16}$/.test(String(p.id || ''))) return undefined;
+    const desc = String(p.desc || '').replace(/\s+/g, ' ').trim().slice(0, CRAFT.picMax);
+    return desc ? { id: p.id, desc } : undefined;
+  }
   function startCraft(state, plan) {
     if (state.act) return fail('Busy: finish the current operation first.');
     if (state.encounter) return fail('Finish the encounter first.');
@@ -7596,7 +7610,7 @@ I18N.add('uk@m', {"Show her a picture": "Показати йому картин�
     }
     state.items = items(state).filter(x => x.qty > 0);
     const job = { cat: v.cat, used, d20, first: ck.first, mods: ck.mods, total, dc: v.dc, outcome, q, rarity: v.rarity, tags: v.tags, value: Math.max(1, Math.round(v.matValue * CRAFT.valueByQ[q])),
-      idea: String(plan.idea || '').replace(/\s+/g, ' ').slice(0, 200), help: v.mods.some(x => x.label === 'her help') };
+      idea: String(plan.idea || '').replace(/\s+/g, ' ').slice(0, 200), help: v.mods.some(x => x.label === 'her help'), pic: craftPic(plan.pic) };
     state.act = { type: 'craft', elapsed: 0, duration, job };
     return { ok: true, events: [{ type: 'craftStart', cat: v.cat }] };
   }
@@ -7624,7 +7638,7 @@ I18N.add('uk@m', {"Show her a picture": "Показати йому картин�
     const main = job.used.slice().sort((a, b) => b.qty - a.qty)[0];
     const it = addItem(state, 'craft.' + job.cat, 1, { unique: true, origin: 'crafted', owner: 'captain', q: job.q, rarity: job.rarity, tags: job.tags, value: job.value,
       name: `Handmade ${C.name}`, desc: `Made at the workbench from ${job.used.map(u => u.unique ? u.unique.name : ITEM_DEFS[u.def].name).join(', ')}.`, looks: null,
-      madeBy: 'captain', helped: !!job.help, idea: job.idea, named: false, mainMat: main ? main.def : null, master: job.outcome === 'crit' || undefined });
+      madeBy: 'captain', helped: !!job.help, idea: job.idea, pic: job.pic, named: false, mainMat: main ? main.def : null, master: job.outcome === 'crit' || undefined });
     events.push({ type: 'crafted', outcome: job.outcome, cat: job.cat, itemId: it.id, line: craftLine(job), q: job.q, help: job.help });
     return events;
   }
@@ -13762,7 +13776,7 @@ I18N.add('uk@m', {"Show her a picture": "Показати йому картин�
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears, fightResult, useMedkit, toolSpeed, dodgeMul, forceMod, armorMul, foldCond,
     OUTFIT, wardrobe, discardThing, wardrobeZones, WARD_ZONES, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, askTakeOff, wearKeys, herChange, HER_CHANGE, offSize, wearChoices, askWearChat, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
-    CRAFT, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
+    CRAFT, craftPic, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, FOUND, foundThing, findName, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
     ITEM_DEFS, RARITY, STORE, items, addItem, takeItem, countItem, holdOre, lockerUsed, hookFits, inventoryView, sellOre, migrateItems,
     price, sellPreview, travelCost, stranded,
@@ -14407,7 +14421,9 @@ I18N.add('uk@m', {"Show her a picture": "Показати йому картин�
         (/^en/i.test(lang || 'English') ? '' : `Also give "en": the same three in natural English (the game keeps the English record for pictures). `) +   // 0.13.22
         `All people involved are adults. Answer with JSON only: {"name":"…","desc":"…","looks":"…"${/^en/i.test(lang || 'English') ? '' : ',"en":{"name":"…","desc":"…","looks":"…"}'}}` },
       { role: 'user', content: `Kind: ${info.catName}. Made from: ${info.materials.join(', ')}. Quality: ${['', 'rough', 'decent', 'fine'][info.q] || 'decent'}. Tags: ${info.tags.join(', ')}.` +
-        (info.idea ? ` The captain's idea: ${String(info.idea).slice(0, 200)}` : '') },
+        (info.idea ? ` The captain's idea: ${String(info.idea).slice(0, 200)}` : '') +
+        (info.picture ? ` The captain showed a picture of what they want; it looks like this: ${String(info.picture).slice(0, 420)} ` +
+          `Make looks follow the picture closely (shape, cut, colour, pattern, details; up to 45 words), only in the given materials, and name it after it.` : '') },
     ];
   }
   function parseCraftName(raw) {
@@ -14416,7 +14432,7 @@ I18N.add('uk@m', {"Show her a picture": "Показати йому картин�
     try {
       const j = JSON.parse(m[0]);
       const clean = (t, n) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').replace(/^["«]|["»]$/g, '').trim().slice(0, n) : '');
-      const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 160) };
+      const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 280) };
       if (!r.name) return null;
       for (const k of ['name', 'desc', 'looks']) if (r[k] && !checkText(r[k]).ok) return null;   // the safety filter checks all three
       const en = itemEn(j.en);   // 0.13.22: the English record (for pictures); a bad one is just left out
@@ -14428,7 +14444,7 @@ I18N.add('uk@m', {"Show her a picture": "Показати йому картин�
   function itemEn(j) {
     if (!j || typeof j !== 'object') return null;
     const clean = (t, n) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').replace(/^["«]|["»]$/g, '').trim().slice(0, n) : '');
-    const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 160) };
+    const r = { name: clean(j.name, 40), desc: clean(j.desc, 160), looks: clean(j.looks, 280) };
     if (!r.name && !r.looks) return null;
     for (const k of ['name', 'desc', 'looks']) if (r[k] && (!checkText(r[k]).ok || MINOR_EN.test(r[k]))) return null;
     return r;
@@ -15642,7 +15658,7 @@ I18N.add('uk@m', {"Show her a picture": "Показати йому картин�
     // 0.7.0: a name, a line about how it is made and a line about how it looks, in the conversation language
     async function craftName(info) {
       try {
-        const r = await llm.complete(craftNamePrompt(info, settings.lang), { maxTokens: 220, temperature: 0.8 });
+        const r = await llm.complete(craftNamePrompt(info, settings.lang), { maxTokens: info.picture ? 360 : 220, temperature: 0.8 });
         return { result: parseCraftName(r.text), cost: r.cost || 0 };
       } catch (e) { return { result: null, cost: 0, error: e.message }; }
     }
@@ -17115,24 +17131,24 @@ function inventoryCard() {
   return h + `<div class="why"></div></div>`;
 }
 // ---------- workbench (0.7.0): an idea in your words → the model picks a category → the game checks, rolls, makes ----------
-let bench = { sel: [], idea: '', plan: null, busy: false, note: '' };
+let bench = { sel: [], idea: '', plan: null, busy: false, note: '', pic: null };   // 0.19.1: pic { id, desc } from the album
 const benchPct = x => Math.round(x * 100) + '%';
 function needText(nd) { return `${nd.n} × ${nd.tags ? nd.tags.join(nd.mode === 'all' ? ' + ' : ' or ') : 'anything'}`; }
 async function planCraft() {
   const ta = $('bench-idea'); bench.idea = ta ? ta.value.trim() : bench.idea;
   if (!bench.sel.length) { bench.note = 'Put something on the bench first.'; renderShip(); return; }
-  if (!bench.idea) { bench.note = 'Say what you want to make.'; renderShip(); return; }
+  if (!bench.idea && !bench.pic) { bench.note = 'Say what you want to make.'; renderShip(); return; }
   bench.busy = true; bench.note = ''; bench.plan = null; renderShip();
-  const cats = SD.craftView(state).cats, mats = bench.sel.map(id => state.items.find(x => x.id === id)).filter(Boolean).map(x => `${SD.itemName(x)} ×${x.qty}`);
+  const idea = (bench.idea || 'the thing in the picture') + (bench.pic ? `. It looks like this: ${bench.pic.desc}` : ''), cats = SD.craftView(state).cats, mats = bench.sel.map(id => state.items.find(x => x.id === id)).filter(Boolean).map(x => `${SD.itemName(x)} ×${x.qty}`);
   let r;
   try {
     if (!comp) buildComp();
-    r = live() && !canSpend() ? Object.assign(Companion.stubCraftMap(bench.idea, cats.map(c => c.key)), { guessed: true }) : await comp.craftPlan(bench.idea, mats, cats);
+    r = live() && !canSpend() ? Object.assign(Companion.stubCraftMap(idea, cats.map(c => c.key)), { guessed: true }) : await comp.craftPlan(idea, mats, cats);
     addSpend(r.cost);
-  } catch (e) { r = Object.assign(Companion.stubCraftMap(bench.idea, cats.map(c => c.key)), { guessed: true }); }
+  } catch (e) { r = Object.assign(Companion.stubCraftMap(idea, cats.map(c => c.key)), { guessed: true }); }
   bench.busy = false;
   if (r.impossible) bench.note = 'Not possible: ' + (r.why || 'not something you make by hand');
-  else { bench.plan = { cat: r.cat, tags: r.tags || [], stackIds: bench.sel.slice(), idea: bench.idea }; if (r.guessed && live()) bench.note = 'The AI did not answer; guessed from keywords.'; }
+  else { bench.plan = { cat: r.cat, tags: r.tags || [], stackIds: bench.sel.slice(), idea: bench.idea, pic: bench.pic }; if (r.guessed && live()) bench.note = 'The AI did not answer; guessed from keywords.'; }
   renderShip();
 }
 // A name, a line about how it is made and how it looks, from the model (safety-checked); the template stays offline.
@@ -17141,7 +17157,7 @@ async function nameCraft(id) {
   if (!it || it.named) return;
   if (!comp) buildComp();
   if (live() && !canSpend()) return;
-  const info = { catName: SD.CRAFT.cats[it.def.split('.')[1]].name, materials: [String(it.desc || '').replace(/^Made at the workbench from |\.$/g, '')], q: it.q, tags: it.tags || [], idea: it.idea || '',
+  const info = { picture: it.pic ? it.pic.desc : '', catName: SD.CRAFT.cats[it.def.split('.')[1]].name, materials: [String(it.desc || '').replace(/^Made at the workbench from |\.$/g, '')], q: it.q, tags: it.tags || [], idea: it.idea || '',
     master: !!it.master, main: it.mainMat && SD.ITEM_DEFS[it.mainMat] ? SD.ITEM_DEFS[it.mainMat].name : '' };   // 0.12.1: marks of quality and material in the name
   try {
     const r = await comp.craftName(info);
@@ -17179,6 +17195,8 @@ function workbenchCard() {
     return `<button class="chip${on ? ' on' : ''}" data-h="${id}"><span data-notr>${esc(b.name)}</span> ×${b.qty}</button>`;
   }).join('') + `</div>` +
     `<textarea id="bench-idea" rows="2" maxlength="300" placeholder="e.g. a glowing pendant for her">${esc(bench.idea)}</textarea>` +
+    (bench.pic ? `<div class="benchpic">${shownThumb(bench.pic.id)}<span class="t2" data-notr>${esc(bench.pic.desc)}</span><button data-sh="benchoff" title="Remove the picture">✕</button></div>`
+      : `<div class="btns one" style="margin-top:6px">${button('From a picture', () => { const t = $('bench-idea'); if (t) bench.idea = t.value; showFor = 'craft'; showSheet(true); }, null, { icon: false, sub: 'the thing will look like it' })}</div>`) +
     `<div class="btns one" style="margin-top:6px">${button(bench.busy ? 'Thinking…' : 'Plan it', () => { if (!bench.busy) planCraft(); }, null, { primary: true, sub: 'the game checks the materials' })}</div>`;
   if (bench.note) h += `<p style="margin-top:6px">${esc(bench.note)}</p>`;
   if (bench.plan) {
@@ -17189,7 +17207,7 @@ function workbenchCard() {
         (v.missing.length ? `<p class="bad">Missing: ${esc(v.missing.map(needText).join('; '))}</p>` : `<p>Uses: ${esc(v.use.map(u => `${u.name} ×${u.qty}`).join(', '))}</p>`) +
         `<p class="t2">Chance ${benchPct(v.chance)} · ~${v.time}s · quality ${['', 'rough', 'decent', 'fine'][v.q]} · ${v.rarityName}</p>` +
         (v.stats.length ? `<p class="t2">It will give: ${v.stats.map(x => `<span>${esc(x)}</span>`).join(' · ')} <span>(a critical makes it better)</span></p>` : '');
-      h += `<div class="btns">` + button('Craft', () => { const p = bench.plan; bench.plan = null; bench.sel = []; bench.idea = ''; bench.note = ''; invAct('startCraft', p); }, v.ok ? why('startCraft', bench.plan) : v.reason, { primary: true, sub: `~${v.time}s of game time` }) +
+      h += `<div class="btns">` + button('Craft', () => { const p = bench.plan; bench.plan = null; bench.sel = []; bench.idea = ''; bench.note = ''; bench.pic = null; invAct('startCraft', p); }, v.ok ? why('startCraft', bench.plan) : v.reason, { primary: true, sub: `~${v.time}s of game time` }) +
         button('Change', () => { bench.plan = null; renderShip(); }) + `</div></div>`;
     }
   }
@@ -18600,7 +18618,7 @@ async function faceDrop(f) {
 // The album lives in this browser (IndexedDB 'shown', every game here): the picture, made small, and the words her eyes read
 // from it — read once, so showing it again (in any game) costs nothing. Whether she has seen it is her memory, per game
 // (Companion: memory.shown). Only her words about it go into the save; the picture never does.
-let shownCache = {}, showPick = null, showSheetOpen = false, showNote = '', optimisticPic = null;
+let shownCache = {}, showPick = null, showSheetOpen = false, showNote = '', optimisticPic = null, showFor = 'chat';   // 0.19.1: 'craft' = a picture for the workbench
 const SHOW = { side: 768, q: 0.85 };
 function picHash(src) {   // two FNV-1a passes over the data URL: the same picture, the same id
   let a = 0x811c9dc5, b = 0x01000193 ^ src.length;
@@ -18643,20 +18661,22 @@ async function showRead(p) {
   return { ok: true, rec };
 }
 function showSheet(open) {
-  showSheetOpen = !!open; showNote = '';
+  showSheetOpen = !!open; showNote = ''; if (!open) showFor = 'chat';
   const el = $('showsheet'); if (!el) return;
   el.hidden = !open; if (open) renderShowSheet(); else el.innerHTML = '';
 }
 function renderShowSheet() {
   const el = $('showsheet'); if (!el || !showSheetOpen) return;
   const list = shownList(), sel = showPick && shownCache[showPick.id];
-  let h = `<div class="pdim" data-sh="close"></div><div class="sheet"><h3><span>📎 Show her a picture</span><button data-sh="close">✕</button></h3>` +
-    `<div class="sub">She sees it once and remembers it in this game. The picture stays in this browser; only her words about it go into the save.</div>` +
+  const craft = showFor === 'craft';
+  let h = `<div class="pdim" data-sh="close"></div><div class="sheet"><h3><span>${craft ? '📎 A picture of the thing' : '📎 Show her a picture'}</span><button data-sh="close">✕</button></h3>` +
+    `<div class="sub">${craft ? 'What you make will look like it: the name and the look follow the picture. Materials, the roll and quality stay the game\'s.'
+      : 'She sees it once and remembers it in this game. The picture stays in this browser; only her words about it go into the save.'}</div>` +
     `<button class="primary go" data-sh="file">Choose a picture</button><input type="file" id="showfile" accept="image/*" hidden>`;
   if (showNote) h += `<p class="picnote">${esc(showNote)}</p>`;
   h += `<div class="f">Album</div><div class="sub">Pictures you have shown, in every game here. One she has seen in this game is marked ✓.</div>`;
   h += list.length ? `<div class="shgrid">${list.map(x => `<button class="sht${showPick && showPick.id === x.id ? ' on' : ''}" data-shp="${esc(x.id)}"><img src="${x.src}" alt="">${shownSeen(x.id) ? '<b>✓</b>' : ''}</button>`).join('')}</div>` : `<p class="picnote">Nothing shown yet.</p>`;
-  if (sel) h += `<p class="picnote" data-notr>${esc(sel.desc || '')}</p><div class="seg two"><button data-sh="use" class="on">Show it</button><button data-sh="drop">Remove from the album</button></div>`;
+  if (sel) h += `<p class="picnote" data-notr>${esc(sel.desc || '')}</p><div class="seg two"><button data-sh="use" class="on">${craft ? 'Use it' : 'Show it'}</button><button data-sh="drop">Remove from the album</button></div>`;
   h += '</div>';
   el.innerHTML = h;
 }
@@ -18669,6 +18689,8 @@ function renderShowChip() {
 async function showClick(t) {
   const a = t.dataset.sh;
   if (t.dataset.shp) { const x = shownCache[t.dataset.shp]; if (x) { showPick = { id: x.id, src: x.src }; renderShowSheet(); } return; }
+  if (a === 'benchoff') { bench.pic = null; bench.plan = null; renderShip(); return; }
+  if (showFor === 'craft' && (a === 'use') && showPick) { benchPicUse(showPick); return; }
   if (a === 'close') showSheet(false);
   else if (a === 'file') { const f = $('showfile'); if (f) f.click(); }
   else if (a === 'use') { showSheet(false); renderShowChip(); const ci = $('chatin'); if (ci) ci.focus(); }
@@ -18677,8 +18699,17 @@ async function showClick(t) {
 }
 async function showFile(input) {
   const file = input.files && input.files[0]; input.value = '';
-  try { const src = await showShrink(file), id = picHash(src); showPick = { id, src }; showSheet(false); renderShowChip(); const ci = $('chatin'); if (ci) ci.focus(); }
+  try { const src = await showShrink(file), id = picHash(src); showPick = { id, src }; if (showFor === 'craft') { benchPicUse(showPick); return; } showSheet(false); renderShowChip(); const ci = $('chatin'); if (ci) ci.focus(); }
   catch (e) { showNote = e.message; renderShowSheet(); }
+}
+// 0.19.1: the picked picture goes to the workbench (read once, like a shown one; she has not seen it)
+async function benchPicUse(p) {
+  showNote = 'Reading the picture…'; renderShowSheet();
+  const r = await showRead(p);
+  showPick = null;
+  if (!r.ok) { showNote = r.why; renderShowSheet(); return; }
+  bench.pic = { id: r.rec.id, desc: r.rec.desc }; bench.plan = null;
+  showSheet(false); renderShip();
 }
 // ---------- 0.13.17: export / import of faces to one file (the «prefab» for the phone) ----------
 // One JSON file: { format, v, made, faces: [refs records], looks: [looks records] }. Never the save, keys or settings.

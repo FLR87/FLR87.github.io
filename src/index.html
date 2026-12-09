@@ -146,6 +146,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 #photosheet .pdim,#showsheet .pdim{position:fixed;inset:0;background:#0009;z-index:79}
 /* 0.19.0: show her a picture */
 .shgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}.sht{position:relative;padding:0;aspect-ratio:1;overflow:hidden;border-radius:8px;border:1px solid var(--line);background:#0d1120}.sht img{width:100%;height:100%;object-fit:cover;display:block}.sht.on{border-color:var(--accent);box-shadow:0 0 0 2px #4fd1c555}.sht b{position:absolute;right:3px;bottom:2px;font-size:12px;color:#fff;background:#16413fcc;border-radius:6px;padding:0 4px}
+.benchpic{display:flex;align-items:center;gap:8px;margin-top:6px}.benchpic .shimg{margin:0;flex:none}.benchpic .shimg img{width:48px;height:48px;object-fit:cover}.benchpic span{flex:1;font-size:12px}.benchpic button{min-width:32px;padding:2px 8px}
 #showchip{display:flex;align-items:center;gap:8px;padding:4px 8px;font-size:12px;color:var(--dim)}#showchip[hidden]{display:none}#showchip img{width:38px;height:38px;object-fit:cover;border-radius:6px}#showchip span{flex:1}#showchip button{min-width:32px;padding:2px 8px}
 .shimg{display:block;margin:0 0 4px}.shimg img{max-width:160px;max-height:160px;border-radius:8px;display:block}
 .sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;z-index:80;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:12px 14px 18px;box-shadow:0 -10px 30px #000a;max-height:92vh;overflow:auto}
@@ -1676,24 +1677,24 @@ function inventoryCard() {
   return h + `<div class="why"></div></div>`;
 }
 // ---------- workbench (0.7.0): an idea in your words → the model picks a category → the game checks, rolls, makes ----------
-let bench = { sel: [], idea: '', plan: null, busy: false, note: '' };
+let bench = { sel: [], idea: '', plan: null, busy: false, note: '', pic: null };   // 0.19.1: pic { id, desc } from the album
 const benchPct = x => Math.round(x * 100) + '%';
 function needText(nd) { return `${nd.n} × ${nd.tags ? nd.tags.join(nd.mode === 'all' ? ' + ' : ' or ') : 'anything'}`; }
 async function planCraft() {
   const ta = $('bench-idea'); bench.idea = ta ? ta.value.trim() : bench.idea;
   if (!bench.sel.length) { bench.note = 'Put something on the bench first.'; renderShip(); return; }
-  if (!bench.idea) { bench.note = 'Say what you want to make.'; renderShip(); return; }
+  if (!bench.idea && !bench.pic) { bench.note = 'Say what you want to make.'; renderShip(); return; }
   bench.busy = true; bench.note = ''; bench.plan = null; renderShip();
-  const cats = SD.craftView(state).cats, mats = bench.sel.map(id => state.items.find(x => x.id === id)).filter(Boolean).map(x => `${SD.itemName(x)} ×${x.qty}`);
+  const idea = (bench.idea || 'the thing in the picture') + (bench.pic ? `. It looks like this: ${bench.pic.desc}` : ''), cats = SD.craftView(state).cats, mats = bench.sel.map(id => state.items.find(x => x.id === id)).filter(Boolean).map(x => `${SD.itemName(x)} ×${x.qty}`);
   let r;
   try {
     if (!comp) buildComp();
-    r = live() && !canSpend() ? Object.assign(Companion.stubCraftMap(bench.idea, cats.map(c => c.key)), { guessed: true }) : await comp.craftPlan(bench.idea, mats, cats);
+    r = live() && !canSpend() ? Object.assign(Companion.stubCraftMap(idea, cats.map(c => c.key)), { guessed: true }) : await comp.craftPlan(idea, mats, cats);
     addSpend(r.cost);
-  } catch (e) { r = Object.assign(Companion.stubCraftMap(bench.idea, cats.map(c => c.key)), { guessed: true }); }
+  } catch (e) { r = Object.assign(Companion.stubCraftMap(idea, cats.map(c => c.key)), { guessed: true }); }
   bench.busy = false;
   if (r.impossible) bench.note = 'Not possible: ' + (r.why || 'not something you make by hand');
-  else { bench.plan = { cat: r.cat, tags: r.tags || [], stackIds: bench.sel.slice(), idea: bench.idea }; if (r.guessed && live()) bench.note = 'The AI did not answer; guessed from keywords.'; }
+  else { bench.plan = { cat: r.cat, tags: r.tags || [], stackIds: bench.sel.slice(), idea: bench.idea, pic: bench.pic }; if (r.guessed && live()) bench.note = 'The AI did not answer; guessed from keywords.'; }
   renderShip();
 }
 // A name, a line about how it is made and how it looks, from the model (safety-checked); the template stays offline.
@@ -1702,7 +1703,7 @@ async function nameCraft(id) {
   if (!it || it.named) return;
   if (!comp) buildComp();
   if (live() && !canSpend()) return;
-  const info = { catName: SD.CRAFT.cats[it.def.split('.')[1]].name, materials: [String(it.desc || '').replace(/^Made at the workbench from |\.$/g, '')], q: it.q, tags: it.tags || [], idea: it.idea || '',
+  const info = { picture: it.pic ? it.pic.desc : '', catName: SD.CRAFT.cats[it.def.split('.')[1]].name, materials: [String(it.desc || '').replace(/^Made at the workbench from |\.$/g, '')], q: it.q, tags: it.tags || [], idea: it.idea || '',
     master: !!it.master, main: it.mainMat && SD.ITEM_DEFS[it.mainMat] ? SD.ITEM_DEFS[it.mainMat].name : '' };   // 0.12.1: marks of quality and material in the name
   try {
     const r = await comp.craftName(info);
@@ -1740,6 +1741,8 @@ function workbenchCard() {
     return `<button class="chip${on ? ' on' : ''}" data-h="${id}"><span data-notr>${esc(b.name)}</span> ×${b.qty}</button>`;
   }).join('') + `</div>` +
     `<textarea id="bench-idea" rows="2" maxlength="300" placeholder="e.g. a glowing pendant for her">${esc(bench.idea)}</textarea>` +
+    (bench.pic ? `<div class="benchpic">${shownThumb(bench.pic.id)}<span class="t2" data-notr>${esc(bench.pic.desc)}</span><button data-sh="benchoff" title="Remove the picture">✕</button></div>`
+      : `<div class="btns one" style="margin-top:6px">${button('From a picture', () => { const t = $('bench-idea'); if (t) bench.idea = t.value; showFor = 'craft'; showSheet(true); }, null, { icon: false, sub: 'the thing will look like it' })}</div>`) +
     `<div class="btns one" style="margin-top:6px">${button(bench.busy ? 'Thinking…' : 'Plan it', () => { if (!bench.busy) planCraft(); }, null, { primary: true, sub: 'the game checks the materials' })}</div>`;
   if (bench.note) h += `<p style="margin-top:6px">${esc(bench.note)}</p>`;
   if (bench.plan) {
@@ -1750,7 +1753,7 @@ function workbenchCard() {
         (v.missing.length ? `<p class="bad">Missing: ${esc(v.missing.map(needText).join('; '))}</p>` : `<p>Uses: ${esc(v.use.map(u => `${u.name} ×${u.qty}`).join(', '))}</p>`) +
         `<p class="t2">Chance ${benchPct(v.chance)} · ~${v.time}s · quality ${['', 'rough', 'decent', 'fine'][v.q]} · ${v.rarityName}</p>` +
         (v.stats.length ? `<p class="t2">It will give: ${v.stats.map(x => `<span>${esc(x)}</span>`).join(' · ')} <span>(a critical makes it better)</span></p>` : '');
-      h += `<div class="btns">` + button('Craft', () => { const p = bench.plan; bench.plan = null; bench.sel = []; bench.idea = ''; bench.note = ''; invAct('startCraft', p); }, v.ok ? why('startCraft', bench.plan) : v.reason, { primary: true, sub: `~${v.time}s of game time` }) +
+      h += `<div class="btns">` + button('Craft', () => { const p = bench.plan; bench.plan = null; bench.sel = []; bench.idea = ''; bench.note = ''; bench.pic = null; invAct('startCraft', p); }, v.ok ? why('startCraft', bench.plan) : v.reason, { primary: true, sub: `~${v.time}s of game time` }) +
         button('Change', () => { bench.plan = null; renderShip(); }) + `</div></div>`;
     }
   }

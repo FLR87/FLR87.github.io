@@ -1050,7 +1050,7 @@ async function faceDrop(f) {
 // The album lives in this browser (IndexedDB 'shown', every game here): the picture, made small, and the words her eyes read
 // from it — read once, so showing it again (in any game) costs nothing. Whether she has seen it is her memory, per game
 // (Companion: memory.shown). Only her words about it go into the save; the picture never does.
-let shownCache = {}, showPick = null, showSheetOpen = false, showNote = '', optimisticPic = null;
+let shownCache = {}, showPick = null, showSheetOpen = false, showNote = '', optimisticPic = null, showFor = 'chat';   // 0.19.1: 'craft' = a picture for the workbench
 const SHOW = { side: 768, q: 0.85 };
 function picHash(src) {   // two FNV-1a passes over the data URL: the same picture, the same id
   let a = 0x811c9dc5, b = 0x01000193 ^ src.length;
@@ -1093,20 +1093,22 @@ async function showRead(p) {
   return { ok: true, rec };
 }
 function showSheet(open) {
-  showSheetOpen = !!open; showNote = '';
+  showSheetOpen = !!open; showNote = ''; if (!open) showFor = 'chat';
   const el = $('showsheet'); if (!el) return;
   el.hidden = !open; if (open) renderShowSheet(); else el.innerHTML = '';
 }
 function renderShowSheet() {
   const el = $('showsheet'); if (!el || !showSheetOpen) return;
   const list = shownList(), sel = showPick && shownCache[showPick.id];
-  let h = `<div class="pdim" data-sh="close"></div><div class="sheet"><h3><span>📎 Show her a picture</span><button data-sh="close">✕</button></h3>` +
-    `<div class="sub">She sees it once and remembers it in this game. The picture stays in this browser; only her words about it go into the save.</div>` +
+  const craft = showFor === 'craft';
+  let h = `<div class="pdim" data-sh="close"></div><div class="sheet"><h3><span>${craft ? '📎 A picture of the thing' : '📎 Show her a picture'}</span><button data-sh="close">✕</button></h3>` +
+    `<div class="sub">${craft ? 'What you make will look like it: the name and the look follow the picture. Materials, the roll and quality stay the game\'s.'
+      : 'She sees it once and remembers it in this game. The picture stays in this browser; only her words about it go into the save.'}</div>` +
     `<button class="primary go" data-sh="file">Choose a picture</button><input type="file" id="showfile" accept="image/*" hidden>`;
   if (showNote) h += `<p class="picnote">${esc(showNote)}</p>`;
   h += `<div class="f">Album</div><div class="sub">Pictures you have shown, in every game here. One she has seen in this game is marked ✓.</div>`;
   h += list.length ? `<div class="shgrid">${list.map(x => `<button class="sht${showPick && showPick.id === x.id ? ' on' : ''}" data-shp="${esc(x.id)}"><img src="${x.src}" alt="">${shownSeen(x.id) ? '<b>✓</b>' : ''}</button>`).join('')}</div>` : `<p class="picnote">Nothing shown yet.</p>`;
-  if (sel) h += `<p class="picnote" data-notr>${esc(sel.desc || '')}</p><div class="seg two"><button data-sh="use" class="on">Show it</button><button data-sh="drop">Remove from the album</button></div>`;
+  if (sel) h += `<p class="picnote" data-notr>${esc(sel.desc || '')}</p><div class="seg two"><button data-sh="use" class="on">${craft ? 'Use it' : 'Show it'}</button><button data-sh="drop">Remove from the album</button></div>`;
   h += '</div>';
   el.innerHTML = h;
 }
@@ -1119,6 +1121,8 @@ function renderShowChip() {
 async function showClick(t) {
   const a = t.dataset.sh;
   if (t.dataset.shp) { const x = shownCache[t.dataset.shp]; if (x) { showPick = { id: x.id, src: x.src }; renderShowSheet(); } return; }
+  if (a === 'benchoff') { bench.pic = null; bench.plan = null; renderShip(); return; }
+  if (showFor === 'craft' && (a === 'use') && showPick) { benchPicUse(showPick); return; }
   if (a === 'close') showSheet(false);
   else if (a === 'file') { const f = $('showfile'); if (f) f.click(); }
   else if (a === 'use') { showSheet(false); renderShowChip(); const ci = $('chatin'); if (ci) ci.focus(); }
@@ -1127,8 +1131,17 @@ async function showClick(t) {
 }
 async function showFile(input) {
   const file = input.files && input.files[0]; input.value = '';
-  try { const src = await showShrink(file), id = picHash(src); showPick = { id, src }; showSheet(false); renderShowChip(); const ci = $('chatin'); if (ci) ci.focus(); }
+  try { const src = await showShrink(file), id = picHash(src); showPick = { id, src }; if (showFor === 'craft') { benchPicUse(showPick); return; } showSheet(false); renderShowChip(); const ci = $('chatin'); if (ci) ci.focus(); }
   catch (e) { showNote = e.message; renderShowSheet(); }
+}
+// 0.19.1: the picked picture goes to the workbench (read once, like a shown one; she has not seen it)
+async function benchPicUse(p) {
+  showNote = 'Reading the picture…'; renderShowSheet();
+  const r = await showRead(p);
+  showPick = null;
+  if (!r.ok) { showNote = r.why; renderShowSheet(); return; }
+  bench.pic = { id: r.rec.id, desc: r.rec.desc }; bench.plan = null;
+  showSheet(false); renderShip();
 }
 // ---------- 0.13.17: export / import of faces to one file (the «prefab» for the phone) ----------
 // One JSON file: { format, v, made, faces: [refs records], looks: [looks records] }. Never the save, keys or settings.

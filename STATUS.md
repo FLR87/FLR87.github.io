@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.19.0.340** · show her a picture (📎) + the album, compact chat buttons; fight test 2 at /beta/fight.html; stable = 0.18.6.319 · 2026-12-09
+Build: **0.19.1.343** · craft from a picture; show her a picture (📎) + the album; fight test 2 at /beta/fight.html; stable = 0.18.6.319 · 2026-12-09
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -153,6 +153,12 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.19.1 — craft from a picture (2026-12-09)
+- Workbench «From a picture»: the album sheet in a craft mode (a new file is read once by her eyes model; she has not «seen» it). The bench shows the picture and its words; the idea may stay empty.
+- The words go into the category guess (`craftPlan`) and into the name prompt (`info.picture`: looks follow the picture closely — shape, cut, colour, details — in the given materials). Category, materials, roll and quality stay the game's (`craftPic` only stores `{ id, desc }` on the job and the thing; a test checks the roll is the same).
+- `CRAFT.looksMax` 280 (was 160) so a look from a picture keeps its details for her outfit pictures.
+- Tests: logic 281, companion 126, browser `ui.craftpic`; `ui.craft` skip threshold fixed for the shorter crafts of 0.18.12.
 
 ## 0.19.0 (fix) — compact chat buttons (2026-12-09)
 - The buttons by the chat box are 40 px icons (Lucide paperclip / camera / play / send; Send keeps its title and pulses while she answers), so the text box is wider on a phone.

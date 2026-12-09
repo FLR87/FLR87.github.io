@@ -146,6 +146,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 #photosheet .pdim,#showsheet .pdim{position:fixed;inset:0;background:#0009;z-index:79}
 /* 0.19.0: show her a picture */
 .shgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}.sht{position:relative;padding:0;aspect-ratio:1;overflow:hidden;border-radius:8px;border:1px solid var(--line);background:#0d1120}.sht img{width:100%;height:100%;object-fit:cover;display:block}.sht.on{border-color:var(--accent);box-shadow:0 0 0 2px #4fd1c555}.sht b{position:absolute;right:3px;bottom:2px;font-size:12px;color:#fff;background:#16413fcc;border-radius:6px;padding:0 4px}
+.benchpic{display:flex;align-items:center;gap:8px;margin-top:6px}.benchpic .shimg{margin:0;flex:none}.benchpic .shimg img{width:48px;height:48px;object-fit:cover}.benchpic span{flex:1;font-size:12px}.benchpic button{min-width:32px;padding:2px 8px}
 #showchip{display:flex;align-items:center;gap:8px;padding:4px 8px;font-size:12px;color:var(--dim)}#showchip[hidden]{display:none}#showchip img{width:38px;height:38px;object-fit:cover;border-radius:6px}#showchip span{flex:1}#showchip button{min-width:32px;padding:2px 8px}
 .shimg{display:block;margin:0 0 4px}.shimg img{max-width:160px;max-height:160px;border-radius:8px;display:block}
 .sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;z-index:80;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:12px 14px 18px;box-shadow:0 -10px 30px #000a;max-height:92vh;overflow:auto}
@@ -429,10 +430,10 @@ td,th{padding:4px 3px}
     <button data-view="settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-icon="settings"></svg>Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.19.0.340"></script>
-<script src="logic.js?v=0.19.0.340"></script>
-<script src="companion.js?v=0.19.0.340"></script>
-<script src="avatar.js?v=0.19.0.340"></script>
+<script src="i18n.js?v=0.19.1.343"></script>
+<script src="logic.js?v=0.19.1.343"></script>
+<script src="companion.js?v=0.19.1.343"></script>
+<script src="avatar.js?v=0.19.1.343"></script>
 <script>
 (function () {
 'use strict';
@@ -1668,24 +1669,24 @@ function inventoryCard() {
   return h + `<div class="why"></div></div>`;
 }
 // ---------- workbench (0.7.0): an idea in your words → the model picks a category → the game checks, rolls, makes ----------
-let bench = { sel: [], idea: '', plan: null, busy: false, note: '' };
+let bench = { sel: [], idea: '', plan: null, busy: false, note: '', pic: null };   // 0.19.1: pic { id, desc } from the album
 const benchPct = x => Math.round(x * 100) + '%';
 function needText(nd) { return `${nd.n} × ${nd.tags ? nd.tags.join(nd.mode === 'all' ? ' + ' : ' or ') : 'anything'}`; }
 async function planCraft() {
   const ta = $('bench-idea'); bench.idea = ta ? ta.value.trim() : bench.idea;
   if (!bench.sel.length) { bench.note = 'Put something on the bench first.'; renderShip(); return; }
-  if (!bench.idea) { bench.note = 'Say what you want to make.'; renderShip(); return; }
+  if (!bench.idea && !bench.pic) { bench.note = 'Say what you want to make.'; renderShip(); return; }
   bench.busy = true; bench.note = ''; bench.plan = null; renderShip();
-  const cats = SD.craftView(state).cats, mats = bench.sel.map(id => state.items.find(x => x.id === id)).filter(Boolean).map(x => `${SD.itemName(x)} ×${x.qty}`);
+  const idea = (bench.idea || 'the thing in the picture') + (bench.pic ? `. It looks like this: ${bench.pic.desc}` : ''), cats = SD.craftView(state).cats, mats = bench.sel.map(id => state.items.find(x => x.id === id)).filter(Boolean).map(x => `${SD.itemName(x)} ×${x.qty}`);
   let r;
   try {
     if (!comp) buildComp();
-    r = live() && !canSpend() ? Object.assign(Companion.stubCraftMap(bench.idea, cats.map(c => c.key)), { guessed: true }) : await comp.craftPlan(bench.idea, mats, cats);
+    r = live() && !canSpend() ? Object.assign(Companion.stubCraftMap(idea, cats.map(c => c.key)), { guessed: true }) : await comp.craftPlan(idea, mats, cats);
     addSpend(r.cost);
-  } catch (e) { r = Object.assign(Companion.stubCraftMap(bench.idea, cats.map(c => c.key)), { guessed: true }); }
+  } catch (e) { r = Object.assign(Companion.stubCraftMap(idea, cats.map(c => c.key)), { guessed: true }); }
   bench.busy = false;
   if (r.impossible) bench.note = 'Not possible: ' + (r.why || 'not something you make by hand');
-  else { bench.plan = { cat: r.cat, tags: r.tags || [], stackIds: bench.sel.slice(), idea: bench.idea }; if (r.guessed && live()) bench.note = 'The AI did not answer; guessed from keywords.'; }
+  else { bench.plan = { cat: r.cat, tags: r.tags || [], stackIds: bench.sel.slice(), idea: bench.idea, pic: bench.pic }; if (r.guessed && live()) bench.note = 'The AI did not answer; guessed from keywords.'; }
   renderShip();
 }
 // A name, a line about how it is made and how it looks, from the model (safety-checked); the template stays offline.
@@ -1694,7 +1695,7 @@ async function nameCraft(id) {
   if (!it || it.named) return;
   if (!comp) buildComp();
   if (live() && !canSpend()) return;
-  const info = { catName: SD.CRAFT.cats[it.def.split('.')[1]].name, materials: [String(it.desc || '').replace(/^Made at the workbench from |\.$/g, '')], q: it.q, tags: it.tags || [], idea: it.idea || '',
+  const info = { picture: it.pic ? it.pic.desc : '', catName: SD.CRAFT.cats[it.def.split('.')[1]].name, materials: [String(it.desc || '').replace(/^Made at the workbench from |\.$/g, '')], q: it.q, tags: it.tags || [], idea: it.idea || '',
     master: !!it.master, main: it.mainMat && SD.ITEM_DEFS[it.mainMat] ? SD.ITEM_DEFS[it.mainMat].name : '' };   // 0.12.1: marks of quality and material in the name
   try {
     const r = await comp.craftName(info);
@@ -1732,6 +1733,8 @@ function workbenchCard() {
     return `<button class="chip${on ? ' on' : ''}" data-h="${id}"><span data-notr>${esc(b.name)}</span> ×${b.qty}</button>`;
   }).join('') + `</div>` +
     `<textarea id="bench-idea" rows="2" maxlength="300" placeholder="e.g. a glowing pendant for her">${esc(bench.idea)}</textarea>` +
+    (bench.pic ? `<div class="benchpic">${shownThumb(bench.pic.id)}<span class="t2" data-notr>${esc(bench.pic.desc)}</span><button data-sh="benchoff" title="Remove the picture">✕</button></div>`
+      : `<div class="btns one" style="margin-top:6px">${button('From a picture', () => { const t = $('bench-idea'); if (t) bench.idea = t.value; showFor = 'craft'; showSheet(true); }, null, { icon: false, sub: 'the thing will look like it' })}</div>`) +
     `<div class="btns one" style="margin-top:6px">${button(bench.busy ? 'Thinking…' : 'Plan it', () => { if (!bench.busy) planCraft(); }, null, { primary: true, sub: 'the game checks the materials' })}</div>`;
   if (bench.note) h += `<p style="margin-top:6px">${esc(bench.note)}</p>`;
   if (bench.plan) {
@@ -1742,7 +1745,7 @@ function workbenchCard() {
         (v.missing.length ? `<p class="bad">Missing: ${esc(v.missing.map(needText).join('; '))}</p>` : `<p>Uses: ${esc(v.use.map(u => `${u.name} ×${u.qty}`).join(', '))}</p>`) +
         `<p class="t2">Chance ${benchPct(v.chance)} · ~${v.time}s · quality ${['', 'rough', 'decent', 'fine'][v.q]} · ${v.rarityName}</p>` +
         (v.stats.length ? `<p class="t2">It will give: ${v.stats.map(x => `<span>${esc(x)}</span>`).join(' · ')} <span>(a critical makes it better)</span></p>` : '');
-      h += `<div class="btns">` + button('Craft', () => { const p = bench.plan; bench.plan = null; bench.sel = []; bench.idea = ''; bench.note = ''; invAct('startCraft', p); }, v.ok ? why('startCraft', bench.plan) : v.reason, { primary: true, sub: `~${v.time}s of game time` }) +
+      h += `<div class="btns">` + button('Craft', () => { const p = bench.plan; bench.plan = null; bench.sel = []; bench.idea = ''; bench.note = ''; bench.pic = null; invAct('startCraft', p); }, v.ok ? why('startCraft', bench.plan) : v.reason, { primary: true, sub: `~${v.time}s of game time` }) +
         button('Change', () => { bench.plan = null; renderShip(); }) + `</div></div>`;
     }
   }
@@ -3153,7 +3156,7 @@ async function faceDrop(f) {
 // The album lives in this browser (IndexedDB 'shown', every game here): the picture, made small, and the words her eyes read
 // from it — read once, so showing it again (in any game) costs nothing. Whether she has seen it is her memory, per game
 // (Companion: memory.shown). Only her words about it go into the save; the picture never does.
-let shownCache = {}, showPick = null, showSheetOpen = false, showNote = '', optimisticPic = null;
+let shownCache = {}, showPick = null, showSheetOpen = false, showNote = '', optimisticPic = null, showFor = 'chat';   // 0.19.1: 'craft' = a picture for the workbench
 const SHOW = { side: 768, q: 0.85 };
 function picHash(src) {   // two FNV-1a passes over the data URL: the same picture, the same id
   let a = 0x811c9dc5, b = 0x01000193 ^ src.length;
@@ -3196,20 +3199,22 @@ async function showRead(p) {
   return { ok: true, rec };
 }
 function showSheet(open) {
-  showSheetOpen = !!open; showNote = '';
+  showSheetOpen = !!open; showNote = ''; if (!open) showFor = 'chat';
   const el = $('showsheet'); if (!el) return;
   el.hidden = !open; if (open) renderShowSheet(); else el.innerHTML = '';
 }
 function renderShowSheet() {
   const el = $('showsheet'); if (!el || !showSheetOpen) return;
   const list = shownList(), sel = showPick && shownCache[showPick.id];
-  let h = `<div class="pdim" data-sh="close"></div><div class="sheet"><h3><span>📎 Show her a picture</span><button data-sh="close">✕</button></h3>` +
-    `<div class="sub">She sees it once and remembers it in this game. The picture stays in this browser; only her words about it go into the save.</div>` +
+  const craft = showFor === 'craft';
+  let h = `<div class="pdim" data-sh="close"></div><div class="sheet"><h3><span>${craft ? '📎 A picture of the thing' : '📎 Show her a picture'}</span><button data-sh="close">✕</button></h3>` +
+    `<div class="sub">${craft ? 'What you make will look like it: the name and the look follow the picture. Materials, the roll and quality stay the game\'s.'
+      : 'She sees it once and remembers it in this game. The picture stays in this browser; only her words about it go into the save.'}</div>` +
     `<button class="primary go" data-sh="file">Choose a picture</button><input type="file" id="showfile" accept="image/*" hidden>`;
   if (showNote) h += `<p class="picnote">${esc(showNote)}</p>`;
   h += `<div class="f">Album</div><div class="sub">Pictures you have shown, in every game here. One she has seen in this game is marked ✓.</div>`;
   h += list.length ? `<div class="shgrid">${list.map(x => `<button class="sht${showPick && showPick.id === x.id ? ' on' : ''}" data-shp="${esc(x.id)}"><img src="${x.src}" alt="">${shownSeen(x.id) ? '<b>✓</b>' : ''}</button>`).join('')}</div>` : `<p class="picnote">Nothing shown yet.</p>`;
-  if (sel) h += `<p class="picnote" data-notr>${esc(sel.desc || '')}</p><div class="seg two"><button data-sh="use" class="on">Show it</button><button data-sh="drop">Remove from the album</button></div>`;
+  if (sel) h += `<p class="picnote" data-notr>${esc(sel.desc || '')}</p><div class="seg two"><button data-sh="use" class="on">${craft ? 'Use it' : 'Show it'}</button><button data-sh="drop">Remove from the album</button></div>`;
   h += '</div>';
   el.innerHTML = h;
 }
@@ -3222,6 +3227,8 @@ function renderShowChip() {
 async function showClick(t) {
   const a = t.dataset.sh;
   if (t.dataset.shp) { const x = shownCache[t.dataset.shp]; if (x) { showPick = { id: x.id, src: x.src }; renderShowSheet(); } return; }
+  if (a === 'benchoff') { bench.pic = null; bench.plan = null; renderShip(); return; }
+  if (showFor === 'craft' && (a === 'use') && showPick) { benchPicUse(showPick); return; }
   if (a === 'close') showSheet(false);
   else if (a === 'file') { const f = $('showfile'); if (f) f.click(); }
   else if (a === 'use') { showSheet(false); renderShowChip(); const ci = $('chatin'); if (ci) ci.focus(); }
@@ -3230,8 +3237,17 @@ async function showClick(t) {
 }
 async function showFile(input) {
   const file = input.files && input.files[0]; input.value = '';
-  try { const src = await showShrink(file), id = picHash(src); showPick = { id, src }; showSheet(false); renderShowChip(); const ci = $('chatin'); if (ci) ci.focus(); }
+  try { const src = await showShrink(file), id = picHash(src); showPick = { id, src }; if (showFor === 'craft') { benchPicUse(showPick); return; } showSheet(false); renderShowChip(); const ci = $('chatin'); if (ci) ci.focus(); }
   catch (e) { showNote = e.message; renderShowSheet(); }
+}
+// 0.19.1: the picked picture goes to the workbench (read once, like a shown one; she has not seen it)
+async function benchPicUse(p) {
+  showNote = 'Reading the picture…'; renderShowSheet();
+  const r = await showRead(p);
+  showPick = null;
+  if (!r.ok) { showNote = r.why; renderShowSheet(); return; }
+  bench.pic = { id: r.rec.id, desc: r.rec.desc }; bench.plan = null;
+  showSheet(false); renderShip();
 }
 // ---------- 0.13.17: export / import of faces to one file (the «prefab» for the phone) ----------
 // One JSON file: { format, v, made, faces: [refs records], looks: [looks records] }. Never the save, keys or settings.
