@@ -146,6 +146,7 @@ textarea{width:100%;min-height:90px;background:#070a12;color:var(--text);border:
 #photosheet .pdim,#showsheet .pdim{position:fixed;inset:0;background:#0009;z-index:79}
 /* 0.19.0: show her a picture */
 .shgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}.sht{position:relative;padding:0;aspect-ratio:1;overflow:hidden;border-radius:8px;border:1px solid var(--line);background:#0d1120}.sht img{width:100%;height:100%;object-fit:cover;display:block}.sht.on{border-color:var(--accent);box-shadow:0 0 0 2px #4fd1c555}.sht b{position:absolute;right:3px;bottom:2px;font-size:12px;color:#fff;background:#16413fcc;border-radius:6px;padding:0 4px}
+.pile .row{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:6px 0}.pile .row>div:first-child{flex:1;min-width:0}.pile .row .btns{flex:none;margin:0}
 .benchpic{display:flex;align-items:center;gap:8px;margin-top:6px}.benchpic .shimg{margin:0;flex:none}.benchpic .shimg img{width:48px;height:48px;object-fit:cover}.benchpic span{flex:1;font-size:12px}.benchpic button{min-width:32px;padding:2px 8px}
 #showchip{display:flex;align-items:center;gap:8px;padding:4px 8px;font-size:12px;color:var(--dim)}#showchip[hidden]{display:none}#showchip img{width:38px;height:38px;object-fit:cover;border-radius:6px}#showchip span{flex:1}#showchip button{min-width:32px;padding:2px 8px}
 .shimg{display:block;margin:0 0 4px}.shimg img{max-width:160px;max-height:160px;border-radius:8px;display:block}
@@ -590,6 +591,9 @@ function handle(events) {
       case 'leaderFled': sys(`${e.boss} got away. They will remember this.`); break;
       case 'tollPass': sys(`A ship of ${e.boss}'s crew saw your toll and let you pass.`); break;
       case 'depart': line(LINES.depart); break;
+      case 'pileTaken': sys(`Taken aboard: ${e.name} ×${e.qty}.`); break;   // 0.19.4
+      case 'pileDropped': sys(`Left on the spot: ${e.name} ×${e.qty}.`); break;
+      case 'pileLeft': sys(`Left behind for good: ${e.finds.map(f => `${SD.findName(f)} ×${f.qty}`).join(', ')}.`); break;
       case 'stopped': line(LINES.stopped); sys(`Engines stopped. Saved ${e.fuelSaved} fuel.`); sel = null; break;
       case 'arrive':
         if (e.target === 'station') { line(LINES.arrive_station); sys('Docked at station.'); }
@@ -609,7 +613,7 @@ function handle(events) {
       case 'scouted': sys(`Her drones went through the wreck: ${e.reactor ? 'the reactor holds a power cell' : 'the reactor is a melted shell'}${e.chart ? '; the bridge has charts' : ''}.`); break;
       case 'salvaged':
         if (e.found.length) sys(`Salvaged: ${e.found.map(f => `${SD.findName(f)} ×${f.qty}`).join(', ')}.`);
-        if (e.left.length) sys(`No room aboard: left behind ${e.left.map(f => `${SD.findName(f)} ×${f.qty}`).join(', ')}.`);
+        if (e.left.length) sys(`No room aboard: ${e.left.map(f => `${SD.findName(f)} ×${f.qty}`).join(', ')} wait here. Make room and take them before you fly on.`);
         if (e.log) sys(`Log: lost to ${e.log.cause}; captain ${e.log.crew}.`);
         if (e.charted) { sys('The dead ship\'s charts showed a far part of the sector.'); mapKey = ''; }
         if (e.o2) sys(`A hatch blew: −${e.o2} oxygen.`);
@@ -1359,10 +1363,21 @@ function button(label, onclick, reason, opts = {}) {
 }
 let handlers = {};
 
+let pileOpen = false;
+function pileCard() {
+  const v = SD.pileView(state), W = { hold: 'hold', locker: 'locker', rack: 'module rack' };
+  let h = `<div class="card pile"><h3>📦 <span>Waiting here</span></h3><p class="t2">Hold ${v.hold.used}/${v.hold.max} · locker ${v.locker.used}/${v.locker.max}. Flying on leaves the rest behind.</p>`;
+  h += v.list.map(p => `<div class="row"><div><b data-notr>${esc(p.name)}</b> ×${p.qty}<div class="t2">${W[p.where]}${p.mass ? ` · takes ${p.mass * p.qty}` : ''} · ~${p.value} cr each</div></div><div class="btns">` +
+    button(p.take >= p.qty ? 'Take' : p.take ? `Take ${p.take}` : 'Take', () => act('pileTake', p.i, p.take || p.qty), p.take ? null : (p.where === 'hold' ? 'Cargo hold is full.' : p.where === 'rack' ? 'The spare module rack is full.' : 'Your locker is full.'), { primary: !!p.take, icon: false }) + `</div></div>`).join('');
+  h += `<div class="btns one">${button(pileOpen ? 'Hide what I carry' : 'Make room: leave something of mine', () => { pileOpen = !pileOpen; panelKey = ''; render(); }, null, { icon: false })}</div>`;
+  if (pileOpen) h += v.drop.map(d => `<div class="row"><div><span data-notr>${esc(d.name)}</span> ×${d.qty}<div class="t2">${W[d.where]}${d.mass ? ` · takes ${d.mass * d.qty}` : ''} · ~${d.value} cr${d.qty > 1 ? ' each' : ''}</div></div><div class="btns">` +
+    (d.enough > 1 && d.enough < d.qty ? button(`Leave ${d.enough}`, () => act('pileDrop', d.id, d.enough), null, { icon: false, sub: 'just enough room' }) : d.qty > 1 ? button('Leave 1', () => act('pileDrop', d.id, 1), null, { icon: false }) : '') + button(d.qty > 1 ? 'Leave all' : 'Leave', () => act('pileDrop', d.id), null, { icon: false }) + `</div></div>`).join('');
+  return h + `</div>`;
+}
 function renderPanel() {
   const sec = SD.sectorOf(state), a = state.act;
   const enc = SD.encounterView(state);
-  const key = JSON.stringify([state.course && [state.course.desc, state.course.i], enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu, conMenu, dropArm, state.contracts && state.contracts.active.map(c => c.id + ':' + c.scans), state.contracts && Math.floor(state.time / 30), SD.ideasView(state).map(i => i.what + i.key)]);
+  const key = JSON.stringify([state.course && [state.course.desc, state.course.i], enc && [enc.id, enc.stage, enc.options.map(o => o.id + (o.prefer ? (o.insist ? '!!' : '!') : '')), compSel], state.loc, a && a.type, a && a.target, sel, Math.floor(state.credits), a ? 0 : Math.floor(state.ship.fuel), Math.floor(state.ship.hull), state.items, state.sector, state.mined, state.scanned, state.ship.up, SD.stranded(state), view, shopMenu, upMenu, conMenu, dropArm, state.contracts && state.contracts.active.map(c => c.id + ':' + c.scans), state.contracts && Math.floor(state.time / 30), SD.ideasView(state).map(i => i.what + i.key), state.pile, pileOpen]);
   if (key === panelKey) { updateProgress(); return; }
   panelKey = key; handlers = {};
   let h = '';
@@ -1377,6 +1392,9 @@ function renderPanel() {
         : button("Let's do it", () => act('startActivity', i.key), null, { primary: true, sub: 'her idea: no roll' })) +
       button('Not now', () => act('dropIdea', i.what)) + `</div>`).join('') + `</div>`;
   }
+
+  // 0.19.4: what did not fit waits here: take it as room allows, or leave something of yours in its place
+  if (!enc && !state.sortie && state.pile && state.pile.length) h += pileCard();
 
   if (enc) {
     // an encounter: time stands still until you decide; every option shows its cost and chance

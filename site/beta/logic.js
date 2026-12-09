@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.19.3.346';      // game build, shown in-game and in the file name
+  const BUILD = '0.19.4.349';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -1074,7 +1074,7 @@
     const full = lockerUsed(state) >= STORE.captainMax;
     if (source !== 'distress' && rnd() < FOUND.kit) {
       const def = 'kit.' + FOUND.kits[Math.floor(rnd() * FOUND.kits.length)];
-      if (full) return { def, qty: 1, left: true };
+      if (full) { toPile(state, def, 1, { origin: 'found', owner: 'captain' }); return { def, qty: 1, left: true }; }
       addItem(state, def, 1, { origin: 'found', owner: 'captain' });
       return { def, qty: 1 };
     }
@@ -1088,10 +1088,11 @@
     const rarity = C.slot ? rollRarity(rr, depth) : 0, props = rarity ? rollProps(rr, t.cat, rarity, tier) : null;
     const value = Math.max(3, Math.round((FOUND.value[0] + rnd() * (FOUND.value[1] - FOUND.value[0]) + depth * 2) * [0, 0.7, 1, 1.3][q] * (1 + RARE.value * rarity) * (1 + RARE.tierValue * (tier - 1))));
     const def = 'craft.' + t.cat;
-    if (full) return { def, qty: 1, name: t.name, left: true };
     const desc = source === 'pirates' ? 'Taken from a pirate ship.' : source === 'distress' ? 'Given by the crew you helped.' : 'Found in a wreck.';
-    const it = addItem(state, def, 1, Object.assign({ unique: true, origin: 'found', owner: 'captain', q, rarity, tier, value, name: t.name, desc, looks: t.looks,
-      tags: C.tags.concat(t.tags), named: true, en: { name: t.name, desc, looks: t.looks } }, props ? { props } : {}));
+    const extra = Object.assign({ unique: true, origin: 'found', owner: 'captain', q, rarity, tier, value, name: t.name, desc, looks: t.looks,
+      tags: C.tags.concat(t.tags), named: true, en: { name: t.name, desc, looks: t.looks } }, props ? { props } : {});
+    if (full) { toPile(state, def, 1, extra); return { def, qty: 1, name: t.name, left: true }; }
+    const it = addItem(state, def, 1, extra);
     if (rarity >= RARE.react && it) prog(state).news.push({ type: 'rareThing', id: it.id, name: t.name, rarity: RARITY[rarity], tier: TIER.names[tier - 1],
       stats: statsText(itemStats(it)), fact: `We found a ${RARITY[rarity]} ${t.name} out there.` });
     return { def, qty: 1, name: t.name, rarity };
@@ -1138,7 +1139,7 @@
       const take = Math.max(0, Math.min(n, room));
       if (take) addItem(state, e.def, take, { origin: 'found', q });
       if (take) found.push({ def: e.def, qty: take });
-      if (n - take) left.push({ def: e.def, qty: n - take });
+      if (n - take) { left.push({ def: e.def, qty: n - take }); toPile(state, e.def, n - take, { origin: 'found', q }); }   // 0.19.4: it waits on the spot
     }
     const fc = FOUND.chance[source];   // 0.14.10: sometimes a ready-made thing
     const fm = foundModule(state, source, depth); if (fm) (fm.left ? left : found).push({ def: fm.def, qty: 1, name: fm.name });   // 0.17.4b
@@ -1151,7 +1152,7 @@
   const findsText = list => list.map(f => `${findName(f)} ×${f.qty}`).join(', ');
   function lootLines(res, loot) {
     if (loot.found.length) res.lines.push(`Found: ${findsText(loot.found)}.`);
-    if (loot.left.length) res.lines.push(`No room aboard: left behind ${findsText(loot.left)}.`);
+    if (loot.left.length) res.lines.push(`No room aboard: ${findsText(loot.left)} wait here. Make room and take them before you fly on.`);
     res.loot = (res.loot || []).concat(loot.found);
   }
 
@@ -4635,9 +4636,10 @@
     if (depth < 1 || r() >= (MOD.chance[source] || 0) * Math.min(RARE.chanceMax, 1 + RARE.chanceDepth * depth)) return null;
     const keys = Object.keys(MOD.kinds), k = keys[Math.floor(r() * keys.length)], tier = tierOf(depth), rarity = rollRarity(r, depth), K = MOD.kinds[k];
     const def = 'mod.' + k;
-    if (spareMods(state) >= MOD.spare) return { def, qty: 1, name: K.name, left: true };
     const mod = { k, v: modValue(k, tier, rarity) };
-    const it = addItem(state, def, 1, { unique: true, origin: 'found', owner: 'captain', q: 2, rarity, tier, mod, value: Math.round(MOD.price * (1 + 0.5 * (tier - 1)) * (1 + 0.5 * rarity)), name: K.name, named: true });
+    const extra = { unique: true, origin: 'found', owner: 'captain', q: 2, rarity, tier, mod, value: Math.round(MOD.price * (1 + 0.5 * (tier - 1)) * (1 + 0.5 * rarity)), name: K.name, named: true };
+    if (spareMods(state) >= MOD.spare) { toPile(state, def, 1, extra); return { def, qty: 1, name: K.name, left: true }; }
+    const it = addItem(state, def, 1, extra);
     if (rarity >= RARE.react && it) prog(state).news.push({ type: 'rareThing', id: it.id, name: K.name, rarity: RARITY[rarity], tier: TIER.names[tier - 1], stats: [modText(mod)], fact: `We found a ${RARITY[rarity]} ${K.name} for the ship.` });
     return { def, qty: 1, name: K.name, rarity };
   }
@@ -5369,7 +5371,7 @@
   function hurtCap(state, n) { const b = body(state), got = Math.max(1, Math.round(n * armorMul(state, 'captain'))); b.hp = Math.max(0, b.hp - got); return got; }
   function takeFinds(state, s, loot, L) {
     if (loot.found.length) { L.push(`Found: ${findsText(loot.found)}.`); s.found = mergeFinds(s.found.concat(loot.found)); }
-    if (loot.left.length) L.push(`No room aboard: left behind ${findsText(loot.left)}.`);
+    if (loot.left.length) L.push(`No room aboard: ${findsText(loot.left)} wait here. Make room and take them before you fly on.`);
   }
   // searching a room (by you or by her): what it holds, scaled by the roll
   function searchRoom(state, ctx, x, outcome, L, who) {
@@ -5382,7 +5384,7 @@
       const evs = finishSalvage(state, fake), ev = evs[0];
       (s.evq || (s.evq = [])).push(...evs.slice(1));
       if (ev.found && ev.found.length) takeFinds(state, s, { found: ev.found, left: [] }, L);
-      if (ev.left && ev.left.length) L.push(`No room aboard: left behind ${findsText(ev.left)}.`);
+      if (ev.left && ev.left.length) L.push(`No room aboard: ${findsText(ev.left)} wait here. Make room and take them before you fly on.`);
       if (ev.log) L.push(`The log: the ${p.name} was lost to ${p.cause}; her captain was ${p.crew}.`);
       if (ev.charted) L.push('Its charts show a far part of this sector.');
       if (ev.empty) L.push('A melted shell: nothing to take.');
@@ -6523,6 +6525,7 @@
       case 'depart': return [1, e.target === 'station' ? 'We set course back to the station.' : e.target === 'point' ? 'We headed out into open space to look around.' : 'We left for an asteroid.'];
       case 'charted': return [0, `The sensors charted ${e.rocks} more rock${e.rocks === 1 ? '' : 's'} in this sector.`];
       case 'stopped': return [1, 'The captain cut the engines mid-flight; we are drifting.'];
+      case 'pileLeft': return [1, `We flew on and left behind what did not fit: ${findsText(e.finds)}.`];   // 0.19.4
       case 'poiFound': if (e.kind === 'nebula') return [2, (e.how === 'charts' || e.how === 'bought' ? 'The charts showed ' : 'The sensors picked up ') + `a nebula, ${e.name}: a glowing cloud where the sensors go nearly blind and pirates lose their prey.`];
         if (e.kind === 'lair') return [2, (e.how === 'probe' ? 'Your drone identified the signature: ' : e.how === 'charts' || e.how === 'bought' ? 'The charts showed ' : 'The sensors picked up ') + `a pirate lair, ${e.name}: ships at a rock, guns on the dock. A crew with a leader nests here.`];
         if (e.kind === 'outpost') return [2, (e.how === 'probe' ? 'Your drone identified the signature: ' : e.how === 'charts' || e.how === 'bought' ? 'The charts showed ' : 'A beacon: ') + `the outpost ${e.name}, a lonely little station with someone living on it.`];
@@ -6863,6 +6866,62 @@
     return sec;
   }
   function asteroidLeft(state, sec, a) { return Math.max(0, a.amount - (state.mined[sec.id + ':' + a.id] || 0)); }
+  // ---------- 0.19.4: what did not fit waits on the spot (owner's beta: «let me choose what to take») ----------
+  // state.pile = [{ def, qty, x }]: finds kept out of the inventory (x = the item record to make); the player takes them
+  // as room allows, or leaves something of the hold / locker on the pile to make room. Flying on or jumping leaves it all.
+  const PILE = { max: 40 };
+  function pile(state) { return state.pile || (state.pile = []); }
+  function pileKey(def, x) { return x && x.unique ? null : def + '|' + ((x && x.q) || 2) + '|' + ((x && x.origin) || ''); }
+  function toPile(state, def, qty, x) {
+    const P = pile(state), k = pileKey(def, x), same = k && P.find(p => pileKey(p.def, p.x) === k);
+    if (same) same.qty += qty; else if (P.length < PILE.max) P.push({ def, qty, x: Object.assign({}, x || {}) });
+  }
+  function pileWhere(def, x) { const D = ITEM_DEFS[def] || {}; return /^mod\./.test(def) ? 'rack' : D.store === 'hold' ? 'hold' : 'locker'; }
+  function pileRoom(state, def, x) {
+    const D = ITEM_DEFS[def] || {}, w = pileWhere(def, x);
+    if (w === 'rack') return Math.max(0, MOD.spare - spareMods(state));
+    if (w === 'hold') return D.mass ? Math.floor((state.ship.cargoMax - cargoUsed(state)) / D.mass) : 99;
+    return Math.max(0, STORE.captainMax - lockerUsed(state));
+  }
+  function pileView(state) {
+    const list = pile(state).map((p, i) => { const room = pileRoom(state, p.def, p.x); return { i, def: p.def, qty: p.qty, name: (p.x && p.x.name) || ITEM_DEFS[p.def].name, where: pileWhere(p.def, p.x),
+      mass: (ITEM_DEFS[p.def] || {}).mass || 0, value: (p.x && p.x.value) || unitValue(p.def, (p.x && p.x.q) || 2), q: (p.x && p.x.q) || 2, rarity: (p.x && p.x.rarity) || 0, room, take: Math.min(room, p.qty) }; });
+    // what can be left here to make room: the hold's stacks, the captain's own things in the locker (not worn, not a contract crate)
+    const worn = new Set(wornIds(wardrobe(state).captain || {}));
+    const drop = list.length ? items(state).filter(x => (x.owner === 'ship' || (x.owner === 'captain' && !x.mod)) && !x.contract && !worn.has(x.id))
+      .map(x => ({ id: x.id, name: itemName(x), qty: x.qty, where: x.owner === 'ship' ? 'hold' : 'locker', mass: (ITEM_DEFS[x.def] || {}).mass || 0, value: itemPrice(state, x, 0) })) : [];
+    // how much hold room all the waiting hold finds need beyond what is free (a «leave just enough» button)
+    const need = Math.max(0, list.filter(p => p.where === 'hold').reduce((t, p) => t + p.mass * p.qty, 0) - (state.ship.cargoMax - cargoUsed(state)));
+    for (const d of drop) d.enough = d.where === 'hold' && d.mass ? Math.min(d.qty, Math.ceil(need / d.mass)) : 0;
+    return { list, drop, need, hold: { used: cargoUsed(state), max: state.ship.cargoMax }, locker: { used: lockerUsed(state), max: STORE.captainMax } };
+  }
+  function pileTake(state, i, qty) {
+    const P = pile(state), p = P[i];
+    if (!p) return fail('Nothing there.');
+    if (state.encounter || state.act) return fail('Busy: finish the current operation first.');
+    const n = Math.min(p.qty, qty == null ? p.qty : Math.max(1, Math.floor(qty)), pileRoom(state, p.def, p.x));
+    if (n <= 0) return fail(pileWhere(p.def, p.x) === 'hold' ? 'Cargo hold is full.' : pileWhere(p.def, p.x) === 'rack' ? 'The spare module rack is full.' : 'Your locker is full.');
+    const it = addItem(state, p.def, n, p.x);
+    p.qty -= n; if (p.qty <= 0) P.splice(i, 1);
+    return { ok: true, events: [{ type: 'pileTaken', name: it ? itemName(it) : ITEM_DEFS[p.def].name, qty: n }] };
+  }
+  function pileDrop(state, itemId, qty) {
+    if (!pile(state).length) return fail('Nothing waits here to take instead.');
+    if (state.encounter || state.act) return fail('Busy: finish the current operation first.');
+    const v = pileView(state), d = v.drop.find(x => x.id === itemId);
+    if (!d) return fail('You cannot leave that here.');
+    const it = items(state).find(x => x.id === itemId), n = Math.min(it.qty, qty == null ? it.qty : Math.max(1, Math.floor(qty)));
+    const x = Object.assign({}, it); delete x.id; delete x.qty; delete x.t;
+    it.qty -= n; state.items = items(state).filter(y => y.qty > 0);
+    pile(state).push({ def: it.def, qty: n, x });
+    return { ok: true, events: [{ type: 'pileDropped', name: itemName(it), qty: n }] };
+  }
+  // flying on or jumping: what waits here stays behind for good
+  function pileLeave(state) {
+    const P = state.pile; if (!P || !P.length) return [];
+    state.pile = [];
+    return [{ type: 'pileLeft', finds: P.map(p => ({ def: p.def, qty: p.qty, name: p.x && p.x.name })) }];
+  }
   function cargoUsed(state) { return items(state).reduce((t, x) => t + (x.owner === 'ship' ? x.qty * ((ITEM_DEFS[x.def] || {}).mass || 0) : 0), 0); }
   function docked(state) { return state.loc.kind === 'station' && !state.act; }
 
@@ -7048,7 +7107,7 @@
     });
     state.loc = { kind: 'space' };
     const dressed = target.kind === 'asteroid' ? dressFor(state, 'work') : [];
-    return { ok: true, events: [{ type: 'depart', target: target.kind }].concat(dressed.length ? [{ type: 'herDressed', ctx: 'work', names: dressed }] : []) };
+    return { ok: true, events: pileLeave(state).concat([{ type: 'depart', target: target.kind }], dressed.length ? [{ type: 'herDressed', ctx: 'work', names: dressed }] : []) };
   }
 
   function stopTravel(state) {
@@ -7085,7 +7144,7 @@
     if (state.ship.fuel < CFG.jumpFuel) return fail(`FTL needs ${CFG.jumpFuel} fuel.`);
     state.ship.fuel -= CFG.jumpFuel;
     state.act = { type: 'jump', to, elapsed: 0, duration: CFG.jumpTime };
-    return { ok: true, events: [{ type: 'jumpCharge' }] };
+    return { ok: true, events: pileLeave(state).concat([{ type: 'jumpCharge' }]) };
   }
 
   // 0.11.1: how much of each ore stays in the hold when you sell "everything" (for the workbench); kept in the save
@@ -7661,7 +7720,7 @@
     ADULT_TAGS, herLikes, herLimits, TRYON, tryonItems, readPick, GYM, STRIP, stripPieces, stripLeft, stripView, stripNext, stopStrip, GEAR, DRESS, dressFor, wears, fightResult, useMedkit, toolSpeed, dodgeMul, forceMod, armorMul, foldCond,
     OUTFIT, wardrobe, discardThing, wardrobeZones, WARD_ZONES, slotOf, slotsOf, putOn, wornIds, itemTagsOf, wearItem, takeOff, askToWear, askTakeOff, wearKeys, herChange, HER_CHANGE, offSize, wearChoices, askWearChat, wearDecision, tasteMods, outfitView, outfitLook, outfitAhead, photoScene, PHOTO, modestOf, setItemEn, itemsNeedEn, inDangerNow,
     GIFTS, DECOR, giveThing, placeDecor, decorItems, cosiness, droneBonus,
-    CRAFT, craftPic, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
+    PILE, pile, toPile, pileView, pileTake, pileDrop, pileLeave, CRAFT, craftPic, craftPlanView, startCraft, finishCraft, nameCrafted, craftView, craftLevel, craftLine, matchCraft, itemName, itemPrice,
     GOODS, STATIONS, TRADE, LOOT, FOUND, foundThing, findName, WEAR, rollLoot, wearHold, giftReachable, stationType, stationStock, marketView, buyGoods, sellItem, sellItemPreview, sellPrice, buyPrice, demand,
     ITEM_DEFS, RARITY, STORE, items, addItem, takeItem, countItem, holdOre, lockerUsed, hookFits, inventoryView, sellOre, migrateItems,
     price, sellPreview, travelCost, stranded,

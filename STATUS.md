@@ -1,6 +1,6 @@
 # SpaceDream — status
 
-Build: **0.19.3.346** · cloth at every station; a thing's picture as a reference; craft from a picture; show her a picture (📎) + the album; stable = 0.18.6.319 · 2026-12-09
+Build: **0.19.4.349** · choose what loot to take; cloth at every station; a thing's picture as a reference; craft from a picture; show her a picture (📎); stable = 0.18.6.319 · 2026-12-09
 Design doc (ТЗ): `docs/TZ.md` — the source of truth, kept up to date with every version. A Claude Docs copy exists at https://claude.ai/artifact/8SB5FYrRnRatPqtueBh1MB (may lag behind the repo file).
 Play online: https://flr87.github.io/  (repo FLR87/FLR87.github.io holds the project sources; GitHub Actions builds site/ and deploys it to Pages)
 Local project: X:\GamesOther\_SpaceDreamProject  (git repo, remote origin = FLR87/FLR87.github.io, branch main)
@@ -105,7 +105,7 @@ Default test model: deepseek/deepseek-v4-flash-0731 on OpenRouter (Dolphin Mistr
 Waiting for the owner: the verdict on the combat screen trial (keep / change / drop); earlier ideas not taken yet — power presets, vibration, the station as a full-screen mode.
 
 ## Known issues / to watch
-- **Loot with a full hold (owner 09.12):** after a fight (and boarding), what does not fit is left behind automatically («No room aboard: left behind …»); the player cannot choose what to take and what to drop (e.g. keep Electronics, leave Scrap). Wanted: a pick-up screen — take / leave per find, drop something from the hold to make room. Must hold for the card fight too (step 3c, loot → cards); one shared «what to take» step for fights, wrecks and sorties.
+- ✓ 0.19.4 (the pile; still to carry into the card fight's step 3c) **Loot with a full hold (owner 09.12):** after a fight (and boarding), what does not fit is left behind automatically («No room aboard: left behind …»); the player cannot choose what to take and what to drop (e.g. keep Electronics, leave Scrap). Wanted: a pick-up screen — take / leave per find, drop something from the hold to make room. Must hold for the card fight too (step 3c, loot → cards); one shared «what to take» step for fights, wrecks and sorties.
 - **The late game** — fixed in 0.17.5b (see History). Still: every bot stops at class IV (the Cruiser, 28 000, is not bought while it saves for the dream), and the longest stretch with nothing new is ~5 h late in the game (levels capped, nothing left to buy): later content.
 - **Hard (sim 0.17.5):** the auto-fight bot loses 27 % on hard and stays at class II by 13 h; the owner's target is up to ~50 % depending on the player's own choices, so the bot is a floor, not the measure.
 - 0.11.0 moved every rock: an older save loses what was mined and scanned (the ship waits at the station, a journal notice says why). Balance of the bigger sector to watch in play: more rocks per sector (9-20, was 6-9), far fields cost up to ~30 fuel one way.
@@ -154,6 +154,10 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - `docs/TZ.md` — design doc (Ukrainian), `CLAUDE.md` — context for Claude sessions
 
 # History (newest first)
+
+## 0.19.4 — what does not fit waits on the spot (2026-12-09)
+- Owner's beta: after a fight the finds that did not fit were left at once. Now they go to `state.pile` (`toPile` from `rollLoot`, `foundThing`, `foundModule`: the full item record, a unique thing too). The map panel's «Waiting here» card (`pileCard`, `pileView`): take each find as room allows (`pileTake`), or leave something of the hold / locker on the pile (`pileDrop`, «Leave N — just enough room», never a worn thing or a contract crate); what you left can be taken back. Flying on or jumping leaves the rest for good (`pileLeave` in `startTravel` / `startJump`, event `pileLeft`, she hears of it). The line now says «… wait here. Make room and take them before you fly on.»
+- Tests: logic 284, browser `ui.pile`; combat / sortie / poi / board / smoke pass.
 
 ## 0.19.3 — a little cloth at every station (2026-12-09)
 - Owner's beta: no fabric anywhere near home (the home station is always mining; agri / hub stations can be 3-4 jumps away). `TRADE.always` { synthcloth: [1, 3] }: every station keeps 1-3 rolls of synthetic fabric (dearer where it is not made: `demand` 1 vs 0.8). Silk and lace stay at agri / hub stations. Drawn after the old stock, so other goods are unchanged. Tests: logic 283.

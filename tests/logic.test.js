@@ -1621,7 +1621,7 @@ test('0.6.2: searching a wreck finds things (and half the old credits); a full h
     t.companion.rel.trust = 90; t.companion.cond = { energy: 100, stress: 0 };
     setHold(t, { ferrite: t.ship.cargoMax });
     SD.chooseEncounter(t, 'search');
-    if (t.encounter.result.lines.some(l => /^No room aboard: left behind /.test(l))) full = t;
+    if (t.encounter.result.lines.some(l => /^No room aboard: .* wait here/.test(l))) full = t;
   }
   assert.ok(full, 'a full hold leaves things behind');
   assert.ok(SD.cargoUsed(full) <= full.ship.cargoMax);
@@ -5413,6 +5413,46 @@ test('0.19.3: every station sells a little synthetic fabric, dearer than where i
   for (let k = 1; k < 12 && agri == null; k++) if (SD.stationType(s, k) === 'agri') agri = k;
   const home = SD.buyPrice(s, 'mat.synthcloth'); s.sector = agri; s.stock = {};
   assert.ok(SD.buyPrice(s, 'mat.synthcloth') < home, 'cheaper at an agri station');
+});
+
+test('0.19.4: what does not fit waits on the spot — take it as room allows, leave something of yours for it; flying on leaves it', () => {
+  let full = null;
+  for (let sd = 1; sd < 600 && !full; sd++) {
+    const { s: t } = forceEncounter(sd, 2, 'wreck');
+    t.companion.rel.trust = 90; t.companion.cond = { energy: 100, stress: 0 };
+    setHold(t, { ferrite: t.ship.cargoMax });
+    SD.chooseEncounter(t, 'search');
+    if (t.pile && t.pile.some(p => SD.pileView(t).list[0].where === 'hold')) full = t;
+  }
+  assert.ok(full, 'a full hold puts the finds on the pile');
+  const s = full; SD.endEncounter ? SD.endEncounter(s) : (s.encounter = null);
+  s.encounter = null; s.act = null;
+  const v = SD.pileView(s), p = v.list.find(x => x.where === 'hold');
+  assert.strictEqual(p.take, 0, 'no room yet');
+  assert.ok(!SD.pileTake(s, p.i).ok);
+  const ore = v.drop.find(d => /Ferrite/i.test(d.name));
+  assert.ok(ore, 'the ore in the hold can be left here');
+  const before = SD.cargoUsed(s);
+  assert.ok(SD.pileDrop(s, ore.id, p.mass * p.qty).ok);
+  assert.ok(SD.cargoUsed(s) < before);
+  const p2 = SD.pileView(s).list.find(x => x.def === p.def);
+  const r = SD.pileTake(s, p2.i);
+  assert.ok(r.ok && r.events[0].type === 'pileTaken', r.reason);
+  assert.ok(SD.cargoUsed(s) <= s.ship.cargoMax);
+  assert.ok(s.items.some(x => x.def === p.def && x.origin === 'found'));
+  assert.ok(s.pile.some(x => x.def === 'ore.ferrite'), 'the ore left waits too: it can be taken back');
+  // flying on leaves the rest behind for good, and says so
+  s.loc = { kind: 'station' }; s.ship.fuel = 100;
+  const go = SD.startTravel(s, { kind: 'point', x: SD.stationPos(s).x + 200, y: SD.stationPos(s).y });
+  assert.ok(go.ok, go.reason);
+  assert.ok(go.events.some(e => e.type === 'pileLeft'));
+  assert.strictEqual(s.pile.length, 0);
+  // a unique find keeps its record on the pile
+  const u = SD.newGame(4); u.pile = [];
+  SD.toPile(u, 'craft.top', 1, { unique: true, origin: 'found', owner: 'captain', name: 'Old flight jacket', q: 3, value: 40 });
+  assert.ok(SD.pileTake(u, 0).ok);
+  assert.ok(u.items.some(x => x.unique && x.name === 'Old flight jacket' && x.q === 3));
+  assert.ok(SD.deserialize(SD.serialize(u)));
 });
 
 for (const [name, fn] of tests) {
