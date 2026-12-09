@@ -163,6 +163,7 @@ Version lives in one place: `BUILD` in `src/logic.js`. Browser tests use `dist/s
 - companion.js: `temperamentText(c)` and `STAGE_GUIDE` moved out of `buildPrompt` (shared), `captainSex` exported.
 - Tests: `node tests/watch.test.js` 11 (not in CI yet); logic 284, companion 127 unchanged; a browser check with a mocked OpenRouter (auto remark, a reply, no leak past a seek).
 - The browser plays AC3 / DTS audio as silence: remux with ffmpeg (`-c:v copy -c:a aac`).
+- Fix (owner: Edge had no game, no key, no model): the page's own «⚙ AI» panel — provider (OpenRouter / your PC), key (localStorage `spacedream.apikey`, shared with the game, never in a save), model (OpenRouter list), PC app / address / model, 18+ with a confirm; kept in `spacedream.watch.opts.ai` over the game's settings («Use the game's» clears it); opens by itself when no AI is ready.
 - Fix (owner: only English voices listed): «Speaks» picks the language on the page (wins over the game's AI settings, the save is untouched); the voice list shows every voice grouped — this language / Multilingual (Edge's neural voices read any language; spoken with the text's language code) / other.
 
 ## 0.19.4 — what does not fit waits on the spot (2026-12-09)

@@ -34,6 +34,14 @@
   .m.sys { color: var(--dim); font-size: 12px; background: none; padding: 2px 0; }
   .m small { display: block; color: var(--dim); font-size: 10px; }
   .m i { color: #b8a3c9; }
+  #aibox { padding: 8px 10px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; font-size: 12px; }
+  #aibox[hidden] { display: none; }
+  #aibox label { display: grid; gap: 2px; color: var(--dim); }
+  #aibox input, #aibox select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 5px 6px; font-size: 13px; width: 100%; }
+  #aibox .row { display: flex; gap: 6px; align-items: center; }
+  #aibox .row label { display: flex; gap: 5px; align-items: center; }
+  #aibox .row input { width: auto; }
+  #aibox small { color: var(--dim); }
   #say { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
   #say input { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; font-size: 14px; }
   #busy { height: 2px; background: var(--acc); width: 0; transition: width .3s; }
@@ -56,6 +64,7 @@
     <label><input type="checkbox" id="voice-on"> voice <select id="voice"></select></label>
     <label><input type="checkbox" id="subs-on" checked> subtitles</label>
     <label>shift, s <input type="number" id="shift" step="0.5" value="0"></label>
+    <button id="ai-open">⚙ AI</button>
     <button id="fs">⛶ Full screen</button>
     <span id="cost"></span>
   </header>
@@ -67,6 +76,21 @@
   </div>
   <div id="side">
     <div id="who"></div>
+    <div id="aibox" hidden>
+      <label>AI <select id="ai-prov"><option value="openrouter">OpenRouter</option><option value="kobold">Your PC (KoboldCpp / LM Studio / Ollama)</option></select></label>
+      <div id="ai-or">
+        <label>OpenRouter key <input id="ai-key" type="password" autocomplete="off" placeholder="sk-or-…"></label>
+        <label>Model <input id="ai-model" list="ai-models" autocomplete="off" placeholder="e.g. deepseek/deepseek-v4-flash-0731" data-notr></label>
+        <datalist id="ai-models"></datalist>
+      </div>
+      <div id="ai-pc" hidden>
+        <label>App <select id="ai-app"><option value="kobold">KoboldCpp</option><option value="lmstudio">LM Studio</option><option value="ollama">Ollama</option></select></label>
+        <label>Address <input id="ai-url" placeholder="http://localhost:5001" data-notr></label>
+        <label>Model <input id="ai-lmodel" placeholder="(the one loaded)" data-notr></label>
+      </div>
+      <div class="row"><label><input type="checkbox" id="ai-adult"> 18+ (adult content)</label><button id="ai-reset" style="margin-left:auto">Use the game's</button><button id="ai-close">Done</button></div>
+      <small>The key stays in this browser only (the same place the game keeps it), never in a save.</small>
+    </div>
     <div id="busy"></div>
     <div id="log"></div>
     <div id="say"><input id="txt" placeholder="Say something… (Enter)" autocomplete="off" data-notr><button id="send">Send</button></div>
@@ -78,7 +102,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.19.4.352';      // game build, shown in-game and in the file name
+  const BUILD = '0.19.4.353';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -10145,14 +10169,14 @@ for (const p of Companion.PRESET_LIST) {
   sources.push({ id: 'preset:' + p.key, label: p.label, who: { character: ch, memory: { keyMemories: ch.keyMemories || '', facts: [] }, settings: base,
     rel: { stage: ch.startStage || 'friends', mood: 'calm' } } });
 }
-const opts = Object.assign({ who: sources[0].id, lang: '', pace: 'normal', onPause: true, voiceOn: false, voice: '', subsOn: true, shift: 0 }, ls.get(OPTS_KEY, {}));
+const opts = Object.assign({ who: sources[0].id, lang: '', ai: {}, pace: 'normal', onPause: true, voiceOn: false, voice: '', subsOn: true, shift: 0 }, ls.get(OPTS_KEY, {}));
 $('who-sel').innerHTML = sources.map(x => `<option value="${esc(x.id)}" data-notr>${esc(x.label)}</option>`).join('');
 if (sources.some(x => x.id === opts.who)) $('who-sel').value = opts.who;
 $('lang').value = opts.lang || ''; $('pace').value = opts.pace; $('on-pause').checked = opts.onPause; $('voice-on').checked = opts.voiceOn; $('subs-on').checked = opts.subsOn; $('shift').value = opts.shift;
 // the language picked on this page wins over the game's AI settings (the game save is never changed)
 function who() {
   const w = (sources.find(x => x.id === $('who-sel').value) || sources[0]).who, lang = $('lang').value;
-  return lang ? Object.assign({}, w, { settings: Object.assign({}, w.settings, { lang }) }) : w;
+  return Object.assign({}, w, { settings: Object.assign({}, w.settings, opts.ai || {}, lang ? { lang } : {}) });
 }
 function saveOpts() {
   Object.assign(opts, { who: $('who-sel').value, lang: $('lang').value, pace: $('pace').value, onPause: $('on-pause').checked, voiceOn: $('voice-on').checked, voice: $('voice').value, subsOn: $('subs-on').checked, shift: Number($('shift').value) || 0 });
@@ -10169,7 +10193,7 @@ function llm() {
 function showWho() {
   const w = who(), st = w.settings || {};
   const ai = st.provider === 'openrouter' ? `OpenRouter · ${st.model || 'no model'}` : st.provider === 'kobold' ? 'your PC' : 'no AI set';
-  $('who').innerHTML = `<b data-notr>${esc(w.character.name)}</b> · ${esc(w.rel.stage)} · ${esc(st.lang || 'English')}${st.adult ? ' · 18+' : ''}<br>${esc(ai)} <small>(from the game's AI settings)</small>`;
+  $('who').innerHTML = `<b data-notr>${esc(w.character.name)}</b> · ${esc(w.rel.stage)} · ${esc(st.lang || 'English')}${st.adult ? ' · 18+' : ''}<br>${esc(ai)} <small>(${Object.keys(opts.ai || {}).length ? 'set here' : 'from the game'} · ⚙ AI to change)</small>`;
 }
 
 // ---------- files ----------
@@ -10236,7 +10260,7 @@ let busy = false, folding = false, waiting = null;
 async function ask(kind, userText) {
   if (!sess || busy) { if (kind === 'reply') waiting = userText; return; }
   const model = llm();
-  if (!model) { note('No AI is set: choose OpenRouter or your PC in the game\'s AI settings first.'); return; }
+  if (!model) { note('No AI is set: open ⚙ AI and choose OpenRouter or your PC.'); $('aibox').hidden = false; aiFill(); return; }
   busy = true; $('busy').classList.add('on');
   const t = filmT(), ids = Watch.fresh(sess), w = who();
   const msgs = Watch.watchPrompt(Companion, w, sess, cues, { kind, userText, t, lines: ids.map(i => Watch.lineOf(cues[i])) });
@@ -10345,7 +10369,41 @@ $('fs').onclick = fullScreen;
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement === v) document.exitFullscreen().then(() => $('app').requestFullscreen()).catch(() => {});
 });
+// ---------- the page's own AI settings (over the game's; the save is never changed) ----------
+function aiFill() {
+  const st = who().settings || {}, L = Companion.localOf(st);
+  $('ai-prov').value = st.provider === 'kobold' ? 'kobold' : 'openrouter';
+  $('ai-key').value = ''; $('ai-key').placeholder = ls.raw(KEY_KEY) ? 'saved (type to replace)' : 'sk-or-…';
+  $('ai-model').value = st.model || '';
+  $('ai-app').value = L.app; $('ai-url').value = st.localUrl || ''; $('ai-url').placeholder = Companion.LOCAL.apps[L.app].url; $('ai-lmodel').value = st.localModel || '';
+  $('ai-adult').checked = !!st.adult;
+  $('ai-or').hidden = $('ai-prov').value !== 'openrouter'; $('ai-pc').hidden = !$('ai-or').hidden;
+}
+function aiSave() {
+  const k = $('ai-key').value.trim();
+  if (k) { try { localStorage.setItem(KEY_KEY, k); } catch (e) {} }
+  opts.ai = Object.assign({}, opts.ai, { provider: $('ai-prov').value, model: $('ai-model').value.trim(), localApp: $('ai-app').value, localUrl: $('ai-url').value.trim(), localModel: $('ai-lmodel').value.trim() });
+  saveOpts(); aiFill(); showWho(); loadVoices();
+}
+for (const id of ['ai-prov', 'ai-key', 'ai-model', 'ai-app', 'ai-url', 'ai-lmodel']) $(id).addEventListener('change', aiSave);
+$('ai-adult').addEventListener('change', () => {
+  if ($('ai-adult').checked && !confirm('18+ content: confirm that you are an adult (18 or older).')) { $('ai-adult').checked = false; return; }
+  opts.ai = Object.assign({}, opts.ai, { adult: $('ai-adult').checked }); saveOpts(); showWho();
+});
+$('ai-open').onclick = () => { $('aibox').hidden = !$('aibox').hidden; if (!$('aibox').hidden) aiFill(); };
+$('ai-close').onclick = () => { $('aibox').hidden = true; };
+$('ai-reset').onclick = () => { opts.ai = {}; saveOpts(); aiFill(); showWho(); };
+let modelsAsked = false;
+$('ai-model').addEventListener('focus', async () => {   // OpenRouter's model list, once (it needs no key)
+  if (modelsAsked) return; modelsAsked = true;
+  try {
+    const list = await Companion.listOpenRouterModels();
+    $('ai-models').innerHTML = list.map(m => `<option value="${esc(m.id)}">${esc(m.name)} · $${m.inPerM.toFixed(2)} / $${m.outPerM.toFixed(2)} per M</option>`).join('');
+  } catch (e) { modelsAsked = false; }
+});
+function aiReady() { const st = who().settings || {}; return st.provider === 'kobold' || (st.provider === 'openrouter' && st.model && ls.raw(KEY_KEY)); }
 showWho(); hint();
+if (!aiReady()) { $('aibox').hidden = false; aiFill(); note('Set up the AI first (⚙ AI): an OpenRouter key and a model, or your PC.'); }
 if (!sources.some(x => x.id.startsWith('save:'))) note('No saved game here: pick a ready companion. The AI settings come from the game on this site.');
 </script>
 </body>
