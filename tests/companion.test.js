@@ -1759,6 +1759,18 @@ test('0.19.1: the craft name prompt follows a picture; a longer look is kept', (
   assert.ok(r.looks.length > 160 && r.looks.length <= 280);
 });
 
+test('0.19.2: a thing\'s own picture as a reference — the look prompt names it; ComfyUI Qwen and Kontext take two more pictures', () => {
+  const lk = { kind: 'worn', parts: [{ slot: 'top', desc: 'red silk top', ref: 2 }, { slot: 'feet', desc: 'heels' }], words: ['red silk top (top)', 'heels (shoes)'] };
+  const pr = C.lookPrompt(C.defaultCharacter(), lk).prompt;
+  assert.ok(/as in picture 1/.test(pr) && /Picture 2 shows only clothing/.test(pr) && /red silk top \(top\), exactly as in picture 2/.test(pr) && /ignore any person/.test(pr));
+  assert.ok(!/picture 2/i.test(C.lookPrompt(C.defaultCharacter(), Object.assign({}, lk, { parts: lk.parts.map(p => ({ slot: p.slot, desc: p.desc })) })).prompt));
+  const q = C.comfyWorkflow({ kind: 'qwen', unet: 'u', vae: 'v', clip: 'c', v2511: true }, { prompt: 'p', image: 'a.jpg', images: ['b.jpg', 'c.jpg', 'd.jpg'] });
+  assert.deepStrictEqual([q.pos.inputs.image2, q.pos.inputs.image3, q.pos.inputs.image4, q.img3.inputs.image], [['img2', 0], ['img3', 0], undefined, 'c.jpg']);
+  const f = C.comfyWorkflow({ kind: 'flux', unet: 'u', vae: 'v', clip1: 'a', clip2: 'b' }, { prompt: 'p', image: 'a.jpg', images: ['b.jpg'] });
+  assert.deepStrictEqual(f.guid.inputs.conditioning, ['ref2', 0]);
+  assert.ok(!C.comfyWorkflow({ kind: 'qwen', unet: 'u', vae: 'v', clip: 'c' }, { prompt: 'p', images: ['b.jpg'] }).img2, 'no extra pictures without her own');
+});
+
 test('0.17.7: ready companions — each valid, adult, within limits, with known hooks and a distinct temperament; a load is a copy', () => {
   const keys = C.PRESET_LIST.map(p => p.key);
   assert.ok(keys.length >= 5 && keys[0] === 'lyra');

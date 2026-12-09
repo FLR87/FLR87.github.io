@@ -3,7 +3,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.19.1';      // game build, shown in-game and in the file name
+  const BUILD = '0.19.2';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -2222,7 +2222,7 @@
         if (m) parts.push({ slot: two && sls.includes('bra') ? 'underwear' : x.slot, slots: sls, desc: m.slice(0, 120), modest: true, legs: legs && LEGWEAR.test(m) });
         continue;
       }
-      parts.push({ slot: x.slot, slots: sls, desc, explicit: ex, legs });
+      parts.push(Object.assign({ slot: x.slot, slots: sls, desc, explicit: ex, legs }, it && it.pic ? { pic: it.pic.id } : {}));   // 0.19.1/0.19.2: its picture (album id), a reference when drawn
     }
     const kind = parts.length ? 'worn' : hidden ? 'base' : 'usual';
     const key = kind === 'worn' ? parts.map(p => p.slot + ':' + p.desc.toLowerCase()).sort().join('|') : '@' + kind;

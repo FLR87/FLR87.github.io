@@ -5392,6 +5392,16 @@ test('0.19.1: a craft from a picture keeps the picture (id + words) on the thing
   assert.ok(done);
 });
 
+test('0.19.2: a worn thing made from a picture names it in her look (its album id); a modest stand-in never does', () => {
+  const s = SD.newGame(5); SD.setStartStage(s, 'friends');
+  const it = SD.addItem(s, 'craft.top', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, rarity: 1, value: 30, name: 'Red top', tags: SD.CRAFT.cats.top.tags.concat(['handmade']), named: true, looks: 'a red top', pic: { id: 'sh0123456789abcdef', desc: 'A red top.' } });
+  s.wardrobe.her.top = it.id;
+  assert.strictEqual(SD.outfitLook(s).parts[0].pic, 'sh0123456789abcdef');
+  const lace = SD.addItem(s, 'craft.lingerie', 1, { unique: true, origin: 'crafted', owner: 'her', q: 2, rarity: 1, value: 40, name: 'Lace', tags: SD.CRAFT.cats.lingerie.tags.concat(['handmade']), named: true, pic: { id: 'sh1123456789abcdef', desc: 'Lace.' } });
+  s.wardrobe.her = {}; s.wardrobe.her.underwear = lace.id;
+  assert.ok(SD.outfitLook(s).parts.every(p => !p.pic), 'an explicit thing drawn modest sends no picture');
+});
+
 for (const [name, fn] of tests) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { console.log('  FAIL ' + name + '\n       ' + (process.env.ST ? e.stack : e.message)); process.exitCode = 1; }

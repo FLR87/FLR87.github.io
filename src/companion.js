@@ -1035,10 +1035,13 @@
     if (!look || look.kind === 'base' || look.kind === 'bare') return { ok: false, why: 'base' };
     const what = look.kind === 'usual' ? String((c && c.appearance) || '').trim() || 'a plain work jumpsuit' : look.words.join(', ');
     if (!checkText(what).ok || MINOR_EN.test(what) || MINOR_CYR.test(what)) return { ok: false, why: 'Her clothes contain content that is not allowed.' };
-    return { ok: true, prompt: 'The same adult woman as in the reference image: keep exactly her face, hair, skin, body and proportions. ' +
+    const refd = (look.parts || []).filter(p => p.ref).length;   // 0.19.2: things drawn from their own picture (picture 2, 3…)
+    return { ok: true, prompt: (refd ? `The same adult woman as in picture 1: keep exactly her face, hair, skin, body and proportions. ` +
+        `Picture${refd > 1 ? 's 2-' + (refd + 1) + ' show' : ' 2 shows'} only clothing to put on her: copy each such thing's cut, colour, fabric, pattern and details exactly; ignore any person, face, body, pose or background in ${refd > 1 ? 'them' : 'it'}. `
+        : 'The same adult woman as in the reference image: keep exactly her face, hair, skin, body and proportions. ') +
       (look.kind === 'usual' ? `Now she wears her usual clothes: ${what.slice(0, 400)} ` : wearList(look) + ' ' + (look.bare ? 'Apart from these she is naked: bare breasts with natural nipples, natural anatomically correct female genitals, unless a listed thing covers them. ' : look.explicit ? 'She wears only what is listed, nothing else. ' : 'Anything not listed is simple everyday clothing. ')) +
       (look.kind === 'usual' ? 'Shoes that suit the clothes. ' : feetLine(look) ? feetLine(look) + ' ' : '') +   // 0.13.6: nothing on her feet = barefoot
-      'The same pose, stance and camera angle as in the reference, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.' };
+      `The same pose, stance and camera angle as in ${refd ? 'picture 1' : 'the reference'}, calm slight smile, looking at the camera. Head to feet in frame, sharp detailed face with clear natural eyes, realistic photo, soft even light, plain dark navy background.` };
   }
   // 0.13.22 (owner 05.12: a pendant and stockings were lost): every thing numbered, each to be clearly visible
   // 0.13.23 (owner 05.12: «so it understands what is hidden under what»): the things go inside out, each with where it sits against
@@ -1065,6 +1068,7 @@
       else if ((p.slot === 'neck' || p.slot === 'accessory') && (has('top') || has('suit'))) note.push('worn over the ' + (has('suit') ? 'suit' : nm('top')));
       else if (p.slot === 'feet' && ps.some(x => x.p.legs)) note.push('over the legwear');
       else if (p.slot === 'belt' && (has('bottom') || has('suit'))) note.push('over the ' + (has('suit') ? 'suit' : nm('bottom')));
+      if (p.ref) note.push('exactly as in picture ' + p.ref);   // 0.19.2
       return note.length ? `${w}, ${note.join(', ')}` : w;
     });
   }
@@ -1246,6 +1250,7 @@
   // ComfyUI started with --enable-cors-header). The game finds the models in it (/object_info) and builds the workflow
   // itself: Qwen Image Edit (GGUF, optional Lightning LoRA) or Flux Kontext (GGUF). Free; the game's checks stay the same.
   const COMFY = {
+    moreRefs: 2,   // 0.19.2: pictures of things to wear beside her own (Qwen Image Edit takes three images in all)
     w: 832, h: 1248, sizes: { '1:1': [1024, 1024], '2:3': [832, 1248], '3:2': [1248, 832] }, poll: 1500, timeout: 15 * 60 * 1000,
     negative: 'child, teen, minor, extra limbs, extra fingers, deformed, blurry, text, watermark',
     dressed: 'nudity, nsfw, naked, topless, nipples',
@@ -1325,7 +1330,8 @@
   function comfyName(d) { return d ? (d.kind === 'qwen' ? 'Qwen Image Edit' + (d.v2511 ? ' 2511' : '') + (d.lora ? ' + Lightning' : '') + (lorasOf(d).length ? ' + 18+ LoRA' + (lorasOf(d).length > 1 ? ' x' + lorasOf(d).length : '') : '') + (d.male ? ' + male LoRA' : '') + (d.couple ? ' + couple LoRA' : '') : 'Flux Kontext') + ' · ' + d.unet : ''; }
   // the workflow in ComfyUI's API format; image: the uploaded reference's name, or none (the four variants)
   // anatomy: an explicit picture (18+ on the player's PC): the 18+ anatomy LoRA joins in, with its trigger word
-  function comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male, solo }) {
+  function comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo }) {
+    const more = (images || []).slice(0, COMFY.moreRefs);   // 0.19.2: pictures 2, 3 (things to wear)
     const wh = COMFY.sizes[aspect] || [COMFY.w, COMFY.h];
     const neg = COMFY.negative + (nude ? '' : ', ' + COMFY.dressed), W = wh[0], H = wh[1], sd = seed != null ? seed : Math.floor(Math.random() * 1e9);
     const g = {}, out = { save: { class_type: 'SaveImage', inputs: { images: ['dec', 0], filename_prefix: 'spacedream' } } };
@@ -1333,6 +1339,7 @@
     g.vae = { class_type: 'VAELoader', inputs: { vae_name: d.vae } };
     g.lat = { class_type: 'EmptySD3LatentImage', inputs: { width: W, height: H, batch_size: 1 } };
     if (image) g.img = { class_type: 'LoadImage', inputs: { image } };
+    if (image) more.forEach((m, i) => { g['img' + (i + 2)] = { class_type: 'LoadImage', inputs: { image: m } }; });
     let model = ['unet', 0], pos, negc, steps, cfg;
     if (d.kind === 'qwen') {
       g.clip = { class_type: 'CLIPLoader', inputs: { clip_name: d.clip, type: 'qwen_image', device: 'default' } };
@@ -1346,7 +1353,7 @@
       if (l18.length) prompt = 'nsfw, Nude. ' + prompt;   // their trigger words
       g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift: d.v2511 ? 3.1 : 3 } }; model = ['shift', 0];
       if (d.cfgnorm) { g.norm = { class_type: 'CFGNorm', inputs: { model, strength: 1 } }; model = ['norm', 0]; }
-      const enc = text => Object.assign({ clip: ['clip', 0], prompt: text, vae: ['vae', 0] }, image ? { image1: ['img', 0] } : {});
+      const enc = text => Object.assign({ clip: ['clip', 0], prompt: text, vae: ['vae', 0] }, image ? { image1: ['img', 0] } : {}, ...(image ? more : []).map((m, i) => ({ ['image' + (i + 2)]: ['img' + (i + 2), 0] })));
       g.pos = { class_type: 'TextEncodeQwenImageEditPlus', inputs: enc(prompt) };
       g.neg = { class_type: 'TextEncodeQwenImageEditPlus', inputs: enc(neg) };
       pos = ['pos', 0]; negc = ['neg', 0];
@@ -1365,6 +1372,12 @@
         g.scale = { class_type: 'FluxKontextImageScale', inputs: { image: ['img', 0] } };
         g.enc = { class_type: 'VAEEncode', inputs: { pixels: ['scale', 0], vae: ['vae', 0] } };
         g.ref = { class_type: 'ReferenceLatent', inputs: { conditioning: c, latent: ['enc', 0] } }; c = ['ref', 0];
+        more.forEach((m, i) => {   // 0.19.2: Kontext takes more references chained
+          const n = i + 2;
+          g['scale' + n] = { class_type: 'FluxKontextImageScale', inputs: { image: ['img' + n, 0] } };
+          g['enc' + n] = { class_type: 'VAEEncode', inputs: { pixels: ['scale' + n, 0], vae: ['vae', 0] } };
+          g['ref' + n] = { class_type: 'ReferenceLatent', inputs: { conditioning: c, latent: ['enc' + n, 0] } }; c = ['ref' + n, 0];
+        });
       }
       g.guid = { class_type: 'FluxGuidance', inputs: { conditioning: c, guidance: 2.5 } };
       g.zero = { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['txt', 0] } };
@@ -1406,16 +1419,18 @@
   function blobData(b) { return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
   async function comfyImageGen({ url, prompt, refs, seed, nude, anatomy, aspect, male, solo, onQueued }) {
     const d = await comfyDetect(url), base = cbase(url);
-    let image = '';
-    if (refs && refs[0]) {
-      const fd = new FormData(), b = dataBlob(refs[0]);
+    const up = async src => {
+      const fd = new FormData(), b = dataBlob(src);
       if (!b) throw new Error('Her reference picture could not be read.');
       fd.append('image', b, 'spacedream-ref-' + (b.size % 100000) + '-' + b.size + '.' + (b.type === 'image/png' ? 'png' : 'jpg')); fd.append('overwrite', 'true');
       const r = await fetch(base + '/upload/image', { method: 'POST', body: fd });
       if (!r.ok) throw await readError(r, 'ComfyUI upload');
-      const j = await r.json(); image = (j.subfolder ? j.subfolder + '/' : '') + j.name;
-    }
-    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, nude, anatomy, aspect, male, solo })), client_id: 'spacedream' }) });
+      const j = await r.json(); return (j.subfolder ? j.subfolder + '/' : '') + j.name;
+    };
+    let image = '';
+    const images = [];
+    if (refs && refs[0]) { image = await up(refs[0]); for (const x of refs.slice(1, 1 + COMFY.moreRefs)) images.push(await up(x)); }   // 0.19.2
+    const r = await fetch(base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: await comfyComplete(url, comfyWorkflow(d, { prompt, seed, image, images, nude, anatomy, aspect, male, solo })), client_id: 'spacedream' }) });
     if (!r.ok) {
       let msg = 'ComfyUI error ' + r.status;
       try { const j = await r.json(); if (j.error) msg += ': ' + (j.error.message || '') + (j.node_errors ? ' ' + JSON.stringify(j.node_errors).slice(0, 300) : ''); } catch (e) {}

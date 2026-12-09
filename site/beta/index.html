@@ -430,10 +430,10 @@ td,th{padding:4px 3px}
     <button data-view="settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-icon="settings"></svg>Settings</button>
   </nav>
 </div>
-<script src="i18n.js?v=0.19.1.343"></script>
-<script src="logic.js?v=0.19.1.343"></script>
-<script src="companion.js?v=0.19.1.343"></script>
-<script src="avatar.js?v=0.19.1.343"></script>
+<script src="i18n.js?v=0.19.2.345"></script>
+<script src="logic.js?v=0.19.2.345"></script>
+<script src="companion.js?v=0.19.2.345"></script>
+<script src="avatar.js?v=0.19.2.345"></script>
 <script>
 (function () {
 'use strict';
@@ -2937,14 +2937,26 @@ async function lookDraw(force) {
   return drawLook(k);
 }
 // one look from one face ({ pic, look, key }): shared by her window and «Draw ahead»; true when it was drawn
+// 0.19.2: things made from a picture (album) go in as more references: picture 2, 3… (explicit ones only when 18+ draws locally)
+const LOOK_MORE = 2;
+function lookRefs(look) {
+  const out = [], parts = (look.parts || []).map(p => {
+    const x = p.pic && shownCache[p.pic];
+    if (!x || !x.src || (x.explicit && !picAdult())) return p;
+    let n = out.indexOf(x.src); if (n < 0) { if (out.length >= LOOK_MORE) return p; out.push(x.src); n = out.length - 1; }
+    return Object.assign({}, p, { ref: n + 2 });
+  });
+  return { look: out.length ? Object.assign({}, look, { parts }) : look, srcs: out };
+}
 async function drawLook(k) {
-  const pr = Companion.lookPrompt(cs().character, k.look);
+  const lr = lookRefs(k.look);
+  const pr = Companion.lookPrompt(cs().character, lr.look);
   if (!pr.ok) { lookFail[k.key] = pr.why; lookShow(); return false; }
   lookBusy = k.key; delete lookFail[k.key]; lookShow();
   try {
     // 0.13.14: an explicit look starts from the face's nude base (18+ on the player's PC only; never sent anywhere else)
     const ref = k.look.explicit && picAdult() && k.pic.nude ? k.pic.nude : k.pic.full || k.pic.src;
-    const r = await picGen({ prompt: pr.prompt, refs: [ref], seed: 1 + Math.floor(Math.random() * 999999), anatomy: !!k.look.explicit });
+    const r = await picGen({ prompt: pr.prompt, refs: [ref].concat(lr.srcs), seed: 1 + Math.floor(Math.random() * 999999), anatomy: !!k.look.explicit });
     addSpend(r.cost, 'picture');
     const prev = lookCache[k.key];   // 0.13.14: a redraw keeps the older versions of the look (the newest first, up to LOOK_KEEP)
     const rec = { id: k.key, src: await picShrink(r.src), full: await picFull(r.src), created: Date.now(), label: k.look.kind === 'usual' ? 'her usual clothes' : k.look.parts.map(p => p.desc).join(' · '), explicit: !!k.look.explicit, old: prev ? [{ src: prev.src, full: prev.full, created: prev.created }].concat(prev.old || []).slice(0, LOOK_KEEP) : [] };
