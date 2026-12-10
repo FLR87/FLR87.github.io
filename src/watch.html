@@ -63,7 +63,7 @@
     <label>Speaks <select id="lang"><option value="">as in the game</option><option value="Ukrainian">Ukrainian</option><option value="Russian">Russian</option><option value="English">English</option></select></label>
     <label>Talks <select id="pace"><option value="quiet">only when asked</option><option value="rare">rarely</option><option value="normal" selected>sometimes</option><option value="often">often</option></select></label>
     <label><input type="checkbox" id="on-pause" checked> on pause</label>
-    <label title="Now and then a frame of the film is read into words for her (a small vision model, ~$0.0002 a look)">Looks <select id="look"><option value="off">never</option><option value="rare">rarely</option><option value="normal" selected>sometimes</option><option value="often">often</option></select></label>
+    <label title="A frame of the film is read into words for her now and then, and before each remark (a small vision model, ~$0.00006 a look; 30 s ≈ $0.015 for a 2-hour film)">Looks <select id="look"><option value="off">never</option><option value="rare">every 90 s</option><option value="normal" selected>every 30 s</option><option value="often">every 15 s</option></select></label>
     <label><input type="checkbox" id="voice-on"> voice <select id="voice"></select><button id="voice-test" title="Listen">▶</button></label>
     <label><input type="checkbox" id="subs-on" checked> subtitles</label>
     <label>shift, s <input type="number" id="shift" step="0.5" value="0"></label>
@@ -185,6 +185,7 @@ async function pickSubs(file) {
   $('f-subs').classList.add('ok'); $('f-subs').title = file.name;
   const key = file.name + '#' + cues.length, all = ls.get(SESS_KEY, {});
   sess = all[key] || Watch.newSession(key, cues.length);
+  sess.frames = sess.frames || [];
   $('log').innerHTML = '';
   for (const m of sess.log) addMsg(m.who, m.text, m.t);
   note(`${cues.length} subtitle lines loaded${Watch.sdhShare(cues) > 0.05 ? ' (with sounds: good, she hears the mood too)' : ''}. She sees only what has already played.`);
@@ -235,14 +236,16 @@ function showCost() { $('cost').textContent = sess ? [sess.cost ? '$' + sess.cos
 // ---------- talking ----------
 const filmT = () => (v.currentTime || 0) - (Number($('shift').value) || 0);   // the subtitle clock
 let busy = false, folding = false, waiting = null;
-async function ask(kind, userText) {
+async function ask(kind, userText, force) {
   if (!sess || busy) { if (kind === 'reply') waiting = userText; return; }
   const model = llm();
   if (!model) { note('No AI is set: open ⚙ AI and choose OpenRouter or your PC.'); $('aibox').hidden = false; aiFill(); return; }
   busy = true; $('busy').classList.add('on');
+  if (lookP) await lookP;   // a look under way: wait for it
+  if (kind !== 'look' && $('look').value !== 'off' && (force && Math.abs(filmT() - ((sess.frames || []).slice(-1)[0] || { t: -99 }).t) > 2 || Watch.needsLook(sess, filmT(), $('look').value))) await look(false);   // a fresh glance before she speaks
   const t = filmT(), ids = Watch.fresh(sess), w = who();
-  const msgs = Watch.watchPrompt(Companion, w, sess, cues, { kind, userText, t, lines: ids.map(i => Watch.lineOf(cues[i])) });
-  Watch.give(sess, ids);
+  const msgs = Watch.watchPrompt(Companion, w, sess, cues, { kind, userText, t, ids });
+  Watch.give(sess, ids); sess.saidT = t;
   try {
     const res = await model.complete(msgs, { maxTokens: Watch.WATCH.replyTokens, temperature: 0.9 });
     sess.cost += Number(res.cost) || 0;
@@ -255,19 +258,19 @@ async function ask(kind, userText) {
   else fold();
 }
 async function fold() {   // older lines become short notes, so a long film still fits
-  if (!sess || folding || !Watch.needFold(sess)) return;
+  const plan = sess && !folding ? Watch.foldPlan(sess, cues) : null;
+  if (!plan) return;
   const model = llm(); if (!model) return;
   folding = true;
-  const ids = Watch.foldIds(sess);
   try {
-    const res = await model.complete(Watch.foldPrompt(sess.story, ids.map(i => Watch.lineOf(cues[i]))), { maxTokens: Watch.WATCH.sumTokens, temperature: 0.3 });
+    const res = await model.complete(Watch.foldPrompt(sess.story, plan.lines), { maxTokens: Watch.WATCH.sumTokens, temperature: 0.3 });
     const story = String(res.text || '').trim();
-    if (story) { sess.story = story.slice(0, Watch.WATCH.storyMax); sess.folded += ids.length; sess.cost += Number(res.cost) || 0; store(); }
+    if (story) { sess.story = story.slice(0, Watch.WATCH.storyMax); Watch.foldDone(sess, plan); sess.cost += Number(res.cost) || 0; store(); }
   } catch (e) {}
   folding = false;
 }
 // ---------- her eyes: a frame → words (a vision model); the picture itself is never kept ----------
-let looking = false;
+let looking = false, lookP = null;
 function grab() {
   if (!v.videoWidth) return null;
   const w = Math.min(Watch.WATCH.look.side, v.videoWidth), h = Math.round(v.videoHeight * w / v.videoWidth);
@@ -279,8 +282,13 @@ function eyes() {
   if (st.provider === 'openrouter') return ls.raw(KEY_KEY) ? Companion.openRouterLLM({ key: ls.raw(KEY_KEY), model: Companion.EYES.model }) : null;
   return llm();   // on the PC: the loaded model, if it can see
 }
-async function look(loud) {   // true when she saw something; loud: the captain asked, so say why not
-  if (!sess || looking) return false;
+function look(loud) {   // true when she saw something; loud: the captain asked, so say why not
+  if (lookP) return lookP;
+  lookP = lookNow(loud).finally(() => { lookP = null; });
+  return lookP;
+}
+async function lookNow(loud) {
+  if (!sess) return false;
   const src = grab(), model = eyes(), t = filmT();
   if (!src || !model) { if (loud) note(src ? 'No AI is set for her eyes (⚙ AI).' : 'Nothing to look at yet.'); return false; }
   looking = true; $('eye').classList.add('on');
@@ -307,8 +315,7 @@ async function send() {
   $('txt').value = '';
   const t = filmT();
   sess.log.push({ who: 'me', text: u, t }); addMsg('me', u, t);
-  if (Watch.WATCH.look.ask.test(u) && $('look').value !== 'off') await look(false);
-  ask('reply', u);
+  ask('reply', u, Watch.WATCH.look.ask.test(u));   // «бачиш?» — she looks again now
 }
 $('send').onclick = send;
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
@@ -437,11 +444,11 @@ setInterval(() => {
     const c = $('subs-on').checked ? Watch.cueAt(cues, t) : null;
     $('subs').textContent = c ? c.text.split(' / ').join('\n') : '';
     if (!v.paused && Watch.wantsToTalk(sess, cues, t, $('pace').value)) ask('auto');
-    else if (!v.paused && !busy && !looking && Watch.wantsToLook(sess, t, $('look').value)) look(false).then(ok => { if (ok && $('pace').value !== 'quiet' && filmT() >= sess.nextAt) ask('auto'); });
+    else if (!v.paused && !looking && Watch.wantsToLook(sess, t, $('look').value)) look(false).then(() => fold());   // the quiet frame journal
     if (v.paused && pausedAt && !pauseTold && $('on-pause').checked && $('pace').value !== 'quiet' && Date.now() - pausedAt > Watch.WATCH.pause * 1000 && v.currentTime > 5) {
       pauseTold = true;
       const last = sess.log.length ? sess.log[sess.log.length - 1].t : -1e9;
-      if (t - last > 20) ($('look').value !== 'off' ? look(false) : Promise.resolve()).then(() => ask('pause'));
+      if (t - last > 20) ask('pause');   // ask() looks at the paused frame first
     }
     if (Date.now() - lastStore > 10000) { lastStore = Date.now(); store(); }
   }

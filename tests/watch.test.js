@@ -105,7 +105,7 @@ test('folding: old given cues go into the notes in chunks', () => {
   assert.strictEqual(W.foldIds(s).length, W.WATCH.foldN);
   s.folded += W.WATCH.foldN;
   assert.ok(!W.needFold(s));
-  assert.ok(/only the subtitles given; never add outside knowledge/.test(W.foldPrompt('', ['a'])[0].content));
+  assert.ok(/Use only the subtitles and the "on screen" descriptions given; never add outside knowledge/.test(W.foldPrompt('', ['a'])[0].content));
 });
 test('speech reads the words, not the *actions*; language codes', () => {
   assert.strictEqual(W.speechOf('*leans in* Look at him. *laughs*'), 'Look at him.');
@@ -151,24 +151,52 @@ test('ElevenLabs: the text goes as written (swearing too); v3 turns *actions* in
   assert.strictEqual(C.elevenBody('*киває*', { model: 'eleven_v3' }), null);   // nothing to say aloud
 });
 
-test('eyes: a look now and then; only the words of a frame reach her, the newest one as "right now"', () => {
+test('eyes: a frame journal every 30 s; only the words reach her, the newest one as "right now"', () => {
   const st = SD.newGame(7); st.companion.character = C.presetCharacter('mira'); st.companion.memory = C.newMemory(); st.companion.settings.adult = false;
   const who = W.companionFromState(st), cues = W.parseSrt(SRT), s = W.newSession('x', cues.length);
+  assert.strictEqual(W.WATCH.look.every.normal, 30);
   assert.strictEqual(W.wantsToLook(s, 1, 'off'), false);
   assert.strictEqual(W.wantsToLook(s, 1, 'normal'), false);
-  assert.strictEqual(W.wantsToLook(s, W.WATCH.look.every.normal / 2, 'normal'), true);
+  assert.strictEqual(W.wantsToLook(s, 15, 'normal'), true);
+  assert.ok(W.needsLook(s, 11, 'normal') && !W.needsLook(s, 11, 'off'));
   W.sawFrame(s, 10, 'A woman in a red coat stands by a wicker basket in the rain.', 'normal', 0.5);
   assert.strictEqual(s.lookAt, 10 + W.WATCH.look.every.normal);
-  assert.strictEqual(W.wantsToLook(s, 100, 'normal'), false);
-  const msgs = W.watchPrompt(C, who, s, cues, { kind: 'look', t: 11, lines: [] });
+  assert.ok(!W.needsLook(s, 11, 'normal') && W.needsLook(s, 30, 'normal'));
+  const msgs = W.watchPrompt(C, who, s, cues, { kind: 'look', t: 11, ids: [] });
   assert.ok(/see on the screen right now\nA woman in a red coat/.test(msgs[1].content));
   assert.ok(/asks you to look at the screen/.test(msgs[1].content));
-  const later = W.watchPrompt(C, who, s, cues, { kind: 'auto', t: 60, lines: [] });
-  assert.ok(/glimpsed on screen earlier\n\[0:10\] A woman/.test(later[1].content) && !/right now\n/.test(later[1].content));
-  for (let i = 0; i < 10; i++) W.sawFrame(s, 20 + i * 10, 'frame ' + i, 'normal', 0);
+  // the journal is laid between the subtitles by time: just now, then earlier once she spoke
+  W.sawFrame(s, 4, 'A wooden door in a dark corridor.', 'normal', 0.5);
+  W.markSeen(s, cues, 0.5, 2, true); W.markSeen(s, cues, 2, 3.9, true); W.markSeen(s, cues, 3.9, 5.5, true);
+  const ids = W.fresh(s);
+  const p1 = W.watchPrompt(C, who, s, cues, { kind: 'auto', t: 30, ids })[1].content;
+  assert.ok(/Just now[^\n]*\n\[0:01\] Hello there\.\n\[0:04\] \(on screen: A wooden door[^\n]*\n\[0:05\] \[door creaks\]\n\[0:10\] \(on screen: A woman in a red coat/.test(p1), p1);
+  assert.ok(!/right now\n/.test(p1));
+  W.give(s, ids); s.saidT = 30;
+  const p2 = W.watchPrompt(C, who, s, cues, { kind: 'auto', t: 70, ids: [] })[1].content;
+  assert.ok(/## Earlier[^\n]*\n\[0:01\] Hello there\.\n\[0:04\] \(on screen: A wooden door/.test(p2), p2);
+  for (let i = 0; i < 300; i++) W.sawFrame(s, 100 + i * 30, 'frame ' + i, 'normal', 0);
   assert.strictEqual(s.frames.length, W.WATCH.look.keep);
   const fp = W.framePrompt('data:image/jpeg;base64,xx');
   assert.ok(/never name or identify/.test(fp[0].content) && fp[1].content[1].image_url.url.startsWith('data:image'));
+});
+
+test('eyes: frames go into the story notes with the subtitles, then leave the session', () => {
+  const cues = [];
+  for (let i = 0; i < 10; i++) cues.push({ i, start: i * 100, end: i * 100 + 2, text: 'line ' + i });
+  const s = W.newSession('x', cues.length);
+  for (let i = 0; i < 10; i++) s.given.push(i);
+  assert.strictEqual(W.foldPlan(s, cues), null);
+  for (let k = 0; k < 90; k++) W.sawFrame(s, 5 + k * 10, 'shot ' + k, 'normal', 0);
+  const plan = W.foldPlan(s, cues);
+  assert.ok(plan && plan.T === 5 + 49 * 10, JSON.stringify(plan && plan.T));
+  assert.strictEqual(plan.n, 5);   // cues at 0..400 are before T = 495
+  assert.strictEqual(plan.lines[0], '[0:00] line 0');
+  assert.ok(plan.lines.some(l => /on screen: shot 0\)/.test(l)));
+  W.foldDone(s, plan);
+  assert.strictEqual(s.folded, 5);
+  assert.ok(s.frames.every(f => f.t > plan.T));
+  assert.ok(/on screen/.test(W.foldPrompt('', plan.lines)[0].content) && /who is who/.test(W.foldPrompt('', plan.lines)[0].content));
 });
 
 test('eyes: code safety on a frame — a minor is never kept, an explicit frame only with 18+', () => {

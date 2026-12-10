@@ -19,7 +19,9 @@
     minLines: 3,            // she comments on her own only after at least this many new cues
     skip: /^[\s.…·-]*$/,    // a reply of just "…" means she keeps quiet
     // her eyes: now and then a frame of the film is read into words by a vision model; only the words reach her
-    look: { every: { off: 0, rare: 900, normal: 420, often: 180 }, side: 640, keep: 6, tokens: 260, fresh: 4,
+    // (owner 10.12: a quiet frame journal every 30 s, laid between the subtitles by time, and a fresh look before each remark)
+    look: { every: { off: 0, rare: 90, normal: 30, often: 15 }, side: 640, keep: 240, tokens: 260, fresh: 6, stale: 12,
+      earlier: 20, now: 10, foldAt: 80, foldN: 50,
       ask: /(look|see|screen|глян|дивис|бачиш|бачила|подивис|екран|смотри|видишь|видела|посмотри|экран)/i },
   };
 
@@ -94,6 +96,37 @@
   function recentLines(s, cues) { return s.given.slice(s.folded).slice(-WATCH.recentMax).map(i => cues[i]).filter(Boolean).map(lineOf); }
   function needFold(s) { return s.given.length - s.folded > WATCH.foldAt; }
   function foldIds(s) { return s.given.slice(s.folded, s.folded + WATCH.foldN); }
+  // ---------- the timeline: subtitles and frames by time ----------
+  const frameLine = f => `[${clock(f.t)}] (on screen: ${f.desc})`;
+  function timeline(cueList, frames) {
+    return cueList.filter(Boolean).map(c => ({ t: c.start, line: lineOf(c) })).concat((frames || []).map(f => ({ t: f.t, line: frameLine(f) })))
+      .sort((a, b) => a.t - b.t).map(x => x.line);
+  }
+  // What goes into the notes next: the oldest given cues and frames up to one moment T (by cues or by frames, whichever piled up).
+  function foldPlan(s, cues) {
+    const rest = s.given.slice(s.folded), fr = (s.frames || []).filter(f => f.t > (s.foldT || 0));
+    const byCues = rest.length > WATCH.foldAt, byFrames = fr.length > WATCH.look.foldAt;
+    if (!byCues && !byFrames) return null;
+    let T = Infinity;
+    if (byCues && cues[rest[WATCH.foldN - 1]]) T = cues[rest[WATCH.foldN - 1]].end;
+    if (byFrames) T = Math.min(T, fr[WATCH.look.foldN - 1].t);
+    if (T === Infinity) return null;
+    let n = 0;
+    while (n < rest.length && cues[rest[n]] && cues[rest[n]].start <= T) n++;
+    const frames = fr.filter(f => f.t <= T);
+    if (!n && !frames.length) return null;
+    return { n, T, lines: timeline(rest.slice(0, n).map(i => cues[i]), frames) };
+  }
+  function foldDone(s, plan) {
+    s.folded += plan.n; s.foldT = Math.max(s.foldT || 0, plan.T);
+    s.frames = (s.frames || []).filter(f => f.t > s.foldT);
+  }
+  // Is the newest frame too old for a remark now? (then look first)
+  function needsLook(s, t, rate) {
+    if (!(WATCH.look.every[rate] > 0)) return false;
+    const f = (s.frames || []).slice(-1)[0];
+    return !f || Math.abs(t - f.t) > WATCH.look.stale;
+  }
 
   // Should she say something on her own now? (the UI asks this on every time update while playing)
   function wantsToTalk(s, cues, t, pace) {
@@ -121,7 +154,7 @@
     s.frames.sort((a, b) => a.t - b.t);
     if (s.frames.length > WATCH.look.keep) s.frames = s.frames.slice(-WATCH.look.keep);
     const every = WATCH.look.every[rate] || WATCH.look.every.normal;
-    s.lookAt = t + every * (0.7 + 0.6 * (rnd == null ? Math.random() : rnd));
+    s.lookAt = t + every * (0.9 + 0.2 * (rnd == null ? Math.random() : rnd));
   }
   function framePrompt(src) {
     return [
@@ -182,21 +215,24 @@
       'If nothing on screen is worth a word right now and nobody spoke to you, reply with just "…".',
       'All characters you talk about are adults in your eyes. Never write sexual content involving minors, animals, incest or non-consent. ' +
         (adult ? 'Adult mode is on: you may react to adult scenes frankly, as yourself.' : 'Adult mode is off: you may react to adult scenes, but keep your own words non-explicit.'),
-      'You see the picture only through the short notes of what is on the screen (when there are any); never invent visual details beyond them.',
+      'You see the picture only through the "on screen" notes (a glance every half minute or so) and the subtitles; never invent visual details beyond them. Use both to follow who is who and what is going on; if something is unclear, you may wonder, but do not make things up.',
       `Language: write your whole reply (speech and *actions*) in ${lang}.`,
     ].join('\n');
     const sys = rules + '\n\n' + charSheet(C, who);
     const now = o.lines || [];
     const parts = [];
     if (s.story) parts.push(`## The film so far (your own notes)\n${s.story}`);
-    const before = recentLines(s, cues);
-    if (before.length) parts.push(`## Earlier on screen (you already reacted to these)\n${before.join('\n')}`);
-    const frames = s.frames || [], newest = frames[frames.length - 1];
+    const frames = s.frames || [], newest = frames[frames.length - 1], saidT = s.saidT || 0;
     const live = newest && Math.abs((o.t || 0) - newest.t) <= WATCH.look.fresh ? newest : null;
-    const older = frames.filter(f => f !== live && f.t <= (o.t || 0) + 2).slice(-3);
-    if (older.length) parts.push(`## What you glimpsed on screen earlier\n${older.map(f => `[${clock(f.t)}] ${f.desc}`).join('\n')}`);
+    const recent = s.given.slice(s.folded).slice(-WATCH.recentMax).map(i => cues[i]).filter(Boolean);
+    const from = Math.max(s.foldT || 0, recent.length ? recent[0].start - 60 : 0);
+    const seenFr = frames.filter(f => f !== live && f.t > from && f.t <= saidT).slice(-WATCH.look.earlier);
+    const nowFr = frames.filter(f => f !== live && f.t > saidT && f.t <= (o.t || 0) + 2).slice(-WATCH.look.now);
+    const before = timeline(recent, seenFr);
+    if (before.length) parts.push(`## Earlier (you already reacted to these; "on screen" lines are what you saw)\n${before.join('\n')}`);
+    const nowLines = (o.ids ? timeline(o.ids.map(i => cues[i]), nowFr) : now.concat(nowFr.map(frameLine)));
+    parts.push(nowLines.length ? `## Just now (since your last remark)\n${nowLines.join('\n')}` : '## Just now\n(nothing new was said)');
     if (live) parts.push(`## What you see on the screen right now\n${live.desc}`);
-    parts.push(now.length ? `## Just now on screen (since your last remark)\n${now.join('\n')}` : '## Just now on screen\n(nothing new was said)');
     const chat = s.log.slice(-WATCH.chatMax).map(m => `${m.who === 'me' ? 'Captain' : name}: ${m.text}`);
     if (chat.length) parts.push(`## What you two said while watching (oldest first)\n${chat.join('\n')}`);
     parts.push(`Film time: ${clock(o.t || 0)}.`);
@@ -208,8 +244,9 @@
   }
   function foldPrompt(story, lines) {
     return [
-      { role: 'system', content: 'You keep short notes about a film someone is watching. Use only the subtitles given; never add outside knowledge about the film. English, plain prose, at most 1200 characters. Keep names, who is who, what happened and open questions.' },
-      { role: 'user', content: `Notes so far:\n${story || '(none)'}\n\nNext subtitles:\n${lines.join('\n')}\n\nWrite the updated notes only.` },
+      { role: 'system', content: 'You keep short notes about a film someone is watching. Use only the subtitles and the "on screen" descriptions given; never add outside knowledge about the film. English, plain prose, at most 1200 characters. ' +
+        'Keep: who is who (match names from the subtitles to the people described on screen when the lines make it clear), where things happen, what happened, what the main characters want, and open questions.' },
+      { role: 'user', content: `Notes so far:\n${story || '(none)'}\n\nNext subtitles and what was on screen:\n${lines.join('\n')}\n\nWrite the updated notes only.` },
     ];
   }
   // The model's reply → text she says, or null for silence. Code-level safety stays on.
@@ -226,7 +263,7 @@
   const LANG_CODE = { english: 'en', ukrainian: 'uk', russian: 'ru', polish: 'pl', german: 'de', french: 'fr', spanish: 'es', italian: 'it', portuguese: 'pt', czech: 'cs', japanese: 'ja' };
   function langCode(lang) { return LANG_CODE[String(lang || '').trim().toLowerCase()] || 'en'; }
 
-  const api = { WATCH, parseSrt, sdhShare, cueAt, gapAt, clock, newSession, markSeen, fresh, give, recentLines, needFold, foldIds, lineOf, wantsToTalk, spoke, wantsToLook, sawFrame, framePrompt, frameOf,
+  const api = { WATCH, parseSrt, sdhShare, cueAt, gapAt, clock, newSession, markSeen, fresh, give, recentLines, needFold, foldIds, foldPlan, foldDone, timeline, needsLook, lineOf, wantsToTalk, spoke, wantsToLook, sawFrame, framePrompt, frameOf,
     companionFromState, watchPrompt, foldPrompt, cleanReply, speechOf, langCode };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Watch = api;
