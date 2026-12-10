@@ -111,7 +111,7 @@
   'use strict';
 
   const VERSION = 3;          // save format version (3 = 0.6.0: everything material is an item)
-  const BUILD = '0.19.4.365';      // game build, shown in-game and in the file name
+  const BUILD = '0.19.4.366';      // game build, shown in-game and in the file name
   const SALT = 'sd-v1-orbital';
 
   const ORES = {
@@ -10402,14 +10402,19 @@ for (const [key, label] of SAVES) {
     if (who && !sources.some(x => JSON.stringify(x.who.character) === JSON.stringify(who.character))) sources.push({ id: 'save:' + key, label: `${who.character.name} · your ${label.toLowerCase()} (${who.rel.stage})`, who });
   } catch (e) {}
 }
-const base = sources[0] ? sources[0].who.settings : { provider: 'openrouter', model: '', lang: 'English', adult: false };
+// the owner's defaults (10.12) for a browser with nothing saved yet; anything typed here wins. Keys and 18+ are never defaults.
+const DEF = { model: 'deepseek/deepseek-v4.1-flash-1017', lang: 'Russian', who: 'watch:friend', pc: { url: 'http://localhost:7852', voice: 'nova' } };
+for (const x of sources) if (!x.who.settings.model) x.who.settings = Object.assign({}, x.who.settings, { provider: x.who.settings.provider || 'openrouter', model: DEF.model });
+const base = sources[0] ? sources[0].who.settings : { provider: 'openrouter', model: DEF.model, lang: DEF.lang, adult: false };
 sources.push({ id: 'watch:friend', label: 'Nika · just a friend (only here, no game)', who: Watch.friendWho(base) });
 for (const p of Companion.PRESET_LIST) {
   const ch = Companion.presetCharacter(p.key);
   sources.push({ id: 'preset:' + p.key, label: p.label, who: { character: ch, memory: { keyMemories: ch.keyMemories || '', facts: [] }, settings: base,
     rel: { stage: ch.startStage || 'friends', mood: 'calm' } } });
 }
-const opts = Object.assign({ who: sources[0].id, lang: '', ai: {}, el: { model: Companion.ELEVEN.models[0][0], voices: [] }, pc: { url: '', voice: '' }, stage: '', pace: 'normal', look: 'normal', onPause: true, voiceOn: false, voice: '', subsOn: true, shift: 0 }, ls.get(OPTS_KEY, {}));
+const opts = Object.assign({ who: DEF.who, lang: DEF.lang, ai: {}, el: { model: Companion.ELEVEN.models[0][0], voices: [] }, pc: Object.assign({}, DEF.pc), stage: '', pace: 'normal', look: 'normal', onPause: true, voiceOn: true, voice: '', subsOn: true, shift: 0 }, ls.get(OPTS_KEY, {}));
+const pcFresh = !opts.pc || (!opts.pc.set && !opts.pc.url);
+if (pcFresh) opts.pc = Object.assign({}, DEF.pc);   // empty and never cleared by hand: the default (and it is picked once the server answers)
 $('who-sel').innerHTML = sources.map(x => `<option value="${esc(x.id)}" data-notr>${esc(x.label)}</option>`).join('');
 if (sources.some(x => x.id === opts.who)) $('who-sel').value = opts.who;
 $('lang').value = opts.lang || ''; $('stage').value = opts.stage || ''; $('pace').value = opts.pace; $('look').value = opts.look || 'normal'; $('on-pause').checked = opts.onPause; $('voice-on').checked = opts.voiceOn; $('subs-on').checked = opts.subsOn; $('shift').value = opts.shift;
@@ -10420,9 +10425,10 @@ function who() {
   return Object.assign({}, w, stage ? { rel: Object.assign({}, w.rel || {}, { stage }) } : {}, { settings: Object.assign({}, w.settings, opts.ai || {}, lang ? { lang } : {}) });
 }
 function saveOpts() {
-  Object.assign(opts, { who: $('who-sel').value, lang: $('lang').value, stage: $('stage').value, pace: $('pace').value, look: $('look').value, onPause: $('on-pause').checked, voiceOn: $('voice-on').checked, voice: $('voice').value, subsOn: $('subs-on').checked, shift: Number($('shift').value) || 0 });
+  Object.assign(opts, { who: $('who-sel').value, lang: $('lang').value, stage: $('stage').value, pace: $('pace').value, look: $('look').value, onPause: $('on-pause').checked, voiceOn: $('voice-on').checked, voice: voiceAuto && opts.voice ? opts.voice : $('voice').value, subsOn: $('subs-on').checked, shift: Number($('shift').value) || 0 });
   ls.set(OPTS_KEY, opts);
 }
+$('voice').addEventListener('change', () => { voiceAuto = false; });
 for (const id of ['who-sel', 'lang', 'stage', 'pace', 'look', 'on-pause', 'voice-on', 'voice', 'subs-on', 'shift']) $(id).addEventListener('change', () => { saveOpts(); showWho(); });
 
 function llm() {
@@ -10591,6 +10597,13 @@ $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
 const synth = window.speechSynthesis;
 let voices = [], queue = [], speaking = false, queuedAt = 0, vol = 1, actx = null;
 const isOr = () => $('voice').value.startsWith('or:');
+let pcAlive = null, voiceAuto = false;   // is the voice server on this PC up? (null: not asked yet)
+async function pcProbe() {
+  if (!(opts.pc && opts.pc.url)) return;
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 1500);
+  try { await fetch(Companion.fixUrl(opts.pc.url) + Companion.PCVOICE.path, { method: 'OPTIONS', signal: ctl.signal }); pcAlive = true; if (pcFresh && !opts.pc.set) { opts.voice = 'pc:'; opts.pc.set = true; ls.set(OPTS_KEY, opts); } } catch (e) { pcAlive = false; }
+  clearTimeout(timer); loadVoices();
+}
 function loadVoices() {
   const code = Watch.langCode((who().settings || {}).lang), all = synth ? synth.getVoices() : [];
   const nat = x => /natural|online/i.test(x.name) ? 0 : 1, byNat = (a, b) => nat(a) - nat(b) || a.name.localeCompare(b.name);
@@ -10603,15 +10616,16 @@ function loadVoices() {
   const group = (label, list) => list.length ? `<optgroup label="${esc(label)}">` + list.map(x => `<option value="${esc(x.name)}" data-notr>${esc(x.name)}</option>`).join('') + '</optgroup>' : '';
   const own = (opts.el && opts.el.voices) || [], std = ls.raw(EL_KEY) ? Companion.ELEVEN.standard.filter(([id]) => !own.some(x => x.id === id)).map(([id, name, gender]) => ({ id, name, gender })) : [];
   const el = own.concat(std), elSorted = el.slice().sort((a, b) => ((a.gender === (man ? 'male' : 'female')) ? 0 : 1) - ((b.gender === (man ? 'male' : 'female')) ? 0 : 1));
-  const pc = opts.pc && opts.pc.url ? `<optgroup label="Your PC (free)"><option value="pc:" data-notr>${esc(opts.pc.voice || 'default voice')} · ${esc(opts.pc.url)}</option></optgroup>` : '';
+  const pc = opts.pc && opts.pc.url ? `<optgroup label="Your PC (free)"><option value="pc:" data-notr>${esc(opts.pc.voice || 'default voice')} · ${esc(opts.pc.url)}${pcAlive === false ? ' (not running)' : ''}</option></optgroup>` : '';
   $('voice').innerHTML = pc + (elSorted.length ? '<optgroup label="ElevenLabs">' + elSorted.map(x => `<option value="el:${esc(x.id)}" data-notr>${esc(x.name)}${x.gender ? ' · ' + esc(x.gender) : ''}</option>`).join('') + '</optgroup>' : '') +
     `<optgroup label="Natural, through OpenRouter (~$0.001 a line; will not swear)">` +
     orList.map(n => `<option value="or:${n}" data-notr>${n}${V.women.includes(n) ? ' · female' : V.men.includes(n) ? ' · male' : ''}</option>`).join('') + '</optgroup>' +
     group('Browser: this language', mine) + group('Browser: multilingual', multi) + group('Browser: other voices', rest);
-  const keep = opts.voice && [...$('voice').options].some(o => o.value === opts.voice);
-  $('voice').value = keep ? opts.voice : pc ? 'pc:' : elSorted.length ? 'el:' + elSorted[0].id : ls.raw(KEY_KEY) || !(mine[0] || multi[0]) ? 'or:' + orList[0] : (mine[0] || multi[0]).name;
+  const keep = opts.voice && [...$('voice').options].some(o => o.value === opts.voice) && !(opts.voice === 'pc:' && pcAlive === false);
+  voiceAuto = !keep;
+  $('voice').value = keep ? opts.voice : pc && pcAlive !== false ? 'pc:' : elSorted.length ? 'el:' + elSorted[0].id : ls.raw(KEY_KEY) || !(mine[0] || multi[0]) ? 'or:' + orList[0] : (mine[0] || multi[0]).name;
 }
-loadVoices();
+loadVoices(); pcProbe();
 if (synth) synth.onvoiceschanged = loadVoices;
 $('who-sel').addEventListener('change', loadVoices); $('lang').addEventListener('change', loadVoices);
 $('voice-on').addEventListener('change', () => { if ($('voice-on').checked) audio(); });
@@ -10771,10 +10785,10 @@ $('el-key').addEventListener('change', () => { const k = $('el-key').value.trim(
 $('el-model').addEventListener('change', () => { opts.el.model = $('el-model').value; saveOpts(); });
 for (const id of ['pc-url', 'pc-voice']) $(id).addEventListener('change', () => {
   const had = opts.pc && opts.pc.url;
-  opts.pc = { url: $('pc-url').value.trim(), voice: $('pc-voice').value.trim() };
+  opts.pc = { url: $('pc-url').value.trim(), voice: $('pc-voice').value.trim(), set: true };
   saveOpts();
   if (opts.pc.url && !had) { opts.voice = 'pc:'; ls.set(OPTS_KEY, opts); }
-  loadVoices();
+  pcAlive = null; loadVoices(); pcProbe();
 });
 function aiSave() {
   const k = $('ai-key').value.trim();
