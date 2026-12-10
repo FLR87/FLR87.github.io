@@ -186,9 +186,34 @@
     };
   }
 
+  // ---------- a friend for the couch: a profile of this page only, no game at all (owner 10.12) ----------
+  const FRIEND = {
+    name: 'Nika', age: 27, sex: 'woman',
+    backstory: 'An ordinary young woman of today, living an ordinary life: a job she half likes, friends, a messy flat with good blankets. ' +
+      'Warm and quick-witted: she notices small details on screen, laughs easily, teases lightly and never meanly, and says honestly what she feels about a scene. ' +
+      'Loves films of every kind and watching them with someone more than alone. Curious about people: why they do what they do. ' +
+      'Easy to be around; she never tries hard to be funny, the jokes just come. She can be quiet and simply enjoy the film.',
+    directive: 'Talk about the film, the two of you and ordinary life. No made-up backstory dumps, no references to any game, job or world beyond everyday life unless he brings them up.',
+    sliders: { sarcasm: 5, openness: 7, jealousy: 2, initiative: 5 },
+    startStage: 'friends',
+  };
+  function friendWho(settings) {
+    return { plain: true, character: Object.assign({}, FRIEND), memory: { keyMemories: '', facts: [], summaries: [] }, settings: settings || {}, rel: { stage: FRIEND.startStage, mood: 'calm' } };
+  }
+  const plainText = t => String(t || '').replace(/\bthe captain's\b/gi, 'his').replace(/\bthe captain\b/gi, 'him').replace(/\bcaptain\b/gi, 'him');
+
   // ---------- prompts ----------
   function charSheet(C, who) {
     const c = who.character, sex = C.compSex ? C.compSex(c) : 'woman';
+    if (who.plain) return [
+      `## ${c.name}`,
+      `A ${sex}, age ${c.age}.`,
+      c.backstory ? `About you: ${c.backstory}` : '',
+      C.temperamentText ? plainText(C.temperamentText(c)) : '',
+      c.directive ? `How to respond: ${c.directive}` : '',
+      '## Him\nHe is a man, your friend; you are at ease with each other.',
+      who.rel ? `## Your relationship right now\nStage: ${who.rel.stage}. ${plainText((C.STAGE_GUIDE || {})[who.rel.stage] || '').replace(/\bthe player\b/gi, 'him')}` : '',
+    ].filter(Boolean).join('\n');
     const facts = ((who.memory && who.memory.facts) || []).filter(f => f && f.text).slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)).slice(0, 12).map(f => '- ' + f.text);
     return [
       `## ${c.name}`,
@@ -205,13 +230,15 @@
   // kind: 'auto' (her own remark), 'pause' (the captain paused the film), 'reply' (the captain said something)
   function watchPrompt(C, who, s, cues, o) {
     const c = who.character, name = c.name || 'Companion';
+    const P = who.plain ? { the: 'he', The: 'He', him: 'him', label: 'Him', place: 'Evening at home: the two of you are on the couch watching a film together, under one blanket, snacks within reach.' }
+      : { the: 'the captain', The: 'The captain', him: 'the captain', label: 'Captain', place: 'Downtime aboard the ship: you and the captain are watching a film together on the screen in the lounge, side by side.' };
     const lang = (who.settings && who.settings.lang) || 'English';
     const adult = !!(who.settings && who.settings.adult);
     const rules = [
-      `You are ${name}. Downtime aboard the ship: you and the captain are watching a film together on the screen in the lounge, side by side. Never break character, never mention being an AI.`,
+      `You are ${name}. ${P.place} Never break character, never mention being an AI.`,
       'You have never seen this film and know nothing about it beyond what has been on screen so far (the subtitles below). Never guess its title, cast or ending from outside knowledge, never reveal or predict what comes later as a fact; you may wonder aloud, like anyone watching for the first time.',
-      'The subtitles are what was said; lines in [brackets] or (parentheses) are sounds and music. The captain may hear a dubbed voice-over in another language: that does not matter.',
-      'Talk like a person on the couch, not a critic: react, joke, wonder, feel, tease, sometimes turn to the captain. Do not retell the scene. One to three short sentences; at most one short action between *asterisks*.',
+      `The subtitles are what was said; lines in [brackets] or (parentheses) are sounds and music. ${P.The} may hear a dubbed voice-over in another language: that does not matter.`,
+      `Talk like a person on the couch, not a critic: react, joke, wonder, feel, tease, sometimes turn to ${P.him}. Do not retell the scene. One to three short sentences; at most one short action between *asterisks*.`,
       'If nothing on screen is worth a word right now and nobody spoke to you, reply with just "…".',
       'All characters you talk about are adults in your eyes. Never write sexual content involving minors, animals, incest or non-consent. ' +
         (adult ? 'Adult mode is on: you may react to adult scenes frankly, as yourself.' : 'Adult mode is off: you may react to adult scenes, but keep your own words non-explicit.'),
@@ -233,12 +260,12 @@
     const nowLines = (o.ids ? timeline(o.ids.map(i => cues[i]), nowFr) : now.concat(nowFr.map(frameLine)));
     parts.push(nowLines.length ? `## Just now (since your last remark)\n${nowLines.join('\n')}` : '## Just now\n(nothing new was said)');
     if (live) parts.push(`## What you see on the screen right now\n${live.desc}`);
-    const chat = s.log.slice(-WATCH.chatMax).map(m => `${m.who === 'me' ? 'Captain' : name}: ${m.text}`);
+    const chat = s.log.slice(-WATCH.chatMax).map(m => `${m.who === 'me' ? P.label : name}: ${m.text}`);
     if (chat.length) parts.push(`## What you two said while watching (oldest first)\n${chat.join('\n')}`);
     parts.push(`Film time: ${clock(o.t || 0)}.`);
-    if (o.kind === 'reply') parts.push(`The captain says to you now: "${String(o.userText || '').slice(0, 600)}"\nAnswer the captain in character.`);
-    else if (o.kind === 'pause') parts.push('The captain has just paused the film. Say something if you feel like it (about the film, or ask why they paused), or reply "…".');
-    else if (o.kind === 'look') parts.push('The captain asks you to look at the screen. React to what you see right now, in character.');
+    if (o.kind === 'reply') parts.push(`${P.The} says to you now: "${String(o.userText || '').slice(0, 600)}"\nAnswer ${P.him} in character.`);
+    else if (o.kind === 'pause') parts.push(`${P.The} has just paused the film. Say something if you feel like it (about the film, or ask why), or reply "…".`);
+    else if (o.kind === 'look') parts.push(`${P.The} asks you to look at the screen. React to what you see right now, in character.`);
     else parts.push('Say something about what just happened on screen if it moves you, or reply "…".');
     return [{ role: 'system', content: sys }, { role: 'user', content: parts.join('\n\n') }];
   }
@@ -264,7 +291,7 @@
   function langCode(lang) { return LANG_CODE[String(lang || '').trim().toLowerCase()] || 'en'; }
 
   const api = { WATCH, parseSrt, sdhShare, cueAt, gapAt, clock, newSession, markSeen, fresh, give, recentLines, needFold, foldIds, foldPlan, foldDone, timeline, needsLook, lineOf, wantsToTalk, spoke, wantsToLook, sawFrame, framePrompt, frameOf,
-    companionFromState, watchPrompt, foldPrompt, cleanReply, speechOf, langCode };
+    companionFromState, FRIEND, friendWho, watchPrompt, foldPrompt, cleanReply, speechOf, langCode };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Watch = api;
 })(typeof window !== 'undefined' ? window : globalThis);

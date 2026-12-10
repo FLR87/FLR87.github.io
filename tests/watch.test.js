@@ -215,6 +215,17 @@ test('PC voice: the OpenAI speech route, words only (swearing kept), nothing to 
   assert.strictEqual(C.pcVoice({ url: 'localhost:7851/' }).base, 'http://localhost:7851');
 });
 
+test('the couch friend: a profile of this page only, with no game, ship or captain in her prompt', () => {
+  const who = W.friendWho({ lang: 'Russian', adult: false }), s = W.newSession('x', 0);
+  s.log.push({ who: 'me', text: 'Ну как тебе?', t: 90 });
+  const m = W.watchPrompt(C, who, s, [], { kind: 'reply', userText: 'Ну как тебе?', t: 100, ids: [] });
+  const all = m[0].content + '\n' + m[1].content;
+  assert.ok(/You are Nika\. Evening at home/.test(all));
+  assert.ok(!/captain|aboard|\bship\b|space|crew|\bplayer\b/i.test(all), all.match(/.{20}(captain|aboard|\bship\b|space|crew|\bplayer\b).{20}/i));
+  assert.ok(/Him: Ну как тебе\?/.test(all) && /He says to you now/.test(all) && /in Russian/.test(all));
+  assert.strictEqual(who.rel.stage, 'friends');
+});
+
 (async () => {
   let passed = 0;
   for (const [name, fn] of tests) {

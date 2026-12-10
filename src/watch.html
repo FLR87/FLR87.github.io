@@ -138,6 +138,7 @@ for (const [key, label] of SAVES) {
   } catch (e) {}
 }
 const base = sources[0] ? sources[0].who.settings : { provider: 'openrouter', model: '', lang: 'English', adult: false };
+sources.push({ id: 'watch:friend', label: 'Nika · just a friend (only here, no game)', who: Watch.friendWho(base) });
 for (const p of Companion.PRESET_LIST) {
   const ch = Companion.presetCharacter(p.key);
   sources.push({ id: 'preset:' + p.key, label: p.label, who: { character: ch, memory: { keyMemories: ch.keyMemories || '', facts: [] }, settings: base,
