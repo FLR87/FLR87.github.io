@@ -67,6 +67,7 @@
     <label><input type="checkbox" id="voice-on"> voice <select id="voice"></select><button id="voice-test" title="Listen">▶</button></label>
     <label><input type="checkbox" id="subs-on" checked> subtitles</label>
     <label>shift, s <input type="number" id="shift" step="0.5" value="0"></label>
+    <button id="clear" title="Start over: she forgets this film so far and your chat">🧹 Clear chat</button>
     <button id="ai-open">⚙ AI</button>
     <button id="fs">⛶ Full screen</button>
     <span id="cost"></span>
@@ -190,15 +191,33 @@ async function pickSubs(file) {
   cues = Watch.parseSrt(await file.text());
   if (!cues.length) { note('No subtitles found in ' + file.name + '.'); return; }
   $('f-subs').classList.add('ok'); $('f-subs').title = file.name;
-  const key = file.name + '#' + cues.length, all = ls.get(SESS_KEY, {});
-  sess = all[key] || Watch.newSession(key, cues.length);
-  sess.frames = sess.frames || [];
-  $('log').innerHTML = '';
-  for (const m of sess.log) addMsg(m.who, m.text, m.t);
+  subsKey = file.name + '#' + cues.length;
+  openSess();
   note(`${cues.length} subtitle lines loaded${Watch.sdhShare(cues) > 0.05 ? ' (with sounds: good, she hears the mood too)' : ''}. She sees only what has already played.`);
   if (sess.pos > 30) note(`Last time you stopped at ${Watch.clock(sess.pos)}.`, () => { v.currentTime = sess.pos; });
-  hint(); showCost();
+  hint();
 }
+// one chat per companion per film (owner 10.12: they all ran into one chat)
+let subsKey = '';
+function openSess() {
+  if (!subsKey) return;
+  if (sess) store();
+  const key = subsKey + '@' + $('who-sel').value, all = ls.get(SESS_KEY, {});
+  sess = all[key] || Watch.newSession(key, cues.length);
+  sess.frames = sess.frames || [];
+  lastNote = ''; $('log').innerHTML = '';
+  for (const m of sess.log) addMsg(m.who, m.text, m.t);
+  showCost();
+}
+$('who-sel').addEventListener('change', () => { if (sess) { openSess(); note(`A separate chat with ${who().character.name} for this film.`); } });
+$('clear').onclick = () => {
+  if (!sess) return;
+  if (!confirm(`Start over with ${who().character.name}? She forgets this film so far and your chat about it (other companions keep theirs).`)) return;
+  const pos = v.currentTime || sess.pos || 0;
+  sess = Watch.newSession(sess.key, cues.length); sess.pos = pos;
+  waiting = null; lastNote = ''; $('log').innerHTML = ''; store(); showCost();
+  note('A clean start: she has seen nothing yet and only what plays from now on counts.');
+};
 $('in-film').onchange = e => pickFilm(e.target.files[0]);
 $('in-subs').onchange = e => pickSubs(e.target.files[0]);
 document.addEventListener('dragover', e => e.preventDefault());
@@ -207,13 +226,14 @@ document.addEventListener('drop', e => {
   for (const f of e.dataTransfer.files) /\.(srt|vtt)$/i.test(f.name) ? pickSubs(f) : pickFilm(f);
 });
 function hint() { $('hint').style.display = v.src && cues.length ? 'none' : ''; if (v.src && !cues.length) $('hint').textContent = 'Now the subtitles (.srt): she follows the film through them.'; }
-function store() {
-  if (!sess) return;
-  sess.pos = v.currentTime || sess.pos;
+function store(x) {
+  x = x || sess;
+  if (!x) return;
+  if (x === sess) x.pos = v.currentTime || x.pos;
   const all = ls.get(SESS_KEY, {});
-  all[sess.key] = sess;
+  delete all[x.key]; all[x.key] = x;   // the newest last
   const keys = Object.keys(all);
-  while (keys.length > 3) delete all[keys.shift()];   // the last few films only
+  while (keys.length > 10) delete all[keys.shift()];   // the last few chats only
   ls.set(SESS_KEY, all);
 }
 
@@ -250,17 +270,17 @@ async function ask(kind, userText, force) {
   busy = true; $('busy').classList.add('on');
   if (lookP) await lookP;   // a look under way: wait for it
   if (kind !== 'look' && $('look').value !== 'off' && (force && Math.abs(filmT() - ((sess.frames || []).slice(-1)[0] || { t: -99 }).t) > 2 || Watch.needsLook(sess, filmT(), $('look').value))) await look(false);   // a fresh glance before she speaks
-  const t = filmT(), ids = Watch.fresh(sess), w = who();
-  const msgs = Watch.watchPrompt(Companion, w, sess, cues, { kind, userText, t, ids });
-  Watch.give(sess, ids); sess.saidT = t;
+  const t = filmT(), ids = Watch.fresh(sess), w = who(), S = sess;
+  const msgs = Watch.watchPrompt(Companion, w, S, cues, { kind, userText, t, ids });
+  Watch.give(S, ids); S.saidT = t;
   try {
     const res = await model.complete(msgs, { maxTokens: Watch.WATCH.replyTokens, temperature: 0.9 });
-    sess.cost += Number(res.cost) || 0;
+    S.cost += Number(res.cost) || 0;
     const text = Watch.cleanReply(Companion, res.text, w.character.name);
-    if (text) { sess.log.push({ who: 'her', text, t }); addMsg('her', text, t); bubble(text); speak(text); }
+    if (text) { S.log.push({ who: 'her', text, t }); if (S === sess) { addMsg('her', text, t); bubble(text); speak(text); } }
   } catch (e) { note('AI: ' + e.message); }
-  Watch.spoke(sess, t, $('pace').value);
-  busy = false; $('busy').classList.remove('on'); showCost(); store();
+  Watch.spoke(S, t, $('pace').value);
+  busy = false; $('busy').classList.remove('on'); showCost(); if (S !== sess) store(S); store();
   if (waiting != null) { const u = waiting; waiting = null; ask('reply', u); }
   else fold();
 }
