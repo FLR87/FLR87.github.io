@@ -82,6 +82,8 @@ $QWEN_VAE = @{ repos = @('Comfy-Org/Qwen-Image'); pat = 'qwen_image_vae\.safeten
 # Qwen Image Edit 2511 (since 0.13.11: keeps her face better, and the 18+ LoRAs are made for it)
 $QWEN_LORA = @{ repos = @('lightx2v/Qwen-Image-Edit-2511-Lightning'); pat = 'Qwen-Image-Edit-2511-Lightning-8steps-V[\d.]+-bf16\.safetensors$'; dir = 'loras' }
 function QwenUnet($q) { @{ repos = @('unsloth/Qwen-Image-Edit-2511-GGUF'); pat = "qwen-image-edit-2511-$q\.gguf$"; dir = 'unet' } }
+# SAM 3.1 (optional, 1.6 GB): finds faces and hands for the "Improve" button of Genie (flr87.github.io/genie)
+$SAM = @{ repos = @('Comfy-Org/sam3.1'); pat = 'sam3\.1_multiplex_fp16\.safetensors$'; dir = 'checkpoints' }
 # Optional 18+ LoRAs (third-party, HuggingFace): used by the game only for explicit pictures with 18+ on
 $LORAS18 = @(
   @{ repos = @('ScottzillaSystems/qwen-image-edit-plus-nsfw-lora'); pat = 'qwen-image-edit-plus-nsfw-lora\.safetensors$'; dir = 'loras' },
@@ -121,7 +123,7 @@ function Get-File($url, $out) {
 }
 
 try {
-  Say 'SpaceDream ComfyUI setup, version 3 (2026-12-05)' DarkGray
+  Say 'SpaceDream ComfyUI setup, version 4 (2026-12-18)' DarkGray
   Say 'SpaceDream: her pictures on your own PC, free.' White
   Say 'This sets up a separate portable ComfyUI just for the game, with an image model chosen for your video card.'
 
@@ -174,7 +176,12 @@ try {
   $drive = (Get-Item $root).PSDrive
   Say 'Looking up the model files on HuggingFace...'
   $files = @($pack.files | ForEach-Object { Find-Hf $_ })
-  $need = 2.5GB; foreach ($f in $files) { $need += $f.size }
+  $mods = Join-Path $root 'ComfyUI_windows_portable\ComfyUI\models'
+  $need = 2.5GB
+  foreach ($f in $files) {
+    $have = Join-Path (Join-Path $mods $f.dir) $f.name
+    if (-not ((Test-Path $have) -and ((Get-Item $have).Length -eq $f.size))) { $need += $f.size }
+  }
   $free = (Get-PSDrive $drive.Name).Free
   foreach ($f in $files) { Say ("  {0}  {1} GB" -f $f.name, (GB $f.size)) }
   Say ("Needs about {0} GB on {1}: ({2} GB free)." -f (GB $need), $drive.Name, (GB $free))
@@ -233,6 +240,20 @@ try {
         foreach ($o in $old) { Remove-Item -LiteralPath $o.FullName -Force }
         Say '  removed.' Green
       }
+    }
+
+    Head 'Face and hand finder (optional)'
+    Say 'Genie (flr87.github.io/genie) has an "Improve" button: it finds her face and hands in a picture and redraws them in more detail.'
+    Say 'It needs one more file: SAM 3.1 by Meta, about 1.6 GB, under its own license (huggingface.co/Comfy-Org/sam3.1). SpaceDream itself does not use it.'
+    if ((Ask 'Add it? (y/n)' 'y') -match '^[yY]') {
+      $sd = Join-Path $cu 'ComfyUI\models\checkpoints'; New-Item -ItemType Directory -Force -Path $sd | Out-Null
+      $a = Find-Hf $SAM
+      $out = Join-Path $sd $a.name
+      if ((Test-Path $out) -and ((Get-Item $out).Length -eq $a.size)) { Say "  $($a.name): already there" } else { Say "  $($a.name) ($(GB $a.size) GB)" White; Get-File $a.url $out }
+      if (-not (Test-Path (Join-Path $cu 'ComfyUI\comfy_extras\nodes_sam3.py'))) {
+        Say '  This ComfyUI is too old for SAM 3.1: run update\update_comfyui_stable.bat in ComfyUI_windows_portable.' DarkYellow
+      }
+      Say '  If ComfyUI is running, restart it.' Green
     }
 
     Head '18+ LoRAs (optional)'

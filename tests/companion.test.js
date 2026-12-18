@@ -1335,6 +1335,15 @@ test('0.13.7: comfyFill gives every required input the workflow leaves out its /
   assert.ok(!/Qwen-Image_ComfyUI|Lumina_Image_2\.0_Repackaged/.test(t), 'renamed HuggingFace repos');
 });
 
+test('installer v4: SAM 3.1 for Genie is asked for, goes to checkpoints; files already there do not count as space needed', () => {
+  const t = require('fs').readFileSync(require('path').join(__dirname, '../tools/SpaceDream-ComfyUI-Setup.bat'), 'latin1');
+  const m = /\$SAM = @\{ repos = @\('([^']+)'\); pat = '([^']+)'; dir = '([^']+)' \}/.exec(t);
+  assert.ok(m && m[1] === 'Comfy-Org/sam3.1' && m[3] === 'checkpoints');
+  assert.deepStrictEqual(['LICENSE', 'checkpoints/sam3.1_multiplex_fp16.safetensors'].filter(n => new RegExp(m[2], 'i').test(n)), ['checkpoints/sam3.1_multiplex_fp16.safetensors']);
+  assert.ok(/Find-Hf \$SAM/.test(t) && /models\\checkpoints'/.test(t) && /nodes_sam3\.py/.test(t));
+  assert.ok(/if \(-not \(\(Test-Path \$have\)[^\r\n]*\$need \+= \$f\.size/.test(t));
+});
+
 test('0.13.8: the installer picks a folder (always a SpaceDream-ComfyUI folder), writes an uninstaller, pip keeps no cache', () => {
   const t = require('fs').readFileSync(require('path').join(__dirname, '../tools/SpaceDream-ComfyUI-Setup.bat'), 'latin1');
   assert.ok(/FolderBrowserDialog/.test(t) && /function Sd-Root/.test(t) && /\$root = Sd-Root \$base/.test(t));
